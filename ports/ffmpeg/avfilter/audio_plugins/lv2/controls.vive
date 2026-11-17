@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ports.vive
+places: word
+arithmetic wrapping
+
+extern c noescape lookup host, symbol:bytes -> index = vlu_lookup
+extern c noescape parse_number text:bytes -> value = vlu_number
+extern c store host index value = vlu_store_control
+extern c noescape unknown host, symbol:bytes = vlu_unknown
+extern c syntax_error host = vlu_syntax_error
+extern c help_header host count = vlu_help_header
+extern c help_port host index port = vlu_help_port
+
+private fn control_index host, symbol:bytes -> result
+  index = lookup(host, symbol)?
+  if index == 0xffffffffffffffff
+    invoke unknown host symbol ?
+  return index
+
+fn lv2_controls host edit options:mutbytes ports inputcontrols invalid exit_code -> status
+  size = options.len
+  if !size return 0
+  end = size - 1
+  if end == 4
+    name = options.u32le[0]
+    if name == 0x706c6568
+      invoke help_header host inputcontrols ?
+      if inputcontrols
+        for i in 0..ports
+          port = lv2_port(host, i)?
+          input = lv2_is_input(host, port)?
+          if input
+            control = lv2_is_control(host, port)?
+            if control
+              invoke help_port host i port ?
+      return exit_code
+  at = 0
+  while at < end
+    ch = options[at]
+    if ch == 32 || ch == 124
+      at += 1
+    else
+      start = at
+      eq = end
+      while at < end
+        ch = options[at]
+        if ch == 32 || ch == 124
+          goto token
+        if ch == 61 && eq == end
+          eq = at
+        at += 1
+      token:
+      stop = at
+      if at < end
+        options[at] = 0
+        at += 1
+      if eq == end
+        invoke syntax_error host ?
+        return invalid
+      options[eq] = 0
+      symbol_bytes = eq - start + 1
+      value_offset = eq + 1
+      value_bytes = stop - eq
+      let number index
+      invoke parse_number options[value_offset,value_bytes] number ?
+      invoke control_index host options[start,symbol_bytes] index ?
+      if index != 0xffffffffffffffff
+        invoke store host index number ?
+      drop number, index
+  return 0
+
+fn lv2_command host, symbol value:bytes -> status
+  index = control_index(host, symbol)?
+  if index != 0xffffffffffffffff
+    number = parse_number(value)?
+    invoke store host index number ?
+  return 0
