@@ -7,7 +7,7 @@ from bsf import annexb_build
 
 HERE = Path(__file__).resolve().parent
 ROOTS = {
-    "gain.vive": ("headphone_gain_exponent",),
+    "gain.vive": ("headphone_gain",),
     "setup.vive": ("headphone_map", "headphone_init", "headphone_layout", "headphone_formats", "headphone_uninit"),
     "coefficients.vive": ("headphone_coefficients", "headphone_ir_samples"),
     "time.vive": ("headphone_time",),

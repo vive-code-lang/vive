@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg af_headphone.c, Copyright (C) 2017 Paul B Mahol,
 # Copyright (C) 2013-2015 Andreas Fuchs, Wolfgang Hrauda.
+# Float DSP reductions from FFmpeg, Copyright 2005 Balatoni Denes, 2006
+# Loren Merritt, 2008 Mans Rullgard, 2014 Janne Grunau, 2022 Rémi Denis-Courmont.
 import ../../../../core/std/byte_copy.vive
 
 places: word

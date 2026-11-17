@@ -9,7 +9,7 @@ programme to packed stereo binary32.
 The Surface code follows FFmpeg’s LGPL implementation by Paul B Mahol (2017), Andreas Fuchs and Wolfgang Hrauda (2013–2015). Its four parts are listed below.
 
 * `setup.vive` resolves the channel map, builds input pads and negotiates
-  formats. `gain.vive` computes the exponent for FFmpeg's native `expf`.
+  formats. `gain.vive` converts decibels to linear gain for both the main and LFE channels.
 * `coefficients.vive` sizes the ring and transform buffers, consumes response
   frames and places each pair in its channel bank. The time-domain filter
   uses reversed taps. The frequency-domain filter transforms forward taps
