@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+bool vive_mpa_valid_header(uint64_t header);
+bool vive_mpa_header_fields(uint64_t header, uint8_t *, size_t, uint64_t *frame_bytes);
 bool vive_mpa_header(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *frame_bytes);
 bool vive_mp3_side_info(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *main_offset, uint64_t *backstep);
 bool vive_mp3_scalefactor_bits(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *bits);

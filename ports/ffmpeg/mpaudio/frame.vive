@@ -15,37 +15,32 @@ places: word
 # Rate index includes version scaling; 0..2 are MPEG-1, 3..5 MPEG-2, 6..8 MPEG-2.5.
 namespace mpa
 
-fn codes raw -> layer rateIndex lsf channels modeExt crc
+fn valid_header raw
   guard (raw >> 21) == 2047
+  guard ((raw >> 19) & 3) != 1, ((raw >> 17) & 3) != 0
+  guard ((raw >> 12) & 15) < 15, ((raw >> 10) & 3) < 3
+
+fn codes raw -> layer rateIndex lsf channels modeExt crc
+  valid_header raw ?
   ver = raw >> 19 & 3
-  if ver != 1
-    select.eq shift ver 3 0 1
-    select.eq shift ver 0 2 shift
-    layerCode = raw >> 17 & 3
-    guard layerCode
-    code = raw >> 12 & 15
-    guard code < 15
-    code = raw >> 10 & 3
-    guard code < 3
-    select.eq lsf shift 0 0 1
-    layer = 4 -% layerCode
-    rateIndex = shift *% 3 +% code
-    mode = raw >> 6 & 3
-    select.eq channels mode 3 1 2
-    modeExt = raw >> 4 & 3
-    crc = raw >> 16 & 1 ^ 1
-    return
-  fail
+  select.eq shift ver 3 0 1
+  select.eq shift ver 0 2 shift
+  select.eq lsf shift 0 0 1
+  layer = 4 -% (raw >> 17 & 3)
+  rateIndex = shift *% 3 +% (raw >> 10 & 3)
+  mode = raw >> 6 & 3
+  select.eq channels mode 3 1 2
+  modeExt = raw >> 4 & 3
+  crc = raw >> 16 & 1 ^ 1
 
 private table mpa_rate u16
   44100 48000 32000 22050 24000 16000 11025 12000 8000
 end
 
 # frame=0 marks free format: this header is valid, but carries no packet length.
-fn header src:bytes info:mutbytes -> frame
+fn header_fields raw:word info:mutbytes -> frame
   let layer rateIndex lsf channels modeExt crc
   guard 48 <= info.len
-  raw = src.u32be[0]
   layer, rateIndex, lsf, channels, modeExt, crc = codes(raw)?
   rate = rateIndex
   invoke mpa_rate rate ?
@@ -69,3 +64,7 @@ fn header src:bytes info:mutbytes -> frame
     size *%= multiplier
   write info[0] u32le(layer, rate, bitrate, samples, channels, rateIndex, lsf, mode, modeExt, crc, version, pad)
   frame = size
+
+fn header src:bytes info:mutbytes -> frame
+  raw = src.u32be[0]
+  frame = header_fields(raw, info)?

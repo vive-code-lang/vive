@@ -22,11 +22,14 @@ FIXED_DSP = {
     "mp3_antialias_fixed": "spectral", "mp3_requant_fixed": "requant",
     "mp3_stereo_fixed": "stereo", "mp3_imdct_fixed": "imdct", "mp3_synth_fixed": "synthesis",
 }
-EXPORTS = COMMON | FIXED_DSP
+HEADER = {"mpa_header_fields": "frame", "mpa_valid_header": "frame"}
+EXPORTS = COMMON | FIXED_DSP | HEADER
 
 MPEG_REGISTERED_CALLERS = {
     "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP),
     "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP),
+    "libavcodec/mpegaudiodecheader": ("mpa_header_fields",),
+    "libavformat/mov": ("mpa_valid_header",),
 }
 
 
@@ -36,6 +39,8 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     inc.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE/"adapter_vive.h", inc/"vive_mpaudio.h")
     shutil.copyfile(HERE/"adapter.h", inc/"vive_mpaudio_adapter.h")
+    shutil.copyfile(HERE/"header/api.h", inc/"vive_mpa_header_api.h")
+    shutil.copyfile(HERE/"header/fields.h", inc/"vive_mpa_header_fields.h")
     objects = []
     for name, module in EXPORTS.items():
         source, obj = out/(name+".c"), out/(name+".o")
