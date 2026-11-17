@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hpel    use checked half-pixel motion prediction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2048,6 +2049,7 @@
+     libfontconfig
+     libfreetype
+     libfribidi
++    libvive_hpel
+     libharfbuzz
+     libglslang
+     libgme
+@@ -7276,6 +7278,8 @@
+ fi
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_hpel && { require libvive_hpel hpel_vive.h vive_hpel_predict -lvive_hpel;
++                          avcodec_extralibs="$avcodec_extralibs libvive_hpel_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+--- a/libavcodec/hpeldsp.c
++++ b/libavcodec/hpeldsp.c
+@@ -31,6 +31,9 @@
+ #include "libavutil/intreadwrite.h"
+ #include "hpeldsp.h"
+ 
++#if CONFIG_LIBVIVE_HPEL
++#include "hpel_adapter.h"
++#else
+ #define BIT_DEPTH 8
+ #include "hpel_template.c"
+ #include "pel_template.c"
+@@ -368,3 +371,4 @@
+     ff_hpeldsp_init_loongarch(c, flags);
+ #endif
+ }
++#endif
