@@ -56,7 +56,7 @@ typedef struct FFViveBlockSpan {
 
 /* Assign compact offsets to the union of the key, input block, output block
  * and IV. Bytes at the same native address get the same checked place. */
-static size_t ff_vive_place_block(FFViveBlockSpan span[4])
+static inline size_t ff_vive_place_block(FFViveBlockSpan span[4])
 {
     unsigned order[4] = { 0, 1, 2, 3 };
     uintptr_t end = 0;

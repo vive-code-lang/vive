@@ -5,6 +5,8 @@ from importlib import import_module
 from pathlib import Path
 from pkgutil import iter_modules
 
+ConfigFlags = str | tuple[str, ...]
+
 
 @dataclass(frozen=True)
 class Package:
@@ -15,9 +17,14 @@ class Package:
     library: Callable[[Path, Path, str, Path], Path]
     native_options: tuple[str, ...] = ()
     additional_callers: tuple[tuple[str, tuple[str, ...]], ...] = ()
-    configured_roots: tuple[tuple[str, str], ...] = ()
+    configured_roots: tuple[tuple[ConfigFlags, str], ...] = ()
     native_patches: tuple[str, ...] = ()
-    caller_conditions: tuple[tuple[str, str], ...] = ()
+    caller_conditions: tuple[tuple[str, ConfigFlags], ...] = ()
+    caller_features: tuple[tuple[str, ConfigFlags, tuple[str, ...]], ...] = ()
+
+    # Source-only command components are linked into this program after configure.
+    program_library: tuple[str, str] | None = None
+    stock_pkgconfig: tuple[tuple[str, str], ...] = ()
 
     @property
     def upstream_patch(self):

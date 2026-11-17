@@ -55,21 +55,21 @@
  }
  
  static int planarToNv12Wrapper(SwsInternal *c, const uint8_t *const src[],
-@@ -2683,6 +2690,14 @@
-         }
+@@ -2684,6 +2691,14 @@
      }
  
+     ff_sws_init_xyzdsp(c);
 +#if CONFIG_LIBVIVE_SWSCALE
 +    if (c->convert_unscaled == planarToNv12Wrapper || c->convert_unscaled == nv12ToPlanarWrapper ||
 +        c->convert_unscaled == planarToNv24Wrapper || c->convert_unscaled == nv24ToPlanarWrapper ||
 +        c->convert_unscaled == planarRgbToRgbWrapper || c->convert_unscaled == planarRgbaToRgbWrapper ||
 +        ((c->convert_unscaled == rgbToPlanarRgbWrapper || c->convert_unscaled == rgbToPlanarRgbaWrapper) &&
-+         isByteRGB(srcFormat)))
++         vive_byte_components(c->opts.src_format)))
 +        c->convert_unscaled = vive_unscaled_components;
 +#endif
-     ff_sws_init_xyzdsp(c);
  
  #if ARCH_PPC
+     ff_get_unscaled_swscale_ppc(c);
 @@ -2698,16 +2713,23 @@
  void sws_convertPalette8ToPacked32(const uint8_t *src, uint8_t *dst,
                                     int num_pixels, const uint8_t *palette)
@@ -243,3 +243,104 @@
  }
  
  static void yuv2nv12cX_c(enum AVPixelFormat dstFormat, const uint8_t *chrDither,
+--- a/libswscale/aarch64/swscale.c
++++ b/libswscale/aarch64/swscale.c
+@@ -20,6 +20,9 @@
+ #include "libavutil/attributes.h"
+ #include "libswscale/swscale.h"
+ #include "libswscale/swscale_internal.h"
++#if CONFIG_LIBVIVE_SWSCALE
++#include <swscale_horizontal_dispatch.h>
++#endif
+ #include "libavutil/aarch64/cpu.h"
+ #include "asm-offsets.h"
+ 
+@@ -239,6 +242,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_SWSCALE
++#define ASSIGN_SCALE_FUNC2(hscalefn, filtersize, opt) ff_vive_sws_select_horizontal(c, &(hscalefn), VIVE_HORIZONTAL_NEON)
++#else
+ #define ASSIGN_SCALE_FUNC2(hscalefn, filtersize, opt) do {              \
+     if (c->srcBpc == 8) {                                               \
+         if(c->dstBpc <= 14) {                                           \
+@@ -256,6 +262,7 @@
+                 ff_hscale16to19_ ## filtersize ## _ ## opt;             \
+     }                                                                   \
+ } while (0)
++#endif
+ 
+ #define ASSIGN_SCALE_FUNC(hscalefn, filtersize, opt) do {               \
+     if (filtersize == 4)                                                \
+--- a/libswscale/x86/swscale.c
++++ b/libswscale/x86/swscale.c
+@@ -22,6 +22,9 @@
+ #include "config.h"
+ #include "libswscale/swscale.h"
+ #include "libswscale/swscale_internal.h"
++#if CONFIG_LIBVIVE_SWSCALE
++#include <swscale_horizontal_dispatch.h>
++#endif
+ #include "libavutil/attributes.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+@@ -518,6 +521,9 @@
+     }
+ #endif /* ARCH_X86_32 && !HAVE_ALIGNED_STACK */
+ 
++#if CONFIG_LIBVIVE_SWSCALE
++#define ASSIGN_SCALE_FUNC2(hscalefn, filtersize, opt1, opt2) ff_vive_sws_select_horizontal(c, &(hscalefn), VIVE_HORIZONTAL_SSE)
++#else
+ #define ASSIGN_SCALE_FUNC2(hscalefn, filtersize, opt1, opt2) do { \
+     if (c->srcBpc == 8) { \
+         hscalefn = c->dstBpc <= 14 ? ff_hscale8to15_ ## filtersize ## _ ## opt2 : \
+@@ -540,6 +546,7 @@
+                                      ff_hscale16to19_ ## filtersize ## _ ## opt1; \
+     } \
+ } while (0)
++#endif
+ #define ASSIGN_VSCALEX_FUNC(vscalefn, opt, do_16_case, condition_8bit) \
+ switch(c->dstBpc){ \
+     case 16:                          do_16_case;                          break; \
+@@ -659,12 +666,16 @@
+     }
+ 
+ #if ARCH_X86_64
++#if CONFIG_LIBVIVE_SWSCALE
++#define ASSIGN_AVX2_SCALE_FUNC(hscalefn, filtersize) ff_vive_sws_select_horizontal(c, &(hscalefn), VIVE_HORIZONTAL_AVX2)
++#else
+ #define ASSIGN_AVX2_SCALE_FUNC(hscalefn, filtersize) \
+     switch (filtersize) { \
+     case 4:  hscalefn = ff_hscale8to15_4_avx2; break; \
+     default:  hscalefn = ff_hscale8to15_X4_avx2; break; \
+              break; \
+     }
++#endif
+ 
+     if (EXTERNAL_AVX2_FAST(cpu_flags) && !(cpu_flags & AV_CPU_FLAG_SLOW_GATHER)) {
+         if ((c->srcBpc == 8) && (c->dstBpc <= 14)) {
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -1699,8 +1699,10 @@
+                            get_local_pos(c, 0, 0, 0),
+                            get_local_pos(c, 0, 0, 0))) < 0)
+                 goto fail;
++#if !CONFIG_LIBVIVE_SWSCALE
+             if (ff_shuffle_filter_coefficients(c, c->hLumFilterPos, c->hLumFilterSize, c->hLumFilter, dstW) < 0)
+                 goto nomem;
++#endif
+             if ((ret = initFilter(&c->hChrFilter, &c->hChrFilterPos,
+                            &c->hChrFilterSize, c->chrXInc,
+                            c->chrSrcW, c->chrDstW, filterAlign, 1 << 14,
+@@ -1710,8 +1712,10 @@
+                            get_local_pos(c, c->chrSrcHSubSample, sws->src_h_chr_pos, 0),
+                            get_local_pos(c, c->chrDstHSubSample, sws->dst_h_chr_pos, 0))) < 0)
+                 goto fail;
++#if !CONFIG_LIBVIVE_SWSCALE
+             if (ff_shuffle_filter_coefficients(c, c->hChrFilterPos, c->hChrFilterSize, c->hChrFilter, c->chrDstW) < 0)
+                 goto nomem;
++#endif
+         }
+     } // initialize horizontal stuff
+ 
