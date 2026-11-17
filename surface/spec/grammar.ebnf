@@ -130,7 +130,8 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = "extern", "c", [ "noescape" | "threadsafe" | "transfer" ], frame-word,
                    ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, NEWLINE ;
-logical-signature = "(", [ logical-group, { ",", logical-group } ], ")",
+logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
+                    | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;

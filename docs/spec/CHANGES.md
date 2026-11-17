@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 251 / contract 263 — direct parameter groups
+
+S-FRAME-001 admits direct parameter groups on logical procedures, providers and named signatures. Type and ownership information elaborate to the same Core frame.
+
 ## Draft 250 / contract 262 — standalone frame operands
 
 S-FRAME-001 permits whitespace-separated place operands on standalone operations and calls. Explicit outputs, error payloads, forwarded ranges and the originating frame are unchanged.
@@ -4415,3 +4419,5 @@ Interface review at `ab0b244bb357c9f950c5d6995668775f6507c7da`: Reviewed S-FRAME
 Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME-001 statement fragments, nested caller recovery and native ownership
 
 Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering
+
+Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules
