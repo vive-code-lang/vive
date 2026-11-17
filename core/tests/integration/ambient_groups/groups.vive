@@ -16,3 +16,20 @@ fn position_bits first second count sample -> a b c
   fp.from_bits z sample ?
   invoke coordinates x y count z r s t ?
   a, b, c = r.bits, s.bits, t.bits
+
+private ambient below f64.native_expr x0 < x1
+private ambient envelope f64.native_expr [x0 < x1 && !(x1 < x2), select(x0 == x1, x1, x2)]
+
+fn below_bits raw limit -> yes
+  let a b:f64
+  fp.from_bits a raw
+  fp.from_bits b limit
+  return below(a, b)?
+
+fn envelope_bits raw limit other -> yes bits
+  let a b c selected:f64
+  fp.from_bits a raw
+  fp.from_bits b limit
+  fp.from_bits c other
+  invoke envelope a b c yes selected ?
+  return yes, selected.bits
