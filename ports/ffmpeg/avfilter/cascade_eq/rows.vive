@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+places src taps:bytes
+places dst history:mutbytes
+arithmetic wrapping
+
+private ambient narrow f32.from_f64
+private ambient widen f64.from_f32
+
+private fn binary64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn sample_f32 bits -> value:f32
+  fp.from_bits value bits ?
+
+private fn sample_f64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn binary32 bits -> value:f32
+  let wide:f64
+  fp.from_bits wide bits
+  invoke narrow wide value ?
+
+private fn cut_taps taps at big -> b0 b1 b2 a1 a2
+  v3 = taps.u64(big)[at]?
+  v4 = taps.u64(big)[at + 8]?
+  v0 = taps.u64(big)[at + 16]?
+  v1 = taps.u64(big)[at + 24]?
+  v2 = taps.u64(big)[at + 32]?
+  return v0, v1, v2, v3, v4
+
+private fn tilt_taps taps at big -> b0 b1 gain a1 unused
+  v2 = taps.u64(big)[at]?
+  v3 = taps.u64(big)[at + 8]?
+  v0 = taps.u64(big)[at + 16]?
+  v1 = taps.u64(big)[at + 24]?
+  return v0, v1, v2, v3, 0
+
+# The native float row multiplies the output by its coefficient in this
+# operand order. Multiple NaNs can carry different signs or payloads.
+fragment FloatFeedback()
+  invoke cut_second_f32 b2 x out a2 second ?
+
+fragment DoubleFeedback()
+  invoke cut_second_f64 b2 x a2 out second ?
+
+static for (width, feedback) in [(f32, FloatFeedback), (f64, DoubleFeedback)]
+  private ambient mul_{width} width.mul
+  private ambient cut_second_{width} width.native_expr x0 * x1 + x2 * x3
+  private ambient cut_output_{width} width.native_expr x0 * x1 + x2
+  private ambient cut_first_{width} width.native_expr x0 * x1 + x2 + x3 * x4
+  private ambient tilt_output_{width} width.native_expr x0 * x1 + x2 * x3 - x4 * x5
+
+  private fn scale_{width} source gain:width -> scaled:width
+    invoke mul_{width} source gain scaled ?
+
+  private fn cut_step_{width} x b0 b1 b2 a1 a2 w0 w1:width -> y next0 next1:width
+    let out first second:width
+    invoke cut_output_{width} x b0 w0 out ?
+    invoke cut_first_{width} b1 x w1 a1 out first ?
+    expand feedback()
+    return out, first, second
+
+  private fn tilt_step_{width} x b0 b1 g a1 unused w0 w1:width -> y next0 next1:width
+    let state out:width
+    invoke tilt_output_{width} x b0 w0 b1 w1 a1 state ?
+    invoke mul_{width} state g out ?
+    return out, x, state
+
+# The Butterworth filter stores its input level as double even for a float
+# plane. The tilt filter narrows the level to the sample precision first.
+private fn scale_mixed source:f32, gain:f64 -> scaled:f32
+  let x product:f64
+  invoke widen source x ?
+  invoke mul_f64 x gain product ?
+  invoke narrow product scaled ?
+
+static for (family, p, size, layout, stride, load, coefficient, gain_type, gain_value, apply_gain, step) in [
+  (cut, f32, 4, u32, 40, cut_taps, binary32, f64, binary64, scale_mixed, cut_step_f32),
+  (cut, f64, 8, u64, 40, cut_taps, binary64, f64, binary64, scale_f64, cut_step_f64),
+  (tilt, f32, 4, u32, 32, tilt_taps, binary32, f32, binary32, scale_f32, tilt_step_f32),
+  (tilt, f64, 8, u64, 32, tilt_taps, binary64, f64, binary64, scale_f64, tilt_step_f64)
+]
+  fn cascade_{family}_row_{p} src dst taps history stages level big
+    let gain:gain_type
+    guard dst.len & (size - 1) == 0
+    if src.len != 0
+      guard src.len == dst.len
+    gain_value level gain ?
+    for stage in 0..stages
+      base = stage * stride
+      load taps base big c0 c1 c2 c3 c4 ?
+      let b0 b1 b2 a1 a2 w0 w1:p
+      coefficient c0 b0 ?
+      coefficient c1 b1 ?
+      coefficient c2 b2 ?
+      coefficient c3 a1 ?
+      coefficient c4 a2 ?
+      state = stage * size * 2
+      z0 = history.layout(big)[state]?
+      z1 = history.layout(big)[state + size]?
+      sample_{p} z0 w0 ?
+      sample_{p} z1 w1 ?
+      at = 0
+      while at < dst.len
+        let input scaled output next0 next1:p
+        if stage == 0 && src.len != 0
+          bits = src.layout(big)[at]?
+        else
+          bits = dst.layout(big)[at]?
+        sample_{p} bits input ?
+        if stage == 0
+          apply_gain input gain scaled ?
+        else
+          scaled = input
+        step scaled b0 b1 b2 a1 a2 w0 w1 output next0 next1 ?
+        w0 = next0
+        w1 = next1
+        dst.layout(big)[at] = output.bits
+        drop input, scaled, output, next0, next1
+        at += size
+      history.layout(big)[state] = w0.bits
+      history.layout(big)[state + size] = w1.bits
+      drop c0, c1, c2, c3, c4, b0, b1, b2, a1, a2, w0, w1
