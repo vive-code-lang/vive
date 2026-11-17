@@ -13,4 +13,4 @@ def library(out, native, cc, runtime):
     for h in HERE.glob('*.h'):
         copyfile(h, out / h.name)
     src = HERE / 'transport.vive'
-    return archive_exports(out, native, runtime, cc, 'vive_srt.h', 'libvive_srt.a', [(src, ROOTS, (src,))])
+    return archive_exports(out, native, runtime, cc, 'vive_srt.h', 'libvive_url_srt.a', [(src, ROOTS, (src,))])
