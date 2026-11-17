@@ -12,7 +12,8 @@ ROOTS = {
     "entry.vive": ("hevc_context_copy", "hevc_context_save", "hevc_slice_entry"),
     "initial.vive": ("hevc_probability_init",),
     "syntax.vive": ("hevc_unary_syntax", "hevc_optional_syntax", "hevc_partition_syntax",
-                    "hevc_qp_delta_syntax", "hevc_mvd_syntax", "hevc_grid_syntax", "hevc_inter_direction"),
+                    "hevc_qp_delta_syntax", "hevc_mvd_syntax", "hevc_grid_syntax", "hevc_inter_direction",
+                    "hevc_transform_flag", "hevc_rescale_syntax"),
 }
 FLAGS = ("--enable-decoder=hevc,h264,vvc", "--enable-parser=hevc,h264,vvc",
          "--enable-demuxer=hevc,h264,vvc,mov,matroska,mpegts", "--enable-muxer=framecrc,framemd5")

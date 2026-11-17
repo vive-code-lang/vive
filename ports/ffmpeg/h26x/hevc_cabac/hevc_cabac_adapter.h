@@ -15,6 +15,10 @@
     sizeof((lc)->cabac_state), (unsigned)(lc)->cc.low, (lc)->cc.range
 #define FF_VIVE_SYNTAX_END(input) (input).end, ff_vive_cabac_read_mode()
 
+enum FFViveHEVCTransformContext {
+    FF_VIVE_SPLIT_TRANSFORM, FF_VIVE_CODED_BLOCK, FF_VIVE_COMPONENT_FLAG,
+};
+
 typedef bool (*FFViveSyntax)(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                              uint64_t *, uint64_t *, uint64_t *, uint64_t *);

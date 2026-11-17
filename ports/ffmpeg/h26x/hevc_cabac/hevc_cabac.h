@@ -49,6 +49,12 @@ bool vive_hevc_unary_syntax(const uint8_t *, size_t, uint8_t *, size_t, uint64_t
                             uint64_t range, uint64_t base, uint64_t limit, uint64_t contexts,
                             uint64_t ceiling, uint64_t end, uint64_t unchecked,
                             uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_hevc_transform_flag(const uint8_t *, size_t, uint8_t *, size_t, uint64_t low, uint64_t range,
+                              uint64_t base, uint64_t kind, uint64_t level, uint64_t plane,
+                              uint64_t end, uint64_t unchecked, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_hevc_rescale_syntax(const uint8_t *, size_t, uint8_t *, size_t, uint64_t low, uint64_t range,
+                              uint64_t base, uint64_t component, uint64_t sign, uint64_t limit,
+                              uint64_t end, uint64_t unchecked, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool vive_hevc_optional_syntax(const uint8_t *, size_t, uint8_t *, size_t, uint64_t low,
                                uint64_t range, uint64_t base, uint64_t width, uint64_t absent,
                                uint64_t bias, uint64_t end, uint64_t unchecked,
