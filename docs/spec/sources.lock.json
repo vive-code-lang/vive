@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "145b0ba3bea0446dc72f905c82b84be30f82fbe4",
+  "reviewed_commit": "29a2b5e80df61d12d546a10204a7e9eaf2eb63ba",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3172,5 +3172,5 @@
       "path": "surface/tests/collections/retained-forwarders/wrapper/entry.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-022 typed forwarder closure, exact retained-formal origins and existing export aliases"
+  "review_reason": "Review relative provider emission path anchoring without Catalog identity or ABI changes"
 }
