@@ -10,7 +10,6 @@ import sys
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[3] / "core"
 U, S, P, F, I = C.c_uint64, C.c_size_t, C.c_void_p, C.c_float, C.c_int
-FLOATS = dict(sinf=1, cosf=1, tanf=1, sqrtf=1, atan2f=2, hypotf=2, powf=2, fminf=2, fmaxf=2)
 
 
 def build(source, stock, out, cc, compiler):
@@ -28,25 +27,9 @@ def build(source, stock, out, cc, compiler):
     args = [arg for root in ("surround_analyze", "surround_synthesize") for arg in (root, "vive_" + root)]
     subprocess.run([compiler, "export-many", HERE / "spectrum.vive", out, *args,
                     "--trust-foreign-module", HERE / "geometry.vive"], check=True)
-    header = out / "spectral_math.h"
-    includes = "#include <stdbool.h>\n#include <stdint.h>\n"
-    decl = ""
-    funcs = '#include "spectral_math.h"\n#include "libavutil/intfloat.h"\n#include <math.h>\n'
-    for op, arity in FLOATS.items():
-        args = ["x", "y"][:arity]
-        sig = "bool vsr_" + op + "(" + ", ".join("uint64_t " + x for x in args) + ", uint64_t *out)"
-        decl += sig + ";\n"
-        params = ", ".join("av_int2float(" + x + ")" for x in args)
-        funcs += f"{sig} {{ *out = av_float2int({op}({params})); return true; }}\n"
-    decl += "bool vsr_sincosf(uint64_t, uint64_t *, uint64_t *);\n"
-    funcs += ("bool vsr_sincosf(uint64_t a, uint64_t *s, uint64_t *c) { "
-              "float x=av_int2float(a); *s=av_float2int(sinf(x)); *c=av_float2int(cosf(x)); return true; }\n")
-    header.write_text(includes + decl)
-    math = out / "spectral_math.c"
-    math.write_text(funcs)
     subprocess.run([cc, "-O3", "-ffp-contract=on", "-fno-math-errno", "-fPIC", *shared, "-I", CORE / "runtime",
-                    "-I", source, "-include", header, out / "vive_surround_analyze.c",
-                    out / "vive_surround_synthesize.c", math, "-lm", "-o", candidate], check=True)
+                    out / "vive_surround_analyze.c", out / "vive_surround_synthesize.c",
+                    "-lm", "-o", candidate], check=True)
     return C.CDLL(str(ref)), C.CDLL(str(candidate))
 
 

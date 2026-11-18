@@ -36,3 +36,16 @@ exceptional-input comparison preserves every non-NaN output bit, including
 the sign of zero, and reports how often the host compiler selected a
 different NaN sign or payload during arithmetic. Copying a sample preserves
 its bits.
+
+The coefficient check creates registered filter graphs, captures the six
+initial taps from FFmpeg's verbose log callback, and compares their final
+binary64 and binary32 representations. It changes the rounding direction
+and flush-to-zero setting in the probe process. The default runs 64 graphs.
+Use `--full` to exercise all four coefficient bases with normalization on
+and off (512 graphs).
+
+```sh
+python3 -m avfilter.biquads.check_coefficients \
+  /tmp/biquads/src-stock /tmp/biquads/stock \
+  /tmp/biquads/src-vive /tmp/biquads/vive --full
+```

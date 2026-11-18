@@ -12,7 +12,6 @@ bool vive_denorm_frame(uint64_t link, uint64_t input, uint64_t writable, uint64_
                        uint64_t threads, uint64_t phase, uint64_t samples, uint64_t db,
                        uint64_t oom, uint64_t *code);
 
-bool vden_exp(uint64_t, uint64_t *);
 bool vden_allocate(uint64_t, uint64_t, uint64_t *);
 bool vden_copy_props(uint64_t, uint64_t);
 bool vden_execute(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);

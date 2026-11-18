@@ -30,7 +30,6 @@ bool vso_check(uint64_t, uint64_t *);
 bool vso_clipping(uint64_t, uint64_t, uint64_t);
 bool vso_close_output(uint64_t, uint64_t, uint64_t);
 bool vso_consume(uint64_t, uint64_t, uint64_t *, uint64_t *);
-bool vso_expf(uint64_t, uint64_t *);
 bool vso_fir(uint64_t);
 bool vso_forward(uint64_t, uint64_t, uint64_t *);
 bool vso_frequency_jobs(uint64_t, uint64_t, uint64_t, uint64_t *);

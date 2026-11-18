@@ -108,14 +108,8 @@ fn bauer_pcm src coefficients:bytes dst history:mutbytes kind big
     invoke lowpass al r bl lo_r next_lo_r ?
     invoke highboost ah l ah1 last_l bh hi_l next_hi_l ?
     invoke highboost ah r ah1 last_r bh hi_r next_hi_r ?
-    sum_l = (next_lo_r + next_hi_l) * gain
-    # The native binary64 entry mixes the right channel directly in the input
-    # frame. The converted formats mix a temporary pair. Operand order is
-    # observable when the channels contain distinct NaN payloads.
-    if kind == 4
-      sum_r = (next_hi_r + next_lo_l) * gain
-    else
-      sum_r = (next_lo_l + next_hi_r) * gain
+    sum_l = (next_hi_l + next_lo_r) * gain
+    sum_r = (next_hi_r + next_lo_l) * gain
     lo_l, lo_r = next_lo_l, next_lo_r
     hi_l, hi_r = next_hi_l, next_hi_r
     last_l, last_r = l, r

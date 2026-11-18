@@ -10,7 +10,8 @@ precision.
 selects in-place or separate output, distributes channels across FFmpeg slice
 workers and advances the shared sample clock once per processed frame.
 Timeline bypass is handled by FFmpeg's existing generic filter support. The
-native adapter supplies the platform `exp`, AVFrame services and thread pool.
+native adapter supplies AVFrame services and the thread pool. Surface evaluates
+the gain with the platform `exp`.
 
 Build both registered variants from the pinned FFmpeg 8.1.1 archive.
 

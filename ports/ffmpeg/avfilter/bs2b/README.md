@@ -24,4 +24,7 @@ python3 ports/ffmpeg/avfilter/bs2b/check.py "$build/stock/ffmpeg" "$build/vive/f
 
 The registered check compares exact PCM, frame sizes, timestamps and checksums
 across the five formats, frame boundaries, presets, overrides and rejected
-configurations.
+configurations. For two simultaneous, different NaNs, the original C can return
+either input payload depending on the target and optimization settings. The
+check verifies that each output retains and quiets an input NaN and that all
+preceding PCM agrees byte for byte.

@@ -7,6 +7,7 @@ import random
 import struct
 import subprocess
 import wave
+from zlib import adler32
 
 STEREO, TWO_ONE, THREE, FIVE_SIDE, FIVE_ONE_SIDE, FIVE_ONE = 3, 11, 7, 0x607, 0x60f, 0x3f
 SEVEN_ONE = 0x63f
@@ -64,7 +65,84 @@ def compare(stock, selected, in_layout, out_layout, options, *, prefix="", lengt
     return records
 
 
-def check(stock, selected, recording=None):
+def checked_frame_records(pcm, crc, length, graph):
+    if len(pcm) != 4 * length * SEVEN_ONE.bit_count():
+        raise ValueError(f"{graph}: truncated exceptional PCM")
+    result = []
+    offset = 0
+    for line in crc.splitlines():
+        if line.startswith(b"#"):
+            result.append(line)
+            continue
+        stream, dts, pts, duration, size, checksum = (int(field, 0) for field in line.split(b","))
+        end = offset + size
+        if size != duration * SEVEN_ONE.bit_count() * 4 or adler32(pcm[offset:end], 0) != checksum:
+            raise ValueError(f"{graph}: checksum or size differs from PCM at PTS {pts}")
+        result.append((stream, dts, pts, duration, size))
+        offset = end
+    if offset != len(pcm):
+        raise ValueError(f"{graph}: frame records cover {offset} of {len(pcm)} bytes")
+    return result
+
+
+def compare_payloads(stock, selected, layout, allow_alternatives):
+    channels, length = layout.bit_count(), 1539
+    data = bytearray(samples(channels, length, 12000))
+    tags = [73 * (ch + 1) for ch in range(channels)]
+    graph = f"surround=chl_in={hex(layout)}:chl_out=7.1:win_size=1024:angle=115:focus=.125:smooth=.375"
+
+    def contaminate(pcm, ch):
+        raw = (0xff800000 if ch & 1 else 0x7fc00000) | tags[ch]
+        for n in range(541 + ch, 953, 53 + ch):
+            struct.pack_into("<I", pcm, 4 * (n * channels + ch), raw)
+
+    for ch in range(channels):
+        single = bytearray(samples(channels, length, 12000))
+        contaminate(single, ch)
+        a, b = (run(exe, layout, graph, length, 12000, "f32le", 2, single) for exe in (stock, selected))
+        for result in (a, b):
+            result.check_returncode()
+        if a.stdout != b.stdout or len(a.stdout) != 4 * length * SEVEN_ONE.bit_count():
+            raise ValueError(f"{graph}: unequal PCM with only channel {ch} carrying NaNs")
+        contaminate(data, ch)
+    variants = []
+    for exe in (stock, selected):
+        pcm, crc = (run(exe, layout, graph, length, 12000, dest, 2, data)
+                    for dest in ("f32le", "framecrc"))
+        for result in (pcm, crc):
+            if result.returncode:
+                raise ValueError(f"{graph}: {result.stderr.decode()}")
+        frames = checked_frame_records(pcm.stdout, crc.stdout, length, graph)
+        variants.append((pcm.stdout, frames))
+    (a, af), (b, bf) = variants
+    if af != bf:
+        raise ValueError(f"{graph}: exceptional PCM frame metadata differs")
+    if a == b:
+        return 0
+    differences = 0
+    for i, ((left,), (right,)) in enumerate(zip(struct.iter_unpack("<I", a), struct.iter_unpack("<I", b))):
+        if left == right:
+            continue
+        role = i % SEVEN_ONE.bit_count()
+        # A stereo scene combines left and right. A five-channel scene
+        # combines front and surround on each side. Its center is separate.
+        if channels <= 3:
+            allowed = tags[:2]
+        elif role in (0, 4, 6):
+            allowed = (tags[0], tags[-2])
+        elif role in (1, 5, 7):
+            allowed = (tags[1], tags[-1])
+        else:
+            allowed = ()
+        for bits in (left, right):
+            if (not allow_alternatives or bits & 0x7fc00000 != 0x7fc00000
+                    or bits & 0x003fffff not in allowed):
+                raise ValueError(f"{graph}: sample {i} differs: {left:#010x} vs {right:#010x}")
+        differences += 1
+    return differences
+
+
+def check(stock, selected, recording=None, allow_nan_payload_choice=False):
     cases = records = 0
     for layout in (STEREO, TWO_ONE, THREE, FIVE_SIDE, FIVE_ONE_SIDE, FIVE_ONE):
         for out in (OUTPUTS if layout in (STEREO, TWO_ONE, THREE) else (SEVEN_ONE,)):
@@ -93,19 +171,8 @@ def check(stock, selected, recording=None):
         records += compare(stock, selected, STEREO, SEVEN_ONE, "win_size=2048:angle=120:focus=0.3",
                            length=len(pcm) // 4, rate=rate, source=floats)
         cases += 1
-    exceptional = 0
-    for layout in (STEREO, TWO_ONE, THREE, FIVE_SIDE, FIVE_ONE_SIDE, FIVE_ONE):
-        channels = layout.bit_count()
-        data = bytearray(samples(channels, 1539, 12000))
-        for ch in range(channels):
-            raw = (0xff800000 if ch & 1 else 0x7fc00000) | (ch + 1) * 73
-            for n in range(541 + ch, 953, 53 + ch):
-                struct.pack_into("<I", data, (n * channels + ch) * 4, raw)
-        graph = f"surround=chl_in={hex(layout)}:chl_out=7.1:win_size=1024:angle=115:focus=.125:smooth=.375"
-        runs = [run(exe, layout, graph, 1539, 12000, "f32le", 2, data) for exe in (stock, selected)]
-        if any(r.returncode for r in runs) or runs[0].stdout != runs[1].stdout:
-            raise ValueError(f"{graph}: different PCM with channel-specific NaN payloads")
-        exceptional += 1
+    exceptional = [compare_payloads(stock, selected, layout, allow_nan_payload_choice)
+                   for layout in (STEREO, TWO_ONE, THREE, FIVE_SIDE, FIVE_ONE_SIDE, FIVE_ONE)]
     for layout, bad in ((STEREO, "chl_out=0x7ff"), (FIVE_SIDE, "chl_out=stereo"),
                         (4, "chl_out=7.1"), (STEREO, "lfe_low=250:lfe_high=200")):
         graph = f"surround=chl_in={hex(layout)}:{bad}"
@@ -113,7 +180,10 @@ def check(stock, selected, recording=None):
         if not control.returncode or candidate.returncode != control.returncode or control.stdout or candidate.stdout:
             raise ValueError(f"{graph}: unequal rejection")
     print(f"{cases} configurations, {cases * 2} identical PCM/FRAMECRC outputs, {records} frame records, "
-          f"{exceptional} exceptional PCM outputs, 4 refusals")
+          f"25 isolated NaN inputs byte-exact, 6 mixed-NaN layouts ({sum(n == 0 for n in exceptional)} byte-exact), "
+          f"4 refusals")
+    if any(exceptional):
+        print(f"quiet-NaN words with different input payloads by layout: {exceptional}")
 
 
 if __name__ == "__main__":
@@ -121,5 +191,7 @@ if __name__ == "__main__":
     parser.add_argument("stock", type=Path)
     parser.add_argument("selected", type=Path)
     parser.add_argument("--recording", type=Path, help="also compare one second of stereo 16-bit PCM WAV")
+    parser.add_argument("--allow-nan-payload-choice", action="store_true",
+                        help="accept quiet NaNs from either contributing channel when both inputs are NaNs")
     args = parser.parse_args()
-    check(args.stock, args.selected, args.recording)
+    check(args.stock, args.selected, args.recording, args.allow_nan_payload_choice)

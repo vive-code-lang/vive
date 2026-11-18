@@ -111,12 +111,6 @@ bool vso_report(uint64_t host, uint64_t event)
     return true;
 }
 
-bool vso_expf(uint64_t bits, uint64_t *result)
-{
-    *result = av_float2int(expf(av_int2float(bits)));
-    return true;
-}
-
 bool vso_begin(uint64_t raw, uint64_t channels, uint64_t length, uint64_t padded,
                uint64_t frames, uint64_t lfe_gain)
 {
