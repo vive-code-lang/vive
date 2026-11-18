@@ -49,7 +49,15 @@
 +#endif
          struct MatroskaMuxContext *mkv; ///< used by EBML_BLOCK
          EbmlMaster master;
-@@ -759,4 +772,18 @@
+@@ -200,4 +213,7 @@
+     uint64_t        max_blockaddid;
+     int64_t         blockadditionmapping_offset;
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX && CONFIG_MATROSKA_MUXER
++    int64_t         entry_size_offset;
++#endif
+     int             codecpriv_offset;
+     unsigned        codecpriv_size;     ///< size reserved for CodecPrivate excluding header+length field
+@@ -759,4 +775,18 @@
              break;
          }
 +#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -68,7 +76,38 @@
 +#endif
          case EBML_BLOCK:
              ebml_writer_write_block(elem, pb);
-@@ -1732,4 +1759,20 @@
+@@ -899,6 +929,9 @@
+  * will be reserved at the current file location.
+  */
+-static void mkv_start_seekhead(MatroskaMuxContext *mkv, AVIOContext *pb)
+-{
++static void mkv_start_seekhead(AVFormatContext *s)
++{
++    MatroskaMuxContext *mkv = s->priv_data;
++    AVIOContext *pb = s->pb;
++
+     mkv->seekhead.filepos = avio_tell(pb);
+     // 21 bytes max for a Seek entry, 6 bytes max for the SeekHead ID
+@@ -906,4 +939,18 @@
+     // that an EBML void element will fit afterwards
+     mkv->seekhead.reserved_size = MAX_SEEKHEAD_ENTRIES * MAX_SEEKENTRY_SIZE + 14;
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX && CONFIG_MATROSKA_MUXER
++    if (IS_SEEKABLE(pb, mkv) && !IS_WEBM(mkv)) {
++        int spare = mkv->nb_attachments ? 0 : MAX_SEEKENTRY_SIZE;
++        int mappings = 0;
++
++        for (unsigned i = 0; i < s->nb_streams; i++)
++            if (s->streams[i]->codecpar->codec_id == AV_CODEC_ID_AV1)
++                mappings += 11;
++        /* A second mapping is smaller than the TrackEntry it extends,
++         * so the Tracks length VINT can grow by at most one byte. */
++        if (mappings)
++            mkv->seekhead.reserved_size += FFMAX(0, mappings + 1 - spare);
++    }
++#endif
+     put_ebml_void(pb, mkv->seekhead.reserved_size);
+ }
+@@ -1732,4 +1779,20 @@
  }
  
 +#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -89,7 +128,7 @@
 +
  static void mkv_write_blockadditionmapping(AVFormatContext *s, const MatroskaMuxContext *mkv,
                                             const AVCodecParameters *par, AVIOContext *pb,
-@@ -1740,4 +1783,9 @@
+@@ -1740,4 +1803,9 @@
      const AVPacketSideData *sd;
  
 +#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -99,13 +138,28 @@
 +#else
      if (IS_SEEKABLE(s->pb, mkv)) {
          track->blockadditionmapping_offset = avio_tell(pb);
-@@ -1755,4 +1803,5 @@
+@@ -1755,4 +1823,5 @@
      }
  
 +#endif
      sd = av_packet_side_data_get(par->coded_side_data, par->nb_coded_side_data,
                                   AV_PKT_DATA_DOVI_CONF);
-@@ -2832,4 +2881,7 @@
+@@ -1939,4 +2008,7 @@
+ 
+     track_master = start_ebml_master(pb, MATROSKA_ID_TRACKENTRY, 0);
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX && CONFIG_MATROSKA_MUXER
++    track->entry_size_offset = track_master.pos - track_master.sizebytes;
++#endif
+     put_ebml_uint(pb, MATROSKA_ID_TRACKNUMBER, track->track_num);
+     put_ebml_uid (pb, MATROSKA_ID_TRACKUID,    track->uid);
+@@ -2668,5 +2740,5 @@
+     // We write a SeekHead at the beginning to point to all other level
+     // one elements (except Clusters).
+-    mkv_start_seekhead(mkv, pb);
++    mkv_start_seekhead(s);
+ 
+     ret = mkv_write_info(s);
+@@ -2832,4 +2904,7 @@
  }
  
 +#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -113,13 +167,13 @@
 +#else
  static void mkv_write_blockadditional(EbmlWriter *writer, const uint8_t *buf,
                                        size_t size, uint64_t additional_id)
-@@ -2841,4 +2893,5 @@
+@@ -2841,4 +2916,5 @@
  }
  
 +#endif
  static int mkv_write_block(void *logctx, MatroskaMuxContext *mkv,
                             AVIOContext *pb, const AVStream *st,
-@@ -2848,10 +2901,15 @@
+@@ -2848,10 +2924,15 @@
  {
      const AVCodecParameters *par  = st->codecpar;
 +#if !CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -136,7 +190,7 @@
 +#endif
      int ret;
  
-@@ -2906,4 +2964,9 @@
+@@ -2906,4 +2987,9 @@
  
      ebml_writer_open_master(&writer, MATROSKA_ID_BLOCKADDITIONS);
 +#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -146,13 +200,34 @@
 +#else
      side_data = av_packet_get_side_data(pkt,
                                          AV_PKT_DATA_MATROSKA_BLOCKADDITIONAL,
-@@ -2942,4 +3005,5 @@
+@@ -2942,4 +3028,5 @@
      }
  
 +#endif
      ebml_writer_close_or_discard_master(&writer);
  
-@@ -3360,4 +3424,7 @@
+@@ -3217,4 +3304,8 @@
+     return mkv_write_packet(s, pkt);
+ }
++
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX && CONFIG_MATROSKA_MUXER
++#include <mkv_track_growth.h>
++#endif
+ 
+ static int mkv_write_trailer(AVFormatContext *s)
+@@ -3329,4 +3420,11 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX && CONFIG_MATROSKA_MUXER
++    if (!IS_WEBM(mkv) && mkv->track.bc) {
++        ret = mkv_grow_track_mappings(mkv, s->nb_streams);
++        if (ret < 0)
++            return ret;
++    }
++#endif
+     ret = mkv_write_seekhead(pb, mkv, 1, mkv->info.pos);
+     if (ret < 0)
+@@ -3360,4 +3458,7 @@
                  avio_seek(track_bc, track->blockadditionmapping_offset, SEEK_SET);
  
 +#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
@@ -160,7 +235,7 @@
 +#else
                  put_ebml_uint(track_bc, MATROSKA_ID_TRACKMAXBLKADDID,
                                track->max_blockaddid);
-@@ -3370,4 +3437,5 @@
+@@ -3370,4 +3471,5 @@
                      end_ebml_master(track_bc, mapping_master);
                  }
 +#endif
