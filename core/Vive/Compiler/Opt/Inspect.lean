@@ -107,14 +107,12 @@ def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.
 def concreteWorker (source : Checked) (r : Request) : Result (Checked × String × List (String × String)) := do
   let (graph,names) ← source.reachableNamed r.root
   let name := r.worker.getD r.root
-  let spelling := fun (i : ProcInstance) => if i.types.isEmpty then i.name else
-    i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
   let resolved ← if (graph.findProc? name).isSome then pure name else
-    match names.filter (fun (i,_) => spelling i == name || i.name == name) with
+    match names.filter (fun (i,_) => i.spelling == name || i.name == name) with
     | [(_,symbol)] => pure symbol
     | [] => pure name
-    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => spelling i))
-  return (graph,resolved,names.map fun (i,n) => (spelling i,n))
+    | hits => throw ("ambiguous instance: " ++ String.intercalate ", " (hits.map fun (i,_) => i.spelling))
+  return (graph,resolved,names.map fun (i,n) => (i.spelling,n))
 
 private def wordGuards (w : Procedure) (r : Request) := Id.run do
   let p := w.proc

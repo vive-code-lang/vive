@@ -171,14 +171,20 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let comparesText := !schema.isEmpty && m.graph.procs.any fun q => q.code.any fun ins => ins matches .step (.host (.textEq ..)) ..
   -- Each entry supplies a constant projection table. Inline this call so Clang can
   -- substitute its getters throughout the worker even when several entries share it.
+  let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters params ++ ")"
   let wrapper := fun name useShape =>
-    [(if useShape then "__attribute__((visibility(\"hidden\"))) " else "") ++ "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters params ++ ") {"] ++
+    [(if useShape then "__attribute__((visibility(\"hidden\"))) " else "") ++ signature name ++ " {"] ++
     (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";"]) ++
     (if m.fpEnvironment then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
     context ++ cs.flatMap Prod.snd ++ locals ++
     (if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]) ++ ["  if (" ++ target ++ ") return " ++ ret true ++ ";", "  return " ++ ret false ++ ";", "}"]
-  let code := String.intercalate "\n" (foreigns ++ ["struct " ++ resultName ++ " {", "  bool ok;"] ++ fields ++ ["};"] ++
+  let resultType := HostABI.resultType symbol fields
+  let code := String.intercalate "\n" (foreigns ++ [resultType] ++
     wrapper symbol false ++ (if shapes.isEmpty then [] else wrapper shapedName true))
+  let declaration := signature symbol ++ ";"
+  let publicHeader := HostABI.hostHeaderStart symbol ++ HostABI.resultIncludes ++
+    (if needsTable then "struct vv_host_api;\n" else "") ++
+    resultType ++ declaration ++ "\n#endif\n"
   let (returnType, convert) := rustResult outputs decl
   let generics := if schema.isEmpty || concrete.isSome then "'call" else "'call, H: Host"
   let resolve := fun (t : String) => if concrete.isSome then t.replace "H::" "<BoundHost as Host>::" else t
@@ -209,6 +215,6 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
     "pub fn evaluate<" ++ generics ++ ">(" ++ joined safe ++ ") -> " ++ returnType ++ (if concrete.isSome then "" else Rust.bounds schema) ++ " {"] ++ borrowedRoots ++ [
     "    let out = unsafe { " ++ invoke ++ " };"] ++
     (if m.fpEnvironment then ["    assert!(out.admitted, \"unsupported native floating-point environment\");"] else []) ++ ["    " ++ convert, "}", "}", "pub use self::binding::evaluate;"])
-  return {code, rustBinding := some binding}
+  return {code, signature := signature symbol, typedHeader := some publicHeader, rustBinding := some binding}
 
 end Vive.Core.Native.BorrowedABI

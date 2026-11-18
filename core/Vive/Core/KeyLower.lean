@@ -8,6 +8,10 @@ namespace Vive.Core
 
 open KeyLower (keyOperand? concreteInstances sourceGraph?)
 
+def ProcInstance.spelling (i : ProcInstance) : String :=
+  if i.types.isEmpty then i.name else
+    i.name ++ "<" ++ String.intercalate "," (i.types.map Ty.spelling) ++ ">"
+
 private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind : Keys.Kind) (t : Ty) :
     Result (List (Keys.Kind × Ty)) := do
   if seen.contains (kind,t) then return seen
@@ -93,7 +97,7 @@ def Checked.reachableNamed (p : Checked) (entry : String) : Result (Checked × L
 
 /-- All roots of a batch share source-body decisions and the lexical index.
     A parameterized callee still resolves its own substitution and dispatch. -/
-def Checked.prepareRoots (p : Checked) : String → Result Checked :=
+def Checked.prepareRoots (p : Checked) : String → Result (Checked × List (ProcInstance × String)) :=
   let bodies := p.procs.foldr (fun q m => m.insert q.decl.name
       (q, Thunk.mk fun _ => KeyLower.reusableBody p q,
        Thunk.mk fun _ => do p.selectCallees (← q.calleesAt [])))
@@ -106,8 +110,8 @@ def Checked.prepareRoots (p : Checked) : String → Result Checked :=
       let (q,_,callee) ← find inst.name
       if inst.types.isEmpty then callee.get else p.selectCallees (← q.calleesAt inst.types)
     if let some graph ← KeyLower.sourceGraphWith p (fun n => (find n).map Prod.fst)
-        (fun q => bodies[q.decl.name]?.any (·.2.1.get)) all then return graph
-    return (← lowerInstances p entry all false).1
+        (fun q => bodies[q.decl.name]?.any (·.2.1.get)) all then return (graph,[])
+    lowerInstances p entry all false
 
 /-- All native roots in a link share one concrete instantiation and method resolution. -/
 def Checked.specializeRoots (p : Checked) (roots : List String) : Result (Checked × List (ProcInstance × String)) := do

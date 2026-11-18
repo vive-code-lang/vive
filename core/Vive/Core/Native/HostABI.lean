@@ -122,17 +122,30 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
     (viewGuards [group]).map ("  " ++ ·) ++ ["  } else {"] ++
     separate.map ("  " ++ ·) ++ ["  }"]
 
-structure Wrapper where
-  code : String
-  header : Option String := none
+structure Interface where
+  signature : String
+  typedHeader : Option String := none
+  emitHeader : Bool := false
   rustBinding : Option String := none
   valueSignature : Option ValueSignature := none
+
+def Interface.declaration (i : Interface) := i.signature ++ ";"
+
+def Interface.publicHeader (i : Interface) : String :=
+  i.typedHeader.getD (resultIncludes ++ i.declaration ++ "\n")
+
+def Interface.header (i : Interface) : Option String :=
+  if i.emitHeader then i.typedHeader else none
+
+structure Wrapper extends Interface where
+  code : String
 
 private def resultTypeStart (symbol : String) : String :=
   let guard := "VV_RESULT_TYPE_" ++ symbol
   String.intercalate "\n" ["#ifndef " ++ guard, "#define " ++ guard, "struct " ++ symbol ++ "_result {", "  bool ok;", ""]
 
-private def resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
+def resultType (symbol : String) (fields : List String) :=
+  resultTypeStart symbol ++ String.intercalate "\n" (fields ++ ["};", "#endif", ""])
 
 def resultHeaderStart (symbol : String) : String := resultIncludes ++ resultTypeStart symbol
 
@@ -180,8 +193,10 @@ private def copiedBuffer (layout : Layout) (entry : Proc) (symbol target : Strin
     (if banked then frames.dispose entry.name "rows" 0 args.length else []) ++
     ["  if (status != 1) return false;", "  *result = x1;", "  return true;"]
   let signature := (if embedded then "static inline " else "") ++ "bool " ++ symbol ++ "(" ++ (if workspace then "vv_word_workspace *workspace, " else "") ++ "const uint64_t *data, size_t count, uint64_t *result)"
-  let header := if workspace && !embedded then some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ signature ++ ";\n#endif\n") else none
-  return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}", header}
+  let typedHeader := if workspace then
+    some (hostHeaderStart symbol ++ "#include \"vive_frame.h\"\n" ++ signature ++ ";\n#endif\n") else none
+  return {code := signature ++ " {\n" ++ String.intercalate "\n" lines ++ "\n}",
+          signature, typedHeader, emitHeader := !embedded}
 
 def checkSymbol (symbol : String) (runtimeLinked : Bool) : Result Unit := do
   unless isSymbol symbol do throw "export symbol must be an ASCII C identifier starting with 'vive_'"
@@ -241,9 +256,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     if Identifier.valid s.name then "out_" ++ s.name else "out" ++ toString i) else []
   let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
   let stateArg := if state.isSome then ["vv_slot_state *state"] else []
-  let signature := ret ++ " " ++ symbol ++ "(" ++ cParameters (stateArg ++ inputs.flatMap (Input.cParameters layout.namePrefix) ++ pointers.map ("uint64_t *" ++ ·)) ++ ")"
+  let params := stateArg ++ inputs.flatMap (Input.cParameters layout.namePrefix) ++ pointers.map ("uint64_t *" ++ ·)
+  let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbol ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
-    resultTypeStart symbol ++ String.intercalate "\n" (fields.map (fun f => "  uint64_t " ++ f ++ ";") ++ ["};", "#endif", ""])
+    resultType symbol (fields.map fun f => "  uint64_t " ++ f ++ ";")
     else ""
   let failure := if byValue then "(" ++ ret ++ "){0}" else "false"
   let success := if byValue then
@@ -263,17 +279,19 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
     guardHostRanges views pointers module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
-  let code := typeDecl ++ (if embedded then "static inline " else "") ++ signature ++ " {\n" ++
+  let code := typeDecl ++ signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
-  let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews
-  let borrowed := inputs.any fun i => i matches .host ..
-  let hostIncludes := if !borrowed && state.isNone then "" else "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
-  let header := if embedded then none else if byValue then
-    some (resultIncludes ++ typeDecl ++ hostIncludes ++ signature ++ ";\n")
-    else if borrowed || state.isSome then
-      some (hostHeaderStart symbol ++ resultIncludes ++ hostIncludes ++ signature ++ ";\n#endif\n")
+  let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
+  let typedHeader := if byValue || needsHostTypes then
+    let hostIncludes := if needsHostTypes then
+      let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews
+      "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
+      else ""
+    let header := resultIncludes ++ typeDecl ++ hostIncludes ++ signature ++ ";\n"
+    some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
-  return { code, header, valueSignature := if byValue && header.isSome then some ⟨inputs, fields⟩ else none }
+  return { code, signature, typedHeader, emitHeader := !embedded,
+           valueSignature := if byValue && !embedded then some ⟨inputs, fields⟩ else none }
 
 end HostABI
 
