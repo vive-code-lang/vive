@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module deque_client;
+import std.deque as deque;
+pub domain Mode = 0..7;
+pub domain Item = 0..127;
+pub domain Code = 0..18446744073709551615;
+pub sum Report { Complete(deque.Count,deque.Count,Code), GrowthRefused(deque.Count,deque.Count,Code), OpenRefused, OperationRefused, Invalid }
+
+pub run(mode:Mode,first:Item,second:Item,item:deque.Value)->Report {
+  capacity:deque.Count := 4;
+  if mode==0 { capacity = 0; }
+  if mode==1 || mode==2 { capacity = 3; }
+  if mode==7 { capacity = 2; }
+  match deque.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(queue) => {
+      broken := false;
+      accepted := true;
+      if mode>=2 {
+        match deque.push_back(queue,deque.Value(first)) { Err(_) => { broken = true; } Ok(_) => {} }
+        if !broken {
+          if mode==2 { match deque.push_front(queue,deque.Value(second)) { Err(_) => { broken = true; } Ok(_) => {} } }
+          else { match deque.push_back(queue,deque.Value(second)) { Err(_) => { broken = true; } Ok(_) => {} } }
+        }
+        if !broken {
+          if mode==2 || mode==6 { match deque.push_back(queue,item) { Err(_) => { broken = true; } Ok(_) => {} } }
+          else { match deque.push_back(queue,33) { Err(_) => { broken = true; } Ok(_) => {} } }
+        }
+      }
+      if broken { closed := deque.release(queue); return OperationRefused(); }
+      if mode>=3 && mode<=5 {
+        match deque.pop_front(queue) { Err(_) => { closed := deque.release(queue); return Invalid(); } Ok(value) => { if value!=deque.Value(first) { closed := deque.release(queue); return Invalid(); } } }
+        match deque.pop_front(queue) { Err(_) => { closed := deque.release(queue); return Invalid(); } Ok(value) => { if value!=deque.Value(second) { closed := deque.release(queue); return Invalid(); } } }
+        match deque.push_back(queue,44) { Err(_) => { closed := deque.release(queue); return OperationRefused(); } Ok(_) => {} }
+        match deque.push_back(queue,55) { Err(_) => { closed := deque.release(queue); return OperationRefused(); } Ok(_) => {} }
+      }
+      if mode==4 || mode==5 {
+        match deque.push_back(queue,66) { Err(_) => { closed := deque.release(queue); return OperationRefused(); } Ok(_) => {} }
+        match deque.push_back(queue,item) { Err(_) => { accepted = false; } Ok(_) => {} }
+      }
+      expected_item:deque.Value := 77;
+      if mode==2 || mode==6 { expected_item = 33; }
+      if item!=expected_item { closed := deque.release(queue); return Invalid(); }
+      length:deque.Count := 0; after_cap:deque.Count := 0;
+      match deque.len(queue) { Err(_) => { closed := deque.release(queue); return OperationRefused(); } Ok(value) => { length = value; } }
+      match deque.capacity(queue) { Err(_) => { closed := deque.release(queue); return OperationRefused(); } Ok(value) => { after_cap = value; } }
+      contents:Code := 1;
+      while true {
+        if mode==6 {
+          match deque.pop_back(queue) { Err(_) => { break; } Ok(value) => { contents = contents*257+Code(value); } }
+        } else {
+          match deque.pop_front(queue) { Err(_) => { break; } Ok(value) => { contents = contents*257+Code(value); } }
+        }
+      }
+      remaining:deque.Count := 0;
+      match deque.len(queue) { Err(_) => { closed := deque.release(queue); return OperationRefused(); } Ok(value) => { remaining = value; } }
+      closed := deque.release(queue);
+      if remaining!=0 { return Invalid(); }
+      if !accepted { return GrowthRefused(length,after_cap,contents); }
+      return Complete(length,after_cap,contents);
+    }
+  }
+}

@@ -1,0 +1,258 @@
+{
+  "schema": "std-deque-source-inputs-1",
+  "source_files": {
+    "application.vive": "caa0d7aeef8945feeb613fe9b13fe447053ad920d8800b99e84171a0b94b709a",
+    "std/deque.vive": "49b0f75695217a7ca46936f63f677760ff353fc8e2c12d387b6ceeb5b307820e"
+  },
+  "cases_sha256": "e4c321f17ed3569da78c5a5a5b74ce2dd674948df7810cfe138269f1b9fa8f54",
+  "dependencies": {
+    "core/std/owned_deque.vive": "dd8b4ab0b5818a2d09586145200266ed5787fbb37bbaa40a60ae034d0cfb2ec5",
+    "core/std/ordered_bound.vive": "618cfc79e6a905b21687aab4c5632571e3aad30f71f83344d628d9a0b6932d9c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "production_module_sha256": "49b0f75695217a7ca46936f63f677760ff353fc8e2c12d387b6ceeb5b307820e",
+  "checked_query_shapes": {
+    "deque_capacity_ref": {
+      "name": "deque_capacity_ref<word>",
+      "parameters": [
+        {
+          "type": "ref<Deque<word>>",
+          "name": "deq",
+          "mode": "read"
+        }
+      ],
+      "success": [
+        {
+          "type": "word",
+          "name": "cap"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "deq:ref<Deque<word>>",
+          "cap:word"
+        ],
+        "err": [
+          "deq:ref<Deque<word>>"
+        ],
+        "entry": [
+          "deq:ref<Deque<word>>",
+          "cap?:word"
+        ]
+      }
+    },
+    "deque_drop": {
+      "name": "deque_drop<word>",
+      "parameters": [
+        {
+          "type": "Deque<word>",
+          "name": "deq",
+          "mode": "take"
+        }
+      ],
+      "success": [],
+      "failure": [],
+      "frame": {
+        "ok": [],
+        "err": [],
+        "entry": [
+          "deq:Deque<word>"
+        ]
+      }
+    },
+    "deque_init": {
+      "name": "deque_init<word>",
+      "parameters": [
+        {
+          "type": "word",
+          "name": "cap",
+          "mode": "read"
+        }
+      ],
+      "success": [
+        {
+          "type": "Deque<word>",
+          "name": "deq"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "cap:word",
+          "deq:Deque<word>"
+        ],
+        "err": [
+          "cap:word"
+        ],
+        "entry": [
+          "deq?:Deque<word>",
+          "cap:word"
+        ]
+      }
+    },
+    "deque_len_ref": {
+      "name": "deque_len_ref<word>",
+      "parameters": [
+        {
+          "type": "ref<Deque<word>>",
+          "name": "deq",
+          "mode": "read"
+        }
+      ],
+      "success": [
+        {
+          "type": "word",
+          "name": "len"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "deq:ref<Deque<word>>",
+          "len:word"
+        ],
+        "err": [
+          "deq:ref<Deque<word>>"
+        ],
+        "entry": [
+          "deq:ref<Deque<word>>",
+          "len?:word"
+        ]
+      }
+    },
+    "deque_pop_back": {
+      "name": "deque_pop_back<word>",
+      "parameters": [
+        {
+          "type": "Deque<word>",
+          "name": "deq",
+          "mode": "edit"
+        }
+      ],
+      "success": [
+        {
+          "type": "word",
+          "name": "item"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "deq:Deque<word>",
+          "item:word"
+        ],
+        "err": [
+          "deq:Deque<word>"
+        ],
+        "entry": [
+          "deq:Deque<word>",
+          "item?:word"
+        ]
+      }
+    },
+    "deque_pop_front": {
+      "name": "deque_pop_front<word>",
+      "parameters": [
+        {
+          "type": "Deque<word>",
+          "name": "deq",
+          "mode": "edit"
+        }
+      ],
+      "success": [
+        {
+          "type": "word",
+          "name": "item"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "deq:Deque<word>",
+          "item:word"
+        ],
+        "err": [
+          "deq:Deque<word>"
+        ],
+        "entry": [
+          "deq:Deque<word>",
+          "item?:word"
+        ]
+      }
+    },
+    "deque_push_back": {
+      "name": "deque_push_back<word>",
+      "parameters": [
+        {
+          "type": "Deque<word>",
+          "name": "deq",
+          "mode": "edit"
+        },
+        {
+          "type": "word",
+          "name": "item",
+          "mode": "take"
+        }
+      ],
+      "success": [],
+      "failure": [
+        {
+          "type": "word",
+          "name": "item"
+        }
+      ],
+      "frame": {
+        "ok": [
+          "deq:Deque<word>"
+        ],
+        "err": [
+          "deq:Deque<word>",
+          "item:word"
+        ],
+        "entry": [
+          "deq:Deque<word>",
+          "item:word"
+        ]
+      }
+    },
+    "deque_push_front": {
+      "name": "deque_push_front<word>",
+      "parameters": [
+        {
+          "type": "Deque<word>",
+          "name": "deq",
+          "mode": "edit"
+        },
+        {
+          "type": "word",
+          "name": "item",
+          "mode": "take"
+        }
+      ],
+      "success": [],
+      "failure": [
+        {
+          "type": "word",
+          "name": "item"
+        }
+      ],
+      "frame": {
+        "ok": [
+          "deq:Deque<word>"
+        ],
+        "err": [
+          "deq:Deque<word>",
+          "item:word"
+        ],
+        "entry": [
+          "deq:Deque<word>",
+          "item:word"
+        ]
+      }
+    }
+  },
+  "no_compiler_execution": true
+}
