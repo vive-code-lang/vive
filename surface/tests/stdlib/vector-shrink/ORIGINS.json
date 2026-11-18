@@ -1,0 +1,53 @@
+{
+  "schema": "std-vector-shrink-source-origins-1",
+  "source_revision": "d8081e84e80f4ad0cec78ae0825148475480b87e",
+  "references": {
+    "surface/std/vector.vive": {
+      "git_blob": "c0c07e8c4d7564bb66c4e58c358673a757fa9c10",
+      "sha256": "22f45f3bab4c0c3c9e541bc1779c395f18b9832a5948f0f20c15f1a15954a1b5"
+    },
+    "core/std/vector_transfer.vive": {
+      "git_blob": "1947c73eebe02b88062498c1dba60f257265f0a3",
+      "sha256": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463"
+    },
+    "core/std/owned_vector.vive": {
+      "git_blob": "4d5a8acdbc21c8e97e5ded34caa69391e8605f83",
+      "sha256": "4f2020659c26bb4fbc7d2feb0115e02a2c22aa0d0d7d6bf29eeca636db54bd45"
+    },
+    "core/runtime/vive_core.h": {
+      "git_blob": "51d55154f22037bb1443ea2746dbf714add146af",
+      "sha256": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99"
+    },
+    "core/Vive/Core/Reference/Primitive.lean": {
+      "git_blob": "e63f64068871e64b335b701fcbe06f13da1af199",
+      "sha256": "c15850bb03c9f1eaac5594c3e3e45d35b09f0bf830c59868cb9a709e226682f9"
+    },
+    "surface/tests/collections/vector/Reference.lean": {
+      "git_blob": "feb0219f49073015a38a17113385f517eb8a93a1",
+      "sha256": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb"
+    },
+    "surface/tests/collections/vector/observer.c": {
+      "git_blob": "31e72c22b7bc07acd89eeb94f4cfa1252c05d97b",
+      "sha256": "37812484fe7c16801434cda4c21a418d681e7b69f7b8b666e044ce50f2f5f526"
+    }
+  },
+  "draft_files": {
+    "application.vive": "3de8d5b0860a1a29ee7cb947a9c7b0d73ca5b2edb31d8e38ea2bda51aee5002a",
+    "observer.c": "179d6ea774f8b4ced52abf2fec0ad9160f79e17692fadf11316d4ce8ceb0fd35",
+    "CASES.json": "b13b556d5fdf44488a2a863d3b55e038e8025d2d5c059792203a7c1b664960c7"
+  },
+  "no_compiler_change": true,
+  "stdlib_bound_not_regenerated": true,
+  "original_observer_immutable": true,
+  "source_rules": [
+    "Native shrink target is old capacity if floor>=cap; otherwise max(live length,floor). target==cap returns true without allocator; target0 frees directly without realloc; positive reduction reallocates target*word_stride.",
+    "Reference target=max(live length,floor); old<=target no-op; request0 neither denies nor increments attempts.",
+    "New allocator replaces any nonzero resize with fresh memory, copies exactly min(old_bytes,new_bytes), and frees old only after success. Denied allocation never copies/frees old.",
+    "All returned cases drain exact original contents; selected raw guard occurs before drain and observes only no-publication/cleanup, not full internal contents."
+  ],
+  "limits": [
+    "Eight finite manual histories; no whole-agent/performance/size/native-proof claim.",
+    "Actual resize events are physical allocator callbacks, not Source capacity/length API or finalizer ordering.",
+    "Declared shrink operations already exist in std.vector; Source/front-end/ABI/Core profiles remain unchanged."
+  ]
+}
