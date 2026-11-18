@@ -27,8 +27,9 @@ _Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
 
 /* Clang lowers the elementwise builtin to a constrained square root under
    FENV_ACCESS. A libm call annotated const can disappear when only its
-   exception flags are observed, even inside a precise arithmetic scope. */
-#if defined(__clang__)
+   exception flags are observed, even inside a precise arithmetic scope.
+   Keep the library call when it must also set errno on a domain error. */
+#if defined(__clang__) && defined(__NO_MATH_ERRNO__)
 #if __has_builtin(__builtin_elementwise_sqrt)
 #define VV_IEEE_SQRT32 __builtin_elementwise_sqrt
 #define VV_IEEE_SQRT64 __builtin_elementwise_sqrt
