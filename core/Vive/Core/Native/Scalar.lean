@@ -47,7 +47,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .convert p q i => return fpBits q (fpCast q (load p i))
   | .neg p i => return place i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
   | .sqrt p i =>
-    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
+    let fn := s!"VV_IEEE_SQRT{p.width}("
     return fpBits p (fn ++ load p i ++ ")")
   | .binary p fn i j =>
     return fpBits p (load p i ++ " " ++ fn.symbol ++ " " ++ load p j)
