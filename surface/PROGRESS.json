@@ -106,7 +106,8 @@
     "Ordinary Core vector capacity accessor and std.vector.capacity word binding read element-slot capacity using unchanged S024 immutable resource-view/drop authority and compiler tools; general indexing/escaping borrows/native owner ABI stay excluded (S-LIBRARY-025).",
     "Nonescaping std.vector.get uses one immutable resource view plus exact named scalar value inputs, checked retained reference-only ownerViews mapping and word-only local borrow/copy/drop; ordinary bounds Err leaves custody intact and no Source element reference escapes (S-LIBRARY-026).",
     "Ordinary Source std.vector.find composes len/get/while to return exact Search first Found(Count), Missing or ReadRefused, preserving owner/contents/capacity without allocation; normal-provider refusal noncoverage and finite full-word-key scope stay explicit, with no compiler/Core/count-loop gate change (S-LIBRARY-027).",
-    "Ordinary std.vector insert/remove/swap_remove aliases use existing checked word instances, retain one edited owner and preserve caller item/index scalar snapshots; ordered versus swap-last results and bounds/growth refusal retain distinct finite qualification, with no compiler/Core/owner-count permission change (S-LIBRARY-028)."
+    "Ordinary std.vector insert/remove/swap_remove aliases use existing checked word instances, retain one edited owner and preserve caller item/index scalar snapshots; ordered versus swap-last results and bounds/growth refusal retain distinct finite qualification, with no compiler/Core/owner-count permission change (S-LIBRARY-028).",
+    "Immutable resource queries admit existing catalog-revalidated ordinary opaque named all-word carriers while preserving exact Source nominal/finalizer/duty identities, retained-reference/scalar/readonly/drop gates and existing vector behavior; no host/anchor/escaping or Core/native ABI expansion (S-LIBRARY-029)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -121,7 +122,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "2d6fdf41741ca636706b25575a80bdff8a9844a7",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Extend call-scoped readonly resource queries beyond word buffers to existing closed ordinary Core nominal carriers, preserving exact finalizer/Source nominal identity, no-loan scalar outputs, readonly origin guards and both-exit reference drop. Inspect a genuine existing opaque-resource provider and freeze accepted/refused behavior before widening the current carrier restriction; general escaping/host-owned/anchored borrows remain separate.",
+  "next_milestone": "Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied.",
   "milestones": [
     {
       "id": "S0",
@@ -624,41 +625,59 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-028 indexed vector mutations qualified",
-    "library_revision": "cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7",
-    "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
-    "frozen_packet_revision": "52b404ff97eef02d76c5b667c587ad33c56b144b",
-    "qualification_source_revision": "b4a0a966e062721049c98525aed8a6267d539942",
+    "status": "S-LIBRARY-029 ordinary nominal resource views qualified",
+    "implementation_revision": "b7a89ae1d90747e510a3093879630df22e84ee6d",
+    "tools_source": "b7a89ae1d90747e510a3093879630df22e84ee6d",
+    "frozen_packet_revision": "83820ce7b6fedd388492abac9e8b040de63699b1",
+    "qualification_source_revision": "b3ed6d35e438aa30367eb1c4a7730bb3889a1ede",
     "checks": {
+      "build": {
+        "actual_exit": 0,
+        "seconds": 104.64297895302298
+      },
       "focused": {
         "actual_exit": 0,
-        "methods": 49,
-        "unittest_seconds": 4.687,
-        "supervised_seconds": 4.859191646974068
+        "methods": 53,
+        "unittest_seconds": 4.885,
+        "supervised_seconds": 5.106718123017345
       },
-      "admission": {
+      "initial_admission_fence_receiver": {
+        "actual_exit": 1,
+        "seconds": 2.1395777750294656,
+        "commands_completed": 12,
+        "note": "All12 child commands0; original fixture-count assertion stops before fence targets. Preserved."
+      },
+      "corrected_fences": {
         "actual_exit": 0,
-        "commands": 6,
-        "seconds": 0.5223271790309809
+        "seconds": 0.972655315999873,
+        "commands": 4,
+        "expected_refusals": 2,
+        "note": "Actual CLI statuses0,2,0,2; exact S_TYPE and S_RESOURCE."
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 23.268310988030862,
+        "seconds": 51.336770461988635,
         "counts": {
-          "commands": 18,
-          "Reference": 24,
-          "native": 48,
-          "maps": 2,
-          "ELFs": 4
+          "commands": 36,
+          "Reference": 32,
+          "native": 64,
+          "maps": 4,
+          "ELFs": 8
         },
-        "note": "Twelve independent histories, Source scalar snapshots, no sanitizer or compiler rebuild."
+        "note": "Eight independent histories repeated across matched treatments; query Err unexecuted. No sanitizer/full rerun."
       }
     },
-    "guide": "surface/tests/stdlib/vector-mutations/QUALIFIED.md",
+    "guide": "surface/tests/resources/nominal-views/QUALIFIED.md",
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/vector-find/QUALIFIED.md",
-      "qualification_source_revision": "3ff689ea54da982e688a8f6171f35e7dfc0a1b8b"
+      "guide": "surface/tests/stdlib/vector-mutations/QUALIFIED.md",
+      "qualification_source_revision": "b4a0a966e062721049c98525aed8a6267d539942"
     },
+    "next": [
+      "Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied."
+    ],
+    "limits": [
+      "One catalog-revalidated ordinary opaque named all-word carrier or existing word buffer, exact retained reference and scalar inputs/outputs; readonly/drop/Source identity unchanged. No host/constructible/anchor/paired/field exposure, escaping/generic/pending/policy expansion, Core/native ABI/global-purity/callee-fault/performance/native-proof claim."
+    ],
     "batch_full": {
       "actual_exit": 0,
       "logical_methods": 3062,
@@ -686,12 +705,6 @@
         "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
       ]
     },
-    "next": [
-      "Extend call-scoped readonly resource queries beyond word buffers to existing closed ordinary Core nominal carriers, preserving exact finalizer/Source nominal identity, no-loan scalar outputs, readonly origin guards and both-exit reference drop. Inspect a genuine existing opaque-resource provider and freeze accepted/refused behavior before widening the current carrier restriction; general escaping/host-owned/anchored borrows remain separate."
-    ],
-    "limits": [
-      "Three Source word-instance aliases, same checked single edited owner, immutable caller item/index snapshots and fresh-word/singleton outputs. No Core/compiler/grammar/lowerer/ABI/provider/owner-count change, generic/owning element, escaping borrow, replacement/exchange or native owner permission. Finite MAX-index/refused growth is not full extent/exhaustion or performance/theorem evidence."
-    ],
     "earlier_batch_full": {
       "actual_exit": 0,
       "logical_methods": 3041,
@@ -729,7 +742,7 @@
     },
     "earlier_batch_full_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
     "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json",
-    "receipt_directory": ".research-cache/evidence/vector-mutations-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/nominal-resource-views-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",

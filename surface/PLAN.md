@@ -1012,17 +1012,24 @@ histories and exact Search outcome/preservation evidence at their original pins.
 ReadRefused remains unexecuted with normal checked providers; the full-word key
 is not MAX extent or allocation-exhaustion coverage.
 
-## Current checkpoint: indexed vector mutation aliases
+## Delivered: indexed vector mutation aliases
 
-[S028 qualification](tests/stdlib/vector-mutations/QUALIFIED.md) records ordinary
-Source insert/remove/swap_remove and twelve independent literal histories. Order,
-refusal preservation and reusable item/index snapshots are distinct obligations;
-fresh-word/singleton outputs and exact single-owner maps remain unchanged. This
-adds no Core/compiler/grammar/lowerer/ABI/provider/owner-count permission. Earlier
-search/query and accumulated regression receipts keep their original pins.
-Paired specifications are draft312 / contract324.
+[S028 qualification](tests/stdlib/vector-mutations/QUALIFIED.md) keeps its twelve
+independent histories, reusable scalar snapshots and exact single-owner/mapping
+qualification at original pins. No Core/compiler change was required there.
 
-All 49 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 24 Reference and 48 native observations, two maps, inline/shared O0/O2. Twelve independent histories distinguish ordered insertion/removal from swap-last removal, live-end insertion, empty/end/MAX-index refusal and refused growth preserving contents. Direct std.Count/std.Value caller arguments survive physical Core index edits/item consumption; Source checks the index against an independent literal and item against a separate input, then publishes item7. Actual fresh removal payloads, ordered content codes, raw outputs, allocation/free callbacks and zero live blocks match literals. Existing observer/compiler/Core/ABI stay unchanged. Prior 3062 full remains separately pinned before these aliases; no new full/sanitizer, generic owning-element, replacement, performance/size/token or theorem claim follows.
+## Current checkpoint: ordinary nominal resource views
+
+[S029 qualification](tests/resources/nominal-views/QUALIFIED.md) records existing
+opaque deque queries over catalog-revalidated ordinary named all-word carriers.
+Seeded physical maps do not bypass classification; shared carriers never merge
+Source nominals, finalizers or duties. Retained exact references, scalar payloads,
+readonly and ordinary-edge drop gates remain. No Core library/checker/IR/native
+ABI or host/anchor/escaping/generic/pending/policy permission follows. The earlier
+accumulated full retains its original pins and predates this extension.
+Paired specifications are draft313 / contract325.
+
+Build and 53 focused methods exit 0. All twelve original Source/API/emit/Core child commands exit 0; their combined receiver then exits 1 before fence targets because the frozen mirror-query recipe expected one occurrence and the actor contains two. Original Source, recipe and failed receipt remain unchanged. Additive FENCES-CORRECTION at c03d13ccd corrects only that count; four corrected fence commands produce expected [0,2,0,2] with S_TYPE/S_RESOURCE and supervisor0. Runtime/supervisor exit0: all36 commands,32 Reference/64 native observations,four maps,eight independent histories repeated across two treatments and inline/shared O0/O2. Genuine opaque Deque queries preserve FIFO values,clear/reuse,growth/refusal and two live distinct Source nominal/finalizer identities. Actual raw outputs,backing requests/free callbacks and zero live blocks match literals. Reader ordinary Err remains unexecuted. Nominal flag negatives may reject earlier in existing resource classification; seeded-map revalidation is source-reviewed, with no fabricated positive metadata. No Core/checker/ABI, escaping/host-owned/anchored borrow,purity/fault theorem,full/sanitizer or performance claim follows.
 
 ## Current accumulated regression
 
@@ -1045,4 +1052,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Extend call-scoped readonly resource queries beyond word buffers to existing closed ordinary Core nominal carriers, preserving exact finalizer/Source nominal identity, no-loan scalar outputs, readonly origin guards and both-exit reference drop. Inspect a genuine existing opaque-resource provider and freeze accepted/refused behavior before widening the current carrier restriction; general escaping/host-owned/anchored borrows remain separate.
+Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied.
