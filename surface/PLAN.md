@@ -962,17 +962,24 @@ S033 remains qualified at its [original pins](tests/resources/record-payload-con
 Shared validated fields retain exact site/duty/mapping authority and Result-record
 caller-header/public/default exclusions.
 
-## Current checkpoint: two retained word collections
+## Delivered: two retained word collections
 
-S-LIBRARY-021 uses the checked Catalog/frame, exact names+carriers and distinct
-locally owned duties for private explicit two-edit word-buffer calls. The old
-single-owner path, Source-body cap, ordinary local policy and lowerer/ABI remain.
-[Qualification](tests/collections/retained-pair/QUALIFIED.md) retains the initial
-missing-import failure, corrected build/focus and finite append/cleanup gates.
-Six Source fences do not imply independent malformed-Core/borrowed-guard replay.
-Earlier3028 full keeps its separate scope; no new performance/native theorem.
+S-LIBRARY-021 remains qualified at its [original pins](tests/collections/retained-pair/QUALIFIED.md).
+Only S022's strict certified forwarding site extends its local-owned-actual rule;
+other single-owner, arbitrary-body and native ownership boundaries remain.
 
-## Next: checked two-owner Source library forwarders
+## Current checkpoint: strict retained-pair forwarders
+
+S-LIBRARY-022 derives typed singleton-return-call paths from checked private
+providers, preserving exact immediate target/site/formal identities and empty
+Source effects. Ordinary external callers still need distinct local owners.
+Existing export aliases, transport and cleanup suffice. [Qualification](tests/collections/retained-forwarders/QUALIFIED.md)
+records the original untyped extra-bind fixture failure and typed Done correction,
+with no compiler or independent case-oracle change. Exactly ten S021 histories
+are reused across three composition routes; this is not a new behavioral corpus.
+Public native owner entries and arbitrary two-owner bodies remain excluded.
+
+## Earlier batch regression
 
 The accumulated five-feature batch passes 3041 distinct logical methods, with
 3046 executions because five imported fixtures were repeated. The subsequent
@@ -980,8 +987,6 @@ three-line import cleanup leaves 3041 discovered methods and passes the affected
 57-method focus. [Batch receipt](../docs/research/results/surface-batch-library-composition-linux-20261118.json)
 retains the original source/tools and repeats explicitly; no full rerun was needed.
 
-Reuse existing `export` shorthand for strict typed return-call paths ending at
-checked private retained-pair providers. Each forwarding site must preserve exact
-formal origins and alias checks. Keep arbitrary two-owner bodies, unseeded cycles
-and public native ownership excluded. Add module/alias treatments over the frozen
-collection histories before permission; this extension is proposed only.
+## Proposed next slice
+
+Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches.

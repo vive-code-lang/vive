@@ -7,30 +7,33 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-021 (#486) binds only private explicit providers with two edit ordinary
-finalizable resources and singleton numeric-domain Result arms. The actual
-checked frame has exactly two incoming word buffers retained on both exits,
-without loans/extras/outputs. Exact checked name+carrier mapping is one-to-one.
-Named actuals must resolve to distinct live locally owned duties, excluding
-Source retained/incoming or staged operands. Core retention is a separate fact.
+S-LIBRARY-022 (#487) derives strict typed return-call paths ending at checked
+private pair providers. Two explicit edit ordinary-resource formals, identical
+singleton numeric Result, exact procedure/formal origins and empty declared/
+inferred SOURCE effects are mandatory. Empty Source effects do not prohibit
+Core edit mutation. Only the exact certified immediate target/site may use the
+captured retained formal duties; external callers keep distinct local ownership.
+Existing export shorthand and shared/inline lowering remain unchanged.
 
 | Pin | Revision |
 | --- | --- |
-| Full packet | `7ed9ce7065643f6a27dd127408e07dc60239b615` |
-| Implementation/tools | `6d25bb1f68620508b8f85dcde789173b8bc0b386` |
-| Runtime source | `44eebe530647eea75991417783ebcec65910ef1f` |
+| Packet | `d983931f7e7eee6428ebcb381f061adeced831c2` |
+| Implementation/tools | `a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a` |
+| Runtime source | `53ef6f221e1d70326418f544a8c6cdce7d9e007b` |
 
-The corrected build and 62 focused tests exit 0. All six refusal controls admit before their expected refusal; duplicate actuals reach the distinct-Duty guard, and reversed exact formal order emits admitted Core in both modes. The original missing-import build failure remains separate.
+All-five build exits 0. The corrected 60-method focus passes, including explicit/imported wrappers, all six refusal controls and native owner-entry refusal. The first focus failed only because an untyped unused literal reached inference before the body cap; its original receipt/row remain and the additive Done-typed fixture reaches the intended refusal.
 
-The integration receiver and supervisor exit 0 in 46.055 seconds: 36 commands, 40 Reference and 80 native observations, four maps and ten independent histories. Both call modes and O0/O2 agree on full returned values, allocation requests/counts, donor reuse and zero live blocks, including growth refusal and post-append traps. The unchanged observer asserts raw trap sentinels; it does not print raw arrays or finalizer order.
+Runtime receiver and supervisor exit 0 in 45.914 seconds: 54 commands, 60 Reference and 120 native observations, six maps and three composition treatments over the SAME ten old independent histories. Both call modes and O0/O2 agree on sequence fingerprints, allocation/refusal preservation, donor reuse and zero live backing. The unchanged observer asserts raw sentinels; no raw-array/address/finalizer-order observation is invented.
 
-The original e4d073 build exits1 after26.086664s due to a missing Signatures import. Preserve that receipt; the6d25 correction is import-only. Six Source fence controls/codes and alias/distinct diagnostics are observed; malformed Core loan/mask and dedicated Source borrowed-guard replay are not independently qualified. Distinct logical duties do not prove foreign backing disjointness.
+The first60 focus exits1 only because its extra-bind negative uses untyped extra:=0, reaching S_INFERENCE before the expected body cap. Preserve the original row/hash and failure. FENCE-ADOPTION changes only that recipe to extra:Done:=0; compiler/Sources/case expectations stay unchanged and no new build is needed. Three API/six actual Core positives, owner native S_ENTRY and other five Source fences have their separate receipts.
 
-All eight owned ELF hosts retired, recovering 196608 allocated bytes (167232 logical bytes). The active Lean cache remains for ongoing development; no Cargo output was created.
+All ten literal cases are reused exactly from S021 through CASE-REF. Control/wrapper/alias repetitions are composition observations, not new independent histories. Prior full3046 executions/3041 logical methods plus five repeats and the later57-method import cleanup retain their older pins.
 
-Source-body helpers retain the one-owner cap. Public owner ABI, take/owner results, loans/anchored/host/owned-element transport and existing scope/count/default/provider boundaries are unchanged. No new full, native theorem, performance/token or database-parity claim.
+All 12 owned ELF hosts retired, recovering 294912 allocated bytes (251008 logical bytes). The active Lean cache remains for ongoing work; no Cargo output was created.
 
-[Qualification](surface/tests/collections/retained-pair/QUALIFIED.md) records exact feature receipts and preserved failures.
+Only exact certified return-call target/sites may forward original retained formal identities. External calls still require distinct local owners. Arbitrary two-owner bodies, public native owner entries, default/effect/provider and scope/loan/profile boundaries remain unchanged. No fresh full/native theorem/performance/token/database-parity claim.
+
+[Qualification](surface/tests/collections/retained-forwarders/QUALIFIED.md) records exact feature receipts and preserved failures.
 
 The latest accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
@@ -55,6 +58,9 @@ performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
+
+S-LIBRARY-021 private retained pairs remain separately qualified at their
+[original pins](surface/tests/collections/retained-pair/QUALIFIED.md); its borrowed-actual exclusion changes only at exact S022 sites.
 
 S033 record-payload consumers remain separately qualified at their
 [original pins](surface/tests/resources/record-payload-consumers/QUALIFIED.md); Result-record caller headers remain excluded.
@@ -93,12 +99,11 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Continue strict checked two-owner Source library forwarders using existing
-`export` shorthand. The draft derives only exact typed return-call paths from
-checked private provider seeds, with distinct formal-origin identities at each
-forwarding site. Arbitrary bodies, unseeded cycles and public native ownership
-remain outside this proposal. Freeze additive module/alias controls before
-implementation. Keep focused checks between stable batch regressions.
+Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches.
+
+Root owns tracked writes, builds, publication and coordination. Keep small
+cohesive commits, independent expectations and first failures; helpers stay
+scratch-only.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.
