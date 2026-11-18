@@ -14,7 +14,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
-| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, transfer, splitting and capacity operations |
+| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length, transfer, splitting and capacity operations |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -109,13 +109,14 @@ Source forwarding rule. `split_off` retains its original input and returns a
 separate vector only on success. Both outcomes require ordinary resource checks.
 
 The module declares word elements and full-word count/value boundaries. These are
-library transport contracts. Generic elements, borrowed views and length/capacity
-queries retain separate connectors. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
+library transport contracts. `len(view vec)` returns the checked length without
+transferring ownership. Its temporary immutable Core reference ends on either
+exit before result guards. A Source view cannot be forwarded for edit or take.
+Generic elements, escaping borrowed views and capacity queries remain separate. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
 values and allocation cases at its original pins. A separate
 [shrink qualification](../tests/stdlib/vector-shrink/QUALIFIED.md) covers eight
 finite shrink_to/shrink_to_fit histories and their init/push/pop/release paths,
 including contraction refusal, minimum floors, no-op and raw-trap cleanup.
 It uses a new contraction-aware observer and both call modes with O0/O2 plus
 O1 AddressSanitizer/UndefinedBehaviorSanitizer. Reserve and append gain no runtime
-credit from that cohort; previous append evidence remains separate. No length,
-capacity or Source borrowing connector is added.
+credit from that cohort; previous append evidence remains separate. That historical shrink cohort adds no credit for the later length connector.

@@ -77,10 +77,43 @@ private def exitsOf (env : TypeEnv) (t : Ty) : Except String (Array Ty × Array 
   unless arms.size == 2 do throw "a pair of Core exits requires exactly Ok and Err"
   return (ok,err)
 
+/-- A resource view opens one immutable reference for this call only. The
+    checked reference type grants no owning output or writable buffer access. -/
+private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
+    (owners : Owners) (sig : FunctionType) : Except String CallPlan := do
+  let #[(_,resource)] := sig.params | throw s!"{callee}: a resource view requires exactly one argument"
+  unless sig.modes == #[.view] && env.isResource resource &&
+      (env.resources[resource.spelling]?).any Option.isSome do
+    throw s!"{callee}: a resource view requires one ordinary finalized resource"
+  let carrier <- physical env owners resource
+  unless carrier == .buf .word do throw s!"{callee}: resource views require word-buffer storage"
+  let .result good bad := sig.result | throw s!"{callee}: resource views require a scalar Result"
+  unless env.isScalar good && env.isScalar bad do
+    throw s!"{callee}: resource view results must be scalar"
+  let fs := p.formals.toArray
+  unless fs.all (fun f => !hasLoan f && (if f.entry then
+      f.ty == .ref carrier && f.ok && f.err
+    else f.ty == .word && (f.ok || f.err))) do
+    throw s!"{callee}: resource views require a retained reference and vacant word results"
+  let #[reference] := fs.filter (fun f => f.entry)
+    | throw s!"{callee}: resource views require exactly one incoming reference"
+  let indices <- matchInputs callee fs #[(reference.name,.ref carrier)]
+  let edge := fun (success : Bool) (ty : Ty) => do
+    let outputs := fs.zipIdx.filterMap fun (f,i) =>
+      if !f.entry && (if success then f.ok else f.err) then some i else none
+    if outputs.size == 1 then return ({outputs} : EdgePlan)
+    if outputs.isEmpty then
+      if let some value := singleton env #[ty] then return ({singleton := some value} : EdgePlan)
+    throw s!"{callee}: resource view exit requires one word or a declared singleton"
+  return {callee,formals := fs,inputs := indices,ownerViews := indices,
+    ok := <- edge true good,err := <- edge false bad}
+
 /-- Build the ownership-aware mapping of a checked frame, including acquisition, ordinary
     read/take and transitions returning either a new owner or the original on refusal. -/
 private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
     (owners : Owners) (sig : FunctionType) (explicit retainedPair : Bool) : Except String CallPlan := do
+  if sig.params.zip sig.modes |>.any (fun ((_,ty),mode) => env.isResource ty && mode == .view) then
+    return <- bindOwnerView callee p env owners sig
   let fs := p.formals.toArray
   unless fs.all (!hasLoan ·) do throw s!"{callee}: ordinary owners cannot carry a loan dependency"
   if retainedPair then

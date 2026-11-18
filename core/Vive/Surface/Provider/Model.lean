@@ -69,6 +69,8 @@ structure CallPlan where
   callee : String
   formals : Array Formal := #[]
   inputs : Array Nat := #[]
+  /-- Checked call-scoped references opened over the original Source owners. -/
+  ownerViews : Array Nat := #[]
   ok : EdgePlan := {}
   err : EdgePlan := {}
   stored : Option StoredVariant := none

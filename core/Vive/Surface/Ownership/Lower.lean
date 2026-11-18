@@ -26,7 +26,13 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
   for (f,i) in p.formals.zipIdx do
     if let some pos := p.inputs.toList.idxOf? i then
       let src := values[pos]!
-      if f.ty == .word && f.valueInput? != some true then
+      if p.ownerViews.contains i then
+        unless f.ty == .ref (.buf .word) && f.entry && f.ok && f.err && !Provider.hasLoan f do
+          problem s "S_LIBRARY" "invalid checked resource view adapter"
+        let child <- vacant f.ty.spelling
+        emit s ["ref.local",child,src]
+        homes := homes.push child
+      else if f.ty == .word && f.valueInput? != some true then
         let dst ← slot
         moveTo s dst src
         homes := homes.push dst
@@ -167,6 +173,7 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
     let done_ ← fresh
     for (ok,idx,label) in [(true,0,yes),(false,1,no)] do
       mark s label
+      for index in p.ownerViews.reverse do emit s ["clear",homes[index]!]
       let (tag,expected) := alts[idx]!
       let actual := physicalEdge p homes ok c.types expected
       if linear then

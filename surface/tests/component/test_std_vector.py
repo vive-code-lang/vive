@@ -26,18 +26,24 @@ class StandardVector(unittest.TestCase):
     core_admits = previous.UnchangedScalarMatch.core_admits
 
     def test_public_library_and_vendored_bytes_have_exact_contracts(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET / 'std/vector.vive').read_bytes())
+        frozen = (PACKET / 'std/vector.vive').read_text()
+        added = 'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n'
+        self.assertEqual(LIBRARY.read_text().replace(added, ''), frozen)
+        self.assertEqual(LIBRARY.read_text().count(added), 1)
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
             api = load(LIBRARY, provider).api()
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append'})
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len'})
             for name in ('Count', 'Value'):
                 self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
             self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})
             self.assertEqual(api['functions']['split_off']['result'],
                 {'Result': ['std.vector.Vector', 'std.vector.Refused']})
             self.assertEqual(api['functions']['release']['access'], {'vec': 'take'})
+            self.assertEqual(api['functions']['len']['access'], {'vec': 'view'})
+            self.assertEqual(api['functions']['len']['result'],
+                {'Result': ['std.vector.Count', 'std.vector.Refused']})
             self.assertTrue(api['functions']['append']['surface_only'])
 
     def test_split_application_emits_admitted_Core_in_both_modes(self):

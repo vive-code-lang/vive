@@ -20,8 +20,9 @@ def CallPlan.toJson (plan : CallPlan) : Json := Id.run do
       ("name",Lean.toJson name),("types",Lean.toJson (ts.map Core.Ty.spelling)),("payload",.arr (ts.map typeJson))]
     return obj [("slot",Lean.toJson v.slot),("type",Lean.toJson v.ty.spelling),
       ("ty",typeJson v.ty),("copyable",Lean.toJson v.copyable),("arms",.arr arms)]
-  return obj [("callee",Lean.toJson plan.callee),("formals",.arr formals),("inputs",Lean.toJson plan.inputs),
-    ("ok",edge plan.ok),("err",edge plan.err),("stored",stored.getD .null)]
+  return obj <| [("callee",Lean.toJson plan.callee),("formals",.arr formals),("inputs",Lean.toJson plan.inputs),
+    ("ok",edge plan.ok),("err",edge plan.err),("stored",stored.getD .null)] ++
+    (if plan.ownerViews.isEmpty then [] else [("ownerViews",Lean.toJson plan.ownerViews)])
 
 /-- In a saved projection the selected host schemas are authoritative. An unrelated
     nominal contributes only its name to the ambiguity check. -/

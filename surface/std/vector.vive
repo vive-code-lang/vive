@@ -10,6 +10,7 @@ pub resource Vector using release;
 pub init(cap:Count)->Result[Vector,Refused] = vector_init[word];
 pub push(edit vec:Vector,item:Value)->Result[Done,Refused] = vector_push[word];
 pub pop(edit vec:Vector)->Result[Value,Empty] = vector_pop[word];
+pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];
 pub release(take vec:Vector)->Result[Done,Done] = vector_drop[word];
 pub reserve(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve[word];
 pub reserve_exact(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve_exact[word];

@@ -355,6 +355,12 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       let helperWithLive := c.authored.contains t.text && !after.isEmpty
       for param in sig.params, mode in sig.modes, arg in args, temporary in operands do
         if c.model.linear param.2 then
+          if c.model.types.isResource param.2 && mode != .view then
+            if let .name actual := arg then
+              if let some binding := ls[actual.text]? then
+                if c.fn.params.any (fun p => p.mode == .view &&
+                    p.name.toSite.key == binding.token.toSite.key) then
+                  problem c arg.site "a view resource cannot be passed for edit or take"
           if mode == .take then
             if let some temp := temporary then
               after ← takeDuty c arg.site after (.inr temp.identity)
