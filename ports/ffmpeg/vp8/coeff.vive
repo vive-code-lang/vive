@@ -66,7 +66,7 @@ private fn magnitude src cfg:bytes edit state, node -> value
 private fn coeff_block src cfg:bytes coeff:mutbytes edit state, type context first quant -> nz
   n, ctx = first, context
   typebase = type * 264 + 128
-  nonzero, test_eob = 0, 1
+  test_eob = 1
   position:
   guard n < 16 else done
   band = n
@@ -107,12 +107,13 @@ private fn coeff_block src cfg:bytes coeff:mutbytes edit state, type context fir
   at = vp8_zigzag[at]
   at <<= 1
   coeff.u16le[at] = magnitude
-  test_eob = nonzero = 1
+  test_eob = 1
   drop bit, magnitude
   n += 1
   goto position
   done:
-  nz = nonzero
+  # FFmpeg counts a zero run that reaches the last position without EOB.
+  nz = first < n
 
 arithmetic checked
 

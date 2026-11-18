@@ -180,6 +180,11 @@ fn intra_reconstruct edit yplane uplane vplane coeff edge:mutbytes mb:bytes mx m
   uv = mb[3]
   static for field in [uplane, vplane]
     prediction(edit field, .., uv)?
+  chroma_residual(uplane, vplane, coeff, stride, x, y)?
+  done = 384
+
+fn chroma_residual uplane vplane coeff:mutbytes stride x y
+  count = 32
   k = 0
   repeat
     bx = k & 1
@@ -194,4 +199,3 @@ fn intra_reconstruct edit yplane uplane vplane coeff edge:mutbytes mb:bytes mx m
     invoke add_block vplane coeff[offset,count] stride bx by ?
     k +%= 1
   until k >= 4
-  done = 384

@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include "codec.h"
+#include "decoder/vp8_picture.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,29 +34,28 @@ bool vp8_ivf_output(const uint8_t *src, size_t size, bool info, uint8_t **out, u
         *written = n;
         return true;
     }
-    if (!frames || keys != frames || pixels > SIZE_MAX)
+    if (!frames || pixels > SIZE_MAX)
         return false;
     uint8_t *image = malloc(pixels ? pixels : 1);
     if (!image)
         return false;
+    VP8Video video = { .refs = UINT32_MAX };
     size_t used = 0;
     while (pos < size) {
-        uint64_t pts, data, n, next, key, ver, show, off, part, got;
+        uint64_t pts, data, n, next, got;
+        bool show;
+        VP8Picture *picture;
         if (!vive_vp8_ivf_packet(src, size, pos, &pts, &data, &n, &next) ||
-            !vive_vp8_header(src + data, n, &key, &ver, &show, &w, &h, &off, &part))
+            vp8_video_packet(&video, src + data, n, &picture, &show) != VP8_OK)
             break;
-        size_t frame_size = w * h + 2 * ((w + 1) / 2) * ((h + 1) / 2);
-        uint8_t *hidden = show ? NULL : malloc(frame_size);
-        bool ok = (show || hidden) &&
-                  vp8_decode_key(src + data, n, show ? image + used : hidden,
-                                 show ? pixels - used : frame_size, &got);
-        free(hidden);
-        if (!ok)
-            break;
-        if (show)
+        if (show) {
+            if (!vp8_picture_crop(picture, image + used, pixels - used, &got))
+                break;
             used += got;
+        }
         pos = next;
     }
+    vp8_video_clear(&video);
     if (pos != size || used != pixels) {
         free(image);
         return false;
