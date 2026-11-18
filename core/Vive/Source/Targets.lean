@@ -31,6 +31,10 @@ def mapM [Monad m] (words : List String) (resolve : String → m String) : m (Li
     output := output.set! i ((← resolve n) ++ arg.drop n.length)
   return (label.map (· ++ ":")).toList ++ output.toList
 
+def ofInstruction : Instruction → List String
+  | .invoke call => [name call.target]
+  | .text words => names words
+
 def mapInstruction [Monad m] (ins : Instruction) (resolve : String → m String) : m Instruction := do
   match ins with
   | .invoke c =>

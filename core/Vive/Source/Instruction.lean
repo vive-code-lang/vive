@@ -67,6 +67,14 @@ def Instruction.call? : Instruction → Except String (Option Invocation)
     return some ⟨target,Call.parse args,← Core.Check.Continuation.parse suffix⟩
   | _ => return none
 
+/-- Result forwarding still needs the textual place-expansion step. -/
+def Instruction.ofWords (words : List String) : Instruction :=
+  if words.head? == some "call" && !words.contains "=>" then
+    match (Instruction.text words).call? with
+    | .ok (some invocation) => .invoke invocation
+    | _ => .text words
+  else .text words
+
 instance : Coe (List String) Instruction := ⟨.text⟩
 
 end Vive.Source

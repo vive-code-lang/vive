@@ -634,7 +634,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option String 
       let calls := env.calls.withLocals own
       for d in m.declarations do
         for ln in d.body do
-          for target in Targets.names ln.words do
+          for target in Targets.ofInstruction ln.content do
             if let some reason := calls.missingImport? target then ln.problem reason
   let m := {m with dependencies := files.dependencies[path]?.getD []}
   let some label := origin | return m

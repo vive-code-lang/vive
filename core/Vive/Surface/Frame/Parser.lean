@@ -125,8 +125,8 @@ def emitCall (site : Site) (target : String) (args : List String) (edge : Core.C
 
 def emit (site : Site) (words : List String) : Compile Unit := do
   if words.getLast? == some "?" then
-    if let some label ← failureTarget then return ← append site (words.dropLast ++ ["else",label])
-  append site words
+    if let some label ← failureTarget then return ← append site (.ofWords (words.dropLast ++ ["else",label]))
+  append site (.ofWords words)
 
 def emitFailure (site : Site) : Compile Unit := do
   let st ← get
