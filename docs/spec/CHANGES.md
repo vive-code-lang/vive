@@ -5081,3 +5081,5 @@ Interface review at `b544d62e82b749b28c1184be58baa3a960aaf7bc`: Reviewed cached 
 Interface review at `68d06c8a295fe95e6f6af6526170b2aca3c8d11b`: Reconcile S018 with peer cached frame headers, deferred typed calls, package C headers and expanded logical contracts at merged68d06c8a2; preserve both review histories, exact modes/exits and all prior evidence pins
 
 Interface review at `67f2e8300eef0a7cdea148cdca4f447477d6f6be`: Reviewed package lookups shared across signature scopes and demand-driven inference for incomplete frame headers and fresh call destinations. Complete declarations carry their existing modes and ordered exits through package expansion.
+
+Interface review at `f279772d50cbcfd61c9dd3a6711014d4227dba3f`: Reviewed the merged D282/C294 admission rules for pure scalar matches with unchanged duties alongside demand-driven framed call inference and shared package lookups.

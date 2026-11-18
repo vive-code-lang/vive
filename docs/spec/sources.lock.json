@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
+  "reviewed_commit": "f279772d50cbcfd61c9dd3a6711014d4227dba3f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2779,5 +2779,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reconcile S018 with peer cached frame headers, deferred typed calls, package C headers and expanded logical contracts at merged68d06c8a2; preserve both review histories, exact modes/exits and all prior evidence pins"
+  "review_reason": "Reviewed the merged D282/C294 admission rules for pure scalar matches with unchanged duties alongside demand-driven framed call inference and shared package lookups."
 }
