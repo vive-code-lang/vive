@@ -1,0 +1,10 @@
+{
+  "record": {
+    "run_keep": {"profile": "scalar-0", "module": "scoped_compound_record", "functions": {"run_keep": {"parameters": [["flow", "Flow"], ["gate", "Gate"]], "result": {"Result": ["Score", "Code"]}}}, "domains": {"Flow": [0, 2], "Gate": [0, 2], "Score": [0, 99], "Code": [0, 63]}},
+    "run_replace": {"profile": "scalar-0", "module": "scoped_compound_record", "functions": {"run_replace": {"parameters": [["flow", "Flow"], ["gate", "Gate"]], "result": {"Result": ["Score", "Code"]}}}, "domains": {"Flow": [0, 2], "Gate": [0, 2], "Score": [0, 99], "Code": [0, 63]}}
+  },
+  "named": {
+    "run_keep": {"profile": "scalar-0", "module": "scoped_compound_named", "functions": {"run_keep": {"parameters": [["flow", "Flow"], ["gate", "Gate"]], "result": {"Result": ["Score", "Code"]}}}, "domains": {"Flow": [0, 2], "Gate": [0, 2], "Score": [0, 99], "Code": [0, 63]}},
+    "run_replace": {"profile": "scalar-0", "module": "scoped_compound_named", "functions": {"run_replace": {"parameters": [["flow", "Flow"], ["gate", "Gate"]], "result": {"Result": ["Score", "Code"]}}}, "domains": {"Flow": [0, 2], "Gate": [0, 2], "Score": [0, 99], "Code": [0, 63]}}
+  }
+}
