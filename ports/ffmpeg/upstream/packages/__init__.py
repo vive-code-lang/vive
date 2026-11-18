@@ -27,6 +27,7 @@ class Package:
     caller_conditions: tuple[tuple[str, ConfigFlags], ...] = ()
     caller_features: tuple[tuple[str, ConfigFlags, tuple[str, ...]], ...] = ()
 
+    shared_headers: tuple[str, ...] = field(default=(), kw_only=True)
     co_compiled: tuple[tuple[str, "NativeLibrary"], ...] = field(default=(), kw_only=True)
 
     observer: "Observer | None" = field(default=None, kw_only=True)

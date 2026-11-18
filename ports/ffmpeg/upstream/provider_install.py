@@ -16,7 +16,7 @@ INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
 
 def entry_headers(package, port):
     """Headers that the provider asks FFmpeg or its configure probe to include."""
-    names = set()
+    names = set(package.shared_headers)
     namespaces = set()
     folder = port / package.directory
     for patch in [port / package.patch, *(folder / name for name in package.native_patches)]:
@@ -41,7 +41,7 @@ def bound_header(header, supplemental, *search):
     """Resolve private includes relative to the installed header."""
     def replace(match):
         name = match[2]
-        for directory in (header.parent, *search):
+        for directory in (header.parent, *search, supplemental.get(header, header).parent):
             target = directory / name
             if target in supplemental or target.is_file():
                 return f'{match[1]}"{os.path.relpath(target, header.parent)}"'
@@ -95,14 +95,17 @@ def build_provider(package, port, link, compiler, cc, runtime, delivery, increme
             if (base / name).is_file():
                 interface.setdefault(name, base / name)
                 break
+        else:
+            if (source / name).is_file():
+                fallback[directory / name] = source / name
+                interface[name] = directory / name
 
     def dest(path):
         return installed / path.relative_to(directory)
 
     headers = set(interface.values())
     folders = {name: directory / name for name in namespaces if (directory / name).is_dir()}
-    for folder in folders.values():
-        headers.update(folder.rglob("*.h"))
+    headers.update(p for p in directory.rglob("*") if p.suffix in (".h", ".inc"))
     archives = sorted([*directory.glob("*.a"), *(directory / "lib").glob("*.a")])
     interfaces = [sidecar for a in archives if (sidecar := Path(str(a) + ".interface.json")).is_file()]
     record["headers"] = {name: str(dest(path)) for name, path in interface.items() if name in entries}
@@ -133,6 +136,14 @@ def public_entries(link, records):
     entries = {}
     owners = {}
     public = link / "provider-headers"
+    records = list(records)
+    for record in records:
+        for name, folder in record["namespaces"].items():
+            path = public / name
+            if path in entries and entries[path] != Path(folder):
+                raise ValueError(f"ambiguous installed include directory {name}")
+            entries[path] = Path(folder)
+    namespaces = dict(entries)
     for record in records:
         source = Path(record["patch"]).parent
         for name, header in record["headers"].items():
@@ -140,13 +151,13 @@ def public_entries(link, records):
                 raise ValueError(f"ambiguous FFmpeg include <{name}> from {owners[name]} and {source}")
             owners[name] = source
             path = public / name
+            prefix, _, child = name.partition("/")
+            if (directory := namespaces.get(public / prefix)) is not None:
+                if directory / child != Path(header):
+                    raise ValueError(f"conflicting provider namespace for {name}")
+                continue
             relative = os.path.relpath(header, path.parent)
             entries.setdefault(path, f'#include "{relative}"\n'.encode())
-        for name, folder in record["namespaces"].items():
-            path = public / name
-            if path in entries and entries[path] != Path(folder):
-                raise ValueError(f"ambiguous installed include directory {name}")
-            entries[path] = Path(folder)
         for archive in record["archives"]:
             path = link / Path(archive).name
             if path in entries:
