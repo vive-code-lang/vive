@@ -198,6 +198,13 @@ def main():
             report['signatures'][label] = signatures
             save()
 
+        def package_expected(expected):
+            # Existing Package.Command run uses Opt.ProbeABI's scalar wire,
+            # unlike HostReference's bool/words observation. Values stay frozen.
+            require(expected['ok'] is True and len(expected['words']) == 1,
+                    'cache packet requires one successful scalar word')
+            return dict(status='ok', result=expected['words'][0])
+
         main_counts = dict(commands=20 + len(cells) * 10, Reference=48, native=96, cells=len(cells), ELFs=len(cells) * 2)
         expected_counts = dict(commands=main_counts['commands'] + 10, main=main_counts,
                                cache_commands=10, cache_runs=4, cache_distinct_states=2, histories=8)
@@ -221,7 +228,7 @@ def main():
             argv = [root / 'vive', 'package', 'run', package, '--cache', cache,
                     '--entry', 'private_return_cache.run', '--inputs', '0', '0']
             qualified = json.loads(run('cache-route-control', argv))
-            require(exact(qualified, mutation['same_cache_steps'][0]['expected']), 'explicit package route not qualified')
+            require(exact(qualified, package_expected(mutation['same_cache_steps'][0]['expected'])), 'explicit package route not qualified')
             report['cache_route_qualified'] = True
             save()
             for treatment, path in clients.items():
@@ -278,7 +285,7 @@ def main():
                     [root / 'surface/vive', 'api', source, '--entry', step['entry']]))
                 require(exact(actual_api, wire(apis['cache_entry'])), 'body edit changed selected public API')
                 actual = json.loads(run('cache-' + step['id'] + '-run', argv))
-                require(exact(actual, step['expected']), 'persistent package cache returned stale body/result')
+                require(exact(actual, package_expected(step['expected'])), 'persistent package cache returned stale body/result')
                 database = cache / 'packages.sqlite'
                 require(database.is_file(), 'package run did not establish expected persistent cache route')
                 report['cache'].append(dict(id=step['id'], source_sha256=sha(source), observed=actual,
