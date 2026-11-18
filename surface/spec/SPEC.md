@@ -6102,6 +6102,14 @@ Earlier readonly-task and accumulated full pins stay separate. No global purity,
 foreign-alias, general race-freedom, fault-quiescence, performance/size/token or
 native-refinement theorem follows.
 
+The separate [module/post-join study](../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md) records already admitted
+public imported workers, exact public contract domains/private implementation
+visibility and parent read/store after await. It reuses the original eight input
+contexts with separately frozen post-join byte expectations; those are new
+composition observations, not eight new independent inputs. The original
+standalone packet retains its own pins and results. No new compiler permission,
+API schema, Core or ABI contract is introduced by this qualification.
+
 <a id="s-task-001"></a>
 **S-TASK-001 - One joined copyable child.** The development connector admits one
 terminal top-level `scope jobs` containing, in order: a fresh

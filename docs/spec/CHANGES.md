@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 318 / contract 330 - imported worker and post-join coverage
+
+Editorial qualification only: S-TASK-002 and its paired edition/revision remain
+unchanged. The separate module study exercises existing public worker imports,
+exact public domains/private implementation visibility and parent read/store after
+await. Eight original input contexts receive separately frozen postjoin-byte
+expectations; these are composition treatments, not new independent inputs.
+Original standalone task pins/results remain intact. No compiler permission,
+API schema, Core, ABI or broader capture/escape contract is added.
+
+Existing Source/API checks and all 47 focused methods exit 0 without compiler changes or rebuild. Imported public worker.Value/Mode contracts and private Small visibility remain exact. Both emitted Core call modes admit, retaining parent/worker source-map origins and postawait parent byte load/store anchors. A worker body edit preserves selected API but changes the complete graph revision and rejects a stale edit; a declared-effect header edit rechecks the closure and rejects stale publication. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. These repeat the eight original main contexts plus one native-only launch denial; zero new independent input histories are claimed. Only two reached-tail expected byte arrays change for the explicit postawait read/store. Scalar results, raw sentinels, canaries, real launch/return/join counters, trap/no-start behavior and all other original expectations remain unchanged. The Reference, native host and Linux actor are byte-identical. Original standalone evidence stays separate. This is editorial qualification of S-TASK-002 under draft318/contract330, not a new language/API/ABI/permission or general join/race/performance theorem. No sanitizer/full rerun is needed for this source-only integration slice.
+See [module qualification](../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md) for actual admission/runtime scope.
+
 ## Draft 318 / contract 330 - disjoint mutable byte task captures
 
 S-TASK-002 admits one incoming edit Bytes parent through two exact complementary

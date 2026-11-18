@@ -891,3 +891,18 @@ real [byte/canary/join qualification](tests/concurrency/disjoint-byte-workers/QU
 remain necessary; shape checks and final arrays alone do not prove native join
 ordering, global alias/race safety or fault quiescence. No Core/runtime/ABI,
 extra-root/resource/nested/escaping or general interval permission is added.
+
+## Imported mutable workers and post-join parent access
+
+The [S-TASK-002 module study](tests/concurrency/disjoint-byte-modules/QUALIFIED.md)
+uses existing public Source worker imports and original-parent read/store after
+await. Public domain identities and private implementation visibility remain
+module contracts; import visibility does not replace loaded-body mutable/copyable
+closure checking or grant providers/resources. Parent access occurs only after
+worker settlement and child-window restoration under the existing rules.
+
+The study reuses eight original contexts with distinct postjoin-byte expectations;
+it does not rewrite the standalone oracle or claim new independent inputs. No
+compiler permission, semantic edition, Core/API-schema/ABI or generic capture
+change is introduced. Exact receipt scope remains separate from a global alias,
+join-order, race-freedom or native-refinement theorem.

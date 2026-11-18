@@ -1999,6 +1999,14 @@ alone do not prove join/event timing. No Core language/checker/IR, native worker
 runtime or ABI change, broader capture/resource/escaping/nested-task permission,
 performance or native-refinement theorem is introduced.
 
+The separate [module/post-join study](../../surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md) records already admitted
+public imported workers, exact public contract domains/private implementation
+visibility and parent read/store after await. It reuses the original eight input
+contexts with separately frozen post-join byte expectations; those are new
+composition observations, not eight new independent inputs. The original
+standalone packet retains its own pins and results. No new compiler permission,
+API schema, Core or ABI contract is introduced by this qualification.
+
 Surface S-TASK-001 now emits one ordinary checked dispatch with distinct scalar
 captures and two real private worker procedures. A worker result is vacant on
 entry and ordinary refusal. Both-success exposes its precise result cells;

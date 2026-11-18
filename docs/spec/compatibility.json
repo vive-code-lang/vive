@@ -14513,7 +14513,50 @@
         }
       },
       "evidence": [],
-      "limits": "Eight independent main histories plus separate native launch denial; no inferred execution from Core query. Source Err data distinct from Core trap and launch refusal; no rollback. No extra roots/host/resources/nested/escaping/general interval solver/Core ABI/runtime/global-purity/performance/native theorem claim."
+      "limits": "Eight independent main histories plus separate native launch denial; no inferred execution from Core query. Source Err data distinct from Core trap and launch refusal; no rollback. No extra roots/host/resources/nested/escaping/general interval solver/Core ABI/runtime/global-purity/performance/native theorem claim.",
+      "module_postjoin_qualification": {
+        "rule": "S-TASK-002",
+        "status": "qualified",
+        "packet_revision": "30b80e9d6a9070def9cc126b7032098d183abc08",
+        "qualification_source_revision": "b14875ea5d82cc9e3c382f7453a2749339fa7b78",
+        "tools_source": "01cb76656869458c1d18563a8266b1572806e212",
+        "guide": "surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md",
+        "packet": "surface/tests/concurrency/disjoint-byte-modules/README.md",
+        "cases": "surface/tests/concurrency/disjoint-byte-modules/CASES.json",
+        "semantic_change": false,
+        "scope": "Already admitted imported public worker module plus post-await original-parent read/store. Exact public domain identity/private implementation visibility and same checked mutable/copyable closure. Reuses eight original input contexts with separately frozen postjoin byte expectations, not eight new independent inputs.",
+        "qualification": "Existing Source/API checks and all 47 focused methods exit 0 without compiler changes or rebuild. Imported public worker.Value/Mode contracts and private Small visibility remain exact. Both emitted Core call modes admit, retaining parent/worker source-map origins and postawait parent byte load/store anchors. A worker body edit preserves selected API but changes the complete graph revision and rejects a stale edit; a declared-effect header edit rechecks the closure and rejects stale publication. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. These repeat the eight original main contexts plus one native-only launch denial; zero new independent input histories are claimed. Only two reached-tail expected byte arrays change for the explicit postawait read/store. Scalar results, raw sentinels, canaries, real launch/return/join counters, trap/no-start behavior and all other original expectations remain unchanged. The Reference, native host and Linux actor are byte-identical. Original standalone evidence stays separate. This is editorial qualification of S-TASK-002 under draft318/contract330, not a new language/API/ABI/permission or general join/race/performance theorem. No sanitizer/full rerun is needed for this source-only integration slice.",
+        "checks": {
+          "source_api": {
+            "actual_exit": 0,
+            "commands": 2,
+            "note": "Already admitted on existing compiler."
+          },
+          "focused": {
+            "actual_exit": 0,
+            "methods": 47,
+            "unittest_seconds": 0.581,
+            "supervised_seconds": 0.7184406529995613
+          },
+          "runtime": {
+            "actual_exit": 0,
+            "seconds": 10.67681612202432,
+            "counts": {
+              "commands": 50,
+              "Reference": 16,
+              "native": 36,
+              "maps": 2,
+              "ELFs": 4,
+              "native_launch_refusals": 4,
+              "reused_main_contexts": 8,
+              "new_independent_contexts": 0
+            },
+            "note": "Eight reused main contexts plus one reused native denial; zero new independent input histories. Exact original host/Reference/actor."
+          }
+        },
+        "evidence": [],
+        "limits": "Original standalone cohort retains its own pins. No compiler permission, semantic/API-schema/Core/ABI change, private helper-call execution claim, broader roots/escape or native-proof/performance claim."
+      }
     }
   }
 }
