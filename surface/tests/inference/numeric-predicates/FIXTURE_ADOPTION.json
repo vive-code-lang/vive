@@ -1,0 +1,7 @@
+{
+  "revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+  "original_results": "34-method focused run exit1: match-anchor comma syntax rejected; raw collector untyped empty hash map failed Lean elaboration. Original files and first receipts retained.",
+  "match": "match-anchor-corrected.vive uses incumbent semicolon expression-arm terminators; same intended Bool metadata checks, no grammar permission change.",
+  "raw": "DeclaredBoolCorrected.lean gives the empty map its explicit concrete type using HashMap.ofList; same collector intrinsic/shadow/lexical assertions.",
+  "independent_expectations": "All original26 frozen packet bytes and eight manual runtime histories remain unchanged. Additive corrected actors replace only the malformed receiver syntax/type setup."
+}

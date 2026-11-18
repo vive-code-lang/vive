@@ -40,7 +40,7 @@ class NumericPredicates(unittest.TestCase):
         self.assertEqual(checked.api()['functions'], explicit.api()['functions'])
         self.assertEqual(checked.api()['domains'], explicit.api()['domains'])
         load(PACKET / 'controls/private-schemes.vive')
-        load(PACKET / 'controls/match-anchor.vive')
+        load(PACKET / 'controls/match-anchor-corrected.vive')
         self.assertEqual(load(PACKET / 'controls/unused-public-predicate.vive').functions, {})
 
     def test_ambiguous_or_incompatible_contracts_are_not_grounded_by_Bool(self):
@@ -59,7 +59,7 @@ class NumericPredicates(unittest.TestCase):
     def test_declared_Bool_and_previous_result_exclusion_are_explicit(self):
         from benchmarks.build import lake_for
         result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'controls/DeclaredBool.lean'],
+            'env', 'lean', '--run', PACKET / 'controls/DeclaredBoolCorrected.lean'],
             capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('numeric predicate fixed/lexical result controls: passed', result.stdout)
