@@ -602,7 +602,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Duty-free helper463 build/raw/correctedfocused/runtime and separateSourceCorecomposition pass;D280/C292check0;verifiedevidence377. Readycheckpointpush.",
+    "status": "Published552faf897/readback/463closed. Site-pure unchanged-duty464 packet frozen; baseline16expectedstatuses pass, implementation pending.",
     "current_Core": {
       "source_revision": "8f85ea5eaff70d2e1c3b7960fd43f5df2d6a07bb",
       "build_exit": 0,
@@ -648,8 +648,11 @@
       "scope": "Fresh full with durable per-test events; does not explain or relabel original incomplete459."
     },
     "next": {
-      "task": "Publish463, then inspect site-pure scalar joins preserving exact live duties and per-arm emitter ownership state. No successor permission selected yet.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/463"
+      "task": "Implement exact site purity and unchanged zero-or-one ordinary duty with compatible emitter owner-state snapshots. Preserve excluded owner/pending profiles and explicit old refusal adoption.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/464",
+      "packet_revision": "79c769a224c69851d8341f7b3d912125df836aef",
+      "baseline_commands": 16,
+      "baseline_tools": "8f85ea5eaff70d2e1c3b7960fd43f5df2d6a07bb"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",

@@ -610,3 +610,17 @@ with8Reference/16native observations, and a separate Source/Core template case.
 Original prerequisite failures remain preserved; native finalizer count/order
 is not observed by this provider. Direct live-duty joins remain a separate
 feasibility step requiring exact state equality and emitter state restoration.
+
+## Next: site-pure scalar matches with unchanged duties
+
+[#464](https://github.com/vive-code-lang/vive/issues/464) derives an exact
+function/site purity certificate and retains zero or one ordinary locally
+acquired finalizable duty unchanged. Zero needs no separate restriction under
+the same checked subtree/callee and flow contract. Keep owner-input/output,
+pending, retained, policy, operand, product and multiple-duty profiles excluded.
+Restore compatible emitter ownerFailure/ownerParent/ownerScopes around scrutinee,
+each arm and join, with conservative bounds and fresh payload scopes. The
+[frozen design](tests/resources/unchanged-scalar-match/DESIGN.md) includes an
+after-settlement match followed by a later trap to expose stale cleanup state.
+Sixteen pre-change baseline statuses meet forecasts; implementation and runtime
+qualification remain pending. No native finalizer event trace is available.

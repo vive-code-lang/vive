@@ -46,19 +46,21 @@ No new full after463 is claimed. Original incomplete459 receipts remain unchange
 its missing-current-full gap is closed by that separately pinned fresh run.
 Public numeric Result templates462 and scalar match461 are already published.
 
-Push this checkpoint, verify remote, notify/read back Discord and close bounded
-463. Last verified published revision remains `fd2493934` until that push.
+Checkpoint `552faf897` is verified pushed and Discord notice1572432367539196069
+is read back. Bounded463 is closed.
 Keep small Conventional Commits, peer identities and all published history.
 No owned Cargo output was created; retain the active Lean cache for compilation.
 
 ## Next
 
-Inspect a direct scalar match in an ordinary owning caller with exactly unchanged
-live duties. A site-pure checked-expression/callee certificate may remove the
-wrapper without granting ownership effects. Verify exact sameState fields,
-traps/pending policies and per-arm restoration of ownerFailure/ownerParent/
-ownerScopes plus bounds before selecting it. The feasibility helper is /tmp-only;
-no successor permission, implementation or runtime is selected yet.
+Next464 selects site-pure direct matches with ZERO OR ONE unchanged ordinary
+local finalizable duty. Require exact typed subtree/pure callee closure and
+ordered state equality; preserve S017 helpers and all excluded owner profiles.
+Snapshot/check/restore emitter ownerFailure/ownerParent/ownerScopes plus bounds
+around scrutinee, every arm and join. Frozen eight-file packet `79c769a22` has
+live and after-settlement contexts; its sixteen baseline statuses meet forecasts
+with8f85tools (14zero,two candidateS_UNSUPPORTED2). Compiler and runtime remain
+unqualified. Helpers prepare /tmp-only patches; Root owns tracked writes/builds.
 
 Jeff/Interfaces owns typed host projections, framed visibility/call checks,
 storage views, owner publication, optimizer regions and native package metadata.
