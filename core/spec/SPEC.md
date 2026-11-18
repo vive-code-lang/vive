@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.311 / contract 323.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.312 / contract 324.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2401,6 +2401,21 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LIBRARY-028](../../surface/spec/SPEC.md#s-library-028) adds ordinary
+std.vector insert/remove/swap_remove aliases to existing checked word instances.
+Insert preserves order and permits the live-end index; remove compacts in order;
+swap_remove moves the previous last word into the selected position. Ordinary
+bounds or growth refusal retains the vector and its original contents. Remove
+success publishes a fresh word; insert publishes only its declared singleton.
+
+A taking item or edited index is a private scalar snapshot, not movement or
+mutation of the caller's Source value. Existing checked masks, exact owner maps,
+value-input/snapshot handling and vacant-output rules remain authoritative.
+The [twelve-history cohort](../../surface/tests/stdlib/vector-mutations/QUALIFIED.md) records actual outcomes, ordered
+contents and scalar reuse at separate pins. No Core procedure/compiler/checker,
+lowerer, grammar, ABI or ownership permission changes; generic/owning element
+copy, escaping borrows, replacement and native owner entry remain excluded.
 
 Surface [S-LIBRARY-027](../../surface/spec/SPEC.md#s-library-027) adds an ordinary
 Source std.vector.find helper over existing length and indexed word reads. Its

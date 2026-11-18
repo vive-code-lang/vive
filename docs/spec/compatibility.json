@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.311",
+  "edition": "0.1-draft.312",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 323,
+  "contract_revision": 324,
   "core_reviewed_commit": "7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14182,6 +14182,50 @@
         ".research-cache/evidence/vector-find-linux-20261118-local/vive-vector-find-focused-first-20261118/summary.json"
       ],
       "limits": "Normal-provider cohort does not execute ReadRefused. Finite full-word key is not MAX extent/allocation-exhaustion. No Core/compiler/grammar/ABI/provider/capability change, escaping/generic borrow/native-owner/performance/native theorem claim."
+    },
+    "standard_vector_mutations": {
+      "rule": "S-LIBRARY-028",
+      "status": "qualified",
+      "packet_revision": "52b404ff97eef02d76c5b667c587ad33c56b144b",
+      "library_revision": "cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7",
+      "qualification_source_revision": "b4a0a966e062721049c98525aed8a6267d539942",
+      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "guide": "surface/tests/stdlib/vector-mutations/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/vector-mutations/README.md",
+      "cases": "surface/tests/stdlib/vector-mutations/CASES.json",
+      "library": "surface/std/vector.vive",
+      "scope": "Three explicit word-instance Source aliases over existing vector_insert/remove/swap_remove. Same edited owner retained; ordered insert/remove versus swap-last removal. Source item/index immutable value snapshots despite taking/edit Core scalar masks; fresh success-word removal outputs and existing singleton insert payloads.",
+      "qualification": "All 49 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 24 Reference and 48 native observations, two maps, inline/shared O0/O2. Twelve independent histories distinguish ordered insertion/removal from swap-last removal, live-end insertion, empty/end/MAX-index refusal and refused growth preserving contents. Direct std.Count/std.Value caller arguments survive physical Core index edits/item consumption; Source checks the index against an independent literal and item against a separate input, then publishes item7. Actual fresh removal payloads, ordered content codes, raw outputs, allocation/free callbacks and zero live blocks match literals. Existing observer/compiler/Core/ABI stay unchanged. Prior 3062 full remains separately pinned before these aliases; no new full/sanitizer, generic owning-element, replacement, performance/size/token or theorem claim follows.",
+      "checks": {
+        "focused": {
+          "actual_exit": 0,
+          "methods": 49,
+          "unittest_seconds": 4.687,
+          "supervised_seconds": 4.859191646974068
+        },
+        "admission": {
+          "actual_exit": 0,
+          "commands": 6,
+          "seconds": 0.5223271790309809
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 23.268310988030862,
+          "counts": {
+            "commands": 18,
+            "Reference": 24,
+            "native": 48,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "note": "Twelve independent histories, Source scalar snapshots, no sanitizer or compiler rebuild."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/vector-mutations-linux-20261118-local/vive-vector-mutations-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/vector-mutations-linux-20261118-local/vive-vector-mutations-focused-first-20261118/summary.json"
+      ],
+      "limits": "Twelve finite literal histories; MAX-index/denied growth not full extent/exhaustion. No compiler/Core/grammar/lowerer/ABI/provider/owner-count change; replacement, generic/owning elements, escaping borrows/native owner/performance/native proof excluded."
     }
   }
 }

@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 312 / contract 324 - indexed word-vector mutation aliases
+
+S-LIBRARY-028 adds Source insert/remove/swap_remove aliases using existing checked
+word instances and exact module nominals. Ordered insertion/removal and swap-last
+removal retain the edited vector; bounds/growth refusal preserves contents.
+Taking item/edit index Core slots operate on scalar snapshots, preserving Source
+argument immutability. Existing fresh-word/singleton output and owner rules apply.
+No compiler/Core/grammar/lowerer/ABI/provider or owner-count permission changes.
+Twelve finite histories remain separate from earlier query/search/full evidence;
+MAX-index and refused growth do not prove full extent/allocation exhaustion.
+
+All 49 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 24 Reference and 48 native observations, two maps, inline/shared O0/O2. Twelve independent histories distinguish ordered insertion/removal from swap-last removal, live-end insertion, empty/end/MAX-index refusal and refused growth preserving contents. Direct std.Count/std.Value caller arguments survive physical Core index edits/item consumption; Source checks the index against an independent literal and item against a separate input, then publishes item7. Actual fresh removal payloads, ordered content codes, raw outputs, allocation/free callbacks and zero live blocks match literals. Existing observer/compiler/Core/ABI stay unchanged. Prior 3062 full remains separately pinned before these aliases; no new full/sanitizer, generic owning-element, replacement, performance/size/token or theorem claim follows.
+See [qualification](../../surface/tests/stdlib/vector-mutations/QUALIFIED.md) for actual checked signatures and scope.
+
 ## Draft 311 / contract 323 - ordinary Source vector search
 
 S-LIBRARY-027 adds std.vector.find and public Search {Found(Count),Missing,

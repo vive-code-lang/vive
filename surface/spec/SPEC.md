@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.311 / contract 323.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.312 / contract 324.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7887,6 +7887,43 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-028"></a>
+**S-LIBRARY-028 - Existing indexed word-vector mutations.** The ordinary
+std.vector module adds explicit word-instance bindings over existing checked
+Core procedures, retaining its exact Vector/Count/Value/Done/Refused/Empty nominals:
+
+| Source operation | Checked binding and outcome |
+| --- | --- |
+| insert(edit vec:Vector,index:Count,item:Value) | vector_insert[word]; Result[Done,Refused] |
+| remove(edit vec:Vector,index:Count) | vector_remove[word]; Result[Value,Empty] |
+| swap_remove(edit vec:Vector,index:Count) | vector_swap_remove[word]; Result[Value,Empty] |
+
+Insert accepts an index through the live end and preserves element order. An
+index beyond the live end refuses before growth; refused growth preserves the
+original live contents. Remove accepts only a live index, returns that word and
+closes its gap in order. Swap_remove instead fills the selected position with
+the previous last element and removes that last position. Empty or out-of-live-
+range removals return ordinary Err(0). All calls retain the same edited owner;
+no owned or borrowed element is published.
+
+Source scalar arguments remain ordinary value snapshots. Insert's taking Core
+word consumes only its private snapshot on success and retains that snapshot on
+refusal; Source item remains reusable. Remove/swap_remove may edit their Core
+index slot, but MUST NOT change the caller's Source index. Existing checked
+formal/value-input metadata, scalar snapshot handling, exact owner map and vacant
+success-word projection provide this boundary. Done/Refused remain declared
+singleton payloads rather than publication of a live Core input word. View
+resource formals gain no edit authority from these bindings.
+
+The [mutation qualification](../../surface/tests/stdlib/vector-mutations/QUALIFIED.md) keeps twelve manual histories,
+query masks, remaining-content order and scalar-reuse observations distinct from
+earlier find/read/query evidence. This adds three Source aliases, not compiler,
+Core, grammar, lowerer, ABI, provider or owner-count authority changes. Finite
+MAX-index and denied-growth cases do not prove full extent or allocation
+exhaustion. Exchange/replacement, generic/owning elements, escaping borrows and
+native owner entries remain separate work; no performance/size/token/native
+proof claim follows.
 
 <a id="s-library-027"></a>
 **S-LIBRARY-027 - Ordinary Source vector search.** The std.vector module declares

@@ -148,3 +148,7 @@ with the normal checked providers remains unexecuted.
 `insert(edit vec,index,item)` preserves order and permits insertion at the live
 end. `remove(edit vec,index)` preserves remaining order; `swap_remove` fills the
 gap with the last element. Source index/item values remain available after calls.
+
+The [indexed-mutation qualification](../tests/stdlib/vector-mutations/QUALIFIED.md)
+records twelve finite order/refusal/snapshot histories under both call modes.
+It remains separate from the accumulated regression that precedes these aliases.
