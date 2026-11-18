@@ -1,0 +1,16 @@
+{
+  "schema": "scoped-match-source-transitions-1",
+  "reason": "ORIGINS records the pre-change checker as a reviewed design input. It is the intended implementation path, not an unchanged provider. Frozen ORIGINS and all provider/model/header/observer bytes remain unchanged.",
+  "paths": {
+    "core/Vive/Surface/Ownership/Check.lean": {
+      "before": {
+        "sha256": "8225a60fa31139dfba16594ad5f43d43256e28571650e1ed9c6e025f62639095",
+        "git_blob": "32085edd6c886affe9fa6f76062f5e5d987b6611"
+      },
+      "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+      "git_blob": "0e6d623f88f5bdb6458329122ea524d68bdab690",
+      "sha256": "2954a39b6045d70abc8df1a42604a4748760d11a029454690bb46a4eb83f5080",
+      "scope": "Remove only policy.isNone from exact pure-site duty eligibility; sameState, site metadata/purity, all other per-duty conditions and existing profile admission remain."
+    }
+  }
+}

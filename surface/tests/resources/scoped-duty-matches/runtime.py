@@ -52,14 +52,20 @@ def main():
         require(provider==STACK/'library.vive' and observer['trust_foreign_module']==cases['provider'] and host==STACK/'observer.c' and headers==[STACK/'PROVIDERS.h',STACK/'CALLER.h'],'exact unchanged provider/host/header paths required')
         roots,modules,sdk=stack.lean_project_closure()
         native_dependencies=stack.lean_native_dependencies(modules)
-        selected=[HERE/name for name in [*FROZEN,'runtime.py']]+[STACK/'check.py',ROOT/'surface/tools/provider_snapshot.py',ROOT/'surface/vive',stack.REFERENCE,ROOT/'core/lean-toolchain',*sorted((ROOT/'core/runtime').rglob('*.h'))]
+        selected=[HERE/name for name in [*FROZEN,'runtime.py','SOURCE-TRANSITIONS.json']]+[STACK/'check.py',ROOT/'surface/tools/provider_snapshot.py',ROOT/'surface/vive',stack.REFERENCE,ROOT/'core/lean-toolchain',*sorted((ROOT/'core/runtime').rglob('*.h'))]
         selected += [ROOT/path for path in origins['references']]+[row['source'] for row in modules.values()]+[p for p in native_dependencies if '.lake' not in p.parts]
         selected=list(dict.fromkeys(selected));blobs={}
         for path in selected:
             rel=path.relative_to(ROOT).as_posix();require(path.read_bytes()==subprocess.check_output(['git','show',args.revision+':'+rel],cwd=ROOT),'tracked input differs: '+rel);blobs[rel]=git('rev-parse',args.revision+':'+rel)
         for name in FROZEN:
             rel=(HERE/name).relative_to(ROOT).as_posix();require((HERE/name).read_bytes()==subprocess.check_output(['git','show',args.packet_revision+':'+rel],cwd=ROOT),'frozen packet changed: '+name)
-        for rel,expected in origins['references'].items():require(hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==expected['sha256'] and blobs[rel]==expected['git_blob'],'unchanged origin differs: '+rel)
+        transitions=json.loads((HERE/'SOURCE-TRANSITIONS.json').read_text())
+        require(transitions['schema']=='scoped-match-source-transitions-1' and set(transitions['paths'])=={'core/Vive/Surface/Ownership/Check.lean'},'only reviewed checker implementation may transition')
+        for rel,old in origins['references'].items():
+            expected=transitions['paths'].get(rel,old)
+            if rel in transitions['paths']:
+                require(expected['before']==old and git('rev-parse',expected['implementation_revision']+':'+rel)==expected['git_blob'],'reviewed checker transition differs')
+            require(hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==expected['sha256'] and blobs[rel]==expected['git_blob'],'origin/explicit transition differs: '+rel)
         model_spec=importlib.util.spec_from_file_location('_scoped_provider_model',ROOT/observer['pure_model'])
         model=importlib.util.module_from_spec(model_spec);model_spec.loader.exec_module(model)
         rows=cases['rows'];entries=list(observer['exports']);treatments=list(cases['treatments']);modes=['inline','shared'];opts=['0','2']
@@ -134,7 +140,7 @@ def main():
             'Only documented compile-time symbol substitutions are used; both exact ABI headers are force-included across every generated/host translation unit. Existing foreign-module trust is denied once then explicitly supplied, never broadened.',
             'Finite already-admitted same-policy keep/replace scopes only. Ordinary Err cleanup validates terminal payloads before discard/replace; raw trapped cleanup must remain distinct. No pending/retained/borrowed/concurrency grant, broader profile/cardinality, novel owner ABI, generic native proof, performance/size/token or whole-agent claim.',
             'Project Lean source/artifact and native dependency identities are cooperative provenance, not compiled-freshness or SDK attestation.']
-        plan=dict(revision=args.revision,tools_source_declared=args.tools_source,packet_revision=args.packet_revision,input_blobs=blobs,inputs=identities,frozen_cases=cases,observer=observer,origins=origins,expected_api=expected_api,
+        plan=dict(revision=args.revision,tools_source_declared=args.tools_source,packet_revision=args.packet_revision,input_blobs=blobs,inputs=identities,frozen_cases=cases,observer=observer,origins=origins,source_transitions=transitions,expected_api=expected_api,
             enumerated_counts=dict(commands=planned,expected_exit0=planned-1,expected_exit1=1,contextual_histories=len(rows),Reference=len(cells)*len(rows),native=len(cells)*len(opts)*len(rows),combined_cells=len(cells),entry_call_cells=len(cells)*len(entries),ELFs=len(cells)*len(opts)),
             reference_groups=[dict(entry=e,provider_input=inputs,ids=[r['id'] for r in group]) for e,inputs,group in groups],lean_project_roots=roots,lean_sdk_boundaries=sdk,limits=limits)
         (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n');report.update(status='prepared',revision=args.revision,tools_source_declared=args.tools_source,packet_revision=args.packet_revision,input_blobs=blobs,inputs=identities,limits=limits);save()
