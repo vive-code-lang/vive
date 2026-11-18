@@ -112,6 +112,52 @@ private def runProtocol (cfg : Vive.Runtime.Service.RunOptions) (a : Activation)
     let frame := {a.frame with slots, pc := if ok then yes else no}
     return (.active {a with frame, held := (([],next.1.2),next.2)}, {world with protocols := shared})
 
+@[noinline] private def advanceFrame (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
+    Frontend.Result (Task × World) := do
+  let f := a.frame
+  let ins := f.proc.code[f.pc]!
+  let allocation : Option (Nat × Nat × Bool) := match ins with
+    | .step (.alloc i _) _ no | .step (.fromWords i _) _ no => some (i,no,true)
+    | .step (.reserve i _) _ no => if f.proc.decl.slots[i]!.ty == Core.Ty.owner then some (i,no,false) else none
+    | _ => none
+  if let some (i,no,issue) := allocation then
+    let b := a.banks[i]!
+    if !cfg.allocation || cfg.deny == some (b.bank,b.next) || (issue && b.next ≥ 2^64-1) then
+      return (.active {a with frame := {f with pc := no}},world)
+  match ← Core.Reference.Machine.advance graph policy f a.stack world.memory with
+  | .stop stop mem => return (.returned stop a.held a.banks, {world with memory := mem})
+  | .next frame stack mem =>
+    let mut world := {world with memory := mem}
+    let mut banks := a.banks
+    if let some (i,_,true) := allocation then
+      if let some (.owner id _) := frame.slots[i]! then
+        let b := banks[i]!
+        world := {world with allocations := world.allocations.insert id (b.bank,b.next)}
+        banks := banks.set! i {b with next := b.next+1, val := .owner b.next #[]}
+    match ins with
+    | .step (.move src dst) .. => banks := (banks.set! src a.banks[dst]!).set! dst a.banks[src]!
+    | .step (.drop i) .. =>
+      if f.proc.decl.slots[i]!.ty == Core.Ty.owner then
+        let b := banks[i]!
+        banks := banks.set! i (b.close?.getD b)
+    | _ => pure ()
+    let next := {a with frame, stack, banks}
+    match ins with
+    | .step (.call _ _ actuals windows) _ _ =>
+      if !windows.isEmpty && stack.length == a.stack.length then return (.active next,world)
+      let cut := Core.Capabilities.callCut f.proc f.pc frame.proc.decl
+      let (passed,kept) ← partition cut a.held
+      let (childBanks,nextWorld) := privateBanks world (gather banks actuals) frame.proc.decl.locals.length
+      let saved := {cut, held := kept, banks, actuals, tail := f.proc.decl.body[f.pc]!.tailCall : Saved}
+      return (.active {next with held := passed, banks := childBanks, saved := saved :: a.saved},nextWorld)
+    | .ret _ =>
+      let caller :: saved := a.saved | throw "reference: missing call continuation"
+      let held ← rejoin caller.cut a.held caller.held
+      let held := if caller.tail then ((held.1.1,{a.held.1.2 with owned := held.1.2.owned}),held.2) else held
+      return (.active {next with held, saved
+                                 banks := restore caller.banks caller.actuals banks},world)
+    | _ => return (.active next,world)
+
 private def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions) (policy : Core.RunPolicy) (a : Activation) (world : World) :
     Frontend.Result (Task × World) := do
   let f := a.frame
@@ -136,48 +182,7 @@ private def active (graph : Core.Checked) (cfg : Vive.Runtime.Service.RunOptions
     let (rb,world) := privateBanks world (gather a.banks site.right.slots) right.proc.decl.locals.length
     return (.joining {a with frame := {f with slots}} site cut
       (.active {frame := left, held := l, banks := lb}) (.active {frame := right, held := r, banks := rb}),world)
-  | _ =>
-    let allocation : Option (Nat × Nat × Bool) := match ins with
-      | .step (.alloc i _) _ no | .step (.fromWords i _) _ no => some (i,no,true)
-      | .step (.reserve i _) _ no => if f.proc.decl.slots[i]!.ty == Core.Ty.owner then some (i,no,false) else none
-      | _ => none
-    if let some (i,no,issue) := allocation then
-      let b := a.banks[i]!
-      if !cfg.allocation || cfg.deny == some (b.bank,b.next) || (issue && b.next ≥ 2^64-1) then
-        return (.active {a with frame := {f with pc := no}},world)
-    match ← Core.Reference.Machine.advance graph policy f a.stack world.memory with
-    | .stop stop mem => return (.returned stop a.held a.banks, {world with memory := mem})
-    | .next frame stack mem =>
-      let mut world := {world with memory := mem}
-      let mut banks := a.banks
-      if let some (i,_,true) := allocation then
-        if let some (.owner id _) := frame.slots[i]! then
-          let b := banks[i]!
-          world := {world with allocations := world.allocations.insert id (b.bank,b.next)}
-          banks := banks.set! i {b with next := b.next+1, val := .owner b.next #[]}
-      match ins with
-      | .step (.move src dst) .. => banks := (banks.set! src a.banks[dst]!).set! dst a.banks[src]!
-      | .step (.drop i) .. =>
-        if f.proc.decl.slots[i]!.ty == Core.Ty.owner then
-          let b := banks[i]!
-          banks := banks.set! i (b.close?.getD b)
-      | _ => pure ()
-      let next := {a with frame, stack, banks}
-      match ins with
-      | .step (.call _ _ actuals windows) _ _ =>
-        if !windows.isEmpty && stack.length == a.stack.length then return (.active next,world)
-        let cut := Core.Capabilities.callCut f.proc f.pc frame.proc.decl
-        let (passed,kept) ← partition cut a.held
-        let (childBanks,nextWorld) := privateBanks world (gather banks actuals) frame.proc.decl.locals.length
-        let saved := {cut, held := kept, banks, actuals, tail := f.proc.decl.body[f.pc]!.tailCall : Saved}
-        return (.active {next with held := passed, banks := childBanks, saved := saved :: a.saved},nextWorld)
-      | .ret _ =>
-        let caller :: saved := a.saved | throw "reference: missing call continuation"
-        let held ← rejoin caller.cut a.held caller.held
-        let held := if caller.tail then ((held.1.1,{a.held.1.2 with owned := held.1.2.owned}),held.2) else held
-        return (.active {next with held, saved
-                                   banks := restore caller.banks caller.actuals banks},world)
-      | _ => return (.active next,world)
+  | _ => advanceFrame graph cfg policy a world
 
 /-- The scheduler only selects an active child. Ordinary data operations and
     call custody run on the same checked machine as a standalone worker. -/
