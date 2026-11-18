@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "29a2b5e80df61d12d546a10204a7e9eaf2eb63ba",
+  "reviewed_commit": "d8081e84e80f4ad0cec78ae0825148475480b87e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3170,7 +3170,16 @@
     },
     {
       "path": "surface/tests/collections/retained-forwarders/wrapper/entry.vive"
+    },
+    {
+      "path": "surface/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector/std/vector.vive"
     }
   ],
-  "review_reason": "Review relative provider emission path anchoring without Catalog identity or ABI changes"
+  "review_reason": "Review std.vector public word/resource contracts and qualified split scope over existing Core"
 }

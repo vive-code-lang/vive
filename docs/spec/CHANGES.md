@@ -5565,3 +5565,5 @@ Interface review at `167a3e36ece450636c3d6aaa369eedf2d09d1757`: Review S-LIBRARY
 Interface review at `145b0ba3bea0446dc72f905c82b84be30f82fbe4`: Review S-LIBRARY-022 typed forwarder closure, exact retained-formal origins and existing export aliases
 
 Interface review at `29a2b5e80df61d12d546a10204a7e9eaf2eb63ba`: Review relative provider emission path anchoring without Catalog identity or ABI changes
+
+Interface review at `d8081e84e80f4ad0cec78ae0825148475480b87e`: Review std.vector public word/resource contracts and qualified split scope over existing Core
