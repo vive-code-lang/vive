@@ -85,18 +85,26 @@ explicit source-transition record; maps declare basenames, not absolute paths;
 and a short-pin command typo refused before any target command. Frozen packets,
 provider bytes and output expectations remain unchanged. S020's paired draft is
 not yet applied: Jeff reserved D285/C297, and the board asks whether his edition
-will land first or the reservations should swap. Retained evidence is being
-prepared. No active compiler/runtime hold remains.
+will land first or the reservations should swap. Retained evidence is verified: upload, fresh download, all nine member byte/
+mode/hash checks, standard isolated restore and optimized saved inspection each
+exit 0. Catalog group 385 preserves all 384 prior groups. Payload 1,682,587 bytes;
+compressed 1,265,899 bytes; SHA256
+`77b62ca2ee3b44fe90d5bb97ab37ba842217428b61bc662161719ff3517b8ed7`.
+No active compiler/runtime hold remains.
 
 ## Next
 
-Publish the bounded ordinary-duty checkpoint with verified retained evidence,
-fetch/reconcile any peer main changes and announce every push. Jeff/Interfaces
-reserved D285/C297 for lexical bindings and driver work; avoid overlapping paths.
-Continue with a frozen feasibility packet for pure sites inside existing
-keep/replace failure scopes. Exact policy state and cleanup snapshots are present,
-but raw guard traps and ordinary policy-sensitive Err settlement must remain
-distinct. No scoped-match permission or actual target qualification exists yet.
+Finish S020's paired reference after coordinating Jeff's D285/C297 reservation,
+then fetch/reconcile, verify and publish the small scoped-match commits. D285
+is not released merely because a thread is quiet. The paired draft and all
+actual receipts are preserved; do not repeat completed target campaigns.
 
-Preserve small Conventional Commits, original failures, source/tool pins and both
-teams' history. Continue after publication; no owner pause is active.
+The next independent packet is closed record-valued match expressions in
+resource-free graphs. It must use complete fresh word vectors, exact widths,
+recursive selected-value guards and snapshots, without a fabricated default.
+Keep resource graphs scalar-only and compound native entries at S_ENTRY.
+Outcome-valued results remain deferred. Helpers prepare scratch packets and
+patches; Root must review/freeze/baseline before granting new permission.
+
+Preserve small Conventional Commits, original failures, source/tool pins and
+both teams' history. Continue after publication; no owner pause is active.

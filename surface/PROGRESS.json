@@ -603,7 +603,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Scoped keep/replace pure matches qualify at exact pins; paired S020 draft and retained evidence pending, with Jeff D285/C297 reservation coordinated on the board.",
+    "status": "Scoped keep/replace matches and retained evidence qualify at exact pins; S020 paired draft awaits edition coordination. Record-valued match packet/implementation are being prepared independently, without new permission.",
     "current_Core": {
       "source_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
       "build_exit": 0,
@@ -673,9 +673,9 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved inspection each exit0",
-      "group": "ordinary-duty-matches-linux-20261118",
-      "summary": "docs/research/results/ordinary-duty-matches-linux-20261118.json"
+      "status": "Ordinary and scoped duty-match assets verified through upload/download/standard restore/saved inspection; shared paired S020 publication still pending edition coordination.",
+      "group": "scoped-duty-matches-linux-20261118",
+      "summary": "docs/research/results/scoped-duty-matches-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
@@ -793,13 +793,16 @@
       "retired_allocated_bytes": 212992,
       "design": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
       "paired_status": "S-OUTCOME-020 draft prepared; awaiting reserved edition coordination, not applied.",
-      "retention_status": "Selected evidence preparation underway; publication not yet qualified.",
+      "retention_status": "Private upload, fresh download, all nine member byte/mode/hash checks, isolated standard restore and optimized saved reader each exit0.",
       "corrections": [
         "Initial preparation1: pre-change checker was classified as unchanged origin; exact reviewed SOURCE-TRANSITIONS added without touching frozen packet/provider.",
         "First runtime1 after17commands: map source is declared basename. All frozen authored lines existed; receiver-only basename comparison correction.",
         "Root short-pin prepare typo1 before commands; corrected full-pin preparation0."
       ],
-      "scope": "Remove only additional policy-absence fence at exact pure sites; actual FailureScopes admission, full policy-bearing state, emitter scopes and all other eligibility/profile limits remain. Ordinary Err cleanup guards every terminal result; raw trapped cleanup retains its distinct path. No new full/performance/native theorem/whole-agent result."
+      "scope": "Remove only additional policy-absence fence at exact pure sites; actual FailureScopes admission, full policy-bearing state, emitter scopes and all other eligibility/profile limits remain. Ordinary Err cleanup guards every terminal result; raw trapped cleanup retains its distinct path. No new full/performance/native theorem/whole-agent result.",
+      "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+      "retention_group": "scoped-duty-matches-linux-20261118",
+      "asset_sha256": "77b62ca2ee3b44fe90d5bb97ab37ba842217428b61bc662161719ff3517b8ed7"
     }
   },
   "history": {
