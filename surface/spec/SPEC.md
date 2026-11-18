@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.278 / contract 290.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.278 / contract 290.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -293,6 +293,8 @@ place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
 returned-arm = pattern, "=>", expression, ";" ;
+match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}" ;
+match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
@@ -310,7 +312,7 @@ call-argument = [ IDENT, ":" ], expression | ".." (* logical calls only *) ;
 primary = INT | FLOAT | STRING | "true" | "false" | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression, { ",", expression } ], ")"
         | "[", [ expression, { ",", expression } ], "]"
-        | "spawn", IDENT, block ;
+        | "spawn", IDENT, block | match-value ;
 binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
           | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
