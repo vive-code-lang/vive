@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.288 / contract 300.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `25a9184eff344e1c787f4657aee3a311a4df56ac`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.289 / contract 301.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `25a9184eff344e1c787f4657aee3a311a4df56ac`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -421,8 +421,9 @@ only when Source resources, owner mappings and private carriers are absent.
 S-OUTCOME-022 may derive that same exact result context from ground arms; all
 S021 shape and layout requirements remain unchanged.
 The checked record-width table must contain a positive width at most256 words,
-and the type must have no physical owning carrier. Outcome-valued results and
-resource-graph compound joins remain excluded.
+and the type must have no physical owning carrier. Outcome-valued results need
+the separate S-OUTCOME-023 shape permission; resource-graph compound joins remain
+excluded. The original S021 cohort and its pins are unchanged.
 
 The frontend allocates all result words fresh, checks exact operand arities,
 recursively guards the selected complete record and assigns every lane before
@@ -462,6 +463,30 @@ The [qualification](../../surface/tests/match-result-inference/QUALIFIED.md) pre
 annotation-only cohort and separates the new scalar/Bool/order probes. The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
 Earlier runtime/full results keep their own pins; no native refinement theorem,
 performance or whole-agent result follows from this annotation inference.
+
+Surface [S-OUTCOME-023](../../surface/spec/SPEC.md#s-outcome-023) adds closed
+copyable Result/named-outcome match results only in resource/owner/private-carrier-
+free graphs. Existing scalar/validated-record payload fields remain; each result
+alternative is checked before computing its tagged width 1..256. Nested outcome
+payloads and physical owner carriers receive no permission. Known context or the
+existing exact S022 anchor may provide the result type; bare tags cannot.
+
+The frontend shares one result predicate across elaboration, aggregate emission
+and guarding. It uses the existing full vacant word-vector join, exact arities,
+canonical tagged constructors and active-alternative recursive guard. Active
+fields retain nominal contracts; inactive zero padding is checked independently.
+All arms are statically checked, one dynamic arm executes, snapshots retain all
+words and traps publish no caller outputs. Core still admits the same concrete
+word initialization, moves, calls and control flow. No instruction, owner ABI,
+provider grant or theorem changes.
+
+Existing provider-free flat record-bearing producers can expose the full tag/
+payload/padding vector under their admitted ABI. Scalar wrapper totals alone
+cannot establish canonical inactive words. The [qualification](../../surface/tests/outcome-match-value/QUALIFIED.md)
+separates pre-change control observations from expression-candidate results and
+pointer exports from the unrun value-root route. The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
+All prior native gates, resource certificates and S022 inference semantics stay;
+no native refinement or performance/whole-agent claim follows.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
