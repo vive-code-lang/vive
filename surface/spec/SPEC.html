@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.315 / contract 327<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d63f20cf95fe95d03337435d20416f195f988da7">d63f20c</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.316 / contract 328<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a">1dc8ab6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -6925,6 +6925,72 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
+<p><a id="s-library-030"></a>
+<strong>S-LIBRARY-030 - The ordinary std.deque word module.</strong> Programs MAY include the
+maintained std.deque Source module and its existing checked owned_deque Core
+library in their explicit source graph. Count and Value span
+0..18446744073709551615; Done, Refused and Empty each span0..0. These remain exact
+declaring-module nominals; equal bounds never equate them with std.vector types.
+Deque is opaque and selects release as its exact finalizer. Large public bounds
+retain S-TOOL-001's canonical decimal-string encoding and existing word transport.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Public Source operation</th>
+<th>Existing checked word binding and result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>init(cap:Count)</td>
+<td>deque_init[word]; Result[Deque,Refused]</td>
+</tr>
+<tr>
+<td>push_front(edit deq:Deque,item:Value)</td>
+<td>deque_push_front[word]; Result[Done,Refused]</td>
+</tr>
+<tr>
+<td>push_back(edit deq:Deque,item:Value)</td>
+<td>deque_push_back[word]; Result[Done,Refused]</td>
+</tr>
+<tr>
+<td>pop_front(edit deq:Deque)</td>
+<td>deque_pop_front[word]; Result[Value,Empty]</td>
+</tr>
+<tr>
+<td>pop_back(edit deq:Deque)</td>
+<td>deque_pop_back[word]; Result[Value,Empty]</td>
+</tr>
+<tr>
+<td>len(view deq:Deque)</td>
+<td>deque_len_ref[word]; Result[Count,Refused]</td>
+</tr>
+<tr>
+<td>capacity(view deq:Deque)</td>
+<td>deque_capacity_ref[word]; Result[Count,Refused]</td>
+</tr>
+<tr>
+<td>release(take deq:Deque)</td>
+<td>deque_drop[word]; Result[Done,Done]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Acquisition creates one owner only on success; release consumes it. Both push/pop
+outcomes retain the original edited owner. Push consumes only a private Core
+word snapshot, leaving the Source Value actual reusable; pop publishes a fresh
+word on success and ordinary Empty(0) on empty input. Front/back operations retain
+logical order through ring wrap and growth. Capacity reports backing element
+slots, not live length: requested initial capacity three rounds to four under the
+existing deque policy. Arithmetic/allocator refusal remains explicit and does
+not promise that every representable Count is allocatable.</p>
+<p>Readonly len/capacity use S029's catalog-revalidated ordinary nominal carrier and
+S024/S026's exact retained-reference/scalar/drop rules. Public visibility grants
+no Source fields, owning host entry or additional resource authority. The module
+adds no clear, iterator, indexed/escaping reference or generic/owning-element API.
+The <a href="../tests/stdlib/deque/QUALIFIED.md">eight-history module qualification</a> uses one real imported
+candidate and independent literal expectations. Earlier direct-deque and nominal-
+view evidence retains separate pins. No compiler, Core library/checker/IR,
+grammar, ABI, provider or performance/size/token/native theorem change follows.</p>
 <p><a id="s-library-029"></a>
 <strong>S-LIBRARY-029 - Immutable queries over ordinary nominal resources.</strong> S024/S026's
 single-resource view adapter MAY also use a closed ordinary opaque Core named
@@ -8653,5 +8719,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d63f20cf95fe95d03337435d20416f195f988da7 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a -->
 </body></html>

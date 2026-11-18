@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d63f20cf95fe95d03337435d20416f195f988da7",
+  "reviewed_commit": "1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3296,7 +3296,16 @@
     },
     {
       "path": "surface/tests/inference/private-resource-views/unused-unresolved.vive"
+    },
+    {
+      "path": "surface/std/deque.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/deque/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/deque/std/deque.vive"
     }
   ],
-  "review_reason": "Review S-INFER-008 exact private readonly resource facts, explicit modes, prebody gates and independent matched histories"
+  "review_reason": "Review S-LIBRARY-030 ordinary word deque aliases, actual Core frames and independent ring/refusal histories"
 }

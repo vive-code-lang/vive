@@ -122,7 +122,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "d63f20cf95fe95d03337435d20416f195f988da7",
+  "reviewed_core_revision": "1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate.",
   "milestones": [
@@ -282,15 +282,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.315",
-    "contract_revision": 327,
+    "edition": "0.1-draft.316",
+    "contract_revision": 328,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "d63f20cf95fe95d03337435d20416f195f988da7",
+    "reviewed_core_revision": "1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"

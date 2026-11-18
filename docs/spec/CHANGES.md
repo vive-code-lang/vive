@@ -5732,3 +5732,5 @@ Interface review at `2d6fdf41741ca636706b25575a80bdff8a9844a7`: Review S-LIBRARY
 Interface review at `95d9d2823d949f95487265066b654f5e8d5975a8`: Review S-ITER-004 one retained readonly resource count helper, unchanged canonical-family/custody/budget checks, exact endpoint/index nominal and ten matched refusal/early-return histories
 
 Interface review at `d63f20cf95fe95d03337435d20416f195f988da7`: Review S-INFER-008 exact private readonly resource facts, explicit modes, prebody gates and independent matched histories
+
+Interface review at `1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a`: Review S-LIBRARY-030 ordinary word deque aliases, actual Core frames and independent ring/refusal histories
