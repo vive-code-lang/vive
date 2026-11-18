@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3629b7f03b1e25c38efacc07b3abc360b6350bcd",
+  "reviewed_commit": "3b74c41b9948def9d06ca027f16f00062c48f48c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2996,7 +2996,13 @@
     },
     {
       "path": "surface/tests/inference/numeric-predicates/library/source.vive"
+    },
+    {
+      "path": "surface/std/order.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/order/client.vive"
     }
   ],
-  "review_reason": "Review S-INFER-007 independent numeric request and fixed Bool result plans across Source, discovery, package and matched native wrappers"
+  "review_reason": "Review ordinary std.order Source, importing client and finite source-absent/native qualification; no language/Core ABI change"
 }

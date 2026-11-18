@@ -5353,3 +5353,5 @@ std.order uses the existing numeric scheme/result rules and guarded word
 transport. Both references link its finite importing-application qualification.
 No language permission, grammar, Core operation or ABI changes; edition and
 contract revision remain unchanged.
+
+Interface review at `3b74c41b9948def9d06ca027f16f00062c48f48c`: Review ordinary std.order Source, importing client and finite source-absent/native qualification; no language/Core ABI change
