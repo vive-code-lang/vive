@@ -42,6 +42,21 @@ A port can have all three executable scopes. A pure packet-oracle test is a port
 
 Run these targets from the repository root. The Python suites use the environment from `make setup`. Surface tests run the compiled Lean frontend. Surface evidence also uses `surface/authoring/requirements.txt` and its token encodings. Core integrations need the Lake toolchain pinned in `core/lean-toolchain` and a C compiler. The callable Surface gate also needs rustc.
 
+During development, select the layers your edit touches. For example,
+`./dev check calls source host` builds their combined prerequisites once and
+runs their clients concurrently. You can include `bounds`, `loops`, `words`
+and `stdlib` in the same command. Each client reports its exit code and elapsed
+time. Pure Lean assertions use Lake's dependency tracking. Run all of those
+assertions with `lake build CoreUnits` in `core/`. Integration clients run
+fresh on every invocation. [Core suites](../core/tests/run.py)
+
+For a Surface edit, `./dev check surface --test component.test_byte_forwarding`
+runs one module, and `--match` selects test names across modules. Run
+`./dev check surface` on the integrated revision. Full discovery schedules
+whole modules on worker processes, including custom `load_tests` suites and
+retained evidence. The runner uses POSIX fork to inherit the discovered cases.
+[Surface runner](../scripts/surface_tests.py)
+
 | Owner and location | Command | What a pass establishes |
 | --- | --- | --- |
 | [Surface units](../surface/tests/unit/) | `make test-surface-unit` | The parser, declaration selector and individual independent models handle their own inputs. |
