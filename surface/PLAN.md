@@ -972,6 +972,16 @@ missing-import failure, corrected build/focus and finite append/cleanup gates.
 Six Source fences do not imply independent malformed-Core/borrowed-guard replay.
 Earlier3028 full keeps its separate scope; no new performance/native theorem.
 
-## Proposed next slice
+## Next: checked two-owner Source library forwarders
 
-At the next stable batch boundary, run one accumulated regression over S030-S033 and S-LIBRARY-021, preserving the earlier full run and any first failures. Then continue useful library composition: review a narrow two-owner Source wrapper/borrowed-formal connector without relaxing alias checks or public native ownership. Keep focused implementation checks between broad checkpoints.
+The accumulated five-feature batch passes 3041 distinct logical methods, with
+3046 executions because five imported fixtures were repeated. The subsequent
+three-line import cleanup leaves 3041 discovered methods and passes the affected
+57-method focus. [Batch receipt](../docs/research/results/surface-batch-library-composition-linux-20261118.json)
+retains the original source/tools and repeats explicitly; no full rerun was needed.
+
+Reuse existing `export` shorthand for strict typed return-call paths ending at
+checked private retained-pair providers. Each forwarding site must preserve exact
+formal origins and alias checks. Keep arbitrary two-owner bodies, unseeded cycles
+and public native ownership excluded. Add module/alias treatments over the frozen
+collection histories before permission; this extension is proposed only.

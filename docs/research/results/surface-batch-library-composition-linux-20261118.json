@@ -1,0 +1,35 @@
+{
+  "actual_exit": 0,
+  "logical_methods": 3041,
+  "imported_fixture_repeats": 5,
+  "source": "04f625881f8bc513abef8d60d0b2f446fe211031",
+  "tools_source": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+  "methods": 3046,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "events": 9138,
+  "unique_ids": 3046,
+  "tools_unchanged": true,
+  "unittest_seconds": 661.689,
+  "suite_seconds": 664.6750589500298,
+  "supervisor_seconds": 667.401549940987,
+  "cargo_target_created": false,
+  "cargo_target": "/tmp/vive-surface-batch-full-library-composition-20261118/cargo-target",
+  "ledger_sha256": "be344326baea693c31d02c21e812b6a49071e31e145a2fb82be350d52a39b603",
+  "receipt_directory": ".research-cache/evidence/surface-batch-library-composition-linux-20261118-local",
+  "post_import_cleanup": {
+    "revision": "b07aaedb73f473d39bb2599bf7314a55927bc966",
+    "discovered_methods": 3041,
+    "focused_actual_exit": 0,
+    "focused_methods": 57,
+    "unittest_seconds": 18.36,
+    "supervisor_seconds": 18.60693608102156,
+    "full_rerun": false
+  },
+  "limits": [
+    "Finite accumulated regression; not a native refinement theorem or performance/size/token/database parity result.",
+    "The full receipt retains five imported-fixture repeats; the later change only corrects Python test discovery.",
+    "Release retention remains pending."
+  ]
+}

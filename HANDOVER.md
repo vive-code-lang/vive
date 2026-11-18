@@ -32,7 +32,17 @@ Source-body helpers retain the one-owner cap. Public owner ABI, take/owner resul
 
 [Qualification](surface/tests/collections/retained-pair/QUALIFIED.md) records exact feature receipts and preserved failures.
 
-The accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
+The latest accumulated library-composition batch passes 3046 executions,
+representing 3041 logical methods and five imported-fixture repeats, with no
+failures, errors or skips. Suite and supervisor exit 0 at source
+`04f625881f8bc513abef8d60d0b2f446fe211031` with unchanged tools
+`6d25bb1f68620508b8f85dcde789173b8bc0b386` (667.402 supervised seconds).
+Its 9138 lifecycle events and exact pins are in the [batch report](docs/research/results/surface-batch-library-composition-linux-20261118.json).
+A later test-import cleanup at `b07aaedb7` removes only duplicate discovery;
+57 affected focused methods pass, and collection now finds 3041 methods.
+The full was not repeated for that test-only change. No Cargo output was created.
+
+The earlier accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
 errors/skips at source `074cdd394bfd6538d37af829bbd14064b521c2a7` /
 tools `7a4b6cc1755fe3646e842ed2a66f4a45448c571b`: actual suite/supervisor0,
 9084 exact start/success/stop events for3028 unique IDs, unchanged tools,
@@ -83,11 +93,12 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-At the next stable batch boundary, run one accumulated regression over S030-S033 and S-LIBRARY-021, preserving the earlier full run and any first failures. Then continue useful library composition: review a narrow two-owner Source wrapper/borrowed-formal connector without relaxing alias checks or public native ownership. Keep focused implementation checks between broad checkpoints.
-
-Root owns tracked writes, builds, publication and coordination. Keep small
-cohesive commits, independent expected behavior and first failures; helpers
-remain scratch-only.
+Continue strict checked two-owner Source library forwarders using existing
+`export` shorthand. The draft derives only exact typed return-call paths from
+checked private provider seeds, with distinct formal-origin identities at each
+forwarding site. Arbitrary bodies, unseeded cycles and public native ownership
+remain outside this proposal. Freeze additive module/alias controls before
+implementation. Keep focused checks between stable batch regressions.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

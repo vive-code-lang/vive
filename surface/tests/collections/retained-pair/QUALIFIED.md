@@ -60,3 +60,12 @@ corrected receipts remain separate under
 `.research-cache/evidence/retained-collection-pair-linux-20261118-local`;
 Release retention is pending. All eight owned ELF hosts retired. The active Lean
 cache remains for ongoing work; no Cargo output was created.
+
+## Discovery cleanup and accumulated regression
+
+The original focused receipt counts 62 executions, including five imported
+fixture repeats. Import-only cleanup `b07aaedb7` passes 57 focused methods and
+leaves 3041 methods in discovery. The accumulated batch at `04f625881` passes
+3046 executions representing those 3041 logical methods; its five repeats remain
+explicit in the [batch receipt](../../../../docs/research/results/surface-batch-library-composition-linux-20261118.json).
+The full was not repeated for the test-only cleanup. Neither receipt is relabeled.

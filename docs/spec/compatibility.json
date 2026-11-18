@@ -13682,7 +13682,7 @@
       "scope": "Private explicit provider only; exactly2edit ordinary finalizable resources, singleton scalar numeric Result domains, no effects. Checked frame exactly2incoming word buffers retained ok/err, no loans/extras/outs. Exact name+carrier one-to-one binding.",
       "authority": "Actuals are distinct live named locally owned Duty IDs, exact nominal/finalizer origins, no Source retained/incoming/operand duties. Core retention differs from SourceDuty.retained; shared carrier/different IDs do not prove nominal equality or foreign disjointness.",
       "compatibility": "Old single-owner mapping and Source-body cap, local policies, lowerer/CoreIR/grammar/schema/ABI/grants unchanged. No public owner, take/result, loan, owned-element or new count/scope profile.",
-      "qualification": "S-LIBRARY-021 qualifies private explicit checked two-retained-edit word-vector bindings. The corrected all-five build and 62 focused methods exit 0. Six complete Source refusal pairs and reversed exact formal order retain their actual admission/refusal behavior. At source 44eebe530 with tools 6d25bb1f6, the integration receiver and supervisor exit 0 in 46.055 seconds: 36 commands, 40 Reference and 80 native observations, four maps, eight ELF hosts and ten independent histories. Manual reserve-before-transfer controls and direct append preserve receiver/donor order, growth/refusal contents, donor reuse, allocation requests/counts and zero live backing; raw guard cleanup retains the unchanged observer sentinel assertions. The first build failed on a missing import and its receipt remains separate; the additive import correction changes no predicate or frozen actor. Checked Core names/carriers/both-exit retention/no-loan checks and distinct live local Source Duty identities remain mandatory. Source borrowed formals, broader carriers/results/public ABI and Source-body multi-owner helpers remain excluded; their complete malformed-frame/retained-formal boundaries are source-reviewed rather than newly runtime-qualified. No lowerer/Core/ABI or new full/performance/size/token/native-proof claim.",
+      "qualification": "S-LIBRARY-021 qualifies private explicit checked two-retained-edit word-vector bindings. The corrected all-five build and 62 focused executions (57 logical methods, including five repeated fixtures) exit 0. Six complete Source refusal pairs and reversed exact formal order retain their actual admission/refusal behavior. At source 44eebe530 with tools 6d25bb1f6, the integration receiver and supervisor exit 0 in 46.055 seconds: 36 commands, 40 Reference and 80 native observations, four maps, eight ELF hosts and ten independent histories. Manual reserve-before-transfer controls and direct append preserve receiver/donor order, growth/refusal contents, donor reuse, allocation requests/counts and zero live backing; raw guard cleanup retains the unchanged observer sentinel assertions. The first build failed on a missing import and its receipt remains separate; the additive import correction changes no predicate or frozen actor. Checked Core names/carriers/both-exit retention/no-loan checks and distinct live local Source Duty identities remain mandatory. Source borrowed formals, broader carriers/results/public ABI and Source-body multi-owner helpers remain excluded; their complete malformed-frame/retained-formal boundaries are source-reviewed rather than newly runtime-qualified. No lowerer/Core/ABI or new full/performance/size/token/native-proof claim. A later import-only cleanup at b07aaedb7 passes 57 focused methods and removes those repeats; the batch full passes 3046 executions representing 3041 logical methods at its separate recorded pins.",
       "checks": {
         "baseline": {
           "actual_exit": 0,
@@ -13751,6 +13751,17 @@
           "allocated_bytes": 196608,
           "logical_bytes": 167232,
           "absent": true
+        },
+        "focused_after_import_cleanup": {
+          "revision": "b07aaedb73f473d39bb2599bf7314a55927bc966",
+          "tools_source_declared": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 18.60693608102156,
+          "head_after": "b07aaedb73f473d39bb2599bf7314a55927bc966",
+          "methods": 57,
+          "unittest_seconds": 18.36,
+          "status": "passed"
         }
       },
       "evidence": [
