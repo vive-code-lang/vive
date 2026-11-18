@@ -1,0 +1,44 @@
+module resource_result_site;
+pub domain Gate = 0..1;
+pub domain Positive = 2..9;
+pub domain Score = 0..99;
+pub domain Code = 0..63;
+domain Tiny = 0..0;
+domain Done = 0..0;
+pub record Pair { left:Positive; right:Positive; }
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(gate:Gate)->Result[Positive,Code] {
+    if gate==0 { return Ok(2); }
+    return Err(0);
+}
+safe_error(value:Code,fail:Gate)->Code {
+    checked:Tiny := Tiny(fail);
+    return value;
+}
+select_result(right:Positive,gate:Gate,fail:Gate)->Result[Pair,Code] {
+    match probe(gate) {
+        Ok(value) => { return Ok(Pair(value,right)); }
+        Err(error) => { return Err(safe_error(error,fail)); }
+    }
+}
+pub run(gate:Gate,fail:Gate)->Result[Score,Code] {
+    match open_a() {
+        Err(code) => { return Err(code); }
+        Ok(owner) => {
+            original := Pair(2,9);
+            picked:Result[Pair,Code] := select_result(original.right,gate,fail);
+            original = Pair(9,2);
+            computed:Score := 0;
+            match picked {
+                Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }
+                Err(code) => { computed = Score(code)+17; }
+            }
+            match finish(owner) {
+                Ok(_) => { return Ok(computed); }
+                Err(code) => { return Err(code); }
+            }
+        }
+    }
+}

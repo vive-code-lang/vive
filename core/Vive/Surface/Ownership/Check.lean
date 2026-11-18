@@ -252,11 +252,13 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       | problem c value.site "resource scalar match scrutinee metadata is missing" "S_UNSUPPORTED"
     let variants := c.model.types.alternatives input.type
     let record := copyableRecordShape c.model.types result.type
-    unless (c.model.types.isScalar result.type || record) && c.model.types.isOutcome input.type &&
+    let outcome := copyableOutcomeShape c.model.types result.type
+    unless (c.model.types.isScalar result.type || record || outcome) && c.model.types.isOutcome input.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
-      problem c t.toSite "resource matches require an exact scalar or copyable record result and scalar payloads" "S_UNSUPPORTED"
-    if record && (live.length > 1 || live.any (fun duty => duty.policy.isSome)) then
-      problem c t.toSite "record match sites require at most one ordinary policy-free local owner" "S_UNSUPPORTED"
+      problem c t.toSite "resource matches require an exact scalar or closed copyable result and scalar payloads" "S_UNSUPPORTED"
+    if (record || outcome) && (live.length > 1 || live.any (fun duty => duty.policy.isSome)) then
+      let shape := if record then "record" else "outcome"
+      problem c t.toSite (shape ++ " match sites require at most one ordinary policy-free local owner") "S_UNSUPPORTED"
     let entry ← eval c ls live value
     unless sameState live entry do problem c value.site "scalar match scrutinee changes owner custody"
     for (tag,names,_,arm) in arms do
@@ -622,7 +624,8 @@ private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFun
     liftM <| failAt checked.path e.site "S_UNSUPPORTED" message
   let some info := checked.exprs[e.site.key]?
     | bad "scalar match expression requires checked metadata for every node"
-  unless Elaboration.Templates.scalarOrResult types info.type || copyableRecordShape types info.type do
+  unless Elaboration.Templates.scalarOrResult types info.type || copyableRecordShape types info.type ||
+      copyableOutcomeShape types info.type do
     bad "pure match expression cannot reference owners or unsupported value contracts"
   match e with
   | .literal .. | .boolean .. | .name _ => pure ()

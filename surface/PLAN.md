@@ -833,10 +833,36 @@ methods cover exact diagnostics, inferred private relay, unselected invalid matc
 arms and Source-absent direct Bool wrappers. Original failed setup/receivers stay
 visible; no new full/performance claim follows.
 
-Next make these mechanisms useful through a maintained ordinary std.order
-module with self-contained min/max and equality/order/range predicates, vendored
-through the existing resolver and tested from an importing application. Freeze
-its domain/boundary expectations before implementation and use normal Source,
-package and Core paths. Avoid new compiler special cases or implicit search
-paths. Arbitrary declared-type/helper closures, effects, owning/view transport
-and native generic ABI remain separate.
+## Delivered: maintained ordinary numeric ordering
+
+The17-line [std.order](std/order.vive) module uses the existing generic machinery
+for min/max and equality/order/inclusive interval predicates with exact caller
+nominals. [Qualification](tests/stdlib/order/QUALIFIED.md) records eight focused
+methods and45 all-zero integration commands:42 Reference/84 native observations
+over14 literal rows, both Source modes and actual source-absent packages. Signed
+comparisons, full unsigned high-bit values, private domains, interval endpoints,
+false-as-value and raw/internal guard refusals qualify. No compiler special case,
+rebuild, implicit search path or new ABI is added. First API-receiver assumptions
+and corrected receipts remain separate.
+
+## Delivered: copyable outcomes at ordinary resource sites
+
+S-OUTCOME-025 factors structural outcome shape and reuses the existing complete
+typed-site certificate and word-vector guard/lowering. At most one ordinary
+local policy-free owner is retained. [Qualification](tests/resources/outcome-match-sites/QUALIFIED.md)
+records all-five build0,15 focused methods and140 all-zero runtime commands:
+32Reference/64native observations over eight manual Result/named histories,
+16maps and exact current producer/model formal masks. Every physical case has
+one A open/close, no live files and correct output/trap sentinels. All16 owned
+ELFs retire. Internal three-word/padding vectors remain unobserved by scalar
+wrappers; structural checks and previous S023 evidence keep their separate scope.
+Old keep-policy, raw metadata, mapping-only and two-owner outcome refusals stay.
+No grammar, Core instruction, helper closure, ABI or theorem change is added.
+
+Next run one accumulated broad regression for the query/Bool/stdlib/resource
+batch. During that stable-source run, inspect whether existing complete ordered
+duty snapshots suffice for record/outcome joins with multiple already admitted
+ordinary owners. Prepare independent two/three/four-owner close/trap expectations
+before any relaxation. This later extension is proposed, not implemented;
+policies, pending/owning carriers and broader public owner ABI remain separate.
+Continue focused checks while implementing; batch broad regression/retention.

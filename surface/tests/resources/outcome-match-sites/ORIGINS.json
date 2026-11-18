@@ -1,0 +1,199 @@
+{
+  "schema": "resource-outcome-site-origins-1",
+  "status": "independent source/provider literals and Git object review only; no targets run",
+  "source_revision": "60d5468c1226394899e85bcb1000110d8a4eab46",
+  "references": {
+    "core/Vive/Surface/Ownership/Model.lean": {
+      "git_blob": "6edc9905cfe89895c6963580b415209cd8e96e55",
+      "sha256": "b7c6605b519f6d3927907208920c8761a9906edd2aa9068a62524e54893daab0"
+    },
+    "core/Vive/Surface/Ownership/Check.lean": {
+      "git_blob": "a2631d7706b1c571da3845816c0113bbf200d3b3",
+      "sha256": "4f35b949ebe6e3afc4db430113ee0220d6fcdfc06c5b152de016cb0bbcc463ff"
+    },
+    "core/Vive/Surface/Aggregate.lean": {
+      "git_blob": "b46a10f3811146497e702568cc95d8639c1aa330",
+      "sha256": "552604c3d5df5095616d57bc18ecf527c67747299d69f3ab272a199f0333b7ec"
+    },
+    "core/Vive/Surface/Body.lean": {
+      "git_blob": "7a446c3e5b6e1c930c39516b7cb7bcffbac266bb",
+      "sha256": "937a8c51aa3807a14e6ad9bad4888e1f8c8c0ab4e1ae8db2afca0618cdaf3d23"
+    },
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "git_blob": "9880d4f0b50816e109c270742cd35d91b4d464f8",
+      "sha256": "4e725263e628a22d967d993933eb048fa7db90f566b53cbac0e69db60d911438"
+    },
+    "core/Vive/Surface/Elaboration/Templates.lean": {
+      "git_blob": "bb2a83e1d4bc6c85f59206d5be6cc4f9fca024df",
+      "sha256": "503598d7b5bda2e0a2c64b72f6fa59abdb0470b229fff0021661e5504220e700"
+    },
+    "core/Vive/Surface/Resolve/Names.lean": {
+      "git_blob": "a08ab52f28cdb303acbef2f2a842a58cd79934b2",
+      "sha256": "ad90587b447d8ccb4b78d08a4ab78bf633df8dcf8db8c9d76aeb43cccd6c5490"
+    },
+    "core/Vive/Surface/Driver/Interface.lean": {
+      "git_blob": "8912f67412643c05e0c3124b053acdd2a4162f1c",
+      "sha256": "aa17aeab4f1efc442e5876237ac07355e0626a6c4dc2f3b812f6cfa0c899e6fe"
+    },
+    "surface/tests/resources/stack-four/library.vive": {
+      "git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5",
+      "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03"
+    },
+    "surface/tests/resources/stack-four/model.py": {
+      "git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4",
+      "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457"
+    },
+    "surface/tests/resources/stack-four/observer.c": {
+      "git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3",
+      "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901"
+    },
+    "surface/tests/resources/stack-four/PROVIDERS.h": {
+      "git_blob": "a3f202475b366705de43b33acb653a58c2c31913",
+      "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744"
+    },
+    "surface/tests/resources/stack-four/CALLER.h": {
+      "git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168",
+      "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf"
+    },
+    "surface/tests/resources/record-match-sites/ORIGINS.json": {
+      "git_blob": "ab7d2288ceb3d9ed65d001c7ff16c4671c8a53d4",
+      "sha256": "63b5ad5e0c7fc8701cff6aa7a3c3a48b7950299d0c77bdb2472386879231bcc4"
+    },
+    "surface/tests/resources/record-match-sites/SOURCE-MAPS.json": {
+      "git_blob": "cc2438eb014b845c001e82735f9661982d508efa",
+      "sha256": "b4de02eaf52a26e850f56e46357549a8635191bf59ebc516daf244a43da27fbe"
+    }
+  },
+  "provider_formals": {
+    "open_a": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ],
+    "finish": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": true,
+        "ok": false,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ]
+  },
+  "binding_basis": {
+    "result": {
+      "Source_nominal": "resource_result_site.Lease",
+      "Core_provider_nominal": "Lease",
+      "Source_record": "resource_result_site.Pair",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[resource_result_site.Done,resource_result_site.Code]",
+      "Core_acquire": "open_a",
+      "Core_terminal": "finish",
+      "Core_acquire_exit_fields": {
+        "entry": [
+          "owner?:Lease",
+          "data?:word"
+        ],
+        "ok": [
+          "owner",
+          "data"
+        ],
+        "err": [
+          "data"
+        ]
+      },
+      "Core_terminal_exit_fields": {
+        "entry": [
+          "owner:Lease",
+          "data?:word"
+        ],
+        "ok": [
+          "data"
+        ],
+        "err": [
+          "data"
+        ]
+      },
+      "limits": "Expected identities/entry/ok/err masks derive from unchanged Source/provider declarations. Actual checked model/native snapshots must confirm; scalar wrappers do not observe the internal three-lane join.",
+      "Source_match_result": "Result[resource_result_site.Pair,resource_result_site.Code]"
+    },
+    "named": {
+      "Source_nominal": "resource_named_site.Lease",
+      "Core_provider_nominal": "Lease",
+      "Source_record": "resource_named_site.Pair",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[resource_named_site.Done,resource_named_site.Code]",
+      "Core_acquire": "open_a",
+      "Core_terminal": "finish",
+      "Core_acquire_exit_fields": {
+        "entry": [
+          "owner?:Lease",
+          "data?:word"
+        ],
+        "ok": [
+          "owner",
+          "data"
+        ],
+        "err": [
+          "data"
+        ]
+      },
+      "Core_terminal_exit_fields": {
+        "entry": [
+          "owner:Lease",
+          "data?:word"
+        ],
+        "ok": [
+          "data"
+        ],
+        "err": [
+          "data"
+        ]
+      },
+      "limits": "Expected identities/entry/ok/err masks derive from unchanged Source/provider declarations. Actual checked model/native snapshots must confirm; scalar wrappers do not observe the internal three-lane join.",
+      "Source_match_result": "resource_named_site.Choice"
+    }
+  },
+  "implementation_transition_paths": [
+    "core/Vive/Surface/Ownership/Model.lean",
+    "core/Vive/Surface/Ownership/Check.lean"
+  ],
+  "provider_reuse": "Five original stack-four provider/model/observer/header Git objects equal the frozen S024 origin objects exactly",
+  "limits": "Only two reviewed ownership files may transition for permission; Aggregate/Body full-vector/selected guard lowering stays frozen here. Old source cohort and receipts remain unchanged."
+}

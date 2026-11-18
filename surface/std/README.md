@@ -13,6 +13,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.words](words.vive) | `Index`, `Value`, `Match`, explicit view Words | Checked `total`, equality `count`, first-match `find` |
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
+| [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -87,3 +88,12 @@ later continuation failures. Invalid encoding is distinct from a trap. Supply
 [Independent integration tests](../tests/libraries/utf8/README.md) distinguish
 standalone qualification from the later imported-module gate. This validates
 UTF-8 encoding; it does not count characters or normalize text.
+
+`std.order` supplies pure numeric operations without converting callers to a
+library-owned numeric domain. Min/max return the same exact T. Same/less/within
+return intrinsic Bool; within includes both endpoints and is false for reversed
+bounds. Every argument of a call must share exact T, including private domains;
+equal ranges do not merge nominals. Vendor `std/order.vive` beside the client.
+Each definition is self-contained for existing required package transport.
+[Manual boundary cases](../tests/stdlib/order/README.md) retain finite signed,
+unsigned, range and refusal qualification separately from any performance claim.

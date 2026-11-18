@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3629b7f03b1e25c38efacc07b3abc360b6350bcd",
+  "reviewed_commit": "4d36953ddcf0930d68d2302773187f7662d8fd90",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2996,7 +2996,28 @@
     },
     {
       "path": "surface/tests/inference/numeric-predicates/library/source.vive"
+    },
+    {
+      "path": "surface/std/order.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/order/client.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/Unchecked.lean"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/result-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/result-control.vive"
     }
   ],
-  "review_reason": "Review S-INFER-007 independent numeric request and fixed Bool result plans across Source, discovery, package and matched native wrappers"
+  "review_reason": "Review S-OUTCOME-025 structural outcome shape, exact typed-site custody and frozen real-resource/metadata refusal fixtures"
 }

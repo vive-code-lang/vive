@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.295",
+  "edition": "0.1-draft.296",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 307,
-  "core_reviewed_commit": "3629b7f03b1e25c38efacc07b3abc360b6350bcd",
+  "contract_revision": 308,
+  "core_reviewed_commit": "4d36953ddcf0930d68d2302773187f7662d8fd90",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -12675,6 +12675,108 @@
         "surface/tests/inference/numeric-predicates/FIXTURE_ADOPTION.json",
         "surface/tests/inference/numeric-predicates/TRANSPORT_CORRECTION.md",
         "surface/tests/inference/numeric-predicates/DIRECT_BOOL.json"
+      ]
+    },
+    "standard_order_module": {
+      "source": "surface/std/order.vive",
+      "guide": "surface/std/README.md",
+      "qualification": "surface/tests/stdlib/order/QUALIFIED.md",
+      "implementation_revision": "42a0296d5d68a3d086fcdb359074f15301082b6c",
+      "checked_source": "f08802a46a7e51feb75de5a195a7fdc547a03444",
+      "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+      "packet_revision": "ca644b862dc76b92aaee16640097b0b632f4879d",
+      "status": "ordinary Source library;8 focused methods and45 integration commands exit0,42 Reference/84 native observations over14 frozen rows",
+      "scope": "Exact numeric T min/max and intrinsic Bool same/less/inclusive within; ordinary Source/package rules, explicit vendoring, no Core primitive/ABI/default/search-path changes",
+      "limits": "Finite signed/unsigned/range/refusal application observations; no new full/performance/size/token/theorem claim"
+    },
+    "resource_outcome_sites": {
+      "rule": "S-OUTCOME-025",
+      "status": "focused-reference-native-qualified",
+      "implementation_revision": "474f4763efe7c404e46836884e429f6ead72893e",
+      "packet_revision": "60d5468c1226394899e85bcb1000110d8a4eab46",
+      "guide": "surface/tests/resources/outcome-match-sites/QUALIFIED.md",
+      "packet": "surface/tests/resources/outcome-match-sites/README.md",
+      "cases": "surface/tests/resources/outcome-match-sites/CASES.json",
+      "observer": "surface/tests/resources/outcome-match-sites/OBSERVER.json",
+      "scope": "Exact closed Result/named copyable match result at internally certified S024 site, at most one ordinary policy-free local owner; scalar scrutinee payloads and caller/helper profile unchanged. Fields scalar/validated scalar-leaf record, no nested outcomes or owning/private carrier.",
+      "authority": "Mandatory every-node/field-base metadata, exact all-arm sameState, actual Source nominal/finalizer origins and producer maps retained. Raw/mapping, policy/scoped, multiple-owner, retained/pending/operand/product/incoming-owner exclusions remain. Old S023 keep-scope negative is not adopted.",
+      "compatibility": "Current full word-vector join/guards/snapshots/cleanup reused. No grammar/Core IR/native ABI/provider/effect grant change. Internal three-word vectors manual only; scalar wrappers cannot observe padding.",
+      "qualification": "Implementation/tools474f4763efe7c404e46836884e429f6ead72893e builds all five tools with exit0 in128.041s. At6b232e1b4,15 focused methods pass (7.358 unittest seconds), including actual controls/candidates/Core, raw ownership/mapping refusals, two-owner refusal and retained S023 keep/S024 fences. Main140 commands all exit0 in92.868s:32 Reference/64 native observations over eight frozen Result/named histories,16 actual maps and exact native/modeled provider nominal/formal masks. Every native tuple observes one real A open/close, finalizations[1,0,0,0], no live files and intact trap sentinels. Internal three-word/padding values remain manual expectations, not observed by scalar wrappers. All16 owned ELFs retire, recovering360448 allocated bytes (306480 logical bytes). Baseline15 expected statuses and raw authority controls passed before permission. No original packet or historical negative actor changed. Previous2995 full retains earlier pins; new full/archive/browser/performance/native-theorem claims remain absent.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 15,
+          "source": "60d5468c1226394899e85bcb1000110d8a4eab46",
+          "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0"
+        },
+        "build": {
+          "revision": "474f4763efe7c404e46836884e429f6ead72893e",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 128.04118358099367,
+          "head_after": "474f4763efe7c404e46836884e429f6ead72893e",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+          "tools_source_declared": "474f4763efe7c404e46836884e429f6ead72893e",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_resource_outcome_sites",
+            "surface.tests.component.test_resource_record_sites",
+            "surface.tests.component.test_outcome_match_value",
+            "surface.tests.component.test_unchanged_scalar_match"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 7.532024058979005,
+          "head_after": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+          "methods": 15,
+          "unittest_seconds": 7.358,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "revision": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+          "tools_source_declared": "474f4763efe7c404e46836884e429f6ead72893e",
+          "head_after": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+          "seconds": 92.86843931500334,
+          "counts": {
+            "commands": 140,
+            "expected_exit0": 140,
+            "Reference": 32,
+            "native": 64,
+            "maps": 16,
+            "ELFs": 16,
+            "contextual_histories": 8
+          },
+          "retired_absent": true
+        },
+        "full": {
+          "status": "previous2995 predates query/Bool/stdlib/S025; accumulated refresh planned at next stable batch",
+          "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+          "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        }
+      },
+      "evidence": [
+        "surface/tests/resources/outcome-match-sites/runtime.py",
+        "surface/tests/resources/outcome-match-sites/ORIGINS.json",
+        "surface/tests/resources/outcome-match-sites/SOURCE-MAPS.json",
+        "surface/tests/resources/outcome-match-sites/Unchecked.lean",
+        "surface/tests/resources/outcome-match-sites/TWO-OWNER.json"
       ]
     }
   }

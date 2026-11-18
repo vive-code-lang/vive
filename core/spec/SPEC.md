@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.295 / contract 307.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3629b7f03b1e25c38efacc07b3abc360b6350bcd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.296 / contract 308.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d36953ddcf0930d68d2302773187f7662d8fd90`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -423,8 +423,10 @@ S021 shape and layout requirements remain unchanged.
 The checked record-width table must contain a positive width at most256 words,
 and the type must have no physical owning carrier. Outcome-valued results need
 the separate S-OUTCOME-023 shape permission. S024 separately permits only a
-certified record result beside at most one ordinary policy-free local owner;
-resource-graph outcome results remain excluded. The original S021 pins remain.
+certified record result beside at most one ordinary policy-free local owner.
+S025 separately permits a copyable outcome result at the same bounded certified
+site; other resource-graph outcome profiles stay excluded. Original S021 pins
+remain.
 
 The frontend allocates all result words fresh, checks exact operand arities,
 recursively guards the selected complete record and assigns every lane before
@@ -469,7 +471,8 @@ performance or whole-agent result follows from this annotation inference.
 
 Surface [S-OUTCOME-023](../../surface/spec/SPEC.md#s-outcome-023) adds closed
 copyable Result/named-outcome match results only in resource/owner/private-carrier-
-free graphs. Existing scalar/validated-record payload fields remain; each result
+free graphs. S025 separately extends only its internally certified one-owner
+policy-free site. Existing scalar/validated-record payload fields remain; each result
 alternative is checked before computing its tagged width 1..256. Nested outcome
 payloads and physical owner carriers receive no permission. Known context or the
 existing exact S022 anchor may provide the result type; bare tags cannot.
@@ -501,10 +504,30 @@ ordered custody stays unchanged, and raw/mapping-only metadata is insufficient.
 Core reuses the same concrete frames, calls, word-vector guards and complete
 cleanup state. Actual producer masks and Source nominal/finalizer origins retain
 authority; a shared carrier establishes no nominal equivalence. Existing scalar
-multi-owner/policy admission is unchanged. Scoped record, resource outcome and
-other ownership-profile expansions remain excluded. No instruction, ABI, grant
+multi-owner/policy admission is unchanged. S025 separately adds only a copyable
+outcome result under the same one-owner policy-free certificate. Scoped record
+and outcome, multiple-owner compound joins and other ownership-profile
+expansions remain excluded. No instruction, ABI, grant
 or theorem changes. [Qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) separates modeled
 outputs from actual file closure/liveness. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
+
+Surface [S-OUTCOME-025](../../surface/spec/SPEC.md#s-outcome-025) extends only
+the S024 certified result shape to a closed copyable Result or named outcome,
+with scalar/validated scalar-leaf record fields and checked tagged width1..256.
+At most one ordinary policy-free local finalizable owner may remain; scalar
+scrutinee payloads, caller/helper pure closure, every-node/field-base certificate,
+exact ordered custody and actual nominal/finalizer/producer mappings remain.
+Nested outcomes, physical/private owning carriers, policies, pending/retained/
+operand/product/incoming-owner and multiple-owner compound joins gain no grant.
+The old S023 resource-graph keep-scope refusal stays negative without adoption.
+
+Core reuses existing complete fresh word vectors, exact arities, recursive active
+field guards, independent inactive padding, snapshots and cleanup maps. Ordinary
+Err0 remains data, selected traps publish no caller output, and settled owners
+cannot be finalized again. The [qualification](../../surface/tests/resources/outcome-match-sites/QUALIFIED.md) separates
+Reference state from actual file close count/liveness. Its scalar wrapper does
+not expose internal outcome words or certify padding by observation. No Core
+instruction, parser form, ABI, provider/effect authority or theorem changes.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
@@ -4109,6 +4132,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive](../../surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive) |
 | [surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive](../../surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive) |
 | [surface/tests/inference/numeric-predicates/library/source.vive](../../surface/tests/inference/numeric-predicates/library/source.vive) |
+| [surface/std/order.vive](../../surface/std/order.vive) |
+| [surface/tests/stdlib/order/client.vive](../../surface/tests/stdlib/order/client.vive) |
+| [surface/tests/resources/outcome-match-sites/Unchecked.lean](../../surface/tests/resources/outcome-match-sites/Unchecked.lean) |
+| [surface/tests/resources/outcome-match-sites/named-candidate.vive](../../surface/tests/resources/outcome-match-sites/named-candidate.vive) |
+| [surface/tests/resources/outcome-match-sites/named-control.vive](../../surface/tests/resources/outcome-match-sites/named-control.vive) |
+| [surface/tests/resources/outcome-match-sites/result-candidate.vive](../../surface/tests/resources/outcome-match-sites/result-candidate.vive) |
+| [surface/tests/resources/outcome-match-sites/result-control.vive](../../surface/tests/resources/outcome-match-sites/result-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
@@ -4227,6 +4257,13 @@ names, local routing and logical cache invalidation remain. No Core instruction,
 ABI, new native Bool/generic entry, resource authority or theorem is added. The
 [qualification](../../surface/tests/inference/numeric-predicates/QUALIFIED.md) keeps concrete word-wrapper observations
 separate from the predicate's Source-level intrinsic Bool contract.
+
+The maintained [Surface std.order](../../surface/std/order.vive) library uses
+ordinary exact-nominal numeric schemes and existing checked concrete workers.
+Its min/max and comparison/range functions introduce no Core primitive or ABI.
+[Application qualification](../../surface/tests/stdlib/order/QUALIFIED.md) keeps
+signed/unsigned/range/refusal observations finite and separate from the modeled
+machine theorem.
 
 Surface [S-INFER-006](../../surface/spec/SPEC.md#s-infer-006) adds intrinsic
 Bool value auxiliaries to required package numeric definitions, using existing
