@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.300 / contract 312.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.301 / contract 313.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -618,6 +618,25 @@ separating static route controls, sixteen manual runtime histories, actual
 callback/liveness and modeled custody. Scalar totals do not expose all inactive
 padding; terminal-tail planning supplies no new counted-compound theorem or
 required rewrite. Earlier module/standalone receipts retain their original pins.
+
+Surface [S-OUTCOME-030](../../surface/spec/SPEC.md#s-outcome-030) lets the
+resource-site purity caller supply existing admitted scalar/Result, copyable
+record and closed copyable outcome value shapes for reached helper results and
+checked intermediates only. Helper parameters remain scalar; ordinary bodies,
+effects/annotations and complete transitive external/provider exclusions remain.
+Exact nominal/custody/type/shape/site checks grant no visibility or owner authority.
+
+The shared checker's default remains scalar/scalar-payload Result for numeric
+templates and public schemes. A genuine admitted TypeEnv/functions receiver must
+both reject real aggregate helpers under that default and admit scalar controls;
+it does not itself instantiate templates or execute native workers. The separate
+caller-with-own-expression-match fence and public/native entry gates are unchanged.
+Existing complete return slots, guards, snapshots, cleanup and call transport
+suffice. No Model, lowerer, Core instruction, schema, ABI or provider changes.
+The [qualification](../../surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md) separates sixteen literal histories,
+actual callbacks/maps, scalar projections, default-purity checks and the corrected
+stronger lexical effect fence. Prior full evidence keeps its own pins; no speed,
+size, token or native theorem result follows.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

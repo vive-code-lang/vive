@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 301 / contract 313 - pure aggregate-result helper reuse
+
+S-OUTCOME-030 supplies current copyable aggregate value shapes only to the
+resource-site purity caller's helper result/intermediate checks. Parameters stay
+scalar; ordinary body/effects/annotations/transitive provider gates remain.
+The one shared checker keeps its scalar/Result default for numeric templates and
+public schemes. Own-expression-match caller and public/native ABI fences remain.
+The first invalid effect control is preserved and corrected additively; its
+unchanged candidate demonstrates the stronger lexical task gate, not newly
+reached callee purity. Model, lowerer, Core IR, grammar, schema, ABI and authority
+are unchanged beyond the narrow helper value permission.
+
+Original7-file packet61447efec and five API/model/map contractsf5d7e1a45 stay unchanged. Main35 old-gate expected statuses pass atf5d7/tools7a4, including six selected APIs/twelve Core admissions and candidate refusals. First fence baseline passes record-argument then rejects its invalid effectful control at a stronger lexical task-authority profile; additive FENCE-ADOPTION changes only that control, preserving candidate/three other rows and withdrawing callee-purity coverage. Correctedfour paired controls/refusals pass before permission at418843b8b. Implementation469f230fe passes final all-five build0/61.017s after an initial build0/59.984s; an Option predicate preserves exact default numeric diagnostics as well as semantics.53 focused methods pass0/25.719s, including six actual default aggregate refusals/four scalar positives, numeric/public/package and resource-scope regressions. At source2e83d0b6e/tools469, runtime receiver/supervisor0 checks352 expected statuses:351zero and one expected missing-grant refusal,64 Reference/128 native/56maps over16 independent histories/two input-only provider configurations. Two-hop record/named helper results, projection-only sites, unselected invalid work and selected raw traps preserve complete results/sentinels and physical B/A finalizers/live state. All32 owned ELF hosts retire. Scalar wrappers do not directly observe every internal vector/padding word or helper call count. New ordinary terminal-refusal runtime coverage is not claimed. Caller/public ABI, aggregate helpers with own expression matches, scalar parameters and transitive effects/provider/default numeric boundaries remain. Prior full3028 source074c/tools7a4 predates this feature; no new full/archive/browser/performance/size/token/native theorem claim.
+See [qualification](../../surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md) for exact pins and pending checks.
+
 ## Draft 300 / contract 312 - compound scopes in outer count bodies
 
 S-OUTCOME-029 requires both admitted standalone marked count provenance and an

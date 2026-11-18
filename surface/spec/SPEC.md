@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.300 / contract 312.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.301 / contract 313.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2962,7 +2962,9 @@ checked purity certificate. S-OUTCOME-018 supersedes the function-wide
 eligibility mechanism with exact expression-site certification; it preserves
 these helper programs and their original evidence while separately admitting
 pure sites in an otherwise resource-producing caller. No separate function-only
-authorization flag is required by the successor mechanism.
+authorization flag is required by the successor mechanism. S030 separately
+extends resource-site helper result/intermediate values; this original cohort
+and the default S-INFER-003 purity profile retain their scalar/Result scope.
 
 The current S-OUTCOME-018 certification MUST be derived internally from actual
 checked functions and expression sites at mandatory resource admission, never
@@ -3455,8 +3457,9 @@ authority. Mandatory checked ownership metadata must derive the exact eligible
 site from every typed subtree node. Record constructors must resolve as checked
 record calls; field projection must recursively validate its base, so a scalar
 field of an owning product cannot borrow record authority. Actual Source helper
-roots retain the unchanged scalar/scalar-Result pure closure and scalar params;
-the default numeric-template `checkPure` profile is not widened.
+roots retain scalar parameters and the original scalar/scalar-Result closure
+except S030's permitted closed result/intermediate values. The default numeric-
+template `checkPure` profile is not widened.
 
 The complete ordered duty state MUST be identical across scrutinee and each
 arm, preserving exact Source identity, nominal/finalizer origins and actual
@@ -3488,8 +3491,9 @@ live, with no failure policy outside S027. S026 separately extends only the elig
 ordered-duty count. This extends only S024's result shape. Existing
 global owner bounds and scalar multi-owner/keep/replace profiles are unchanged.
 The caller retains its value-only scalar/scalar-payload Result contract;
-scrutinee payloads remain scalar, and the existing scalar helper pure closure
-and default template purity checker are not widened.
+scrutinee payloads and helper parameters remain scalar. S030 separately admits
+closed aggregate helper results/intermediates; the default template purity
+checker is not widened.
 
 The result MUST have a nonempty declared alternative set, no physical owner or
 private carrier, and total checked tagged width from 1 through 256 words. Every
@@ -3604,8 +3608,9 @@ resource graphs, excluded operation units, modular profiles beyond S028 and
 count/loop profiles outside S029 gain no permission. Existing
 retained/pending/operand/product/owning/nested-outcome
 restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
-and every-node/projected-base certificate remain unchanged. Pure aggregate-
-returning or record-argument helpers inside the subtree gain no authority.
+and every-node/projected-base certificate remain unchanged. S030 separately
+admits permitted aggregate helper results/intermediates. Record-argument helpers
+and aggregate-result callers with their own expression match gain no authority.
 
 Ordinary Source error and whole-statement `?` preserve current guarded terminal
 calls in reverse scope order: keep retains the original error; replace updates
@@ -3732,6 +3737,59 @@ header permission or runtime-oracle calibration. Scalar scores observe aggregate
 use across iterations, not every internal padding word. Actual callback/liveness
 remains separate from modeled custody. No native theorem, performance, token,
 size or whole-agent result follows.
+
+<a id="s-outcome-030"></a>
+**S-OUTCOME-030 - Pure aggregate-result helpers at resource matches.** An existing
+certified resource expression site MAY call visible pure ordinary Source helpers
+whose exact result or intermediate values are a previously admitted copyable
+record or closed copyable Result/named outcome. Scalars and scalar-payload Result
+remain admitted. Every helper parameter MUST remain scalar with value access.
+Existing validated scalar-leaf record/outcome shapes, finite widths, nominal
+identity and owner/private-carrier exclusions remain; equal layouts grant no
+type equivalence.
+
+Only the result/intermediate-value predicate of the existing transitive purity
+check is extended for this resource-site call. Ordinary statement bodies, empty
+inferred effects, absence of nonempty effect annotations and transitive rejection
+of external/provider callees remain mandatory. Every checked expression type
+in every reached helper MUST satisfy the supplied closed-value predicate;
+dynamically unselected code cannot hide an effect, external call or wrong value
+contract. This adds neither another purity checker nor a visibility/capability
+shortcut.
+
+The shared purity checker's default MUST remain scalar/scalar-payload Result.
+Numeric template instances and public numeric-scheme preflight keep that default;
+they do not acquire aggregate helpers from this caller-specific extension.
+Generic error wording may describe permitted closed values without changing
+those default semantics or the S_UNSUPPORTED diagnostic class. The resource
+checker supplies the same scalar/record/outcome value-shape union used by its
+actual subtree checks, while scalar parameter and other purity gates remain.
+
+The separate enclosing-function fence is unchanged. A function containing its
+OWN expression match still requires the existing scalar/scalar-payload Result
+caller result and value parameter profile. This rule does not admit an aggregate-
+returning helper whose own body contains an expression match. Aggregate helpers
+may use existing ordinary constructors, branches and relay returns instead.
+Public/host entry admission and existing aggregate ABI gates remain separate;
+a copyable helper result alone grants no new public/native entry.
+
+Existing site/graph authority, duty policies/counts, exact owner/finalizer/producer
+maps, full ordered sameState and every-node/projected-base checks remain. Complete
+fresh return lanes, selected vector guards, snapshots, cleanup restoration and
+trap publication use existing lowering in both call modes. No Model, lowerer,
+Core instruction, grammar, schema, ABI, provider grant or new owner/phase profile
+is introduced.
+
+The [packet](../../surface/tests/resources/pure-aggregate-helpers/PROPOSAL.md),
+[manual histories](../../surface/tests/resources/pure-aggregate-helpers/CASES.json),
+[effect control correction](../../surface/tests/resources/pure-aggregate-helpers/FENCE-ADOPTION.json),
+[true-default receiver](../../surface/tests/resources/pure-aggregate-helpers/RawDefault.lean) and
+[qualification](../../surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md) distinguish helper-return semantics from
+scalar projection, default checker retention and stronger lexical fences. The
+effectful candidate remains unchanged and refuses at the resource/task lexical
+gate; it does not newly exercise callee-effect traversal. Original failed controls,
+packet bytes and expectations remain preserved. Scalar projections do not prove
+all tagged padding, and no performance, size, token or theorem claim follows.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit

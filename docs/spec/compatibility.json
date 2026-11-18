@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.300",
+  "edition": "0.1-draft.301",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 312,
+  "contract_revision": 313,
   "core_reviewed_commit": "a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13260,6 +13260,111 @@
       },
       "evidence": [
         ".research-cache/evidence/count-compound-scopes-linux-20261118-local"
+      ]
+    },
+    "pure_aggregate_helpers": {
+      "rule": "S-OUTCOME-030",
+      "status": "bounded-pure-aggregate-source-core-reference-native-qualified",
+      "implementation_revision": "469f230fe460193e417e4084d85853c170ead3d9",
+      "packet_revision": "61447efec1a519c23d5aba41377293702e38e7d7",
+      "metadata_revision": "f5d7e1a458331ad421c521c2c224b510b3fd3284",
+      "guide": "surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md",
+      "packet": "surface/tests/resources/pure-aggregate-helpers/PROPOSAL.md",
+      "cases": "surface/tests/resources/pure-aggregate-helpers/CASES.json",
+      "original_fences": "surface/tests/resources/pure-aggregate-helpers/FENCES.json",
+      "fence_adoption": "surface/tests/resources/pure-aggregate-helpers/FENCE-ADOPTION.json",
+      "raw_default": "surface/tests/resources/pure-aggregate-helpers/RawDefault.lean",
+      "scope": "Existing resource-site transitive purity traversal accepts current copyable record/outcome helper results and checked intermediate values through one supplied value predicate. ALL helper parameters remain scalar; body/effect/annotation/transitive external gates unchanged.",
+      "compatibility": "Default scalarOrResult predicate remains for numeric instances/public scheme paths; same shared checker, no duplicated traversal or Ownership import into Templates. Separate caller-with-own-expression-match/public ABI fences retained. No Model/lowerer/Core/grammar/schema/ABI/provider/owner-phase change.",
+      "observations": "Sixteen literal record/named histories, with common Pair projections reused rather than distinct shape semantics. Corrected FX row reaches stronger lexical task gate, not callee purity. Genuine RawDefault uses admitted graphs: six aggregate refusals/four scalar controls, no fabricated env/predicate.",
+      "qualification": "Original7-file packet61447efec and five API/model/map contractsf5d7e1a45 stay unchanged. Main35 old-gate expected statuses pass atf5d7/tools7a4, including six selected APIs/twelve Core admissions and candidate refusals. First fence baseline passes record-argument then rejects its invalid effectful control at a stronger lexical task-authority profile; additive FENCE-ADOPTION changes only that control, preserving candidate/three other rows and withdrawing callee-purity coverage. Correctedfour paired controls/refusals pass before permission at418843b8b. Implementation469f230fe passes final all-five build0/61.017s after an initial build0/59.984s; an Option predicate preserves exact default numeric diagnostics as well as semantics.53 focused methods pass0/25.719s, including six actual default aggregate refusals/four scalar positives, numeric/public/package and resource-scope regressions. At source2e83d0b6e/tools469, runtime receiver/supervisor0 checks352 expected statuses:351zero and one expected missing-grant refusal,64 Reference/128 native/56maps over16 independent histories/two input-only provider configurations. Two-hop record/named helper results, projection-only sites, unselected invalid work and selected raw traps preserve complete results/sentinels and physical B/A finalizers/live state. All32 owned ELF hosts retire. Scalar wrappers do not directly observe every internal vector/padding word or helper call count. New ordinary terminal-refusal runtime coverage is not claimed. Caller/public ABI, aggregate helpers with own expression matches, scalar parameters and transitive effects/provider/default numeric boundaries remain. Prior full3028 source074c/tools7a4 predates this feature; no new full/archive/browser/performance/size/token/native theorem claim.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 35,
+          "source": "f5d7e1a458331ad421c521c2c224b510b3fd3284",
+          "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "original_packet": "61447efec1a519c23d5aba41377293702e38e7d7"
+        },
+        "corrected_fence_baseline": {
+          "actual_exit": 0,
+          "rows": 4,
+          "source": "418843b8b2e50a3b33bdcb0387340f7f258c5967",
+          "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b"
+        },
+        "build_first": {
+          "revision": "c2e3d09e2df34736f9b70a4e0b59c7fa3f1acbe3",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 59.98432444100035,
+          "head_after": "c2e3d09e2df34736f9b70a4e0b59c7fa3f1acbe3",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "build": {
+          "revision": "469f230fe460193e417e4084d85853c170ead3d9",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 61.01672785094706,
+          "head_after": "469f230fe460193e417e4084d85853c170ead3d9",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "469f230fe460193e417e4084d85853c170ead3d9",
+          "tools_source_declared": "469f230fe460193e417e4084d85853c170ead3d9",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 25.853569767961744,
+          "head_after": "469f230fe460193e417e4084d85853c170ead3d9",
+          "methods": 53,
+          "unittest_seconds": 25.719,
+          "status": "passed"
+        },
+        "runtime": {
+          "revision": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
+          "tools_source_declared": "469f230fe460193e417e4084d85853c170ead3d9",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 219.52583455998683,
+          "head_after": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "first_fence_baseline": {
+          "actual_exit": 1,
+          "preserved": true,
+          "partial": "record-argument pair passed; effectful ordinary control refused at stronger lexical no-host/view/task-authority profile before callee purity",
+          "correction": "Only FX control becomes original positive record-control; unchanged candidate remains refused by stronger profile. Three other rows unchanged; no callee-effect traversal runtime coverage claimed."
+        },
+        "raw_default": {
+          "scope": "One focused method runs four actual Frontend admissions; six aggregate true-default refusals/four scalar-safe true-default admissions, without fabricated checked metadata or supplied value predicate.",
+          "actual_exit": 0
+        },
+        "runtime_counts": {
+          "commands": 352,
+          "exit0": 351,
+          "expected_exit1": 1,
+          "Reference": 64,
+          "native": 128,
+          "ELFs": 32,
+          "maps": 56,
+          "provider_configs": 2,
+          "contextual_histories": 16
+        },
+        "retirement": {
+          "count": 32,
+          "allocated_bytes": 757760,
+          "logical_bytes": 655608
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/pure-aggregate-helpers-linux-20261118-local"
       ]
     }
   }
