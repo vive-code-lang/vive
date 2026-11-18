@@ -7923,11 +7923,18 @@ The [packet](../../surface/tests/stdlib/vector/README.md),
 from the init/push/pop/release/split_off application runtime. Reserve, append and
 shrink members receive only Source binding credit in this cohort; previous
 append observations retain their own pins. The original observer asserts
-nondecreasing realloc sizes: contraction runtime requires a separate appropriate
-observer, not mutation of that callback. A UINT64_MAX index case does not prove
+nondecreasing realloc sizes and remains unchanged. The separate
+[shrink qualification](../../surface/tests/stdlib/vector-shrink/QUALIFIED.md) adds
+eight independent contraction/refusal/no-op/floor/growth/raw-trap histories,
+using a contraction-aware observer rather than changing that callback. It credits
+shrink_to/shrink_to_fit and their init/push/pop/release paths under both call
+modes, O0/O2 and O1 AddressSanitizer/UndefinedBehaviorSanitizer. Actual raw words,
+completed resize events and zero live blocks are finite observations, not new
+Source capacity/length APIs or finalizer-order/backing-address proofs. The original
+ten split histories and their pins remain separate. A UINT64_MAX index case does not prove
 arbitrary full-word element roundtrips or allocator-size exhaustion. Repeated
-Reference/native runs are observations of ten cases, not additional independent
-histories. No grammar, type shape, compiler, Model, lowerer, Core IR, ABI, schema,
+Reference/native mode repetitions add no independent histories to either
+cohort. No grammar, type shape, compiler, Model, lowerer, Core IR, ABI, schema,
 provider-grant, performance, size, token or theorem change follows.
 
 <a id="s-library-022"></a>

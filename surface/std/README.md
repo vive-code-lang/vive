@@ -111,5 +111,11 @@ separate vector only on success. Both outcomes require ordinary resource checks.
 The module declares word elements and full-word count/value boundaries. These are
 library transport contracts. Generic elements, borrowed views and length/capacity
 queries retain separate connectors. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
-values and allocation cases. Shrink bindings are admitted, with runtime coverage
-pending a separate observer that supports contraction.
+values and allocation cases at its original pins. A separate
+[shrink qualification](../tests/stdlib/vector-shrink/QUALIFIED.md) covers eight
+finite shrink_to/shrink_to_fit histories and their init/push/pop/release paths,
+including contraction refusal, minimum floors, no-op and raw-trap cleanup.
+It uses a new contraction-aware observer and both call modes with O0/O2 plus
+O1 AddressSanitizer/UndefinedBehaviorSanitizer. Reserve and append gain no runtime
+credit from that cohort; previous append evidence remains separate. No length,
+capacity or Source borrowing connector is added.

@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 307 / contract 319 - separate shrink qualification
+
+Editorial coverage update only: S-LIBRARY-023 and the paired edition/revision stay
+unchanged. The [new eight-history cohort](../../surface/tests/stdlib/vector-shrink/QUALIFIED.md)
+qualifies existing shrink_to/shrink_to_fit with a separate contraction-aware
+observer. Six admission checks and 22 runtime commands exit 0, with 16 Reference
+and 48 native observations, both call modes and O0/O2 plus O1 ASan+UBSan. Actual
+raw outputs, copy/refusal events and zero live blocks match the independent
+literals; all six ELF hosts retire. The original split cohort below retains its
+own pins, checks, growth-only observer and scope. No compiler/library/Core/API
+change, new rule, or fresh full/performance/native theorem claim follows.
+
 ## Draft 307 / contract 319 - checked std.vector Source library
 
 S-LIBRARY-023 documents the ordinary production word-vector module without a new

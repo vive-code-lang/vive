@@ -24,7 +24,7 @@ The ten new independent cases cover empty/start/end/middle split, outside/MAX in
 
 Count/Value expose full-word contracts and canonical API decimal-string bounds. MAX is exercised as an index; arbitrary full-word element roundtrips and allocator-size exhaustion remain unqualified. No len/capacity, Source borrow, generic/owned-element or native owner-entry API is added.
 
-The original observer asserts nondecreasing realloc sizes and is unchanged. Real shrink runtime tests require a separate contraction-aware observer and independently frozen refusal/allocation expectations; do not relabel split tests as shrink evidence. Older full and append cohorts remain separate. No compiler/ABI/grant, speed/size/token or native theorem result follows.
+The original observer asserts nondecreasing realloc sizes and is unchanged. Its split results do not qualify contraction. The separately frozen [shrink cohort](../vector-shrink/QUALIFIED.md) now covers eight new histories with its own contraction-aware observer, raw-output/resize observations and sanitizer runs. That cohort adds no credit to this original ten-case report; all pins and counts above remain unchanged. Older full and append cohorts remain separate. No compiler/ABI/grant, speed/size/token or native theorem result follows.
 
 ## Retained receipts
 

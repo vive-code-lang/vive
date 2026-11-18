@@ -2414,9 +2414,15 @@ change is introduced; Source owner contracts are not native owner entry authorit
 The [qualification](../../surface/tests/stdlib/vector/QUALIFIED.md) credits module/API admission separately
 from ten new init/push/pop/release/split runtime histories. Reserve/append/shrink
 are binding-admitted only in this cohort. The unchanged nondecreasing-realloc
-observer cannot qualify contraction; use a separate contraction-aware observer.
-MAX index coverage is not full-word element/exhaustion proof. Earlier append/full
-pins remain separate, with no performance or native theorem claim.
+observer cannot qualify contraction and is unchanged. A separate
+[eight-history shrink cohort](../../surface/tests/stdlib/vector-shrink/QUALIFIED.md)
+now executes shrink_to/shrink_to_fit and their init/push/pop/release paths. Both
+call modes run O0/O2 and O1 AddressSanitizer/UndefinedBehaviorSanitizer; a new
+contraction-aware observer reports actual raw words and completed resize events.
+This adds finite execution coverage without changing Core, the compiler, library,
+ABI or Source contract. Original split and earlier append/full pins stay separate.
+MAX index coverage is not full-word element/exhaustion proof; no backing-address,
+finalizer-order, performance or native theorem claim follows.
 
 Surface [S-LIBRARY-022](../../surface/spec/SPEC.md#s-library-022) admits only
 strict typed singleton-return-call paths ending at already checked private S021
