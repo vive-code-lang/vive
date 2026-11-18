@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ccf82ac86e3df71936778f7e828b95639bd794e3",
+  "reviewed_commit": "30989205003c247bfb530c08f108140900283e2a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2665,5 +2665,5 @@
       "path": "core/Vive/Surface/SyntaxJson.lean"
     }
   ],
-  "review_reason": "Review S-INFER-003 all-arm template scopes and clone/call accounting plus pure scalar-payload Result intermediate/helper-result admission; retain scalar parameters, exact nominal specialization and transitive effect/provider refusals. Full2946 and runtime108 observed at5b8/tools e0d."
+  "review_reason": "Review S-OUTCOME-017 mandatory whole-helper purity derivation, expression-match discovery, exact typed empty-flow ownership walks and generated-instance custody coverage; retain ordinary producer/finalizer mappings, existing emitter and no direct live-duty join. Qualified build/raw/focused/runtime pins are separate from prior full."
 }

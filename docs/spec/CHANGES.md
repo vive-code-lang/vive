@@ -5014,3 +5014,5 @@ Interface review at `2f52782fd60907863114e48cd68e123b80f192a7`: Reviewed363f91e0
 Interface review at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`: Review S-OUTCOME-016 scalar match AST, all visitors, known result contexts, explicit profile fences, selected vacant-slot writes and conservative joins; retain existing Core IR/ABI and finite numeric/effect evidence
 
 Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-003 all-arm template scopes and clone/call accounting plus pure scalar-payload Result intermediate/helper-result admission; retain scalar parameters, exact nominal specialization and transitive effect/provider refusals. Full2946 and runtime108 observed at5b8/tools e0d.
+
+Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME-017 mandatory whole-helper purity derivation, expression-match discovery, exact typed empty-flow ownership walks and generated-instance custody coverage; retain ordinary producer/finalizer mappings, existing emitter and no direct live-duty join. Qualified build/raw/focused/runtime pins are separate from prior full.

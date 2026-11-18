@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.279 / contract 291<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ccf82ac86e3df71936778f7e828b95639bd794e3">ccf82ac</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.280 / contract 292<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/30989205003c247bfb530c08f108140900283e2a">3098920</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -249,11 +249,32 @@ place written on that arm. No default domain value is invented; selected traps
 refuse before publication. Conservative bounds are restored across the join.
 Existing checked dispatch, guards, moves, labels and jumps suffice; Core needs
 no instruction, frame syntax, representation, ABI, grant or theorem extension.
-Initial resource/owner/private-carrier, host/view/text and task contexts remain
-excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
+Initial resource/owner/private-carrier contexts remain excluded except for
+certified duty-free scalar helpers under S-OUTCOME-017. Host/view/text and task
+contexts remain excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
 inside numeric templates, with unchanged exact scalar result and template
 signatures. Other template outcomes remain excluded. This is not a general
 custody-neutral or native refinement proof. <a href="../../surface/spec/SPEC.html#s-outcome-016">Surface scalar match rule</a>.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-outcome-017">S-OUTCOME-017</a> separately
+certifies a whole ordinary pure scalar helper inside an admitted resource graph.
+Its scalar value parameters/result and complete scalar/Result Source closure
+carry no resource/provider/effect authority. The mandatory resource checker
+derives the certificate from checked functions, then validates empty incoming,
+post-scrutinee and per-arm duty states with exact arm-local payload metadata.
+Typed closed generated instances also receive that walk. Raw untyped metadata
+and resource-empty mapping-only environments do not authorize the expression.</p>
+<p>Owner-type/private-carrier maps may describe ordinary resource and acquisition
+representations; their presence is not proof that a helper touches an owner.
+Shared physical storage grants no Source nominal equivalence. Actual producer
+input/exit/output plans and designated finalizers remain authoritative. The
+owning caller uses its existing call/refusal cleanup boundary; the helper reuses
+ordinary scalar dispatch, guards, moves and jumps. No owner state is joined by
+the scalar emitter, and no direct live-duty match, owning return ABI, grant,
+instruction or theorem is added.</p>
+<p>At implementation/tools <code>8f85ea5ea</code>, the all-five build exits 0 in 78.670562 seconds and the explicit unchecked/mapping-only Lean check exits 0 in 0.969260 seconds. Two original 63-method focused attempts fail at provider control admission: first the input formal, then a missing refusal word. The exact additive correction at <code>a212f2181</code> uses the actual <code>x</code> formal and <code>Result[Tiny,Tiny]</code> singleton refusal contract; corrected 63 methods exit 0 (2.350 unittest / 2.473971 supervised seconds). At runtime source <code>a1211442e</code> with these tools and frozen packet <code>444a77a2c</code>, all 47 commands exit 0, with 8 Reference and 16 native observations over two independent success/trap histories, both call modes and O0/O2. Eight owned executables retire 125536 logical / 131072 allocated bytes. Separate Source/API and actual Core composition at <code>4f604408c</code> with the same tools passes one method (exit 0 / 0.232 unittest seconds): a scalar_join[T] closes one exact Tiny instance from the result context inside the owning caller, and both emitted Core call modes admit. This is no additional Reference/native generic-runtime qualification. The completed 2946-test full regression remains at earlier source <code>5b8a7974d</code> / tools <code>e0d146031</code>; it is not a fresh full-suite pass after this resource-composition change.
+Finite observations include no physical C finalizer event trace, general native
+refinement or performance/whole-agent gain.
+<a href="../../surface/tests/resources/independent-scalar-match/QUALIFIED.md">Qualification</a>.</p>
 <p>Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
 call continuations and explicit settlement. Source qualification and finalizer
@@ -5602,5 +5623,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: ccf82ac86e3df71936778f7e828b95639bd794e3 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 30989205003c247bfb530c08f108140900283e2a -->
 </body></html>
