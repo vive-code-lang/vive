@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.289 / contract 301.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88e69f665b2f9d968420ac0b96258533b1498e09`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.290 / contract 302.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88e69f665b2f9d968420ac0b96258533b1498e09`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -422,8 +422,9 @@ S-OUTCOME-022 may derive that same exact result context from ground arms; all
 S021 shape and layout requirements remain unchanged.
 The checked record-width table must contain a positive width at most256 words,
 and the type must have no physical owning carrier. Outcome-valued results need
-the separate S-OUTCOME-023 shape permission; resource-graph compound joins remain
-excluded. The original S021 cohort and its pins are unchanged.
+the separate S-OUTCOME-023 shape permission. S024 separately permits only a
+certified record result beside at most one ordinary policy-free local owner;
+resource-graph outcome results remain excluded. The original S021 pins remain.
 
 The frontend allocates all result words fresh, checks exact operand arities,
 recursively guards the selected complete record and assigns every lane before
@@ -487,6 +488,21 @@ separates pre-change control observations from expression-candidate results and
 pointer exports from the unrun value-root route. The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
 All prior native gates, resource certificates and S022 inference semantics stay;
 no native refinement or performance/whole-agent claim follows.
+
+Surface [S-OUTCOME-024](../../surface/spec/SPEC.md#s-outcome-024) separates a
+structural finite copyable record shape from mandatory checked resource-site
+authority. A record result may preserve at most one ordinary policy-free local
+owner; scalar caller/scrutinee/helper boundaries and the default numeric-template
+pure closure remain. Every typed node and projected base is checked, exact
+ordered custody stays unchanged, and raw/mapping-only metadata is insufficient.
+
+Core reuses the same concrete frames, calls, word-vector guards and complete
+cleanup state. Actual producer masks and Source nominal/finalizer origins retain
+authority; a shared carrier establishes no nominal equivalence. Existing scalar
+multi-owner/policy admission is unchanged. Scoped record, resource outcome and
+other ownership-profile expansions remain excluded. No instruction, ABI, grant
+or theorem changes. [Qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) separates modeled
+outputs from actual file closure/liveness. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

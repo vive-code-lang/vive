@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 290 / contract 302 — records at certified ordinary resource sites
+
+S024 separates structural copyable-record shape from mandatory checked-site
+permission. At most one ordinary policy-free local owner may remain; scalar
+caller/scrutinee/helper boundaries and default template purity stay unchanged.
+Every typed node/projected base, exact ordered custody and producer/finalizer
+origins remain checked. Existing complete record joins and cleanup are reused.
+Scoped/multiple record and resource-graph outcome joins stay excluded; global
+scalar owner/policy admission, Core IR, ABI, grants and theorems are unchanged.
+
+Both references and all scalar/record/outcome mirrors retain prior cohorts and
+stable IDs. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
+See [qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) for exact pins and separate
+control/runtime observations; the earlier2,981-method full predates this change.
+
 ## Draft 289 / contract 301 — closed copyable outcome match values
 
 S-OUTCOME-023 adds exact tagged Result/named-outcome results to the resource-free

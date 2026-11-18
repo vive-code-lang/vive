@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.289 / contract 301.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88e69f665b2f9d968420ac0b96258533b1498e09`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.290 / contract 302.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88e69f665b2f9d968420ac0b96258533b1498e09`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3236,7 +3236,8 @@ read or caller outputs are published. No zero-filled mutable result workaround
 is required; the Positive2..9 example has no legal zero field initializer.
 
 This is a local word-layout extension, not a physical Core variant or owner
-join. The S018/S019/S020 resource-graph certificates remain scalar-only. Owning
+join. The original S018/S019/S020 cohorts remain scalar-only; S024 separately
+admits a checked record result beside at most one ordinary local owner. Owning
 products/results, retained/pending/temporary duties, resource-provider authority,
 record policies and custody transfer gain no permission. Core uses its existing
 checked word places, dispatch, guards, moves, labels and joins; no parser form,
@@ -3341,8 +3342,9 @@ The matched scrutinee's payload profile is unchanged.
 `copyableMatchResult` adds only the closed tagged result. Elaboration, aggregate
 lowering and the complete-result guard MUST use the same result predicate.
 A compatible tag count or word width alone cannot establish nominal equality,
-copyability or custody authority. All existing resource-site certificates remain
-scalar-only; this rule grants no owning, pending, retained, scoped, temporary,
+copyability or custody authority. S023 adds no resource-site outcome result.
+S024 separately admits only its bounded record result; neither grants owning,
+pending, retained, scoped, temporary,
 host/view/task or provider permission.
 
 The scrutinee executes once and only the selected arm executes, with all arms
@@ -3380,6 +3382,43 @@ producer observations are required for that claim. The corrected baseline, all-f
 The named prior copyable-Result-result refusals are adopted additively, with
 frozen JSON and first API failure retained. No performance, binary-size, token
 ratio or whole-agent gain follows from these finite cases.
+
+<a id="s-outcome-024"></a>
+**S-OUTCOME-024 - Record values beside an ordinary resource.** An internally
+certified pure match site in a resource graph MAY return a validated copyable
+record while at most one ordinary local finalizable owner remains live. Every
+live duty MUST have no failure policy. The global owner limit and existing
+scalar sites, including S020 keep/replace support, are unchanged. The caller
+retains value-only scalar/scalar-Result contracts and scalar scrutinee payloads.
+
+Structural shape and permission are distinct. `copyableRecordShape` requires an
+exact declared record, checked width1..256 and no physical owning carrier;
+existing layout validation excludes owning children. This alone is not site
+authority. Mandatory checked ownership metadata must derive the exact eligible
+site from every typed subtree node. Record constructors must resolve as checked
+record calls; field projection must recursively validate its base, so a scalar
+field of an owning product cannot borrow record authority. Actual Source helper
+roots retain the unchanged scalar/scalar-Result pure closure and scalar params;
+the default numeric-template `checkPure` profile is not widened.
+
+The complete ordered duty state MUST be identical across scrutinee and each
+arm, preserving exact Source identity, nominal/finalizer origins and actual
+producer masks. Raw analysis or mapping-only environments cannot supply a
+certificate. Retained, pending, operand, product, incoming-owner, scoped-policy,
+multi-owner record and resource-graph outcome-result joins remain excluded.
+Existing full vacant record vectors, exact arities, recursive field guards,
+payload snapshots, complete cleanup maps and conservative bounds are reused.
+Selected traps use current cleanup and publish no caller result; settled owners
+cannot be finalized again.
+
+The [example](examples/resource-record-site.vive) and
+[qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) preserve four contexts with one real file:
+asymmetric record snapshots, an unselected field trap, Err0 fallback and a
+selected second-field trap. Only actual file callbacks establish close count
+and liveness; Reference supplies modeled values/custody. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
+No parser/Core instruction, public owner/record ABI, provider grant or theorem
+is added. No new full, performance, deployment-size, token or whole-agent claim
+follows from this bounded connector.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a
