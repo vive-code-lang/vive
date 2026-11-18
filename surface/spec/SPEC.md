@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.293 / contract 305.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `15b524e911de66f837164aec004069a2c1275ea3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `15b524e911de66f837164aec004069a2c1275ea3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3472,12 +3472,47 @@ No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.
 
+<a id="s-infer-006"></a>
+**S-INFER-006 - Intrinsic Bool package auxiliaries.** A required self-contained
+numeric definition under S-INFER-005 MAY additionally declare fixed intrinsic
+Bool value parameters, interleaved with its numeric binder parameters. Every
+parameter MUST have an explicit value contract equal to that one binder or
+intrinsic Bool; the result MUST remain exactly the binder. A lexical numeric
+binder named `Bool` takes precedence: occurrences of its name are numeric binder
+positions, not intrinsic Bool auxiliaries. Existing zero-parameter and result-
+context cases remain unchanged; no numeric nominal default is introduced.
+
+The existing checked closed-auxiliary rules apply unchanged to transported
+definitions. A Bool actual cannot satisfy a numeric binder, a numeric actual
+cannot satisfy intrinsic Bool, and equal bounds cannot merge distinct nominal
+contracts. Bool arguments remain ordinary evaluated values. They MUST NOT create
+new value-based specialization keys: the existing defining-declaration/exact-T
+identity and finite request/instance/node budgets remain authoritative.
+
+Normal parsing/preflight, required authored definition bytes, canonical origin,
+consumer-local instance routing and logical dependency/cache freshness remain
+mandatory. No payload schema, type-closure serialization or native generic ABI
+is added. Other closed numeric types, helper/import/provider/effect closures,
+non-binder results, owner/view/record/outcome contracts and non-value access
+remain excluded from this package transport. Existing Source/private schemes
+retain their broader, separately checked auxiliary profiles.
+
+The [frozen packet](../../surface/tests/inference/package-bool-auxiliaries/README.md),
+[manual expectations](../../surface/tests/inference/package-bool-auxiliaries/EXPECTED.json),
+[adoption](../../surface/tests/inference/package-bool-auxiliaries/ADOPTION.json) and
+[qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md) preserve the original all-T corpus. Only its
+named previously refused intrinsic-Bool actor is newly adopted; original bytes
+and expectation history are retained. The six manual histories use two-input
+concrete wrappers that compute Bool in Source. They do not establish a raw
+third-argument native Bool guard. No performance, token, size or theorem claim
+follows from this bounded transport permission.
+
 <a id="s-infer-005"></a>
 **S-INFER-005 - Required numeric definitions in package artifacts.** A logical
 package interface MAY carry a public numeric scheme as required authored Source
 input when it is one self-contained pure ordinary definition with one explicit
 numeric binder, every parameter a value exactly that binder, and a result
-exactly the binder. Zero-parameter definitions retain ordinary exact caller/result
+exactly the binder. S-INFER-006 separately extends these inputs with intrinsic Bool. Zero-parameter definitions retain ordinary exact caller/result
 context inference and do not introduce a nominal default. Each required row MUST contain precisely that
 one definition and its canonical declaring package/module origin. Separate
 ordinary types/members and multiple scheme rows MAY coexist in the interface;
@@ -3493,8 +3528,9 @@ coordinates MUST preserve the actual authored declaration slice. Malformed
 payloads, duplicate/conflicting names and zero-demand lexical failures refuse.
 Preflight does not choose a representative domain or prove all future instances.
 
-This profile excludes helper/import/provider/effect closures, fixed auxiliary
-parameters, non-binder results, record/outcome/owner/view contracts and bodyless
+Apart from S-INFER-006 intrinsic Bool inputs, this profile excludes
+helper/import/provider/effect closures, other fixed auxiliary parameters,
+non-binder results, record/outcome/owner/view contracts and bodyless
 interface scheme declarations. Existing private templates and broader Source-only
 public schemes retain their own profiles and qualification. Each downstream call
 MUST demand an ordinary fully checked instance under its exact caller nominal
@@ -3727,8 +3763,9 @@ provider grant, owning-duty join, native theorem or performance claim follows.
 The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
 without qualifying public compiled-package/interface/archive scheme transport.
-S-INFER-005 separately adopts only the self-contained all-T artifact profile;
-other public package scheme closures remain excluded.
+S-INFER-005 separately adopts the self-contained all-T artifact profile, with
+only the S-INFER-006 intrinsic Bool extension; other public package scheme
+closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
 records the additive admission. Qualification remains separate in the

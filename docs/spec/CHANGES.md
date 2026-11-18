@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 294 / contract 306 - intrinsic Bool package auxiliaries
+
+S-INFER-006 admits fixed intrinsic Bool value parameters beside numeric binder
+parameters in required self-contained package definitions. Result remains T,
+lexical binder Bool still shadows intrinsic Bool, and existing exact auxiliary
+checking/instance identity/budgets are reused. Original all-T receipts remain;
+only the named Bool actor is adopted additively. Other fixed types, closures,
+effects, access modes and non-binder results stay excluded. Both references and
+one profile row advance together. Payload schema, Core IR, ABI, cache identity,
+native generic authority and theorem boundaries do not change.
+
+Implementation/tools ca22571b12e841b85606201354fb71b77e2284c1 builds all five tools with exit 0 in 36.884s; 31 focused methods pass with exit 0 in 22.787 unittest seconds. The source-absent package and existing explicit/Source-scheme controls pass all 159 commands in 46.891s: 30 Reference and 60 native observations over the same six frozen manual histories. No-summaries zero-demand packing retains required definitions without concrete objects. Actual emitted two-input headers, raw guard sentinel/canaries, exact Count/Byte/private domains and unchanged two/one private instance sets before/after runtime pass. All 34 owned native outputs and caches retire, recovering 557056 allocated bytes. A separate three-command header/cache probe passes and is retired separately. Previous full2995 retains earlier pins; no new full/archive/browser/performance claim. An additive four-method check exits 0 in 4.283s, including a source-absent scheme whose numeric binder is named Bool: numeric actuals pass and an intrinsic Bool actual refuses S_TYPE. That receiver and the reproducible runtime driver are saved at 1bdebe3d7.
+See [qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md) for exact checks and pending work.
+
 ## Draft 293 / contract 305 - checked package callable signatures
 
 S-TOOL-002 adds a compact signature query after normal source-package/artifact

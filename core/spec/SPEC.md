@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.293 / contract 305.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `15b524e911de66f837164aec004069a2c1275ea3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `15b524e911de66f837164aec004069a2c1275ea3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4177,14 +4177,30 @@ Existing frames, call checking, package cache identity and native authority rema
 unchanged. No Core instruction, ABI, generic native entry or theorem is added.
 See [qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) for exact pins and pending checks.
 
+Surface [S-INFER-006](../../surface/spec/SPEC.md#s-infer-006) adds intrinsic
+Bool value auxiliaries to required package numeric definitions, using existing
+Source closed-auxiliary checking. Numeric binder positions and the exact binder
+result remain unchanged; a binder named Bool retains lexical priority. Bool
+values do not add instance-key dimensions, numeric defaults, payload fields or
+native generic entries. Other type/helper/import/provider/effect/owner/view
+closures remain excluded from this transport.
+
+Required definition validation, exact nominal checks, consumer physical names,
+local unit routing, existing logical dependency freshness and Core/native guards
+remain authoritative. The [qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md) distinguishes
+Source controls and artifact/consumer checks. Its concrete two-input wrappers
+compute Bool internally; they do not qualify a new raw native Bool parameter.
+No Core instruction, ABI, authority or theorem changes.
+
 Surface [S-INFER-005](../../surface/spec/SPEC.md#s-infer-005) transports a
 self-contained pure all-T numeric definition as required logical package
-interface content. The ordinary Source parser/preflight revalidates each row's
+interface content, with only the S-INFER-006 intrinsic Bool input extension. The ordinary Source parser/preflight revalidates each row's
 name, canonical declaring origin and definition before demand; optional summaries
 or disabled concrete body publication do not remove it. Multiple rows and
 independent ordinary types/members may coexist, but each row contains only its
-one supported definition. Existing helper/import/provider/effect, auxiliary,
-non-binder result and owning/view closures remain excluded from this transport.
+one supported definition. Existing helper/import/provider/effect, non-Bool
+auxiliary, non-binder result and owning/view closures remain excluded from this
+transport.
 
 Consumers instantiate exact checked concrete Source bodies with consumer-specific
 physical worker names in local source units. Canonical scheme identity is
@@ -4237,7 +4253,8 @@ lexical/call/purity authority while dependent typing remains deferred. This
 changes no Core instruction or ABI, and does not admit generic outcome entries.
 Concrete native APIs, guards, inline/shared workers and native word
 transport are unchanged; Source scheme/header metadata grants no native entry.
-S-INFER-005 separately admits required self-contained all-T package definitions;
+S-INFER-005 separately admits required self-contained all-T package definitions,
+with only S-INFER-006 intrinsic Bool auxiliaries;
 other compiled-package/archive scheme closures remain excluded. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word

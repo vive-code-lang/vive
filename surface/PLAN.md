@@ -808,8 +808,21 @@ gate, with a separate port-only merge smoke. The previous2,995 full retains its
 earlier source/tool pins. A separate indexed-document refactor preserves raw
 Unicode/editor/package payloads without a performance claim.
 
-Next extend required numeric package definitions with intrinsic Bool auxiliary
-parameters using the existing closed-aux template checker. Freeze a useful
-boolean-directed algorithm, exact nominal clients, guards and invalid argument
-controls first. No arbitrary declared-type/helper closure, effects, owning/view
-transport, new cache identity or native generic ABI follows from this proposal.
+## Delivered: intrinsic Bool auxiliaries in package definitions
+
+S-INFER-006 extends the required-definition transport with fixed intrinsic Bool
+value inputs using the existing Source closed-auxiliary checker. The result
+remains exactly T; numeric binder spelling has lexical priority. Its
+[qualification](tests/inference/package-bool-auxiliaries/QUALIFIED.md) records an
+all-five build,31 focused methods and159 end-to-end commands:30 Reference/60
+native observations over six frozen histories, actual source-absent archives,
+headers, nominal distinctions, raw output guards and unchanged instance counts.
+An additive four-method check covers a numeric binder named Bool. Broader full
+regression stays batched; no performance or size claim follows.
+
+Next support reusable numeric predicates returning intrinsic Bool, with T
+inferred only from exact numeric inputs rather than the result. Review every
+request/result-context seam and freeze independent monomorphic, Source-scheme
+and source-absent package histories before broadening permission. The predicate
+slice is proposed, not implemented. Arbitrary declared-type/helper closures,
+effects, owning/view transport and native generic ABI remain separate.

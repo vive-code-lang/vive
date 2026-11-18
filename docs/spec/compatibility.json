@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.293",
+  "edition": "0.1-draft.294",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 305,
+  "contract_revision": 306,
   "core_reviewed_commit": "15b524e911de66f837164aec004069a2c1275ea3",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -12397,6 +12397,105 @@
         }
       },
       "evidence": []
+    },
+    "package_bool_auxiliaries": {
+      "rule": "S-INFER-006",
+      "status": "focused-reference-native-qualified",
+      "implementation_revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+      "packet_revision": "46a5325c",
+      "guide": "surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md",
+      "packet": "surface/tests/inference/package-bool-auxiliaries/README.md",
+      "cases": "surface/tests/inference/package-bool-auxiliaries/EXPECTED.json",
+      "adoption": "surface/tests/inference/package-bool-auxiliaries/ADOPTION.json",
+      "scope": "Required self-contained package scheme parameter types may be its one numeric binder or intrinsic Bool, all value access; result remains exactly binder. Lexical binder named Bool takes priority.",
+      "compatibility": "Existing Source/private auxiliary checking and exact declaration/T keys reused; no Bool-value keys, payload schema, extra type/helper/import/provider/effect/owner/view closures, generic native ABI or cache change. Only named old non-all-T Bool actor adopted, original bytes/history retained.",
+      "qualification": "Implementation/tools ca22571b12e841b85606201354fb71b77e2284c1 builds all five tools with exit 0 in 36.884s; 31 focused methods pass with exit 0 in 22.787 unittest seconds. The source-absent package and existing explicit/Source-scheme controls pass all 159 commands in 46.891s: 30 Reference and 60 native observations over the same six frozen manual histories. No-summaries zero-demand packing retains required definitions without concrete objects. Actual emitted two-input headers, raw guard sentinel/canaries, exact Count/Byte/private domains and unchanged two/one private instance sets before/after runtime pass. All 34 owned native outputs and caches retire, recovering 557056 allocated bytes. A separate three-command header/cache probe passes and is retired separately. Previous full2995 retains earlier pins; no new full/archive/browser/performance claim. An additive four-method check exits 0 in 4.283s, including a source-absent scheme whose numeric binder is named Bool: numeric actuals pass and an intrinsic Bool actual refuses S_TYPE. That receiver and the reproducible runtime driver are saved at 1bdebe3d7.",
+      "checks": {
+        "build": {
+          "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 36.883961987972725,
+          "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "tools_source_declared": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_bool_auxiliaries",
+            "surface.tests.component.test_package_numeric_schemes",
+            "surface.tests.component.test_private_numeric_template_auxiliaries",
+            "surface.tests.component.test_private_numeric_template_context",
+            "surface.tests.component.test_public_numeric_schemes",
+            "surface.tests.component.test_package_signatures",
+            "surface.tests.component.test_indexed_document"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 23.06195400096476,
+          "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "methods": 31,
+          "unittest_seconds": 22.787,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 159,
+            "package_Reference": 6,
+            "package_native": 12,
+            "source_Reference": 24,
+            "source_native": 48,
+            "native_hosts": 30,
+            "shared_libraries": 4,
+            "independent_histories": 6
+          },
+          "retired_absent": true,
+          "seconds": 46.8909080530284
+        },
+        "full": {
+          "status": "not rerun for this extension",
+          "previous_tests": 2995,
+          "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+          "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        },
+        "lexical_binder": {
+          "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "tools_source_declared": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_bool_auxiliaries"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 4.41051768604666,
+          "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "methods": 4,
+          "unittest_seconds": 4.283,
+          "status": "passed"
+        }
+      },
+      "evidence": [
+        "surface/tests/inference/package-bool-auxiliaries/EXPECTED.json",
+        "surface/tests/inference/package-bool-auxiliaries/run.py"
+      ]
     }
   }
 }
