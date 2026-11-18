@@ -3694,6 +3694,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/Load.lean](../Vive/Compiler/Load.lean) |
 | [core/Vive/Compiler/Reference.lean](../Vive/Compiler/Reference.lean) |
 | [core/Vive/Source/Signature.lean](../Vive/Source/Signature.lean) |
+| [core/Vive/Source/Instruction.lean](../Vive/Source/Instruction.lean) |
 | [core/Vive/Source/Call.lean](../Vive/Source/Call.lean) |
 | [core/Vive/Frontend/Layouts.lean](../Vive/Frontend/Layouts.lean) |
 | [core/Vive/Frontend/Capabilities.lean](../Vive/Frontend/Capabilities.lean) |
