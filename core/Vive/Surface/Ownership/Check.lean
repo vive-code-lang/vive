@@ -633,6 +633,12 @@ private def pureMatchValueType (types : TypeEnv) (ty : Ty) : Bool :=
   Elaboration.Templates.scalarOrResult types ty || copyableRecordShape types ty ||
     copyableOutcomeShape types ty
 
+/-- Private caller headers retain scalar Results; record-payload Results remain
+    outside this profile even though existing local-value transport supports them. -/
+private def privateMatchCallerType (types : TypeEnv) (ty : Ty) : Bool :=
+  Elaboration.Templates.scalarOrResult types ty || copyableRecordShape types ty ||
+    (match ty with | .named _ => copyableOutcomeShape types ty | _ => false)
+
 /-- Every actual subtree node carries its checked type and call resolution.
     Resource operations elsewhere in the caller are deliberately not roots. -/
 private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFunction)
@@ -678,10 +684,15 @@ private def certifyScalarMatchSites (types : TypeEnv) (typed : Array CheckedFunc
     let .statements body := fn.body | continue
     let expressions := Profiles.scalarMatchValues body
     if expressions.isEmpty then continue
-    unless Elaboration.Templates.scalarOrResult types checked.result &&
-        checked.params.all (fun p => Elaboration.Templates.scalarOrResult types p.2) &&
-        fn.params.all (fun p => p.mode == .value) do
+    let scalarHeader := Elaboration.Templates.scalarOrResult types checked.result &&
+      checked.params.all (fun p => Elaboration.Templates.scalarOrResult types p.2)
+    let privateHeader := !checked.decl.isPublic && privateMatchCallerType types checked.result &&
+      checked.params.all (fun p => privateMatchCallerType types p.2)
+    unless (scalarHeader || privateHeader) && fn.params.all (fun p => p.mode == .value) do
       failAt checked.path expressions[0]!.site "S_UNSUPPORTED" "scalar match callers require value-only scalar or scalar-payload Result contracts"
+    -- New private callers themselves must satisfy the existing whole-body pure
+    -- closure. Old scalar callers may still own resources outside their subtree.
+    unless scalarHeader do roots := roots.insert checked.decl.name.text
     let run : MatchCheck Unit := do
       for e in expressions do
         unless (← get).sites.contains e.site.key do pureScalarExpression types checked e
