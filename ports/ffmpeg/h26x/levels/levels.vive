@@ -1,15 +1,28 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg's Annex A profile and level selection. Descriptor pointers and names
-# are part of the native ABI. Surface reads the original immutable table rows.
+# are part of the native ABI. Both representations use the same checked descriptors.
+import descriptors.vive
 import ../../../../core/std/signed_divmod.vive
 places: word
 arithmetic wrapping
 
-extern c avc_row i -> cs3 br fs dpb mbps = ff_vive_level_avc_row
-extern c profile_row i -> id = ff_vive_level_profile_id
-extern c profile_flag i j -> constraint = ff_vive_level_profile_flag
-extern c profile_limits i -> id throughput intra nal_factor buffer = ff_vive_level_profile_limits
-extern c hevc_row i -> fs slices rows cols main_br high_br = ff_vive_level_hevc_row
+private fn avc_row index -> cs3 br fs dpb mbps
+  i = index * 10
+  return h264_levels_fields[i+1], h264_levels_fields[i+5], h264_levels_fields[i+3], h264_levels_fields[i+4], h264_levels_fields[i+2]
+
+private fn profile_row index -> id
+  return h265_profiles_fields[index*17]
+
+private fn profile_flag index flag -> constraint
+  return h265_profiles_fields[index*17 + 2 + flag]
+
+private fn profile_limits index -> id throughput intra nal_factor buffer
+  i = index * 17
+  return h265_profiles_fields[i], h265_profiles_fields[i+1], h265_profiles_fields[i+9], h265_profiles_fields[i+13], h265_profiles_fields[i+16]
+
+private fn hevc_row index -> fs slices rows cols main_br high_br
+  i = index * 12
+  return h265_levels_fields[i+1], h265_levels_fields[i+4], h265_levels_fields[i+5], h265_levels_fields[i+6], h265_levels_fields[i+8], h265_levels_fields[i+9]
 
 private fn signed_at_most lhs rhs
   guard (lhs ^ 0x8000000000000000) <= (rhs ^ 0x8000000000000000)

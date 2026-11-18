@@ -10,8 +10,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
-from h26x.hevc_cu.check import compile_decoder
-from h26x.hevc_scaling.check import relink, ue, se
+from upstream.native_probe import compile_unit, relink
+from h26x.bit_fixtures import se, ue
 from h26x.hevc_slice_refs.build import library, ROOTS
 
 
@@ -118,7 +118,7 @@ def main():
     link = out / "link"
     archive = library(link, args.native.resolve(), args.cc, PORT.parents[1] / "core/runtime")
     obj = out / "hevcdec.o"
-    compile_decoder(stock, source, changed, obj, ["-DCONFIG_LIBVIVE_HEVC_SLICE_REFS=1", "-I", link])
+    compile_unit(stock, rel, changed, obj, ["-DCONFIG_LIBVIVE_HEVC_SLICE_REFS=1", "-I", link])
     imports = subprocess.check_output(["nm", "-u", obj], text=True)
     assert all("vive_" + n in imports for n in ROOTS)
     exe = out / "ffmpeg"
@@ -128,7 +128,7 @@ def main():
         probe = out / (mode + "-syntax")
         obj = probe.with_suffix(".o")
         flags = ["-I", link, "-I", out, "-DVIVE_TEST_REFS=" + str(int(mode == "checked"))]
-        compile_decoder(stock, source, HERE / "probe.c", obj, flags)
+        compile_unit(stock, rel, HERE / "probe.c", obj, flags)
         relink(stock, obj, probe, (archive,) if mode == "checked" else (), probe=True)
         probes.append(probe)
     compare(probes)

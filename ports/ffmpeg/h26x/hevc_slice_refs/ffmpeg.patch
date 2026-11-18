@@ -37,7 +37,11 @@
 +#else
      int i = 0;
      int j = 0;
-@@ -270,4 +276,5 @@
+@@ -266,8 +272,9 @@
+                 sh->chroma_weight_l1[i][1] = 1 << sh->chroma_log2_weight_denom;
+                 sh->chroma_offset_l1[i][1] = 0;
+             }
+         }
      }
      return 0;
 +#endif
@@ -51,7 +55,11 @@
 +#else
      int max_poc_lsb    = 1 << sps->log2_max_poc_lsb;
      int prev_delta_msb = 0;
-@@ -327,4 +337,5 @@
+@@ -323,8 +333,9 @@
+             rps->poc[i] = poc;
+             prev_delta_msb = delta;
+         }
+     }
  
      return 0;
 +#endif

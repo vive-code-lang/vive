@@ -15,7 +15,7 @@ def library(out, native, cc, runtime, flags=()):
     picture = HERE / "picture.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_frame.h", "libvive_hevc_frame.a",
                            [(picture, ROOTS, (picture,))], flags,
-                           headers=(HERE / name for name in ("vive_hevc_frame.h", "frame_adapter.h")))
+                           headers=(HERE / name for name in ("vive_hevc_frame.h", "hevc_frame_adapter.h")))
 
 
 if __name__ == "__main__":

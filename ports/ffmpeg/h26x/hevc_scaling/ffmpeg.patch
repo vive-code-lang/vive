@@ -43,10 +43,9 @@
 +#else
  static void set_default_scaling_list_data(ScalingList *sl)
  {
-@@ -1203,4 +1210,6 @@
+@@ -1203,4 +1210,5 @@
  }
- 
 +#endif
-+
+ 
  int ff_hevc_parse_sps(HEVCSPS *sps, GetBitContext *gb, unsigned int *sps_id,
                        unsigned nuh_layer_id, int apply_defdispwin,

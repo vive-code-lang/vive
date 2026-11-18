@@ -43,7 +43,7 @@ static int probe_close(AVCodecContext *avctx, QSVEncContext *q)
 #define ff_qsv_enc_init probe_open
 #define generate_fake_vps probe_reconstruct
 #define ff_qsv_enc_close probe_close
-#if QHC_CHECKED
+#if QSV_PROBE_CHECKED
 #include <qsv_control_adapter.h>
 #else
 #include "qhc-functions.inc"

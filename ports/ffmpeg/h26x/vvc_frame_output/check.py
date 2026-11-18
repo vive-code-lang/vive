@@ -25,7 +25,8 @@ def direct(build, tmp, label):
     rel = Path("libavcodec/vvc/dec.c")
     source = (build/"src"/rel).read_text()
     declarations = [f"extern __typeof__({n}) probe_{n};\n#define {n} probe_{n}\n" for n in SERVICES]
-    source = source.replace("static void tl_init(", "".join(declarations) + "\nstatic void tl_init(", 1)
+    anchor = "#if CONFIG_LIBVIVE_VVC_PICTURE_TABLES" if "#if CONFIG_LIBVIVE_VVC_PICTURE_TABLES" in source else "#define TAB_MAX 32"
+    source = source.replace(anchor, "".join(declarations) + "\n" + anchor, 1)
     entry = tmp/(label+".c")
     entry.write_text(source + f'\n#include "{HERE / "probe.c"}"\n')
     obj = registered_object(build, rel, entry, tmp/(label+".o"))

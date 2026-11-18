@@ -1,6 +1,6 @@
 # AVC and HEVC profile and level selection
 
-The `h264_metadata` and `hevc_metadata` bitstream filters call these selectors for `level=auto`. Surface applies the profile constraints, bitrate and picture-size limits, tiling restrictions and decoded-picture-buffer rules. The native adapter returns a pointer into FFmpeg's original immutable descriptor tables, preserving the published field values, names and ordering. [Surface selectors](levels.vive)
+The `h264_metadata` and `hevc_metadata` bitstream filters call these selectors for `level=auto`. Surface applies the profile constraints, bitrate and picture-size limits, tiling restrictions and decoded-picture-buffer rules. [The checked descriptor tables](descriptors.vive) supply the selector and materialize FFmpeg’s native descriptor arrays. Returned pointers preserve the public names, scalar fields and ordering. [Surface selectors](levels.vive)
 
 ```sh
 python3 ports/ffmpeg/h26x/levels/build.py stock --archive "$ARCHIVE" --out "$BUILD"
