@@ -14,6 +14,10 @@ proc make in data:mutbytes x:word pos?:Position@data ok data pos err data x
   pack pos x
   return ok
 end
+fn lend edit data:mutbytes edit pos:Position@data -> child:mutbytes@data
+  with edit pos as x
+    bytes.window child data x 1 ?
+
 proc visit in data:mutbytes pos:Position@data ok = err =
   return ok
 end
@@ -23,6 +27,14 @@ proc write_byte in data:mutbytes ok = err =
 end
 """
 cases = {
+    "position-suspended": ("""proc subject in data:mutbytes pos:Position@data ok = err =
+  locals child:mutbytes
+  call lend data pos child ?
+  call visit data pos ?
+  bytes.store child 0 1 ?""", "has a live mutable window"),
+    "new-position-with-child": ("""proc subject in data:mutbytes x:word child?:mutbytes@data pos?:Position@data ok data child pos err data x
+  bytes.window child data 0 1 ?
+  pack pos x""", "requires sole access to its descriptor"),
     "nested-return-alias": ("""proc subject in data:mutbytes a?:mutbytes@data b?:mutbytes@data ok = a b err =
   locals both:mutbytes
   bytes.window both data 0 2 ?

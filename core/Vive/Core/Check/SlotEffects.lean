@@ -235,7 +235,8 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       let parent := origins.first
       read parent
       let restored := inplace && (s[dst]! matches .partitioned ..)
-      if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
+      if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes &&
+          !ScopedRecords.canPackMutable moved slot dst parent then
         throw "mutable record position requires sole access to its descriptor"
       if let .product _ second := origins then
         read second
@@ -336,7 +337,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       if formal.ty == .mutbytes && SlotState.hasLoan s actual then
         let passed := bindings.filterMap fun (i, arg) =>
           if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
-        unless ScopedRecords.coversMutableLoans s actual passed do
+        unless ScopedRecords.coversMutableLoans s actual passed.contains do
           throw (s!"mutable byte call would bypass a live record position on '{(slot actual).name}'" ++
             scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
       if let some named := formal.origins then
