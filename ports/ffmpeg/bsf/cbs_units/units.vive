@@ -1,18 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import job.vive
 places: word
 arithmetic wrapping
-
-extern c open_input job = ff_vive_cbs_open_input
-extern c receive job = ff_vive_cbs_receive
-extern c read_extra job = ff_vive_cbs_read_extra
-extern c read_packet job = ff_vive_cbs_read_packet
-extern c write_extra job = ff_vive_cbs_write_extra
-extern c write_packet job = ff_vive_cbs_write_packet
-extern c unit_count job -> count = ff_vive_cbs_unit_count
-extern c unit_type job index -> kind = ff_vive_cbs_unit_type
-extern c reset_fragment job = ff_vive_cbs_reset
-extern c unref_packet job = ff_vive_cbs_unref
-extern c notice job message = ff_vive_cbs_notice
 
 extern c option_char job mode at -> byte = ff_vive_cbs_option_char
 extern c option_number job mode at -> value end = ff_vive_cbs_option_number

@@ -17,6 +17,6 @@ def library(out, native, cc, runtime):
     groups = []
     for name, roots in (("units", UNITS), ("trace", TRACE + ("cbs_trace_fields",)), ("pps", PPS)):
         module = HERE / (name + ".vive")
-        groups.append((module, roots, (module,)))
+        groups.append((module, roots, (module, HERE / "job.vive")))
     return archive_exports(out, native, runtime, cc, "vive_cbs_units.h",
                            "libvive_cbs_units.a", groups)
