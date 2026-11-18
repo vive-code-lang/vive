@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.295 / contract 307.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3b74c41b9948def9d06ca027f16f00062c48f48c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.296 / contract 308.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3b74c41b9948def9d06ca027f16f00062c48f48c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3396,8 +3396,9 @@ The matched scrutinee's payload profile is unchanged.
 `copyableMatchResult` adds only the closed tagged result. Elaboration, aggregate
 lowering and the complete-result guard MUST use the same result predicate.
 A compatible tag count or word width alone cannot establish nominal equality,
-copyability or custody authority. S023 adds no resource-site outcome result.
-S024 separately admits only its bounded record result; neither grants owning,
+copyability or custody authority. The original S023 profile adds no resource-site
+outcome result. S024 separately admits its bounded record result; S025 adds only
+its internally certified one-owner policy-free outcome site. None grants owning,
 pending, retained, scoped, temporary,
 host/view/task or provider permission.
 
@@ -3459,7 +3460,9 @@ The complete ordered duty state MUST be identical across scrutinee and each
 arm, preserving exact Source identity, nominal/finalizer origins and actual
 producer masks. Raw analysis or mapping-only environments cannot supply a
 certificate. Retained, pending, operand, product, incoming-owner, scoped-policy,
-multi-owner record and resource-graph outcome-result joins remain excluded.
+multi-owner record and broader resource-graph outcome-result joins remain
+excluded; S025 separately permits only its checked one-owner policy-free
+copyable outcome result.
 Existing full vacant record vectors, exact arities, recursive field guards,
 payload snapshots, complete cleanup maps and conservative bounds are reused.
 Selected traps use current cleanup and publish no caller result; settled owners
@@ -3473,6 +3476,52 @@ and liveness; Reference supplies modeled values/custody. The old-gate baseline, 
 No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.
+
+<a id="s-outcome-025"></a>
+**S-OUTCOME-025 - Copyable outcome values beside an ordinary resource.** An
+internally certified pure match site MAY return an exact closed copyable Result
+or named outcome while at most one ordinary local finalizable owner remains
+live, with no failure policy. This extends only S024's result shape. Existing
+global owner bounds and scalar multi-owner/keep/replace profiles are unchanged.
+The caller retains its value-only scalar/scalar-payload Result contract;
+scrutinee payloads remain scalar, and the existing scalar helper pure closure
+and default template purity checker are not widened.
+
+The result MUST have a nonempty declared alternative set, no physical owner or
+private carrier, and total checked tagged width from 1 through 256 words. Every
+field MUST independently be scalar or an already validated closed scalar-leaf
+copyable record with no physical owning carrier and checked positive width at
+most 256. Nested outcome fields and owning children receive no permission.
+Nominal identity is determined by the actual Source declaration, not layout,
+shared carriers or equal tag counts. This structural shape alone is not site
+authority: mandatory internally derived metadata MUST validate every typed node,
+constructor and projected base under the existing S024 certificate.
+
+The complete ordered duty state MUST equal the same entry state after the
+scrutinee and each arm, preserving exact owner identity, Source nominal/finalizer
+origins, actual producer masks and complete cleanup maps. Raw analysis or mapping-
+only environments cannot supply this certificate. Scoped policies, retained or
+pending duties, operand temporaries, owner products, incoming owner boundaries
+and multiple live owners remain outside this compound-result extension. The old
+S023 resource-graph refusal uses a keep scope and MUST remain refused unchanged;
+it is not adopted by this ordinary policy-free profile.
+
+Existing full vacant word-vector joins, exact arities, all-lane assignment,
+constructor order, active-field recursive guards and independent zero inactive
+padding remain mandatory. All arms are checked statically, the scrutinee executes
+once, and only the selected arm executes. Copies retain independent snapshots.
+An ordinary Err0 is data; a selected raw trap publishes no caller result and
+uses existing cleanup. A settled owner cannot be finalized a second time.
+
+The [frozen packet](../../surface/tests/resources/outcome-match-sites/README.md),
+[eight manual histories](../../surface/tests/resources/outcome-match-sites/CASES.json),
+[unchanged adapter](../../surface/tests/resources/outcome-match-sites/OBSERVER.json) and
+[qualification](../../surface/tests/resources/outcome-match-sites/QUALIFIED.md) separate modeled values from actual A-file
+close count and liveness. Scalar wrappers do not observe the internal three-word
+outcome vectors or independently establish padding; those vectors remain manual
+expectations unless separately observed. This adds no grammar, Core instruction,
+provider/effect grant, native compound ABI, ownership profile or theorem beyond
+the exact site permission above, and no performance or whole-agent claim.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit

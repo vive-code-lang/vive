@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 296 / contract 308 - copyable outcomes at ordinary resource sites
+
+S-OUTCOME-025 extends the S024 exact typed-site certificate to Result/named
+copyable outcome results with scalar/validated-record fields. The one ordinary
+policy-free local-owner bound, scalar scrutinee/caller/helper profile, complete
+sameState and actual producer/nominal/finalizer authority remain unchanged.
+Existing full-vector guards and cleanup are reused; nested/owning/pending/scoped/
+multiple-owner profiles remain excluded. The old S023 keep-scope refusal stays
+negative without adoption. No grammar, Core IR, ABI or provider/effect changes.
+Scalar wrapper observations do not expose internal tag/padding vectors.
+
+Implementation/tools474f4763efe7c404e46836884e429f6ead72893e builds all five tools with exit0 in128.041s. At6b232e1b4,15 focused methods pass (7.358 unittest seconds), including actual controls/candidates/Core, raw ownership/mapping refusals, two-owner refusal and retained S023 keep/S024 fences. Main140 commands all exit0 in92.868s:32 Reference/64 native observations over eight frozen Result/named histories,16 actual maps and exact native/modeled provider nominal/formal masks. Every native tuple observes one real A open/close, finalizations[1,0,0,0], no live files and intact trap sentinels. Internal three-word/padding values remain manual expectations, not observed by scalar wrappers. All16 owned ELFs retire, recovering360448 allocated bytes (306480 logical bytes). Baseline15 expected statuses and raw authority controls passed before permission. No original packet or historical negative actor changed. Previous2995 full retains earlier pins; new full/archive/browser/performance/native-theorem claims remain absent.
+See [qualification](../../surface/tests/resources/outcome-match-sites/QUALIFIED.md) for exact receipts and pending work.
+
 ## Draft 295 / contract 307 - intrinsic Bool numeric predicates
 
 S-INFER-007 permits numeric template results fixed to unshadowed intrinsic Bool

@@ -845,10 +845,24 @@ false-as-value and raw/internal guard refusals qualify. No compiler special case
 rebuild, implicit search path or new ABI is added. First API-receiver assumptions
 and corrected receipts remain separate.
 
-Next inspect copyable outcome-valued match joins beside one ordinary local
-owner, reusing the existing record-site certificate and word-vector machinery
-if its purity, exact custody and tag/padding invariants suffice. Freeze a bounded
-resource/close/refusal packet before permission. This is proposed, not delivered;
-owning carriers, policies, pending/scoped profiles and broader public owner ABI
-must retain their exclusions unless separately justified. Continue focused
-implementation and batch broad regression at stable checkpoints.
+## Delivered: copyable outcomes at ordinary resource sites
+
+S-OUTCOME-025 factors structural outcome shape and reuses the existing complete
+typed-site certificate and word-vector guard/lowering. At most one ordinary
+local policy-free owner is retained. [Qualification](tests/resources/outcome-match-sites/QUALIFIED.md)
+records all-five build0,15 focused methods and140 all-zero runtime commands:
+32Reference/64native observations over eight manual Result/named histories,
+16maps and exact current producer/model formal masks. Every physical case has
+one A open/close, no live files and correct output/trap sentinels. All16 owned
+ELFs retire. Internal three-word/padding vectors remain unobserved by scalar
+wrappers; structural checks and previous S023 evidence keep their separate scope.
+Old keep-policy, raw metadata, mapping-only and two-owner outcome refusals stay.
+No grammar, Core instruction, helper closure, ABI or theorem change is added.
+
+Next run one accumulated broad regression for the query/Bool/stdlib/resource
+batch. During that stable-source run, inspect whether existing complete ordered
+duty snapshots suffice for record/outcome joins with multiple already admitted
+ordinary owners. Prepare independent two/three/four-owner close/trap expectations
+before any relaxation. This later extension is proposed, not implemented;
+policies, pending/owning carriers and broader public owner ABI remain separate.
+Continue focused checks while implementing; batch broad regression/retention.
