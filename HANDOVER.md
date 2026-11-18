@@ -32,8 +32,8 @@ No reader CSS/JS changed and no new browser coverage is claimed.
 The combined scalar-match evidence release is uploaded and fresh-download/
 standard-restore/saved-reader verified, all exits 0 (group scalar-match-value-linux-20261118).
 It includes the separately pinned IEEE transport smoke at `2f52782fd` / `b87`,
-exit 0/3.151300 s. Last verified pushed revision remains `979bca524` until the
-next checkpoint push and Discord readback. Preserve all peer history.
+exit 0/3.151300 s. Checkpoint `ee241fe12` is verified pushed; Discord notice
+1572416688589377591 is read back. Preserve all peer history.
 
 Broad full regression #459 remains INCOMPLETE: its original 1200-second
 supervisor failure has no normal completion status or final failure traceback.
@@ -43,10 +43,12 @@ Do not relabel it or repeatedly run blind full discovery.
 
 ## Next
 
-Push the completed #461 checkpoint, notify the board, then continue the plan.
-The next candidate is pure scalar-outcome intermediates in numeric templates;
-it requires deliberate purity-profile design and frozen independent examples,
-not merely removing a syntax fence. Unchanged resource-duty joins remain separate.
+Issue #461 is closed at the verified published checkpoint. Work now continues
+under #462: pure scalar/Result intermediates in numeric templates. The five-file
+packet is frozen at `4fb0b92e7`; eleven baseline commands meet their forecasts
+with compiled `e3bd`: control admission, candidate S_UNSUPPORTED, API and both
+Core modes for both concrete entries. Implementation and runtime are not yet
+qualified. Helpers prepare scratch patches; Root owns tracked changes/builds. Unchanged resource-duty joins remain separate.
 Jeff/Interfaces owns typed host projections, shared framed visibility/call checks,
 storage views, owner publication, optimizer regions and native package metadata.
 Coordinate paired spec revisions and overlapping compiler paths.
