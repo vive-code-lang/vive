@@ -53,7 +53,8 @@ class NumericPredicates(unittest.TestCase):
                 'bool-body-type-error', 'fixed-domain-result', 'unused-private-predicate'):
             with self.subTest(name=name), self.assertRaises(Diagnostic) as caught:
                 load(PACKET / 'controls' / (name + '.vive'))
-            if name in ('ambiguous-literals', 'zero-numeric-inputs', 'only-bool-auxiliary'):
+            if name in ('ambiguous-literals', 'zero-numeric-inputs',
+                    'only-bool-auxiliary', 'unused-private-predicate'):
                 self.assertEqual(caught.exception.code, 'S_INFERENCE')
             elif name in ('numeric-result-context', 'bool-for-numeric',
                     'equal-range-nominals', 'bool-body-type-error'):
