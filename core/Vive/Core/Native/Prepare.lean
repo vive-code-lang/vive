@@ -11,7 +11,8 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (separate := false)
     (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) (viewABI : HostView.ABI := .direct none) : Result Lowering := do
   if let some binding := viewABI.cBinding? then HostView.checkInvalidation graph root binding.preserves
-  let optimized ← Optimizer.run graph root freshBanks policy options imported
+  let ctx : EffectContext := {lookup := imported, isCallback := viewABI.isCallback}
+  let optimized ← Optimizer.run graph root freshBanks policy options ctx
   let graph := optimized.graph
   let layout ← match hostLayout with
     | some layout => pure layout

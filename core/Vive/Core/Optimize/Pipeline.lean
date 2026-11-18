@@ -167,9 +167,9 @@ structure CallStage where
   bounds : Std.HashMap String (Array Bool)
 
 def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options : Options)
-    (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : Result CallStage := do
+    (ctx : EffectContext := {}) : Result CallStage := do
   let retained := retainedInputs graph
-  let effects := EffectPlan.build graph retained imported
+  let effects := EffectPlan.build graph retained ctx
   let mut bounds : Std.HashMap String (Array Bool) := {}
   let mut procs := #[]
   for q in graph.procs do
@@ -186,10 +186,10 @@ def throughCalls (graph : Checked) (root : String) (freshBanks : Bool) (options 
 /-- Optimize every concrete Core body at its original checked PCs. Frame and
     target choices consume this result after the interprocedural facts close. -/
 def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.PolicyFile := {}) (options : Options := {})
-    (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : Result Program := do
-  let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options imported
+    (ctx : EffectContext := {}) : Result Program := do
+  let ⟨called,choices,bounds⟩ ← throughCalls graph root freshBanks options ctx
   let inputs := InputPlan.analyze called.graph
-  let effects := EffectPlan.build called.graph inputs imported
+  let effects := EffectPlan.build called.graph inputs ctx
   let workers := (CallBounds.plan called.graph).map fun w =>
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty || w.1.proc.code.any (fun

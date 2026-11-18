@@ -147,7 +147,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
     Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
   let inputs := InputPlan.analyze p
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
-  let effects := EffectPlan.build p inputs (fun n k => (known[n]?).getD (CallSummary.unknown k))
+  let effects := EffectPlan.build p inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
   let env := environment p
   let origins := originGrants p
   let faulty ← p.callRestrictions [] false

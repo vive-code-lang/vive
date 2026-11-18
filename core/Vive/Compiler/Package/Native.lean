@@ -126,7 +126,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
   let byName := g.proceduresByName
   let input := InputPlan.analyze g
-  let effects := EffectPlan.build g input (fun n k => (summaries[n]?).getD (CallSummary.unknown k))
+  let effects := EffectPlan.build g input {
+    lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
+    isCallback := (HostView.ABI.direct none).isCallback }
   let faulty ← g.faultingProcs
   let env := environment g
   let grants := originGrants g

@@ -10,6 +10,16 @@ inductive ABI where
 
 namespace ABI
 
+/-- In the callback ABI, a record index uses the provider's fixed stride,
+    while a text index calls its getter after passing the bounds check.
+    Both ABIs compare the resulting byte slices in the worker itself. -/
+def isCallback (abi : ABI) (slots : Array Core.Slot) (op : Op) (ok : Bool) : Bool :=
+  match abi, op with
+  | .direct _, _ => false
+  | .callbacks, .field .. => true
+  | .callbacks, .get _ src _ => ok && slots[src]!.ty == .host (.slice .text)
+  | .callbacks, .textEq .. => false
+
 def cBinding? : ABI → Option C.Binding
   | .direct binding => binding
   | .callbacks => none
