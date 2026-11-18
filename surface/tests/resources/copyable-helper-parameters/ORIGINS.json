@@ -1,0 +1,155 @@
+{
+  "schema": "copyable-helper-parameter-origins-1",
+  "status": "source/Git/input-only renderer review; no targets",
+  "source_revision": "128168a1674cab470962c038226e28fffbbc5dfe",
+  "references": {
+    "core/Vive/Surface/Frontend.lean": {"git_blob": "2c031af95a1bb5d27802fbe5562b2b283ce4793f", "sha256": "44159b83bbc2877389207517a9c41c7945e80867eb9b44e58d4d469e7745b3b7"},
+    "core/Vive/Surface/Pipeline.lean": {"git_blob": "14e4e366e3ce10ee8011d5d373da65373bde2a41", "sha256": "327fe0d9217764ed682bf44d9e4d9368178971b822b075bc6f2f6935360f2554"},
+    "core/Vive/Surface/Ownership/Check.lean": {"git_blob": "e8dbe2898e176f13fac589aaf65b7afeef90a6fe", "sha256": "c7d1fe9b606db8e8e46e125c42df134defbda47e181b6607d6ff263f27915d81"},
+    "core/Vive/Surface/Ownership/Model.lean": {"git_blob": "ebe9d39dfa5bdda9a1c0f20e860879347c11e2a3", "sha256": "8a00624ddb95c18f18ba846032b86ec188b1c5d8857c4644dfc7e58260980f27"},
+    "core/Vive/Surface/Ownership/Lower.lean": {"git_blob": "2cfe2062effc82802c9bfee7975dcf5e988b7a45", "sha256": "a3250a405a5b53bc15898eda617c23cef8a15fe5aefe4785b7918869b52d09e4"},
+    "core/Vive/Surface/Lowering/Emit.lean": {"git_blob": "f7f519fa5bb8d892d0bd46f3c5cc29cb1868080e", "sha256": "fe73fe521aa12e2aa3387e42cabd9bb5b49c3ceb608df1e4867970ea1f9d209a"},
+    "core/Vive/Surface/Aggregate.lean": {"git_blob": "b46a10f3811146497e702568cc95d8639c1aa330", "sha256": "552604c3d5df5095616d57bc18ecf527c67747299d69f3ab272a199f0333b7ec"},
+    "core/Vive/Surface/Body.lean": {"git_blob": "7a446c3e5b6e1c930c39516b7cb7bcffbac266bb", "sha256": "937a8c51aa3807a14e6ad9bad4888e1f8c8c0ab4e1ae8db2afca0618cdaf3d23"},
+    "core/Vive/Surface/Elaboration/Expressions.lean": {"git_blob": "9880d4f0b50816e109c270742cd35d91b4d464f8", "sha256": "4e725263e628a22d967d993933eb048fa7db90f566b53cbac0e69db60d911438"},
+    "core/Vive/Surface/Elaboration/Templates.lean": {"git_blob": "cff72f73750ea1df9b156e572de7630889ea1536", "sha256": "a94656dd058fae14a9b4c59ff8b113fd4eb5ecaaca1dd35154392a4dd3f63a46"},
+    "core/Vive/Surface/Resolve/Names.lean": {"git_blob": "a08ab52f28cdb303acbef2f2a842a58cd79934b2", "sha256": "ad90587b447d8ccb4b78d08a4ab78bf633df8dcf8db8c9d76aeb43cccd6c5490"},
+    "core/Vive/Surface/Driver/Interface.lean": {"git_blob": "8912f67412643c05e0c3124b053acdd2a4162f1c", "sha256": "aa17aeab4f1efc442e5876237ac07355e0626a6c4dc2f3b812f6cfa0c899e6fe"},
+    "surface/tests/resources/stack-four/library.vive": {"git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5", "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03"},
+    "surface/tests/resources/stack-four/model.py": {"git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4", "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457"},
+    "surface/tests/resources/stack-four/observer.c": {"git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3", "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901"},
+    "surface/tests/resources/stack-four/PROVIDERS.h": {"git_blob": "a3f202475b366705de43b33acb653a58c2c31913", "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744"},
+    "surface/tests/resources/stack-four/CALLER.h": {"git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168", "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf"},
+    "surface/tests/results/Reference.lean": {"git_blob": "010c1b644964c5b718a4d67c8b6ca4414fd719a1", "sha256": "84b420e2f625c121ade6c12d0674f084b45a360447cb79482c443a8f58574ea3"},
+    "core/Vive/Surface/Ownership/ScopeBudget.lean": {"git_blob": "bc9e393d348d1a1241d1276d6ba42d3e922b71dc", "sha256": "17ff6b69e4942aae201fef7a41190e2ff916f9a0e02fc2368b9dacf07d6497d8"}
+  },
+  "implementation_transition_paths": ["core/Vive/Surface/Elaboration/Templates.lean", "core/Vive/Surface/Ownership/Check.lean"],
+  "provider_formals": {
+    "open_a": [
+      {"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null},
+      {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}
+    ],
+    "open_b": [
+      {"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null},
+      {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}
+    ],
+    "open_c": [
+      {"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null},
+      {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}
+    ],
+    "open_d": [
+      {"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null},
+      {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}
+    ],
+    "finish": [
+      {"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": true, "ok": false, "err": false, "loanFrom": null},
+      {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}
+    ]
+  },
+  "provider_models": [
+    {
+      "key": "3e0d21f8306266935b58b06376ffbac23cbd17006252938ade79368f56dfca58",
+      "serialized_inputs": "{\"bytes\":[17,9,25,4],\"close_a\":{\"ok\":0},\"close_b\":{\"ok\":0},\"close_c\":{\"ok\":0},\"close_d\":{\"ok\":0},\"open_a\":{\"ok\":null},\"open_b\":{\"ok\":null},\"open_c\":{\"ok\":null},\"open_d\":{\"ok\":null},\"read_a\":{\"ok\":null},\"read_b\":{\"ok\":null},\"read_c\":{\"ok\":null},\"read_d\":{\"ok\":null}}",
+      "inputs": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null},
+        "open_b": {"ok": null},
+        "open_c": {"ok": null},
+        "open_d": {"ok": null},
+        "read_a": {"ok": null},
+        "read_b": {"ok": null},
+        "read_c": {"ok": null},
+        "read_d": {"ok": null},
+        "close_a": {"ok": 0},
+        "close_b": {"ok": 0},
+        "close_c": {"ok": 0},
+        "close_d": {"ok": 0}
+      },
+      "model_sha256": "410f054e3f0a3010d42596f657197d6ad680a43d1b85a43588d34ae1ace621b7",
+      "native_args": ["17", "9", "25", "4", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"]
+    },
+    {
+      "key": "fb045b784fbc0f959717ea2cc4aeb9172096e8e7b450b5bed47980850ed44b65",
+      "serialized_inputs": "{\"bytes\":[17,9,25,4],\"close_a\":{\"ok\":1},\"close_b\":{\"err\":64},\"close_c\":{\"ok\":0},\"close_d\":{\"ok\":0},\"open_a\":{\"ok\":null},\"open_b\":{\"ok\":null},\"open_c\":{\"ok\":null},\"open_d\":{\"ok\":null},\"read_a\":{\"ok\":null},\"read_b\":{\"ok\":null},\"read_c\":{\"ok\":null},\"read_d\":{\"ok\":null}}",
+      "inputs": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null},
+        "open_b": {"ok": null},
+        "open_c": {"ok": null},
+        "open_d": {"ok": null},
+        "read_a": {"ok": null},
+        "read_b": {"ok": null},
+        "read_c": {"ok": null},
+        "read_d": {"ok": null},
+        "close_a": {"ok": 1},
+        "close_b": {"err": 64},
+        "close_c": {"ok": 0},
+        "close_d": {"ok": 0}
+      },
+      "model_sha256": "35ff03c17315bd158d9e28181d816584b3a2e1c4cd029a3c960e2d613da7e5f6",
+      "native_args": ["17", "9", "25", "4", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "64", "0", "0", "0", "0"]
+    },
+    {
+      "key": "9f7feed206e9875af8dba5ed0e792fc67faa6982f2abb57a7f640a238656acb4",
+      "serialized_inputs": "{\"bytes\":[17,9,25,4],\"close_a\":{\"err\":3},\"close_b\":{\"err\":4},\"close_c\":{\"ok\":0},\"close_d\":{\"ok\":0},\"open_a\":{\"ok\":null},\"open_b\":{\"ok\":null},\"open_c\":{\"ok\":null},\"open_d\":{\"ok\":null},\"read_a\":{\"ok\":null},\"read_b\":{\"ok\":null},\"read_c\":{\"ok\":null},\"read_d\":{\"ok\":null}}",
+      "inputs": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null},
+        "open_b": {"ok": null},
+        "open_c": {"ok": null},
+        "open_d": {"ok": null},
+        "read_a": {"ok": null},
+        "read_b": {"ok": null},
+        "read_c": {"ok": null},
+        "read_d": {"ok": null},
+        "close_a": {"err": 3},
+        "close_b": {"err": 4},
+        "close_c": {"ok": 0},
+        "close_d": {"ok": 0}
+      },
+      "model_sha256": "1823837d4c5261d61fed6e980e68215abd0c2af8c720eec714bd4db2456b4886",
+      "native_args": ["17", "9", "25", "4", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "3", "1", "4", "0", "0", "0", "0"]
+    }
+  ],
+  "source_bindings": {
+    "record": {
+      "module": "copyable_record_parameters",
+      "Source_resource": "Lease",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[Done,Code]",
+      "Core_resource": "Lease",
+      "Source_acquisitions": ["open_a", "open_b"],
+      "entry_contract": "Gate0..1,Mode0..2 -> Result[Score0..999,Code0..63]",
+      "Source_policies": {"run_plain": null, "run_keep": "keep"}
+    },
+    "named": {
+      "module": "copyable_named_parameters",
+      "Source_resource": "Lease",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[Done,Code]",
+      "Core_resource": "Lease",
+      "Source_acquisitions": ["open_a", "open_b"],
+      "entry_contract": "Gate0..1,Mode0..2 -> Result[Score0..999,Code0..63]",
+      "Source_policies": {"run_plain": null, "run_keep": "keep"}
+    }
+  },
+  "permission": {
+    "independent_optional_parameter_predicate_at_ownership_only": true,
+    "default_parameter_predicate": "env.isScalar",
+    "opted_in_actual_decl_parameter_modes_all_value": true,
+    "closed_resource_free_record_or_outcome_parameters_only": true,
+    "unchanged_value_predicate": true,
+    "unchanged_external_provider_refusal": true,
+    "unchanged_numeric_template_default": true,
+    "aggregate_parameter_helper_own_expression_match": false,
+    "unchanged_lower": true
+  },
+  "limits": [
+    "Only Templates independent optional parameter predicate and Ownership caller may change; other17 compiler/provider origin references stay exact.",
+    "The default parameter predicate remains env.isScalar independently of the existing optional value predicate; opt-in also checks all actual declaration parameter modes value.",
+    "Annotated/inferred empty effects, statement bodies and transitive no-external-provider closure remain exact. No aggregate public/owner/native ABI or generic parameter widening.",
+    "Sixteen manual histories constrain repeated same aggregate actual, whole parameter overwrite, caller saved/original independence and later caller saved overwrite through scalar scores. Internal words/padding and exact snapshot timing remain unobserved."
+  ]
+}
