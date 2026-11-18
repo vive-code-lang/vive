@@ -1040,18 +1040,22 @@ at original pins. Physical carrier sharing never merges resource contracts.
 
 [S-LIBRARY-031 qualification](tests/stdlib/vector-replace/QUALIFIED.md) retains word replacement, fresh output, scalar snapshots and refusal contents at original pins.
 
-## Current checkpoint: disjoint mutable byte tasks
+## Delivered: disjoint mutable byte tasks
 
-S-TASK-002 admits disjoint writable byte-window task captures over one original
-incoming edit Bytes root. Child right and foreground left share the exact checked
-pivot; a canonical extent conversion must remain unchanged. Setup validates
-geometry before dispatch, both workers settle before parent reuse, and normal
-Source Err remains data. Core checker/runtime/ABI stay unchanged. Paired
-draft318 / contract330.
+[S-TASK-002 qualification](tests/concurrency/disjoint-byte-workers/QUALIFIED.md) retains the original standalone permissions, failure receipts and launch/join observations.
 
-Corrected five-target build and 85 focused methods exit 0. Actual emitted Core admits in inline/shared modes, including the separate postawait parent-store control. The initial build exits 1 for Scope pattern/constructor syntax; the initial focus exits 1 for two new test literals (standalone API qualification and explicit length conversion). Original receipts remain; corrective commits change no intended permission or frozen behavior. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. Eight independent main histories repeat across both call modes/O0/O2, with one separate actual native EAGAIN context repeated four times. Empty/zero/full/asymmetric splits, ordinary child Err19 data, selected child/foreground raw traps and invalid geometry match complete final bytes, result/raw sentinels and canaries. Every started child records one actual enter/return/join before API return; invalid geometry records no create attempt; native launch denial records one attempt and no worker writes/start/join. Reached traps preserve visible prefix/sibling effects without rollback. Original readonly, word/copyable task and byte-store tests remain passing; extent reassignment/alias, noncomplementary/mismatched pivots, prelaunch store and observation escape remain refused. Parent postawait stores are Source/Core-qualified only, not a new native postawait-write cohort. Both-workers-trap, arbitrary intervals, mixed/extra roots, resources, cancellation/nesting/escape and wider task graphs are not newly exercised or admitted. Core checker/runtime/ABI remain unchanged; no sanitizer/full rerun, race theorem or performance/size/token claim follows.
+## Current checkpoint: imported mutable workers and parent reuse
 
-[Qualification](tests/concurrency/disjoint-byte-workers/QUALIFIED.md) separates eight main contexts from native-only EAGAIN. The full below predates this gate.
+Existing S-TASK-002 now qualifies imported public byte workers and native parent
+read/store after await. Exact worker domains, checked loaded-body closure and
+editor graph freshness preserve the original task authority. This reuses eight
+main contexts plus one native launch-denial input; two reached-tail final-byte
+arrays reflect the new parent step. No compiler change/rebuild or semantic/API/
+ABI change; paired draft318 / contract330 remains unchanged.
+
+Existing Source/API checks and all 47 focused methods exit 0 without compiler changes or rebuild. Imported public worker.Value/Mode contracts and private Small visibility remain exact. Both emitted Core call modes admit, retaining parent/worker source-map origins and postawait parent byte load/store anchors. A worker body edit preserves selected API but changes the complete graph revision and rejects a stale edit; a declared-effect header edit rechecks the closure and rejects stale publication. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. These repeat the eight original main contexts plus one native-only launch denial; zero new independent input histories are claimed. Only two reached-tail expected byte arrays change for the explicit postawait read/store. Scalar results, raw sentinels, canaries, real launch/return/join counters, trap/no-start behavior and all other original expectations remain unchanged. The Reference, native host and Linux actor are byte-identical. Original standalone evidence stays separate. This is editorial qualification of S-TASK-002 under draft318/contract330, not a new language/API/ABI/permission or general join/race/performance theorem. No sanitizer/full rerun is needed for this source-only integration slice.
+
+[Qualification](tests/concurrency/disjoint-byte-modules/QUALIFIED.md) records eight reused contexts, a native launch denial and postawait parent byte effects. The full below predates this gate.
 
 ## Current accumulated regression
 
@@ -1087,4 +1091,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases.
+Extend private explicit-view resource type inference to explicit scalar returns and flat copyable named scalar sums, while preserving determined ordinary Source resource/finalizer facts before body inference, explicit modes/results/public contracts and original count AST gates. Start with exact explicit/hole controls for size and search; no general record/owning/generic/borrowed result inference or new operation/ABI.

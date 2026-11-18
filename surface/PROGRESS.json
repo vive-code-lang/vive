@@ -112,7 +112,8 @@
     "Exact private monomorphic readonly resource input type inference for one explicit view formal with explicit scalar Result, prepared Source nominal/finalizer authority and prebody determination; scalar extras keep existing inference, with no public/mode/result inference or AST/profile widening (S-INFER-008).",
     "Public std.deque word module with explicit nominal Count/Value/Deque and eight existing checked init/push/pop/query/release bindings; finite independent ring-order, wrap/growth/refusal and cleanup histories, with no compiler/Core/ABI permission change (S-LIBRARY-030).",
     "Word-only std.vector.replace returns a fresh success-only displaced scalar through a concrete Core helper with explicit val copies, preserving caller index/item snapshots and bounds-refusal contents without compiler/binder/live-input-publication or generic owning exchange changes (S-LIBRARY-031).",
-    "Bounded disjoint mutable byte task captures preserve one original edit Bytes root, exact complementary pivot/immutable extent, prelaunch geometry, typed worker footprints, immediate join and Source Err/trap/no-start distinctions through existing Core frames; finite actual byte/launch/join observations (S-TASK-002)."
+    "Bounded disjoint mutable byte task captures preserve one original edit Bytes root, exact complementary pivot/immutable extent, prelaunch geometry, typed worker footprints, immediate join and Source Err/trap/no-start distinctions through existing Core frames; finite actual byte/launch/join observations (S-TASK-002).",
+    "Existing disjoint byte tasks compose through explicit public worker modules with exact imported domains and stale-edit graph checks; Reference/native observations cover actual parent read/store after await using eight prior contexts, without compiler/permission/ABI changes (S-TASK-002 module qualification)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -127,7 +128,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "dc344d60aa6c6c7e4592e5332875628a8203a9c8",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases.",
+  "next_milestone": "Extend private explicit-view resource type inference to explicit scalar returns and flat copyable named scalar sums, while preserving determined ordinary Source resource/finalizer facts before body inference, explicit modes/results/public contracts and original count AST gates. Start with exact explicit/hole controls for size and search; no general record/owning/generic/borrowed result inference or new operation/ABI.",
   "milestones": [
     {
       "id": "S0",
@@ -630,59 +631,50 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-TASK-002 disjoint mutable byte workers qualified",
+    "status": "Existing S-TASK-002 imported worker and parent reuse qualified",
     "implementation_revision": "01cb76656869458c1d18563a8266b1572806e212",
-    "initial_implementation_revision": "7b4b3a3f7c5152054e19684bf16e737cb536e0d2",
     "tools_source": "01cb76656869458c1d18563a8266b1572806e212",
-    "frozen_packet_revision": "2b9abe060a42ec48beae23c7a8805ca2325393fb",
-    "qualification_source_revision": "8e623ee7a71c20ec2b0f4cc0704704b8770ebbdd",
-    "focused_source_revision": "6ae376b0dd019a75568940bf51e08a08c6ee3f3c",
+    "frozen_packet_revision": "30b80e9d6a9070def9cc126b7032098d183abc08",
+    "qualification_source_revision": "b14875ea5d82cc9e3c382f7453a2749339fa7b78",
     "checks": {
-      "first_build": {
-        "actual_exit": 1,
-        "note": "Scope pattern/record syntax, original receipt retained.",
-        "revision": "7b4b3a3f7c5152054e19684bf16e737cb536e0d2"
-      },
-      "build": {
+      "source_api": {
         "actual_exit": 0,
-        "seconds": 62.30981068901019
-      },
-      "first_focus": {
-        "actual_exit": 1,
-        "methods": 85,
-        "note": "Two new fixture/API literals corrected without source permission change."
+        "commands": 2,
+        "note": "Already admitted on existing compiler."
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 85,
-        "unittest_seconds": 0.369,
-        "supervised_seconds": 0.4676267440081574
+        "methods": 47,
+        "unittest_seconds": 0.581,
+        "supervised_seconds": 0.7184406529995613
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 7.389640249020886,
+        "seconds": 10.67681612202432,
         "counts": {
           "commands": 50,
           "Reference": 16,
           "native": 36,
           "maps": 2,
           "ELFs": 4,
-          "native_launch_refusals": 4
+          "native_launch_refusals": 4,
+          "reused_main_contexts": 8,
+          "new_independent_contexts": 0
         },
-        "note": "Eight independent main histories, one native-only EAGAIN context. Existing Reference and real Linux launch actor unchanged; no both-trap/native-postawait-write/full/sanitizer cohort."
+        "note": "Eight reused main contexts plus one reused native denial; zero new independent input histories. Exact original host/Reference/actor."
       }
     },
-    "guide": "surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/disjoint-byte-workers-linux-20261118-local",
+    "guide": "surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/disjoint-byte-modules-linux-20261118-local",
     "next": [
-      "Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases."
+      "Extend private explicit-view resource type inference to explicit scalar returns and flat copyable named scalar sums, while preserving determined ordinary Source resource/finalizer facts before body inference, explicit modes/results/public contracts and original count AST gates. Start with exact explicit/hole controls for size and search; no general record/owning/generic/borrowed result inference or new operation/ABI."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/vector-replace/QUALIFIED.md",
-      "qualification_source_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a"
+      "guide": "surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md",
+      "qualification_source_revision": "8e623ee7a71c20ec2b0f4cc0704704b8770ebbdd"
     },
     "limits": [
-      "One incoming edit Bytes parent, exact complementary windows, immutable extent witness, existing immediate join/scalar parent result. Eight finite main cases plus separate native launch denial. Parent postawait store is Source/Core-only; no both-worker-trap, arbitrary interval, mixed-root, owner transfer, cancellation, task escape or general native/race/performance theorem."
+      "Existing S-TASK-002 and explicit module contracts unchanged. Eight reused main contexts, zero new independent inputs, unchanged host/Reference/actor; two reached-tail byte arrays reflect actual parent postawait load/store. No broader roots, escape, native/race or performance theorem."
     ],
     "batch_full": {
       "actual_exit": 0,
