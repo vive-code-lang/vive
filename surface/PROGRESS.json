@@ -605,7 +605,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Scoped policy matches and closed record joins are implemented and independently qualified with merged compiler interfaces. Paired D287/C299 static checks pass; final retained checkpoint publication underway.",
+    "status": "Scoped policies and closed record joins, paired D287/C299, integrated full and retained evidence qualify at exact pins. Final publication, then typed-arm inference controls.",
     "current_Core": {
       "source_revision": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
       "peer_revision": "2ca3ae608c72ef3f1f49b5c5c07f335e04bd5adb",
@@ -685,9 +685,14 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "Ordinary and scoped duty-match assets verified through upload/download/standard restore/saved inspection; shared paired S020 publication still pending edition coordination.",
-      "group": "scoped-duty-matches-linux-20261118",
-      "summary": "docs/research/results/scoped-duty-matches-linux-20261118.json"
+      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved reader each exit0. All385prior groups preserved.",
+      "group": "record-match-values-linux-20261118",
+      "summary": "docs/research/results/record-match-values-linux-20261118.json",
+      "raw_files": 1205,
+      "Git_objects": 347,
+      "asset_sha256": "fc97d063d3a2312dd0757f6bcb642977b5a8a612ca6e0841dd3c49b8a2d4fa5f",
+      "payload_bytes": 2426800,
+      "compressed_bytes": 1816366
     },
     "cleanup": {
       "owned_Cargo_outputs": false,

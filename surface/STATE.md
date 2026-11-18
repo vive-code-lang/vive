@@ -65,9 +65,12 @@ separate from Root's completed durable serial Linux full. No duplicate full was
 run solely for this tooling intake.
 
 Verified original scoped evidence is in group `scoped-duty-matches-linux-20261118`.
-The combined record/integrated/full asset is being finalized as
-`record-match-values-linux-20261118`; publish only after upload, fresh download,
-all-member/mode/hash comparison, standard restore and saved inspection succeed.
+The combined record/integrated/full group `record-match-values-linux-20261118`
+is verified through upload, fresh download, all nine member/mode/hash checks,
+standard isolated restore and optimized saved inspection, each exit 0. Catalog
+386 preserves all 385 prior groups. The asset retains 1,205 raw captures and
+347 Git objects: 2,426,800 payload / 1,816,366 compressed bytes; SHA256
+`fc97d063d3a2312dd0757f6bcb642977b5a8a612ca6e0841dd3c49b8a2d4fa5f`.
 Keep exact source/tool pins, original failures and both teams' published history.
 No native compiler theorem, minimum whole-agent 2x, deployment-size win or full
 language/database parity follows from these finite gates.
