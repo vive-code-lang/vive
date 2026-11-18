@@ -5,8 +5,9 @@ places: word
 places opts:bytes
 places plan:mutbytes
 
-extern c vst_atan bits -> result = ff_vst_atan
-extern c vst_sincos bits -> sn cs = ff_vst_sincos
+private ambient vst_atan f64.native_expr atan(x0)
+private ambient phase_sin f64.native_expr sin(x0)
+private ambient phase_cos f64.native_expr cos(x0)
 
 fn stereotools_ring rate -> length
   length = ((rate +% 9) / 10 +% 1) & 0xfffffffffffffffe
@@ -83,13 +84,13 @@ fn stereotools_plan opts plan rate bmode_in bmode_out big
   fp.of_word degrees 180
   fp.from_bits pi 0x400921fb54442d18
   phase = phase / degrees * pi
-  bits = phase.bits
-  vst_sincos bits sn cs ?
-  plan.u64(big)[104] = cs
-  plan.u64(big)[112] = sn
-  bits = opts.u64(big)[80]?
-  raw = vst_atan(bits)?
-  fp.from_bits divisor raw
+  let sinus cosinus:f64
+  sinus = phase_sin(phase)?
+  cosinus = phase_cos(phase)?
+  plan.u64(big)[104] = cosinus.bits
+  plan.u64(big)[112] = sinus.bits
+  stereo_coefficient opts 80 big shape ?
+  divisor = vst_atan(shape)?
   shape = one / divisor
   plan.u64(big)[120] = shape.bits
   bits = opts.u64(big)[88]?
