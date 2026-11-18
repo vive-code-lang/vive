@@ -1,0 +1,26 @@
+{
+  "record_keep": {
+    "profile": "scalar-0",
+    "module": "entry",
+    "functions": {"record_keep": {"parameters": [["flow", "worker.Flow"], ["gate", "worker.Gate"]], "result": {"Result": ["worker.Score", "worker.Code"]}}},
+    "domains": {"worker.Flow": [0, 2], "worker.Gate": [0, 2], "worker.Score": [0, 99], "worker.Code": [0, 63]}
+  },
+  "record_replace": {
+    "profile": "scalar-0",
+    "module": "entry",
+    "functions": {"record_replace": {"parameters": [["flow", "worker.Flow"], ["gate", "worker.Gate"]], "result": {"Result": ["worker.Score", "worker.Code"]}}},
+    "domains": {"worker.Flow": [0, 2], "worker.Gate": [0, 2], "worker.Score": [0, 99], "worker.Code": [0, 63]}
+  },
+  "named_keep": {
+    "profile": "scalar-0",
+    "module": "entry",
+    "functions": {"named_keep": {"parameters": [["flow", "worker.Flow"], ["gate", "worker.Gate"]], "result": {"Result": ["worker.Score", "worker.Code"]}}},
+    "domains": {"worker.Flow": [0, 2], "worker.Gate": [0, 2], "worker.Score": [0, 99], "worker.Code": [0, 63]}
+  },
+  "named_replace": {
+    "profile": "scalar-0",
+    "module": "entry",
+    "functions": {"named_replace": {"parameters": [["flow", "worker.Flow"], ["gate", "worker.Gate"]], "result": {"Result": ["worker.Score", "worker.Code"]}}},
+    "domains": {"worker.Flow": [0, 2], "worker.Gate": [0, 2], "worker.Score": [0, 99], "worker.Code": [0, 63]}
+  }
+}

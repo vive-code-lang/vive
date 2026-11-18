@@ -1,0 +1,47 @@
+{
+  "schema": "modular-compound-scopes-transport-1",
+  "status": "manual inherited CASES wire projection only; no target observations",
+  "basis": "Expected no-publication null is represented by the unchanged Reference and observer wire empty array; no successful value/status/event/count/liveness/raw sentinel changes.",
+  "rows": [
+    {
+      "id": "record-success-full",
+      "reference": {"inputs": [2, 0], "ok": true, "words": [0, 29], "fault": null},
+      "native": {"status": "returned", "words": [0, 29], "raw_words": [0, 29], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-success-alternative",
+      "reference": {"inputs": [2, 2], "ok": true, "words": [0, 23], "fault": null},
+      "native": {"status": "returned", "words": [0, 23], "raw_words": [0, 23], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-ordinary-keep",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [1, 29], "fault": null},
+      "native": {"status": "returned", "words": [1, 29], "raw_words": [1, 29], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-ordinary-replace",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [1, 3], "fault": null},
+      "native": {"status": "returned", "words": [1, 3], "raw_words": [1, 3], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-success-full",
+      "reference": {"inputs": [2, 0], "ok": true, "words": [0, 29], "fault": null},
+      "native": {"status": "returned", "words": [0, 29], "raw_words": [0, 29], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-success-alternative",
+      "reference": {"inputs": [2, 2], "ok": true, "words": [0, 23], "fault": null},
+      "native": {"status": "returned", "words": [0, 23], "raw_words": [0, 23], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-question-keep",
+      "reference": {"inputs": [1, 0], "ok": true, "words": [1, 4], "fault": null},
+      "native": {"status": "returned", "words": [1, 4], "raw_words": [1, 4], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-selected-trap",
+      "reference": {"inputs": [0, 1], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:64", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    }
+  ]
+}
