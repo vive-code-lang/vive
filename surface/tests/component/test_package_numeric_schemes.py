@@ -50,7 +50,7 @@ class PackageNumericSchemes(unittest.TestCase):
                     self.assertEqual(actual, {'status': 'ok', 'result': row['words'][0]})
 
     def test_required_definition_codec_and_zero_demand_refusals(self):
-        lake = lake_for({})
+        lake = lake_for(ROOT / 'core', None)
         result = subprocess.run([lake, '-d', ROOT / 'core', 'env', 'lean', '--run',
             PACKET / 'Codec.lean'], capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
