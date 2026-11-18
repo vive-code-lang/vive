@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "08a79ca6d65cf1f26481c531cdd5a75f2e9df48c",
+  "reviewed_commit": "ac5f4bf3ace768fe6454f9735d27a7d7399423ec",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3203,7 +3203,16 @@
     },
     {
       "path": "surface/tests/stdlib/vector-views/observer.c"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-capacity/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-capacity/observer.c"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-capacity/std/vector.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-024 checked resource-reference mapping, readonly original-formal guard, both-exit drop before payload guards and independent vector view histories"
+  "review_reason": "Review S-LIBRARY-025 immutable vector capacity accessor, unchanged reference bridge, checked signatures and independent reserve/shrink/refusal histories"
 }
