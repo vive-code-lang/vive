@@ -1,0 +1,167 @@
+{
+  "schema": "two-retained-vector-append-fences-1",
+  "base": "candidate.vive",
+  "recipe_rule": "Start fresh from the complete frozen base for each side; enforce exact old occurrence count and apply edits sequentially. Actual control admission is required before refusal credit.",
+  "phase": "main statement control admits before new permission; fence controls using direct append require new permission first",
+  "diagnostic_rule": "Expected source-derived classes must be checked by Root; preserve any stronger earlier diagnostic and first setup failure without claiming the intended deeper guard was reached.",
+  "refusals": [
+    {
+      "id": "duplicate-actual",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "old": "match append(vec,donor)",
+          "new": "match append(vec,vec)",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_RESOURCE",
+      "claim": "two actual local names must denote distinct live Duty identities"
+    },
+    {
+      "id": "missing-checked-formal-name",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "old": "append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "new": "append(edit target:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_LIBRARY",
+      "claim": "exact checked Core formal vec cannot be inferred by duplicate buffer carrier; checked-frame binding reports S_LIBRARY after the narrow Source preflight"
+    },
+    {
+      "id": "nonedit-owner-input",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "old": "append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "new": "append(edit vec:Numbers,take donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_RESOURCE",
+      "claim": "ordinary preflight refuses non-edit pair before new retained-pair binding"
+    },
+    {
+      "id": "third-owner-input",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "old": "append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "new": "append(edit vec:Numbers,edit donor:Numbers,edit third:Numbers)->Result[Done,Done] = vector_append[word];",
+          "count": 1
+        },
+        {
+          "old": "match append(vec,donor)",
+          "new": "match append(vec,donor,vec)",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_RESOURCE",
+      "claim": "three resource formals fail pair eligibility; do not credit this as alias detection"
+    },
+    {
+      "id": "public-owner-prototype",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "old": "append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "new": "pub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_RESOURCE",
+      "claim": "new profile requires private explicit prototype; preserve any stronger visibility diagnostic separately"
+    },
+    {
+      "id": "same-carrier-wrong-Source-nominal",
+      "control_edits": [
+        {
+          "old": "pub sum Report",
+          "new": "resource Other using release_other;\nacquire_other(cap:Capacity)->Result[Other,Done] = vector_init[word];\npush_other(edit numbers:Other,item:Item)->Result[Done,Done] = vector_push[word];\npop_other(edit numbers:Other)->Result[Item,Done] = vector_pop[word];\nrelease_other(take numbers:Other)->Result[Done,Done] = vector_drop[word];\npub sum Report",
+          "count": 1
+        },
+        {
+          "old": "match acquire(Capacity(m))",
+          "new": "match acquire_other(Capacity(m))",
+          "count": 1
+        },
+        {
+          "old": "push(donor,",
+          "new": "push_other(donor,",
+          "count": 3
+        },
+        {
+          "old": "pop(donor)",
+          "new": "pop_other(donor)",
+          "count": 2
+        },
+        {
+          "old": "release(donor)",
+          "new": "release_other(donor)",
+          "count": 2
+        },
+        {
+          "old": "append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "new": "append(edit vec:Numbers,edit donor:Other)->Result[Done,Done] = vector_append[word];",
+          "count": 1
+        }
+      ],
+      "candidate_edits": [
+        {
+          "old": "pub sum Report",
+          "new": "resource Other using release_other;\nacquire_other(cap:Capacity)->Result[Other,Done] = vector_init[word];\npush_other(edit numbers:Other,item:Item)->Result[Done,Done] = vector_push[word];\npop_other(edit numbers:Other)->Result[Item,Done] = vector_pop[word];\nrelease_other(take numbers:Other)->Result[Done,Done] = vector_drop[word];\npub sum Report",
+          "count": 1
+        },
+        {
+          "old": "match acquire(Capacity(m))",
+          "new": "match acquire_other(Capacity(m))",
+          "count": 1
+        },
+        {
+          "old": "push(donor,",
+          "new": "push_other(donor,",
+          "count": 3
+        },
+        {
+          "old": "pop(donor)",
+          "new": "pop_other(donor)",
+          "count": 2
+        },
+        {
+          "old": "release(donor)",
+          "new": "release_other(donor)",
+          "count": 2
+        }
+      ],
+      "expected_code": "S_TYPE",
+      "claim": "matching declaration Other control must admit; candidate cannot pass Other actual to Numbers despite same buffer carrier"
+    }
+  ],
+  "positive_controls": [
+    {
+      "id": "reversed-exact-formal-order",
+      "edits": [
+        {
+          "old": "append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];",
+          "new": "append(edit donor:Numbers,edit vec:Numbers)->Result[Done,Done] = vector_append[word];",
+          "count": 1
+        },
+        {
+          "old": "match append(vec,donor)",
+          "new": "match append(donor,vec)",
+          "count": 1
+        }
+      ],
+      "expected": "admit and preserve all ten main semantics; formal-name mapping reverses the Source argument order, not receiver/donor roles",
+      "runtime_claim": "component/Source authority control only unless Root explicitly adds an independent execution"
+    }
+  ],
+  "component_only": [
+    "actual Source retained edit/view formals cannot be used as newly supported pair actuals",
+    "checked Core pair must have exactly two word-buffer formals, entry/ok/err retained, no loans, extras or outputs",
+    "owner identity follows resolved live Duty not spelling; preserve existing no-loss/order checks"
+  ]
+}
