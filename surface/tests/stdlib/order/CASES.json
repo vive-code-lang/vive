@@ -1,0 +1,182 @@
+{
+  "schema": "std-order-independent-cases-1",
+  "oracle": "Manually chosen minimum/maximum, equality, strict numeric comparison and closed interval membership; signed left=-a, right=b; no generated implementation oracle.",
+  "rows": [
+    {
+      "id": "count-min",
+      "entry": "run_min",
+      "inputs": [
+        2,
+        5
+      ],
+      "outer": true,
+      "words": [
+        2
+      ]
+    },
+    {
+      "id": "count-max",
+      "entry": "run_max",
+      "inputs": [
+        2,
+        5
+      ],
+      "outer": true,
+      "words": [
+        5
+      ]
+    },
+    {
+      "id": "same-true",
+      "entry": "run_same",
+      "inputs": [
+        2,
+        2
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "same-false",
+      "entry": "run_same",
+      "inputs": [
+        2,
+        3
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "byte-less-false",
+      "entry": "run_less",
+      "inputs": [
+        255,
+        17
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "inclusive-singleton",
+      "entry": "run_within",
+      "inputs": [
+        1,
+        1
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "below-lower",
+      "entry": "run_within",
+      "inputs": [
+        0,
+        5
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "reversed-range",
+      "entry": "run_within",
+      "inputs": [
+        5,
+        0
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "signed-negative-order",
+      "entry": "run_signed",
+      "inputs": [
+        2,
+        5
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "signed-equal",
+      "entry": "run_signed",
+      "inputs": [
+        0,
+        0
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "unsigned-high-bit",
+      "entry": "run_wide",
+      "inputs": [
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "outer": true,
+      "words": [
+        18446744073709551615
+      ]
+    },
+    {
+      "id": "private-nominal",
+      "entry": "run_private",
+      "inputs": [
+        4,
+        4
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "raw-input-refusal",
+      "entry": "run_min",
+      "inputs": [
+        10,
+        0
+      ],
+      "outer": false,
+      "words": []
+    },
+    {
+      "id": "internal-conversion-refusal",
+      "entry": "run_signed",
+      "inputs": [
+        8,
+        0
+      ],
+      "outer": false,
+      "words": []
+    }
+  ],
+  "semantics": {
+    "min_max": "Return selected exact T without conversion or widening.",
+    "predicates": "Return intrinsic Bool; false is ordinary success with output0.",
+    "within": "Inclusive low<=value && value<=high; reversed bounds always false.",
+    "nominality": "Caller-private domains retained; equal intervals are not interchangeable.",
+    "refusal": "Invalid input/internal domain conversion publishes no word, preserving sentinel and adjacent canaries."
+  },
+  "limits": [
+    "14 literal rows are a finite stdlib cohort, not 14 new semantic guarantees or a benchmark.",
+    "Both Source modes and package/native repetitions reuse these same rows.",
+    "Explicitly vendor the module; no new resolver search path/compiler mechanism."
+  ]
+}

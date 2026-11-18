@@ -1,0 +1,23 @@
+module order_client;
+import std.order as o;
+pub domain Count=0..9;
+pub domain Byte=0..255;
+pub domain Word=0..18446744073709551615;
+domain Delta=-8..7;
+domain Secret=0..9;
+pub run_min(a:Count,b:Count)->Count { return o.min(a,b); }
+pub run_max(a:Count,b:Count)->Count { return o.max(a,b); }
+pub run_same(a:Count,b:Count)->Bool { return o.same(a,b); }
+pub run_less(a:Byte,b:Byte)->Bool { return o.less(a,b); }
+pub run_within(value:Count,upper:Count)->Bool { return o.within(value,Count(1),upper); }
+pub run_signed(a:Count,b:Count)->Bool {
+  left:Delta := -Delta(a);
+  right:Delta := Delta(b);
+  return o.less(left,right) && o.min(left,right)==left && o.max(left,right)==right;
+}
+pub run_wide(a:Word,b:Word)->Word { return o.max(a,b); }
+pub run_private(a:Count,b:Count)->Bool {
+  left:Secret := Secret(a);
+  right:Secret := Secret(b);
+  return o.same(left,right);
+}
