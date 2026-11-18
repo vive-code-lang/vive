@@ -93,7 +93,8 @@
     "Internally certified copyable record match results beside at most one ordinary policy-free local owner; complete snapshots and actual file cleanup qualify in four contexts, while larger/scoped/tagged-resource profiles remain excluded (S-OUTCOME-024).",
     "Closed compound match joins retain already admitted standalone non-count/non-loop keep/replace scopes using the existing checked profile and cleanup machinery (S-OUTCOME-027).",
     "Modular closed compound match values retain canonical private resources/finalizers and checked keep/replace scopes, with separate qualified-Err cleanup repair and exact default/count/while fences (S-OUTCOME-028).",
-    "Closed compound matches inside exact outermost standalone counted-loop bodies retain checked keep/replace scopes, iteration custody and cleanup; header/nested/while/post-outer-count/default route permission remains excluded (S-OUTCOME-029)."
+    "Closed compound matches inside exact outermost standalone counted-loop bodies retain checked keep/replace scopes, iteration custody and cleanup; header/nested/while/post-outer-count/default route permission remains excluded (S-OUTCOME-029).",
+    "Pure scalar-argument Source helper chains may return closed copyable records/outcomes inside certified resource match expressions, retaining default numeric purity and caller/parameter/effect/provider fences (S-OUTCOME-030)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -108,7 +109,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "eafe5d024d10d84c392c0eeadff3d8161ca100c6",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Admit pure scalar-argument helpers with closed aggregate results inside existing resource match sites.",
+  "next_milestone": "Qualify value-snapshot closed-copyable helper parameters under a separate frozen cohort while preserving default scalar parameter rules.",
   "milestones": [
     {
       "id": "S0",
@@ -611,104 +612,100 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S029 qualified and accumulated3028 full passed with stable tools. Continue pure aggregate-helper result reuse.",
-    "implementation_revision": "78826afa8982e181707067ad58a167904cd6b39f",
-    "tools_source_revision": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
-    "frozen_packet_revision": "b9b440f15578cff3ddba678218328cd0df124c22",
-    "additive_contract_revision": "83cd40865630b2cb943de200571f048bc398f29f",
-    "qualification_source_revision": "3a195d472863a1b96da7f005ef4b37037850fe4f",
+    "status": "S030 pure aggregate-result helper reuse qualified; D301/C313. Prior accumulated3028 full remains pinned separately.",
+    "implementation_revision": "469f230fe460193e417e4084d85853c170ead3d9",
+    "frozen_packet_revision": "61447efec1a519c23d5aba41377293702e38e7d7",
+    "additive_contract_revision": "f5d7e1a458331ad421c521c2c224b510b3fd3284",
+    "fence_correction_and_raw_default_revision": "418843b8b2e50a3b33bdcb0387340f7f258c5967",
+    "qualification_source_revision": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
     "checks": {
       "baseline": {
         "actual_exit": 0,
-        "commands": 25,
-        "source": "b9b440f15578cff3ddba678218328cd0df124c22",
-        "tools_source": "6c407d5e5f52d2d4714372e73a4031e96423d835"
+        "commands": 35,
+        "source": "f5d7e1a458331ad421c521c2c224b510b3fd3284",
+        "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+        "original_packet": "61447efec1a519c23d5aba41377293702e38e7d7"
       },
-      "boundary_baseline": {
+      "corrected_fence_baseline": {
         "actual_exit": 0,
-        "rows": 7,
-        "source": "83cd40865630b2cb943de200571f048bc398f29f",
-        "tools_source": "6c407d5e5f52d2d4714372e73a4031e96423d835"
+        "rows": 4,
+        "source": "418843b8b2e50a3b33bdcb0387340f7f258c5967",
+        "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b"
       },
       "build_first": {
-        "revision": "34ab89c11a5fb8370f5c6a246c9d076d9f546c7c",
-        "tools_source_declared": null,
-        "actual_exit": 1,
-        "timeout_or_interrupt": false,
-        "seconds": 9.406390301999636,
-        "head_after": "34ab89c11a5fb8370f5c6a246c9d076d9f546c7c",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "failed"
-      },
-      "build": {
-        "revision": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+        "revision": "c2e3d09e2df34736f9b70a4e0b59c7fa3f1acbe3",
         "tools_source_declared": null,
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 71.89590868103551,
-        "head_after": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+        "seconds": 59.98432444100035,
+        "head_after": "c2e3d09e2df34736f9b70a4e0b59c7fa3f1acbe3",
+        "methods": null,
+        "unittest_seconds": null,
+        "status": "passed"
+      },
+      "build": {
+        "revision": "469f230fe460193e417e4084d85853c170ead3d9",
+        "tools_source_declared": null,
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 61.01672785094706,
+        "head_after": "469f230fe460193e417e4084d85853c170ead3d9",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
-        "tools_source_declared": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+        "revision": "469f230fe460193e417e4084d85853c170ead3d9",
+        "tools_source_declared": "469f230fe460193e417e4084d85853c170ead3d9",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 16.33210528997006,
-        "head_after": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
-        "methods": 40,
-        "unittest_seconds": 16.143,
+        "seconds": 25.853569767961744,
+        "head_after": "469f230fe460193e417e4084d85853c170ead3d9",
+        "methods": 53,
+        "unittest_seconds": 25.719,
         "status": "passed"
       },
       "runtime": {
-        "revision": "3a195d472863a1b96da7f005ef4b37037850fe4f",
-        "tools_source_declared": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+        "revision": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
+        "tools_source_declared": "469f230fe460193e417e4084d85853c170ead3d9",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 237.26154530304484,
-        "head_after": "3a195d472863a1b96da7f005ef4b37037850fe4f",
+        "seconds": 219.52583455998683,
+        "head_after": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
-      "first_boundary_baseline": {
+      "first_fence_baseline": {
         "actual_exit": 1,
         "preserved": true,
-        "partial": "unrelated while pair passed; next count-header control failed S_TYPE because Positive endpoint has lower2",
-        "correction": "ROUTE-ADOPTION adds Count(endpoint) to both sides of exactly two header recipes; all other5 rows and Source histories unchanged"
+        "partial": "record-argument pair passed; effectful ordinary control refused at stronger lexical no-host/view/task-authority profile before callee purity",
+        "correction": "Only FX control becomes original positive record-control; unchanged candidate remains refused by stronger profile. Three other rows unchanged; no callee-effect traversal runtime coverage claimed."
+      },
+      "raw_default": {
+        "scope": "One focused method runs four actual Frontend admissions; six aggregate true-default refusals/four scalar-safe true-default admissions, without fabricated checked metadata or supplied value predicate.",
+        "actual_exit": 0
       },
       "runtime_counts": {
-        "commands": 334,
-        "exit0": 333,
+        "commands": 352,
+        "exit0": 351,
         "expected_exit1": 1,
         "Reference": 64,
         "native": 128,
-        "ELFs": 16,
+        "ELFs": 32,
         "maps": 56,
-        "provider_configs": 3,
+        "provider_configs": 2,
         "contextual_histories": 16
       },
       "retirement": {
-        "count": 16,
-        "allocated_bytes": 430080,
-        "logical_bytes": 380272
+        "count": 32,
+        "allocated_bytes": 757760,
+        "logical_bytes": 655608
       }
     },
-    "guide": "surface/tests/resources/count-compound-scopes/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/count-compound-scopes-linux-20261118-local",
-    "previous_checkpoint": "959521d5f05d8945770b1fc0bf01acd5629c44b8",
-    "next": [
-      "Freeze pure aggregate-result helper Sources/APIs/independent histories/refusal controls.",
-      "Keep one existing pure checker, parameterized only for Ownership results/locals; preserve scalar parameters/default numeric purity/caller ABI.",
-      "Baseline then implement and qualify with focused checks; no repeated full after each small change."
-    ],
-    "limits": [
-      "No general while/nested/header/modular-count or default-route permission.",
-      "No new full, browser, archive, performance/size/token/native theorem/database parity claim."
-    ],
+    "guide": "surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/pure-aggregate-helpers-linux-20261118-local",
+    "previous_checkpoint": "d3432c9bb88d056ea4c9f9f027ea9bb5e62bc4d8",
     "batch_full": {
       "actual_exit": 0,
       "source": "074cdd394bfd6538d37af829bbd14064b521c2a7",
@@ -727,7 +724,16 @@
       "cargo_target": "/tmp/vive-surface-batch-full-compound-scopes-20261118/cargo-target",
       "ledger_sha256": "2b826acc1a6013eb8b6d34582e84ae6b13e4b9649f4a3bb20763cc671c319c63",
       "receipt_directory": ".research-cache/evidence/surface-batch-compound-scopes-linux-20261118-local"
-    }
+    },
+    "next": [
+      "Freeze closed-copyable parameter actors/oracles and real mode/custody refusal controls before permission.",
+      "Preserve an independent default ALL-scalar parameter predicate; actual Source formal mode must be value.",
+      "Qualify snapshots/repeated actuals/reassignment with focused Source/Core/Reference/native checks."
+    ],
+    "limits": [
+      "Helper parameters still scalar in S030; aggregate callers own Exprmatch/public ABI not widened.",
+      "No new full after S030, browser/archive, performance/size/token, native theorem or database parity."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",

@@ -923,11 +923,24 @@ The accumulated S026-S029 full now passes3028 tests,0 failures/errors/skips,
 tools (604.773 supervised seconds). No Cargo target was created. Original receipts
 and earlier3016 pins remain separate; no universal native/performance result.
 
-Next reuse pure aggregate-returning Source helpers in existing resource matches.
-Parameterize the existing checkPure result/local-value predicate only for the
-Ownership caller, using exact already-admitted copyable shapes. Keep scalar
-helper parameters, transitive effects/provider/body checks, numeric-template
-scalar defaults and current caller/public ABI restrictions. Four Source drafts,
-16 independent histories and paired refusals are scratch-ready. Freeze and
-baseline before permission, then continue focused implementation. The broad
-regression for this batch is complete; avoid repeating it for each small step.
+## Delivered: pure aggregate-result helper reuse
+
+S-OUTCOME-030 shares the existing closed-value predicate across match nodes and
+one transitive pure helper checker, preserving ALL-scalar helper parameters and
+exact default numeric semantics/diagnostics. [Qualification](tests/resources/pure-aggregate-helpers/QUALIFIED.md)
+records old35/corrected4 baselines, build0/53focus0 and352 expected integration
+statuses351zero/one grant refusal,64 Reference/128 native/56maps/16 manual
+histories/two configs. Helper results/projections/selected-only guards and actual
+cleanup/publication pass;32 owned ELFs retire. RawDefault separately observes
+six actual aggregate default refusals/four scalar admissions. The effectful
+Source neighbor refuses the stronger lexical task-authority profile; its
+original invalid control and correction remain. No Model/lowerer/CoreIR/ABI or
+new full/performance/native theorem claim. Previous3028 keeps older pins.
+
+Next qualify closed-copyable value-snapshot helper parameters separately. Reuse
+existing record/outcome input lowering, keep numeric defaults ALL-scalar using
+an independent parameter predicate, and validate actual formal value modes.
+Freeze repeated actuals/callee local reassignment/caller snapshot and mode/
+owner/effect refusal cases before permission. Current S030 scalar-parameter and
+aggregate caller/public ABI restrictions remain until separately qualified.
+Continue focused feature delivery; no repeated broad audit at each step.

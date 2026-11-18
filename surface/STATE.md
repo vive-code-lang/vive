@@ -7,50 +7,48 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-OUTCOME-029 (#481) admits existing closed compound match values inside an
-outermost standalone count BODY under already checked keep/replace scopes.
-A genuine same-graph marked counted profile AND a private structural body fact
-are required. Graph-wide usesCount alone cannot authorize unrelated while sites.
-Headers, nested-loop bodies, while contexts, outside/after the outermost count,
-modular counted graphs and default Pipeline/package routes stay denied. A later
-sibling after an inner loop remains eligible if still lexically in the outermost
-count body. Acquisition-specific iterationBody retains its independent meaning.
-Exact typed-site/purity/duty/order/backedge/transfer checks and budgets remain.
-No Model, lowerer, CoreIR, grammar, Profile schema, ABI or provider change.
+S-OUTCOME-030 (#482) reuses pure scalar-argument Source helpers returning already
+admitted closed records/outcomes inside certified resource match expressions,
+including projections and transitive helper chains. One optional admitted-value
+predicate parameterizes the existing Templates.checkPure result/local checks;
+Ownership shares its exact closed-value predicate with subtree validation.
+Default numeric/public-scheme semantics AND diagnostic text remain unchanged.
+Every helper parameter remains scalar; body/effect/annotation/external-provider
+checks and current caller/public ABI gates remain. Aggregate-returning helpers
+with their own expression matches still hit the separate caller fence.
+No Model, lowerer, CoreIR, grammar, public transport or provider schema change.
 
-Original11-file packet `b9b440f15` remains immutable. Main25 expected old-gate
-statuses pass with tools6c407: controls/API/Core admit, candidates refuse.
-The extra boundary baseline passes unrelated-while then rejects an invalid
-Positive-domain count-header control with S_TYPE. Additive ROUTE-ADOPTION
-converts Count(endpoint) on both sides of exactly two header recipes, leaving
-five other pairs unchanged. Corrected7 paired boundary controls/refusals pass
-before permission at `83cd40865`; original bytes/first failure remain.
+Original7-file packet `61447efec` and5 API/model/map contracts `f5d7e1a45` stay
+unchanged. Main35 old-gate expected statuses pass: six selected APIs/twelve Core
+admissions/control Source0, candidates2. First fence baseline passes record-arg
+then rejects an invalid effectful control at the stronger lexical task-authority
+profile. Additive FENCE-ADOPTION changes ONLY that control; candidate/three other
+rows remain exact. Corrected4 paired fences pass at `418843b8b` before permission.
+Do not relabel that effectful refusal as callee-purity traversal coverage.
 
-First compiler build34ab exits1/9.406s on a Lean record-update layout. Source
-fix `78826afa8982e181707067ad58a167904cd6b39f` flattens that update without changing
-permission predicates. All-five build at tools
-`7a4b6cc1755fe3646e842ed2a66f4a45448c571b` exits0/71.896s, and40 focused methods
-pass0/16.143s, including genuine default/profile/header/nested/while/post-outer-
-count refusals. The earlier modular empty-count/post-loop fixture still passes
-unchanged; its compound site remains outside its count body, so no adoption.
+Implementation/tools `469f230fe460193e417e4084d85853c170ead3d9` passes all-five
+build0/61.017s (initial implementation build0/59.984s also retained).53 focused
+methods pass0/25.719s across new helper calls, old resource scopes and numeric/
+package/default contracts. One focused RawDefault process uses actual Frontend
+admissions to observe six true-default aggregate refusals/four scalar-safe
+admissions, without fabricated checked metadata or a supplied value predicate.
 
-At source `3a195d472863a1b96da7f005ef4b37037850fe4f` with unchanged tools,
-integration receiver/supervisor0/237.262s checks334 expected statuses:333 exit0
-and one expected missing-foreign-grant exit1. Sixteen independently specified
-histories/three input-only configurations yield64 Reference/128 native
-observations and56 maps. Zero/repeat/break/continue, selected raw traps, in-loop/
-after-loop ordinary errors and terminal propagation preserve full results,
-output sentinels, exact B/A closure/finalizer counts and no live resources.
-All16 owned ELF hosts retire430080 allocated/380272 logical bytes. Scalar totals
-do not expose every internal aggregate/padding word. Reference custody is
-separate from native physical I/O; no native theorem follows.
+At source `2e83d0b6eda05f2bdaa3fbf62750860960f95a71` with unchanged tools,
+integration receiver/supervisor0/219.526s checks352 expected statuses:351 exit0
+and one expected missing-grant exit1. Sixteen manual histories/two input-only
+configurations yield64 Reference/128 native observations/56maps/32 retired ELF
+hosts (757760 allocated/655608 logical bytes). Actual two-hop record/named helper
+results, projection-only sites, unselected invalid work and selected raw traps
+preserve full values/sentinels and physical B/A closure/finalizer/liveness state.
+Internal padding/vector words, helper call counts and new ordinary terminal-
+refusal runtime coverage are not observed by this cohort. No native theorem.
 
-[Qualification](tests/resources/count-compound-scopes/QUALIFIED.md) and
-`.research-cache/evidence/count-compound-scopes-linux-20261118-local` retain
-all pins, original failure receipts and corrected attempts. Paired D300/C312
-static checks pass:1028 reviewed paths/28 candidate grammar examples. The separate accumulated full below has its own source/tool pins; no new
-browser/archive/performance/size/token/native theorem claim.
-No own Cargo target created; retain active2.7GiB shared Lean cache.
+[Qualification](tests/resources/pure-aggregate-helpers/QUALIFIED.md) and
+`.research-cache/evidence/pure-aggregate-helpers-linux-20261118-local` retain exact
+pins, first setup failure and corrected runs. Paired D301/C313 static0:1033
+reviewed paths/28 candidate grammar examples. No new full/browser/archive,
+performance/size/token claim for this extension. No own Cargo output created;
+retain active2.7GiB shared Lean cache.
 
 The accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
 errors/skips at source `074cdd394bfd6538d37af829bbd14064b521c2a7` /
@@ -65,6 +63,11 @@ performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
+
+S029 outer count-body scopes (#481), published074cdd394, keep40 focused methods
+and334 expected runtime statuses/64 Reference/128 native/56maps/16 histories,
+16 retired ELFs430080 allocated bytes. Its outside/header/nested/while/default
+boundaries remain; no general loop permission follows.
 
 S028 modular scopes (#480) is published959521d5f: separate linked-Err cleanup
 repair, corrected23 baseline/14 repair-focus, module build/corrected37 focus,
@@ -84,15 +87,16 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Continue pure aggregate-result helper reuse inside resource match expressions.
-Use one optional admitted-value predicate in the existing Templates.checkPure,
-supplied only by Ownership's exact closed-copyable shapes. Numeric template and
-public-scheme defaults remain scalar/Result; every helper parameter stays scalar,
-and transitive effects/provider/body checks remain. Existing caller/public ABI
-and aggregate callers with their own expression matches stay excluded. Four
-Source drafts/16 manual histories and paired refusals are scratch-ready; freeze
-and baseline before permission. No implementation or target run for this next
-feature yet. Keep focused work moving; the accumulated regression is complete.
+Continue the useful closed-copyable helper-parameter extension only after a
+separate frozen cohort and admission baseline. Existing private record/outcome
+parameters already have snapshot lowering outside pure match closures. Preserve
+numeric/public-scheme default ALL-scalar parameters via an independent parameter
+predicate, and verify actual formal value mode rather than infer alias freedom
+from copyability. Scalar caller/public ABI and aggregate-own-expression-match
+fences remain separate. Draft repeated aggregate actuals, local whole-value
+reassignment/caller snapshots, ordinary/keep scopes, and deliberate mode/owner/
+effect refusals. This next feature is source proposal only, not implemented/run.
+Do not repeat the accumulated full after every small step; use focused checks.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.
