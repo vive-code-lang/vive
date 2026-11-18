@@ -1,4 +1,4 @@
-"""Compare SBR headers and PS reader state, byte cursor and refusal diagnostics with FFmpeg 8.1.1."""
+"""Compare SBR and PS parsing, band construction, channel allocation and filter banks with FFmpeg 8.1.1."""
 import argparse
 from pathlib import Path
 import subprocess
@@ -27,6 +27,28 @@ def check(stock, checked, link, cc):
                             checked / 'libavcodec/aacps_common.o', link / 'libvive_aac_sbr.a',
                             stock / 'libavcodec/libavcodec.a', stock / 'libavutil/libavutil.a',
                             '-lm', '-pthread', '-o', driver], check=True)
+            subprocess.run([driver], check=True)
+            first = original.index('typedef struct ExtChannelElement')
+            last = original.index('av_cold void AAC_RENAME(ff_aac_sbr_init)', first)
+            start = original.index('static void sbr_turnoff(', last)
+            end = original.index('static int qsort_comparison_function_int16(', start)
+            channel = original[first:last] + original[start:end]
+            channel = channel.replace('sbr_turnoff(', 'stock_off(')
+            channel = channel.replace('AAC_RENAME(ff_aac_sbr_ctx_alloc_init)', 'stock_alloc')
+            channel = channel.replace('AAC_RENAME(ff_aac_sbr_ctx_close)', 'stock_close')
+            (work / 'stock_channel.inc').write_text(channel)
+            first = original.index('#ifndef sbr_qmf_analysis')
+            end = original.index('void AAC_RENAME(ff_aac_sbr_apply)(', first)
+            synthesis = original[first:end]
+            for name, alias in [('sbr_qmf_analysis', 'stock_analysis'), ('sbr_qmf_synthesis', 'stock_synthesis'),
+                                ('sbr_lf_gen', 'stock_low'), ('sbr_hf_gen', 'stock_high'),
+                                ('sbr_x_gen', 'stock_planes'), ('sbr_mapping', 'stock_mapping'),
+                                ('sbr_env_estimate', 'stock_estimate'), ('sbr_turnoff', 'stock_off')]:
+                synthesis = synthesis.replace(name + '(', alias + '(')
+            (work / 'stock_reconstruction.inc').write_text(synthesis)
+            subprocess.run([*flags, f'-DUSE_FIXED={fixed}', here / 'reconstruction.c',
+                            link / 'libvive_aac_sbr.a', stock / 'libavcodec/libavcodec.a',
+                            stock / 'libavutil/libavutil.a', '-lm', '-pthread', '-o', driver], check=True)
             subprocess.run([driver], check=True)
             file = 'aacsbr_fixed.c' if fixed else 'aacsbr.c'
             arithmetic = (source / 'libavcodec' / file).read_text()

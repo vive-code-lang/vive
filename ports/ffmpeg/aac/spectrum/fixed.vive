@@ -1,5 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import spectral.vive
+import block.vive
+instantiate AACSpectrumBlock(fixed)
+places: word
+arithmetic wrapping
+
+extern c noescape dequant_window job, dst:mutbytes, index -> result = ff_vive_aac_block_fixed_dequant
 import ../qscale.vive
 
 private fn spectral_signed(edit out:mutbytes, edit at value:word, neg:word, edit big:word)
@@ -21,7 +27,7 @@ fn spectral_raw(edit out:mutbytes, edit at:word, vectors cubes:bytes, edit index
   invoke spectral_signed(out, at, index, neg, big) ?
   return
 
-fn spectral_finish_window(out:mutbytes, base length scale big:word)
+fn spectral_finish_window(out:mutbytes, base length scale big job:word)
   return
 
 # The fixed decoder applies its 4/3 power before quarter-octave subband gain.
@@ -63,3 +69,36 @@ fn aac_spectral_dequant_fixed(edit out:mutbytes, edit cubes:bytes, edit scale bi
   overflow = 1
   finish:
   return
+
+
+fn spectral_post(job:word, edit groups offsets types:bytes, edit coefficients:mutbytes, edit group_count bands width big:word) -> status:word
+  let book low high:word
+  g = index = base = 0
+  while g < group_count
+    count = groups[g]
+    sfb = 0
+    while sfb < bands
+      invoke aac_band_load types index width big book ?
+      if book != 0 && book < 13
+        invoke aac_u16_at offsets sfb big low ?
+        next = sfb + 1
+        invoke aac_u16_at offsets next big high ?
+        length = high - low
+        w = 0
+        while w < count
+          at = (base + w * 128 + low) << 2
+          bytes = length << 2
+          let result:word
+          invoke dequant_window job coefficients[at,bytes] index result ?
+          if result != 0
+            return result
+          drop(result)
+          w += 1
+        drop(low)
+        drop(high)
+      drop(book)
+      index += 1
+      sfb += 1
+    base += count << 7
+    g += 1
+  return 0

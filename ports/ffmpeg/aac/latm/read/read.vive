@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../header.vive
+import ../../parser/frame.vive
+places: word
+arithmetic wrapping
+
+extern c loas_progress job state count found = ff_vive_loas_progress
 
 # Consume a contiguous sync run before trying the following starting byte.
 # A final short frame counts when its declared size is at least seven.
@@ -57,7 +62,7 @@ fn loas_probe(data:bytes, extension:word) -> score:word
 
 # Generic libavcodec storage owns a split frame. The scanner retains the
 # unsigned 32-bit rolling register and the payload bytes already consumed.
-fn loas_plan(data:bytes, complete old_state old_count old_found missing:word) -> next:word, state:word, count:word, found:word
+private fn boundary(data:bytes, complete old_state old_count old_found missing:word) -> next:word, state:word, count:word, found:word
   let n reg used have i octet length total left index:word
   n = data.len
   reg = old_state
@@ -112,3 +117,10 @@ fn loas_plan(data:bytes, complete old_state old_count old_found missing:word) ->
   count = used
   found = have
   return
+
+fn loas_parse data:bytes job complete old_state old_count old_found missing -> consumed
+  next, state, count, found = boundary(data, complete, old_state, old_count, old_found, missing)?
+  loas_progress job state count found ?
+  ready, size = parser_frame(job, complete, next, data.len)?
+  if ready == 0 return size
+  return next

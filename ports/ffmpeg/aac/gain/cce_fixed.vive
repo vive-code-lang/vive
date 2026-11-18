@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import coupling.vive
+import block.vive
+instantiate AACCouplingBlock(fixed)
 
 fn cce_gain(scale gain sign:word) -> value:word, range:word
   let result magnitude negative leading exponent mantissa shift raw:word

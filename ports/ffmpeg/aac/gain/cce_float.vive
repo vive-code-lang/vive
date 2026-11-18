@@ -1,12 +1,24 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import coupling.vive
+import block.vive
+instantiate AACCouplingBlock(float)
+places: word
+arithmetic wrapping
 
-# Use this decoder's libm power and sign multiply in its current FP environment.
-private foreign trusted nounwind proc coupling_pow c ff_vive_aac_coupling_pow in scale:word gain:word sign:word value?:word ok = value err =
+private ambient cce_integer f32.from_i32
+private ambient cce_power f32.pow
+private ambient cce_product f32.mul
 
-fn cce_gain(edit scale gain sign:word) -> value:word, range:word
-  let result:word
-  invoke coupling_pow(scale, gain, sign, result) ?
-  value = result
-  range = 0
-  return
+fn cce_gain scale gain sign -> value range
+  let base exponent power direction signed_power:f32
+  fp.from_bits base scale ?
+  negative = 0 - gain
+  sext signed_gain negative 32
+  invoke cce_integer signed_gain exponent ?
+  invoke cce_power base exponent power ?
+  if sign != 0
+    sext signed_sign sign 32
+    invoke cce_integer signed_sign direction ?
+    invoke cce_product power direction signed_power ?
+    return signed_power.bits, 0
+  return power.bits, 0

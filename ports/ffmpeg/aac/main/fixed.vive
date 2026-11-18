@@ -63,20 +63,20 @@ fn main_gain(edit cor variance gain:word) -> out:word
   out = 0
   return
 
-fn main_dot(edit x y u v:word, profile side:word) -> out:word
+fn main_dot(edit x y u v:word) -> out:word
   let p q:word
   invoke sf_mul(x, y, p) ?
   invoke sf_mul(u, v, q) ?
   invoke sf_add(p, q, out) ?
   return
 
-fn main_submul(edit x u v:word, profile:word) -> out:word
+fn main_submul(edit x u v:word) -> out:word
   let p:word
   invoke sf_mul(u, v, p) ?
   invoke sf_sub(x, p, out) ?
   return
 
-fn main_var(edit alpha variance r e:word, profile:word) -> out:word
+fn main_var(edit alpha variance r e:word) -> out:word
   let p q sum half scaled copy:word
   copy = r
   invoke sf_mul(r, copy, p) ?

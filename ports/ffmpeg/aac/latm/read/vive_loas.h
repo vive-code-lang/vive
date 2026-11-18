@@ -5,6 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 bool vive_loas_probe(const uint8_t *, size_t, uint64_t, uint64_t *);
-bool vive_loas_plan(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
-                    uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_loas_parse(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                     uint64_t, uint64_t, uint64_t *);
+bool ff_vive_loas_progress(uint64_t, uint64_t, uint64_t, uint64_t);
 #endif

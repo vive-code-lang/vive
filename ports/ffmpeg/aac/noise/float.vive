@@ -1,109 +1,56 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import apply.vive
 import seed.vive
-import dot.vive
-import math.vive
+places: word
+arithmetic wrapping
 
-fn noise_sample(state:word) -> sample:word
-  let sign mag:word, value:f32
-  shr(sign, state, 31)
-  guard sign == 0 -> positive, negative
-  positive:
-  fp.of_word(value, state)
-  goto done
-  negative:
-  mag = 0 -% state
-  mag = mag & 0xffffffff
-  fp.of_word(value, mag)
-  fp.neg(value, value)
-  done:
-  fp.bits(sample, value)
-  return
+private ambient signed_sample f32.from_i32
+private ambient nonzero f32.ne
+private ambient divide f32.div
+private ambient pulse_adjust f32.native_expr x0 / sqrt(sqrt(fabs(x0))) + select(x0 > bits(0), -x1, x1)
+private ambient pulse_scale f32.native_expr cbrt(fabs(x0)) * x0 * x1
+private ambient square_root f32.sqrt
+extern c noescape scalar_product job, src:bytes, state -> power = ff_vive_aac_noise_float_power
+extern c noescape multiply_scalar job, dst:mutbytes, sample = ff_vive_aac_noise_float_scale
 
-fn pulse_nonzero(raw:word) -> value:word
-  value = raw & 0x7fffffff
-  return
+fn noise_sample state -> bits
+  let value:f32
+  sext signed_state state 32
+  invoke signed_sample signed_state value ?
+  return value.bits
 
-fn pulse_value(current scale amp:word) -> value:word
-  let magnitude op bits root cube exponent sign:word, ico x sf den term result:f32
-  magnitude = current & 0x7fffffff
-  exponent = current & 0x7f800000
-  guard exponent == 0x7f800000 -> native, valid
-  valid:
-  exponent = scale & 0x7f800000
-  guard exponent == 0x7f800000 -> native, number
-  number:
-  fp.from_bits(sf, scale) ?
-  fp.of_word(ico, amp)
-  guard amp == 0 -> initial, negate
-  negate:
-  fp.neg(ico, ico)
-  initial:
-  guard magnitude == 0 -> inverse, previous
-  previous:
-  fp.from_bits(x, current) ?
-  fp.div(x, x, sf)
-  fp.bits(bits, x)
-  exponent = bits & 0x7f800000
-  guard exponent == 0x7f800000 -> native, normalized
-  normalized:
-  magnitude = bits & 0x7fffffff
-  guard magnitude == 0 -> native, roots
-  roots:
-  op = 0
-  invoke noise_root(op, magnitude, root) ?
-  drop(magnitude)
-  invoke noise_root(op, root, magnitude) ?
-  fp.from_bits(den, magnitude) ?
-  fp.div(term, x, den)
-  shr(sign, bits, 31)
-  guard sign == 0 -> check_positive, sum
-  check_positive:
-  guard bits == 0 -> sum, reverse
-  reverse:
-  fp.neg(ico, ico)
-  sum:
-  fp.add(ico, term, ico)
-  inverse:
-  fp.bits(bits, ico)
-  magnitude = bits & 0x7fffffff
-  op = 1
-  invoke noise_root(op, magnitude, cube) ?
-  fp.from_bits(den, cube) ?
-  fp.mul(result, den, ico)
-  fp.mul(result, result, sf)
-  fp.bits(bits, result)
-  exponent = bits & 0x7f800000
-  guard exponent == 0x7f800000 -> native, finite
-  finite:
-  value = bits
-  return
-  native:
-  fail
+fn pulse_nonzero raw -> active
+  let value zero:f32
+  fp.from_bits value raw ?
+  fp.from_bits zero 0 ?
+  invoke nonzero value zero active ?
 
-fn aac_noise_float(edit out:mutbytes, edit seed:word, gain:word, edit big profile:word) -> next_seed:word, power:word, energy:word
-  let state dot root op n at bits:word, scale den sample product:f32
+fn pulse_value current scale amp -> bits
+  let co gain ico numerator normalized result:f32
+  fp.from_bits co current ?
+  fp.from_bits gain scale ?
+  negative = 0 - amp
+  sext signed_amp negative 32
+  invoke signed_sample signed_amp ico ?
+  active = pulse_nonzero(current)?
+  if active != 0
+    invoke divide co gain normalized ?
+    invoke pulse_adjust normalized ico numerator ?
+  else
+    numerator = ico
+  invoke pulse_scale numerator gain result ?
+  return result.bits
+
+fn aac_noise_float(edit out:mutbytes, edit seed:word, gain:word, edit big job:word) -> next_seed:word, power:word, energy:word
+  let state:word
   invoke aac_noise_generate(out, seed, big, state) ?
-  invoke aac_noise_dot(out, big, profile, dot) ?
-  op = 0
-  invoke noise_root(op, dot, root) ?
-  fp.from_bits(scale, gain) ?
-  fp.from_bits(den, root) ?
-  fp.div(scale, scale, den)
-  n = out.len
-  at = 0
-  next:
-  guard at < n else done
-  invoke aac_dsp_load32(out, at, big, bits) ?
-  fp.from_bits(sample, bits) ?
-  fp.mul(product, sample, scale)
-  fp.bits(bits, product)
-  invoke aac_dsp_store32(out, at, big, bits) ?
-  at = at +% 4
-  drop(bits)
-  goto next
-  done:
-  next_seed = state
-  power = dot
-  energy = root
-  return
+  let sum_word:word
+  invoke scalar_product job out state sum_word ?
+  let sf dot normalized root:f32
+  fp.from_bits sf gain ?
+  fp.from_bits dot sum_word ?
+  invoke square_root dot root ?
+  invoke divide sf root normalized ?
+  factor = normalized.bits
+  invoke multiply_scalar job out factor ?
+  return state, sum_word, root.bits

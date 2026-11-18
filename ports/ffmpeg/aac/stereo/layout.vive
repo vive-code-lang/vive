@@ -2,112 +2,35 @@
 import proc stereo_span
 import ../dsp_words.vive
 
-private fn stereo_select(edit left right:bytes, mask:bytes, edit sf:bytes, edit index width:word, intensity present:word, edit big:word) -> active:word, polarity:word, scale:word
-  let a b bit at sign factor:word
-  sign = 1
-  guard intensity == 0 -> mid, check_intensity
-  mid:
-  bit = mask[index]
-  guard bit == 0 -> skip, left_type
-  left_type:
-  invoke aac_band_load(left, index, width, big, a) ?
-  guard a < 13 else skip
-  invoke aac_band_load(right, index, width, big, b) ?
-  guard b < 13 else skip
-  factor = 0
-  goto use
-  check_intensity:
-  invoke aac_band_load(right, index, width, big, b) ?
-  guard b == 14 -> negative, positive
-  positive:
-  guard b == 15 -> sign, skip
-  negative:
-  sign = 0xffffffffffffffff
-  sign:
-  guard present == 0 -> load_scale, flip
-  flip:
-  bit = mask[index]
-  shl(bit, bit, 1)
-  bit = 1 -% bit
-  sign = sign *% bit
-  load_scale:
-  shl(at, index, 2)
-  invoke aac_dsp_load32(sf, at, big, factor) ?
-  use:
-  polarity = sign
-  scale = factor
-  active = 1
-  return
-  skip:
-  polarity = 1
-  scale = 0
-  active = 0
-  return
+places: word
+arithmetic wrapping
 
-# Apply complete groups in AAC's physical order. Only an exceptional span is
-# returned to the native DSP callback. Its aligned pointer and length remain
-# intact for vector implementations. The next call resumes after that span.
-fn aac_stereo_apply(left right:mutbytes, edit offsets:bytes, lengths:bytes, edit mask type_l type_r sf:bytes, groups bands:word, edit type_size intensity present big:word, resume:word) -> next:word, start:word, count:word, factor_out:word, scalar:word, complete:word
-  let g group_base group_len band idx selected polarity amount lo hi s n bytes win token pos at:word
-  g = 0
-  group_base = 0
-  groups_loop:
-  guard g < groups else done
-  group_len = lengths[g]
-  band = 0
-  bands_loop:
-  guard band < bands else next_group
-  idx = g *% bands
-  idx = idx +% band
-  invoke stereo_select(type_l, type_r, mask, sf, idx, type_size, intensity, present, big, selected, polarity, amount) ?
-  guard selected == 0 -> next_band, span
-  span:
-  invoke aac_swb_offset(offsets, band, big, lo) ?
-  s = band +% 1
-  invoke aac_swb_offset(offsets, s, big, hi) ?
-  n = hi -% lo
-  shl(bytes, n, 2)
-  win = 0
-  windows_loop:
-  guard win < group_len else span_done
-  shl(token, idx, 3)
-  token = token +% win
-  guard token < resume -> next_window, apply
-  apply:
-  pos = group_base +% win
-  shl(pos, pos, 7)
-  pos = pos +% lo
-  shl(at, pos, 2)
-  invoke stereo_span(left[at,bytes], right[at,bytes], intensity, polarity, amount, big) else native
-  next_window:
-  win = win +% 1
-  goto windows_loop
-  span_done:
-  drop(lo)
-  drop(hi)
-  next_band:
-  drop(selected)
-  drop(polarity)
-  drop(amount)
-  band = band +% 1
-  goto bands_loop
-  next_group:
-  group_base = group_base +% group_len
-  g = g +% 1
-  goto groups_loop
-  native:
-  next = token +% 1
-  start = pos
-  count = n
-  factor_out = polarity
-  scalar = amount
-  complete = 0
-  return
-  done:
-  next = 0
-  start = 0
-  count = 0
-  factor_out = 0
-  scalar = 0
-  complete = 1
-  return
+private fn stereo_select left right mask scales:bytes, index width intensity present big -> active polarity scale
+  if !intensity
+    if !mask[index] return 0, 1, 0
+    invoke aac_band_load(left, index, width, big, l) ?
+    invoke aac_band_load(right, index, width, big, r) ?
+    return l < 13 && r < 13, 1, 0
+  invoke aac_band_load(right, index, width, big, r) ?
+  if r < 14 || r > 15 return 0, 1, 0
+  sign = 2 * (r - 14) - 1
+  if present
+    sign *= 1 - 2 * mask[index]
+  amount = aac_dsp_load32(scales, index << 2, big)?
+  return 1, sign, amount
+
+fn aac_stereo_apply job, left right:mutbytes, offsets lengths mask type_l type_r scales:bytes, groups bands width intensity present big
+  base = 0
+  for g in 0..groups
+    frames = lengths[g]
+    for band in 0..bands
+      index = g * bands + band
+      active, polarity, scale = stereo_select(type_l, type_r, mask, scales, index, width, intensity, present, big)?
+      if active
+        first = aac_u16_at(offsets, band, big)?
+        last = aac_u16_at(offsets, band + 1, big)?
+        size = (last - first) << 2
+        for w in 0..frames
+          at = ((base + w) * 128 + first) << 2
+          invoke stereo_span job left[at,size] right[at,size] intensity polarity scale big ?
+    base += frames

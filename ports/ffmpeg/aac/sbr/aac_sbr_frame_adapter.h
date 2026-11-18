@@ -1,12 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include <vive_aac_sbr.h>
-#if USE_FIXED
-#define SBR(name) ff_vive_sbr_fixed_##name
-#define SBR_EXTENSION vive_aac_sbr_extension_fixed
-#else
-#define SBR(name) ff_vive_sbr_float_##name
-#define SBR_EXTENSION vive_aac_sbr_extension_float
-#endif
+#include <aac_sbr_profile.h>
 
 typedef struct FFViveSBRFrame {
     AACDecContext *ac;
@@ -22,38 +15,29 @@ static inline FFViveSBRFrame *sbr_frame(uint64_t handle)
     return (FFViveSBRFrame *)(uintptr_t)handle;
 }
 
-/* Define a strongly typed private host operation for this FFmpeg ABI. The
- * checked program specializes on the arithmetic profile at compile time. */
-#define SBR_SERVICE(name, ...) \
-    bool SBR(name)(uint64_t handle, __VA_ARGS__); \
-    bool SBR(name)(uint64_t handle, __VA_ARGS__)
-#define SBR_ACTION(name) \
-    bool SBR(name)(uint64_t handle); \
-    bool SBR(name)(uint64_t handle)
-
-SBR_SERVICE(bits, uint64_t width, uint64_t *value)
+SBR_HOST_OPERATION(bits, uint64_t width, uint64_t *value)
 {
     GetBitContext *gb = sbr_frame(handle)->gb;
     *value = width == 1 ? get_bits1(gb) : get_bits(gb, width);
     return true;
 }
-SBR_SERVICE(peek, uint64_t width, uint64_t *value)
+SBR_HOST_OPERATION(peek, uint64_t width, uint64_t *value)
 {
     *value = show_bits(sbr_frame(handle)->gb, width);
     return true;
 }
-SBR_SERVICE(skip, uint64_t width) { skip_bits_long(sbr_frame(handle)->gb, width); return true; }
-SBR_SERVICE(advance_host, uint64_t width) { skip_bits_long(sbr_frame(handle)->host, width); return true; }
-SBR_SERVICE(position, uint64_t *value) { *value = get_bits_count(sbr_frame(handle)->gb); return true; }
-SBR_SERVICE(active, uint64_t *value) { *value = sbr_frame(handle)->s->start; return true; }
-SBR_SERVICE(reset_flag, uint64_t *value) { *value = sbr_frame(handle)->s->reset; return true; }
-SBR_SERVICE(ps_allowed, uint64_t *value) { *value = sbr_frame(handle)->ac->oc[1].m4ac.ps; return true; }
-SBR_SERVICE(tag, uint64_t value) { sbr_frame(handle)->s->id_aac = value; return true; }
-SBR_SERVICE(set_ready, uint64_t value) { sbr_frame(handle)->s->ready_for_dequant = value; return true; }
-SBR_SERVICE(coupling, uint64_t value) { sbr_frame(handle)->s->bs_coupling = value; return true; }
-SBR_SERVICE(set_reset, uint64_t value) { sbr_frame(handle)->s->reset = value; return true; }
+SBR_HOST_OPERATION(skip, uint64_t width) { skip_bits_long(sbr_frame(handle)->gb, width); return true; }
+SBR_HOST_OPERATION(advance_host, uint64_t width) { skip_bits_long(sbr_frame(handle)->host, width); return true; }
+SBR_HOST_OPERATION(position, uint64_t *value) { *value = get_bits_count(sbr_frame(handle)->gb); return true; }
+SBR_HOST_OPERATION(active, uint64_t *value) { *value = sbr_frame(handle)->s->start; return true; }
+SBR_HOST_OPERATION(reset_flag, uint64_t *value) { *value = sbr_frame(handle)->s->reset; return true; }
+SBR_HOST_OPERATION(ps_allowed, uint64_t *value) { *value = sbr_frame(handle)->ac->oc[1].m4ac.ps; return true; }
+SBR_HOST_OPERATION(tag, uint64_t value) { sbr_frame(handle)->s->id_aac = value; return true; }
+SBR_HOST_OPERATION(set_ready, uint64_t value) { sbr_frame(handle)->s->ready_for_dequant = value; return true; }
+SBR_HOST_OPERATION(coupling, uint64_t value) { sbr_frame(handle)->s->bs_coupling = value; return true; }
+SBR_HOST_OPERATION(set_reset, uint64_t value) { sbr_frame(handle)->s->reset = value; return true; }
 
-SBR_SERVICE(rates, uint64_t *base, uint64_t *internal, uint64_t *extension)
+SBR_HOST_OPERATION(rates, uint64_t *base, uint64_t *internal, uint64_t *extension)
 {
     const FFViveSBRFrame *f = sbr_frame(handle);
     *base = f->ac->oc[1].m4ac.sample_rate;
@@ -61,14 +45,14 @@ SBR_SERVICE(rates, uint64_t *base, uint64_t *internal, uint64_t *extension)
     *extension = f->ac->oc[1].m4ac.ext_sample_rate;
     return true;
 }
-SBR_SERVICE(set_rates, uint64_t internal, uint64_t extension)
+SBR_HOST_OPERATION(set_rates, uint64_t internal, uint64_t extension)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     f->s->sample_rate = internal;
     f->ac->oc[1].m4ac.ext_sample_rate = extension;
     return true;
 }
-SBR_ACTION(push_geometry)
+SBR_HOST_ACTION(push_geometry)
 {
     SpectralBandReplication *s = sbr_frame(handle)->s;
     s->kx[0] = s->kx[1];
@@ -76,108 +60,108 @@ SBR_ACTION(push_geometry)
     s->kx_and_m_pushed = 1;
     return true;
 }
-SBR_ACTION(turnoff) { sbr_turnoff(sbr_frame(handle)->s); return true; }
-SBR_SERVICE(header, uint64_t usac, uint64_t *count)
+SBR_HOST_ACTION(turnoff) { sbr_turnoff(sbr_frame(handle)->s); return true; }
+SBR_HOST_OPERATION(header, uint64_t usac, uint64_t *count)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     *count = read_sbr_header(f->s, f->gb, usac);
     return true;
 }
-SBR_ACTION(master)
+SBR_HOST_ACTION(master)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     return sbr_make_f_master(f->ac, f->s, &f->s->spectrum_params) >= 0;
 }
-SBR_ACTION(derived)
+SBR_HOST_ACTION(derived)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     return sbr_derive_bands(f->ac, f->s) >= 0;
 }
-SBR_ACTION(patches)
+SBR_HOST_ACTION(patches)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     return sbr_hf_calc_npatches(f->ac, f->s) >= 0;
 }
-SBR_ACTION(limiter)
+SBR_HOST_ACTION(limiter)
 {
     sbr_make_f_tablelim(sbr_frame(handle)->s);
     return true;
 }
-SBR_ACTION(reset_noise_indices)
+SBR_HOST_ACTION(reset_noise_indices)
 {
     SBRData *d = sbr_frame(handle)->s->data;
     d[0].f_indexnoise = 0;
     d[1].f_indexnoise = 0;
     return true;
 }
-SBR_SERVICE(grid, uint64_t ch)
+SBR_HOST_OPERATION(grid, uint64_t ch)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     return !read_sbr_grid(f->ac, f->s, f->gb, &f->s->data[ch]);
 }
-SBR_ACTION(copy_grid)
+SBR_HOST_ACTION(copy_grid)
 {
     SBRData *d = sbr_frame(handle)->s->data;
     copy_sbr_grid(&d[1], &d[0]);
     return true;
 }
-SBR_SERVICE(deltas, uint64_t ch, uint64_t independent)
+SBR_HOST_OPERATION(deltas, uint64_t ch, uint64_t independent)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     read_sbr_dtdf(f->s, f->gb, &f->s->data[ch], independent);
     return true;
 }
-SBR_SERVICE(inverse, uint64_t ch)
+SBR_HOST_OPERATION(inverse, uint64_t ch)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     read_sbr_invf(f->s, f->gb, &f->s->data[ch]);
     return true;
 }
-SBR_ACTION(copy_inverse)
+SBR_HOST_ACTION(copy_inverse)
 {
     SBRData *d = sbr_frame(handle)->s->data;
     memcpy(d[1].bs_invf_mode[1], d[1].bs_invf_mode[0], sizeof(d[1].bs_invf_mode[0]));
     memcpy(d[1].bs_invf_mode[0], d[0].bs_invf_mode[0], sizeof(d[1].bs_invf_mode[0]));
     return true;
 }
-SBR_SERVICE(envelope, uint64_t ch, uint64_t *status)
+SBR_HOST_OPERATION(envelope, uint64_t ch, uint64_t *status)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     *status = (int64_t)read_sbr_envelope(f->ac, f->s, f->gb, &f->s->data[ch], ch);
     return true;
 }
-SBR_SERVICE(noise, uint64_t ch, uint64_t *status)
+SBR_HOST_OPERATION(noise, uint64_t ch, uint64_t *status)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     *status = (int64_t)read_sbr_noise(f->ac, f->s, f->gb, &f->s->data[ch], ch);
     return true;
 }
-SBR_SERVICE(sinusoid_flag, uint64_t ch, uint64_t flag, uint64_t *bands)
+SBR_HOST_OPERATION(sinusoid_flag, uint64_t ch, uint64_t flag, uint64_t *bands)
 {
     SpectralBandReplication *s = sbr_frame(handle)->s;
     s->data[ch].bs_add_harmonic_flag = flag;
     *bands = s->n[1];
     return true;
 }
-SBR_SERVICE(sinusoid, uint64_t ch, uint64_t band, uint64_t value)
+SBR_HOST_OPERATION(sinusoid, uint64_t ch, uint64_t band, uint64_t value)
 {
     sbr_frame(handle)->s->data[ch].bs_add_harmonic[band] = value;
     return true;
 }
-SBR_SERVICE(ps, uint64_t left, uint64_t *used)
+SBR_HOST_OPERATION(ps, uint64_t left, uint64_t *used)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
     *used = ff_ps_read_data(f->ac->avctx, f->gb, &f->s->ps.common, left);
     return true;
 }
-SBR_ACTION(mark_ps)
+SBR_HOST_ACTION(mark_ps)
 {
     AACDecContext *ac = sbr_frame(handle)->ac;
     ac->avctx->profile = AV_PROFILE_AAC_HE_V2;
     ac->warned_he_aac_mono = 1;
     return true;
 }
-SBR_SERVICE(diagnostic, uint64_t code, uint64_t a, uint64_t b)
+SBR_HOST_OPERATION(diagnostic, uint64_t code, uint64_t a, uint64_t b)
 {
     AVCodecContext *av = sbr_frame(handle)->ac->avctx;
     switch (code) {
@@ -197,7 +181,7 @@ int AAC_RENAME(ff_aac_sbr_decode_extension)(AACDecContext *ac, ChannelElement *c
     GetBitContext local = *gb;
     FFViveSBRFrame f = { .ac = ac, .s = get_sbr(che), .gb = &local, .host = gb };
     uint64_t used;
-    SBR_EXTENSION((uintptr_t)&f, crc, cnt, id, &used);
+    SBR_ROOT(extension)((uintptr_t)&f, crc, cnt, id, &used);
     return (int)used;
 }
 #if !USE_FIXED
@@ -262,7 +246,3 @@ int ff_aac_sbr_decode_usac_data(AACDecContext *ac, ChannelElement *che, AACUsacE
     return (int)result;
 }
 #endif
-#undef SBR_ACTION
-#undef SBR_SERVICE
-#undef SBR_EXTENSION
-#undef SBR

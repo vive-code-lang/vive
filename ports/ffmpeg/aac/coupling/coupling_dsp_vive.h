@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include "coupling_read_vive.h"
+#include "vive_aac_coupling.h"
 #include "libavutil/intfloat.h"
 
 #if USE_FIXED

@@ -2,16 +2,16 @@
 import argparse
 from pathlib import Path
 import struct
-import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from upstream.avcodec_client import compile_client
+from upstream.stream_output import run_output
 
 
 def run(tool, *args, input=None):
-    return subprocess.run([tool, *args], input=input, capture_output=True, check=True).stdout
+    return run_output([tool, *args], input)
 
 
 def frames(codec, data):
