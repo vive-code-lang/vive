@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `15b524e911de66f837164aec004069a2c1275ea3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4074,6 +4074,17 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/documents/IndexedDocument.lean](../../surface/tests/documents/IndexedDocument.lean) |
 | [surface/tests/queries/package-signatures/source.vive](../../surface/tests/queries/package-signatures/source.vive) |
 | [surface/tests/queries/package-signatures/effects-source.vive](../../surface/tests/queries/package-signatures/effects-source.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/client_byte/source.vive](../../surface/tests/inference/package-bool-auxiliaries/client_byte/source.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/client_count/source.vive](../../surface/tests/inference/package-bool-auxiliaries/client_count/source.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/aux-mode.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/aux-mode.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/bool-for-numeric.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/bool-for-numeric.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/closed-domain-aux.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/closed-domain-aux.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/equal-range-nominals.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/equal-range-nominals.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/explicit.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/explicit.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/numeric-for-bool.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/numeric-for-bool.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/library/source.vive](../../surface/tests/inference/package-bool-auxiliaries/library/source.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
