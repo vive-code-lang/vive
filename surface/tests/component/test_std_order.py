@@ -29,7 +29,7 @@ class StandardOrder(unittest.TestCase):
         self.assertEqual(set(schemes), {'min', 'max', 'same', 'less', 'within'})
         for name, row in schemes.items():
             with self.subTest(name=name):
-                self.assertEqual(row['type_parameters'], ['T'])
+                self.assertEqual(row['type_parameters'], [['T', 'NumericDomain']])
                 self.assertEqual(row['result'], 'T' if name in ('min', 'max') else 'Bool')
 
     def test_imported_schemes_keep_selected_application_contracts(self):
@@ -37,8 +37,9 @@ class StandardOrder(unittest.TestCase):
             checked = load(path)
             selected = checked.api('run_min')
             self.assertEqual(selected['functions'], {'run_min': {
-                'parameters': [['a', 'Count'], ['b', 'Count']], 'result': 'Count'}})
-            self.assertEqual(selected['domains'], {'Count': [0, 9]})
+                'parameters': [['a', 'order_client.Count'], ['b', 'order_client.Count']],
+                'result': 'order_client.Count'}})
+            self.assertEqual(selected['domains'], {'order_client.Count': [0, 9]})
             instances = [row for row in checked.functions.values() if 'template_instance' in row]
             self.assertTrue(instances)
             self.assertTrue(all(row['template_instance']['argument'] != 'Bool' for row in instances))
