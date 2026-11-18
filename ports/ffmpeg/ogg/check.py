@@ -9,6 +9,7 @@ import random
 import select
 import struct
 import subprocess
+import sys
 import tempfile
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -20,6 +21,9 @@ HERE = Path(__file__).resolve().parent
 MODULES = run_path(str(HERE/"modules.py"))["MODULES"]
 PORT = HERE.parent
 ROOT = PORT.parents[1]
+sys.path.insert(0, str(ROOT))
+from ports.ffmpeg.ogg.pages import crc, mutate, packets, page, split
+
 NONE = 2**64-1
 PAGE = 27+255+255*255
 EXPORTS = {
@@ -80,42 +84,6 @@ def build(native, out, cc="cc", sanitize=False):
     if not sanitize:
         success([*flags,"-shared",*objects,"-o",out/"ogg.so"])
     return tool
-
-
-def crc(data):
-    value=0
-    for b in data:
-        value ^= b<<24
-        for _ in range(8):
-            value=((value<<1) ^ (0x04c11db7 if value&(1<<31) else 0))&0xffffffff
-    return value
-
-
-def page(serial,seq,flags,gp,laces,body):
-    assert sum(laces)==len(body) and len(laces)<=255
-    b=bytearray(b"OggS"+bytes((0,flags))+struct.pack("<QIII",gp,serial,seq,0)+bytes([len(laces)])+bytes(laces)+body)
-    struct.pack_into("<I",b,22,crc(b))
-    return bytes(b)
-
-
-def split(wire):
-    result=[]
-    while wire:
-        assert wire[:4]==b"OggS" and len(wire)>=27
-        n=wire[26]
-        length=27+n+sum(wire[27:27+n])
-        assert len(wire)>=length
-        result.append(wire[:length])
-        wire=wire[length:]
-    return result
-
-
-def mutate(p,offset,fmt,value):
-    p=bytearray(p)
-    struct.pack_into(fmt,p,offset,value)
-    struct.pack_into("<I",p,22,0)
-    struct.pack_into("<I",p,22,crc(p))
-    return bytes(p)
 
 
 def checked_page(library):

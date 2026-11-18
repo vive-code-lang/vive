@@ -10,7 +10,7 @@ import struct
 import subprocess
 import tempfile
 
-from check import mutate, page, run, split, success
+from check import mutate, packets, page, run, split, success
 from registered_build import CORE, EXPORTS, HERE, library
 
 NONE = 2**64 - 1
@@ -23,18 +23,6 @@ def encode(stock, path, channels, frames, interval):
              "-bitexact", "-serial_offset", "33", "-page_duration", str(interval),
              "-metadata", "title=Field recording", "-f", "opus", path], data)
     return path.read_bytes()
-
-
-def packets(wire):
-    pending = bytearray()
-    for p in split(wire):
-        pos = 27 + p[26]
-        for n in p[27:pos]:
-            pending.extend(p[pos:pos+n])
-            pos += n
-            if n < 255:
-                yield bytes(pending)
-                pending.clear()
 
 
 def laces(packet):
