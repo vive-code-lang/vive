@@ -653,7 +653,27 @@
         "core/Vive/Source/PrivateTypes.lean",
         "surface/tests/inference/private-package/"
       ],
-      "constraints": "Exact caller anchors/formal equalities; no inferred mode, public, result/exit, generic, owner, import or foreign contracts. No new ABI/performance claim."
+      "constraints": "Exact caller anchors/formal equalities; no inferred mode, public, result/exit, generic, owner, import or foreign contracts. No new ABI/performance claim.",
+      "packet_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
+      "packet": "surface/tests/inference/private-call-graph/CONTRACT.md",
+      "baseline": {
+        "source_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
+        "tools_source": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
+        "actual_exit": 0,
+        "commands": 8,
+        "expected_exits": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          1,
+          1
+        ],
+        "candidate_refusal": "S_UNSUPPORTED: inferred private helpers cannot call authored procedures",
+        "scope": "Valid prerequisites and typed/default Core/package controls precede inferred refusal; no new runtime/implementation qualification."
+      }
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",

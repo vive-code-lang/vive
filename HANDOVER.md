@@ -59,8 +59,10 @@ report12Reference/42native observations. Their separate [verified intake evidenc
 Publish the current #464/#465 checkpoint, verify upstream and announce the push.
 Then continue #434 local acyclic private-call type propagation: exact physical
 caller anchors and private formal-cell equalities through the existing solver/
-per-header overlays. Freeze independent EBML relay behavior and old-gate baseline
-before implementation. Keep access modes, public/results/exits, owners, imports
+per-header overlays. The independent23-file EBML relay packet is frozen at `ecefa8fe3`; its eight
+old-gate statuses match `[0,0,0,0,0,0,1,1]` with compiled68d tools. Typed/default
+Core/package and valid import/foreign prerequisite controls pass; inferred files
+refuse the authored-call ban. Compiler changes and new runtime remain pending. Keep access modes, public/results/exits, owners, imports
 and foreign boundaries explicit; no new ABI or whole-task gain is selected.
 Do not stop at this checkpoint. Coordinate overlapping paths with Jeff's team;
 leave bulk Core development with them. The next feature is selected for implementation planning;
