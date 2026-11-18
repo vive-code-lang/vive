@@ -115,3 +115,9 @@ root = "FrontendClock"
 [[lean_exe]]
 name = "surfaceCompiler"
 root = "SurfaceMain"
+
+[[lean_lib]]
+name = "CoreUnits"
+srcDir = "tests"
+roots = ["unit"]
+globs = ["unit.+"]

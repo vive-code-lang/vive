@@ -123,24 +123,14 @@ test-surface-exports: core-native-c
 
 .PHONY: test-core-word-unit test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
 
-.PHONY: test-core-source-forms
-test-core-source-forms:
-	cd core && lake build vive nativeC
-	$(PYTHON) core/tests/integration/source_forms/check.py
-	$(PYTHON) core/tests/integration/source_forms/frame_places.py
-	$(PYTHON) core/tests/integration/source_forms/logical_calls.py
-	$(PYTHON) core/tests/integration/source_forms/hex.py
-	$(PYTHON) core/tests/integration/source_forms/propagate.py
-	$(PYTHON) core/tests/integration/source_forms/word_or.py
+CORE_SUITES := test-core-source-forms test-core-host-integration test-core-linked-calls \
+               test-core-loops test-core-loop-unit test-core-loop-integration \
+               test-core-word-unit test-core-byte-unit test-core-byte-integration \
+               test-stdlib-storage test-stdlib-collections
 
-.PHONY: test-core-host-integration
-test-core-host-integration:
-	cd core && lake build nativeC Vive.JsonInput && lake env lean tests/integration/host_text/transport.lean
-	$(PYTHON) core/tests/integration/host_views.py
-	$(PYTHON) core/tests/integration/host_storage/check.py
-	$(PYTHON) core/tests/integration/host_text/check.py
-	$(PYTHON) core/tests/integration/scan_views.py
-	$(PYTHON) core/tests/integration/initialization/check.py
+.PHONY: $(CORE_SUITES)
+$(CORE_SUITES):
+	$(PYTHON) core/tests/run.py $(@:test-%=%)
 
 .PHONY: test-core-build-inputs
 test-core-build-inputs: core-native-c
@@ -156,61 +146,6 @@ test-core-packages:
 	$(PYTHON) surface/tests/package-interop/task-projection/check.py
 	cd core && lake env lean --run tests/integration/packages/Effects.lean
 
-.PHONY: test-core-linked-calls
-test-core-linked-calls:
-	cd core && lake build vive nativeC declarations
-	$(PYTHON) core/tests/integration/linked_calls.py
-	$(PYTHON) core/tests/integration/requirements/check.py
-	$(PYTHON) core/tests/integration/place_values/check.py
-
-.PHONY: test-core-loops test-core-loop-unit test-core-loop-integration
-test-core-loops:
-	$(MAKE) test-core-loop-unit
-	$(MAKE) test-core-loop-integration
-
-test-core-loop-unit:
-	cd core && for suite in tests/unit/Loop*.lean; do lake lean "$$suite" || exit; done
-
-test-core-loop-integration:
-	cd core && lake build vive nativeC
-	cd core && lake lean tests/integration/checked_optimizer/OrderedMaps.lean -- --run ../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive
-	cd core && CC="$(CC)" lake lean tests/integration/ordered_loops/Guards.lean -- --run
-	cd core && lake lean tests/integration/loop_plans/Reference.lean -- --run ../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive
-	cd core && lake lean tests/integration/loop_plans/AffineExits.lean -- --run
-	cd core && lake lean tests/integration/loop_plans/CallAccess.lean -- --run
-	cd core && lake lean tests/integration/loop_storage.lean -- --run
-	cd core && lake lean tests/integration/loop_affine/Plans.lean -- --run tests/integration/loop_affine/kernels.vive
-	$(PYTHON) core/tests/integration/loop_affine/check.py
-	CC="$(CC)" $(PYTHON) core/tests/integration/loop_affine/rank.py
-	$(PYTHON) core/tests/integration/loop_qualification/refusing_nest.py
-	$(PYTHON) core/tests/integration/loop_qualification/linear_fold.py
-	CC="$(CC)" $(PYTHON) core/tests/integration/ambient_region/check.py
-	$(PYTHON) core/tests/integration/loop_qualification/overlap.py
-	CC="$(CC)" $(PYTHON) core/tests/integration/loop_plans/motion.py
-	$(PYTHON) core/tests/integration/ordered_loops.py
-	$(PYTHON) core/tests/integration/loop_profile.py
-	CC="$(CC)" $(PYTHON) core/tests/integration/typed_lanes/check.py
-	CC="$(CC)" $(PYTHON) core/tests/integration/channel_recurrences/check.py
-	$(PYTHON) core/tests/integration/loop_report.py
-
-test-core-word-unit:
-	cd core && lake build Vive.Core.SSA.Build Vive.Core.SSA.Arguments && lake env lean tests/unit/WordSSA.lean
-
-test-core-byte-unit:
-	cd core && lake build Vive.Analysis.Difference && lake env lean tests/unit/Difference.lean
-
-test-core-byte-integration:
-	cd core && lake build nativeC declarations
-	$(PYTHON) core/tests/integration/fixed_byte_reads.py
-	$(PYTHON) core/tests/integration/named_byte_fields.py
-
-.PHONY: test-stdlib-storage
-test-stdlib-storage:
-	cd core && lake build nativeC
-	$(PYTHON) core/std/tests/storage/check.py
-
-test-stdlib-collections:
-	$(PYTHON) core/std/tests/collections/check.py
 
 test-ffmpeg-unit:
 	$(PYTHON) -m unittest discover -s ports/ffmpeg/tests/unit
