@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 306 / contract 318 - export path correction
+
+Relative `--core-library` arguments now retain their intended target when the
+exported Core file is written outside the caller directory. Only the program's
+emission path is anchored to its loading working directory; requested Catalog
+identity, absolute paths, symlink spelling, language semantics and ABI remain.
+The paired edition and contract revision do not change for this bug correction.
+
+All-five build, 34 focused methods and five real CLI/Core checks exit 0. The
+original path regression failure remains separate. See the
+[bounded receipt](../research/results/relative-provider-import-linux-20261118.json).
+No broad or native execution qualification is added.
+
 ## Draft 306 / contract 318 - strict retained-pair Source forwarders
 
 S-LIBRARY-022 derives strict typed return-call wrapper/alias paths from actual

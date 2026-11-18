@@ -743,7 +743,51 @@
     "limits": [
       "Only exact certified return-call target/sites may forward original retained formal identities. External calls still require distinct local owners. Arbitrary two-owner bodies, public native owner entries, default/effect/provider and scope/loan/profile boundaries remain unchanged. No fresh full/native theorem/performance/token/database-parity claim."
     ],
-    "receipt_directory": ".research-cache/evidence/retained-pair-forwarders-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/retained-pair-forwarders-linux-20261118-local",
+    "export_path_correction": {
+      "status": "qualified-existing-path-correction",
+      "source_revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+      "checks": {
+        "build": {
+          "revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 18.402175074035767,
+          "head_after": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 1.1273570990306325,
+          "head_after": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "methods": 34,
+          "unittest_seconds": 0.834,
+          "status": "passed"
+        },
+        "real_cli": {
+          "actual_exit": 0,
+          "commands": 5,
+          "source_revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "relative_provider": "core/std/vector_transfer.vive",
+          "output": "/tmp/vive-relative-provider-cli-fixed-20261118"
+        }
+      },
+      "original_regression_exit": 1,
+      "scope": "Relative, absolute and symlink import spellings; real Source emit/Core admission in both call modes with a relative provider and external output directory.",
+      "compatibility": "No language/ABI/grant or Catalog/request identity change. Only Program.providerFile anchors relative paths; absent/absolute cases avoid cwd lookup.",
+      "receipt_directory": ".research-cache/evidence/relative-provider-import-linux-20261118-local",
+      "limits": [
+        "The small path regression supplies existing provider facts; the separate real CLI/Core checks exercise actual provider loading.",
+        "No new native execution, full regression, performance/size/token result or proof.",
+        "Release retention remains pending."
+      ]
+    }
   },
   "history": {
     "index": "surface/history/README.md",

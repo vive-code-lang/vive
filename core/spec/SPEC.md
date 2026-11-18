@@ -2592,6 +2592,12 @@ bindings. [Surface qualification](../../surface/tests/operations/whole_read/lexi
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
+Surface Core emission anchors a relative provider argument to its loading
+working directory before calculating the output import. Core continues to
+resolve an emitted relative import from the importing Core file. This path
+correction changes no checked operation, provider grant, native ABI or requested
+Catalog identity, and does not dereference provider symlinks.
+
 Core admits host schemas and procedures through the same frontend as word, storage and protocol operations. A declaration of the form `host Record field:Type ...` gives field projections their nominal types. Bind read-only inputs with `val` and declare scratch with `locals`. A host read can call a scalar helper or feed an owned buffer in the same checked procedure.
 
 <a id="mapped-c-records"></a>

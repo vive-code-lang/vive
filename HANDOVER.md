@@ -97,6 +97,14 @@ tools `474f4763efe7c404e46836884e429f6ead72893e` (717.114 supervised seconds).
 Ledger SHA `6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec`.
 It predates S026-S029; its receipts stay separately preserved.
 
+## Export path correction
+
+Relative provider paths now retain their target when Core output moves to another
+directory. At `6b7743067`, build, 34 focused methods and five real Source/emit/Core
+checks exit 0. Catalog identity and lexical symlink spelling are preserved;
+there is no new language/ABI permission. The original regression failure and
+[qualified receipt](docs/research/results/relative-provider-import-linux-20261118.json) remain separate.
+
 ## Next executable work
 
 Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches.

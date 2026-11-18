@@ -8634,6 +8634,12 @@ universal native theorem.
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
+For Core exports, a relative provider-file argument is anchored to the process
+working directory when the Source program loads. Changing the output directory
+MUST preserve that target in the emitted import. This anchor retains lexical
+symlink spelling and the requested Catalog identity. Absolute provider arguments
+and programs without a provider keep their existing behavior.
+
 #### Borrowing application records in framed procedures
 
 A framed module can declare a `host` record or import its declaration. The fields describe what a procedure can read. For example, these declarations let a procedure inspect a group of rows and call a helper on a row's embedded detail.
