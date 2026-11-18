@@ -1,0 +1,19 @@
+{
+  "schema": "private-resource-view-input-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "42e4ee6505271f0bc48e4673d1d3d0601752a01c61cd05268ef2c96987cff1ef",
+    "control/std/vector.vive": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd",
+    "candidate/application.vive": "de8ef5e7ee548a99f8216bbc1ea9850008d204a01eadc3db5ceb52294419cd85",
+    "candidate/std/vector.vive": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd"
+  },
+  "cases_sha256": "3eeb68b65dabdfc8db9ce97ee69be70751f620e43f857ae4df12a6f9eb952cf4",
+  "dependencies": {
+    "surface/std/vector.vive": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd",
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "production_vendor_sha256": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd",
+  "no_compiler_execution": true
+}

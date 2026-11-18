@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module private_view_input_client;
+import std.vector as vector;
+pub domain Mode = 0..7;
+pub domain Item = 0..63;
+pub domain Code = 0..1099511627775;
+pub sum Report { Hit(Code,Code,Code), Missing(Code,Code), OpenRefused, OperationRefused, MutationRefused(Code,Code,Code), Invalid }
+
+size(view vec)->Result[vector.Count,vector.Refused] { return vector.len(vec); }
+peek(view vec,index:vector.Count)->Result[vector.Value,vector.Empty] { return vector.get(vec,index); }
+
+pub run(mode:Mode,index:vector.Count,first:Item,second:Item)->Report {
+  capacity:vector.Count := 3;
+  if mode==0 { capacity = 0; }
+  if mode==1 { capacity = 4; }
+  if mode==5 { capacity = 2; }
+  if mode==6 { capacity = 1; }
+  match vector.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      accepted := true;
+      if mode>=2 {
+        match vector.push(vec,vector.Value(first)) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(_) => {} }
+        match vector.push(vec,vector.Value(second)) { Err(_) => { accepted = false; } Ok(_) => {} }
+      }
+      length:vector.Count := 0;
+      match size(vec) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(value) => { length = value; } }
+      found := false;
+      saved:vector.Value := 0;
+      match peek(vec,index) { Err(_) => {} Ok(value) => { found = true; saved = value; } }
+      after:vector.Count := 0;
+      match size(vec) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(value) => { after = value; } }
+      if after!=length { closed := vector.release(vec); return Invalid(); }
+      if mode==7 { match vector.push(vec,33) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(_) => {} } }
+      contents:Code := 1;
+      while true {
+        match vector.pop(vec) { Err(_) => { break; } Ok(value) => { contents = contents*257+Code(value); } }
+      }
+      closed := vector.release(vec);
+      if !accepted { return MutationRefused(Code(saved),Code(length),contents); }
+      if found { return Hit(Code(saved),Code(length),contents); }
+      return Missing(Code(length),contents);
+    }
+  }
+}
