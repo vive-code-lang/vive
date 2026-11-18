@@ -31,6 +31,8 @@ private structure Walk where
   checked : Option CheckedFunction := none
   scalarMatchSites : Std.HashSet (Nat × Nat) := {}
   compoundScopes : Bool := false
+  compoundCountScopes : Bool := false
+  compoundCountBody : Bool := false
   expected : List Duty := []
   loops : Option (List Duty) := none
   /-- Only an outermost loop BODY can request an iteration-local acquisition. -/
@@ -54,10 +56,13 @@ private structure Walk where
   {c with iterationAcquire := permit}
 
 @[noinline] private def loopHeaderWalk (c : Walk) (flow : List Duty) (isWhile : Bool) : Walk :=
-  if isWhile then {c with loops := some flow, iterationBody := false, iterationAcquire := none} else c
+  if isWhile then
+    {c with loops := some flow, iterationBody := false, iterationAcquire := none, compoundCountBody := false}
+  else {c with compoundCountBody := false}
 
-@[noinline] private def loopBodyWalk (c : Walk) (flow : List Duty) : Walk :=
-  {c with loops := some flow, iterationBody := c.loops.isNone, iterationAcquire := none}
+@[noinline] private def loopBodyWalk (c : Walk) (flow : List Duty) (isCount : Bool) : Walk :=
+  {c with loops := some flow, iterationBody := c.loops.isNone, iterationAcquire := none,
+    compoundCountBody := isCount && c.loops.isNone}
 
 @[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
   {c with expected}
@@ -258,7 +263,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     unless (c.model.types.isScalar result.type || record || outcome) && c.model.types.isOutcome input.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
       problem c t.toSite "resource matches require an exact scalar or closed copyable result and scalar payloads" "S_UNSUPPORTED"
-    if (record || outcome) && live.any (fun duty => duty.policy.isSome) && !c.compoundScopes then
+    let scopedCompound := c.compoundScopes || (c.compoundCountScopes && c.compoundCountBody)
+    if (record || outcome) && live.any (fun duty => duty.policy.isSome) && !scopedCompound then
       let shape := if record then "record" else "outcome"
       problem c t.toSite (shape ++ " match sites require ordinary policy-free local owners") "S_UNSUPPORTED"
     let entry ← eval c ls live value
@@ -450,7 +456,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       unless sameState flow entry do problem c s "loop header must preserve entry owner custody"
       -- No new nested-loop acquisition profile: an enclosing loop keeps this
       -- permission off, even when its current duty tuple happens to be empty.
-      let after ← block (loopBodyWalk c flow) locals flow body
+      let after <- block (loopBodyWalk c flow (st matches .count ..)) locals flow body
       if let some back := after then
         unless sameState back flow do problem c s "loop back edge must preserve entry owner custody"
     | .transfer _ =>
@@ -605,6 +611,8 @@ private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl
   -- Trusted route metadata; exact function/site/type/duty checks remain below.
   compoundScopes := ctx.failureScopes.marked &&
     !ctx.failureScopes.usesCount && !ctx.failureScopes.loopScope
+  compoundCountScopes := ctx.failureScopes.marked && ctx.failureScopes.usesCount &&
+    ctx.failureScopes.loopScope && !ctx.failureScopes.moduleScope
   selected := singleOwner.contains name
   authored := ctx.authored
   acquires := ctx.acquires
