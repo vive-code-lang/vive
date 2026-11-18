@@ -5071,3 +5071,5 @@ Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-0
 Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME-017 mandatory whole-helper purity derivation, expression-match discovery, exact typed empty-flow ownership walks and generated-instance custody coverage; retain ordinary producer/finalizer mappings, existing emitter and no direct live-duty join. Qualified build/raw/focused/runtime pins are separate from prior full.
 
 Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
+
+Interface review at `c5f23bb022ed4d7be2962553643ebb62c587925a`: Review incoming Core interfaces, exact Surface site purity and ordered duty checks, scalar cleanup snapshots and native link freshness; preserve earlier profile and theorem limits

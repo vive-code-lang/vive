@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7d4c04a08f76d2bfdc5a3d43644addc1c563525d",
+  "reviewed_commit": "c5f23bb022ed4d7be2962553643ebb62c587925a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2770,5 +2770,5 @@
       "path": "core/Vive/Core/Optimize/ArithmeticRegion/Window.lean"
     }
   ],
-  "review_reason": "Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting."
+  "review_reason": "Review incoming Core interfaces, exact Surface site purity and ordered duty checks, scalar cleanup snapshots and native link freshness; preserve earlier profile and theorem limits"
 }
