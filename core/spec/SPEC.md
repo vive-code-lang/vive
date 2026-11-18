@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.316 / contract 328.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.317 / contract 329.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2403,6 +2403,21 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LIBRARY-031](../../surface/spec/SPEC.md#s-library-031) binds concrete
+vector_replace_word through ordinary std.vector.replace. The new Core library
+helper copies its scalar index/item into locals, uses existing checked buffer
+exchange and assigns the displaced word to a fresh success-only output. Live
+replacement preserves length/capacity and other positions; bounds refusal
+preserves contents. Caller Source scalars remain unchanged and the original
+owner identity is retained on both ordinary exits.
+
+This changes Core library source and one Source alias, not Core language/checker/
+IR, compiler tools, provider live-input publication, lowerer or native ABI. Exact
+scalar/owner/vacancy/drop and cleanup rules remain. The [finite cohort](../../surface/tests/stdlib/vector-replace/QUALIFIED.md)
+keeps eight independent literal histories separate from earlier mutation/query/
+full pins; generic owning exchange, escaped references, extra owners and native
+owner entries remain outside this profile. No performance/native theorem follows.
+
 Surface [S-LIBRARY-030](../../surface/spec/SPEC.md#s-library-030) supplies ordinary
 Source std.deque bindings for existing word init, front/back push/pop, immutable
 len/capacity and consuming drop. Exact Source nominal/finalizer, one-owner,
@@ -2445,7 +2460,8 @@ value-input/snapshot handling and vacant-output rules remain authoritative.
 The [twelve-history cohort](../../surface/tests/stdlib/vector-mutations/QUALIFIED.md) records actual outcomes, ordered
 contents and scalar reuse at separate pins. No Core procedure/compiler/checker,
 lowerer, grammar, ABI or ownership permission changes; generic/owning element
-copy, escaping borrows, replacement and native owner entry remain excluded.
+copy, escaping borrows and native owner entry remain excluded. S-LIBRARY-031
+separately adds concrete word replacement through a fresh-output library helper.
 
 Surface [S-LIBRARY-027](../../surface/spec/SPEC.md#s-library-027) adds an ordinary
 Source std.vector.find helper over existing length and indexed word reads. Its

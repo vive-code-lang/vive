@@ -856,3 +856,19 @@ generic/owning-element or escaping reference API is added. The
 [deque module qualification](tests/stdlib/deque/QUALIFIED.md) records eight new
 literal histories at its own pins, separately from earlier direct-deque/S029
 controls and accumulated regression evidence.
+
+## Concrete word-vector replacement
+
+S-LIBRARY-031 uses a concrete Core standard-library word helper, not an expanded
+provider output convention. The helper copies index/item into locals, exchanges
+the local item through existing checked buffer operations and publishes the old
+word in a fresh success-only output. Source index/item remain immutable values;
+the original owner remains edited/retained on both ordinary exits. Bounds refusal
+leaves contents unchanged and creates no success word.
+
+Core library source changes while Core language/checker/IR, compiler, binder,
+lowerer and native ABI stay unchanged. Generic owning exchange, borrowed output,
+live-input result publication and extra-owner permission remain excluded. The
+[replacement cohort](tests/stdlib/vector-replace/QUALIFIED.md) records eight new
+finite literal histories at separate pins, without relabeling earlier mutation,
+query or accumulated full results or asserting later-effect rollback.

@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 317 / contract 329 - concrete word-vector replacement
+
+S-LIBRARY-031 adds a concrete Core word helper and std.vector.replace. Private
+local index/item copies protect scalar actuals; checked exchange publishes a fresh
+success-only displaced word. The same edited owner, length/capacity/other cells
+and existing bounds-refusal preservation remain explicit. No binder live-input
+publication, Core language/checker/IR, compiler, lowerer or native ABI changes.
+Core library source has its own new pin, separate from unchanged compiler tools.
+Eight finite literal histories keep earlier mutation/query/full evidence separate;
+no generic owning exchange, escaping reference or performance/native proof follows.
+
+The word-only vector replacement passes 46 focused methods with exit 0. Corrected Core admission exits 0 (25 procedures), actual frame query exits 0 and Source library check exits 0 (19 functions). The initial read-formal adapter fails Core admission with exit 1 and Source check with exit 2; its signature-only query exits 0 and is not admission. Those receipts remain separate. Explicit val scalar formals plus local index/item copies use existing Core convention; no compiler permission changes. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported candidate, eight independent histories and inline/shared O0/O2. First/middle/last/self replacement, empty/end/MAX bounds refusal, repeated fresh old results and later mutation preserve exact output/raw/free/live tuples and caller scalar snapshots. Bounds refusal preserves original contents. The helper publishes a fresh old word only on success; native owner entry and view-to-edit forwarding remain refused. Compiler tools are unchanged and not rebuilt; Core stdlib/helper and Source alias have a separate library pin. No generic owning exchange, escaped reference, live-input publication, allocation-failure/trap/full/sanitizer, performance/size/token or native-theorem claim follows.
+See [qualification](../../surface/tests/stdlib/vector-replace/QUALIFIED.md) for actual gates and retained source pins.
+
 ## Draft 316 / contract 328 - ordinary word deque module
 
 S-LIBRARY-030 adds std.deque as an ordinary Source module over eight existing

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.316 / contract 328.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.317 / contract 329.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7957,6 +7957,32 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-031"></a>
+**S-LIBRARY-031 - Concrete word-vector replacement.** The ordinary std.vector
+module adds `replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty]
+= vector_replace_word`. It retains the module's exact existing nominals. At a live
+index, success replaces that element with item and returns the displaced word.
+Length, capacity and all other element positions stay unchanged. An index outside
+live length returns ordinary Empty(0), preserves the original contents and
+publishes no success word. Spare capacity alone does not admit an index.
+
+The concrete Core word helper copies index and item to private local words before
+the checked buffer exchange and publishes the displaced word through a fresh
+success-only output. The caller's Source index and item remain reusable unchanged.
+The edited owner remains the same on both ordinary exits; no allocation, borrowed
+result or owning-element transfer is introduced. Existing exact owner maps,
+scalar guards/snapshots, vacancy checks, readonly edit denial and trap cleanup
+remain authoritative. No live Core input is reclassified as a fresh Source result;
+no rollback promise is added for later guards or caller effects.
+
+This is a Core standard-library addition plus one Source alias, not a change to
+Core language/checker/IR, compiler, provider binder, lowerer or native ABI. The
+[eight-history replacement cohort](../../surface/tests/stdlib/vector-replace/QUALIFIED.md) records one real candidate
+and independently frozen literal outcomes. Earlier mutation, read/query and full
+cohorts retain separate pins. Generic/owning exchange, escaping references,
+additional owner authority, native owner entries and performance/size/token/
+native theorem claims remain excluded.
+
 <a id="s-library-030"></a>
 **S-LIBRARY-030 - The ordinary std.deque word module.** Programs MAY include the
 maintained std.deque Source module and its existing checked owned_deque Core
@@ -8057,8 +8083,9 @@ query masks, remaining-content order and scalar-reuse observations distinct from
 earlier find/read/query evidence. This adds three Source aliases, not compiler,
 Core, grammar, lowerer, ABI, provider or owner-count authority changes. Finite
 MAX-index and denied-growth cases do not prove full extent or allocation
-exhaustion. Exchange/replacement, generic/owning elements, escaping borrows and
-native owner entries remain separate work; no performance/size/token/native
+exhaustion. S-LIBRARY-031 separately adds concrete word replacement through a
+fresh-output helper; general exchange, generic/owning elements, escaping borrows
+and native owner entries remain separate work; no performance/size/token/native
 proof claim follows.
 
 <a id="s-library-027"></a>
