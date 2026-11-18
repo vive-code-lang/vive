@@ -371,20 +371,23 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
 def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
   transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op
 
+private def checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) : Result Unit := do
+  if let some named := arg.origins then
+    let expected ← declaredLoan d named
+    if d.liveOnExit ok arg && s[i]! != .loan expected then
+      if arg.ty.isByteView && CoveredBy.accepts s expected.roots i then
+        for j in s[i]!.parents do
+          let parent := slotAt d j
+          if parent.ty == .mutbytes && parent.origins.isSome then
+            throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
+      else
+        throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
+
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0
   for arg in d.args do
     requireState d s i (d.liveOnExit ok arg)
-    if let some named := arg.origins then
-      let expected ← declaredLoan d named
-      if d.liveOnExit ok arg && s[i]! != .loan expected then
-        if arg.ty.isByteView && CoveredBy.accepts s expected.roots i then
-          for j in s[i]!.parents do
-            let parent := slotAt d j
-            if parent.ty == .mutbytes && parent.origins.isSome then
-              throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
-        else
-          throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
+    checkReturnOrigin d s ok i arg
     i := i + 1
   for localSlot in d.locals do
     unless localSlot.canForget || localSlot.byteSource.isSome do requireState d s i false
