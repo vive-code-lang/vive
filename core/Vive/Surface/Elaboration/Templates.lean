@@ -257,13 +257,15 @@ def scalarOrResult (env : TypeEnv) : Ty → Bool
   | .result ok error => env.isScalar ok && env.isScalar error
   | ty => env.isScalar ty
 
-/-- Pure Source closure with scalar parameters. Numeric callers retain the
-    scalar/Result value default; other checked callers supply their independently
-    admitted closed-value predicate. Actuals keep their effects and order. -/
+/-- Pure Source closure. Numeric callers retain independent scalar parameter
+    and scalar/Result value defaults. Other checked callers supply their admitted
+    value and value-parameter predicates. Actuals keep their effects and order. -/
 def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : Std.HashSet String)
     (context : String := "numeric template bodies")
-    (valueAllowed : Option (Ty -> Bool) := none) : Except String Unit := do
+    (valueAllowed : Option (Ty -> Bool) := none)
+    (parameterAllowed : Option (Ty -> Bool) := none) : Except String Unit := do
   let admittedValue := valueAllowed.getD (scalarOrResult env)
+  let admittedParameter := parameterAllowed.getD env.isScalar
   let index := functions.foldl (fun a f => a.insert f.decl.name.text f) ({} : Std.HashMap String CheckedFunction)
   let mut seen : Std.HashSet String := {}
   let mut pending := instances.toList
@@ -275,12 +277,18 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
     let annotatedEffects := match f.decl.value with
       | .function fn => fn.effects.any (!·.isEmpty)
       | _ => true
+    let valueModes := parameterAllowed.isNone || (match f.decl.value with
+      | .function fn => fn.params.all (fun p => p.mode == .value)
+      | _ => false)
     unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
-        !annotatedEffects &&
-        admittedValue f.result && f.params.all (fun p => env.isScalar p.2) &&
+        !annotatedEffects && valueModes &&
+        admittedValue f.result && f.params.all (fun p => admittedParameter p.2) &&
         f.exprs.fold (fun ok _ info => ok && admittedValue info.type) true do
-      let requirement := if valueAllowed.isSome then
-        " require effect-free Source callees with scalar parameters and admitted closed values"
+      let requirement :=
+        if parameterAllowed.isSome then
+          " require effect-free Source callees with admitted closed value parameters and results"
+        else if valueAllowed.isSome then
+          " require effect-free Source callees with scalar parameters and admitted closed values"
         else " require pure scalar Source callees or scalar-payload Result computations"
       failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ requirement)
     for callee in f.calls do

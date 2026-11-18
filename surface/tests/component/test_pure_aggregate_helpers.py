@@ -54,6 +54,17 @@ class PureAggregateHelpers(unittest.TestCase):
                 with self.subTest(case=row['id']):
                     path = directory / (row['id'] + '.vive')
                     load(path, library, source=row['control'])
+                    if row['id'] == 'record-argument-helper-remains-refused':
+                        adoption = json.loads((ROOT / 'surface/tests/resources/copyable-helper-parameters/ADOPTION-PROPOSAL.json').read_text())['rows'][0]
+                        self.assertEqual(adoption['exact_original_row'], row)
+                        self.assertEqual(adoption['original_expected_code_preserved'], row['expected_code'])
+                        checked = load(path, library, source=row['candidate'])
+                        for mode in ('inline', 'shared'):
+                            core, _ = export(checked, 'run_plain', calls=mode)
+                            target = directory / ('adopted-record-parameter-' + mode + '.vive')
+                            target.write_text(core)
+                            self.core_admits(target)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, library, source=row['candidate'])
                     self.assertEqual(caught.exception.code, row['expected_code'])
