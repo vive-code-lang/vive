@@ -24,6 +24,19 @@ def ordinaryInputs (env : TypeEnv) (path : String) (name : Token) (params : Arra
       namedOwnerShape env t)).size > 1 then
     failAt path name.toSite "S_RESOURCE" "a Surface call supports at most one ordinary owner"
 
+/-- Source eligibility only; the provider binder must separately validate the
+    actual checked two-buffer frame. Ordinary Source bodies keep the one-owner cap. -/
+def retainedPairHeader (env : TypeEnv) (d : Decl) (fn : FunctionDecl) (sig : FunctionType) : Bool :=
+  !d.isPublic && (fn.body matches .provider ..) && !fn.effects.any (fun effects => !effects.isEmpty) &&
+    sig.params.size == 2 && sig.modes == #[.edit,.edit] &&
+    sig.params.all (fun (_,ty) => env.isResource ty &&
+      (env.resources[ty.spelling]?).any Option.isSome) &&
+    (match sig.result with
+      | .result good bad => env.isScalar good && env.isScalar bad &&
+          (env.domain good).any (fun r => r.lower == r.upper) &&
+          (env.domain bad).any (fun r => r.lower == r.upper)
+      | _ => false)
+
 /-- Recognize only a final direct call after ordinary bindings/assignments.
     This is syntax eligibility, not a transfer or provider-authority proof. -/
 def directCallReturn? (f : FunctionDecl) : Option (Token × Array Expr) := do
