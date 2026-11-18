@@ -92,8 +92,10 @@ static int run(const char *codec_name, unsigned mode, int pass, char **stats)
     ctx->flags |= AV_CODEC_FLAG_BITEXACT | AV_CODEC_FLAG_COPY_OPAQUE | AV_CODEC_FLAG_PSNR;
     if (pass == 1) ctx->flags |= AV_CODEC_FLAG_PASS1;
     if (pass == 2) { ctx->flags |= AV_CODEC_FLAG_PASS2; ctx->stats_in = *stats; }
-    av_dict_set(&options, "deadline", mode == 1 || pass ? "good" : "realtime", 0);
-    av_dict_set(&options, "cpu-used", "6", 0);
+    const int realtime = mode != 1 && !pass;
+    /* VP8 realtime uses elapsed wall time to select speed unless cpu-used is negative. */
+    av_dict_set(&options, "deadline", realtime ? "realtime" : "good", 0);
+    av_dict_set(&options, "cpu-used", realtime && codec->id == AV_CODEC_ID_VP8 ? "-4" : "6", 0);
     av_dict_set(&options, "lag-in-frames", mode == 1 || pass ? "8" : "0", 0);
     av_dict_set(&options, "auto-alt-ref", mode == 1 || pass ? "1" : "0", 0);
     if (mode == 4)

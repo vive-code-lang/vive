@@ -87,8 +87,7 @@ def traced_exe(build, temp, sanitized):
     units.append(obj)
     exe = temp/'ffmpeg-traced'
     link[link.index('ffmpeg_g')] = str(exe)
-    at = link.index('-lvive_png')
-    link[at:at+1] = list(map(str,units))
+    link[1:1] = list(map(str,units))
     run(*link,cwd=build)
     return exe
 

@@ -1,5 +1,7 @@
 # FFmpeg 8.1.1 combined builds
 
+See the [subsequent 988-package build](combined-988.md) for the latest qualification and runtime results.
+
 At [e62b9fd94c](https://github.com/vive-code-lang/vive/commit/e62b9fd94c63e8eb4c32779f34d2d74e72ffe420), the combined build linked the retained Surface providers into upstream `ffmpeg`, `ffprobe` and `ffplay`. Each stock and checked build ran its configured software FATE targets using the same sample tree. All six make processes exited 0. Each pair had identical target lists and outcomes. The only extra registered component was `vp8_vive`, which explicitly selects the Surface raster decoder.
 
 | Host and profile | Installed packages | Archives | Caller objects importing checked entries | Imports | FATE passes per build |

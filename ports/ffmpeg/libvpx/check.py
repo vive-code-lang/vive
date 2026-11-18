@@ -58,13 +58,15 @@ def decode(build, codec, path):
 def heldout(stock, checked, root):
     count = encoded = decoded = 0
     for codec, formats in [('libvpx', FORMATS[:2]), ('libvpx-vp9', FORMATS)]:
+        # A negative VP8 realtime speed pins the search effort across both runs.
+        speed = '-4' if codec == 'libvpx' else '6'
         for spec in formats:
             fmt, _, _, _, alpha = spec
             container = 'webm' if alpha else 'ivf'
             name = f'{codec}-{fmt}'
             args = ['-f', 'rawvideo', '-pixel_format', fmt, '-video_size', '67x49', '-framerate', '25', '-i', 'pipe:0',
                     '-threads', '1', '-pix_fmt', fmt, '-c:v', codec, '-b:v', '200k', '-crf', '20', '-deadline',
-                    'realtime', '-cpu-used', '6', '-lag-in-frames', '0', '-auto-alt-ref', '0', '-strict',
+                    'realtime', '-cpu-used', speed, '-lag-in-frames', '0', '-auto-alt-ref', '0', '-strict',
                     'experimental', '-fflags', '+bitexact', '-flags', '+bitexact', '-f', container, 'pipe:1']
             source = raw_frame(spec)
             baseline, actual = run(stock, args, source), run(checked, args, source)
