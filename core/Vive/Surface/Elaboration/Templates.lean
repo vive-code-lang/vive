@@ -257,11 +257,12 @@ def scalarOrResult (env : TypeEnv) : Ty → Bool
   | .result ok error => env.isScalar ok && env.isScalar error
   | ty => env.isScalar ty
 
-/-- Only pure closed scalar/Result Source computations may be reached from a
-    template body; parameters remain scalar. Caller actuals retain their ordinary
-    effects and evaluation order. -/
+/-- Pure Source closure with scalar parameters. Numeric callers retain the
+    scalar/Result value default; other checked callers supply their independently
+    admitted closed-value predicate. Actuals keep their effects and order. -/
 def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : Std.HashSet String)
-    (context : String := "numeric template bodies") : Except String Unit := do
+    (context : String := "numeric template bodies")
+    (valueAllowed : Ty -> Bool := scalarOrResult env) : Except String Unit := do
   let index := functions.foldl (fun a f => a.insert f.decl.name.text f) ({} : Std.HashMap String CheckedFunction)
   let mut seen : Std.HashSet String := {}
   let mut pending := instances.toList
@@ -275,9 +276,9 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
       | _ => true
     unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
         !annotatedEffects &&
-        scalarOrResult env f.result && f.params.all (fun p => env.isScalar p.2) &&
-        f.exprs.fold (fun ok _ info => ok && scalarOrResult env info.type) true do
-      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " require pure scalar Source callees or scalar-payload Result computations")
+        valueAllowed f.result && f.params.all (fun p => env.isScalar p.2) &&
+        f.exprs.fold (fun ok _ info => ok && valueAllowed info.type) true do
+      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " require effect-free Source callees with scalar parameters and admitted closed values")
     for callee in f.calls do
       unless index.contains callee do
         failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " cannot call an external provider")

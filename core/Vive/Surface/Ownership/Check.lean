@@ -629,6 +629,10 @@ private structure MatchProof where
 
 private abbrev MatchCheck := StateT MatchProof (Except String)
 
+private def pureMatchValueType (types : TypeEnv) (ty : Ty) : Bool :=
+  Elaboration.Templates.scalarOrResult types ty || copyableRecordShape types ty ||
+    copyableOutcomeShape types ty
+
 /-- Every actual subtree node carries its checked type and call resolution.
     Resource operations elsewhere in the caller are deliberately not roots. -/
 private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFunction)
@@ -637,8 +641,7 @@ private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFun
     liftM <| failAt checked.path e.site "S_UNSUPPORTED" message
   let some info := checked.exprs[e.site.key]?
     | bad "scalar match expression requires checked metadata for every node"
-  unless Elaboration.Templates.scalarOrResult types info.type || copyableRecordShape types info.type ||
-      copyableOutcomeShape types info.type do
+  unless pureMatchValueType types info.type do
     bad "pure match expression cannot reference owners or unsupported value contracts"
   match e with
   | .literal .. | .boolean .. | .name _ => pure ()
@@ -686,6 +689,7 @@ private def certifyScalarMatchSites (types : TypeEnv) (typed : Array CheckedFunc
     roots := proof.roots
     certified := certified.insert checked.decl.name.text proof.sites
   Elaboration.Templates.checkPure types typed roots "scalar match expression callees"
+    (pureMatchValueType types)
   return certified
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
