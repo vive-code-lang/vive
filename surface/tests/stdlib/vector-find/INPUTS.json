@@ -1,0 +1,36 @@
+{
+  "schema": "std-vector-find-inputs-1",
+  "source_revision": "e819ab568497f889a50103bf5b1092a1425192a6",
+  "references": {
+    "core/std/owned_vector.vive": {
+      "sha256": "e47cd5ab90186b1e823fd78d989a2400a01dcf6a49b34c00a998047600211cf6",
+      "git_blob": "2d7762e5aee09b82ed48d66ebe39b8adeaf633ef"
+    },
+    "core/std/vector_transfer.vive": {
+      "sha256": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+      "git_blob": "1947c73eebe02b88062498c1dba60f257265f0a3"
+    },
+    "core/runtime/vive_core.h": {
+      "sha256": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+      "git_blob": "51d55154f22037bb1443ea2746dbf714add146af"
+    },
+    "surface/tests/stdlib/vector-views/observer.c": {
+      "sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+      "git_blob": "f20479bec3cbb488f8af27f3f6dd4d56c99eaf3a"
+    },
+    "surface/tests/collections/vector/Reference.lean": {
+      "sha256": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+      "git_blob": "feb0219f49073015a38a17113385f517eb8a93a1"
+    }
+  },
+  "draft_files": {
+    "application.vive": "fd4843b91c794b69885b8109e2e46e4d0bffe50b1673acf6e70c0a02d7bfe115",
+    "std/vector.vive": "272318cc6c801fd7340c01c0c20c3beb692678d0eaa392f15f31262d68465819",
+    "CASES.json": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07"
+  },
+  "original_observer_sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+  "library_sha256": "272318cc6c801fd7340c01c0c20c3beb692678d0eaa392f15f31262d68465819",
+  "compiler_change": false,
+  "Core_data_change": false,
+  "Source_helper": "existing len/get loop; index<length beforeincrement; first equal value returnsFound; read failures remainReadRefused"
+}
