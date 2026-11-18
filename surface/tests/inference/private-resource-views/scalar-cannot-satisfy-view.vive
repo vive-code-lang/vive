@@ -1,0 +1,4 @@
+module scalar_peek;
+import std.vector as v;
+peek(view x)->Result[v.Count,v.Refused] { return Ok(v.Count(x)); }
+pub run(n:v.Count)->Result[v.Count,v.Refused] { return peek(n); }

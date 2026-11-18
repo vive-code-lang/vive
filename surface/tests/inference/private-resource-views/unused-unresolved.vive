@@ -1,0 +1,4 @@
+module unused_peek;
+import std.vector as v;
+peek(view x)->Result[v.Count,v.Refused] { return Ok(0); }
+pub run()->v.Count { return 0; }

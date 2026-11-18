@@ -1,0 +1,14 @@
+module private_peek;
+import std.vector as v;
+import other;
+peek(view x)->Result[v.Count,v.Refused] { return v.len(x); }
+pub run(cap:v.Count)->Result[v.Count,v.Refused] {
+  match other.init(other.Count(cap)) {
+    Err(code) => { return Err(code); }
+    Ok(vec) => {
+      result:=peek(vec);
+      closed:=other.release(vec);
+      return result;
+    }
+  }
+}

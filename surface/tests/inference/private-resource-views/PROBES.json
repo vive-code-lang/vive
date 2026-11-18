@@ -1,0 +1,60 @@
+{
+  "status": "source-only unrun probes; no permission or implementation yet",
+  "provider": "core/std/vector_transfer.vive",
+  "vendor": "unchanged surface/std/vector.vive copied as std/vector.vive",
+  "cases": [
+    {
+      "source": "control-explicit.vive",
+      "before": "admit",
+      "after": "admit"
+    },
+    {
+      "source": "candidate-view-hole.vive",
+      "before": "refuse explicit-access/type gate",
+      "after": "admit same exact private Vector view; public run API unchanged"
+    },
+    {
+      "source": "conflicting-nominal.vive",
+      "before": "refuse explicit-access/type gate",
+      "after": "refuse S_TYPE; other.Vector remains distinct from std.vector.Vector despite shared buffer carrier"
+    },
+    {
+      "source": "unused-unresolved.vive",
+      "before": "refuse explicit-access/type gate",
+      "after": "refuse unresolved view type before defaults; no guessed resource/domain"
+    },
+    {
+      "source": "scalar-cannot-satisfy-view.vive",
+      "before": "refuse explicit-access/type gate",
+      "after": "refuse typed resource eligibility; explicit view cannot become scalar mode"
+    },
+    {
+      "source": "default-mode-stays-refused.vive",
+      "before": "refuse owner-input inference",
+      "after": "refuse; no mode inference"
+    },
+    {
+      "source": "edit-hole-stays-refused.vive",
+      "before": "refuse missing owner type",
+      "after": "refuse; no mutable resource inference"
+    },
+    {
+      "source": "public-hole-stays-refused.vive",
+      "before": "refuse public signature hole",
+      "after": "same refusal"
+    }
+  ],
+  "normal_values": [
+    {
+      "capacity": 0,
+      "expected_Result": "Ok",
+      "expected_length": 0
+    },
+    {
+      "capacity": 3,
+      "expected_Result": "Ok",
+      "expected_length": 0
+    }
+  ],
+  "limits": "No behavior or diagnostic process status was measured; exact before/after receipts belong to Root."
+}
