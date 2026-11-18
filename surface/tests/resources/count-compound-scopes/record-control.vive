@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module counted_record;
+pub domain Count = 0..3;
+pub domain Mode = 0..5;
+pub domain Total = 0..255;
+pub domain Code = 0..255;
+domain Done = 0..0;
+domain Step = 0..2;
+domain Positive = 2..9;
+domain Tiny = 0..0;
+record Pair { left:Positive; right:Positive; }
+
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(step:Step)->Result[Positive,Code] {
+  if step==0 { return Ok(2); }
+  return Err(0);
+}
+safe(value:Positive,mode:Mode,step:Step)->Positive {
+  if mode==4 && step==1 { checked:Tiny := Tiny(step); }
+  return value;
+}
+select(step:Step,mode:Mode)->Pair {
+  match probe(step) {
+    Ok(value) => { return Pair(value,safe(9,mode,step)); }
+    Err(error) => { return Pair(7,safe(3,mode,step)); }
+  }
+}
+
+pub run_keep(limit:Count,mode:Mode)->Result[Total,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  total:Total := 0;
+  for i in 0..limit {
+    if mode==2 && i==1 { break; }
+    if mode==3 && i==1 { continue; }
+    step := Step(i);
+    picked:Pair := select(step,mode);
+    contribution := Total(picked.left)*10+Total(picked.right);
+    total = total + contribution;
+    if mode==5 && i==1 { return Err(Code(total)); }
+  }
+  if mode==1 { return Err(Code(total)); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(total);
+}
+
+pub run_replace(limit:Count,mode:Mode)->Result[Total,Code] {
+  using replace a := open_a();
+  using replace b := open_b();
+  total:Total := 0;
+  for i in 0..limit {
+    if mode==2 && i==1 { break; }
+    if mode==3 && i==1 { continue; }
+    step := Step(i);
+    picked:Pair := select(step,mode);
+    contribution := Total(picked.left)*10+Total(picked.right);
+    total = total + contribution;
+    if mode==5 && i==1 { return Err(Code(total)); }
+  }
+  if mode==1 { return Err(Code(total)); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(total);
+}
