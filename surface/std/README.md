@@ -126,3 +126,7 @@ The [length-query qualification](../tests/stdlib/vector-views/QUALIFIED.md) cove
 call-scoped immutable reads between mutations, across append/split and before a
 trapping result guard. Its six main histories and separate raw guard keep their
 own Source/tool pins; runtime length refusal remains unexecuted.
+
+The [capacity qualification](../tests/stdlib/vector-capacity/QUALIFIED.md) covers
+six empty/reserve/shrink/refusal histories, with library source pinned separately
+from unchanged compiler tools. Capacity is measured in element slots.

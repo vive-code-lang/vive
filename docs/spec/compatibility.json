@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.308",
+  "edition": "0.1-draft.309",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 320,
+  "contract_revision": 321,
   "core_reviewed_commit": "08a79ca6d65cf1f26481c531cdd5a75f2e9df48c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14039,6 +14039,53 @@
         ".research-cache/evidence/vector-resource-views-linux-20261118-local/vive-vector-resource-views-runtime-first-20261118/summary.json",
         ".research-cache/evidence/vector-resource-views-linux-20261118-local/vive-vector-resource-views-focused-loan-drop-20261118/summary.json"
       ]
+    },
+    "standard_vector_capacity": {
+      "rule": "S-LIBRARY-025",
+      "status": "qualified",
+      "packet_revision": "3f2b77dde9818b015dfce3dbc9cbb327b48be2d6",
+      "implementation_revision": "a46dfea6b493e773c1371fc6b78b68855008a27d",
+      "core_library_revision": "a46dfea6b493e773c1371fc6b78b68855008a27d",
+      "surface_library_revision": "a46dfea6b493e773c1371fc6b78b68855008a27d",
+      "qualification_source_revision": "17d9ad474b9b2fdbdc2f4a04902d39ad73fcff9f",
+      "tools_source": "4cd3c5fa3d1a37a42e592ef036f5a1ff9e6a367d",
+      "guide": "surface/tests/stdlib/vector-capacity/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/vector-capacity/README.md",
+      "cases": "surface/tests/stdlib/vector-capacity/CASES.json",
+      "core_library": "core/std/owned_vector.vive",
+      "library": "surface/std/vector.vive",
+      "scope": "New ordinary Core capacity accessor over existing immutable capacity operation; std.vector.capacity word binding uses unchanged S024 retained-reference adapter. Reports current element-slot capacity, preserves custody and introduces no allocation/backing write.",
+      "qualification": "All 41 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: 18 commands, 12 Reference and 24 native observations, two maps, inline/shared O0/O2. Six independent histories check empty capacities0/4, exact reserve growth1->5, retained spare4, live-element shrink floor5->2 and refused contraction retaining5 with contents intact. Source ChangeRefused publishes the actual mutation Err. Actual capacity queries add no allocation; observed raw outputs, request sizes, completed free callbacks and zero live blocks match literal expectations. The capacity getter always succeeds, so its runtime ordinary Err remains unexecuted. New contraction-aware observer preserves earlier observers; compiler binaries are unchanged. No full-suite rerun, sanitizer, indexing/escaping borrow/native owner ABI, size/performance/token/native theorem claim follows.",
+      "checks": {
+        "focused": {
+          "actual_exit": 0,
+          "methods": 41,
+          "unittest_seconds": 3.124,
+          "supervised_seconds": 3.2426102639874443
+        },
+        "admission": {
+          "actual_exit": 0,
+          "commands": 6,
+          "seconds": 0.7281256589922123
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 13.168911002983805,
+          "counts": {
+            "commands": 18,
+            "Reference": 12,
+            "native": 24,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "note": "Six independent histories, actual mutation refusal; query Err unexecuted. No compiler rebuild or sanitizer run."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/vector-capacity-linux-20261118-local/vive-vector-capacity-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/vector-capacity-linux-20261118-local/vive-vector-capacity-focused-first-20261118/summary.json"
+      ],
+      "limits": "New Core library/Source source, unchanged compiler tools/checker/IR/ABI. Prior length/split/shrink pins distinct. No indexing/generic/stored/escaping borrow/native owner/full allocation/exhaustion/performance/native proof claim."
     }
   }
 }

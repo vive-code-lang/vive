@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.308 / contract 320.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.309 / contract 321.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2402,6 +2402,21 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LIBRARY-025](../../surface/spec/SPEC.md#s-library-025) adds std.vector
+capacity through the S024 call-scoped immutable resource adapter. The Core
+ordinary vector library adds capacity beside len, reading the existing capacity
+operation through an immutable reference. The word instance returns capacity in
+element slots, independently of live length; it neither allocates nor writes
+backing. Its checked reference remains retained on both ordinary exits, with the
+existing scalar-output/singleton projection. Source custody, exact finalizer
+origin, readonly authority and temporary-reference drop obligations remain S024's.
+
+This changes library source and adds a Source binding, not compiler tools, Core
+operations/checker/IR or native ABI. The [capacity cohort](../../surface/tests/stdlib/vector-capacity/QUALIFIED.md) pins
+new library source separately from unchanged tools; prior length/split/shrink
+results remain separate. No general escaping borrows, indexing, native owner
+entry, full allocation/exhaustion or performance/native theorem claim follows.
+
 Surface [S-LIBRARY-024](../../surface/spec/SPEC.md#s-library-024) adapts one
 ordinary finalized word-buffer Source owner to an existing call-scoped immutable
 Core reference. The checked frame has exactly one incoming reference retained
@@ -2419,7 +2434,8 @@ edit and receive edit authority. Existing reference typing does not establish
 global purity, arbitrary lifetime safety or callee-fault unwinding. The
 [dedicated qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md) records actual query and cleanup
 coverage separately from the earlier split/shrink cohorts. Generic, stored or
-escaping resource borrows and capacity/indexing APIs remain separate work.
+escaping resource borrows and indexing remain separate work; S-LIBRARY-025
+separately supplies the checked capacity accessor.
 
 Surface [S-LIBRARY-023](../../surface/spec/SPEC.md#s-library-023) supplies the
 ordinary [std.vector](../../surface/std/vector.vive) module over existing checked

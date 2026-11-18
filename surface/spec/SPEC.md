@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.308 / contract 320.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.309 / contract 321.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7888,6 +7888,30 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-025"></a>
+**S-LIBRARY-025 - Checked word-vector capacity queries.** The ordinary std.vector
+module adds `capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word]`.
+It reads the current backing capacity in element slots, not the live element
+count, a byte length or an address. Count and Refused keep their existing exact
+public nominal identities. The selected Core library accessor uses its existing
+immutable capacity operation; this is a library definition and Source binding,
+not a new compiler primitive or calling convention.
+
+The binding MUST satisfy all S-LIBRARY-024 requirements: one ordinary finalized
+word-buffer owner, one exact both-exit-retained immutable reference, no loans or
+additional inputs, scalar word/singleton outputs, and drop of the temporary on
+both ordinary continuations before guards/publication/cleanup. It preserves the
+original owner's Source custody and readonly authority. No allocation or backing
+write is introduced by reading capacity; surrounding reserve/shrink operations
+retain their own explicit outcomes and contracts.
+
+The [capacity qualification](../../surface/tests/stdlib/vector-capacity/QUALIFIED.md) keeps the new Core library source
+pin separate from the unchanged compiler tools and earlier length/split/shrink
+cohorts. Its finite empty/reserve/spare/shrink/refusal histories are not full-word
+allocation/exhaustion coverage. No indexing, generic Source collection, stored or
+escaping borrow, native owner ABI, performance/size/token or native theorem claim
+is added.
+
 <a id="s-library-024"></a>
 **S-LIBRARY-024 - Call-scoped immutable resource queries.** An explicit checked
 Core binding MAY accept exactly one ordinary finalized Source resource in view
@@ -7922,7 +7946,8 @@ The ordinary std.vector module adds
 `len(view vec:Vector)->Result[Count,Refused] = vector_len[word]` using this adapter.
 Count/Refused retain their existing exact public nominals. The binding is an
 explicit call through the checked library, not an implicit property or a new
-capacity, indexing, iterator, generic-element or escaping-borrow API. Its resource
+capacity, indexing, iterator, generic-element or escaping-borrow API by itself.
+S-LIBRARY-025 separately adds the checked capacity query. Its resource
 contract does not admit a standalone native owner entry. The earlier S023 split
 and shrink cohorts retain their separate pins; only the
 [resource-view qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md) credits the new query.

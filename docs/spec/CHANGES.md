@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 309 / contract 321 - checked word-vector capacity
+
+S-LIBRARY-025 adds an ordinary Core vector capacity accessor using the existing
+immutable capacity operation, and std.vector.capacity via the unchanged S024
+resource-view adapter. Capacity is an element-slot count, independent of live
+length. This is new library/Source source, not new compiler tools, Core checker,
+primitive, IR, ABI or borrowed-resource permission. The original owner and exact
+readonly/drop obligations stay intact; earlier length/split/shrink cohorts retain
+their own pins. No indexing, escaping/generic borrow, full allocation/exhaustion,
+performance or native theorem claim follows.
+
+All 41 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: 18 commands, 12 Reference and 24 native observations, two maps, inline/shared O0/O2. Six independent histories check empty capacities0/4, exact reserve growth1->5, retained spare4, live-element shrink floor5->2 and refused contraction retaining5 with contents intact. Source ChangeRefused publishes the actual mutation Err. Actual capacity queries add no allocation; observed raw outputs, request sizes, completed free callbacks and zero live blocks match literal expectations. The capacity getter always succeeds, so its runtime ordinary Err remains unexecuted. New contraction-aware observer preserves earlier observers; compiler binaries are unchanged. No full-suite rerun, sanitizer, indexing/escaping borrow/native owner ABI, size/performance/token/native theorem claim follows.
+See [capacity qualification](../../surface/tests/stdlib/vector-capacity/QUALIFIED.md) for actual gates and independent histories.
+
 ## Draft 308 / contract 320 - call-scoped resource views
 
 S-LIBRARY-024 bridges exactly one finalized Source word-buffer resource view to
