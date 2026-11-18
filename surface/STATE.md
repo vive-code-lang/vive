@@ -7,30 +7,33 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-029 extends immutable resource queries to ordinary opaque named
-all-word Core carriers. Existing Catalog owner classification is revalidated even
-for seeded physical maps. Exact Source nominal/finalizer/live-duty identities
-remain distinct despite the same Core carrier. Existing opaque deque readers use
-the same one-reference/no-loan/scalar/readonly/both-exit-drop rules. No Core
-library/checker/IR or native ABI change; paired specs are draft313/contract325.
+S-ITER-004 admits one ordinary retained resource view beside existing edit
+helpers in the bounded opaque-module count profile. Canonical family, explicit
+finalizer, signatures, partitions, scopes, one-owner budget and readonly/drop/
+active-loop acquisition checks remain. Endpoints snapshot once and the index
+inherits its exact zero-based nominal; no collection-length bound is inferred.
+Genuine reached get refusal is distinct from early return before later invalid
+work. Core, grammar, lowerer and native ABI remain unchanged; paired draft314 /
+contract326. Production std.vector.find remains while-based and keeps its Search API.
 
 | Pin | Revision |
 | --- | --- |
-| Frozen nominal-view packet | `83820ce7b6fedd388492abac9e8b040de63699b1` |
-| Binder/lowerer implementation | `b7a89ae1d90747e510a3093879630df22e84ee6d` |
-| Compiler tools | `b7a89ae1d90747e510a3093879630df22e84ee6d` |
-| Qualification source | `b3ed6d35e438aa30367eb1c4a7730bb3889a1ede` |
+| Frozen ten-history packet | `fec51e4ab3a45e5a9d08cfa40613bc1309dc4890` |
+| Count-profile implementation | `9b1229ea9341144809bd7fc9ace78e668bcbc410` |
+| Production library, unchanged | `cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7` |
+| Compiler tools | `9b1229ea9341144809bd7fc9ace78e668bcbc410` |
+| Qualification source | `55e9df605ec3fdd5dc8491f3d31ca1ca62e34065` |
 
-Build and 53 focused methods exit 0. All twelve original Source/API/emit/Core child commands exit 0; their combined receiver then exits 1 before fence targets because the frozen mirror-query recipe expected one occurrence and the actor contains two. Original Source, recipe and failed receipt remain unchanged. Additive FENCES-CORRECTION at c03d13ccd corrects only that count; four corrected fence commands produce expected [0,2,0,2] with S_TYPE/S_RESOURCE and supervisor0. Runtime/supervisor exit0: all36 commands,32 Reference/64 native observations,four maps,eight independent histories repeated across two treatments and inline/shared O0/O2. Genuine opaque Deque queries preserve FIFO values,clear/reuse,growth/refusal and two live distinct Source nominal/finalizer identities. Actual raw outputs,backing requests/free callbacks and zero live blocks match literals. Reader ordinary Err remains unexecuted. Nominal flag negatives may reject earlier in existing resource classification; seeded-map revalidation is source-reviewed, with no fabricated positive metadata. No Core/checker/ABI, escaping/host-owned/anchored borrow,purity/fault theorem,full/sanitizer or performance claim follows.
+Build, 87 focused methods and all twelve Source/API/emit/Core admission commands exit 0. Focus includes the new readonly gate/fences and existing count-instance, opaque-module, imported-helper, full-word, borrow and collection suites. Runtime and supervisor exit 0: all 36 commands, 40 Reference and 80 native observations, four maps, ten independent prefix histories repeated across while/count treatments and inline/shared O0/O2. Zero count, first/last/absent results, genuine reached get Err -> ReadRefused, early return before invalid later work, MAX-limit early/refusal paths and later mutation preserve exact results, pop fingerprints, raw outputs and allocation/free callbacks. Original observer and production std.vector remain unchanged; optional production find rewrite is deferred. Existing family/finalizer/explicit-signature, ownerLimit1, scope/stored-sum, readonly/acquisition/take and depth12/13 guards remain. No Core/grammar/lowerer/ABI, general iterator, MAX-extent/termination, full/sanitizer, performance/size/token or theorem claim follows.
 
-All eight owned ELF hosts retired, recovering 229376 allocated bytes (205792 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
+All eight owned ELF hosts retired, recovering 180224 allocated bytes (151776 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
-One catalog-revalidated ordinary opaque named all-word carrier or existing word buffer, exact retained reference and scalar inputs/outputs; readonly/drop/Source identity unchanged. No host/constructible/anchor/paired/field exposure, escaping/generic/pending/policy expansion, Core/native ABI/global-purity/callee-fault/performance/native-proof claim.
+Bounded one-owner ordinary retained view count helper, existing canonical family/finalizer/signature/scope/budget gates. Endpoint snapshots once and index inherits exact nominal; no length relation or MAX extent/termination theorem. Readonly/drop/acquisition/take rules and Core/grammar/lowerer/ABI unchanged; no pending/stored-owning/failure-scope/extra-owner widening or performance/native-proof claim.
 
-[Nominal-view qualification](tests/resources/nominal-views/QUALIFIED.md) records exact producer metadata, source/runtime gates and limits.
-Earlier [vector mutations](tests/stdlib/vector-mutations/QUALIFIED.md),
-[find](tests/stdlib/vector-find/QUALIFIED.md) and query/split/shrink cohorts
-retain their own pins. The accumulated full below predates this adapter extension.
+[Readonly count-helper qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md) records actual gate depth and ten literal histories.
+Earlier [nominal views](tests/resources/nominal-views/QUALIFIED.md),
+[while find](tests/stdlib/vector-find/QUALIFIED.md), mutation/query and
+accumulated full cohorts retain original pins. The full below predates this gate.
 
 The latest accumulated vector-access batch passes 3062 discovered
 methods with no failures, errors or skips. The inspected run exits 0 at source
@@ -114,13 +117,13 @@ checks exit 0. Catalog identity and lexical symlink spelling are preserved;
 there is no new language/ABI permission. The original regression failure and
 [qualified receipt](../docs/research/results/relative-provider-import-linux-20261118.json) remain separate.
 
-The paired reader check exits 0 with 1078 reviewed paths and 28 candidate
-examples. Its initial instruction-wording false positive is preserved; the
+The paired reader check exits 0 with 1084 reviewed paths and 28 candidate
+examples. An earlier instruction-wording false positive is preserved; the
 reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied.
+Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.

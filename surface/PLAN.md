@@ -1018,18 +1018,24 @@ is not MAX extent or allocation-exhaustion coverage.
 independent histories, reusable scalar snapshots and exact single-owner/mapping
 qualification at original pins. No Core/compiler change was required there.
 
-## Current checkpoint: ordinary nominal resource views
+## Delivered: ordinary nominal resource views
 
-[S029 qualification](tests/resources/nominal-views/QUALIFIED.md) records existing
-opaque deque queries over catalog-revalidated ordinary named all-word carriers.
-Seeded physical maps do not bypass classification; shared carriers never merge
-Source nominals, finalizers or duties. Retained exact references, scalar payloads,
-readonly and ordinary-edge drop gates remain. No Core library/checker/IR/native
-ABI or host/anchor/escaping/generic/pending/policy permission follows. The earlier
-accumulated full retains its original pins and predates this extension.
-Paired specifications are draft313 / contract325.
+[S029 qualification](tests/resources/nominal-views/QUALIFIED.md) keeps catalog
+revalidation, exact Source identities and genuine opaque deque query evidence
+at original pins. Physical carrier sharing never merges resource contracts.
 
-Build and 53 focused methods exit 0. All twelve original Source/API/emit/Core child commands exit 0; their combined receiver then exits 1 before fence targets because the frozen mirror-query recipe expected one occurrence and the actor contains two. Original Source, recipe and failed receipt remain unchanged. Additive FENCES-CORRECTION at c03d13ccd corrects only that count; four corrected fence commands produce expected [0,2,0,2] with S_TYPE/S_RESOURCE and supervisor0. Runtime/supervisor exit0: all36 commands,32 Reference/64 native observations,four maps,eight independent histories repeated across two treatments and inline/shared O0/O2. Genuine opaque Deque queries preserve FIFO values,clear/reuse,growth/refusal and two live distinct Source nominal/finalizer identities. Actual raw outputs,backing requests/free callbacks and zero live blocks match literals. Reader ordinary Err remains unexecuted. Nominal flag negatives may reject earlier in existing resource classification; seeded-map revalidation is source-reviewed, with no fabricated positive metadata. No Core/checker/ABI, escaping/host-owned/anchored borrow,purity/fault theorem,full/sanitizer or performance claim follows.
+## Current checkpoint: retained readonly resource count helpers
+
+[S-ITER-004 qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md)
+records ten independent matched histories and the narrow edit-or-view helper
+gate. Endpoint/index nominal and capture rules remain unchanged; a reached get
+Err can produce ReadRefused while an early return avoids invalid later work.
+Count budget, readonly/acquisition/take/scope checks and Core/grammar/lowerer/ABI
+stay unchanged. Optional find while-to-count refactoring preserves the API and
+old frozen cohort. No MAX extent/termination or performance/native theorem follows.
+Paired specifications are draft314 / contract326. Earlier full pins stay separate.
+
+Build, 87 focused methods and all twelve Source/API/emit/Core admission commands exit 0. Focus includes the new readonly gate/fences and existing count-instance, opaque-module, imported-helper, full-word, borrow and collection suites. Runtime and supervisor exit 0: all 36 commands, 40 Reference and 80 native observations, four maps, ten independent prefix histories repeated across while/count treatments and inline/shared O0/O2. Zero count, first/last/absent results, genuine reached get Err -> ReadRefused, early return before invalid later work, MAX-limit early/refusal paths and later mutation preserve exact results, pop fingerprints, raw outputs and allocation/free callbacks. Original observer and production std.vector remain unchanged; optional production find rewrite is deferred. Existing family/finalizer/explicit-signature, ownerLimit1, scope/stored-sum, readonly/acquisition/take and depth12/13 guards remain. No Core/grammar/lowerer/ABI, general iterator, MAX-extent/termination, full/sanitizer, performance/size/token or theorem claim follows.
 
 ## Current accumulated regression
 
@@ -1052,4 +1058,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied.
+Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation.

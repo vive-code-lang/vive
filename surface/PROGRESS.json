@@ -107,7 +107,8 @@
     "Nonescaping std.vector.get uses one immutable resource view plus exact named scalar value inputs, checked retained reference-only ownerViews mapping and word-only local borrow/copy/drop; ordinary bounds Err leaves custody intact and no Source element reference escapes (S-LIBRARY-026).",
     "Ordinary Source std.vector.find composes len/get/while to return exact Search first Found(Count), Missing or ReadRefused, preserving owner/contents/capacity without allocation; normal-provider refusal noncoverage and finite full-word-key scope stay explicit, with no compiler/Core/count-loop gate change (S-LIBRARY-027).",
     "Ordinary std.vector insert/remove/swap_remove aliases use existing checked word instances, retain one edited owner and preserve caller item/index scalar snapshots; ordered versus swap-last results and bounds/growth refusal retain distinct finite qualification, with no compiler/Core/owner-count permission change (S-LIBRARY-028).",
-    "Immutable resource queries admit existing catalog-revalidated ordinary opaque named all-word carriers while preserving exact Source nominal/finalizer/duty identities, retained-reference/scalar/readonly/drop gates and existing vector behavior; no host/anchor/escaping or Core/native ABI expansion (S-LIBRARY-029)."
+    "Immutable resource queries admit existing catalog-revalidated ordinary opaque named all-word carriers while preserving exact Source nominal/finalizer/duty identities, retained-reference/scalar/readonly/drop gates and existing vector behavior; no host/anchor/escaping or Core/native ABI expansion (S-LIBRARY-029).",
+    "Bounded opaque-module count helpers admit one ordinary retained view formal beside edit, preserving family/finalizer/partition/scope/one-owner/readonly/drop/acquisition gates; exact endpoint/index capture semantics distinguish genuine reached read refusal from early return without new Core/grammar/lowerer/ABI authority (S-ITER-004)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -122,7 +123,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "95d9d2823d949f95487265066b654f5e8d5975a8",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied.",
+  "next_milestone": "Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation.",
   "milestones": [
     {
       "id": "S0",
@@ -625,58 +626,51 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-029 ordinary nominal resource views qualified",
-    "implementation_revision": "b7a89ae1d90747e510a3093879630df22e84ee6d",
-    "tools_source": "b7a89ae1d90747e510a3093879630df22e84ee6d",
-    "frozen_packet_revision": "83820ce7b6fedd388492abac9e8b040de63699b1",
-    "qualification_source_revision": "b3ed6d35e438aa30367eb1c4a7730bb3889a1ede",
+    "status": "S-ITER-004 readonly resource count helpers qualified",
+    "implementation_revision": "9b1229ea9341144809bd7fc9ace78e668bcbc410",
+    "library_revision": "cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7",
+    "tools_source": "9b1229ea9341144809bd7fc9ace78e668bcbc410",
+    "frozen_packet_revision": "fec51e4ab3a45e5a9d08cfa40613bc1309dc4890",
+    "qualification_source_revision": "55e9df605ec3fdd5dc8491f3d31ca1ca62e34065",
     "checks": {
       "build": {
         "actual_exit": 0,
-        "seconds": 104.64297895302298
+        "seconds": 60.08637399395229
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 53,
-        "unittest_seconds": 4.885,
-        "supervised_seconds": 5.106718123017345
+        "methods": 87,
+        "unittest_seconds": 4.92,
+        "supervised_seconds": 5.0848861539852805
       },
-      "initial_admission_fence_receiver": {
-        "actual_exit": 1,
-        "seconds": 2.1395777750294656,
-        "commands_completed": 12,
-        "note": "All12 child commands0; original fixture-count assertion stops before fence targets. Preserved."
-      },
-      "corrected_fences": {
+      "admission": {
         "actual_exit": 0,
-        "seconds": 0.972655315999873,
-        "commands": 4,
-        "expected_refusals": 2,
-        "note": "Actual CLI statuses0,2,0,2; exact S_TYPE and S_RESOURCE."
+        "commands": 12,
+        "seconds": 0.7182344809989445
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 51.336770461988635,
+        "seconds": 23.000816118030343,
         "counts": {
           "commands": 36,
-          "Reference": 32,
-          "native": 64,
+          "Reference": 40,
+          "native": 80,
           "maps": 4,
           "ELFs": 8
         },
-        "note": "Eight independent histories repeated across matched treatments; query Err unexecuted. No sanitizer/full rerun."
+        "note": "Ten new histories repeated across matched while/count treatments; genuine ReadRefused and early return. Production find unchanged; no sanitizer/full rerun."
       }
     },
-    "guide": "surface/tests/resources/nominal-views/QUALIFIED.md",
+    "guide": "surface/tests/iteration/readonly-count-helpers/QUALIFIED.md",
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/vector-mutations/QUALIFIED.md",
-      "qualification_source_revision": "b4a0a966e062721049c98525aed8a6267d539942"
+      "guide": "surface/tests/resources/nominal-views/QUALIFIED.md",
+      "qualification_source_revision": "b3ed6d35e438aa30367eb1c4a7730bb3889a1ede"
     },
     "next": [
-      "Admit bounded count-for loops in a single ordinary readonly resource helper while preserving the existing canonical-family, explicit-signature, no-acquisition/transfer, readonly-origin, budget and custody guards. Compare the existing while search with an independently specified count candidate and genuine out-of-range prefix-scan refusal; no Core/grammar or general iterator permission is implied."
+      "Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation."
     ],
     "limits": [
-      "One catalog-revalidated ordinary opaque named all-word carrier or existing word buffer, exact retained reference and scalar inputs/outputs; readonly/drop/Source identity unchanged. No host/constructible/anchor/paired/field exposure, escaping/generic/pending/policy expansion, Core/native ABI/global-purity/callee-fault/performance/native-proof claim."
+      "Bounded one-owner ordinary retained view count helper, existing canonical family/finalizer/signature/scope/budget gates. Endpoint snapshots once and index inherits exact nominal; no length relation or MAX extent/termination theorem. Readonly/drop/acquisition/take rules and Core/grammar/lowerer/ABI unchanged; no pending/stored-owning/failure-scope/extra-owner widening or performance/native-proof claim."
     ],
     "batch_full": {
       "actual_exit": 0,
@@ -742,7 +736,7 @@
     },
     "earlier_batch_full_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
     "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json",
-    "receipt_directory": ".research-cache/evidence/nominal-resource-views-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/readonly-count-helpers-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",
