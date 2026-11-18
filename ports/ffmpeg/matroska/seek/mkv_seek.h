@@ -12,4 +12,11 @@ bool vive_mkv_seek_packet(const uint8_t *, size_t, const uint8_t *, size_t,
                           uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool vive_mkv_seek_index(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool mkv_seek_entry(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
+bool vive_mkv_cue_measure(const uint8_t *, size_t, uint64_t *, uint64_t *, uint64_t *);
+bool vive_mkv_cue_next(const uint8_t *, size_t, uint64_t, uint64_t *, uint64_t *,
+                       uint64_t *, uint64_t *, uint64_t *);
+bool vive_mkv_seek_grow(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool mkv_seek_probe(uint64_t, uint64_t, uint64_t *, uint64_t *);
+bool mkv_seek_rewind(uint64_t);
+bool mkv_seek_pump(uint64_t);
 #endif

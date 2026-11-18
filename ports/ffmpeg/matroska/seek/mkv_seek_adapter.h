@@ -24,3 +24,32 @@ static int matroska_index_seek(AVStream *st, int64_t timestamp, int flags)
         return av_index_search_timestamp(st, timestamp, flags);
     return index == UINT64_MAX ? -1 : (int)index;
 }
+
+typedef struct {
+    MatroskaDemuxContext *demux;
+    AVStream *stream;
+    int flags;
+} ViveMatroskaSeek;
+
+bool mkv_seek_probe(uint64_t host, uint64_t timestamp, uint64_t *index, uint64_t *count)
+{
+    ViveMatroskaSeek *seek = (void *)(uintptr_t)host;
+    *index = matroska_index_seek(seek->stream, timestamp, seek->flags);
+    *count = cffstream(seek->stream)->nb_index_entries;
+    return true;
+}
+
+bool mkv_seek_rewind(uint64_t host)
+{
+    ViveMatroskaSeek *seek = (void *)(uintptr_t)host;
+    const FFStream *stream = cffstream(seek->stream);
+    matroska_reset_status(seek->demux, 0, stream->index_entries[stream->nb_index_entries - 1].pos);
+    return true;
+}
+
+bool mkv_seek_pump(uint64_t host)
+{
+    ViveMatroskaSeek *seek = (void *)(uintptr_t)host;
+    matroska_clear_queue(seek->demux);
+    return matroska_parse_cluster(seek->demux) >= 0;
+}

@@ -11,6 +11,9 @@ CORE = HERE.parents[3] / "core"
 sys.path.insert(0, str(HERE.parents[1] / "upstream"))
 from build import prepare
 
+CUES = ("mkv_cue_measure", "mkv_cue_next")
+ROOTS = ("mkv_seek_index", *CUES, "mkv_seek_grow")
+
 CONFIG = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
           "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
           "--enable-demuxer=matroska,pcm_s16le", "--enable-muxer=matroska,pcm_s16le,data",
@@ -18,19 +21,21 @@ CONFIG = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--di
           "--enable-filter=aformat,aresample,anull"]
 
 
-def library(link, native, cc, runtime=None, source=None):
+def library(link, native, cc, runtime=None, source=None, *, cue_source=None, grow_source=None):
     include = link / "include"
     include.mkdir(parents=True, exist_ok=True)
-    for name in ("mkv_seek.h", "mkv_seek_adapter.h"):
+    for name in ("mkv_seek.h", "mkv_seek_adapter.h", "mkv_cue_adapter.h"):
         shutil.copyfile(HERE / name, include / name)
     objects = []
     for name, module in (("mkv_time_us", HERE.parent / "seek.vive"),
                          ("mkv_seek_cue", HERE.parent / "seek.vive"),
                          ("mkv_seek_packet", HERE / "mapped.vive"),
-                         ("mkv_seek_index", source or HERE / "index.vive")):
+                         ("mkv_seek_index", source or HERE / "index.vive"),
+                         *((root, cue_source or HERE / "cues.vive") for root in CUES),
+                         ("mkv_seek_grow", grow_source or HERE / "grow.vive")):
         c = link / (name + ".c")
         cmd = [native, "export", module, name, "vive_" + name]
-        if name == "mkv_seek_index":
+        if name in ("mkv_seek_index", "mkv_seek_grow"):
             cmd += ["--trust-foreign-module", module]
         with c.open("w") as dest:
             subprocess.run(cmd, stdout=dest, check=True)

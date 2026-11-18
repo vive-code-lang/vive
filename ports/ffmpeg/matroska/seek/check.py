@@ -6,11 +6,13 @@ from pathlib import Path
 import platform
 import shlex
 import struct
+import sys
 import subprocess
 from runpy import run_path
 
-from native_build import CORE, HERE, library
-from avclient import client_link
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from matroska.seek.native_build import CORE, HERE, ROOTS, library
+from upstream.avclient import client_link
 
 helpers = run_path(str(HERE.parent / "check.py"))
 element, uint, block, cluster = (helpers[k] for k in ("element", "uint", "block", "cluster"))
@@ -76,9 +78,9 @@ def api(tree, tmp):
 def mutant(tree, tmp, native, runtime, cc):
     path = tmp / "index.vive"
     source = (HERE / "index.vive").read_text()
-    branch = "eq back 0 -> forward backward"
+    branch = "if back == 0"
     assert source.count(branch) == 1
-    path.write_text(source.replace(branch, "eq back 0 -> backward forward"))
+    path.write_text(source.replace(branch, "if back != 0"))
     archive = library(tmp / "mutant", native, cc, runtime, path)
     lines = run(["make", "-snW", "libavformat/libavformat.a", "V=1", "ffprobe_g"], tree).decode().splitlines()
     args, = [shlex.split(line) for line in lines if " -o ffprobe_g " in line]
@@ -91,7 +93,9 @@ def mutant(tree, tmp, native, runtime, cc):
 
 def checked_view(link, tmp, cc):
     shared = tmp / "mkv_seek.so"
-    subprocess.run([cc, "-shared", str(link / "mkv_seek_packet.o"), "-o", shared], check=True)
+    obj = tmp / "mkv_seek_packet.o"
+    obj.write_bytes(run(["ar", "-p", link / "libvive_mkvseek.a", obj.name]))
+    subprocess.run([cc, "-shared", obj, "-o", shared], check=True)
     f = ctypes.CDLL(str(shared)).vive_mkv_seek_packet
     word = ctypes.c_uint64
     f.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, word,
@@ -102,10 +106,11 @@ def checked_view(link, tmp, cc):
 
 def check(stock, checked, work, native, runtime, cc):
     work.mkdir(parents=True, exist_ok=True)
-    for tree, expected in ((stock, []), (checked, ["vive_mkv_seek_index"])):
+    covered = {"vive_" + name for name in ROOTS}
+    for tree, expected in ((stock, set()), (checked, covered)):
         assert run([tree / "ffprobe", "-version"]).splitlines()[0].startswith(b"ffprobe version 8.1.1 ")
         undefined = run(["nm", "-u", tree / "libavformat/matroskadec.o"]).decode().splitlines()
-        assert sorted(line.split()[-1] for line in undefined if "vive_" in line) == expected
+        assert {line.split()[-1].lstrip("_") for line in undefined} & covered == expected
     controls = [api(tree, work) for tree in (stock, checked)]
     changed = mutant(checked, work, native, runtime, cc)
     lookup = checked_view(checked.parent / "link", work, cc)
@@ -163,7 +168,7 @@ def check(stock, checked, work, native, runtime, cc):
             assert data[0] == data[1] and data[0], (name, stream)
             clips.append({"case": name, "stream_index": stream, "encoded_bytes": len(data[0])})
     return {"ffmpeg": "8.1.1", "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
-            "host": platform.system() + " " + platform.machine(), "candidate_imports": ["vive_mkv_seek_index"],
+            "host": platform.system() + " " + platform.machine(), "candidate_imports": sorted(covered),
             "stock_imports": [], "source_direction_mutant": mutation, "cases": records,
             "repeated_intervals": repeated, "ffmpeg_clips": clips}
 
