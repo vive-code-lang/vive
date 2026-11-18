@@ -1,0 +1,1292 @@
+{
+  "schema": "record-payload-library-consumer-authored-sites-1",
+  "status": "authored origins only; actual maps unrun",
+  "sites": [
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 43,
+      "column": 3,
+      "authored": "match open_a() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 46,
+      "column": 7,
+      "authored": "match open_b() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 48,
+      "column": 11,
+      "authored": "closed_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 52,
+      "column": 11,
+      "authored": "computed:Score := 0;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 53,
+      "column": 11,
+      "authored": "match library_value(gate) {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 54,
+      "column": 13,
+      "authored": "Ok(pair) => { computed = score_pair(pair,left_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 55,
+      "column": 13,
+      "authored": "Err(code) => { computed = safe_score(17+Score(code),right_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 57,
+      "column": 11,
+      "authored": "result_b := finish(b);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 58,
+      "column": 11,
+      "authored": "result_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 59,
+      "column": 11,
+      "authored": "match result_b {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 60,
+      "column": 13,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 62,
+      "column": 15,
+      "authored": "match result_a {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 63,
+      "column": 17,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 64,
+      "column": 17,
+      "authored": "Ok(_) => { return Ok(computed); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Err(3);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 75,
+      "column": 3,
+      "authored": "using keep a := open_a();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 76,
+      "column": 3,
+      "authored": "using keep b := open_b();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 77,
+      "column": 3,
+      "authored": "computed:Score := 0;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 78,
+      "column": 3,
+      "authored": "match library_value(gate) {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 79,
+      "column": 5,
+      "authored": "Ok(pair) => { computed = score_pair(pair,left_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 80,
+      "column": 5,
+      "authored": "Err(code) => { computed = safe_score(17+Score(code),right_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 82,
+      "column": 3,
+      "authored": "closed_b := finish(b)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 83,
+      "column": 3,
+      "authored": "closed_a := finish(a)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 84,
+      "column": 3,
+      "authored": "return Ok(computed);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Err(3);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "shape": "result",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 43,
+      "column": 3,
+      "authored": "match open_a() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 46,
+      "column": 7,
+      "authored": "match open_b() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 48,
+      "column": 11,
+      "authored": "closed_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 52,
+      "column": 11,
+      "authored": "computed:Score := match library_value(gate) { Ok(pair) => score_pair(pair,left_trip(mode)); Err(code) => safe_score(17+Score(code),right_trip(mode)); };",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 53,
+      "column": 11,
+      "authored": "result_b := finish(b);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 54,
+      "column": 11,
+      "authored": "result_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 55,
+      "column": 11,
+      "authored": "match result_b {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 56,
+      "column": 13,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 58,
+      "column": 15,
+      "authored": "match result_a {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 59,
+      "column": 17,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 60,
+      "column": 17,
+      "authored": "Ok(_) => { return Ok(computed); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Err(3);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 71,
+      "column": 3,
+      "authored": "using keep a := open_a();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 72,
+      "column": 3,
+      "authored": "using keep b := open_b();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 73,
+      "column": 3,
+      "authored": "computed:Score := match library_value(gate) { Ok(pair) => score_pair(pair,left_trip(mode)); Err(code) => safe_score(17+Score(code),right_trip(mode)); };",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 74,
+      "column": 3,
+      "authored": "closed_b := finish(b)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 75,
+      "column": 3,
+      "authored": "closed_a := finish(a)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 76,
+      "column": 3,
+      "authored": "return Ok(computed);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Err(3);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "shape": "result",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 43,
+      "column": 3,
+      "authored": "match open_a() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 46,
+      "column": 7,
+      "authored": "match open_b() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 48,
+      "column": 11,
+      "authored": "closed_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 52,
+      "column": 11,
+      "authored": "computed:Score := 0;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 53,
+      "column": 11,
+      "authored": "match library_value(gate) {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 54,
+      "column": 13,
+      "authored": "Have(pair) => { computed = score_pair(pair,left_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 55,
+      "column": 13,
+      "authored": "Short(code) => { computed = safe_score(Score(code)*10+3,right_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 57,
+      "column": 11,
+      "authored": "result_b := finish(b);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 58,
+      "column": 11,
+      "authored": "result_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 59,
+      "column": 11,
+      "authored": "match result_b {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 60,
+      "column": 13,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 62,
+      "column": 15,
+      "authored": "match result_a {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 63,
+      "column": 17,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 64,
+      "column": 17,
+      "authored": "Ok(_) => { return Ok(computed); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Short(9);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_plain",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 75,
+      "column": 3,
+      "authored": "using keep a := open_a();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 76,
+      "column": 3,
+      "authored": "using keep b := open_b();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 77,
+      "column": 3,
+      "authored": "computed:Score := 0;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 78,
+      "column": 3,
+      "authored": "match library_value(gate) {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 79,
+      "column": 5,
+      "authored": "Have(pair) => { computed = score_pair(pair,left_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 80,
+      "column": 5,
+      "authored": "Short(code) => { computed = safe_score(Score(code)*10+3,right_trip(mode)); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 82,
+      "column": 3,
+      "authored": "closed_b := finish(b)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 83,
+      "column": 3,
+      "authored": "closed_a := finish(a)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 84,
+      "column": 3,
+      "authored": "return Ok(computed);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Short(9);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "shape": "named",
+      "treatment": "control",
+      "entry": "run_keep",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 43,
+      "column": 3,
+      "authored": "match open_a() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 46,
+      "column": 7,
+      "authored": "match open_b() {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 48,
+      "column": 11,
+      "authored": "closed_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 52,
+      "column": 11,
+      "authored": "computed:Score := match library_value(gate) { Have(pair) => score_pair(pair,left_trip(mode)); Short(code) => safe_score(Score(code)*10+3,right_trip(mode)); };",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 53,
+      "column": 11,
+      "authored": "result_b := finish(b);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 54,
+      "column": 11,
+      "authored": "result_a := finish(a);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 55,
+      "column": 11,
+      "authored": "match result_b {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 56,
+      "column": 13,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 58,
+      "column": 15,
+      "authored": "match result_a {",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 59,
+      "column": 17,
+      "authored": "Err(code) => { return Err(code); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 60,
+      "column": 17,
+      "authored": "Ok(_) => { return Ok(computed); }",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Short(9);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_plain",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 71,
+      "column": 3,
+      "authored": "using keep a := open_a();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 72,
+      "column": 3,
+      "authored": "using keep b := open_b();",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 73,
+      "column": 3,
+      "authored": "computed:Score := match library_value(gate) { Have(pair) => score_pair(pair,left_trip(mode)); Short(code) => safe_score(Score(code)*10+3,right_trip(mode)); };",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 74,
+      "column": 3,
+      "authored": "closed_b := finish(b)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 75,
+      "column": 3,
+      "authored": "closed_a := finish(a)?;",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 76,
+      "column": 3,
+      "authored": "return Ok(computed);",
+      "role": "entry acquisition/record-payload selection/scalar use/cleanup"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 25,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 29,
+      "column": 3,
+      "authored": "checked:Tiny := Tiny(trip);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 37,
+      "column": 3,
+      "authored": "original := produce(gate);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 38,
+      "column": 3,
+      "authored": "kept := original;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 39,
+      "column": 3,
+      "authored": "original = Short(9);",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "shape": "named",
+      "treatment": "candidate",
+      "entry": "run_keep",
+      "line": 40,
+      "column": 3,
+      "authored": "return kept;",
+      "role": "reachable library returned-outcome snapshot/retag or selected payload guard"
+    }
+  ],
+  "requirements": [
+    "Selected native/model maps retain actual acquisitions, record/scalar payload arm selections, scalar publication and terminal origins.",
+    "Reachable library save/retag/return and both selected arm guard sites remain source-derived in both call modes.",
+    "Map presence/scalar outputs do not reveal every internal outcome lane/padding word or exact snapshot timing.",
+    "Source positions require positive authored columns and bounded generated Core line numbers."
+  ]
+}
