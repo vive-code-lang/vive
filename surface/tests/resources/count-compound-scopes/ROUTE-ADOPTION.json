@@ -1,0 +1,112 @@
+{
+  "schema": "count-compound-route-header-adoption-1",
+  "status": "additive pre-permission Source control correction; no target runs by drafting agent; original frozen rows and first failure preserved",
+  "base_anchors": [{"text": "module counted_record;", "count": 1}, {"text": "pub run_keep(", "count": 1}, {"text": "pub run_replace(", "count": 1}, {"text": "    picked:Pair := select(step,mode);", "count": 2}],
+  "rows": [
+    {
+      "id": "unrelated-count-must-not-grant-while-site",
+      "base": "record-control.vive",
+      "control_append": "\nunused_while()->Result[Total,Code] {\n  using keep a := open_a();\n  while false {\n    picked:Pair := select(0,0);\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nunused_while()->Result[Total,Code] {\n  using keep a := open_a();\n  while false {\n    picked:Pair := match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "complete paired append to frozen record control; append text for unrelated while is identical to the original FENCES recipe, base intentionally keeps prechange controls admitted",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    },
+    {
+      "id": "count-header",
+      "base": "record-control.vive",
+      "control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for j in 0..Count((select(0,0)).left) {}\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for j in 0..Count((match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); }).left) {}\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "original complete append recipe plus one Count(endpoint) conversion; compound record match remains in the actual count header",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    },
+    {
+      "id": "nested-count-body",
+      "base": "record-control.vive",
+      "control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..limit {\n      picked:Pair := select(0,0);\n    }\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..limit {\n      picked:Pair := match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n    }\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "complete paired append to frozen record control; append text for unrelated while is identical to the original FENCES recipe, base intentionally keeps prechange controls admitted",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    },
+    {
+      "id": "count-inside-while-body",
+      "base": "record-control.vive",
+      "control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  while false {\n    for j in 0..limit {\n      picked:Pair := select(0,0);\n    }\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  while false {\n    for j in 0..limit {\n      picked:Pair := match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n    }\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "complete paired append to frozen record control; append text for unrelated while is identical to the original FENCES recipe, base intentionally keeps prechange controls admitted",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    },
+    {
+      "id": "while-inside-count-body",
+      "base": "record-control.vive",
+      "control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    while false {\n      picked:Pair := select(0,0);\n    }\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    while false {\n      picked:Pair := match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n    }\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "complete paired append to frozen record control; append text for unrelated while is identical to the original FENCES recipe, base intentionally keeps prechange controls admitted",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    },
+    {
+      "id": "nested-count-header",
+      "base": "record-control.vive",
+      "control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..Count((select(0,0)).left) {}\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..Count((match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); }).left) {}\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "original complete append recipe plus one Count(endpoint) conversion; compound record match remains in the actual count header",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    },
+    {
+      "id": "post-count-site",
+      "base": "record-control.vive",
+      "control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {}\n  picked:Pair := select(0,0);\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {}\n  picked:Pair := match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_message": "record match sites require ordinary policy-free local owners",
+      "source_recipe": "complete paired append to frozen record control; append text for unrelated while is identical to the original FENCES recipe, base intentionally keeps prechange controls admitted",
+      "baseline_control_expected": "admit before and after future count permission",
+      "baseline_candidate_expected": "same S_UNSUPPORTED before and after future count permission"
+    }
+  ],
+  "header_corrections": [
+    {
+      "id": "count-header",
+      "original_file": "ROUTE-CASES.json",
+      "original_control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for j in 0..(select(0,0)).left {}\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "original_candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for j in 0..(match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); }).left {}\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "new_control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for j in 0..Count((select(0,0)).left) {}\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "new_candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for j in 0..Count((match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); }).left) {}\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "changed_endpoint_lines_per_side": 1,
+      "original_control_status": "observed S_TYPE: count iteration requires a zero-based numeric domain",
+      "original_candidate_status": "not reached; no candidate policy-refusal evidence from the failed control",
+      "unchanged_candidate_expectation": {"code": "S_UNSUPPORTED", "message": "record match sites require ordinary policy-free local owners"}
+    },
+    {
+      "id": "nested-count-header",
+      "original_file": "ROUTE-CASES.json",
+      "original_control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..(select(0,0)).left {}\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "original_candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..(match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); }).left {}\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "new_control_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..Count((select(0,0)).left) {}\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "new_candidate_append": "\nedge_case(limit:Count)->Result[Total,Code] {\n  using keep a := open_a();\n  for i in 0..limit {\n    for j in 0..Count((match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); }).left) {}\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "changed_endpoint_lines_per_side": 1,
+      "original_control_status": "not reached in first run; same Positive endpoint problem inferred from source",
+      "original_candidate_status": "not reached; no candidate policy-refusal evidence from the failed control",
+      "unchanged_candidate_expectation": {"code": "S_UNSUPPORTED", "message": "record match sites require ordinary policy-free local owners"}
+    }
+  ],
+  "first_baseline_report": "/tmp/vive-count-compound-fences-baseline-20261118/report.json",
+  "first_baseline_failure": "/tmp/vive-count-compound-fences-baseline-20261118/failure.txt"
+}
