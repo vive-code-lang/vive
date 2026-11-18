@@ -44,7 +44,7 @@ private fn discover job link total -> converts reasons
           nc += 1
         record_merger(job,nr,merger)?
         nr += 1
-  return nc nr
+  return nc, nr
 
 private fn settle job link ctx converter total nosys -> code
   validate_refs(ctx)?
@@ -133,7 +133,7 @@ fn gd_query_round counters:mutbytes job graph again invalid nosys io -> code
       if !restart
         link = link_at(filter,0,j)?
         if link
-          rc = merge_link(edit counters,job,graph,link,invalid,nosys)?
+          rc = merge_link(counters,job,graph,link,invalid,nosys)?
           if rc >> 63 return rc
           restart = rc
     i = if restart then 0 else i + 1
