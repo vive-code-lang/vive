@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.286 / contract 298.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5e46cc839aa2b64cb3b290e502cc69e5db879c2c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.287 / contract 299.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5e46cc839aa2b64cb3b290e502cc69e5db879c2c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -301,6 +301,8 @@ contexts remain excluded. S-INFER-003 separately permits the pure scalar-payload
 inside numeric templates, with unchanged exact scalar result and template
 signatures. Other template outcomes remain excluded. This is not a general
 custody-neutral or native refinement proof. [Surface scalar match rule](../../surface/spec/SPEC.md#s-outcome-016).
+S-OUTCOME-021 separately extends ordinary resource-free word joins to checked
+copyable record results/payloads; existing resource-site certificates stay scalar.
 
 Surface [S-OUTCOME-017](../../surface/spec/SPEC.md#s-outcome-017) records the
 whole ordinary pure scalar helper cohort inside an admitted resource graph.
@@ -412,6 +414,30 @@ and [qualification](../../surface/tests/resources/scoped-duty-matches/QUALIFIED.
 payload, raw-trap and physical observer boundaries. Previous S018/S019 cohorts
 and named adoptions retain their own pins; no broader native refinement,
 resource protocol, performance or whole-agent result follows.
+
+Surface [S-OUTCOME-021](../../surface/spec/SPEC.md#s-outcome-021) admits
+known exact copyable record match results and scalar/record outcome payloads
+only when Source resources, owner mappings and private carriers are absent.
+The checked record-width table must contain a positive width at most256 words,
+and the type must have no physical owning carrier. Outcome-valued results and
+resource-graph compound joins remain excluded.
+
+The frontend allocates all result words fresh, checks exact operand arities,
+recursively guards the selected complete record and assigns every lane before
+continuation. Existing snapshots preserve record payloads and overlapping
+sources. Static arm checking, nominality, scope, selected evaluation, cleanup
+state and conservative bounds remain. Core admission verifies ordinary word
+initialization and flow; no new variant, instruction, ABI, grant or theorem is
+introduced by this Source join.
+
+Existing provider-free flat record native ABI admission is unchanged. Existing
+provider-bound and unsupported compound-entry gates also remain. A Source
+record expression neither disables an admitted export nor grants unsupported
+transport. The [correction](../../surface/tests/record-match-value/ADOPTION-CORRECTION.json)
+preserves the original mistaken blanket refusal expectation separately.
+The [qualification](../../surface/tests/record-match-value/QUALIFIED.md) separates actual Core admission,
+reference values and native callback/publication observations. Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
+No broader resource, native refinement or performance claim follows.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

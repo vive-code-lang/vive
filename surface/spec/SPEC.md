@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.286 / contract 298.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5e46cc839aa2b64cb3b290e502cc69e5db879c2c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.287 / contract 299.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `5e46cc839aa2b64cb3b290e502cc69e5db879c2c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2857,8 +2857,10 @@ S-OUTCOME-019 admits already-authorized ordinary duty lists at those pure sites;
 S-OUTCOME-020 separately composes existing keep/replace failure scopes. Host schemas, host/view/text
 signatures, task contexts and spawn effects remain excluded. Logical/physical
 frame expressions, numeric
-templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
-outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
+templates beyond the S-INFER-003 pure scalar/Result slice and owning/pending/
+outcome-result joins remain excluded. S-OUTCOME-021 separately admits checked
+copyable record results and record payloads only in ordinary resource-free
+graphs; it does not widen the scalar resource-site certificates. A scalar
 result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies exact
 expression-site proof, and S-OUTCOME-019 applies its unchanged-state check to an
 already-admitted ordinary duty list. Other resource-bearing joins require a
@@ -3183,6 +3185,74 @@ bytes, pins, failures and limits. Native finalizer evidence must come from the
 new actual run; it cannot be inferred from model output or observer reuse.
 Broader phases, mixed policies, asynchronous cleanup, native ownership proofs,
 speed/size/token and whole-agent gains remain separate.
+
+<a id="s-outcome-021"></a>
+**S-OUTCOME-021 - Closed record match values.** In an ordinary resource-free
+Source graph, a match expression MAY return an already-known exact copyable
+record type. The matched outcome MAY carry scalar or closed copyable record
+payloads, including previously admitted nested records. A scalar result MAY
+also select a record payload under this same shape restriction. Outcome-valued
+expression results remain outside this successor.
+
+A participating record MUST have a checked positive width no greater than
+256 words in the existing record-layout table and no `Ownership.coreType?`
+physical carrier. The graph MUST have no Source resources, owner mappings or
+private owner carriers. A record spelling, equal width or shared layout alone
+does not establish copyability. Existing validation of field types, cycles,
+canonical nominal identities, visibility and layout budgets remains mandatory.
+Host/view/text authority, task/spawn contexts and broader numeric-template
+contracts receive no new permission.
+
+The result context MUST be known before checking the match. Exact nominal
+unification, exhaustive distinct alternatives, logical payload arity, fresh
+arm-local bindings, expression budgets and static checking of every arm are
+unchanged. Payload record lanes are snapshots; arm-local names cannot escape.
+The scrutinee executes once, then only the selected arm executes. Constructor
+fields execute once in their existing order; an unselected dynamic trap or
+callback MUST NOT run. Statically invalid expressions still refuse in an
+unselected arm.
+
+Lowering MUST reserve the full checked-width vector of fresh result word
+places without fabricating a default record. Every successful arm MUST produce
+exactly that width. Its entire selected record is recursively guarded before
+all lanes are assigned to the common vector. The numeric-only `guardResult`
+operation is insufficient for a composite: existing `Aggregate.guardValue`
+checks the record's exact scalar leaves recursively. The resulting Value
+retains every operand/tail lane and the checked composite kind. Truncating a
+zip or assigning only the first lane cannot establish initialization.
+
+The common scalar path preserves its existing bounds optimization. Scrutinee
+and arm widths are checked explicitly, each arm starts from the common bounds,
+and joined bounds remain conservative. Existing payload snapshots, simultaneous
+word assignment and complete cleanup-state checks/restoration are reused.
+A selected trap takes the ordinary refusal path before any joined value is
+read or caller outputs are published. No zero-filled mutable result workaround
+is required; the Positive2..9 example has no legal zero field initializer.
+
+This is a local word-layout extension, not a physical Core variant or owner
+join. The S018/S019/S020 resource-graph certificates remain scalar-only. Owning
+products/results, retained/pending/temporary duties, resource-provider authority,
+record policies and custody transfer gain no permission. Core uses its existing
+checked word places, dispatch, guards, moves, labels and joins; no parser form,
+Core instruction, new ABI, grant or formal theorem is added.
+
+Existing native admission is preserved. Provider-free flat record exports that
+already satisfy the declared native record ABI remain admitted. Provider-bound
+or other unsupported compound layouts retain their actual existing `S_ENTRY`
+gates. Neither the frozen packet's erroneous blanket Source-only claim nor an
+internal record join can add or remove native record transport. The
+[adoption correction](../tests/record-match-value/ADOPTION-CORRECTION.json)
+records that distinction without rewriting the original frozen expectation.
+
+The [complete example](examples/record-match-value.vive),
+[design](../tests/record-match-value/DESIGN.md) and
+[qualification guide](../../surface/tests/record-match-value/QUALIFIED.md) preserve twelve contextual histories:
+asymmetric two-word snapshots, nested three-word payloads and selected-field
+callback order, each with success/unselected-trap/selected-trap controls.
+Reference values and native event/canary/sentinel observations remain distinct.
+Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
+No native proof, compiler/runtime speed, binary-size, token or whole-agent
+improvement follows from this finite connector.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

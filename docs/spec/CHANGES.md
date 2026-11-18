@@ -1,5 +1,27 @@
 # Specification changes
 
+## Draft 287 / contract 299 — closed record match values
+
+S-OUTCOME-021 extends ordinary resource-free match expressions to an already-known
+exact copyable record result and scalar/record outcome payloads. Positive checked
+word width1..256 and no physical owner carrier are mandatory. Full fresh vectors,
+exact arity checks and recursive selected-record guards precede complete lane
+assignment. Existing scopes, selected evaluation, scalar bounds, nominality,
+cleanup snapshots and resource-graph scalar certificates remain.
+
+Outcome-valued results remain deferred. No parser/Core instruction, owning join,
+ABI, grant or theorem changes. Existing provider-free flat record ABI admission
+and provider-bound/unsupported compound S_ENTRY gates are preserved. The frozen
+packet's broad Source-only statement is corrected additively, with its first
+focused failure retained. API-SELECTION similarly preserves the two original
+API-scope failures and unchanged public contracts/behavior literals.
+
+Both references, VC-003/007 and all scalar/development/resource-boundary mirrors
+record the change. Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
+See the [qualification](../../surface/tests/record-match-value/QUALIFIED.md) for exact source/tool pins,
+actual outcomes and retained corrections; no new performance or whole-agent
+claim is made by this editorial pair.
+
 ## Draft 286 / contract 298 — pure scalar sites with checked failure policies
 
 S-OUTCOME-020 permits already-admitted keep/replace duties at existing exact
