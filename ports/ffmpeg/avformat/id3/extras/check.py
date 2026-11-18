@@ -14,7 +14,8 @@ ROOT = HERE.parents[4]
 sys.path.insert(0,str(ROOT))
 from ports.ffmpeg.avformat.id3.extras.build import ENTRIES, objects
 from ports.ffmpeg.avformat.id3.extras.fixtures import cases, embedded
-from ports.ffmpeg.mpaudio.spectral_registered_check import compile_command, make_command
+from ports.ffmpeg.upstream.avclient import compile_command, make_command
+from ports.ffmpeg.upstream.avcodec_client import compile_unit_probe
 
 SOURCE = 'libavformat/id3v2.c'
 
@@ -61,10 +62,21 @@ def build(args):
         yield target
 
 
+def registered(args):
+    targets = []
+    for name, build_dir in (("reference", args.stock), ("checked", args.vive)):
+        work = args.work.resolve() / name
+        work.mkdir(exist_ok=True, parents=True)
+        compile_unit_probe(build_dir, SOURCE, HERE / "probe.c", work / "probe")
+        targets.append(work)
+    return targets
+
+
 def run(args):
     work = args.work.resolve()
     work.mkdir(parents=True,exist_ok=True)
-    reference, checked = build(args)
+    reference, checked = registered(args) if args.vive else build(args)
+    products = (args.stock.resolve(), args.vive.resolve()) if args.vive else (reference, checked)
     rows = list(cases())
     input_file = work/'cases.bin'
     input_file.write_bytes(b''.join(body for _,body in rows))
@@ -94,7 +106,7 @@ def run(args):
             path=work/(sample.stem+f'-id3v2.{version}.mp3')
             path.write_bytes(embedded(version)+sample.read_bytes())
             params=['-v','error','-show_streams','-show_chapters','-show_format','-show_packets','-show_data','-of','json',path]
-            runs=[subprocess.run([t/'ffprobe',*params],capture_output=True,check=True) for t in (reference,checked)]
+            runs=[subprocess.run([t/'ffprobe',*params],capture_output=True,check=True) for t in products]
             def normalize(data):
                 return re.sub(rb' @ 0x[0-9a-fA-F]+\]',b' @ <ptr>]',data)
             assert runs[0].stdout == runs[1].stdout and normalize(runs[0].stderr)==normalize(runs[1].stderr),path
@@ -113,6 +125,7 @@ def run(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--vive', type=Path, help='test the matching registered build')
     parser.add_argument('--stock',type=Path,required=True)
     parser.add_argument('--work',type=Path,required=True)
     parser.add_argument('--samples',type=Path,required=True)
