@@ -115,11 +115,13 @@ def main():
             run(label+'-emit',[ROOT/'surface/vive','emit-core-export',source,'--entry',entry,'--export-name','surface_export','--calls',calls,'--core-library',library,'--core-query','compiled','--lake',args.lake,'--output',path,'--map',mapping]);register(path);register(mapping)
             mapped=json.loads(mapping.read_text());require(mapped['source']==source.name and mapped['mappings'],'actual map source differs or is empty')
             core_lines=path.read_text().splitlines();source_lines=source.read_text().splitlines()
+            # Single-file maps declare their primary source once in the header.
+            # Explicit per-row sources still override it for multi-file products.
             for item in mapped['mappings']:
                 require(0<item['core_line']<=len(core_lines) and item['column']>0,'invalid generated origin')
-                if item.get('source')==source.name:require(0<item['line']<=len(source_lines),'invalid authored origin')
+                if item.get('source',mapped['source'])==source.name:require(0<item['line']<=len(source_lines),'invalid authored origin')
             expected_sites=[site for site in authored['sites'] if site['file']==cases['treatments'][source.stem] and site_entries[(site['file'],site['line'])]==entry]
-            for site in expected_sites:require(any(item.get('source')==source.name and item['line']==site['line'] for item in mapped['mappings']),'selected entry lost an authored source origin')
+            for site in expected_sites:require(any(item.get('source',mapped['source'])==source.name and item['line']==site['line'] for item in mapped['mappings']),'selected entry lost an authored source origin')
             report['source_maps'].append(dict(label=label,treatment=source.stem,entry=entry,calls=calls,path=str(mapping),expected_sites=expected_sites,observed=mapped));save()
             run(label+'-Core',[tools['vive'],'check',path])
         planned=5+(1+len(entries))*len(clients)+sum(6+len(opts)*(1+sum(row['entry']==entry for row in rows)) for _,entry,_ in cells)+1
