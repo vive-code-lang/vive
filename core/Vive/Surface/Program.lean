@@ -22,6 +22,9 @@ structure LoadOptions extends Frontend.Options where
 
 /-- Admit a frozen module graph, including the exact topology restored by authoring tools. -/
 def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := do
+  let providerFile <- options.provider.mapM fun file => do
+    if file.isAbsolute then return file
+    return (<- IO.currentDir) / file
   let provider ← match options.providerInterface, options.provider with
     | some api,_ =>
       let entry := graph.modules[0]!
@@ -33,7 +36,7 @@ def ofGraph (graph : ModuleGraph) (options : LoadOptions := {}) : IO Program := 
   unless ← graph.unchanged do
     let entry := graph.modules[0]!
     return ← IO.ofExcept (failAt entry.label entry.parsed.name.toSite "S_STALE" "module source changed during checking")
-  return {toFrontend := frontend, providerFile := options.provider}
+  return {toFrontend := frontend, providerFile}
 
 def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option String := none) : IO Program := do
   let standalone := (options.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
