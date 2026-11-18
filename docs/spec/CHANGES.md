@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 307 / contract 319 - checked std.vector Source library
+
+S-LIBRARY-023 documents the ordinary production word-vector module without a new
+compiler profile. Public Count/Value/Vector and singleton result domains retain
+existing checked owner/binding/JSON rules; append uses S021/S022. Full API binding
+admission is separate from current split/grow/refusal runtime coverage. Reserve,
+append and shrink are admission-only here; contraction needs a separate observer.
+No borrow/generic/owned-element/native-owner or full-word-element/exhaustion
+permission is inferred. Core IR, grammar, schemas, ABI and grants are unchanged.
+
+The maintained std.vector module admits eleven public/private word-vector bindings against existing checked Core without compiler changes. Eight actual Source/API/emit/Core checks and 33 focused methods exit 0, including exact vendored bytes/full-word API and nominal/private/provider/native-entry refusals. At source d5ff26096 with tools 6b7743067, the receiver/supervisor exit 0 in 22.181 seconds: 18 commands, 20 Reference and 40 native observations, two maps, four retired ELF hosts and ten NEW independently authored split/growth/refusal/index-bound/raw-trap histories. Exact prefix/suffix fingerprints, allocation requests/counts, denial preservation and zero live blocks agree; unchanged C observer asserts raw sentinels. This cohort executes init/push/pop/release/split; reserve/reserve_exact/append/shrink bindings are admission coverage only here. Prior append evidence remains separate. The growth-only observer cannot qualify contraction; no shrink execution is claimed. Full-word MAX is tested as index, not arbitrary full-word element or allocator-exhaustion coverage. No len/capacity borrowed-resource connector, generic/owning elements, native owner ABI, new compiler permission or performance/size/token/native proof claim.
+See [qualification](../../surface/tests/stdlib/vector/QUALIFIED.md) for exact operation credit and pins.
+
 ## Draft 306 / contract 318 - export path correction
 
 Relative `--core-library` arguments now retain their intended target when the

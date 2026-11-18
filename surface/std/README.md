@@ -110,6 +110,6 @@ separate vector only on success. Both outcomes require ordinary resource checks.
 
 The module declares word elements and full-word count/value boundaries. These are
 library transport contracts. Generic elements, borrowed views and length/capacity
-queries retain separate connectors. The split application is being qualified against
-finite values and allocation cases; shrinking needs an observer that supports
-contraction before runtime coverage is claimed. See the vector test checkpoint.
+queries retain separate connectors. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
+values and allocation cases. Shrink bindings are admitted, with runtime coverage
+pending a separate observer that supports contraction.

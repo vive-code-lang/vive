@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.306 / contract 318.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `29a2b5e80df61d12d546a10204a7e9eaf2eb63ba`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.307 / contract 319.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `29a2b5e80df61d12d546a10204a7e9eaf2eb63ba`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7885,6 +7885,50 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-023"></a>
+**S-LIBRARY-023 - The checked std.vector Source module.** The maintained
+[std.vector](../std/vector.vive) module is ordinary Source over the existing
+checked word-vector provider. Programs MUST include it in their explicit Source
+module graph and supply its checked Core dependency; this adds no implicit stdlib
+search path, compiler primitive or profile. Its Count and Value are distinct
+public nominal domains0..18446744073709551615. Done, Refused and Empty are distinct
+singleton0 domains. Public Vector is opaque and selects release as its exact
+finalizer. Large API bounds retain S-TOOL-001 canonical decimal-string encoding.
+
+| Public operation | Access and result |
+| --- | --- |
+| init(cap:Count) | Result[Vector,Refused]; creates an owner only on success |
+| push(edit vec:Vector,item:Value) | Result[Done,Refused] |
+| pop(edit vec:Vector) | Result[Value,Empty] |
+| release(take vec:Vector) | Result[Done,Done]; consumes the owner on both exits |
+| reserve(edit vec:Vector,additional:Count) | Result[Done,Refused] |
+| reserve_exact(edit vec:Vector,additional:Count) | Result[Done,Refused] |
+| shrink_to(edit vec:Vector,minimum:Count) | Result[Done,Refused] |
+| shrink_to_fit(edit vec:Vector) | Result[Done,Refused] |
+| split_off(edit vec:Vector,at:Count) | Result[Vector,Refused]; keeps original and creates suffix owner only on success |
+| append(edit vec:Vector,edit donor:Vector) | Result[Done,Refused]; strict S022 wrapper over private checked append_impl |
+
+These definitions retain their exact checked Core contracts, Source nominal/
+finalizer origins, both-exit maps and existing acquisition/edit/take/error rules.
+Private append_impl uses S021's two-buffer binding; public append uses S022's
+strict Source forwarding exception. Other members use their existing explicit
+word bindings. No len/capacity, indexing, Source borrow, generic/owned-element or
+native owner-entry API is introduced. Source library owner contracts do not
+become public native owner entries.
+
+The [packet](../../surface/tests/stdlib/vector/README.md),
+[ten independent histories](../../surface/tests/stdlib/vector/CASES.json) and
+[qualification](../../surface/tests/stdlib/vector/QUALIFIED.md) distinguish full module/API binding admission
+from the init/push/pop/release/split_off application runtime. Reserve, append and
+shrink members receive only Source binding credit in this cohort; previous
+append observations retain their own pins. The original observer asserts
+nondecreasing realloc sizes: contraction runtime requires a separate appropriate
+observer, not mutation of that callback. A UINT64_MAX index case does not prove
+arbitrary full-word element roundtrips or allocator-size exhaustion. Repeated
+Reference/native runs are observations of ten cases, not additional independent
+histories. No grammar, type shape, compiler, Model, lowerer, Core IR, ABI, schema,
+provider-grant, performance, size, token or theorem change follows.
 
 <a id="s-library-022"></a>
 **S-LIBRARY-022 - Strict checked retained-pair Source forwarders.** An ordinary

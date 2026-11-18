@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.306",
+  "edition": "0.1-draft.307",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 318,
+  "contract_revision": 319,
   "core_reviewed_commit": "29a2b5e80df61d12d546a10204a7e9eaf2eb63ba",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13855,6 +13855,73 @@
       },
       "evidence": [
         ".research-cache/evidence/retained-pair-forwarders-linux-20261118-local"
+      ]
+    },
+    "standard_word_vector_module": {
+      "rule": "S-LIBRARY-023",
+      "status": "qualified",
+      "library_revision": "3bf317fa2198c9ce73a0871caaf5322913111abd",
+      "packet_revision": "6645ba4642e88e1f20641f021039ccac35a1438c",
+      "additive_contract_revision": "25eefaa2f543e2ef0e5c27b222144b1714378094",
+      "tools_source": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+      "qualification_source_revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
+      "guide": "surface/tests/stdlib/vector/QUALIFIED.md",
+      "library": "surface/std/vector.vive",
+      "cases": "surface/tests/stdlib/vector/CASES.json",
+      "packet": "surface/tests/stdlib/vector/README.md",
+      "scope": "Ordinary public opaque word-vector Source module, Count/Value full unsigned word and singleton Done/Refused/Empty. Existing explicit bindings plus private S021 append_impl/strict S022 append. No compiler-profile change.",
+      "qualification_limits": "Module/API admission covers bindings; current runtime only init/push/pop/release/split_off, ten new independent histories. Reserve/append/shrink admission-only here; contraction requires separate observer. No full-word element/exhaustion/native-owner/generic/borrow/len/capacity claims.",
+      "qualification": "The maintained std.vector module admits eleven public/private word-vector bindings against existing checked Core without compiler changes. Eight actual Source/API/emit/Core checks and 33 focused methods exit 0, including exact vendored bytes/full-word API and nominal/private/provider/native-entry refusals. At source d5ff26096 with tools 6b7743067, the receiver/supervisor exit 0 in 22.181 seconds: 18 commands, 20 Reference and 40 native observations, two maps, four retired ELF hosts and ten NEW independently authored split/growth/refusal/index-bound/raw-trap histories. Exact prefix/suffix fingerprints, allocation requests/counts, denial preservation and zero live blocks agree; unchanged C observer asserts raw sentinels. This cohort executes init/push/pop/release/split; reserve/reserve_exact/append/shrink bindings are admission coverage only here. Prior append evidence remains separate. The growth-only observer cannot qualify contraction; no shrink execution is claimed. Full-word MAX is tested as index, not arbitrary full-word element or allocator-exhaustion coverage. No len/capacity borrowed-resource connector, generic/owning elements, native owner ABI, new compiler permission or performance/size/token/native proof claim.",
+      "checks": {
+        "admission": {
+          "actual_exit": 0,
+          "commands": 8,
+          "source": "6645ba4642e88e1f20641f021039ccac35a1438c",
+          "tools_source": "6b77430670fcbb7c0833d8335b5fed51344b7909"
+        },
+        "focused": {
+          "revision": "25eefaa2f543e2ef0e5c27b222144b1714378094",
+          "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 3.2435149010270834,
+          "head_after": "25eefaa2f543e2ef0e5c27b222144b1714378094",
+          "methods": 33,
+          "unittest_seconds": 3.052,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 18,
+            "Reference": 20,
+            "native": 40,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "retired_absent": true
+        },
+        "runtime_supervised": {
+          "revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
+          "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 22.18106146302307,
+          "head_after": "d5ff26096184a23971d28c52995e584bca3e68fa",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "retirement": {
+          "ELFs": 4,
+          "allocated_bytes": 90112,
+          "logical_bytes": 75328,
+          "absent": true
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/std-vector-linux-20261118-local"
       ]
     }
   }

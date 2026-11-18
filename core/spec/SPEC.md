@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.306 / contract 318.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `29a2b5e80df61d12d546a10204a7e9eaf2eb63ba`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.307 / contract 319.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `29a2b5e80df61d12d546a10204a7e9eaf2eb63ba`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2401,6 +2401,22 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LIBRARY-023](../../surface/spec/SPEC.md#s-library-023) supplies the
+ordinary [std.vector](../../surface/std/vector.vive) module over existing checked
+word-vector procedures. Public Count/Value span the unsigned word domain and API
+big bounds retain the existing exact JSON rule. Opaque Vector/finalizer and
+explicit init/push/pop/release/reserve/shrink/split bindings use current owner
+maps; append remains a strict S022 wrapper over a private S021 provider. No
+compiler-profile, type, IR, grammar, ABI, borrow/generic/owned-element or grant
+change is introduced; Source owner contracts are not native owner entry authority.
+
+The [qualification](../../surface/tests/stdlib/vector/QUALIFIED.md) credits module/API admission separately
+from ten new init/push/pop/release/split runtime histories. Reserve/append/shrink
+are binding-admitted only in this cohort. The unchanged nondecreasing-realloc
+observer cannot qualify contraction; use a separate contraction-aware observer.
+MAX index coverage is not full-word element/exhaustion proof. Earlier append/full
+pins remain separate, with no performance or native theorem claim.
 
 Surface [S-LIBRARY-022](../../surface/spec/SPEC.md#s-library-022) admits only
 strict typed singleton-return-call paths ending at already checked private S021
