@@ -1,25 +1,12 @@
-# Waveform implementation checkpoint
+# Waveform monitor
 
-The four Surface modules contain projection for FFmpeg 8.1.1's eight waveform
-modes, subsampled lowpass tinting, instantaneous and historical envelopes,
-graticule rasterization, format selection, slice dispatch, and frame control.
-All 12 public roots exported with the Core native compiler. Three isolated M5
-checks exercised mirrored lowpass accumulation, row-parade geometry, and
-retention of per-column extrema across frames.
+The registered `waveform` filter uses Surface for format selection, output geometry, component placement, intensity, tint, all eight scope projections, instant and retained extrema, and graticule lines and labels. The adapter binds the negotiated frame planes, the peak storage, the font and graticule tables, and the slice workers.
 
-The registered filter still runs upstream `libavfilter/vf_waveform.c`. Its native
-binding, build package, registered frame comparisons, physical Xeon run, and
-four upstream waveform FATE tests remain open. The remaining work starts by
-binding the foreign operations declared in `flow.vive` to FFmpeg's frame
-allocation, plane views, graticule tables, and slice executor.
-
-From the repository root, this exports the four projection routines into a
-temporary directory.
+The horizontal axis of a column scope preserves the input column. Intensity selects the vertical coordinate of each output mark. A row scope exchanges the two axes. Stacking allocates one intensity scale per enabled component. Parade mode gives each component its own range of columns or rows. Peak envelopes persist in the filter context between frames.
 
 ```sh
-mkdir -p /tmp/vive-waveform
-core/.lake/build/bin/nativeC export-many \
-  ports/ffmpeg/avfilter/video_waveform/project.vive /tmp/vive-waveform \
-  waveform_lowpass vive_waveform_lowpass waveform_tint vive_waveform_tint \
-  waveform_components vive_waveform_components waveform_fill vive_waveform_fill
+python3 ports/ffmpeg/avfilter/video_waveform/check.py "$OUT/stock/ffmpeg" "$OUT/vive/ffmpeg" \
+  "$SAMPLES/h264/crew_cif.nal"
 ```
+
+The comparison exercises three successive decoded frames, 8–12-bit pixels, multiple plane layouts, negative stride, runtime changes and rejected options. With a format-preserving filter such as `vflip` upstream, FFmpeg can initially advertise several input depths before resolving the actual source format. Selecting a grid too early can yield an 8-bit output buffer for a 10-bit source. Surface lets the graph merge the newly installed input list before choosing the grid. The negative-stride regression case compares the inferred depth against a stock graph with the same source depth explicitly selected.

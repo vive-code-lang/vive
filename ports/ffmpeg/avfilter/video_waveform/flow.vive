@@ -41,7 +41,9 @@ fn waveform_formats ctx filter input count bound again -> code
   format_at ctx 0 0 rgb bits comps ?
   format_at ctx 1 0 bound_rgb bound_bits bound_comps ?
   if bits != bound_bits || comps != bound_comps return again
-  if !input
+  # A newly bound input can still advertise formats from the preceding
+  # filter before intersection with the source. Retry after graph merging.
+  if !input || !bound
     for i in 1..count
       format_at ctx 0 i next depth channels ?
       if next != rgb || depth != bits return again
