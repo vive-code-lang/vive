@@ -105,7 +105,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "a863adadc2f120b92ae60f4691ac92019b92be0f",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
+  "next_milestone": "Implement reusable numeric predicates with input-grounded exact T and independently frozen behavior.",
   "milestones": [
     {
       "id": "S0",
@@ -608,29 +608,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-TOOL-002 package callable signatures, checked nonempty Source/package effect reports and shared document index focused-qualified; D293/C305 updated. Latest2995 full retains earlier pins.",
-    "current_Core": {
-      "source_revision": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
-      "initial_build": {
-        "revision": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
-        "tools_source_declared": null,
-        "argv": [
-          ".venv/bin/python",
-          "dev",
-          "--lake",
-          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
-          "build"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 42.987985866027884,
-        "head_after": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "passed"
-      },
+    "status": "S-INFER-006 focused/reference/native qualified, D294/C306. Publish then implement numeric Bool predicates.",
+    "implementation_revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+    "frozen_packet_revision": "46a5325c0e696e0e8077ba134247d420abd4ab66",
+    "checks": {
       "build": {
-        "revision": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+        "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
         "tools_source_declared": null,
         "argv": [
           ".venv/bin/python",
@@ -641,667 +624,82 @@
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 11.139423510991037,
-        "head_after": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+        "seconds": 36.883961987972725,
+        "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
-        "tools_source_declared": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+        "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+        "tools_source_declared": "ca22571b12e841b85606201354fb71b77e2284c1",
         "argv": [
           ".venv/bin/python",
           "-m",
           "unittest",
+          "surface.tests.component.test_package_bool_auxiliaries",
+          "surface.tests.component.test_package_numeric_schemes",
+          "surface.tests.component.test_private_numeric_template_auxiliaries",
+          "surface.tests.component.test_private_numeric_template_context",
+          "surface.tests.component.test_public_numeric_schemes",
           "surface.tests.component.test_package_signatures",
-          "surface.tests.component.test_indexed_document",
-          "surface.tests.component.test_package_numeric_schemes",
-          "surface.tests.component.test_context",
-          "surface.tests.component.test_edits",
-          "surface.tests.component.test_module_edits",
-          "surface.tests.component.test_public_numeric_scheme_edits",
-          "surface.tests.component.test_private_numeric_template_body_cache",
-          "surface.tests.component.test_private_numeric_template_edits"
+          "surface.tests.component.test_indexed_document"
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 12.677319406997412,
-        "head_after": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
-        "methods": 46,
-        "unittest_seconds": 12.457,
+        "seconds": 23.06195400096476,
+        "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+        "methods": 31,
+        "unittest_seconds": 22.787,
         "status": "passed"
       },
-      "freshness": {
-        "revision": "316526cc7918ae8af5059f654912d6ec82f6c19e",
-        "tools_source_declared": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_package_signatures"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 4.907119026989676,
-        "head_after": "316526cc7918ae8af5059f654912d6ec82f6c19e",
-        "methods": 5,
-        "unittest_seconds": 4.737,
-        "status": "passed"
-      },
-      "scope": "Metadata projection, existing checked effect requirements and indexed text reuse; no Core IR/native ABI or language permission change"
-    },
-    "constraints": [
-      "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
-      "Preserve existing single-owner/resource/profile bounds, generated-origin exclusions and exact full interface/worker checks.",
-      "Minimum 2x complete source and failure-inclusive agent cost remains open; preserve negative controls.",
-      "Broader resource/concurrency/host/native and complete deployment guarantees remain separate gates.",
-      "Normal public promotion must use owned Git per-body/interface observations, preserving exact-byte association and selected Git/runtime trust; no custom normal identity algorithm."
-    ],
-    "paths": [
-      "core/Vive/Surface/",
-      "surface/tests/concurrency/",
-      "surface/tests/effects/imported-bounds/",
-      "surface/spec/",
-      "core/spec/",
-      "docs/spec/"
-    ],
-    "latest_full_pass": {
-      "source_revision": "d3454abe8173ffbdedfb1c515220a6128e858a29",
-      "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-      "actual_exit": 0,
-      "methods": 2995,
-      "failures": 0,
-      "errors": 0,
-      "skips": 0,
-      "unittest_seconds": 637.084,
-      "supervisor_seconds": 641.0448978439672,
-      "durable_events": 8985,
-      "unique_ids": 2995,
-      "evidence": "Local selected receipts surface-batch-full-linux-20261118-local; release retention pending",
-      "scope": "Fresh complete combined batch including S024, private scalar results, package numeric definitions and corrected access-mode diagnostic; original failed1816 run preserved separately"
-    },
-    "next": {
-      "task": "Publish #473 checkpoint, then intrinsic Bool auxiliaries in package numeric definitions",
-      "scope": "Reuse existing Source/private closed-aux checker, no new schema/ABI/cache identity; declared-type/helper/effect/owner closures remain excluded. Freeze independent algorithm/refusals first.",
-      "state": "Proposal/helper scratch in preparation; no new permission or result"
-    },
-    "incomplete_full": {
-      "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
-      "tools_source": "c7028d69614c3e241ed25ca941c9feb6ac328112",
-      "status": "supervisor-timeout-incomplete",
-      "supervisor_exit": 1,
-      "normal_test_completion_exit": null,
-      "timeout_seconds": 1200,
-      "failure_traceback": "unavailable",
-      "failure_marker_ordinal_inferred": 1151,
-      "narrow_IO_replay_exit": 0,
-      "narrow_IO_unittest_seconds": 1.476,
-      "issue": "https://github.com/vive-code-lang/vive/issues/459",
-      "limit": "Narrow replay and fresh full do not establish original failure cause; original receipt remains unchanged.",
-      "followup": "Fresh2946full passes at5b8/tools e0d; original unknown completion/cause remains historical."
-    },
-    "published_prerequisites": {
-      "public_numeric_schemes": {
-        "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md",
-        "evidence": "docs/research/results/public-numeric-schemes-linux-20261117.json"
-      },
-      "index": "surface/history/README.md"
-    },
-    "retention": {
-      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved reader each exit0. All385prior groups preserved.",
-      "group": "record-match-values-linux-20261118",
-      "summary": "docs/research/results/record-match-values-linux-20261118.json",
-      "raw_files": 1205,
-      "Git_objects": 347,
-      "asset_sha256": "fc97d063d3a2312dd0757f6bcb642977b5a8a612ca6e0841dd3c49b8a2d4fa5f",
-      "payload_bytes": 2426800,
-      "compressed_bytes": 1816366
-    },
-    "cleanup": {
-      "owned_Cargo_outputs": false,
-      "owned_ELFs_retired": 18,
-      "elf_allocated_bytes_recovered": 294912,
-      "runtime_package_cache_allocated_bytes_recovered": 1695744,
-      "mutation_caches": "All three phase caches retired after final consumers, with exact receipts",
-      "Lean_cache": "2.7 GiB retained for active compilation",
-      "partial_synthetic_journal": "75 MB retained outside repository with the original timed-out test receipt; excluded from release payload",
-      "latest_ordinary_match_ELFs_retired": 8,
-      "latest_allocated_bytes_recovered": 606208,
-      "latest_record_and_scoped_intake_ELFs_retired": 32,
-      "private_return_ELFs_retired": 48,
-      "private_return_allocated_bytes_recovered": 786432,
-      "private_return_package_cache_retired": true,
-      "package_scheme_native_files_retired": 40,
-      "package_scheme_allocated_bytes_recovered": 655360,
-      "package_scheme_owned_caches_retired": true
-    },
-    "completed_context": {
-      "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
-      "path": "surface/PROGRESS.json",
-      "pointer": "/active_work",
-      "index": "surface/history/README.md"
-    },
-    "private_call_graph": {
-      "issue": 434,
-      "guide": "surface/tests/inference/private-call-graph/QUALIFIED.md",
-      "packet_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
-      "implementation_revision": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
-      "phases": [
-        "99d3ae6a1 initial",
-        "35157a9c4 lazy collection",
-        "9289fd876 merged Core intake"
-      ],
-      "per_phase": {
-        "commands": 18,
-        "Reference": 72,
-        "native": 144,
-        "same_input_recipes": 8,
-        "ELFs_retired": 6,
-        "cache_commands": 11,
-        "cache_admissions": 7,
-        "cache_semantic_refusals": 4
-      },
-      "first_full_failures": [
-        {
-          "revision": "99d3ae6a1",
-          "methods": 4,
-          "exit": 1
-        },
-        {
-          "revision": "4f517bec2",
-          "methods": 31,
-          "exit": 1
-        }
-      ],
-      "cause": "Synthetic scratch-parent prerequisites after private-state migration; test-only fixes and targeted12/8 passes preserved. Separate120-second journal attempt remains incomplete; no compiler change from these fixes.",
-      "edition": "0.1-draft.283",
-      "contract_revision": 295
-    },
-    "previous_Core_intake": {
-      "source_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e",
-      "build_exit": 0,
-      "build_seconds": 177.3328102339874,
-      "focused_methods": 91,
-      "focused_exit": 0,
-      "focused_seconds": 10.838,
-      "native_parser_methods": 7,
-      "native_parser_exit": 0,
-      "native_consumer_exit": 0,
-      "logical_calls_exit": 0,
-      "frame_places_exit": 0,
-      "package_exit": 0
-    },
-    "ordinary_duty_matches": {
-      "issue": 466,
-      "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md",
-      "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
-      "packet_revision": "11702a171b438a1fe7ddf13c30410b99d2042297",
-      "implementation_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
-      "runtime_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
-      "actual_exit": 0,
-      "commands": 132,
-      "exit0": 131,
-      "expected_missing_grant_exit1": 1,
-      "Reference": 32,
-      "native": 64,
-      "contextual_histories": 8,
-      "ELFs_retired": 8,
-      "elf_bytes": 171768,
-      "elf_allocated_bytes": 196608,
-      "corrections": [
-        "Original94 failure preserved: exact old count-two actor already admitted by count-four, test-only20445 correction.",
-        "First runtime6commands/API1; entry API receiver correction52389.",
-        "Second runtime15commands/combinedCore1: duplicate generated private variant; independent module export receiver e51. No output-oracle/provider/compiler changes."
-      ],
-      "scope": "Existing ordinary ownerLimit4 and narrower profiles; ordered exact list equality and original purity/cleanup snapshots. No scoped/pending/retained/product/temporary or caller-owner permission. No new full/native theorem/performance/whole-agent gain."
-    },
-    "scoped_duty_matches": {
-      "issue": 467,
-      "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
-      "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
-      "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
-      "focused_methods": 129,
-      "focused_exit": 0,
-      "focused_seconds": 12.552,
-      "build_exit": 0,
-      "build_seconds": 75.5833430350176,
-      "unchecked_exit": 0,
-      "runtime_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
-      "runtime_exit": 0,
-      "commands": 242,
-      "exit0": 241,
-      "expected_missing_grant1": 1,
-      "Reference": 48,
-      "native": 96,
-      "source_maps": 40,
-      "contextual_histories": 12,
-      "ELFs_retired": 8,
-      "retired_bytes": 187864,
-      "retired_allocated_bytes": 212992,
-      "design": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
-      "paired_status": "S020 published in authored5e46/generatedb6; current paired D287/C299 preserves its original and integrated cohorts.",
-      "retention_status": "Private upload, fresh download, all nine member byte/mode/hash checks, isolated standard restore and optimized saved reader each exit0.",
-      "corrections": [
-        "Initial preparation1: pre-change checker was classified as unchanged origin; exact reviewed SOURCE-TRANSITIONS added without touching frozen packet/provider.",
-        "First runtime1 after17commands: map source is declared basename. All frozen authored lines existed; receiver-only basename comparison correction.",
-        "Root short-pin prepare typo1 before commands; corrected full-pin preparation0."
-      ],
-      "scope": "Remove only additional policy-absence fence at exact pure sites; actual FailureScopes admission, full policy-bearing state, emitter scopes and all other eligibility/profile limits remain. Ordinary Err cleanup guards every terminal result; raw trapped cleanup retains its distinct path. No new full/performance/native theorem/whole-agent result.",
-      "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
-      "retention_group": "scoped-duty-matches-linux-20261118",
-      "asset_sha256": "77b62ca2ee3b44fe90d5bb97ab37ba842217428b61bc662161719ff3517b8ed7",
-      "integrated_runtime": {
-        "source": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
-        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
-        "actual_exit": 0,
-        "commands": 242,
-        "Reference": 48,
-        "native": 96,
-        "maps": 40,
-        "same_contextual_histories": 12,
-        "retired_ELFs": 8,
-        "retired_allocated_bytes": 212992,
-        "all_eight_ELF_hashes_equal_previous_cohort": true,
-        "scope": "Actual repeated lifecycle replay after structured calls and shared record emitter changes; no new independent histories or general artifact-size claim."
-      }
-    },
-    "previous_full_pass": {
-      "revision": "f456bc5b32c5f3c87f71d5d472391359da95ca79",
-      "tools_source": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
-      "actual_exit": 0,
-      "supervisor_exit": 0,
-      "methods": 2964,
-      "failures": 0,
-      "errors": 0,
-      "skips": 0,
-      "test_seconds": 659.158,
-      "seconds": 664.6033874519635,
-      "stable_head": true,
-      "durable_events": 8892,
-      "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
-      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations. It also precedes ordinary-duty list matches. It also predates scoped-duty match composition."
-    },
-    "record_match_values": {
-      "issue": 468,
-      "guide": "surface/tests/record-match-value/QUALIFIED.md",
-      "packet_revision": "87b9fd80e5a0a823802e55be07a2a23dc56963d1",
-      "selected_API_revision": "41870251b45b86e724a8cac84ade0066fcb00f39",
-      "implementation_revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
-      "runtime_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
-      "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
-      "actual_exit": 0,
-      "commands": 206,
-      "exit0": 205,
-      "expected_reachable_grant_refusal1": 1,
-      "Reference": 48,
-      "native": 96,
-      "contextual_histories": 12,
-      "maps": 24,
-      "ELFs_retired": 24,
-      "retired_bytes": 382408,
-      "retired_allocated_bytes": 393216,
-      "corrections": [
-        "Two baseline API expectation failures retained; explicit selected function type-root closure comes from API-SELECTION without changing frozen packet or behavior oracles.",
-        "First132focused1 incorrectly expected provider-free flat record export refusal; ADOPTION-CORRECTION preserves the existing flat ABI and actual provider-bound S_ENTRY gate.",
-        "First runtime1 after13commands expected source on every map row; single-file maps use their declared primary source. Receiver-only fix retains explicit per-row overrides."
-      ],
-      "scope": "Exact validated1..256-word copyable records in resource/owner/private-carrier-free graphs. Full vacant vectors, exact arities and recursive guards. Outcome-valued results remain excluded; resource-site certificates and existing native ABI unchanged."
-    },
-    "tooling_followup": {
-      "peer": "e2ad3e507",
-      "merged_at": "054ef0e4a1dcb14c9aef3356fd1f41c2b9af5ca4",
-      "compiler_changed": false,
-      "focused_module": "surface.tests.component.test_core_interface",
-      "actual_exit": 0,
-      "methods": 16,
-      "unittest_seconds": 0.691,
-      "supervisor_seconds": 0.8702525779954158,
-      "discovery_ID_multiset_equal_completed_full": true,
-      "discovered_unique_tests": 2973,
-      "new_static_spec_exit": 0,
-      "parallel_full_rerun": false,
-      "scope": "Peer M5 parallel execution evidence remains separate. Root retains its completed durable serial full and checks the local module/inventory/static followups."
-    },
-    "pre_inference_Core": {
-      "source_revision": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
-      "peer_revision": "2ca3ae608c72ef3f1f49b5c5c07f335e04bd5adb",
-      "build_exit": 0,
-      "build_seconds": 479.31016717501916,
-      "focused_source": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
-      "focused_methods": 132,
-      "focused_exit": 0,
-      "focused_seconds": 13.528,
-      "audit_exit": 0,
-      "public_theorems": 11161,
-      "audit_axioms": [
-        "propext",
-        "Quot.sound",
-        "Classical.choice"
-      ],
-      "scope": "Core4.19 compiler footprint; separate from the independent Lean4.35 thirteen-proof project."
-    },
-    "grounded_match_results": {
-      "packet_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
-      "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-      "guide": "surface/tests/match-result-inference/QUALIFIED.md",
-      "design": "surface/tests/match-result-inference/DESIGN.md",
-      "baseline": {
-        "source_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
-        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
-        "actual_exit": 0,
-        "commands": 120,
-        "exit0": 102,
-        "expected_S_INFERENCE_exit2": 18,
-        "first_attempt": {
-          "actual_exit": 1,
-          "commands": 24,
-          "reason": "Root CLI mode error: --lake without compiled-library mode; preserved separately, no language/output-oracle correction."
-        }
-      },
-      "runtime": {
-        "source_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
-        "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-        "actual_exit": 0,
-        "counts": {
-          "commands": 514,
-          "exit0": 513,
-          "expected_exit1": 1,
-          "Reference": 104,
-          "native": 208,
-          "source_maps": 52,
-          "ELFs": 80,
-          "contextual_histories": 26,
-          "reused_record_histories": 12,
-          "new_scalar_histories": 14,
-          "artifact_comparisons": 20
-        },
-        "maps": 52,
-        "retired_bytes": 1272800,
-        "retired_allocated": 1310720,
-        "status": "passed",
-        "ELFs_retired": 80
-      },
-      "cohorts": {
-        "record_histories_reused_byte_identically": 12,
-        "new_positive_pairs": 7,
-        "new_scalar_inputs": 14,
-        "scope": "No runtime result follows merely from reused expectations or earlier qualification."
-      },
-      "paired_status": "D288/C300 generated and static checks exit0",
-      "retention_status": "Verified immutable release, fresh download, modes/hashes, standard restore and optimized reader all0",
-      "scope": "Unique exact ground-arm evidence only for ungrounded cells; intrinsic Bool, structural payload shadowing and nested arm-order invariance. Preserve known-context path, numeric-literal ambiguity and all shape/custody/authority/native ABI gates. No speculative retyping/template request/late-use default/global fixed point.",
-      "evidence": "docs/research/results/match-result-inference-linux-20261118.json",
-      "compiler_intake": {
-        "source_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
-        "tools_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
-        "actual_exit": 0,
-        "commands": 47,
-        "exit0": 46,
-        "expected_grant_refusal1": 1,
-        "Reference": 8,
-        "native": 16,
-        "maps": 4,
-        "ELFs_retired": 6,
-        "retired_allocated_bytes": 98304,
-        "seconds": 29.062515533994883,
-        "local_receipts": ".research-cache/evidence/match-result-inference-intake-linux-20261118-local",
-        "retention": "Saved locally; original514 cohort has separate verified release. No fresh full claim."
-      }
-    },
-    "copyable_outcome_match_values": {
-      "packet_revision": "524baa9e1a3879c4513e6f24842999a33f153da3",
-      "api_addendum_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
-      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
-      "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
-      "baseline": {
-        "actual_exit": 0,
-        "commands": 48,
-        "Reference": 16,
-        "native_pointer": 32,
-        "first_expected_API_failure_commands": 3
-      },
-      "runtime": {
-        "actual_exit": 0,
-        "commands": 92,
-        "Reference": 32,
-        "native_pointer": 64,
-        "maps": 16,
-        "pointer_definitions": 8,
-        "ELFs_retired": 16,
-        "retired_allocated_bytes": 262144,
-        "seconds": 48.194386887946166
-      },
-      "histories": 8,
-      "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
-      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
-      "scope": "Resource-free exact closed tagged result; scalar/record fields,1..256words, active/padding checks, old ABI. Scalar wrappers Source/API/Core; value-rootUNRUN. Frozen original API mistake and missing-parser-import failure retained separately."
-    },
-    "publication_intake": {
-      "merge_revision": "2a6a84db5d1cb87b39c6c4d486c810d78b6e3061",
-      "peer_revision": "cc6b3dd139b9057d2a0fcf1b31ddeb82e68713ad",
-      "changed_paths": 60,
-      "all_paths_under": "ports/",
-      "compiler_source_changes": 0,
-      "watched_tool_hashes_equal": 3,
-      "scope": "No repeated full/build/app baseline; prior full/native keep exact source pins."
-    },
-    "resource_record_sites": {
-      "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
-      "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
-      "runtime_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
-      "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
-      "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
-      "runtime": {
-        "actual_exit": 0,
-        "commands": 72,
-        "Reference": 16,
-        "native": 32,
-        "maps": 8,
-        "histories": 4,
-        "ELFs_retired": 8,
-        "retired_allocated_bytes": 180224,
-        "seconds": 40.27362092898693
-      },
-      "local_receipts": ".research-cache/evidence/resource-record-sites-linux-20261118-local",
-      "scope": "At most one ordinary local live duty, policy None, checked site/purity/custody authority. Scalar helpers/caller/payloads unchanged. Old scalar multi-owner/policy support unchanged; resource outcomes remain excluded.",
-      "full_archive": "Deferred to stable batch; previous full2981 predates S024."
-    },
-    "compiler_intake": {
-      "revision": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
-      "tools_source": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
-      "build_exit": 0,
-      "build_seconds": 349.6503364859964,
-      "focused_exit": 0,
-      "focused_methods": 15,
-      "focused_unittest_seconds": 5.817,
-      "runtime": {
-        "status": "passed",
-        "actual_exit": 0,
-        "revision": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
-        "tools_source_declared": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
-        "head_after": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
-        "seconds": 50.82561166200321,
-        "counts": {
-          "commands": 72,
-          "expected_exit0": 72,
-          "Reference": 16,
-          "native": 32,
-          "maps": 8,
-          "ELFs": 8,
-          "contextual_histories": 4
-        },
-        "retired_absent": true
-      },
-      "scope": "Same four frozen histories; no new full/archive. Peer binary16/FFmpeg history preserved."
-    },
-    "private_scalar_returns": {
-      "guide": "surface/tests/inference/private-scalar-returns/QUALIFIED.md",
-      "packet_revision": "1e492f5a1394bfd6e20a9377148dd8cff828da00",
-      "runtime": {
-        "status": "passed",
-        "actual_exit": 0,
-        "revision": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
-        "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
-        "counts": {
-          "commands": 270,
-          "main": {
-            "commands": 260,
-            "Reference": 48,
-            "native": 96,
-            "cells": 24,
-            "ELFs": 48
-          },
-          "cache_commands": 10,
-          "cache_runs": 4,
-          "cache_distinct_states": 2,
-          "histories": 8
-        },
-        "cache_route_qualified": true,
-        "retired_absent": true,
-        "seconds": 216.26274803100387
-      },
-      "same_cache": {
-        "status": "passed",
-        "route": "Existing Package.Command run / Opt.ProbeABI scalar wire; exact status/result expected from frozen bool/words. One persistent owned package cache, control first, N3 -> Other7 -> restore3. Private signatures refresh and selected API remains exact."
-      },
-      "receipt_group": "private-scalar-returns-linux-20261118-local",
-      "full": "No fresh full; latest_full_pass retains original earlier pins"
-    },
-    "package_numeric_schemes": {
-      "guide": "surface/tests/inference/package-numeric-schemes/QUALIFIED.md",
-      "packet_revision": "68a1fefef5c4c939e59237fe2b242b5cedcd50f8",
-      "runtime_source": "518c7d641a251b45eb8d2c1df0dfecc739dd90c4",
       "runtime": {
         "status": "passed",
         "actual_exit": 0,
         "counts": {
-          "commands": 115,
-          "expected_zero": 114,
-          "expected_export_refusal": 1,
-          "Reference": 22,
-          "native": 44,
-          "native_hosts": 20,
-          "shared_libraries": 14,
-          "manual_histories": 8
+          "commands": 159,
+          "package_Reference": 6,
+          "package_native": 12,
+          "source_Reference": 24,
+          "source_native": 48,
+          "native_hosts": 30,
+          "shared_libraries": 4,
+          "independent_histories": 6
         },
         "retired_absent": true,
-        "seconds": 19.827745596994646
+        "seconds": 46.8909080530284
       },
-      "zero_native": {
-        "actual_exit": 0,
-        "commands": 7,
-        "Reference": 1,
-        "native": 2,
-        "source": "518c7d641a251b45eb8d2c1df0dfecc739dd90c4",
-        "tools_source": "9cc559a7083a009cec5be270e1c05422154bf1ba",
-        "retired": [
-          {
-            "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O0.so",
-            "bytes": 15200,
-            "allocated": 16384
-          },
-          {
-            "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O0",
-            "bytes": 15552,
-            "allocated": 16384
-          },
-          {
-            "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O2.so",
-            "bytes": 15112,
-            "allocated": 16384
-          },
-          {
-            "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O2",
-            "bytes": 15552,
-            "allocated": 16384
-          }
-        ],
-        "retired_absent": true
-      },
-      "private_symbols": "Two nonempty consumer sets disjoint in actual archives",
-      "receipt_group": "package-numeric-schemes-linux-20261118-local"
-    },
-    "combined_full_correction": {
-      "first_source": "a2be317549dc38c89aa8d34f669e65eb5d50d62b",
-      "first_tools": "9cc559a7083a009cec5be270e1c05422154bf1ba",
-      "first_actual_exit": 1,
-      "first_methods": 1816,
-      "first_failure": "Omitted take-owner helper result: expected S_UNSUPPORTED, observed S_SIGNATURE",
-      "fix": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-      "build": {
-        "revision": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-        "tools_source_declared": null,
-        "argv": [
-          ".venv/bin/python",
-          "dev",
-          "--lake",
-          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
-          "build"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 76.99566258798586,
-        "head_after": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "passed"
-      },
-      "focused": {
-        "revision": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-        "tools_source_declared": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_public_owning_contracts",
-          "surface.tests.component.test_public_owning_consumers",
-          "surface.tests.component.test_private_scalar_returns",
-          "surface.tests.component.test_package_numeric_schemes",
-          "surface.tests.component.test_private_numeric_template_packages",
-          "surface.tests.component.test_private_numeric_template_syntax"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 8.298894261999521,
-        "head_after": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-        "methods": 35,
-        "unittest_seconds": 8.136,
-        "status": "passed"
-      },
-      "corrected_full": {
-        "actual_exit": 0,
+      "full": {
+        "status": "not rerun for this extension",
+        "previous_tests": 2995,
         "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
-        "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
-        "methods": 2995,
-        "failures": 0,
-        "errors": 0,
-        "skips": 0,
-        "events": 8985,
-        "unique_ids": 2995,
-        "unittest_seconds": 637.084,
-        "suite_seconds": 638.8155023499858,
-        "supervisor_seconds": 641.0448978439672,
-        "cargo_target_created": false,
-        "ledger_sha256": "2c3218728c05c74ac2a3be0aac975cc5ecc47865d438e6e129db50e08930efd7"
+        "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+      },
+      "lexical_binder": {
+        "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+        "tools_source_declared": "ca22571b12e841b85606201354fb71b77e2284c1",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "surface.tests.component.test_package_bool_auxiliaries"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 4.41051768604666,
+        "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+        "methods": 4,
+        "unittest_seconds": 4.283,
+        "status": "passed"
       }
     },
-    "package_signatures": {
-      "guide": "surface/tests/queries/package-signatures/QUALIFIED.md",
-      "packet_revision": "24676050717a77f113fa7adb79446467f0c13248",
-      "effects_packet": "7d85ac9bca14efc541b9237d041f59df62a93cf6",
-      "integration": {
-        "actual_exit": 0,
-        "commands": 3,
-        "source": "77c013eb315ccfb34d81c628da507763c76e9f36",
-        "tools_source": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
-        "source_absent": true,
-        "cache_retired": true,
-        "scope": "Peer merge changes no compiler/runtime/package infrastructure; no rebuild or application baseline repeat"
-      },
-      "receipt_group": "package-signatures-linux-20261118-local",
-      "scope": "Public logical Surface contracts only; no native entry/cache bypass; required bodies retained"
-    }
+    "guide": "surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/package-bool-auxiliaries-linux-20261118-local",
+    "next": "Reusable numeric predicates returning intrinsic Bool; T inferred from exact numeric arguments only. Proposed, scratch review underway.",
+    "limits": [
+      "No new full/archive/browser/performance/native-theorem claim.",
+      "Existing nominal authority, instance budgets, Core ABI and private state boundaries remain unchanged."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",
@@ -1859,6 +1257,10 @@
           "post_merge_intake"
         ],
         "reason": "Preserve completed S018/native freshness and previous Core intake exactly; current context follows qualified private-call inference."
+      },
+      {
+        "checkpoint": "d1ca3389c6986478a377379329db98eed86a9244",
+        "status": "Package queries, checked effects and indexed Document delivered; prior receipts retain original pins."
       }
     ]
   },
