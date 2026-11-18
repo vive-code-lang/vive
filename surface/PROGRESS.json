@@ -99,7 +99,8 @@
     "Private closed-copyable expression-match callers self-seed whole-body purity only for new non-scalar headers, preserving old scalar resource callers and public/default/scrutinee fences (S-OUTCOME-032).",
     "Pure library Result/named record payloads compose in existing resource match expressions through shared validated field predicates and unchanged site/duty/nominal/mapping authority (S-OUTCOME-033).",
     "Private explicit two-edit ordinary word-collection providers bind exact checked both-exit-retained two-buffer frames and distinct locally owned duties, retaining old Source-body/single-owner/ABI limits (S-LIBRARY-021).",
-    "Strict typed retained-pair Source wrappers/export aliases derive seeded provider paths and exact target/site/formal-origin permission, with local-owned external calls and native owner-entry exclusion unchanged (S-LIBRARY-022)."
+    "Strict typed retained-pair Source wrappers/export aliases derive seeded provider paths and exact target/site/formal-origin permission, with local-owned external calls and native owner-entry exclusion unchanged (S-LIBRARY-022).",
+    "Ordinary checked std.vector Source module exposes opaque word vectors and full-word Count/Value, with module/API binding admission and a distinct ten-case init/push/pop/release/split runtime cohort; no new compiler profile (S-LIBRARY-023)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -114,7 +115,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "d8081e84e80f4ad0cec78ae0825148475480b87e",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches.",
+  "next_milestone": "Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily.",
   "milestones": [
     {
       "id": "S0",
@@ -617,91 +618,72 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-022 strict retained-pair forwarders qualified",
-    "implementation_revision": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
-    "frozen_packet_revision": "d983931f7e7eee6428ebcb381f061adeced831c2",
-    "qualification_source_revision": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
+    "status": "S-LIBRARY-023 std.vector module and split cohort qualified",
+    "library_revision": "3bf317fa2198c9ce73a0871caaf5322913111abd",
+    "implementation_revision": "3bf317fa2198c9ce73a0871caaf5322913111abd",
+    "tools_source": "6b77430670fcbb7c0833d8335b5fed51344b7909",
+    "frozen_packet_revision": "6645ba4642e88e1f20641f021039ccac35a1438c",
+    "additive_contract_revision": "25eefaa2f543e2ef0e5c27b222144b1714378094",
+    "qualification_source_revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
     "checks": {
-      "baseline": {
+      "admission": {
         "actual_exit": 0,
-        "commands": 9,
-        "source": "d983931f7e7eee6428ebcb381f061adeced831c2",
-        "tools_source": "6d25bb1f68620508b8f85dcde789173b8bc0b386"
-      },
-      "build": {
-        "revision": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
-        "tools_source_declared": null,
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 110.48629293596605,
-        "head_after": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "passed"
-      },
-      "original_focused_failure": {
-        "revision": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
-        "tools_source_declared": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
-        "actual_exit": 1,
-        "timeout_or_interrupt": false,
-        "seconds": 19.800594026048202,
-        "head_after": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
-        "methods": 60,
-        "unittest_seconds": 19.608,
-        "status": "failed"
+        "commands": 8,
+        "source": "6645ba4642e88e1f20641f021039ccac35a1438c",
+        "tools_source": "6b77430670fcbb7c0833d8335b5fed51344b7909"
       },
       "focused": {
-        "revision": "871c2d7d3080e14c0e13137de763a8d0e5487388",
-        "tools_source_declared": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+        "revision": "25eefaa2f543e2ef0e5c27b222144b1714378094",
+        "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 18.006373389973305,
-        "head_after": "871c2d7d3080e14c0e13137de763a8d0e5487388",
-        "methods": 60,
-        "unittest_seconds": 17.793,
+        "seconds": 3.2435149010270834,
+        "head_after": "25eefaa2f543e2ef0e5c27b222144b1714378094",
+        "methods": 33,
+        "unittest_seconds": 3.052,
         "status": "passed"
       },
       "runtime": {
         "status": "passed",
         "actual_exit": 0,
         "counts": {
-          "commands": 54,
-          "Reference": 60,
-          "native": 120,
-          "maps": 6,
-          "ELFs": 12
+          "commands": 18,
+          "Reference": 20,
+          "native": 40,
+          "maps": 2,
+          "ELFs": 4
         },
         "retired_absent": true
       },
       "runtime_supervised": {
-        "revision": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
-        "tools_source_declared": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+        "revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
+        "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 45.91406717302743,
-        "head_after": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
+        "seconds": 22.18106146302307,
+        "head_after": "d5ff26096184a23971d28c52995e584bca3e68fa",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "retirement": {
-        "ELFs": 12,
-        "allocated_bytes": 294912,
-        "logical_bytes": 251008,
+        "ELFs": 4,
+        "allocated_bytes": 90112,
+        "logical_bytes": 75328,
         "absent": true
       },
       "static": {
         "actual_exit": 0,
-        "edition": "0.1-draft.306",
-        "contract_revision": 318,
-        "reviewed_sources": 1056,
+        "edition": "0.1-draft.307",
+        "contract_revision": 319,
+        "reviewed_sources": 1059,
         "candidate_grammar_examples": 28,
-        "reviewed_revision": "145b0ba3bea0446dc72f905c82b84be30f82fbe4",
+        "reviewed_revision": "d8081e84e80f4ad0cec78ae0825148475480b87e",
         "command": ".venv/bin/python scripts/specs.py --write"
       }
     },
-    "guide": "surface/tests/collections/retained-forwarders/QUALIFIED.md",
-    "previous_checkpoint": "44eebe530647eea75991417783ebcec65910ef1f",
+    "guide": "surface/tests/stdlib/vector/QUALIFIED.md",
+    "previous_checkpoint": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
     "batch_full": {
       "actual_exit": 0,
       "logical_methods": 3041,
@@ -738,56 +720,12 @@
       ]
     },
     "next": [
-      "Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches."
+      "Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily."
     ],
     "limits": [
-      "Only exact certified return-call target/sites may forward original retained formal identities. External calls still require distinct local owners. Arbitrary two-owner bodies, public native owner entries, default/effect/provider and scope/loan/profile boundaries remain unchanged. No fresh full/native theorem/performance/token/database-parity claim."
+      "Only init/push/pop/release/split_off have runtime credit here. Reserve/append/shrink members are Source-binding admission only in this cohort; earlier append keeps its pins. MAX index is not full-word element/exhaustion proof. No len/capacity/Source-borrow/generic/owned-element/native-owner API, compiler-profile or performance/theorem claim."
     ],
-    "receipt_directory": ".research-cache/evidence/retained-pair-forwarders-linux-20261118-local",
-    "export_path_correction": {
-      "status": "qualified-existing-path-correction",
-      "source_revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-      "checks": {
-        "build": {
-          "revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-          "tools_source_declared": null,
-          "actual_exit": 0,
-          "timeout_or_interrupt": false,
-          "seconds": 18.402175074035767,
-          "head_after": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-          "methods": null,
-          "unittest_seconds": null,
-          "status": "passed"
-        },
-        "focused": {
-          "revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-          "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-          "actual_exit": 0,
-          "timeout_or_interrupt": false,
-          "seconds": 1.1273570990306325,
-          "head_after": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-          "methods": 34,
-          "unittest_seconds": 0.834,
-          "status": "passed"
-        },
-        "real_cli": {
-          "actual_exit": 0,
-          "commands": 5,
-          "source_revision": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-          "relative_provider": "core/std/vector_transfer.vive",
-          "output": "/tmp/vive-relative-provider-cli-fixed-20261118"
-        }
-      },
-      "original_regression_exit": 1,
-      "scope": "Relative, absolute and symlink import spellings; real Source emit/Core admission in both call modes with a relative provider and external output directory.",
-      "compatibility": "No language/ABI/grant or Catalog/request identity change. Only Program.providerFile anchors relative paths; absent/absolute cases avoid cwd lookup.",
-      "receipt_directory": ".research-cache/evidence/relative-provider-import-linux-20261118-local",
-      "limits": [
-        "The small path regression supplies existing provider facts; the separate real CLI/Core checks exercise actual provider loading.",
-        "No new native execution, full regression, performance/size/token result or proof.",
-        "Release retention remains pending."
-      ]
-    }
+    "receipt_directory": ".research-cache/evidence/std-vector-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",

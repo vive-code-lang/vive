@@ -968,16 +968,20 @@ S-LIBRARY-021 remains qualified at its [original pins](tests/collections/retaine
 Only S022's strict certified forwarding site extends its local-owned-actual rule;
 other single-owner, arbitrary-body and native ownership boundaries remain.
 
-## Current checkpoint: strict retained-pair forwarders
+## Delivered: strict retained-pair forwarders
 
-S-LIBRARY-022 derives typed singleton-return-call paths from checked private
-providers, preserving exact immediate target/site/formal identities and empty
-Source effects. Ordinary external callers still need distinct local owners.
-Existing export aliases, transport and cleanup suffice. [Qualification](tests/collections/retained-forwarders/QUALIFIED.md)
-records the original untyped extra-bind fixture failure and typed Done correction,
-with no compiler or independent case-oracle change. Exactly ten S021 histories
-are reused across three composition routes; this is not a new behavioral corpus.
-Public native owner entries and arbitrary two-owner bodies remain excluded.
+S-LIBRARY-022 remains qualified at its [original pins](tests/collections/retained-forwarders/QUALIFIED.md).
+Exact target/site/formal origins govern retained Source forwarding; ordinary
+external callers keep distinct local ownership and native owner entries stay out.
+
+## Current checkpoint: checked std.vector Source module
+
+[std.vector](std/vector.vive) is ordinary Source over existing checked word-vector
+bindings; no new compiler profile. [Qualification](tests/stdlib/vector/QUALIFIED.md)
+separates all member/API admission from init/push/pop/release/split_off runtime.
+Ten new independent split/grow/refusal/MAX-index/raw-trap histories do not prove
+full-word element/exhaustion, reserve/append or shrink behavior. Previous append
+and earlier full pins remain separate. No new borrow/generic/native owner API.
 
 ## Earlier batch regression
 
@@ -989,4 +993,7 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches.
+Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily.
+
+Use a separate contraction-aware observer for shrink; do not relax the original
+nondecreasing realloc assertions or reuse split outcomes as shrink expectations.

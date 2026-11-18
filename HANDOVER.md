@@ -7,33 +7,29 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-022 (#487) derives strict typed return-call paths ending at checked
-private pair providers. Two explicit edit ordinary-resource formals, identical
-singleton numeric Result, exact procedure/formal origins and empty declared/
-inferred SOURCE effects are mandatory. Empty Source effects do not prohibit
-Core edit mutation. Only the exact certified immediate target/site may use the
-captured retained formal duties; external callers keep distinct local ownership.
-Existing export shorthand and shared/inline lowering remain unchanged.
+S-LIBRARY-023 (#489) adds the ordinary production std.vector Source module.
+Public Count/Value span the unsigned word range; Vector is opaque using release,
+and singleton Done/Refused/Empty retain exact checked bindings. Private append_impl
+and strict public append reuse S021/S022. No compiler profile or build is added.
 
 | Pin | Revision |
 | --- | --- |
-| Packet | `d983931f7e7eee6428ebcb381f061adeced831c2` |
-| Implementation/tools | `a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a` |
-| Runtime source | `53ef6f221e1d70326418f544a8c6cdce7d9e007b` |
+| Production library | `3bf317fa2198c9ce73a0871caaf5322913111abd` |
+| Packet | `6645ba4642e88e1f20641f021039ccac35a1438c` |
+| Unchanged compiler tools | `6b77430670fcbb7c0833d8335b5fed51344b7909` |
+| Runtime source | `d5ff26096184a23971d28c52995e584bca3e68fa` |
 
-All-five build exits 0. The corrected 60-method focus passes, including explicit/imported wrappers, all six refusal controls and native owner-entry refusal. The first focus failed only because an untyped unused literal reached inference before the body cap; its original receipt/row remain and the additive Done-typed fixture reaches the intended refusal.
+The public module and imported application pass eight actual Source/API/emit/Core checks, with 33 focused methods exit 0. All eleven bindings admit; the public API and vendored bytes match, and nominal/private/provider/native-owner boundaries refuse.
 
-Runtime receiver and supervisor exit 0 in 45.914 seconds: 54 commands, 60 Reference and 120 native observations, six maps and three composition treatments over the SAME ten old independent histories. Both call modes and O0/O2 agree on sequence fingerprints, allocation/refusal preservation, donor reuse and zero live backing. The unchanged observer asserts raw sentinels; no raw-array/address/finalizer-order observation is invented.
+Runtime receiver/supervisor exit 0 in 22.181 seconds: 18 commands, 20 Reference and 40 native observations, two maps and ten new independent split/growth/refusal/MAX-index/raw-trap histories. Both call modes and O0/O2 preserve prefix/suffix values, allocation requests, denial contents and zero live backing. Only init/push/pop/release/split execute in this cohort; other declarations retain binding-admission scope.
 
-The first60 focus exits1 only because its extra-bind negative uses untyped extra:=0, reaching S_INFERENCE before the expected body cap. Preserve the original row/hash and failure. FENCE-ADOPTION changes only that recipe to extra:Done:=0; compiler/Sources/case expectations stay unchanged and no new build is needed. Three API/six actual Core positives, owner native S_ENTRY and other five Source fences have their separate receipts.
+All four owned ELF hosts retired, recovering 90112 allocated bytes (75328 logical bytes). No Cargo output was created; the active Lean cache remains for ongoing work.
 
-All ten literal cases are reused exactly from S021 through CASE-REF. Control/wrapper/alias repetitions are composition observations, not new independent histories. Prior full3046 executions/3041 logical methods plus five repeats and the later57-method import cleanup retain their older pins.
+Only init/push/pop/release/split_off have runtime credit here. Reserve/append/shrink members are Source-binding admission only in this cohort; earlier append keeps its pins. MAX index is not full-word element/exhaustion proof. No len/capacity/Source-borrow/generic/owned-element/native-owner API, compiler-profile or performance/theorem claim.
 
-All 12 owned ELF hosts retired, recovering 294912 allocated bytes (251008 logical bytes). The active Lean cache remains for ongoing work; no Cargo output was created.
+The original observer asserts nondecreasing realloc sizes and stays unchanged. Real shrink execution needs a separate contraction-aware observer with independent allocation/refusal expectations. It is the next bounded test task, not delivered shrink runtime coverage.
 
-Only exact certified return-call target/sites may forward original retained formal identities. External calls still require distinct local owners. Arbitrary two-owner bodies, public native owner entries, default/effect/provider and scope/loan/profile boundaries remain unchanged. No fresh full/native theorem/performance/token/database-parity claim.
-
-[Qualification](surface/tests/collections/retained-forwarders/QUALIFIED.md) records exact feature receipts and preserved failures.
+[Qualification](surface/tests/stdlib/vector/QUALIFIED.md) separates binding admission, runtime subset and original receipts.
 
 The latest accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
@@ -58,6 +54,9 @@ performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
+
+S-LIBRARY-022 strict Source forwarders remain separately qualified at their
+[original pins](surface/tests/collections/retained-forwarders/QUALIFIED.md); wrapper/alias repetitions reuse S021 cases.
 
 S-LIBRARY-021 private retained pairs remain separately qualified at their
 [original pins](surface/tests/collections/retained-pair/QUALIFIED.md); its borrowed-actual exclusion changes only at exact S022 sites.
@@ -107,11 +106,10 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Continue useful collection/library composition with existing checked Core operations. Review word-vector split/shrink and owning-result consumers before selecting the next bounded Source connector; prefer actual API/Source controls over widening unrelated headers. Keep focused checks between accumulated stable batches.
+Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily.
 
-Root owns tracked writes, builds, publication and coordination. Keep small
-cohesive commits, independent expectations and first failures; helpers stay
-scratch-only.
+Keep small cohesive commits and independent expectations. Root owns tracked
+writes, builds, publication and coordination; helpers remain scratch-only.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.
