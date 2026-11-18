@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.289",
+  "edition": "0.1-draft.292",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 301,
-  "core_reviewed_commit": "8a0941daf8cde106486f1cf1356be6a76d09c8de",
+  "contract_revision": 304,
+  "core_reviewed_commit": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -890,6 +890,11 @@
           "rule": "S-OUTCOME-023",
           "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
           "scope": "Exact resource-free closed tagged results with old scalar/validated-record fields; original scalar cohort and resource certificate unchanged."
+        },
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
         }
       },
       "independent_scalar_match": {
@@ -1096,6 +1101,11 @@
           "rule": "S-OUTCOME-023",
           "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
           "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
+        },
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
         }
       },
       "grounded_match_results": {
@@ -1184,7 +1194,52 @@
         "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
         "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
         "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
-        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
+        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
+        }
+      },
+      "resource_record_sites": {
+        "rule": "S-OUTCOME-024",
+        "status": "focused-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "cases": "surface/tests/resources/record-match-sites/CASES.json",
+        "contract": "surface/tests/resources/record-match-sites/DESIGN.md",
+        "selected_api": "surface/tests/resources/record-match-sites/API-SELECTION.json",
+        "origins": "surface/tests/resources/record-match-sites/ORIGINS.json",
+        "fences": "surface/tests/resources/record-match-sites/FENCES.json",
+        "raw_receiver": "surface/tests/resources/record-match-sites/Unchecked.lean",
+        "source_tests": "surface/tests/component/test_resource_record_sites.py",
+        "example": "surface/spec/examples/resource-record-site.vive",
+        "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "scope": "Internally certified record result beside zero/one ordinary local finalizable owner with policyNone; scalar caller/scrutinee/helper closure retained. Global scalar owner/policy limits unchanged.",
+        "authority": "Validated record width1..256/coreType?none is structural only; mandatory every-node/field-base checked-site proof, exact ordered duty equality, producer masks and nominal/finalizer origins remain. Raw/mapping, products, retained/pending/operand/incoming-owner, scoped/multiple record and resource outcome joins excluded.",
+        "compatibility": "Only Model/Check permission changes. Existing scalar template checkPure, input/profile gates, record lowering, cleanup state, Core instructions, public ABI and provider grants unchanged.",
+        "baseline": {
+          "source_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
+          "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+          "actual_exit": 0,
+          "commands": 7,
+          "child_exits": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "raw_unchecked_exit": 0,
+          "scope": "Pre-change control/API/actual Core inline/shared pass; old candidate S_UNSUPPORTED2. No new runtime qualification."
+        },
+        "qualification": "Build be99 actual0/88.534808s; corrected targeted37/toolsbe99 actual0/15methods4.862test4.984913supervised after preserved167-provider-context and15-Lake-environment failures. Runtime b09/toolsbe99 actual0/72commands16Reference32native8maps8retiredELFs,40.273621s. Four frozen histories; no new full or release archive in this step.",
+        "full_regression": "The previously completed2,981-method full predates S024 and keeps its original source/tool scope; no fresh full result is claimed for this extension.",
+        "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "focused_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
+        "qualification_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
+        "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7"
       }
     },
     {
@@ -1573,6 +1628,46 @@
           "rule": "S-OUTCOME-021",
           "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
         }
+      },
+      "resource_record_sites": {
+        "rule": "S-OUTCOME-024",
+        "status": "focused-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "cases": "surface/tests/resources/record-match-sites/CASES.json",
+        "contract": "surface/tests/resources/record-match-sites/DESIGN.md",
+        "selected_api": "surface/tests/resources/record-match-sites/API-SELECTION.json",
+        "origins": "surface/tests/resources/record-match-sites/ORIGINS.json",
+        "fences": "surface/tests/resources/record-match-sites/FENCES.json",
+        "raw_receiver": "surface/tests/resources/record-match-sites/Unchecked.lean",
+        "source_tests": "surface/tests/component/test_resource_record_sites.py",
+        "example": "surface/spec/examples/resource-record-site.vive",
+        "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "scope": "Internally certified record result beside zero/one ordinary local finalizable owner with policyNone; scalar caller/scrutinee/helper closure retained. Global scalar owner/policy limits unchanged.",
+        "authority": "Validated record width1..256/coreType?none is structural only; mandatory every-node/field-base checked-site proof, exact ordered duty equality, producer masks and nominal/finalizer origins remain. Raw/mapping, products, retained/pending/operand/incoming-owner, scoped/multiple record and resource outcome joins excluded.",
+        "compatibility": "Only Model/Check permission changes. Existing scalar template checkPure, input/profile gates, record lowering, cleanup state, Core instructions, public ABI and provider grants unchanged.",
+        "baseline": {
+          "source_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
+          "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+          "actual_exit": 0,
+          "commands": 7,
+          "child_exits": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "raw_unchecked_exit": 0,
+          "scope": "Pre-change control/API/actual Core inline/shared pass; old candidate S_UNSUPPORTED2. No new runtime qualification."
+        },
+        "qualification": "Build be99 actual0/88.534808s; corrected targeted37/toolsbe99 actual0/15methods4.862test4.984913supervised after preserved167-provider-context and15-Lake-environment failures. Runtime b09/toolsbe99 actual0/72commands16Reference32native8maps8retiredELFs,40.273621s. Four frozen histories; no new full or release archive in this step.",
+        "full_regression": "The previously completed2,981-method full predates S024 and keeps its original source/tool scope; no fresh full result is claimed for this extension.",
+        "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "focused_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
+        "qualification_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
+        "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7"
       }
     },
     {
@@ -2036,6 +2131,11 @@
           "rule": "S-OUTCOME-023",
           "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
           "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
+        },
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
         }
       },
       "copyable_outcome_matches": {
@@ -2088,7 +2188,12 @@
         "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
         "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
         "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
-        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
+        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
+        }
       }
     },
     {
@@ -4193,6 +4298,11 @@
           "rule": "S-OUTCOME-023",
           "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
           "scope": "Exact resource-free closed tagged results with old scalar/validated-record fields; original scalar cohort and resource certificate unchanged."
+        },
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
         }
       },
       "independent_scalar_match": {
@@ -4353,6 +4463,11 @@
           "rule": "S-OUTCOME-023",
           "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
           "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
+        },
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
         }
       },
       "grounded_match_results": {
@@ -4441,7 +4556,52 @@
         "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
         "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
         "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
-        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
+        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
+        "resource_record_successor": {
+          "rule": "S-OUTCOME-024",
+          "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+          "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
+        }
+      },
+      "resource_record_sites": {
+        "rule": "S-OUTCOME-024",
+        "status": "focused-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "cases": "surface/tests/resources/record-match-sites/CASES.json",
+        "contract": "surface/tests/resources/record-match-sites/DESIGN.md",
+        "selected_api": "surface/tests/resources/record-match-sites/API-SELECTION.json",
+        "origins": "surface/tests/resources/record-match-sites/ORIGINS.json",
+        "fences": "surface/tests/resources/record-match-sites/FENCES.json",
+        "raw_receiver": "surface/tests/resources/record-match-sites/Unchecked.lean",
+        "source_tests": "surface/tests/component/test_resource_record_sites.py",
+        "example": "surface/spec/examples/resource-record-site.vive",
+        "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "scope": "Internally certified record result beside zero/one ordinary local finalizable owner with policyNone; scalar caller/scrutinee/helper closure retained. Global scalar owner/policy limits unchanged.",
+        "authority": "Validated record width1..256/coreType?none is structural only; mandatory every-node/field-base checked-site proof, exact ordered duty equality, producer masks and nominal/finalizer origins remain. Raw/mapping, products, retained/pending/operand/incoming-owner, scoped/multiple record and resource outcome joins excluded.",
+        "compatibility": "Only Model/Check permission changes. Existing scalar template checkPure, input/profile gates, record lowering, cleanup state, Core instructions, public ABI and provider grants unchanged.",
+        "baseline": {
+          "source_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
+          "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+          "actual_exit": 0,
+          "commands": 7,
+          "child_exits": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "raw_unchecked_exit": 0,
+          "scope": "Pre-change control/API/actual Core inline/shared pass; old candidate S_UNSUPPORTED2. No new runtime qualification."
+        },
+        "qualification": "Build be99 actual0/88.534808s; corrected targeted37/toolsbe99 actual0/15methods4.862test4.984913supervised after preserved167-provider-context and15-Lake-environment failures. Runtime b09/toolsbe99 actual0/72commands16Reference32native8maps8retiredELFs,40.273621s. Four frozen histories; no new full or release archive in this step.",
+        "full_regression": "The previously completed2,981-method full predates S024 and keeps its original source/tool scope; no fresh full result is claimed for this extension.",
+        "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "focused_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
+        "qualification_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
+        "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7"
       }
     },
     {
@@ -4784,6 +4944,46 @@
           "rule": "S-OUTCOME-021",
           "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
         }
+      },
+      "resource_record_sites": {
+        "rule": "S-OUTCOME-024",
+        "status": "focused-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "cases": "surface/tests/resources/record-match-sites/CASES.json",
+        "contract": "surface/tests/resources/record-match-sites/DESIGN.md",
+        "selected_api": "surface/tests/resources/record-match-sites/API-SELECTION.json",
+        "origins": "surface/tests/resources/record-match-sites/ORIGINS.json",
+        "fences": "surface/tests/resources/record-match-sites/FENCES.json",
+        "raw_receiver": "surface/tests/resources/record-match-sites/Unchecked.lean",
+        "source_tests": "surface/tests/component/test_resource_record_sites.py",
+        "example": "surface/spec/examples/resource-record-site.vive",
+        "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "scope": "Internally certified record result beside zero/one ordinary local finalizable owner with policyNone; scalar caller/scrutinee/helper closure retained. Global scalar owner/policy limits unchanged.",
+        "authority": "Validated record width1..256/coreType?none is structural only; mandatory every-node/field-base checked-site proof, exact ordered duty equality, producer masks and nominal/finalizer origins remain. Raw/mapping, products, retained/pending/operand/incoming-owner, scoped/multiple record and resource outcome joins excluded.",
+        "compatibility": "Only Model/Check permission changes. Existing scalar template checkPure, input/profile gates, record lowering, cleanup state, Core instructions, public ABI and provider grants unchanged.",
+        "baseline": {
+          "source_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
+          "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+          "actual_exit": 0,
+          "commands": 7,
+          "child_exits": [
+            0,
+            0,
+            2,
+            0,
+            0,
+            0,
+            0
+          ],
+          "raw_unchecked_exit": 0,
+          "scope": "Pre-change control/API/actual Core inline/shared pass; old candidate S_UNSUPPORTED2. No new runtime qualification."
+        },
+        "qualification": "Build be99 actual0/88.534808s; corrected targeted37/toolsbe99 actual0/15methods4.862test4.984913supervised after preserved167-provider-context and15-Lake-environment failures. Runtime b09/toolsbe99 actual0/72commands16Reference32native8maps8retiredELFs,40.273621s. Four frozen histories; no new full or release archive in this step.",
+        "full_regression": "The previously completed2,981-method full predates S024 and keeps its original source/tool scope; no fresh full result is claimed for this extension.",
+        "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+        "focused_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
+        "qualification_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
+        "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7"
       }
     },
     {
@@ -11362,6 +11562,11 @@
         "rule": "S-OUTCOME-023",
         "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
         "scope": "Exact resource-free closed tagged results with old scalar/validated-record fields; original scalar cohort and resource certificate unchanged."
+      },
+      "resource_record_successor": {
+        "rule": "S-OUTCOME-024",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
       }
     },
     "independent_scalar_match": {
@@ -11601,6 +11806,11 @@
         "rule": "S-OUTCOME-023",
         "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
         "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
+      },
+      "resource_record_successor": {
+        "rule": "S-OUTCOME-024",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
       }
     },
     "grounded_match_results": {
@@ -11689,7 +11899,341 @@
       "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
       "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
       "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
-      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
+      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
+      "resource_record_successor": {
+        "rule": "S-OUTCOME-024",
+        "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+        "scope": "Only certified record results with at most one ordinary policy-free local owner; preserve original cohorts, scalar policy/multiple-owner support, resource-outcome refusal and all other gates."
+      }
+    },
+    "resource_record_sites": {
+      "rule": "S-OUTCOME-024",
+      "status": "focused-source-core-reference-native-qualified",
+      "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+      "cases": "surface/tests/resources/record-match-sites/CASES.json",
+      "contract": "surface/tests/resources/record-match-sites/DESIGN.md",
+      "selected_api": "surface/tests/resources/record-match-sites/API-SELECTION.json",
+      "origins": "surface/tests/resources/record-match-sites/ORIGINS.json",
+      "fences": "surface/tests/resources/record-match-sites/FENCES.json",
+      "raw_receiver": "surface/tests/resources/record-match-sites/Unchecked.lean",
+      "source_tests": "surface/tests/component/test_resource_record_sites.py",
+      "example": "surface/spec/examples/resource-record-site.vive",
+      "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+      "scope": "Internally certified record result beside zero/one ordinary local finalizable owner with policyNone; scalar caller/scrutinee/helper closure retained. Global scalar owner/policy limits unchanged.",
+      "authority": "Validated record width1..256/coreType?none is structural only; mandatory every-node/field-base checked-site proof, exact ordered duty equality, producer masks and nominal/finalizer origins remain. Raw/mapping, products, retained/pending/operand/incoming-owner, scoped/multiple record and resource outcome joins excluded.",
+      "compatibility": "Only Model/Check permission changes. Existing scalar template checkPure, input/profile gates, record lowering, cleanup state, Core instructions, public ABI and provider grants unchanged.",
+      "baseline": {
+        "source_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
+        "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "actual_exit": 0,
+        "commands": 7,
+        "child_exits": [
+          0,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0
+        ],
+        "raw_unchecked_exit": 0,
+        "scope": "Pre-change control/API/actual Core inline/shared pass; old candidate S_UNSUPPORTED2. No new runtime qualification."
+      },
+      "qualification": "Build be99 actual0/88.534808s; corrected targeted37/toolsbe99 actual0/15methods4.862test4.984913supervised after preserved167-provider-context and15-Lake-environment failures. Runtime b09/toolsbe99 actual0/72commands16Reference32native8maps8retiredELFs,40.273621s. Four frozen histories; no new full or release archive in this step.",
+      "full_regression": "The previously completed2,981-method full predates S024 and keeps its original source/tool scope; no fresh full result is claimed for this extension.",
+      "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+      "focused_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
+      "qualification_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
+      "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7"
+    },
+    "private_scalar_returns": {
+      "rule": "S-INFER-004",
+      "status": "implemented-focused-qualified",
+      "scope": "Ordinary private monomorphic statement bodies; inferred scalar return and scalar value parameters only; no authored effects or numeric nominal default.",
+      "discovery": "One watched signature result identity shared by calls/returns before normal checking; exact nominal conflicts and unresolved results refuse. Existing explicit interface inheritance and template/ownership/native profiles unchanged.",
+      "compatibility": "Ground discovered helper result may serve S022 lookup without recursive body scanning; local literal-only match ambiguity remains. Body changes refresh private/dependent contracts despite stable public API. S0 candidate omitted-result/unit rules remain distinct.",
+      "packet_revision": "1e492f5a1394bfd6e20a9377148dd8cff828da00",
+      "implementation_revision": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+      "guide": "surface/tests/inference/private-scalar-returns/QUALIFIED.md",
+      "cases": "surface/tests/inference/private-scalar-returns/CASES.json",
+      "fences": "surface/tests/inference/private-scalar-returns/FENCES.json",
+      "selected_api": "surface/tests/inference/private-scalar-returns/API-SELECTION.json",
+      "cache": "surface/tests/inference/private-scalar-returns/CACHE.json",
+      "source_tests": "surface/tests/component/test_private_scalar_returns.py",
+      "example": "surface/spec/examples/private-scalar-return.vive",
+      "qualification": "Implementation/tools acf336315 builds all five tools with exit 0 (130.090 seconds). All 54 inference-focused methods pass at 5cf2ecc69 (7.190 unittest seconds); 15 resource/record methods pass at dfdfc4f65 (13.647 seconds). Runtime at dfdfc4f65 / tools acf336315 passes all 270 commands, 48 Reference / 96 native observations over the same six manual main contexts, plus four package runs qualifying the route and original/edit/restore on one cache (two distinct states). Exact private types, selected APIs, checked Core, raw trap sentinel and canaries agree. All 48 native outputs and owned package cache are retired. Original diagnostic/setup/receiver failures are preserved with additive explanations; frozen controls/values remain unchanged. Previous 2,981-test full retains earlier pins; new full/archive deferred to stable batch. No compiler-speed, binary-size or whole-agent token gain is claimed.",
+      "evidence": [],
+      "checks": {
+        "baseline": {
+          "reported_by": "Root",
+          "actual_exit": 0,
+          "commands": 14,
+          "tools_prefix": "ba3",
+          "scope": "Expected old-gate controls and refusals; not a post-change qualification"
+        },
+        "build": {
+          "revision": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 130.08973783900728,
+          "head_after": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "5cf2ecc6933bf18b88f338130d4dbc19e463924f",
+          "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_private_scalar_returns",
+            "surface.tests.component.test_inference_contexts",
+            "surface.tests.component.test_inference_indices",
+            "surface.tests.component.test_record_input_inference",
+            "surface.tests.component.test_outcome_inference",
+            "surface.tests.component.test_match_result_inference",
+            "surface.tests.component.test_private_numeric_templates",
+            "surface.tests.component.test_private_numeric_template_context",
+            "surface.tests.component.test_private_numeric_template_auxiliaries",
+            "surface.tests.component.test_public_numeric_schemes"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 7.372240087017417,
+          "head_after": "5cf2ecc6933bf18b88f338130d4dbc19e463924f",
+          "methods": 54,
+          "unittest_seconds": 7.19,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "revision": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
+          "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "counts": {
+            "commands": 270,
+            "main": {
+              "commands": 260,
+              "Reference": 48,
+              "native": 96,
+              "cells": 24,
+              "ELFs": 48
+            },
+            "cache_commands": 10,
+            "cache_runs": 4,
+            "cache_distinct_states": 2,
+            "histories": 8
+          },
+          "cache_route_qualified": true,
+          "retired_absent": true,
+          "seconds": 216.26274803100387
+        },
+        "same_cache": {
+          "status": "passed",
+          "route": "Existing Package.Command run / Opt.ProbeABI scalar wire; exact status/result expected from frozen bool/words. One persistent owned package cache, control first, N3 -> Other7 -> restore3. Private signatures refresh and selected API remains exact."
+        },
+        "full": {
+          "status": "not run for this extension"
+        },
+        "resources": {
+          "revision": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
+          "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_resource_record_sites",
+            "surface.tests.component.test_ordinary_duty_matches",
+            "surface.tests.component.test_scoped_duty_matches",
+            "surface.tests.component.test_record_match_value",
+            "surface.tests.component.test_outcome_match_value"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 13.99659817898646,
+          "head_after": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
+          "methods": 15,
+          "unittest_seconds": 13.647,
+          "status": "passed"
+        },
+        "original_failures": {
+          "focused_first": {
+            "actual_exit": 1,
+            "reason": "Recursive actor grounded result only, input unknown; additive diagnostic review preserves original packet"
+          },
+          "focused_adoption": {
+            "actual_exit": 1,
+            "reason": "Test replacement annotated call as well as declaration; test-only count=1 correction"
+          },
+          "runtime_first": {
+            "actual_exit": 1,
+            "commands": 1,
+            "reason": "Existing package scalar status/result schema differs from HostReference bool/words; receiver-only conversion preserves literal values"
+          },
+          "direct_lean_probe": {
+            "actual_exit": 1,
+            "reason": "Direct lean used old imported Signature before rebuilding dependencies"
+          }
+        }
+      }
+    },
+    "package_numeric_schemes": {
+      "rule": "S-INFER-005",
+      "status": "implemented-focused-qualified",
+      "scope": "Required self-contained public all-T package definition: one binder, value parameters all T (possibly zero), result T; no helper/import/provider/effect/closed-auxiliary/non-binder-result/owner/view closures.",
+      "transport": "Canonical declaring origin and authored definition are required logical interface semantics; ordinary parser/preflight on reload, sorted multiple rows and independent types/members, scheme-free wire shape retained. No optional-summary substitution.",
+      "compatibility": "Exact downstream instantiation keeps canonical scheme identity, consumer-specific physical workers routed into actual local Source units, existing module/* dependency freshness, existing Core/native ABI and no generic native entry.",
+      "packet_revision": "68a1fefef",
+      "implementation_revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+      "guide": "surface/tests/inference/package-numeric-schemes/QUALIFIED.md",
+      "design": "surface/design/package-numeric-schemes.md",
+      "packet": "surface/tests/inference/package-numeric-schemes/README.md",
+      "source_tests": "surface/tests/component/test_package_numeric_schemes.py",
+      "qualification": "Initial implementation e4bcf8e70 builds all five tools with exit 0 (82.704 seconds). Follow-up 9cc559a70 removes the unnecessary nonempty-input cap and rebuilds all five tools with exit 0 (25.131 seconds). At tools/source 9cc, 21 focused methods pass (6.853 unittest seconds); two subsequent exact-nominal/private-authority and codec methods pass at e1868189a (3.402 seconds). Main runtime at 518c7d641/tools9cc passes 115 expected commands (114 zero and one required native-generic export refusal), 22 package Reference / 44 native observations over eight frozen histories. Producer and consumer sources are absent for their artifact stages; no-summaries zero-demand producer has zero objects, jointly linked client archives return260, and the same consumer caches follow max/min/exact archive restoration. Actual headers, raw sentinel and canaries agree. A separate zero-argument case passes seven commands, one Reference and two native observations. The earlier raw project-context and unit toolchain-API setup failures remain preserved with corrections; original packet values are unchanged. All 34 main native outputs, four zero-case outputs, two header-probe libraries and owned caches are retired (655360 allocated native bytes). No fresh full/archive yet; previous 2981 full keeps its earlier pins. No token, performance, size or native theorem claim.",
+      "checks": {
+        "initial_build": {
+          "revision": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 82.70378162601264,
+          "head_after": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "build": {
+          "revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 25.131398651981726,
+          "head_after": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "tools_source_declared": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_numeric_schemes",
+            "surface.tests.component.test_private_numeric_template_packages",
+            "surface.tests.component.test_private_scalar_returns",
+            "surface.tests.component.test_public_numeric_schemes"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 6.999491608992685,
+          "head_after": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "methods": 21,
+          "unittest_seconds": 6.853,
+          "status": "passed"
+        },
+        "authority": {
+          "revision": "e1868189a1ba201c88334000b070c509e060cd89",
+          "tools_source_declared": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_numeric_schemes.PackageNumericSchemes.test_equal_range_nominals_and_private_schemes_do_not_cross_authority",
+            "surface.tests.component.test_package_numeric_schemes.PackageNumericSchemes.test_required_definition_codec_and_zero_demand_refusals"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 3.5314497359795496,
+          "head_after": "e1868189a1ba201c88334000b070c509e060cd89",
+          "methods": 2,
+          "unittest_seconds": 3.402,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 115,
+            "expected_zero": 114,
+            "expected_export_refusal": 1,
+            "Reference": 22,
+            "native": 44,
+            "native_hosts": 20,
+            "shared_libraries": 14,
+            "manual_histories": 8
+          },
+          "retired_absent": true,
+          "seconds": 19.827745596994646
+        },
+        "zero_native": {
+          "actual_exit": 0,
+          "commands": 7,
+          "Reference": 1,
+          "native": 2,
+          "source": "518c7d641a251b45eb8d2c1df0dfecc739dd90c4",
+          "tools_source": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "retired": [
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O0.so",
+              "bytes": 15200,
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O0",
+              "bytes": 15552,
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O2.so",
+              "bytes": 15112,
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O2",
+              "bytes": 15552,
+              "allocated": 16384
+            }
+          ],
+          "retired_absent": true
+        },
+        "original_failures": {
+          "raw_project_context": {
+            "actual_exit": 1,
+            "reason": "Supervisor uses repository cwd; corrected lake -d Core"
+          },
+          "codec_unit_toolchain": {
+            "actual_exit": 1,
+            "reason": "lake_for helper requires Core root and requested argument; test-only correction"
+          }
+        }
+      },
+      "evidence": []
     }
   }
 }

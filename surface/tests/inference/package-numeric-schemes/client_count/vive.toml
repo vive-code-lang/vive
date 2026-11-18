@@ -1,0 +1,11 @@
+[package]
+name="count_client"
+version="1"
+[dependencies]
+scheme_library={artifact="../scheme-library.vpkg"}
+[[module]]
+name="client"
+surface=["source.vive"]
+[exports]
+"client.run"="vive_count_scheme"
+"client.run_private"="vive_private_scheme"

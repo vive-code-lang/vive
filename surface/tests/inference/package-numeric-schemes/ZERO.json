@@ -1,0 +1,9 @@
+{
+  "schema": "package-scheme-zero-argument-additive-1",
+  "control": "module zero_scheme; pub domain N=0..9; zero()->N { return 0; } pub run()->N { return zero(); }",
+  "candidate": "module zero_scheme; pub domain N=0..9; pub zero[T]()->T { return 0; } pub run()->N { return zero(); }",
+  "expected": {"status": "ok", "result": 0},
+  "entry": "zero_scheme.run",
+  "reason": "The explicit caller result determines T. No function argument, default nominal type or generic native ABI is needed.",
+  "old_gate": "Existing Source scheme zero[T]()->T admits; initial package schemeHeader nonempty-parameter gate refuses. Two command statuses verified before removal; no post-change result yet."
+}

@@ -174,8 +174,8 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
     return {body := .forwarding target bindings}
   let typeParameters ← if ← accept "[" then do
     let at_ ← peek
-    unless role != .interface && (!isPublic || role == .source) do
-      parseError at_ "S_UNSUPPORTED" "numeric template headers require a Source definition; package templates remain private"
+    unless role != .interface do
+      parseError at_ "S_UNSUPPORTED" "numeric template headers require a Source definition"
     let binder ← identifier
     unless ← accept "]" do
       parseError (← peek) "S_UNSUPPORTED" "numeric template headers require exactly one type parameter"
@@ -188,13 +188,16 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
       skipBalanced "(" ")"; expect "="; discard reference; skipBalanced "(" ")"
       return ← operationTail start
   let params ← parseParams isPublic
-  unless ← accept "->" do parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
-  let result ← typeRef
+  let result ← if ← accept "->" then some <$> typeRef else do
+    unless !isPublic && role != .interface && typeParameters.isEmpty &&
+        params.all (fun p => p.mode == .value) && (← peek).text == "{" do
+      parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
+    pure none
   if let some binder := typeParameters[0]? then
     for p in params do
       unless p.mode == .value && p.type.isSome do
         parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit contracts and value access"
-    unless (match result with | .named ty => ty.text == binder.text | _ => false) do
+    unless (match result with | some (.named ty) => ty.text == binder.text | _ => false) do
       parseError binder "S_UNSUPPORTED" "numeric template result must be its explicit type parameter"
     unless (← peek).text == "{" do
       parseError (← peek) "S_UNSUPPORTED" "numeric template headers require an ordinary body without effects or provider binding"
@@ -203,7 +206,7 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
   let exits ← if role == .interface then parseExits else pure #[]
   if role != .interface && effects.isSome && ["=",";"].contains (← peek).text then
     parseError effectStart "S_EFFECT" "effect annotations require an ordinary function body"
-  let mut f : FunctionDecl := {typeParameters,params,result := some result,effects,exits}
+  let mut f : FunctionDecl := {typeParameters,params,result,effects,exits}
   if ← accept "=" then
     let target ← identifier
     let mut args := #[]

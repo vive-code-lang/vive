@@ -36,7 +36,7 @@ structure Names where
 
 def Names.local (ctx : Names) (name : String) : String := Id.run do
   if let some id := ctx.privateNames[name]? then return id
-  if ctx.owner.types.contains name || ctx.owner.members.contains name then return memberName ctx.owner.package ctx.owner.name name
+  if ctx.owner.types.contains name || ctx.owner.members.contains name || ctx.owner.schemes.contains name then return memberName ctx.owner.package ctx.owner.name name
   return ctx.owner.core.getD name name
 
 private def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
@@ -55,7 +55,7 @@ def Names.resolve (ctx : Names) (t : Token) : Result Token := do
   let some (qualifier,name) := qualified t.text | return {t with text := ctx.local t.text}
   let module ← ctx.qualifiedModule qualifier t.toSite
   module.checkVisibility name ctx.file t.toSite (module.origin != ctx.owner.origin)
-  if module.members.contains name then
+  if module.members.contains name || module.schemes.contains name then
     return {t with text := memberName module.package module.name name}
   if let some d := module.types[name]? then
     if module.origin != ctx.owner.origin && !d.isPublic then throw s!"{ctx.file}:{t.line}: {module.name}.{name} is private"
@@ -148,7 +148,7 @@ def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
   let mut privateNames := {}
   for d in unit.declarations do
     if d.value matches .function .. then
-      unless m.members.contains d.name.text do
+      unless m.members.contains d.name.text || m.schemes.contains d.name.text do
         privateNames := privateNames.insert d.name.text (unitSymbol m file d.name.text)
   let ctx : Names := ⟨scope,m,file,privateNames⟩
   let mut decls := #[]
@@ -166,7 +166,7 @@ def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
     let n ← ctx.resolve d.name
     let f := if (f.body matches .signature) && !m.members.contains d.name.text then
       {f with body := .provider d.name #[]} else f
-    let declaredPublic := (m.members[d.name.text]?.map (·.public)).getD false
+    let declaredPublic := m.schemes.contains d.name.text || (m.members[d.name.text]?.map (·.public)).getD false
     decls := decls.push {d with name := n,isPublic := declaredPublic,value := .function (← resolvedFn ctx f)}
   return {unit with name := {unit.name with text := m.origin},declarations := decls}
 

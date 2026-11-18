@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.289 / contract 301.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8a0941daf8cde106486f1cf1356be6a76d09c8de`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -422,8 +422,9 @@ S-OUTCOME-022 may derive that same exact result context from ground arms; all
 S021 shape and layout requirements remain unchanged.
 The checked record-width table must contain a positive width at most256 words,
 and the type must have no physical owning carrier. Outcome-valued results need
-the separate S-OUTCOME-023 shape permission; resource-graph compound joins remain
-excluded. The original S021 cohort and its pins are unchanged.
+the separate S-OUTCOME-023 shape permission. S024 separately permits only a
+certified record result beside at most one ordinary policy-free local owner;
+resource-graph outcome results remain excluded. The original S021 pins remain.
 
 The frontend allocates all result words fresh, checks exact operand arities,
 recursively guards the selected complete record and assigns every lane before
@@ -487,6 +488,21 @@ separates pre-change control observations from expression-candidate results and
 pointer exports from the unrun value-root route. The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
 All prior native gates, resource certificates and S022 inference semantics stay;
 no native refinement or performance/whole-agent claim follows.
+
+Surface [S-OUTCOME-024](../../surface/spec/SPEC.md#s-outcome-024) separates a
+structural finite copyable record shape from mandatory checked resource-site
+authority. A record result may preserve at most one ordinary policy-free local
+owner; scalar caller/scrutinee/helper boundaries and the default numeric-template
+pure closure remain. Every typed node and projected base is checked, exact
+ordered custody stays unchanged, and raw/mapping-only metadata is insufficient.
+
+Core reuses the same concrete frames, calls, word-vector guards and complete
+cleanup state. Actual producer masks and Source nominal/finalizer origins retain
+authority; a shared carrier establishes no nominal equivalence. Existing scalar
+multi-owner/policy admission is unchanged. Scoped record, resource outcome and
+other ownership-profile expansions remain excluded. No instruction, ABI, grant
+or theorem changes. [Qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) separates modeled
+outputs from actual file closure/liveness. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
@@ -4026,6 +4042,31 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Protocol/Types.lean](../Vive/Protocol/Types.lean) |
 | [core/Vive/Source/Word.lean](../Vive/Source/Word.lean) |
 | [core/Vive/Surface/Syntax/Declarations.lean](../Vive/Surface/Syntax/Declarations.lean) |
+| [core/Vive/Surface/Elaboration/Statements.lean](../Vive/Surface/Elaboration/Statements.lean) |
+| [surface/tests/component/test_private_scalar_returns.py](../../surface/tests/component/test_private_scalar_returns.py) |
+| [surface/tests/inference/private-scalar-returns/runtime.py](../../surface/tests/inference/private-scalar-returns/runtime.py) |
+| [surface/tests/inference/private-scalar-returns/cache-candidate.vive](../../surface/tests/inference/private-scalar-returns/cache-candidate.vive) |
+| [surface/tests/inference/private-scalar-returns/cache-control.vive](../../surface/tests/inference/private-scalar-returns/cache-control.vive) |
+| [surface/tests/inference/private-scalar-returns/candidate.vive](../../surface/tests/inference/private-scalar-returns/candidate.vive) |
+| [surface/tests/inference/private-scalar-returns/control.vive](../../surface/tests/inference/private-scalar-returns/control.vive) |
+| [surface/tests/inference/private-scalar-returns/order-candidate.vive](../../surface/tests/inference/private-scalar-returns/order-candidate.vive) |
+| [surface/tests/inference/private-scalar-returns/order-control.vive](../../surface/tests/inference/private-scalar-returns/order-control.vive) |
+| [surface/tests/component/test_package_numeric_schemes.py](../../surface/tests/component/test_package_numeric_schemes.py) |
+| [surface/tests/component/test_private_numeric_template_packages.py](../../surface/tests/component/test_private_numeric_template_packages.py) |
+| [surface/tests/inference/package-numeric-schemes/Codec.lean](../../surface/tests/inference/package-numeric-schemes/Codec.lean) |
+| [surface/tests/inference/package-numeric-schemes/runtime.py](../../surface/tests/inference/package-numeric-schemes/runtime.py) |
+| [surface/tests/inference/package-numeric-schemes/client_byte/source.vive](../../surface/tests/inference/package-numeric-schemes/client_byte/source.vive) |
+| [surface/tests/inference/package-numeric-schemes/client_count/source.vive](../../surface/tests/inference/package-numeric-schemes/client_count/source.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/explicit-byte.vive](../../surface/tests/inference/package-numeric-schemes/controls/explicit-byte.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/explicit-count.vive](../../surface/tests/inference/package-numeric-schemes/controls/explicit-count.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/free-helper.vive](../../surface/tests/inference/package-numeric-schemes/controls/free-helper.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/library-min.vive](../../surface/tests/inference/package-numeric-schemes/controls/library-min.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/mixed-nominals.vive](../../surface/tests/inference/package-numeric-schemes/controls/mixed-nominals.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive](../../surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/private-scheme.vive](../../surface/tests/inference/package-numeric-schemes/controls/private-scheme.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/with-effect.vive](../../surface/tests/inference/package-numeric-schemes/controls/with-effect.vive) |
+| [surface/tests/inference/package-numeric-schemes/joint/source.vive](../../surface/tests/inference/package-numeric-schemes/joint/source.vive) |
+| [surface/tests/inference/package-numeric-schemes/library/source.vive](../../surface/tests/inference/package-numeric-schemes/library/source.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
@@ -4112,6 +4153,42 @@ client. The while control, original 32 histories, seven additions and edited
 reuse remain distinct.
 No new theorem, performance, size or token claim follows.
 
+Surface [S-INFER-005](../../surface/spec/SPEC.md#s-infer-005) transports a
+self-contained pure all-T numeric definition as required logical package
+interface content. The ordinary Source parser/preflight revalidates each row's
+name, canonical declaring origin and definition before demand; optional summaries
+or disabled concrete body publication do not remove it. Multiple rows and
+independent ordinary types/members may coexist, but each row contains only its
+one supported definition. Existing helper/import/provider/effect, auxiliary,
+non-binder result and owning/view closures remain excluded from this transport.
+
+Consumers instantiate exact checked concrete Source bodies with consumer-specific
+physical worker names in local source units. Canonical scheme identity is
+preserved; original generic definitions gain no native entry. Existing Core
+calls, guards, symbols and ABI admission remain authoritative. Required authored
+bytes participate in the existing logical module dependency/cache mechanism, so
+body-only edits refresh dependent instances despite unchanged headers. This adds
+no Core instruction, runtime generic representation, grant or theorem. The
+[qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) separates actual codec/Reference checks from
+native, joint-link and same-cache qualification.
+
+Surface [S-INFER-004](../../surface/spec/SPEC.md#s-infer-004) may also resolve
+one omitted private scalar result contract during watched signature discovery,
+before normal body checking. Eligible ordinary monomorphic bodies have scalar
+value parameters and no authored effects. Every caller/return retains one exact
+nominal identity; unresolved, conflicting and recursive cases still refuse.
+Public/provider/generic and non-scalar contracts remain explicit, and existing
+explicit interface inheritance is unchanged. Numeric literals and a surrounding
+conversion cannot invent an omitted private result domain.
+
+A ground result discovered before checking may serve the existing bounded
+S-OUTCOME-022 helper lookup; the match scan does not infer or revisit that body.
+Edits must refresh private signatures/dependents despite an unchanged public
+API. Fully resolved Source signatures lower through existing concrete Core
+calls, word guards and admission. No Core instruction, ABI, grant, ownership
+profile, theorem or performance guarantee changes. See the separate
+[qualification](../../surface/tests/inference/private-scalar-returns/QUALIFIED.md) for actual pins and unrun work.
+
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
 Surface [S-INFER-003](../../surface/spec/SPEC.md#s-infer-003) separately
@@ -4135,8 +4212,9 @@ and outcome helper parameters. Public zero-instance scheme preflight checks
 lexical/call/purity authority while dependent typing remains deferred. This
 changes no Core instruction or ABI, and does not admit generic outcome entries.
 Concrete native APIs, guards, inline/shared workers and native word
-transport are unchanged; Source scheme/header metadata grants no native entry
-or public compiled-package/archive scheme transport. This adds no Core
+transport are unchanged; Source scheme/header metadata grants no native entry.
+S-INFER-005 separately admits required self-contained all-T package definitions;
+other compiled-package/archive scheme closures remain excluded. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word
 instances and does not infer cross-nominal body sharing.

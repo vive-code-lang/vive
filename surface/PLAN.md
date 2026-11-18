@@ -748,3 +748,49 @@ actual once-only finalization and raw metadata refusals. Retain existing owner
 limits and all pending/retained/product/caller-owner exclusions. Broader result
 shapes and policy combinations receive separate gates. No permission or target
 result follows from this next plan alone.
+
+## Delivered: records at a certified ordinary resource site
+
+S-OUTCOME-024 reuses the shared record shape and existing lowering at internally
+certified sites. The first profile permits at most one ordinary policy-free
+local duty, scalar scrutinee/caller contracts and existing scalar helper roots.
+The [qualification](tests/resources/record-match-sites/QUALIFIED.md) records the
+old-gate control, corrected targeted checks and 72 successful integration commands
+with actual file cleanup over four manual contexts. Previous full/archive work
+keeps its own pins; the next broad refresh is batched after more main features.
+Continue main feature delivery without adding redundant audits at each step.
+
+## Delivered: exact private scalar return contracts
+
+S-INFER-004 shares one result identity across ordinary private monomorphic calls
+and returns during watched signature discovery. Scalar value parameters/results
+only; public/provider/generic/non-scalar/access-mode contracts stay explicit. No
+authored effects or numeric default is introduced. The [qualification](tests/inference/private-scalar-returns/QUALIFIED.md)
+records build0, 54 inference and 15 adjacent methods, 270 integration commands
+and one package-cache N3/Other7/restore history, with original failures intact.
+This extends scalar-0; broader candidate unit/return rules remain distinct.
+
+Next implement public numeric schemes in compiled package interfaces/artifacts.
+Start with one self-contained all-T pure body as required semantic payload,
+consumer-owned exact instances and the existing logical dependency invalidation.
+Qualify two independent clients against a library archive with source unavailable,
+then same-header body edit/restore on the same cache. Preserve original Source
+scheme support; no generic native entry, authority inference or new Core ABI.
+
+## Delivered: numeric definitions in package artifacts
+
+S-INFER-005 carries required self-contained all-T definitions through logical
+package interfaces and no-summary archives. Existing parser/preflight, exact
+caller nominal instances, consumer-owned workers and module semantic dependency
+invalidation are reused. Zero arguments use explicit caller/result context; no
+nominal default or arbitrary scheme-count cap is added. [Qualification](tests/inference/package-numeric-schemes/QUALIFIED.md)
+records build0, focused21+authority2, actual115 expected runtime statuses,
+22 Reference/44 native and separate zero7. Source-absent clients/joint archives,
+private/nominal authority and max/min/exact-restore cache checks pass. This
+completes #472's first artifact profile, not broader helper/effect/owner closure.
+
+Run one accumulated full regression at this stable compiler batch. Then continue
+implementation; the existing indexed authoring document slicer can be shared
+with required-definition extraction to avoid repeated source walks. Preserve
+exact APIs, Unicode/raw bytes and guards; measure before claiming compile gains.
+Broader artifact closures remain future independent features.

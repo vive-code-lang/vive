@@ -1,0 +1,123 @@
+{
+  "schema": "private-return-api-selection-1",
+  "status": "independent prospective literals; unrun",
+  "selection_rule": "Root entry parameter/result roots only; no public record/resource and one module, so unqualified type spellings. Whole API includes public N as well; do not compare whole API to these per-entry projections. Fingerprint is SHA256 of sorted compact canonical JSON before adding fingerprint.",
+  "entries": {
+    "grounded": {
+      "profile": "scalar-0",
+      "module": "private_returns",
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "N": [
+          2,
+          9
+        ]
+      },
+      "functions": {
+        "grounded": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "spare",
+              "Gate"
+            ]
+          ],
+          "result": "N"
+        }
+      }
+    },
+    "checked": {
+      "profile": "scalar-0",
+      "module": "private_returns",
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Out": [
+          0,
+          99
+        ]
+      },
+      "functions": {
+        "checked": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "spare",
+              "Gate"
+            ]
+          ],
+          "result": "Out"
+        }
+      }
+    },
+    "boolean": {
+      "profile": "scalar-0",
+      "module": "private_returns",
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Out": [
+          0,
+          99
+        ]
+      },
+      "functions": {
+        "boolean": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "spare",
+              "Gate"
+            ]
+          ],
+          "result": "Out"
+        }
+      }
+    }
+  },
+  "cache_entry": {
+    "profile": "scalar-0",
+    "module": "private_return_cache",
+    "domains": {
+      "Gate": [
+        0,
+        1
+      ],
+      "Out": [
+        0,
+        99
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ],
+          [
+            "spare",
+            "Gate"
+          ]
+        ],
+        "result": "Out"
+      }
+    }
+  }
+}

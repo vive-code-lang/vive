@@ -1,0 +1,10 @@
+[package]
+name="byte_client"
+version="1"
+[dependencies]
+scheme_library={artifact="../scheme-library.vpkg"}
+[[module]]
+name="client"
+surface=["source.vive"]
+[exports]
+"client.run"="vive_byte_scheme"

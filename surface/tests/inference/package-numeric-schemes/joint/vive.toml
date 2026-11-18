@@ -1,0 +1,11 @@
+[package]
+name="joint_client"
+version="1"
+[dependencies]
+count_client={artifact="../count-client.vpkg"}
+byte_client={artifact="../byte-client.vpkg"}
+[[module]]
+name="joint"
+surface=["source.vive"]
+[exports]
+"joint.run"="vive_joint_scheme"

@@ -1,0 +1,4 @@
+module client;
+import scheme_library.extrema as e;
+pub domain Byte = 0..255;
+pub run(a:Byte,b:Byte)->Byte { return e.maximum(a,b); }

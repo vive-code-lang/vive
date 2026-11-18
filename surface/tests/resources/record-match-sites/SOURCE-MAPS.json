@@ -1,0 +1,82 @@
+{
+  "schema": "resource-record-site-authored-sites-1",
+  "status": "authored origins only; emitted maps unrun",
+  "sites": [
+    {
+      "file": "control.vive",
+      "line": 25,
+      "column": 5,
+      "authored": "Ok(owner) => { return Pair(owner,right); }"
+    },
+    {
+      "file": "control.vive",
+      "line": 31,
+      "column": 3,
+      "authored": "match open_a() {"
+    },
+    {
+      "file": "control.vive",
+      "line": 33,
+      "column": 5,
+      "authored": "Ok(owner) => {"
+    },
+    {
+      "file": "control.vive",
+      "line": 35,
+      "column": 7,
+      "authored": "picked:Pair := select_pair(original.right,gate,fail);"
+    },
+    {
+      "file": "control.vive",
+      "line": 36,
+      "column": 7,
+      "authored": "original = Pair(9,2);"
+    },
+    {
+      "file": "control.vive",
+      "line": 38,
+      "column": 7,
+      "authored": "match finish(owner) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 24,
+      "column": 3,
+      "authored": "match open_a() {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 26,
+      "column": 5,
+      "authored": "Ok(owner) => {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 28,
+      "column": 7,
+      "authored": "picked:Pair := match probe(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 29,
+      "column": 9,
+      "authored": "Ok(owner) => Pair(owner,original.right);"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 32,
+      "column": 7,
+      "authored": "original = Pair(9,2);"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 34,
+      "column": 7,
+      "authored": "match finish(owner) {"
+    }
+  ],
+  "requirements": [
+    "Actual maps must preserve the record site, payload shadowing, record-base field projection, finalizer and outer owner sites in inline/shared emission.",
+    "Inner Ok(owner) is a Positive payload token; after the arm, finish(owner) refers to the original acquired Lease token. Do not identify duties by spelling."
+  ]
+}

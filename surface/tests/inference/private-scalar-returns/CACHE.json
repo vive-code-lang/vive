@@ -1,0 +1,94 @@
+{
+  "schema": "private-return-cache-freshness-1",
+  "status": "unrun; same owned cache path required, no asserted hit or generation counters",
+  "source": "cache-candidate.vive",
+  "control": "cache-control.vive",
+  "package_manifest": "cache.vive.toml",
+  "exact_body_edit": {
+    "replace_exact": "return N(3);",
+    "with": "return Other(7);",
+    "count": 1
+  },
+  "public_header_unchanged": "pub run(gate:Gate,spare:Gate)->Out",
+  "same_cache_steps": [
+    {
+      "id": "original",
+      "body": "original",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected_private_result": "N",
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ]
+      }
+    },
+    {
+      "id": "changed",
+      "body": "changed",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected_private_result": "Other",
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ]
+      }
+    },
+    {
+      "id": "restored",
+      "body": "original",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected_private_result": "N",
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ]
+      }
+    }
+  ],
+  "selected_api_unchanged": {
+    "profile": "scalar-0",
+    "module": "private_return_cache",
+    "domains": {
+      "Gate": [
+        0,
+        1
+      ],
+      "Out": [
+        0,
+        99
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ],
+          [
+            "spare",
+            "Gate"
+          ]
+        ],
+        "result": "Out"
+      }
+    }
+  },
+  "control_changed_requires": "Change explicit cache_leaf result ->N to ->Other in the changed control as well as the body; original and restored control unchanged. Public run header and all selected API literals stay byte-identical.",
+  "execution_plan": "One temporary Source/package location, one persistent owned cache, original -> edited -> restored with fresh checked private signatures each time; same entry/inputs. Reuse existing package/cache driver only after Root validates its accepted module manifest. Also verify Source/context cache with ordinary load/export if that is the cache actually used by this frontend. Do not simulate freshness by clearing the cache or changing the path. No exact cache-hit count is asserted."
+}

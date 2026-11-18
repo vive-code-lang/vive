@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.289 / contract 301.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8a0941daf8cde106486f1cf1356be6a76d09c8de`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3238,7 +3238,8 @@ read or caller outputs are published. No zero-filled mutable result workaround
 is required; the Positive2..9 example has no legal zero field initializer.
 
 This is a local word-layout extension, not a physical Core variant or owner
-join. The S018/S019/S020 resource-graph certificates remain scalar-only. Owning
+join. The original S018/S019/S020 cohorts remain scalar-only; S024 separately
+admits a checked record result beside at most one ordinary local owner. Owning
 products/results, retained/pending/temporary duties, resource-provider authority,
 record policies and custody transfer gain no permission. Core uses its existing
 checked word places, dispatch, guards, moves, labels and joins; no parser form,
@@ -3276,7 +3277,9 @@ payload contracts. One bounded arm scan MAY obtain a ground type only from:
 - A direct local name whose existing solver cell is ground, or an exact payload
   name in that arm. Payload bindings structurally shadow same-spelled outer names.
 - An explicit declared record constructor or numeric-domain conversion.
-- A direct non-template helper with an existing explicit ground result signature.
+- A direct non-template helper with an existing ground result signature. Under
+  S-INFER-004, prior signature discovery may establish it; this scan does not
+  infer or revisit the helper body.
 - An intrinsic boolean literal, whose type is already the unique builtin Bool.
 
 The scan MUST NOT recursively typecheck an arm, request a generic/template
@@ -3343,8 +3346,9 @@ The matched scrutinee's payload profile is unchanged.
 `copyableMatchResult` adds only the closed tagged result. Elaboration, aggregate
 lowering and the complete-result guard MUST use the same result predicate.
 A compatible tag count or word width alone cannot establish nominal equality,
-copyability or custody authority. All existing resource-site certificates remain
-scalar-only; this rule grants no owning, pending, retained, scoped, temporary,
+copyability or custody authority. S023 adds no resource-site outcome result.
+S024 separately admits only its bounded record result; neither grants owning,
+pending, retained, scoped, temporary,
 host/view/task or provider permission.
 
 The scrutinee executes once and only the selected arm executes, with all arms
@@ -3382,6 +3386,122 @@ producer observations are required for that claim. The corrected baseline, all-f
 The named prior copyable-Result-result refusals are adopted additively, with
 frozen JSON and first API failure retained. No performance, binary-size, token
 ratio or whole-agent gain follows from these finite cases.
+
+<a id="s-outcome-024"></a>
+**S-OUTCOME-024 - Record values beside an ordinary resource.** An internally
+certified pure match site in a resource graph MAY return a validated copyable
+record while at most one ordinary local finalizable owner remains live. Every
+live duty MUST have no failure policy. The global owner limit and existing
+scalar sites, including S020 keep/replace support, are unchanged. The caller
+retains value-only scalar/scalar-Result contracts and scalar scrutinee payloads.
+
+Structural shape and permission are distinct. `copyableRecordShape` requires an
+exact declared record, checked width1..256 and no physical owning carrier;
+existing layout validation excludes owning children. This alone is not site
+authority. Mandatory checked ownership metadata must derive the exact eligible
+site from every typed subtree node. Record constructors must resolve as checked
+record calls; field projection must recursively validate its base, so a scalar
+field of an owning product cannot borrow record authority. Actual Source helper
+roots retain the unchanged scalar/scalar-Result pure closure and scalar params;
+the default numeric-template `checkPure` profile is not widened.
+
+The complete ordered duty state MUST be identical across scrutinee and each
+arm, preserving exact Source identity, nominal/finalizer origins and actual
+producer masks. Raw analysis or mapping-only environments cannot supply a
+certificate. Retained, pending, operand, product, incoming-owner, scoped-policy,
+multi-owner record and resource-graph outcome-result joins remain excluded.
+Existing full vacant record vectors, exact arities, recursive field guards,
+payload snapshots, complete cleanup maps and conservative bounds are reused.
+Selected traps use current cleanup and publish no caller result; settled owners
+cannot be finalized again.
+
+The [example](examples/resource-record-site.vive) and
+[qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) preserve four contexts with one real file:
+asymmetric record snapshots, an unselected field trap, Err0 fallback and a
+selected second-field trap. Only actual file callbacks establish close count
+and liveness; Reference supplies modeled values/custody. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
+No parser/Core instruction, public owner/record ABI, provider grant or theorem
+is added. No new full, performance, deployment-size, token or whole-agent claim
+follows from this bounded connector.
+
+<a id="s-infer-005"></a>
+**S-INFER-005 - Required numeric definitions in package artifacts.** A logical
+package interface MAY carry a public numeric scheme as required authored Source
+input when it is one self-contained pure ordinary definition with one explicit
+numeric binder, every parameter a value exactly that binder, and a result
+exactly the binder. Zero-parameter definitions retain ordinary exact caller/result
+context inference and do not introduce a nominal default. Each required row MUST contain precisely that
+one definition and its canonical declaring package/module origin. Separate
+ordinary types/members and multiple scheme rows MAY coexist in the interface;
+existing finite budgets apply without a special scheme-count cap.
+
+The authored definition is semantic interface content, not optional optimization
+summary or concrete body publication. Packing without summaries or selected
+concrete bodies MUST preserve it. Scheme-free interfaces retain their existing
+wire shape. Serialization sorts scheme rows deterministically. Reload MUST use
+the ordinary Source parser and preflight, validating row name, origin/module,
+unique declaration and full supported shape before any demand. Unicode source
+coordinates MUST preserve the actual authored declaration slice. Malformed
+payloads, duplicate/conflicting names and zero-demand lexical failures refuse.
+Preflight does not choose a representative domain or prove all future instances.
+
+This profile excludes helper/import/provider/effect closures, fixed auxiliary
+parameters, non-binder results, record/outcome/owner/view contracts and bodyless
+interface scheme declarations. Existing private templates and broader Source-only
+public schemes retain their own profiles and qualification. Each downstream call
+MUST demand an ordinary fully checked instance under its exact caller nominal
+contract, including caller-private domains; equal bounds do not merge identities.
+
+The scheme's declaring identity remains canonical. Generated physical workers
+MUST additionally distinguish consumer package identity and be routed into actual
+local consumer Source units; an archived definition is not a file dependency or
+a new native generic entry. Concrete wrappers retain existing native signatures,
+guards and provider authority. Existing logical `module/*` semantic dependencies
+MUST include required definition bytes: a header-preserving body edit invalidates
+demanded instances and dependent cache output. No second cache identity algorithm
+is introduced, and optional summaries cannot authorize stale reuse.
+
+The [design](../design/package-numeric-schemes.md),
+[frozen packet](../../surface/tests/inference/package-numeric-schemes/README.md) and
+[qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) distinguish producer-without-demand admission,
+source-absent consumers, joint linking and same-cache mutation. No Core IR, ABI,
+resource permission, theorem or performance claim is added.
+
+<a id="s-infer-004"></a>
+**S-INFER-004 - Private scalar return contracts.** In scalar-0, an ordinary
+private monomorphic statement-bodied function MAY omit `-> Type` when one exact
+scalar result contract is determined before ordinary body checking. Every value
+parameter MUST also resolve to a scalar contract, and no authored effects are
+permitted. Declared numeric domains and intrinsic Bool are scalar; equal numeric
+ranges do not establish nominal equivalence. Public/interface/provider/generic
+contracts and non-scalar record, outcome, owner or borrowed results remain
+explicit. Existing inheritance from an explicit interface is unchanged.
+
+All calls and returns share one monomorphic result identity during the existing
+watched signature discovery. Typed callers, typed operands, independent explicit
+constructors or intrinsic Bool MAY establish the identity, including through
+acyclic private relay calls. Declaration order and branch/call occurrence order
+MUST NOT choose a different contract. Ordinary checking MUST validate every use
+and branch against the resolved exact contract; conflicting nominals refuse
+S_TYPE. An unresolved result refuses S_INFERENCE, even for an unused helper.
+A bare numeric return or a conversion around its call MUST NOT invent a nominal
+result default. Bare outcome tags likewise do not determine a complete identity.
+
+This discovery precedes the normal checked body pass; it does not add speculative
+body checking, generic requests or runtime inference. A helper result already
+ground at that point MAY supply S-OUTCOME-022 arm-root evidence. That lexical scan
+still does not infer helper bodies, and a later local use cannot rescue a local
+unanchored literal-only match binding. Existing acyclicity, finite budgets,
+guards, effects, custody, API closure and native entry rules remain unchanged.
+An edit to a private body MUST invalidate its inferred signature and dependent
+checked output even when the public header/API is unchanged.
+
+The [complete example](examples/private-scalar-return.vive),
+[independent packet](../../surface/tests/inference/private-scalar-returns/DESIGN.md) and
+[qualification](../../surface/tests/inference/private-scalar-returns/QUALIFIED.md) separate explicit controls, inferred returns,
+order metamorphs and a same-cache nominal edit/restoration. This scalar-0 adoption
+is distinct from the broader S0 candidate's omitted-result unit rules. It adds
+no Core instruction, calling convention, runtime metadata or performance claim.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a
@@ -3558,7 +3678,9 @@ provider grant, owning-duty join, native theorem or performance claim follows.
 
 The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
-without authorizing public compiled-package/interface/archive scheme transport.
+without qualifying public compiled-package/interface/archive scheme transport.
+S-INFER-005 separately adopts only the self-contained all-T artifact profile;
+other public package scheme closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
 records the additive admission. Qualification remains separate in the
@@ -3620,7 +3742,9 @@ still selects a concrete public function and shows one authored template body.
 No edited-min Reference/native behavior is credited to this editor run.
 
 A scalar package implementation unit MAY contain the same private templates;
-interface declarations and public template signatures remain excluded. Its
+bodyless interface template declarations remain excluded. Public artifact
+definitions require the separate S-INFER-005 profile; broader public template
+signatures remain excluded from this private route. Its
 binder MUST remain lexical through headers, local annotations and conversion
 calls, including beside a global domain of the same spelling. Free names retain
 existing package resolution/privacy. The shared ordinary Pipeline checks each

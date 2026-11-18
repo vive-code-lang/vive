@@ -1,0 +1,2 @@
+module extrema;
+pub maximum[T](a:T,flag:Bool)->T { return a; }

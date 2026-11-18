@@ -1,0 +1,7 @@
+module joint;
+import count_client.client as c;
+import byte_client.client as b;
+pub domain Word = 0..18446744073709551615;
+pub run()->Word {
+    return Word(c.run(c.Count(2),c.Count(5))) + Word(b.run(b.Byte(255),b.Byte(1)));
+}

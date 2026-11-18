@@ -1,0 +1,51 @@
+{
+  "schema": "resource-record-site-selected-api-1",
+  "basis": "Names.collect enables qualifiedTypes for explicit public Pair; Names.canonical qualifies every declared type, including private Lease/Done/Positive. Interface.api(run) selects only input Gate and result Score/Code roots; public Pair/Positive are internal body types, not selected API roots. No native record boundary is introduced.",
+  "entries": {
+    "run": {
+      "profile": "scalar-0",
+      "module": "resource_record_site",
+      "domains": {
+        "resource_record_site.Gate": [
+          0,
+          1
+        ],
+        "resource_record_site.Score": [
+          0,
+          99
+        ],
+        "resource_record_site.Code": [
+          0,
+          63
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "gate",
+              "resource_record_site.Gate"
+            ],
+            [
+              "fail",
+              "resource_record_site.Gate"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "resource_record_site.Score",
+              "resource_record_site.Code"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "resource_nominals": {
+    "Source_owner": "resource_record_site.Lease",
+    "Source_record": "resource_record_site.Pair",
+    "Source_terminal": "finish",
+    "provider_owner": "Lease"
+  },
+  "note": "Manual source-supported selected API, not copied observed output. Compute canonical fingerprint over this exact literal only after actual control admission."
+}

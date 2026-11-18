@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "8a0941daf8cde106486f1cf1356be6a76d09c8de",
+  "reviewed_commit": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2801,7 +2801,82 @@
     },
     {
       "path": "core/Vive/Surface/Syntax/Declarations.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Statements.lean"
+    },
+    {
+      "path": "surface/tests/component/test_private_scalar_returns.py"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/runtime.py"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/cache-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/cache-control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/order-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/order-control.vive"
+    },
+    {
+      "path": "surface/tests/component/test_package_numeric_schemes.py"
+    },
+    {
+      "path": "surface/tests/component/test_private_numeric_template_packages.py"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/Codec.lean"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/runtime.py"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/client_byte/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/client_count/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/explicit-byte.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/explicit-count.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/free-helper.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/library-min.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/mixed-nominals.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/private-scheme.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/with-effect.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/joint/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/library/source.vive"
     }
   ],
-  "review_reason": "Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references"
+  "review_reason": "Reviewed restoration of early explicit access-mode result refusal after full stopped on one exact owner diagnostic; all-five build and35 focused original/inference/package methods pass at81baeb917"
 }

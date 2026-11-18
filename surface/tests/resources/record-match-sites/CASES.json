@@ -1,0 +1,428 @@
+{
+  "schema": "resource-record-site-manual-1",
+  "status": "independent prospective values/lifecycle literals before all target execution",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "entry": "run",
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "resource_record_site",
+    "domains": {
+      "resource_record_site.Gate": [
+        0,
+        1
+      ],
+      "resource_record_site.Score": [
+        0,
+        99
+      ],
+      "resource_record_site.Code": [
+        0,
+        63
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "gate",
+            "resource_record_site.Gate"
+          ],
+          [
+            "fail",
+            "resource_record_site.Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "resource_record_site.Score",
+            "resource_record_site.Code"
+          ]
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "record-selected-Ok-snapshot",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Inner Ok(owner) has Positive2, shadowing outer Lease only in its arm; copied right9 survives original becoming9/2."
+    },
+    {
+      "id": "record-unselected-field-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Fallback safe(3,1) is unselected; record snapshot and file settlement still succeed."
+    },
+    {
+      "id": "record-selected-Err0-fallback",
+      "entry": "run",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          73
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          73
+        ],
+        "raw_words": [
+          0,
+          73
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Err0 is data; fallback Pair7/3 gives73 and owner closes once."
+    },
+    {
+      "id": "record-selected-second-field-trap",
+      "entry": "run",
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Selected fallback second field traps; raw cleanup must close A exactly once and publish no outputs."
+    }
+  ],
+  "scope": {
+    "independent_histories": 4,
+    "live_ordinary_owners_at_site": 1,
+    "scrutinee_payloads": "Positive/Code scalar only",
+    "caller_contract": "Gate/Gate inputs, scalar-payload Result[Score,Code] output",
+    "policy": "none; no using markers",
+    "prospective_Reference": 16,
+    "prospective_native": 32,
+    "repetition": "Two treatments,inline/shared,O0/O2 repeat the same4histories; no new input discoveries."
+  },
+  "limits": [
+    "Reference checks modeled values/custody only; it cannot establish actual fclose/order/count/liveness.",
+    "Native observer owns actual temporary files and rejects duplicate/unavailable finalization or remaining live files. No expected trace is passed to callbacks.",
+    "No acquisition-refusal/finalizer-refusal, multiple-owner, policy, retained/pending/product/incoming-owner or asynchronous qualification is claimed by these4cases.",
+    "All controls, selected APIs, concrete producer masks and current candidate refusal must be actually checked before implementation."
+  ]
+}

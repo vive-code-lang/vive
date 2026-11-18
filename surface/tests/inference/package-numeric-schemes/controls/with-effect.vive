@@ -1,0 +1,2 @@
+module extrema;
+pub maximum[T](a:T,b:T)->T !{spawn} { return a; }

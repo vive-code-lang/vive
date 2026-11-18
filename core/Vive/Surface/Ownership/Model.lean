@@ -131,19 +131,27 @@ private def suggestedCoreType (env : TypeEnv) : Ty → Option String
 def coreType? (env : TypeEnv) (ty : Ty) : Option String :=
   env.privateCarriers[ty.spelling]? <|> env.ownerTypes[ty.spelling]? <|> suggestedCoreType env ty
 
+/-- Shape only: the ordinary layout pass supplies this finite scalar-leaf record.
+    A structural word copy is not authority to use it at a resource site. -/
+def copyableRecordShape (env : TypeEnv) (ty : Ty) : Bool :=
+  env.isRecord ty && (coreType? env ty).isNone &&
+    (env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256)
+
 /-- Match payload fields keep the existing scalar/validated-record profile.
     An outcome is never a field here, even when it would be copyable as a result. -/
 def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
   env.isScalar ty ||
     (env.resources.isEmpty && env.ownerTypes.isEmpty && env.privateCarriers.isEmpty &&
-      env.isRecord ty && (coreType? env ty).isNone &&
-      (env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
+      copyableRecordShape env ty)
 
 /-- A result may additionally be one existing closed tagged word vector. Validate
     every field before computing its width; nested outcomes and owner carriers
     gain no permission. This predicate does not authorize a native ABI or effect. -/
 def copyableMatchResult (env : TypeEnv) (ty : Ty) : Bool := Id.run do
   if copyableMatchField env ty then return true
+  -- Resource graphs must additionally pass the mandatory exact-site ownership
+  -- certificate. Mapping-only environments retain their existing refusal.
+  if !env.resources.isEmpty && copyableRecordShape env ty then return true
   unless env.resources.isEmpty && env.ownerTypes.isEmpty && env.privateCarriers.isEmpty &&
       env.isOutcome ty && (coreType? env ty).isNone do return false
   let variants := env.alternatives ty

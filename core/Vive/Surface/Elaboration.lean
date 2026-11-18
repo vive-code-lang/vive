@@ -65,8 +65,11 @@ private def formals (w : Work) : Solve Signature := do
       if p.mode != .value then atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
     params := params.push (p.name,← fresh ty,p.mode)
   let some res := fn.result | do
-    if let some f := env.signatures[w.decl.name.text]? then return ⟨params,f.result⟩
-    atSite w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"
+    if let some f := env.signatures[w.decl.name.text]? then return ⟨params,← fresh (some f.result)⟩
+    unless !w.decl.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
+        fn.params.all (·.mode == .value) && fn.effects.isNone do
+      atSite w.decl.name.toSite "S_SIGNATURE" "an explicit return contract is required"
+    return ⟨params,← fresh⟩
   let result := env.resolve res
   if result matches .view _ | .host _ then atSite w.decl.name.toSite "S_TYPE" "a borrowed descriptor cannot be returned"
   if let .result ok _ := result then
@@ -74,7 +77,7 @@ private def formals (w : Work) : Solve Signature := do
       atSite w.decl.name.toSite "S_RESOURCE" "owner results require a private acquisition prototype"
   if (env.alternatives result).any (·.1 == w.decl.name.text) then
     atSite w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
-  return ⟨params,result⟩
+  return ⟨params,← fresh (some result)⟩
 
 private def signatures (work : Array Work) : Solve Unit := do
   let env := (← get).env
@@ -87,12 +90,22 @@ private def signatures (work : Array Work) : Solve Unit := do
       let mut args := #[]
       for ((key,ty),i) in f.params.zipIdx do
         args := args.push ((Site.atPosition 1 1).token key,← fresh (some ty),f.modes[i]?.getD .value)
-      modify fun q => {q with signatures := q.signatures.insert n ⟨args,f.result⟩}
+      let result ← fresh (some f.result)
+      modify fun q => {q with signatures := q.signatures.insert n ⟨args,result⟩}
 
 private def infer (w : Work) : Solve Inferred := do
+  modify fun q => {q with path := w.path}
   let f := (← get).signatures.get! w.decl.name.text
+  let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
+  if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
+    unless (← get).env.isScalar result do
+      atSite w.decl.name.toSite "S_UNSUPPORTED" "inferred private results require a scalar contract"
+    for (name,v,_) in f.params do
+      let ty ← known name.toSite v "unresolved private parameter contract; add an annotation"
+      unless (← get).env.isScalar ty do
+        atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
   modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
-                          stored := {},synthetic := {},calls := {},inside := 0,result := f.result,task := false,hasPattern := false,
+                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,hasPattern := false,
                           functionName := w.decl.name.text,
                           markedScope := false,propagation := none,rhs := none}
   for (name,v,_) in f.params do bind name v false true
@@ -140,7 +153,7 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
     return (t.text,ty)
   let body := match w.function.body with | .statements xs => xs | _ => #[]
   let resolved ← liftM <| constants w.path q.env body row.stored exprs
-  return {path := w.path,decl := w.decl,params := ps,result := sig.result,exprs := resolved,bindings,origins := row.origins,
+  return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := resolved,bindings,origins := row.origins,
           hasPattern := row.hasPattern,calls := row.calls,effects := if row.task then #["spawn"] else #[]}
 
 structure CallSite where

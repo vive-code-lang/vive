@@ -1,5 +1,51 @@
 # Specification changes
 
+## Draft 292 / contract 304 - required package numeric definitions
+
+S-INFER-005 transports only self-contained pure all-T public definitions in the
+required logical interface. Canonical declaring origin and authored bytes survive
+no-summary packing and are revalidated by the normal parser/preflight. Existing
+scheme-free APIs retain their shape; multiple definitions and ordinary members
+can coexist. Consumers demand exact checked instances with consumer-specific
+physical names in actual local units. Existing logical module dependencies cover
+body freshness; no new cache algorithm or generic native entry is introduced.
+Only this profile adopts the old public-package exclusion. Private/Source-only
+schemes, broader closures, Core instructions, ABI and authority remain unchanged.
+
+Initial implementation e4bcf8e70 builds all five tools with exit 0 (82.704 seconds). Follow-up 9cc559a70 removes the unnecessary nonempty-input cap and rebuilds all five tools with exit 0 (25.131 seconds). At tools/source 9cc, 21 focused methods pass (6.853 unittest seconds); two subsequent exact-nominal/private-authority and codec methods pass at e1868189a (3.402 seconds). Main runtime at 518c7d641/tools9cc passes 115 expected commands (114 zero and one required native-generic export refusal), 22 package Reference / 44 native observations over eight frozen histories. Producer and consumer sources are absent for their artifact stages; no-summaries zero-demand producer has zero objects, jointly linked client archives return260, and the same consumer caches follow max/min/exact archive restoration. Actual headers, raw sentinel and canaries agree. A separate zero-argument case passes seven commands, one Reference and two native observations. The earlier raw project-context and unit toolchain-API setup failures remain preserved with corrections; original packet values are unchanged. All 34 main native outputs, four zero-case outputs, two header-probe libraries and owned caches are retired (655360 allocated native bytes). No fresh full/archive yet; previous 2981 full keeps its earlier pins. No token, performance, size or native theorem claim.
+See [qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) for actual pins and pending results.
+
+## Draft 291 / contract 303 - private scalar return contracts
+
+S-INFER-004 permits ordinary private monomorphic scalar result omission with
+scalar value parameters and no authored effects. Calls and returns share one
+watched signature cell before normal checking. Exact nominal identity, conflicts,
+acyclicity and no numeric default remain; public/provider/generic/non-scalar
+contracts remain explicit. Existing explicit interface inheritance is preserved.
+Already discovered ground helper results can serve S022 lookup without scanning
+helper bodies. Same-cache body edits must refresh private/dependent signatures
+while the public API remains stable. Broader S0 omitted-result/unit rules are
+separate. Both references advance together; Core instructions, ABI, ownership,
+templates and native trust boundaries do not change.
+
+Implementation/tools acf336315 builds all five tools with exit 0 (130.090 seconds). All 54 inference-focused methods pass at 5cf2ecc69 (7.190 unittest seconds); 15 resource/record methods pass at dfdfc4f65 (13.647 seconds). Runtime at dfdfc4f65 / tools acf336315 passes all 270 commands, 48 Reference / 96 native observations over the same six manual main contexts, plus four package runs qualifying the route and original/edit/restore on one cache (two distinct states). Exact private types, selected APIs, checked Core, raw trap sentinel and canaries agree. All 48 native outputs and owned package cache are retired. Original diagnostic/setup/receiver failures are preserved with additive explanations; frozen controls/values remain unchanged. Previous 2,981-test full retains earlier pins; new full/archive deferred to stable batch. No compiler-speed, binary-size or whole-agent token gain is claimed.
+See [qualification](../../surface/tests/inference/private-scalar-returns/QUALIFIED.md) for actual receipts and pending work.
+
+## Draft 290 / contract 302 - records at certified ordinary resource sites
+
+S024 separates structural copyable-record shape from mandatory checked-site
+permission. At most one ordinary policy-free local owner may remain; scalar
+caller/scrutinee/helper boundaries and default template purity stay unchanged.
+Every typed node/projected base, exact ordered custody and producer/finalizer
+origins remain checked. Existing complete record joins and cleanup are reused.
+Scoped/multiple record and resource-graph outcome joins stay excluded; global
+scalar owner/policy admission, Core IR, ABI, grants and theorems are unchanged.
+
+Both references and all scalar/record/outcome mirrors retain prior cohorts and
+stable IDs. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
+See [qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) for exact pins and separate
+control/runtime observations; the earlier2,981-method full predates this change.
+
 ## Draft 289 / contract 301 — closed copyable outcome match values
 
 S-OUTCOME-023 adds exact tagged Result/named-outcome results to the resource-free
@@ -5238,6 +5284,16 @@ Interface review at `25a9184eff344e1c787f4657aee3a311a4df56ac`: Review model/syn
 
 Interface review at `88e69f665b2f9d968420ac0b96258533b1498e09`: Review S023 shared field/result copyability and four aligned elaboration/lowering paths;164focused,92Reference/native commands and fresh2981 full pass, with original API/parser-import failures retained
 
+Interface review at `58db098a5b9c91a4214d0bf4ae55936e6c11f94c`: Review S024 structural record shape and mandatory one-owner policy-free site certificate; source/Core/raw baseline and corrected targeted/native lifecycle checks pass, full/archive refresh deferred
+
 Interface review at `3ffeb36316af56f841a105a5dcaa862af6dfe60d`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references
 
 Interface review at `8a0941daf8cde106486f1cf1356be6a76d09c8de`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references
+
+Interface review at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`: Reviewed merged binary16 interchange contracts and S024 record-site authority; integrated build, focused15 and runtime72 pass at ba3b7fbc1; existing full retains its pins
+
+Interface review at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`: Reviewed private scalar result solver cells, parser eligibility, all explicit boundaries and cache/body dependencies; build0 focused54+15 and runtime270 with exact native/sentinel and package edit/restore pass at pinned sources
+
+Interface review at `1af107739288014c56b89584541250b4ea239389`: Reviewed required package scheme definition authority, consumer-owned instances, no-summary artifacts and semantic body invalidation; actual115 runtime plus zero7 and exact private/malformed controls pass at recorded pins
+
+Interface review at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`: Reviewed restoration of early explicit access-mode result refusal after full stopped on one exact owner diagnostic; all-five build and35 focused original/inference/package methods pass at81baeb917

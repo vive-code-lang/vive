@@ -251,9 +251,12 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     let some input := checked.exprs[value.site.key]?
       | problem c value.site "resource scalar match scrutinee metadata is missing" "S_UNSUPPORTED"
     let variants := c.model.types.alternatives input.type
-    unless c.model.types.isScalar result.type && c.model.types.isOutcome input.type &&
+    let record := copyableRecordShape c.model.types result.type
+    unless (c.model.types.isScalar result.type || record) && c.model.types.isOutcome input.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
-      problem c t.toSite "resource scalar matches require exact scalar result and payload contracts" "S_UNSUPPORTED"
+      problem c t.toSite "resource matches require an exact scalar or copyable record result and scalar payloads" "S_UNSUPPORTED"
+    if record && (live.length > 1 || live.any (fun duty => duty.policy.isSome)) then
+      problem c t.toSite "record match sites require at most one ordinary policy-free local owner" "S_UNSUPPORTED"
     let entry ← eval c ls live value
     unless sameState live entry do problem c value.site "scalar match scrutinee changes owner custody"
     for (tag,names,_,arm) in arms do
@@ -619,8 +622,8 @@ private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFun
     liftM <| failAt checked.path e.site "S_UNSUPPORTED" message
   let some info := checked.exprs[e.site.key]?
     | bad "scalar match expression requires checked metadata for every node"
-  unless Elaboration.Templates.scalarOrResult types info.type do
-    bad "scalar match expression cannot reference owners or non-scalar values"
+  unless Elaboration.Templates.scalarOrResult types info.type || copyableRecordShape types info.type do
+    bad "pure match expression cannot reference owners or unsupported value contracts"
   match e with
   | .literal .. | .boolean .. | .name _ => pure ()
   | .unary _ a => pureScalarExpression types checked a
@@ -631,8 +634,13 @@ private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFun
     match info.call with
     | some (.procedure name) => modify fun p => {p with roots := p.roots.insert name}
     | some (.convert _) | some (.alternative ..) => pure ()
+    | some (.record ty) =>
+      unless copyableRecordShape types ty do bad "pure match constructors require a closed copyable record"
     | _ => bad "scalar match calls require an exact checked scalar conversion, Result constructor or pure Source procedure"
     for a in args do pureScalarExpression types checked a
+  | .field base _ =>
+    -- Checking the base prevents a scalar projection from hiding an owned product.
+    pureScalarExpression types checked base
   | .matchValue t value arms =>
     pureScalarExpression types checked value
     for (_,_,_,arm) in arms do pureScalarExpression types checked arm

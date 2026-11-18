@@ -1,0 +1,98 @@
+{
+  "schema": "private-return-fences-1",
+  "status": "pre-implementation prospective expectations, all controls require actual admission before candidate claims",
+  "rows": [
+    {
+      "id": "conversion-does-not-pick-nominal",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nliteral()->N { return 3; } pub run(gate:Gate,spare:Gate)->Out { return Out(literal()); }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nliteral() { return 3; } pub run(gate:Gate,spare:Gate)->Out { return Out(literal()); }",
+      "expected_code": "S_INFERENCE",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "Out conversion output is ground, but its operand cannot select between N, Other or Out. Do not allow solveDefaults to invent a private result domain.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "conflicting-nominals",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\necho(value)->N { return value; } pub run(gate:Gate,spare:Gate)->Out { left:N := echo(3); right:Other := Other(echo(3)); return Out(left)+Out(right); }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\necho(value) { return value; } pub run(gate:Gate,spare:Gate)->Out { left:N := echo(3); right:Other := echo(3); return Out(left)+Out(right); }",
+      "expected_code": "S_TYPE",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "Equal ranges do not merge exact nominal identities. Control explicitly converts at the Other use; candidate imposes incompatible N and Other contexts on one shared function result.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "conflicting-nominals-reversed",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\necho(value)->N { return value; } pub run(gate:Gate,spare:Gate)->Out { right:Other := Other(echo(3)); left:N := echo(3); return Out(left)+Out(right); }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\necho(value) { return value; } pub run(gate:Gate,spare:Gate)->Out { right:Other := echo(3); left:N := echo(3); return Out(left)+Out(right); }",
+      "expected_code": "S_TYPE",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "Equal ranges do not merge exact nominal identities. Control explicitly converts at the Other use; candidate imposes incompatible N and Other contexts on one shared function result.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "public-result-stays-explicit",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\npub run(gate:Gate,spare:Gate)->N { return 3; }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\npub run(gate:Gate,spare:Gate) { return 3; }",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "Public contracts are explicit.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "generic-result-stays-explicit",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nidentity[T](value:T)->T { return value; } pub run(gate:Gate,spare:Gate)->N { return identity(N(3)); }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nidentity[T](value:T) { return value; } pub run(gate:Gate,spare:Gate)->N { return identity(N(3)); }",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "The ordinary monomorphic signature discovery is not numeric-template inference.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "record-result-stays-explicit",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nrecord Pair { left:N; right:N; } make()->Pair { return Pair(3,7); } pub run(gate:Gate,spare:Gate)->Out { pair:=make(); return Out(pair.left)+Out(pair.right); }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nrecord Pair { left:N; right:N; } make() { return Pair(3,7); } pub run(gate:Gate,spare:Gate)->Out { pair:=make(); return Out(pair.left)+Out(pair.right); }",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "Ground non-scalar private result does not belong to the first inferred-result profile.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "result-result-stays-explicit",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nmake()->Result[N,Other] { return Ok(3); } pub run(gate:Gate,spare:Gate)->Out { match make() { Ok(value) => return Out(value); Err(error) => return Out(error); } }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nmake() { return Ok(3); } pub run(gate:Gate,spare:Gate)->Out { match make() { Ok(value) => return Out(value); Err(error) => return Out(error); } }",
+      "expected_code": "S_INFERENCE",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "An untyped bare Ok tag cannot determine its whole Result identity; unresolved return contracts refuse before normal body elaboration. Explicit Result contracts remain required.",
+      "status": "prospective; not executed"
+    },
+    {
+      "id": "recursive-calls-stay-refused",
+      "control": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nleaf(value)->N { return value; } pub run(gate:Gate,spare:Gate)->N { return leaf(3); }",
+      "candidate": "module fence; pub domain Gate=0..1; pub domain Out=0..99; domain N=2..9; domain Other=2..9;\nleaf(value) { if value==3 { return N(3); } return leaf(value); } pub run(gate:Gate,spare:Gate)->N { return leaf(3); }",
+      "expected_code": "S_UNSUPPORTED",
+      "expected_exit": 2,
+      "control_must_admit": true,
+      "reason": "Candidate has a concrete N anchor so failure must be the existing acyclic-call restriction, not accidental unresolved inference. Valid non-recursive control is explicit.",
+      "status": "prospective; not executed"
+    }
+  ],
+  "retained_local_lexical_fence": {
+    "path": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+    "id": "unanchored-literals",
+    "frozen_row": {
+      "id": "unanchored-literals",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N)->N { picked:N := n; return N(picked); }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N)->N { picked := match probe(n) { Ok(_) => 2; Err(_) => 3; }; return N(picked); }",
+      "expected_code": "S_INFERENCE"
+    },
+    "rule": "Existing local literal-only match binding remains S_INFERENCE. Function-signature discovery must not authorize later-use inference for arbitrary local bindings."
+  },
+  "parser_profile_review": "Public/interface/provider/generic/view/owner remain explicit; focused static parser tests should exercise those existing declaration forms without inventing a provider ABI. This packet gives complete Source controls for public/generic/record/Result and recursion; it does not claim a new provider or owning runtime fixture."
+}

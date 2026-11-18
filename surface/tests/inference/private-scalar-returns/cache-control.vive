@@ -1,0 +1,7 @@
+module private_return_cache;
+pub domain Gate=0..1;
+pub domain Out=0..99;
+domain N=2..9;
+domain Other=2..9;
+cache_leaf()->N { return N(3); }
+pub run(gate:Gate,spare:Gate)->Out { return Out(cache_leaf()); }

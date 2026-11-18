@@ -1,0 +1,6 @@
+module explicit_byte;
+pub domain Byte = 0..255;
+pub run(a:Byte,b:Byte)->Byte {
+    if a < b { return b; }
+    return a;
+}

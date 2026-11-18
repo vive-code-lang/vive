@@ -20,7 +20,8 @@ structure Local where
 
 structure Signature where
   params : Array (Token × Var × ParamMode)
-  result : Ty
+  /-- One monomorphic identity shared by the body and all callers. -/
+  result : Var
   deriving Inhabited
 
 /-- A validated private numeric header. Its binder never enters ground Ty or
