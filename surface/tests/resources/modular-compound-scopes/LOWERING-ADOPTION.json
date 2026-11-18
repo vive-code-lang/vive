@@ -1,0 +1,20 @@
+{
+  "schema": "modular-compound-lowering-adoption-1",
+  "status": "source-derived explicit transition proposal; no target result supplied by author",
+  "path": "core/Vive/Surface/Ownership/Lower.lean",
+  "before": {
+    "git_blob": "427270c53bf987626cf2c31ec00f75cb6a69817e",
+    "sha256": "2ed6abdd9dc1cb489f504be5a972de702cf95493a095d0d2029713724cf9cb43"
+  },
+  "exact_edit": {
+    "before": "if tag.text == \"Err\" then",
+    "after": "if tag.tagName == \"Err\" then",
+    "occurrences": 1
+  },
+  "implementation_revision_parameter": "--lowering-revision",
+  "after_rule": "Require exactly this one replacement from the original Git blob, and require its exact Git blob/SHA256 at the supplied full lowering revision. No other Lower edit permitted.",
+  "reason": "Resolve.callName qualifies a linked constructor token as worker.Err while retaining constructorName Err; Token.tagName is the constructorName-or-text identity. The existing policy cleanup return route must recognize the linked Err constructor before emitting ordinary return cleanup.",
+  "original_baseline": "Root reported actual ordinary control Source/API admission followed by record_keep Core vacancy refusal; original saved failure stays distinct. This metadata is not an execution receipt.",
+  "scope": "Repair ordinary modular explicit Err lowering before compound module permission. Default profile/raw/mapping-only authority, owner count, count/loop and finalizer identity remain unchanged.",
+  "provenance": "Keep the lowering-fix revision distinct from the later Check-only module-scope implementation revision; ORIGINS original bytes remain untouched."
+}
