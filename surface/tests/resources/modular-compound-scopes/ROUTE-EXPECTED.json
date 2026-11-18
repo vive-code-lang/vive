@@ -1,0 +1,16 @@
+{
+  "schema": "modular-compound-route-expectations-1",
+  "status": "prospective; no targets run",
+  "api_literals": "API-SELECTION.json",
+  "route_fixture": "RawRoute.lean",
+  "retained_sources": 4,
+  "unchanged_runtime_rows": 8,
+  "rows": [
+    {"id": "modular-normal-control", "entry": "control/entry.vive", "route": "Frontend.admit", "expected": "admit", "profile": {"marked": true, "moduleScope": true, "usesCount": false, "loopScope": false}},
+    {"id": "modular-normal-candidate", "entry": "candidate/entry.vive", "route": "Frontend.admit", "expected": "admit after separately authorized module gate extension; S_UNSUPPORTED before"},
+    {"id": "same-unit-default-control", "route": "Pipeline.checkUnits with identical admitted linked units/provider/public declarations; all trailing defaults", "expected": "admit"},
+    {"id": "same-unit-default-candidate", "route": "Pipeline.checkUnits with identical admitted linked units/provider/public declarations; all trailing defaults", "expected": "S_UNSUPPORTED at first record policy fence"},
+    {"id": "standalone-count-overlay", "route": "real source override + Frontend.admit", "control": "admit actual marked/moduleScope=false/usesCount=true/loopScope=true profile", "candidate": "S_UNSUPPORTED at first record policy fence"},
+    {"id": "standalone-while-overlay", "route": "real source override + Frontend.admit", "control": "admit actual marked/moduleScope=false/usesCount=false/loopScope=true profile", "candidate": "S_UNSUPPORTED at first record policy fence"}
+  ]
+}
