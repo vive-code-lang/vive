@@ -126,7 +126,7 @@ private def replayTest (plan : Plan p) (arg : Arg → String) (n : String) : Sca
 def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
     (admittedByteLoans : Bool) : Option (String × String) := do
   guard (plan.fittedMap && plan.reductions.isEmpty)
-  let (dst, result) ← plan.body.store
+  let (dst, result) ← plan.body.singleStore?
   guard (dst.layout == .u8 && dst.divisor == 1 && dst.scale == 1)
   let used := plan.usedTerms false
   let finite := plan.body.nonfiniteChecks used
@@ -148,7 +148,7 @@ def render? (plan : Plan p) (place : Nat → String) (arg : Arg → String)
   let mut lines := #["{", s!"  uint64_t lane_count = {start} < {limit} ? {limit} - {start} : 0;"]
   for s in plan.spans do lines := lines.push (s.cClipPrefix arg (place s.view ++ ".len"))
   let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
-  let guards := plan.cSeparationTests dst "lane_count" place arg admittedByteLoans
+  let guards := plan.cSeparationTests "lane_count" place arg admittedByteLoans
   let test := String.intercalate " && " (["lane_count >= VV_IEEE_LANES", "vv_ieee_admitted()"] ++ guards)
   lines := lines ++ #[s!"  if ({test})" ++ " {", "    do {",
     "      const vv_ieee_status status = vv_ieee_status_read(); const int saved_errno = errno;", "      vv_ieee_lane_u32 replay = 0;"] ++ body

@@ -158,22 +158,16 @@ theorem Term.nonfinite_of_input (op : ScalarOp Value Value)
 def Body.values? (body : Body) (input : Inputs) : Option (Array UInt64) :=
   body.terms.foldlM (fun values term => (term.eval? input values).map values.push) #[]
 
-def Body.prepare? (body : Body) (input : Inputs) : Option (Array UInt64) := do
-  let values ← body.values? input
-  guard (← body.tests.allM (·.eval? input values))
-  return values
+def Body.prepare? (body : Body) (input : Inputs) : Option (Array UInt64) :=
+  (body.values? input).filter fun values =>
+    body.windows.all (fun last => (last.address? input).isSome) &&
+    body.tests.allM (·.eval? input values) == some true
 
 structure ByteWrite where
   slot : Nat
   index : UInt64
   value : UInt64
   layout : ByteLayout := .u8
-
-def Body.write? (body : Body) (input : Inputs) : Option ByteWrite := do
-  let (span, value) ← body.store
-  let (_, index) ← span.address? input
-  let terms ← body.prepare? input
-  return ⟨span.view, index, ← value.eval? input terms, span.layout⟩
 
 structure PreparedWrite where
   view : ByteView
@@ -188,6 +182,13 @@ def ByteWrite.prepare (slots : Slots) (w : ByteWrite) : Option PreparedWrite :=
     if w.index.toNat + w.layout.bytes ≤ view.length ∧ w.value ≤ w.layout.maxValue then
       some ⟨view, w.index.toNat, w.value, w.layout⟩
     else none
+
+def Body.prepareWrites? (body : Body) (input : Inputs) : Option (List PreparedWrite) := do
+  let terms ← body.prepare? input
+  body.fields.toList.mapM fun (span,value) => do
+    let (_, index) ← span.address? input
+    let write : ByteWrite := ⟨span.view,index,← value.eval? input terms,span.layout⟩
+    write.prepare input.slots
 
 def PreparedWrite.apply (w : PreparedWrite) (m : Memory) : Memory :=
   RepeatedStores.writeField w.view m w.index w.value w.layout

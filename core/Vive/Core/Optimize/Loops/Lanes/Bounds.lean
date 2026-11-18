@@ -138,20 +138,8 @@ private theorem Body.values_bounded (body : Body) (got : body.values? input = so
 theorem Body.prepared_bound (body : Body) (prepared : body.prepare? input = some values)
     (observed : v.eval? input values = some w) : w.toNat ≤ StoredWord.argBound body.upperBounds
       (v.boundArg body.upperBounds) := by
-  cases got : body.values? input with
-  | none => simp [Body.prepare?,got] at prepared
-  | some terms =>
-    cases tests : body.tests.allM (·.eval? input terms) with
-    | none => simp [Body.prepare?,got,tests] at prepared
-    | some ok =>
-      cases ok with
-      | false =>
-        simp [Body.prepare?,got,tests,guard] at prepared
-        cases prepared
-      | true =>
-        simp [Body.prepare?,got,tests,guard] at prepared
-        subst values
-        exact v.bound_of_eval (body.values_bounded got) observed
+  have got := (Option.filter_eq_some.mp prepared).1
+  exact v.bound_of_eval (body.values_bounded got) observed
 
 private theorem Test.fitted_passes (test : Test) (bound : Bounded values bounds)
     (fit : test.fitted bounds = true) (got : test.eval? input values = some answer) : answer = true := by

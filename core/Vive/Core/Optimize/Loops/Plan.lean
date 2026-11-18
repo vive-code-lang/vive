@@ -76,9 +76,13 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
       entry := {branches := spanCount + 1, arithmetic := spanCount * 2}
       addedInstructions := spanCount * 2 + plan.cursors.size }
     return ⟨plan.header,.lanes plan,members,cost,index⟩
-  let mut group : Work := {stores := if plan.body.store.isSome then 1 else 0,
-                            branches := plan.body.tests.size, arithmetic := plan.reductions.size}
-  for term in plan.body.terms do
+  let validating := !plan.body.tests.isEmpty && !plan.fittedMap
+  let tests := if validating then plan.body.tests.size else 0
+  let mut group : Work := {stores := plan.body.fields.size, branches := tests, arithmetic := plan.reductions.size}
+  let used := plan.usedTerms validating
+  for i in [:plan.body.terms.size] do
+    unless used[i]! do continue
+    let term := plan.body.terms[i]!
     group := group + match term with
       | .read _ => {loads := 1}
       | .extent _ => {}
@@ -94,11 +98,11 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- the success path as well as the price of replaying a failing group.
   let width := plan.groupWidth
   group := group.times ((width + plan.naturalBatch - 1) / plan.naturalBatch)
-  if !plan.body.tests.isEmpty then
+  if validating then
     group := group + {arithmetic := Nat.log2 width, branches := 1}
   let cost : Cost := {scalar, grouped := group, lanes := width, trips, expandedInstructions := plan.expandedInstructions
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
-                      recovery := if plan.body.tests.isEmpty then {} else scalar.times width
+                      recovery := if validating then scalar.times width else {}
                       addedInstructions := group.units + plan.spans.length}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 

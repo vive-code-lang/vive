@@ -4,8 +4,8 @@ import Vive.Core.Optimize.Loops.Lanes.Address
 namespace Vive.Core.Loops.Lanes
 
 private def Lap.span (lap : Lap) (view : Nat) (layout : ByteLayout) (index : Arg) : Option Span := do
-  let root ← lap.views[view]?.join
-  lap.body.address? lap.cursors root layout (← lap.read index)
+  let start ← lap.project? view index layout.bytes
+  return {start with layout}
 
 def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
   | .byteLoad d view index layout | .octetLoad d view index layout => do
@@ -15,14 +15,14 @@ def Lap.primitive (lap : Lap) (ty : Nat → Ty) : Op → Option Lap
       reads := next.body.reads.push span
       readsAfterStore := next.body.readsAfterStore || next.body.store.isSome}}
   | .len d view => do
-    let root ← lap.views[view]?.join
-    return lap.term d (.extent root)
+    match ← lap.views[view]?.join with
+    | .whole root => return lap.term d (.extent root)
+    | .slice _ count => return lap.bind d (some (.literal count.toUInt64))
   | .byteStore view index val layout => do
-    guard lap.body.store.isNone
     let s ← lap.span view layout index
     let v ← lap.read val
     let body := {lap.body with
-      store := some (s,v)
+      store := some (← Stores.append? lap.body.store s v)
       tests := lap.body.tests.push ⟨.le,v,.literal layout.maxValue,true⟩}
     return {lap with body}
   | .divmod q r dividend divisor => do

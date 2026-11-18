@@ -141,7 +141,7 @@ private def inputFrame (slots : Array Slot) : Array (Option Value) :=
 
 private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nest : Nest) : Option Lap := do
   let slots := p.decl.slots.toArray
-  let views := slots.mapIdx fun i s => if s.ty.isByteView then some i else none
+  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (Lanes.ViewBinding.whole i) else none
   let mut lap : Lap := ⟨{},inputFrame slots,views,#[nest.index],64+4*inner.members.size⟩
   let mut pc := inner.header
   for _ in [:inner.members.size] do
@@ -153,13 +153,13 @@ private def point (effects : EffectPlan) (p : CheckedProc) (inner : Region) (nes
         lap.primitive (fun i => slots[i]!.ty) op
       | _ => none
     pc ← follow p yes
-  guard (pc == nest.test && !lap.body.readsAfterStore)
+  guard (pc == nest.test && !lap.body.readsAfterStore && lap.body.windows.isEmpty)
   return lap
 
 private def states (p : CheckedProc) (nest : Nest) (lap : Lap) (seeds : List (Nat × UInt64)) :
     Option (Array Carry) := do
   let initial := inputFrame p.decl.slots.toArray
-  let (dst,stored) ← lap.body.store
+  let (dst,stored) ← lap.body.singleStore?
   let spans := dst :: lap.body.reads.toList
   guard (spans.all fun s => s.unitByte && s.cursor == nest.index && s.offset == 0)
   let unchanged := fun (i : Nat) => lap.frame[i]! == initial[i]!

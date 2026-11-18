@@ -43,14 +43,20 @@ def Span.cClipPrefix (s : Span) (word : Arg → String) (extent : String)
     s!"      else if ({last} > last_sample) {count} = {stop} - {cursor};",
     "    }", "  }"]
 
-/-- Resolve any outstanding read/write dependence on a nonempty, fitted
-    prefix. Byte widths and chroma sampling enter the envelope of each view. -/
-def Plan.cSeparationTests (plan : Plan p) (dst : Span) (count : String)
-    (place : Nat → String) (arg : Arg → String) (admitted : Bool) : List String :=
-  let range := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}, {s.envelopeExpr arg count}"
-  plan.body.reads.toList.eraseDups.filterMap fun src =>
-    if plan.needsSeparation src.view admitted then
-      some s!"!vv_byte_ranges_overlap({range src}, {range dst})"
-    else none
+/-- Render the dynamic conditions of the lane plan's separation rules. -/
+def Plan.cSeparationTests (plan : Plan p) (count : String) (place : Nat → String)
+    (arg : Arg → String) (admitted : Bool) : List String := Id.run do
+  let some stores := plan.body.store | return []
+  let dst := stores.window
+  let address := fun (s : Span) => s!"{place s.view}.data + {s.indexExpr arg}"
+  let apart := fun (src : Span) (n : String) =>
+    s!"!vv_byte_ranges_overlap({address src}, {src.envelopeExpr arg n}, {address dst.first}, {dst.envelopeExpr arg n})"
+  let width := toString plan.groupWidth
+  return (plan.separationRules admitted).filterMap fun (src, rule) => match rule with
+    | .disjointViews | .admittedLoans | .sameLane => none
+    | .disjointPrefix => some (apart src count)
+    | .disjointGroup => some (apart src width)
+    | .identicalOrDisjointGroup =>
+      some s!"(({address src}) == ({address dst.first}) || {apart src width})"
 
 end Vive.Core.Loops.Lanes

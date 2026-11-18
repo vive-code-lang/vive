@@ -45,7 +45,7 @@ private def Test.fittedTransfer (test : Test) (body : Body) (bounds : StoredWord
     lap then reconstructs every scalar writeback from the live backing. -/
 def Body.transfer? (body : Body) (counter : Nat) (reductions : Array Reduction)
     (bounds : Thunk StoredWord.Bounds) : Option Transfer := do
-  let (dst,.term k) ← body.store | none
+  let (dst,.term k) ← body.singleStore? | none
   let .read src ← body.terms[k]? | none
   guard (reductions.isEmpty && !body.readsAfterStore && body.reads == #[src] &&
     src.layout == dst.layout && src.contiguous && dst.contiguous)

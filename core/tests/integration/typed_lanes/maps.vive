@@ -109,3 +109,26 @@ loop: lt i n else done
   jump loop
 done: return ok
 end
+private proc put_record in record:mutbytes value:word reject:word ok = err =
+  bytes.write record 4 u16be value ?
+  eq value reject -> refused low
+low:
+  bytes.store record 1 value ?
+  return ok
+refused:
+  return err
+end
+
+proc scatter in src:bytes dst:mutbytes count:word reject:word ok = err =
+  locals i:word value:word off:word
+  set i 0
+next:
+  lt i count else done
+  bytes.load value src i ?
+  mul off i 8
+  call put_record dst[off,8] value reject ?
+  add i i 1
+  jump next
+done:
+  return ok
+end

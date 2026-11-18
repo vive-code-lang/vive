@@ -33,7 +33,7 @@ structure Plan (p : CheckedProc) where
 /-- A transaction covers at most sixteen source bytes per stream by default.
     A profile can vary the commit boundary to trade guard work against replay. -/
 def Plan.naturalBatch (plan : Plan p) : Nat :=
-  let written := plan.body.store.elim 1 (fun out => out.1.layout.bytes)
+  let written := plan.body.fields.foldl (fun n f => max n f.1.layout.bytes) 1
   let elem := plan.body.reads.foldl (fun n span => max n span.layout.bytes) written
   max 1 (16 / elem)
 
@@ -107,7 +107,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let ty := fun (i : Nat) => slots[i]!.ty
   let initial := slots.mapIdx fun i s =>
     if s.ty.isScalar then some ((known.lookup i).elim (.input i) Value.literal) else none
-  let views := slots.mapIdx fun i s => if s.ty == .bytes || s.ty == .mutbytes then some i else none
+  let views := slots.mapIdx fun i s => if s.ty.isByteView then some (ViewBinding.whole i) else none
   -- Bound the expanded callees across the whole lap, including repeated
   -- visits to the same acyclic helper from distinct call sites.
   let mut lap : Lap := ⟨{},initial,views,unitCursors,64 + 4 * members.size⟩
@@ -128,8 +128,8 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
         lap ← lap.test c x y false
         pc := other
       else return ← none
-    | .step (.call name _ actuals []) next _ =>
-      lap ← Helpers.expand effects name lap actuals
+    | .step (.call name _ actuals windows) next _ =>
+      lap ← Helpers.expand effects name lap actuals windows
       pc := next
     | .step op next _ =>
       lap ← lap.primitive ty op
@@ -146,7 +146,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
     else if let some r := reduction? lap.body i v then reductions := reductions.push r
     else writes := writes.push (i,v)
   guard (cursors.contains counter)
-  let spans := lap.body.reads.toList ++ lap.body.store.toList.map Prod.fst
+  let spans := lap.body.requiredSpans
   guard (spans.all fun s => cursors.contains s.cursor &&
     s.base.all fun b => lap.frame[b]! == initial[b]! && !cursors.contains b)
   let fixed := fun (i : Nat) => lap.frame[i]! == initial[i]! || cursors.contains i
@@ -157,7 +157,7 @@ private def compileLap (effects : EffectPlan) (p : CheckedProc) (head : Nat) (me
   let ok := fun | Value.input i => fixed i | .literal _ => true | .term k => terms[k]!
   guard (writes.all (fun w => ok w.2) && reductions.all (fun r => ok r.value) &&
     lap.body.tests.all (fun t => ok t.left && ok t.right) &&
-    lap.body.store.all (fun (_,v) => ok v))
+    lap.body.fields.all (fun (_,v) => ok v))
   guard (lap.body.store.isSome || !reductions.isEmpty || !lap.body.tests.isEmpty)
   let body := lap.body
   let bounds := Thunk.mk fun _ => body.upperBounds
@@ -181,7 +181,7 @@ def Plan.hasFloat (plan : Plan p) : Bool :=
   plan.body.terms.any fun term => match term with | .scalar _ => true | _ => false
 
 def Plan.spans (plan : Plan p) : List Span :=
-  (plan.body.reads.toList ++ plan.body.store.toList.map Prod.fst).eraseDups
+  plan.body.requiredSpans.eraseDups
 
 /-- With every data test proved, the complete fitted prefix can execute in source order. -/
 def Plan.fittedMap (plan : Plan p) : Bool :=
@@ -190,28 +190,59 @@ def Plan.fittedMap (plan : Plan p) : Bool :=
 /-- Independent integer lanes can write a strided field only when successive
     destinations are disjoint. Source/destination overlap is checked separately. -/
 def Plan.stridedMapCandidate (plan : Plan p) : Bool :=
-  plan.body.store.any fun (dst,_) =>
-    dst.independentWrites && plan.reductions.isEmpty &&
-    (!dst.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
+  plan.body.store.any fun out =>
+    out.window.independentWrites && plan.reductions.isEmpty &&
+    (!out.window.first.unitByte || plan.body.reads.any fun src => !src.unitByte) &&
     !plan.hasFloat && plan.fittedMap
+
+/-- Advancing all cursors by this period advances each sampled read by a
+constant number of records, even when its starting phase differs. Group only
+when the common period fits one natural batch, bounding the scalar tail. -/
+def Plan.samplePeriod? (plan : Plan p) : Option Nat := do
+  guard (plan.body.reads.any (·.divisor > 1) && plan.stridedMapCandidate)
+  let batch := plan.naturalBatch
+  let mut period := 1
+  for src in plan.body.reads do
+    if src.divisor > 1 then
+      guard (src.divisor ≤ batch)
+      period := Nat.lcm period src.divisor
+      guard (period ≤ batch)
+  return period
 
 /-- Ordered maps need no alias solve. Group validation and independent packed
     maps can avoid a runtime envelope test when custody proves separation. -/
 def Plan.needsBacking (plan : Plan p) : Bool :=
   plan.transfer.isNone && plan.body.store.isSome && (!plan.fittedMap || plan.hasFloat || plan.stridedMapCandidate)
 
-def Plan.needsSeparation (plan : Plan p) (view : Nat) (admitted : Bool) : Bool :=
-  match plan.separated.lookup view with
-  | some .always => false
-  | some .admitted => !admitted
-  | none => true
+/-- A dependency between a read stream and the record written each lap. -/
+inductive SeparationRule where
+  | disjointViews | admittedLoans | sameLane
+  | disjointPrefix | disjointGroup | identicalOrDisjointGroup
+  deriving Repr
+
+/-- Unit streams keep their relative displacement across commit groups.
+    Other streams need separation across the whole fitted prefix. -/
+def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × SeparationRule) := Id.run do
+  let some stores := plan.body.store | return []
+  unless plan.needsBacking do return []
+  let dst := stores.window.first
+  let unitGroup := !plan.fittedMap && stores.fields.size == 1 && dst.unitByte
+  let rule := fun (src : Span) => match plan.separated.lookup src.view with
+    | some .always => SeparationRule.disjointViews
+    | scope =>
+      if scope.isSome && admitted then .admittedLoans
+      else if !unitGroup || !src.unitByte then .disjointPrefix
+      else if plan.body.readsAfterStore then .disjointGroup
+      else if src == dst then .sameLane
+      else .identicalOrDisjointGroup
+  return plan.body.reads.toList.eraseDups.map fun src => (src, rule src)
 
 def Plan.withBacking (plan : Plan p) (backing : Backings p) : Plan p := Id.run do
   unless plan.needsBacking do return plan
-  let some (dst,_) := plan.body.store | return plan
+  let some out := plan.body.store | return plan
   let mut separated : List (Nat × SeparationScope) := []
   for src in (plan.body.reads.toList.map (·.view)).eraseDups do
-    let separation := fun admitted => backing.separationAt plan.header admitted src dst.view
+    let separation := fun admitted => backing.separationAt plan.header admitted src out.window.first.view
     if separation false == .proved then separated := (src, .always) :: separated
     else if separation true == .proved then separated := (src, .admitted) :: separated
   return {plan with separated}
@@ -223,7 +254,7 @@ def Plan.usedTerms (plan : Plan p) (includeTests := true) : Array Bool := Id.run
     | Value.term i => used.set! i true | _ => used
   let tests := if includeTests then plan.body.tests.toList else []
   let roots := tests.flatMap (fun t => [t.left,t.right]) ++
-    plan.body.store.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
+    plan.body.fields.toList.map Prod.snd ++ plan.reductions.toList.map (·.value) ++ plan.writebacks.toList.map Prod.snd
   let mut used := roots.foldl mark (Array.replicate plan.body.terms.size false)
   -- Floating arithmetic can set the admitted FP environment even when no
   -- register observes its result bits.
