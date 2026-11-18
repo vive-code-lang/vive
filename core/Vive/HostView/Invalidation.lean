@@ -14,34 +14,49 @@ open Core
 private structure Loan where
   origins : Nat := 0
   crossed : Nat := 0
+  projected : String := ""
+  barrier : String := ""
   deriving BEq, Inhabited
 
 private def Loan.join (a b : Loan) : Loan :=
-  ⟨a.origins ||| b.origins, a.crossed ||| b.crossed⟩
+  let witness := if a.crossed.testBit 0 then a else if b.crossed.testBit 0 then b
+    else if a.origins.testBit 0 then a else b
+  ⟨a.origins ||| b.origins, a.crossed ||| b.crossed,witness.projected,witness.barrier⟩
 
-private def Loan.invalidate (a : Loan) : Loan := ⟨a.origins, a.origins⟩
+private def Loan.invalidate (a : Loan) (site : String) : Loan := {a with crossed := a.origins, barrier := site}
 
-private def Loan.instantiate (loan : Loan) (args : Array Loan) : Loan := Id.run do
-  let mut actual := Loan.mk (loan.origins &&& 1) (loan.crossed &&& 1)
+private def Loan.instantiate (loan : Loan) (args : Array Loan) (site : String) : Loan := Id.run do
+  let mut actual := {loan with origins := loan.origins &&& 1, crossed := loan.crossed &&& 1}
   for h : i in [:args.size] do
     if loan.origins.testBit (i+1) then
       let arg := args[i]
-      actual := actual.join (if loan.crossed.testBit (i+1) then arg.invalidate else arg)
+      actual := actual.join (if loan.crossed.testBit (i+1) then arg.invalidate site else arg)
   return actual
 
+/-- A write shares all other reaching definitions with predecessor sites.
+    The index contains host formals and locally observed projections only. -/
 private structure State where
-  loans : Array Loan
+  loans : Std.TreeMap Nat Loan := {}
   invalidated : Bool := false
-  deriving BEq, Inhabited
+  deriving Inhabited
+
+private def State.loan (s : State) (i : Nat) := s.loans.getD i {}
+
+-- Witness locations describe one path. Only origin bits participate in convergence.
+private instance : BEq State where
+  beq a b := a.invalidated == b.invalidated && a.loans.size == b.loans.size &&
+    a.loans.foldl (fun ok i x => ok && (b.loans.get? i).any fun y =>
+      x.origins == y.origins && x.crossed == y.crossed) true
 
 private def State.join (a b : State) : State :=
-  ⟨Array.zipWith Loan.join a.loans b.loans, a.invalidated || b.invalidated⟩
+  ⟨b.loans.foldl (fun m i v => m.insert i ((a.loan i).join v)) a.loans, a.invalidated || b.invalidated⟩
 
-private def State.afterCall (state exit : State) (indices : Array Nat) : State := Id.run do
-  let args := indices.map (state.loans[·]!)
-  let mut loans := if exit.invalidated then state.loans.map Loan.invalidate else state.loans
+private def State.afterCall (state exit : State) (indices : Array Nat) (site : String) : State := Id.run do
+  let args := indices.map state.loan
+  let mut loans := state.loans
+  if exit.invalidated then loans := loans.map (fun _ x => x.invalidate site)
   for h : i in [:indices.size] do
-    loans := loans.set! indices[i] (exit.loans[i]!.instantiate args)
+    loans := loans.insert indices[i] ((exit.loan i).instantiate args site)
   return ⟨loans, state.invalidated || exit.invalidated⟩
 
 private structure Summary where
@@ -61,14 +76,14 @@ private def nativeInvalidates (preserves : List String) : NativeLeaf → Bool
 
 /-- Track only host slots. A primitive projection starts a new loan. Moving or
     copying a handle retains its origin. Refusal keeps the incoming state. -/
-private def onSuccess (op : Core.Op) (state : State) (index : Nat → Option Nat) : State := Id.run do
+private def onSuccess (op : Core.Op) (state : State) (index : Nat → Option Nat) (site : String) : State := Id.run do
   let loan := match op with
-    | .move src _ | .scalar _ (.copy src) => (index src).elim {} (state.loans[·]!)
-    | _ => {origins := 1 : Loan}
+    | .move src _ | .scalar _ (.copy src) => (index src).elim {} state.loan
+    | _ => {origins := 1, projected := site : Loan}
   let loans := op.foldOperands state.loans (fun ls role slot =>
     match role, index slot with
-    | .write, some i => ls.set! i loan
-    | .clear, some i | .take, some i => ls.set! i {}
+    | .write, some i => ls.insert i loan
+    | .clear, some i | .take, some i => ls.erase i
     | _, _ => ls) fun ls _ => ls
   return {state with loans}
 
@@ -78,17 +93,31 @@ private def summarize (p : CheckedProc) (preserves : List String)
   let args := p.decl.args.countP (·.ty.isHostBorrow)
   if let some leaf := p.decl.nativeLeaf then
     if args > 0 then throw s!"'{p.decl.name}': projected host arguments need a checked body"
-    let exit := some {loans := #[], invalidated := nativeInvalidates preserves leaf : State}
+    let exit := some {invalidated := nativeInvalidates preserves leaf : State}
     return {success := exit, refusal := exit}
-  let indices := Std.HashMap.ofList (slots.map Prod.snd).zipIdx
-  let index := fun i => indices[i]?
+  let mut observed : Std.HashSet Nat := {}
+  if !slots.isEmpty then
+    for ins in p.code do
+      if let .step op .. := ins then
+        observed := op.foldOperands observed (fun set role slot =>
+          match role with
+          | .write | .clear => set
+          | _ => set.insert slot) fun set _ => set
+        if let .call _ _ actuals _ := op then
+          for slot in actuals do observed := observed.insert slot
   let handles := slots.toArray
-  let start := handles.mapIdx fun i (s, _) =>
-    if i < args && s.live then Loan.mk (1 <<< (i+1)) 0 else {}
-  let check := fun (pc i : Nat) (required : Nat) => do
+  let mut slotsById : Std.HashMap Nat Nat := {}
+  let mut start : Std.TreeMap Nat Loan := {}
+  for h : i in [:handles.size] do
+    let (s,slot) := handles[i]
+    if i < args || observed.contains slot then slotsById := slotsById.insert slot i
+    if i < args && s.live then start := start.insert i {origins := 1 <<< (i+1)}
+  let index := fun i => slotsById[i]?
+  let site := fun (pc : Nat) => (p.decl.body[pc]?.map (·.location)).getD p.decl.location
+  let check := fun (pc i : Nat) (loan : Loan) (required : Nat) => do
     if required.testBit 0 then
-      let where_ := (p.decl.body[pc]?.map (·.location)).getD p.decl.location
-      throw s!"{where_}: '{handles[i]!.1.name}' may be a host projection invalidated by a native call. Project it again from the root."
+      let barrier := if loan.barrier.isEmpty then site pc else loan.barrier
+      throw s!"{site pc}: '{handles[i]!.1.name}' may be a host projection invalidated by a native call. Projected at {loan.projected}, call at {barrier}. Project it again from the root."
     pure required
   let mut summary : Summary := {}
   let mut facts := (Array.replicate p.code.size none).set! 0 (some (State.mk start false))
@@ -101,18 +130,18 @@ private def summarize (p : CheckedProc) (preserves : List String)
     match p.code[pc]! with
     | .fault => pure ()
     | .ret ok =>
-      summary := summary.onReturn ok {state with loans := state.loans.extract 0 args}
+      summary := summary.onReturn ok {state with loans := state.loans.filter (fun i _ => i < args)}
     | .jump dst => edges := [(dst,state)]
     | .step (.call name _ actuals windows) yes no =>
       let callee := known.getD name {}
       let indices := (actuals.filterMap index).toArray
       for h : j in [:indices.size] do
         let i := indices[j]
-        let loan := state.loans[i]!
+        let loan := (state.loan i)
         let needed := if callee.needsRoot.testBit (j+1) then loan.origins else loan.crossed
-        summary := {summary with needsRoot := summary.needsRoot ||| (← check pc i needed)}
-      if let some exit := callee.success then edges := [(yes,state.afterCall exit indices)]
-      if let some exit := callee.refusal then edges := (no,state.afterCall exit indices) :: edges
+        summary := {summary with needsRoot := summary.needsRoot ||| (← check pc i loan needed)}
+      if let some exit := callee.success then edges := [(yes,state.afterCall exit indices (site pc))]
+      if let some exit := callee.refusal then edges := (no,state.afterCall exit indices (site pc)) :: edges
       if !windows.isEmpty then edges := (no,state) :: edges
     | .step op yes no =>
       let mut out := state
@@ -123,8 +152,8 @@ private def summarize (p : CheckedProc) (preserves : List String)
           | _, _ => ls) fun ls _ => ls
         unless op matches .drop _ do
           for i in reads do
-            summary := {summary with needsRoot := summary.needsRoot ||| (← check pc i state.loans[i]!.crossed)}
-        out := onSuccess op state index
+            summary := {summary with needsRoot := summary.needsRoot ||| (← check pc i (state.loan i) (state.loan i).crossed)}
+        out := onSuccess op state index (site pc)
       edges := [(yes,out)]
       if op.canTakeFailure then edges := (no,state) :: edges
     for (dst,out) in edges do
