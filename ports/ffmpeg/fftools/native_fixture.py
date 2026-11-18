@@ -17,22 +17,23 @@ def _compile(stock, unit, source, dest, flags):
     subprocess.run(command, cwd=stock, check=True)
 
 
-def compare_fixture(stock, candidate, unit, fixture, *, args=()):
+def compare_fixture(stock, candidate, unit, fixture, *, args=(), include_dirs=()):
     """The fixture includes FFTOOLS_FIXTURE_UNIT, defines main, and prints its observations."""
     stock, candidate, fixture = (Path(path).resolve() for path in (stock, candidate, fixture))
     upstream = (stock / "src/fftools").resolve()
     observations = []
-    with tempfile.TemporaryDirectory(prefix=unit + "-fixture-") as folder:
+    with tempfile.TemporaryDirectory(prefix=Path(unit).name + "-fixture-") as folder:
         out = Path(folder)
         declaration = out / "entry.h"
         declaration.write_text("int original_command_main(int, char **);\n")
         for checked in (False, True):
-            include = ["-I" + str(upstream)]
+            include = ["-I" + str(Path(path).resolve()) for path in include_dirs]
+            include.append("-I" + str(upstream))
             link = compile_command(stock, "libavformat/libavformat.a", "ffmpeg_g")
             source = upstream / (unit + ".c")
             main = upstream / "ffmpeg.c"
             if checked:
-                source = candidate / "source/fftools" / source.name
+                source = candidate / "source/fftools" / (unit + ".c")
                 changed_main = candidate / "source/fftools/ffmpeg.c"
                 if changed_main.exists():
                     main = changed_main
@@ -42,8 +43,9 @@ def compare_fixture(stock, candidate, unit, fixture, *, args=()):
                         link[i] = str(candidate / item)
                 last = max(i for i, item in enumerate(link) if item.endswith(".o")) + 1
                 link[last:last] = sorted(str(a) for a in (candidate / "link").glob("libvive*.a"))
-            _compile(stock, "ffmpeg", main, out / "main.o",
-                     [*include, "-include", str(declaration), "-Dmain=original_command_main"])
+            if unit != "ffmpeg":
+                _compile(stock, "ffmpeg", main, out / "main.o",
+                         [*include, "-include", str(declaration), "-Dmain=original_command_main"])
             _compile(stock, unit, fixture, out / "fixture.o", [*include, f'-DFFTOOLS_FIXTURE_UNIT="{source}"'])
             for i, item in enumerate(link):
                 if item.endswith("fftools/" + unit + ".o"):

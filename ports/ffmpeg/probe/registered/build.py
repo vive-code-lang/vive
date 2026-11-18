@@ -32,10 +32,13 @@ def build(stock, out, compiler, cc):
 
     with TemporaryDirectory(dir=out) as tmp:
         overlay = Path(tmp)
-        sources = [name + ".c" for name in OBJECTS]
+        sources = [name + ".c" for name in OBJECTS] + ["fftools/textformat/avtextwriters.h"]
         for name in sources:
             (overlay / name).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(upstream / name, overlay / name)
+        # These private headers include one another with quoted relative names.
+        for name in ("tf_internal.h", "avtextformat.h"):
+            shutil.copyfile(upstream / "fftools/textformat" / name, overlay / "fftools/textformat" / name)
         subprocess.run(["git", "apply", *("--include=" + name for name in sources), HERE / "ffmpeg.patch"],
                        cwd=overlay, env={**os.environ, "GIT_CEILING_DIRECTORIES": str(overlay.parent)}, check=True)
         config = (stock / "config.h").read_text()

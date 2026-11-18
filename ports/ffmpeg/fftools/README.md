@@ -1,8 +1,34 @@
-# FFmpeg command-line option groups
+# The FFmpeg command frontends
 
-For operations after option parsing, start with the [command guide](../README.md#find-a-command-or-component). These registered parser callbacks classify and apply options; they do not implement the codec or container selected by an option.
+The `ffmpeg` executable reads FFmpeg’s configured option and media registries. Checked Surface procedures run the command, select and connect streams, schedule workers and move packets and frames through the graph. The native adapters use FFmpeg’s actual codec, format, filter, device and I/O APIs. The standalone `vive-ffmpeg` executable has its own supported media profiles. [Port and command guide](../README.md#find-a-command-or-component)
 
-The actual FFmpeg executable calls checked Vive to classify each argument and decide whether to open an input group, close an output group, consume a value, set a flag or reject the command. Vive implements the single-argument lifetime of `--`, optional exit arguments, negated boolean options, file-backed keys and stream specifiers. FFmpeg supplies its configured option tables and AVOption dictionaries and owns the allocated groups. Windows argument conversion and the execution of an option's native callback remain upstream.
+## Follow a transcode
+
+| Step | Where the decisions live |
+| --- | --- |
+| Parse arguments, collect per-file groups, open inputs | [Shared option parser](options.vive), [command setup](configure/), [input opening](input_open/) |
+| Match options and streams, attach a decoder or filter | [Option matching](option_match/), [maps](map_options/), [stream selection](stream_selection/), [input stream bindings](input_streams/) |
+| Read packets and repair their clocks | [Demux workers](demux/), [input packets](input_packets/), [timestamp discontinuities](demux_timestamps/) |
+| Decode, filter, encode | [Decoder](decode/), [filter graph](filtergraph/), [encoder](encode/) |
+| Order workers, propagate EOF and transfer ownership | [Scheduler](scheduler/), [thread queues](thread_queue/), [synchronization queues](sync_queue/), [frame metadata](command_data/) |
+| Open muxers, write packets and finish each output | [Output setup](mux_open/), [mux workers](mux/), [mux timestamps](mux_timestamps/), [trailer and cleanup](mux_output/) |
+| Drive the process, handle keyboard commands, report progress | [Main loop](main/), [keyboard](keyboard/), [progress and stream maps](command_report/) |
+
+Each component contains its Surface sources, a header for the operations it imports from the host, and a patch that connects the pinned FFmpeg caller to the checked worker. The library handles remain owned by FFmpeg. The [package builder](command_package.py) exports each worker and links its service into the original command translation unit.
+
+To build the complete command against an existing configured stock build, use the compiler from `core/` and a separate output directory. A short list of package names builds just those components for debugging.
+
+```sh
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/full"
+python3 ports/ffmpeg/fftools/command_check.py --stock "$STOCK/ffmpeg" --candidate "$WORK/full/ffmpeg" --report "$WORK/command.json"
+python3 ports/ffmpeg/fftools/qualify.py --stock-build "$STOCK" --native-c "$NATIVE" --out "$WORK/mux" ffmpeg_mux ffmpeg_mux_timestamps
+```
+
+This build isolates command changes by preserving the stock media libraries. Use the [combined upstream build](../upstream/media.md) to run the command against registered Vive codec, filter and format implementations.
+
+## Option parsing
+
+The actual FFmpeg executable calls checked Vive to classify each argument and decide whether to open an input group, close an output group, consume a value, set a flag or reject the command. Vive implements the single-argument lifetime of `--`, optional exit arguments, negated boolean options, file-backed keys and stream specifiers. FFmpeg supplies its configured option tables and AVOption dictionaries and owns the allocated groups. A configured option can invoke a checked command callback or a native library setter. Windows supplies the platform argument conversion.
 
 `parse_optgroup` also calls Vive. It walks the recorded options in order, checks the input or output group against each option's flags, and stops at the first rejected write. The adapter reads flags from FFmpeg's configured option table, emits its diagnostics and calls its typed setter. A misplaced input-only option on an output is rejected before the next setter runs. A missing file-backed value leaves the existing output untouched, even with `-y`.
 

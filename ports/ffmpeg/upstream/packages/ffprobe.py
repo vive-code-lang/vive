@@ -68,7 +68,8 @@ FOREIGN_MODULES = {
     "mermaid": ("structured",),
 }
 
-OBJECTS = ("fftools/ffprobe", "fftools/textformat/avtextformat") + tuple(
+OBJECTS = ("fftools/ffprobe", "fftools/textformat/avtextformat", "fftools/textformat/tw_stdout",
+           "fftools/textformat/tw_avio", "fftools/textformat/tw_buffer") + tuple(
     "fftools/textformat/tf_" + name for name in WRITER_ROOTS
 )
 
