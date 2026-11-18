@@ -70,7 +70,7 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
     unless linked.origins.contains n do failAt entry.label entry.parsed.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
     singleOwner := singleOwner.insert n
   let context : TypeEnv := {contextualPositions := mode == .normal && options.profile != some "scalar-0/internal-byte-views"}
-  let pipeline ← Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} ownerLimit singleOwner
+  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} ownerLimit singleOwner failureScopes
   let mut linked := linked
   for f in pipeline.checked.functions do
     if let some origin := f.templateOrigin then

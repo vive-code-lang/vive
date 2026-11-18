@@ -3,6 +3,7 @@ import Vive.Surface.Ownership.Model
 import Vive.Surface.Ownership.Iteration
 import Vive.Surface.Elaboration.Templates
 import Vive.Surface.Profiles.Facts
+import Vive.Surface.Profiles.FailureScopes
 
 namespace Vive.Surface.Ownership
 
@@ -29,6 +30,7 @@ private structure Walk where
   result : Ty
   checked : Option CheckedFunction := none
   scalarMatchSites : Std.HashSet (Nat × Nat) := {}
+  compoundScopes : Bool := false
   expected : List Duty := []
   loops : Option (List Duty) := none
   /-- Only an outermost loop BODY can request an iteration-local acquisition. -/
@@ -256,7 +258,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     unless (c.model.types.isScalar result.type || record || outcome) && c.model.types.isOutcome input.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
       problem c t.toSite "resource matches require an exact scalar or closed copyable result and scalar payloads" "S_UNSUPPORTED"
-    if (record || outcome) && live.any (fun duty => duty.policy.isSome) then
+    if (record || outcome) && live.any (fun duty => duty.policy.isSome) && !c.compoundScopes then
       let shape := if record then "record" else "outcome"
       problem c t.toSite (shape ++ " match sites require ordinary policy-free local owners") "S_UNSUPPORTED"
     let entry ← eval c ls live value
@@ -531,6 +533,7 @@ structure Context where
   byName : Std.HashMap String CheckedFunction
   authored : Std.HashSet String
   scalarMatchSites : Std.HashMap String (Std.HashSet (Nat × Nat)) := {}
+  failureScopes : Profiles.FailureScopes.Profile := {}
   acquires : Std.HashSet String
   produces : Std.HashSet String
   terminals : Std.HashSet String
@@ -599,6 +602,9 @@ private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl
   path, model := ctx.model, fn, ownerLimit, result
   checked := ctx.byName[name]?
   scalarMatchSites := ctx.scalarMatchSites.getD name {}
+  -- Trusted route metadata; exact function/site/type/duty checks remain below.
+  compoundScopes := ctx.failureScopes.marked && !ctx.failureScopes.moduleScope &&
+    !ctx.failureScopes.usesCount && !ctx.failureScopes.loopScope
   selected := singleOwner.contains name
   authored := ctx.authored
   acquires := ctx.acquires
@@ -733,10 +739,11 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
 def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed : Array CheckedFunction)
     (ownerLimit := 4) (singleOwner : Std.HashSet String := {})
     (storedProviders : Std.HashSet String := {})
-    (phasePermission : Iteration.Permission := {}) : Except String (Array Plan) := do
+    (phasePermission : Iteration.Permission := {})
+    (failureScopes : Profiles.FailureScopes.Profile := {}) : Except String (Array Plan) := do
   let ctx := prepare units types typed storedProviders phasePermission
   let certified ← certifyScalarMatchSites types typed
-  let ctx := {ctx with scalarMatchSites := certified}
+  let ctx := {ctx with scalarMatchSites := certified, failureScopes}
   let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}

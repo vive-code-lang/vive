@@ -71,6 +71,15 @@ class RecordMatchValue(unittest.TestCase):
                             emitted.write_text(core)
                             self.core_admits(emitted)
                         continue
+                    if row['id'] == 'resource-graph-compound-join':
+                        # S027 adopts this exact historical keep actor.
+                        checked = load(path, library, source=row['candidate'])
+                        for mode in ('inline', 'shared'):
+                            core, _ = export(checked, 'run', calls=mode)
+                            emitted = directory / ('adopted-keep-record-' + mode + '.vive')
+                            emitted.write_text(core)
+                            self.core_admits(emitted)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, library, source=row['candidate'])
                     self.assertEqual(caught.exception.code, row['expected_code'])

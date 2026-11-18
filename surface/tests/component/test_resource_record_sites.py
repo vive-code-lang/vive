@@ -70,6 +70,14 @@ class ResourceRecordSites(unittest.TestCase):
                         library = libraries[provider]
                     path = directory / (row['id'] + '.vive')
                     load(path, library, source=source(row['control'], folder))
+                    if row['id'] == 'resource-graph-compound-join':
+                        checked = load(path, library, source=source(row['candidate'], folder))
+                        for mode in ('inline', 'shared'):
+                            core, _ = export(checked, 'run', calls=mode)
+                            target = directory / ('adopted-keep-record-' + mode + '.vive')
+                            target.write_text(core)
+                            self.core_admits(target)
+                        continue
                     if row['id'] == 'two-live-ordinary-record-site':
                         # S026 adopts this exact frozen count-only exclusion.
                         checked = load(path, library, source=source(row['candidate'], folder))
