@@ -1,0 +1,73 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module record_match_value;
+pub domain Gate = 0..1;
+pub domain Positive = 2..9;
+pub domain Code = 0..0;
+pub domain Score = 0..9999;
+domain Tiny = 0..0;
+domain Tag = 0..255;
+domain Done = 0..0;
+record Pair { left:Positive; right:Positive; }
+record Nest { pair:Pair; tail:Positive; }
+stamp(tag:Tag)->Result[Done,Done] = arg_stamp;
+
+safe(value:Positive,fail:Gate)->Positive {
+  checked:Tiny := Tiny(fail);
+  return value;
+}
+probe(gate:Gate)->Result[Positive,Code] {
+  if gate==0 { return Ok(2); }
+  return Err(0);
+}
+probe_nested(gate:Gate)->Result[Nest,Code] {
+  if gate==0 { return Ok(Nest(Pair(2,7),3)); }
+  return Err(0);
+}
+mark(tag:Tag)->Done {
+  match stamp(tag) {
+    Ok(value) => { return value; }
+    Err(value) => { return value; }
+  }
+}
+probe_effect(gate:Gate)->Result[Positive,Code] {
+  seen := mark(10);
+  if gate==0 { return Ok(2); }
+  return Err(0);
+}
+first_ok(value:Positive,fail:Gate)->Positive {
+  seen := mark(20);
+  return safe(value,fail);
+}
+first_error(error:Code,fail:Gate)->Positive {
+  seen := mark(30);
+  return safe(7,fail);
+}
+second(tag:Tag,value:Positive)->Positive {
+  seen := mark(tag);
+  return value;
+}
+
+pub run_pair(gate:Gate,fail:Gate)->Score {
+  outer := Pair(2,9);
+  picked:Pair := match probe(gate) {
+    Ok(value) => outer;
+    Err(error) => Pair(7,safe(3,fail));
+  };
+  outer = Pair(9,2);
+  return Score(picked.left)*10+Score(picked.right);
+}
+pub run_nested(gate:Gate,fail:Gate)->Score {
+  picked:Nest := match probe_nested(gate) {
+    Ok(value) => value;
+    Err(error) => Nest(Pair(4,5),safe(6,fail));
+  };
+  return Score(picked.pair.left)*100+Score(picked.pair.right)*10+Score(picked.tail);
+}
+pub run_effect(gate:Gate,fail:Gate)->Score {
+  picked:Pair := match probe_effect(gate) {
+    Ok(value) => Pair(first_ok(value,fail),second(21,9));
+    Err(error) => Pair(first_error(error,fail),second(31,3));
+  };
+  after := mark(40);
+  return Score(picked.left)*10+Score(picked.right);
+}

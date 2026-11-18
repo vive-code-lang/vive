@@ -1,0 +1,106 @@
+{
+  "schema": "grounded-match-result-origins-1",
+  "status": "prospective; source/provider/targets unrun",
+  "source_revision": "d55281c049f10b687030531cad5807afd3263d87",
+  "license": "Apache-2.0 WITH LLVM-exception; repository LICENSE/NOTICE apply",
+  "references": {
+    "surface/tests/record-match-value/candidate.vive": {
+      "sha256": "b7aced4b21b1abe607d48b0358203f503b8812f3e1d777e08252551786f05243",
+      "git_blob": "f0ae076b24afd21168fb44d34b557c88a80ee7cf"
+    },
+    "surface/tests/record-match-value/CASES.json": {
+      "sha256": "3c457148f2e634841f09a996336981c52ff9c47c6ba1bb231dd3e14bd7e3ce99",
+      "git_blob": "74e0e6e7c1048aff6b27fb8efb56770a8f91b7f3"
+    },
+    "surface/tests/record-match-value/API-SELECTION.json": {
+      "sha256": "1523f45fe620c5f3bc89dac5fc616d142483c3453a1d0f46571c4290b2e9c906",
+      "git_blob": "a284426666d4cbee2d8e6fa132903c4c7e0dfd03"
+    },
+    "surface/tests/record-match-value/OBSERVER.json": {
+      "sha256": "12818eaad02a60e55f0cd80a73931709237019bdfc8ca04e8f10c0f8e320b2d8",
+      "git_blob": "3ebdb62900ee1dd8a9c289291113ea0f6a768743"
+    },
+    "surface/tests/record-match-value/ORIGINS.json": {
+      "sha256": "ddab66ba303e42081f0e26f2f56c8db46adbd0c15ae5dcd5d2a0599ebb449aae",
+      "git_blob": "1705d10323c9f471a5da9d3700c3e86d83f7014a"
+    },
+    "surface/tests/record-match-value/ADOPTION-CORRECTION.json": {
+      "sha256": "65d301bc2f5a95ec6c0298027c002868bc9b3f800c8c2e099f78437fbf1483a2",
+      "git_blob": "dd46d21a6433ae08cbaef7b01f555b4f7d0ca184"
+    },
+    "surface/tests/record-match-value/FENCES.json": {
+      "sha256": "fb628bafde5622622517ef1d15415eaefa548d0217ddf061487cc5bc648db4c1",
+      "git_blob": "0c9167f7706bac8ad3c437ed5ab3c51145e4321d"
+    },
+    "surface/tests/scalar-match-value/ADDITIVE-FENCES.json": {
+      "sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9",
+      "git_blob": "bb4973e1795e6f7a613aa5514c06d32bff3eb582"
+    },
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "sha256": "7e5e5ae2e7b2bb9ecbfb2853c21596edb0fe032a17dcdcc312814f84a1e3b517",
+      "git_blob": "cf08489e66399f261d3b41815756bbcf9e02908d"
+    },
+    "core/Vive/Surface/Elaboration/Solver.lean": {
+      "sha256": "7923eb49f596688bb397b02eb41d164efcb092e2c4121c8e00918b00c21905a0",
+      "git_blob": "c99b9cb4ed2c46d533373141252b46672ef9d05d"
+    },
+    "core/Vive/Surface/Elaboration/Statements.lean": {
+      "sha256": "d40bc28a02fdb56c6d4989dd1337511e69f5b8affd9facca3101e69c821f1ccc",
+      "git_blob": "5bbe1c8cb7ed25119ac7c0a3341474d935ee77eb"
+    },
+    "surface/tests/modules/owning-call-arguments/trace/native.vive": {
+      "sha256": "0395a7e347b492c9874d875198546d5f75ed827d951acf1517ead07480c9d46c",
+      "git_blob": "e4d287a0c266a765f0f2d31d36886c9415db2f02"
+    },
+    "surface/tests/modules/owning-call-arguments/trace/reference.vive": {
+      "sha256": "024c748c49cffe47ac4e9d0c393f24bbdf12786c339e86f24e7785394f7a882d",
+      "git_blob": "0855e2730f1d4711d640092716cb67328f40f079"
+    },
+    "surface/tests/modules/owning-call-arguments/trace/trace.c": {
+      "sha256": "c67653250631b9c73837113923ab243f26dccbf1781a621ffd870b822e414d4f",
+      "git_blob": "a4fff7fde078ff230c29e194f2494dbe3a32f764"
+    },
+    "surface/tests/modules/owning-call-arguments/trace/trace.h": {
+      "sha256": "3b22f9d04613d03e0e70d9bd312e79fd5efd408a05256ebd4de3a5324cbc8313",
+      "git_blob": "a6b3c8603da4c2cb25914196b9e33d56c455ebb7"
+    },
+    "surface/tests/scalar-match-value/effects/host.c": {
+      "sha256": "3eed86966456864e7f4ce330c382ec5b82bfbdc623b8163dcd8a466dae603c6b",
+      "git_blob": "0e0b8efd506623389a1b77f53e1cc1719fc48a89"
+    },
+    "surface/tests/scalar-match-value/effects/CASES.json": {
+      "sha256": "a67e86592d4ef428ad5e83522a71d393e8c41cf24c782e881b81f299d79b644f",
+      "git_blob": "a0fbba3f0e9fde2ea23b55991df6b14c70b34cd1"
+    },
+    "surface/tests/scalar-match-value/effects/ORIGINS.json": {
+      "sha256": "efcfcfa35ce4a72bd7a00683b1c1be4b51469218c6fad9e1dfc073350a25ceb4",
+      "git_blob": "0489a33a0aa84b5b848c984eb89e61e382054962"
+    },
+    "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json": {
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "git_blob": "d46309fb9c075e1114473d419c7860b7f0c96308"
+    },
+    "surface/tests/resources/finalizer-owned-results/provider.vive": {
+      "sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3",
+      "git_blob": "21307a118ee21f906ce96f4c8eafa36eac61db6c"
+    },
+    "surface/tests/concurrency/scalar-pair/source.vive": {
+      "sha256": "b4dba148c06f406253bbac5a253b43295db222ca17bba302fe0d92c128e736bd",
+      "git_blob": "1b06927bdcf868e6a2d25542b6994ff58f47ef42"
+    }
+  },
+  "treatment_change": [
+    {
+      "old": "picked:Pair :=",
+      "new": "picked :=",
+      "count": 2
+    },
+    {
+      "old": "picked:Nest :=",
+      "new": "picked :=",
+      "count": 1
+    }
+  ],
+  "reused_history_boundary": "CASES/API-SELECTION/OBSERVER bytes are reused exactly. New control is the prior explicit record candidate; candidate removes only three local annotations. Same12record histories, provider/callback/host/value oracles are reused, not newly discovered or fresh-qualified.",
+  "API_boundary": "Use exact API-SELECTION.entries and canonical fingerprint per selected entry. CASES.api_literal remains a historical public inventory, not the selected contract-root closure."
+}

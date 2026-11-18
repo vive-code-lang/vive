@@ -1,0 +1,82 @@
+{
+  "schema": "grounded-match-result-fences-1",
+  "status": "prospective; valid explicit controls precede every refusal",
+  "rows": [
+    {
+      "id": "literal-only-no-anchor",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(_) => 2; Err(_) => 3; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(_) => 2; Err(_) => 3; };\n  return Out(picked);\n}\n",
+      "expected_code": "S_INFERENCE",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "Neither literal chooses an exact nominal; keep the old ambiguity refusal."
+    },
+    {
+      "id": "later-use-cannot-anchor",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\necho(value:N)->N { return value; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(_) => 2; Err(_) => 3; };\n  return Out(echo(picked));\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\necho(value:N)->N { return value; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(_) => 2; Err(_) => 3; };\n  return Out(echo(picked));\n}\n",
+      "expected_code": "S_INFERENCE",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "The later explicit echo parameter cannot retroactively ground a previously ambiguous local match."
+    },
+    {
+      "id": "conflicting-nominals-forward",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(value) => value; Err(error) => N(Other(3)); };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(value) => value; Err(error) => Other(3); };\n  return Out(picked);\n}\n",
+      "expected_code": "S_TYPE",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "Valid control converts explicitly. Candidate has exact N versus Other anchors; equal bounds do not permit first-arm selection or widening."
+    },
+    {
+      "id": "conflicting-nominals-reversed",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Err(error) => N(Other(3)); Ok(value) => value; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Err(error) => Other(3); Ok(value) => value; };\n  return Out(picked);\n}\n",
+      "expected_code": "S_TYPE",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "Valid control converts explicitly. Candidate has exact N versus Other anchors; equal bounds do not permit first-arm selection or widening."
+    },
+    {
+      "id": "static-invalid-unselected-arm",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(value) => value; Err(error) => N(3); };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(value) => value; Err(error) => N(0); };\n  return Out(picked);\n}\n",
+      "expected_code": "S_CONSTANT",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "Ground evidence must not suppress static checking of an unselected invalid constant."
+    },
+    {
+      "id": "nested-literals-have-no-outer-anchor",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(_) => match probe(inner) { Ok(_) => 2; Err(_) => 3; }; Err(_) => 7; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(_) => match probe(inner) { Ok(_) => 2; Err(_) => 3; }; Err(_) => 7; };\n  return Out(picked);\n}\n",
+      "expected_code": "S_INFERENCE",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "A nested literal match and an outer literal do not supply an independently ground arm type."
+    },
+    {
+      "id": "payload-does-not-escape",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(value) => value; Err(error) => N(3); };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(value) => value; Err(error) => N(3); };\n  return Out(value);\n}\n",
+      "expected_code": "S_NAME",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "Inferring result type does not extend arm-local value lifetime."
+    },
+    {
+      "id": "intrinsic-Bool-versus-nominal-Bit",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\ndomain Bit=0..1;\npub run(gate:Gate,inner:Gate)->Out {\n  picked:Bool := match probe(gate) { Ok(_) => true; Err(_) => Bit(0)==Bit(1); };\n  if picked { return 1; }\n  return 0;\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\ndomain Bit=0..1;\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(_) => true; Err(_) => Bit(0); };\n  if picked { return 1; }\n  return 0;\n}\n",
+      "expected_code": "S_TYPE",
+      "pre_permission_code": "S_INFERENCE",
+      "reason": "Builtin Bool is not the declared numeric Bit0..1 nominal despite overlapping values; valid control uses an explicit comparison."
+    }
+  ],
+  "retained_exact_old_refusal": {
+    "fixture": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+    "id": "unanchored-literals",
+    "expected_code": "S_INFERENCE",
+    "sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9"
+  },
+  "unchanged_authority": [
+    "Outcome-valued results remain unsupported; no new typed anchor can grant a disallowed join shape.",
+    "Resource-site caller/subtree/custody certificates, pure Source callee closure and existing keep/replace/profile limits remain unchanged.",
+    "Native record ABI admission and actual provider-bound S_ENTRY gates remain as qualified; annotation removal changes no host transport.",
+    "No generic/template request is made by anchor discovery, no speculative expression retyping, no body-driven/public signature/mode/policy inference or global fixed point."
+  ]
+}

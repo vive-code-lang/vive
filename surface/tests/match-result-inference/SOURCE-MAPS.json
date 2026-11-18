@@ -1,0 +1,52 @@
+{
+  "schema": "grounded-match-result-authored-sites-1",
+  "status": "authored positions only, actual maps unrun",
+  "sites": [
+    {
+      "file": "control.vive",
+      "line": 52,
+      "binding_column": 3,
+      "match_column": 18,
+      "authored": "picked:Pair := match probe(gate) {"
+    },
+    {
+      "file": "control.vive",
+      "line": 60,
+      "binding_column": 3,
+      "match_column": 18,
+      "authored": "picked:Nest := match probe_nested(gate) {"
+    },
+    {
+      "file": "control.vive",
+      "line": 67,
+      "binding_column": 3,
+      "match_column": 18,
+      "authored": "picked:Pair := match probe_effect(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 52,
+      "binding_column": 3,
+      "match_column": 13,
+      "authored": "picked := match probe(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 60,
+      "binding_column": 3,
+      "match_column": 13,
+      "authored": "picked := match probe_nested(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 67,
+      "binding_column": 3,
+      "match_column": 13,
+      "authored": "picked := match probe_effect(gate) {"
+    }
+  ],
+  "requirements": [
+    "Annotation removal changes match keyword columns at exactly three bindings; retain actual Source paths/lines/columns after emit.",
+    "Ground evidence must refer to exact actual names/payload scopes; no provider body, default/result mode or fabricated source declaration."
+  ]
+}

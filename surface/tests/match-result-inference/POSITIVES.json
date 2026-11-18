@@ -1,0 +1,538 @@
+{
+  "schema": "grounded-match-result-positive-controls-1",
+  "status": "independently authored prospective Source/Core and value expectations; unrun",
+  "rows": [
+    {
+      "id": "scalar-payload-anchor-forward",
+      "annotation": "N",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(value) => value; Err(error) => 3; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(value) => value; Err(error) => 3; };\n  return Out(picked);\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              0
+            ],
+            "ok": true,
+            "words": [
+              2
+            ],
+            "fault": null
+          },
+          "reason": "Exact Ok payload N anchors the match."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          },
+          "reason": "Literal fallback receives exact N from the other arm."
+        }
+      ],
+      "reason": "Ground payload evidence; literal alone does not choose a nominal."
+    },
+    {
+      "id": "scalar-payload-anchor-reversed",
+      "annotation": "N",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Err(error) => 3; Ok(value) => value; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Err(error) => 3; Ok(value) => value; };\n  return Out(picked);\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              0
+            ],
+            "ok": true,
+            "words": [
+              2
+            ],
+            "fault": null
+          },
+          "reason": "Same chosen payload after arm reordering."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          },
+          "reason": "Literal-first arm is checked against the same N."
+        }
+      ],
+      "reason": "Reversing exhaustive arms must not alter inference or values."
+    },
+    {
+      "id": "explicit-helper-result-anchor",
+      "annotation": "N",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:N := match probe(gate) { Ok(value) => make(); Err(error) => 3; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(value) => make(); Err(error) => 3; };\n  return Out(picked);\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              0
+            ],
+            "ok": true,
+            "words": [
+              7
+            ],
+            "fault": null
+          },
+          "reason": "Explicit monomorphic helper result N supplies the anchor."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          },
+          "reason": "Unselected helper does not need to run to supply its declared type."
+        }
+      ],
+      "reason": "Only the existing explicit helper signature is read; no speculative call or body-derived type."
+    },
+    {
+      "id": "payload-shadows-outer-nominal",
+      "annotation": "N",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  value := Other(7);\n  picked:N := match probe(gate) { Ok(value) => value; Err(error) => N(3); };\n  return Out(picked)*10+Out(value);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  value := Other(7);\n  picked := match probe(gate) { Ok(value) => value; Err(error) => N(3); };\n  return Out(picked)*10+Out(value);\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              0
+            ],
+            "ok": true,
+            "words": [
+              27
+            ],
+            "fault": null
+          },
+          "reason": "Arm value has payload type N, outer value remains Other7."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              37
+            ],
+            "fault": null
+          },
+          "reason": "Explicit N3 fallback, outer Other7 remains available."
+        }
+      ],
+      "reason": "Anchor lookup must use exact arm scope; outer same-spelled Other must not conflict or capture."
+    },
+    {
+      "id": "nested-context-forward",
+      "annotation": "N",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  typed := N(7);\n  picked:N := match probe(gate) { Ok(_) => match probe(inner) { Ok(_) => 2; Err(_) => 3; }; Err(_) => typed; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  typed := N(7);\n  picked := match probe(gate) { Ok(_) => match probe(inner) { Ok(_) => 2; Err(_) => 3; }; Err(_) => typed; };\n  return Out(picked);\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            1
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              1
+            ],
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          },
+          "reason": "Later outer typed arm supplies context before nested literal match is checked."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              7
+            ],
+            "fault": null
+          },
+          "reason": "Typed outer fallback bypasses the nested computation."
+        }
+      ],
+      "reason": "Freeze the chosen nested disposition: collect exact outer anchors first, then check arms once with context."
+    },
+    {
+      "id": "nested-context-reversed",
+      "annotation": "N",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  typed := N(7);\n  picked:N := match probe(gate) { Err(_) => typed; Ok(_) => match probe(inner) { Ok(_) => 2; Err(_) => 3; }; };\n  return Out(picked);\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  typed := N(7);\n  picked := match probe(gate) { Err(_) => typed; Ok(_) => match probe(inner) { Ok(_) => 2; Err(_) => 3; }; };\n  return Out(picked);\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            1
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              1
+            ],
+            "ok": true,
+            "words": [
+              3
+            ],
+            "fault": null
+          },
+          "reason": "Reordered arm list keeps nested literal context and output."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              7
+            ],
+            "fault": null
+          },
+          "reason": "Reordered typed fallback returns7."
+        }
+      ],
+      "reason": "Same exact contextual result independently of exhaustive-arm traversal order."
+    },
+    {
+      "id": "intrinsic-Bool-anchor",
+      "annotation": "Bool",
+      "control": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked:Bool := match probe(gate) { Ok(_) => true; Err(_) => false; };\n  if picked { return 1; }\n  return 0;\n}\n",
+      "candidate": "module grounded_match;\npub domain Gate=0..1;\npub domain Out=0..99;\ndomain N=2..9;\ndomain Other=2..9;\ndomain Code=0..0;\nprobe(gate:Gate)->Result[N,Code] { if gate==0 { return Ok(2); } return Err(0); }\nmake()->N { return 7; }\npub run(gate:Gate,inner:Gate)->Out {\n  picked := match probe(gate) { Ok(_) => true; Err(_) => false; };\n  if picked { return 1; }\n  return 0;\n}\n",
+      "expected": "admit under proposed typed-arm inference",
+      "api_literal": {
+        "profile": "scalar-0",
+        "module": "grounded_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Out": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "inner",
+                "Gate"
+              ]
+            ],
+            "result": "Out"
+          }
+        }
+      },
+      "rows": [
+        {
+          "inputs": [
+            0,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              0,
+              0
+            ],
+            "ok": true,
+            "words": [
+              1
+            ],
+            "fault": null
+          },
+          "reason": "Intrinsic true has the unique existing Bool type."
+        },
+        {
+          "inputs": [
+            1,
+            0
+          ],
+          "reference": {
+            "inputs": [
+              1,
+              0
+            ],
+            "ok": true,
+            "words": [
+              0
+            ],
+            "fault": null
+          },
+          "reason": "Intrinsic false has the same Bool type; no nominal numeric domain is chosen."
+        }
+      ],
+      "reason": "Boolean literals are already ground Bool; only bare numeric literals remain nominally ambiguous."
+    }
+  ],
+  "contextual_histories": 14,
+  "scope": "Seven independent positive pairs each remove only one picked:N or picked:Bool annotation. These fourteen new literal inputs are separate from the twelve byte-reused record histories. Native qualification of this scalar probe cohort is not implied by Source/Core or by the reused record host.",
+  "requirements": [
+    "Controls must actually admit first; current pre-permission candidates should refuse S_INFERENCE at the result-context gate.",
+    "Preserve both arm orders, arm-local payload shadowing and the explicitly selected nested-context behavior.",
+    "Keep exact per-entry Gate/Out roots and full scalar outputs; no global or later-statement nominal default."
+  ]
+}

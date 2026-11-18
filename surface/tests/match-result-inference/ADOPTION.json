@@ -1,0 +1,21 @@
+{
+  "schema": "grounded-match-result-adoption-1",
+  "status": "prospective exact named override, preserve original JSON and receipts",
+  "historical_fixture": "surface/tests/record-match-value/FENCES.json",
+  "historical_sha256": "fb628bafde5622622517ef1d15415eaefa548d0217ddf061487cc5bc648db4c1",
+  "rows": [
+    {
+      "id": "missing-result-context",
+      "historical_code": "S_INFERENCE",
+      "current_code": null,
+      "expected": "admit under proposed unique exact typed-arm anchor rule",
+      "reason": "Both Pair constructors independently name the same validated exact copyable record; no literal-only nominal default is inferred."
+    }
+  ],
+  "retained_literal_only_refusal": {
+    "fixture": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+    "id": "unanchored-literals",
+    "expected_code": "S_INFERENCE"
+  },
+  "limits": "Only the named record inference row is adopted. Prior API/ABI corrections and native/resource restrictions remain unchanged."
+}
