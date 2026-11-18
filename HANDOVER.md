@@ -2,62 +2,70 @@
 
 Continue autonomously on shared main. No pause is active. Root Shahzad/Codex
 owns tracked writes, builds and publication; helpers prepare scratch proposals.
-Read `.local/LOCAL_AGENTS.md` for the private recovery pointer. Private credentials
-and coordination history remain outside this publishable tree.
+Read `.local/LOCAL_AGENTS.md` for the private recovery pointer. Keep private
+credentials and coordination history outside this publishable tree.
 
 ## Latest delivered feature
 
-S-INFER-006 (#474) transports intrinsic Bool value auxiliaries in required
-numeric package definitions. Existing Source checking and specialization are
-reused; the only compiler change is Package/Interface.schemeHeader eligibility.
-Results remain exactly T, lexical binder Bool has numeric priority, and Bool
-values add no specialization keys. The unchanged old all-T Bool actor is adopted
-additively. Other declared-type/helper/import/effect/owning/view closures remain
-excluded. No Core IR, native generic ABI, schema or cache identity change.
+S-INFER-007 (#475) permits intrinsic Bool results in private/public Source
+numeric schemes and required package definitions. NumericTemplate.resultType
+separates a numeric request from a fixed Bool expression result in actual Solve
+and watched private discovery. Match-result anchoring reads fixed metadata
+without requesting instances. Exact numeric inputs must ground T; Bool context
+and bare literals do not. Lexical binder Bool has numeric priority. Other fixed
+results, Result, effects, modes and owning/view closures stay excluded.
 
-Implementation/tools `ca22571b12e841b85606201354fb71b77e2284c1`: all-five build
-exit0 (36.884s),31 focused methods exit0 (22.787 unittest seconds). The frozen
-six-history gate passes159 commands with30 Reference/60 native observations
-(46.891s), including source-absent archive consumers, no-summaries zero-demand
-producer, exact Count/Byte/private nominals, actual two-input headers, raw
-refusal output sentinel/canaries and stable2/1 private instance sets. All34 owned
-native outputs/caches retire (557056 allocated bytes); a separate3-command
-header probe passes and retires2 libraries (32768 allocated bytes). No Cargo
-outputs added. Keep active2.7GiB Lean cache for ongoing compiler work.
+Compiler/tools `cdb6dd31765b87234902f8c56deaf4ed7501f5e0`: all-five build exit0
+(123.890s). At source `1d057dace`, corrected34 focused methods pass (20.835s).
+Main79 commands all exit0 (43.331s):56 Reference/112 native observations over
+eight frozen histories, explicit/public/private Source, both call modes and
+source-absent package consumers. Exact APIs/signatures/inferred private relay,
+nominal keys, false value versus raw refusal and sentinel/canaries pass.
+All18 owned native outputs/caches retire (303104 allocated bytes).
 
-An additive four-method check passes (4.283s), including numeric binder Bool
-shadowing: numeric actuals pass, intrinsic Bool refuses S_TYPE. Its receiver and
-reproducible integration driver are saved at `1bdebe3d7`. Paired D294/C306 static
-checks pass:976 reviewed paths,28 examples. Source review at `a863adadc`.
-See [qualification](surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md).
-Selected receipts are local in
-`.research-cache/evidence/package-bool-auxiliaries-linux-20261118-local`.
+At `53d80526f`, direct logical Bool wrappers pass14 commands,3 Reference/6native
+observations over three reused histories, no new cases or ABI. Existing logical
+Bool already uses guarded word carriers: the original packet's contrary
+transport forecast is corrected additively. At `51d6c07ad`, final5 methods pass
+(4.550s), including strict diagnostics, invalid unselected match arm and direct
+Bool wrappers. Direct4 outputs and probe3 libraries retire (114688 allocated
+bytes); total25 outputs/417792 bytes. No Cargo outputs added. Keep active2.7GiB
+Lean cache for ongoing compiler work.
 
-## Previous delivered work and broad validation
+Original26 packet bytes at `777e99ffa` remain unchanged. First baseline guessed
+Source refusal1 but actual2; first34 focus had malformed comma arms and an
+untyped empty HashMap. Additive corrected actors preserve both intended checks
+and original failures. A supplemental diagnostic receiver guessed unused-private
+S_UNSUPPORTED; ordinary S_INFERENCE is preserved in the corrected5-method pass.
+See [qualification](surface/tests/inference/numeric-predicates/QUALIFIED.md).
+Selected receipts persist in
+`.research-cache/evidence/numeric-predicates-linux-20261118-local`.
+Paired D295/C307 static checks pass:998 reviewed paths,28 examples, source review
+`3629b7f03`. No reader styling changed.
 
-S-TOOL-002 checked package signature queries, checked effect reports and shared
-indexed Unicode document extraction are published at `d1ca3389c`.
-S-INFER-004 private scalar returns, S-INFER-005 required numeric package bodies
-and S019-S024 resource/match connectors retain their own qualification guides.
-Jeff FFmpeg through `518bea048` is preserved by merge `77c013eb3`; peer port
-results remain separate and no application baseline was repeated here.
+## Previous delivery and broad validation
 
-The latest complete full remains2995 tests, zero failures/errors/skips at
+S-INFER-006 Bool auxiliaries published at `08f4d5362` retain their159-command
+native gate. S-TOOL-002 package queries/effects/indexed Unicode documents are
+published at `d1ca3389c`. S-INFER-004 private scalar returns, S-INFER-005 required
+numeric bodies and S019-S024 resource/match connectors retain their own guides.
+Jeff FFmpeg through `518bea048` is preserved by merge `77c013eb3`; peer evidence
+remains separate and no application baseline was repeated here.
+
+Latest complete full:2995 tests,0 failures/errors/skips at
 `d3454abe8173ffbdedfb1c515220a6128e858a29` / tools
-`81baeb9179b27bad09e6b788fbd44e7c522b8bc1`: actual0,8985 exact lifecycle events,
-637.084 unittest /641.045 supervised seconds. It predates query/index/Bool.
-Original1816-test diagnostic failure is preserved separately. No new full,
-archive, browser, speed/size/token gain or native theorem is claimed.
+`81baeb9179b27bad09e6b788fbd44e7c522b8bc1`, actual0,8985 exact lifecycle events,
+637.084 unittest/641.045 supervised seconds. It predates query/index/Bool slices.
+Original1816-test diagnostic failure remains separate. No new full, archive,
+browser, speed/size/token gain or native theorem is claimed.
 
 ## Next executable work
 
-Publish this cohesive checkpoint and mandatory board readback, close bounded
-#474, then add reusable numeric predicates returning intrinsic Bool. Inspect
-all request/result-context paths: exact T must come from numeric inputs, never
-from Bool result context or a default. Freeze independent monomorphic,
-Source-scheme and source-absent package histories before broadening admission.
-This predicate slice is proposed, not implemented. Continue focused checks while
-implementing; batch broad regressions and archive refresh at stable checkpoints.
-
-The complete language, general resource/concurrency connectors, full agent-task
-cost target and production database parity remain unfinished.
+Publish this cohesive checkpoint, verify mandatory board notice and close #475.
+Then maintain ordinary std.order min/max and equality/order/range predicates,
+using existing Source and package schemes with no new compiler special cases or
+implicit search path. Freeze domain/boundary behavior, then test an importing
+application through existing Core/reference/native paths. Continue focused
+checks during implementation; batch broad regressions and retention at stable
+checkpoints. Complete resource/concurrency coverage, full agent-task cost target,
+production compiler and database parity remain unfinished.
