@@ -83,7 +83,7 @@ def main():
                 require('optimization.json' not in names and not any(n.startswith('bodies/') for n in names),'zero-demand semantic definition depends on optional summaries/bodies')
                 require(meta['objects']=={} and image['members']==[],'zero-demand producer unexpectedly has concrete demand')
                 logical=list(image['logical'].values());require(len(logical)==1,'one logical producer module required');schemes=logical[0]['sourceSchemes']
-                require(len(schemes)==1 and schemes[0]['name']=='maximum' and schemes[0]['origin']=='scheme_library/extrema' and isinstance(schemes[0]['source'],str),'required scheme definition missing')
+                require(len(schemes)==1 and schemes[0]['name']=='maximum' and schemes[0]['origin']=='scheme_library@1/extrema' and isinstance(schemes[0]['source'],str),'required scheme definition missing')
                 report['archives'].append(dict(phase=label,sha256=sha(archive),names=names,logical=logical,object_count=len(meta['objects'])));save()
                 return logical[0],schemes[0]
         def cli_entry(row):return row['entry'].split('.',1)[1]
