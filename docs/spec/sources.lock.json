@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2a6e02076a3bf694e2b694b976d05c7369b54502",
+  "reviewed_commit": "f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3035,7 +3035,22 @@
     },
     {
       "path": "surface/tests/resources/ordered-compound-sites/result-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/compound-failure-scopes/RawRoute.lean"
+    },
+    {
+      "path": "surface/tests/resources/compound-failure-scopes/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/compound-failure-scopes/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/compound-failure-scopes/record-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/compound-failure-scopes/record-control.vive"
     }
   ],
-  "review_reason": "Review S-OUTCOME-026 existing ordered duty snapshot/count permission, exact two historical adoptions and frozen real-resource controls"
+  "review_reason": "Review S027 same-graph FailureScopes transport, exact compound policy sites and unchanged Core cleanup against frozen actors and runtime"
 }

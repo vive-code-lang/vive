@@ -5401,3 +5401,5 @@ Interface review at `3b74c41b9948def9d06ca027f16f00062c48f48c`: Review ordinary 
 Interface review at `4d36953ddcf0930d68d2302773187f7662d8fd90`: Review S-OUTCOME-025 structural outcome shape, exact typed-site custody and frozen real-resource/metadata refusal fixtures
 
 Interface review at `2a6e02076a3bf694e2b694b976d05c7369b54502`: Review S-OUTCOME-026 existing ordered duty snapshot/count permission, exact two historical adoptions and frozen real-resource controls
+
+Interface review at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`: Review S027 same-graph FailureScopes transport, exact compound policy sites and unchanged Core cleanup against frozen actors and runtime

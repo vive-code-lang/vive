@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.298 / contract 310.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a6e02076a3bf694e2b694b976d05c7369b54502`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.298 / contract 310.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4190,6 +4190,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/ordered-compound-sites/record-control.vive](../../surface/tests/resources/ordered-compound-sites/record-control.vive) |
 | [surface/tests/resources/ordered-compound-sites/result-candidate.vive](../../surface/tests/resources/ordered-compound-sites/result-candidate.vive) |
 | [surface/tests/resources/ordered-compound-sites/result-control.vive](../../surface/tests/resources/ordered-compound-sites/result-control.vive) |
+| [surface/tests/resources/compound-failure-scopes/RawRoute.lean](../../surface/tests/resources/compound-failure-scopes/RawRoute.lean) |
+| [surface/tests/resources/compound-failure-scopes/named-candidate.vive](../../surface/tests/resources/compound-failure-scopes/named-candidate.vive) |
+| [surface/tests/resources/compound-failure-scopes/named-control.vive](../../surface/tests/resources/compound-failure-scopes/named-control.vive) |
+| [surface/tests/resources/compound-failure-scopes/record-candidate.vive](../../surface/tests/resources/compound-failure-scopes/record-candidate.vive) |
+| [surface/tests/resources/compound-failure-scopes/record-control.vive](../../surface/tests/resources/compound-failure-scopes/record-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
