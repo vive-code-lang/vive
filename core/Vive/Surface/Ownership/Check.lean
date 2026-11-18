@@ -603,7 +603,7 @@ private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl
   checked := ctx.byName[name]?
   scalarMatchSites := ctx.scalarMatchSites.getD name {}
   -- Trusted route metadata; exact function/site/type/duty checks remain below.
-  compoundScopes := ctx.failureScopes.marked && !ctx.failureScopes.moduleScope &&
+  compoundScopes := ctx.failureScopes.marked &&
     !ctx.failureScopes.usesCount && !ctx.failureScopes.loopScope
   selected := singleOwner.contains name
   authored := ctx.authored

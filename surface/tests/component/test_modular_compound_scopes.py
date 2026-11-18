@@ -2,10 +2,12 @@
 import hashlib
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from benchmarks.build import lake_for
+from surface.tests.native import export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -37,14 +39,19 @@ class ModularCompoundScopes(unittest.TestCase):
             library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
             self.check_entries('control', directory, library)
 
-    def test_compound_module_policy_gate_remains_until_qualified(self):
+    def test_compound_module_scopes_keep_exact_APIs_and_Core(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
             library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
-            with self.assertRaises(Diagnostic) as caught:
-                load(PACKET / 'candidate/entry.vive', library)
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-            self.assertIn('record match sites require ordinary policy-free local owners', caught.exception.message)
+            self.check_entries('candidate', directory, library)
+
+    def test_default_count_and_while_routes_retain_compound_policy_fences(self):
+        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
+            'env', 'lean', '--run', PACKET / 'RawRoute.lean', PACKET,
+            ROOT / 'surface/tests/resources/stack-four/library.vive'],
+            capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn('PASS modular route/exclusions: no Profile constructed or supplied', result.stdout)
 
 
 if __name__ == '__main__':
