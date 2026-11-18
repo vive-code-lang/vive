@@ -20,6 +20,18 @@ def acceptsReadOnly (p : Checked) (target : CheckedProc) (i : Nat) : Bool := Id.
     | some (.linked w) => w.readOnly.contains pair.2
     | _ => validates p formals pair
 
+/-- On refusal, find the operation that failed the same preservation test in
+    the forwarding graph. Report its location even if the write is in a helper. -/
+private def writeOrigin (program : Checked) (proc : CheckedProc) (i : Nat) : String := Id.run do
+  let formals := forwardingPlan program (proc.decl.name,i)
+  for (name,pos) in formals.reverse do
+    let some worker := program.findProc? name | continue
+    let some pc := worker.code.findIdx? (fun op => !permits formals pos op) | continue
+    let line := worker.decl.body[pc]!
+    let input := worker.decl.args[pos]!.name
+    return s!"'{line.words.head!}' at {line.location} may write '{input}' in '{name}'."
+  return s!"'{proc.decl.name}' may write its entry value."
+
 /-- Ordinary logical scalar inputs retain their entry values on both exits.
     Explicit Core procedures carry no requests. Non-scalars keep their existing
     resource/view rules; abstract parameters are checked again in concrete views. -/
@@ -31,12 +43,12 @@ def checkRequiredReadOnly (program : Checked) : Result Unit := do
       unless input.live do
         throw s!"{proc.decl.location}: logical readonly input '{input.name}' must be live"
       if input.ty.isScalar && !acceptsReadOnly program proc i then
-        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit; '{proc.decl.name}' may write its entry value"
+        throw s!"{input.location.getD proc.decl.location}: logical input '{input.name}' requires edit. {writeOrigin program proc i} Declare 'edit {input.name}' to update it or 'val {input.name}' to work on a copy."
 
 private def requireReadOnly (p : Checked) (target : CheckedProc) (position : Nat) (actual : String) : Result Unit :=
   let accepted := acceptsReadOnly p target position
   if accepted then .ok ()
-  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back"
+  else .error s!"{actual} requires a verified read-only scalar parameter. '{target.decl.name}.{target.decl.args[position]!.name}' may write back. {writeOrigin p target position} Supply a distinct writable place for this argument."
 
 private def candidateCalls (caller : CheckedProc) (slotCount firstLiteral : Nat) : List (Nat × String × List Nat) := Id.run do
   let mut calls := []

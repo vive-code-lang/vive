@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.ModuleGraph
+import Vive.Source.Visibility
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface
@@ -58,8 +59,12 @@ private def member (names : Names) (scope : Scope) (t : Token) : Except String (
   | [alias,n] =>
     let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
     let target := names.modules.get! target
-    let some d := target.declarations[n]? | scope.problem t "S_VISIBILITY" "imported member is private or unavailable"
-    unless d.isPublic do scope.problem t "S_VISIBILITY" "imported member is private or unavailable"
+    let some d := target.declarations[n]? |
+      scope.problem t "S_VISIBILITY" s!"member '{n}' is unavailable in module '{target.unit.parsed.name.text}' ({target.unit.label})"
+    unless d.isPublic do
+      let location := s!"{target.unit.label}:{d.name.line}:{d.name.column}"
+      scope.problem t "S_VISIBILITY" <| Source.privateMemberMessage "member" t.text location
+        "Mark the declaration 'pub' to export it or use a public member of that module."
     return (target,n,some d)
   | _ => scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
 
