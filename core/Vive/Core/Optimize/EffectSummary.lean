@@ -185,52 +185,72 @@ private def primitive (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := 
     return f) fun state _ => state
   return e
 
-private def instantiate (e : Footprint) (args : List Nat) (ws : List CallWindow)
-    (retained : List Nat) : Footprint := Id.run do
+private abbrev Lookup := String → Nat → CallSummary
+
+/-- Coordinates of an effect at a checked instruction. The table of slots
+    and the call contracts belong to the caller, including for imported code. -/
+structure EffectCursor where
+  private lookup : Lookup
+  private inputs : InputPlan
+  private slots : Array Slot
+  private calls : SSA.Signatures
+
+/-- Map formals to the storage at this call. Changing the occupancy of a
+    place changes its descriptor even without a payload write. A window
+    formal cannot replace its caller's descriptor. -/
+private def EffectCursor.instantiate (c : EffectCursor) (name : String) (args : List Nat)
+    (ws : List CallWindow) (exit : Option SSA.Exit) (e : Footprint) : Footprint := Id.run do
+  let retained := c.inputs.getD name []
+  let formals := c.calls.get! name
   let mut r := {e with reads := 0, writes := 0, descriptors := 0}
   for (a,j) in args.zipIdx do
     let m := bit a
     if e.reads.testBit j then r := {r with reads := r.reads ||| m}
     if e.writes.testBit j then r := {r with writes := r.writes ||| m}
-    if e.descriptors.testBit j && !retained.contains j && !ws.any (·.position == j) then
+    let changes := e.descriptors.testBit j || (!c.slots[a]!.ty.isScalar &&
+      exit.any fun side => formals[j]!.input != formals[j]!.occupied side)
+    if changes && !retained.contains j && !ws.any (·.position == j) then
       r := {r with descriptors := r.descriptors ||| m}
   return r
 
-private abbrev Lookup := String → Nat → CallSummary
-
-private def atOp (lookup : Lookup) (inputs : InputPlan) (slots : Array Slot)
-    (op : Op) (exit : SSA.Exit) : Option Footprint :=
+private def EffectCursor.onOp? (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Option Footprint :=
   match exit, op with
   | .preflight, .call _ _ _ (_ :: _) => some {}
   | .preflight, _ => none
   | _, .call name _ args ws =>
-    let callee := lookup name args.length
+    let callee := c.lookup name args.length
     (if exit == .success then callee.success else callee.refusal).map
-      (instantiate · args ws (inputs.getD name []))
-  | .refusal, _ => if op.canTakeFailure then some (primitive slots op false) else none
-  | .success, _ => some (primitive slots op true)
+      (c.instantiate name args ws (some exit))
+  | .refusal, _ => if op.canTakeFailure then some (primitive c.slots op false) else none
+  | .success, _ => some (primitive c.slots op true)
 
-private structure Transfer where
+def EffectCursor.onOp (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Footprint :=
+  (c.onOp? op exit).getD {}
+
+/-- The prefix may include effects on a call path that never returns. The
+    successors describe only effects committed on each particular return. -/
+structure EffectTransfer where
   next : List (Nat × Footprint) := []
-  prefixEffects : Footprint := {}
+  during : Footprint := {}
   mayFault : Bool := false
   mayDiverge : Bool := false
   deriving Inhabited
 
-private def transfer (lookup : Lookup) (inputs : InputPlan) (slots : Array Slot) : Instr → Transfer
+def EffectCursor.instruction (c : EffectCursor) : Instr → EffectTransfer
   | .jump dst => {next := [(dst,{})]}
   | .ret _ => {}
-  | .fault => {mayFault := true, prefixEffects := {release := true}}
+  | .fault => {mayFault := true, during := {release := true}}
   | .step op yes no => Id.run do
     let mut next := []
-    if let some e := atOp lookup inputs slots op .success then next := (yes,e) :: next
-    if let some e := atOp lookup inputs slots op .refusal then next := (no,e) :: next
-    if let some e := atOp lookup inputs slots op .preflight then next := (no,e) :: next
+    if let some e := c.onOp? op .success then next := (yes,e) :: next
+    if let some e := c.onOp? op .refusal then next := (no,e) :: next
+    if let some e := c.onOp? op .preflight then next := (no,e) :: next
+    let returns := next.foldl (fun seen edge => seen.join edge.2) ({} : Footprint)
     if let .call name _ args ws := op then
-      let s := lookup name args.length
-      return ⟨next,instantiate s.during args ws (inputs.getD name []),s.mayFault,s.mayDiverge⟩
-    let barrier := next.any (·.2.external)
-    return {next, mayFault := barrier, mayDiverge := barrier}
+      let s := c.lookup name args.length
+      let during := returns.join (c.instantiate name args ws none s.during)
+      return ⟨next,during,s.mayFault,s.mayDiverge⟩
+    return {next, during := returns, mayFault := returns.external, mayDiverge := returns.external}
 
 /-- Conservative backing origins through moves, projections, aggregation and
     calls. A join retains every possible input allocation; local slot numbers
@@ -269,7 +289,7 @@ private def exportFootprint (e : Footprint) (roots : Array Nat) (arity : Nat) : 
 
 /-- A syntactic cycle can diverge. DFS colors avoid classifying a backwards
     edge in an acyclic source layout as divergence. -/
-private def reachable (rows : Array Transfer) : Array Nat × Bool := Id.run do
+private def reachable (rows : Array EffectTransfer) : Array Nat × Bool := Id.run do
   let mut colors := Array.replicate rows.size (0 : Nat)
   let mut live := #[]
   let mut cycle := false
@@ -288,7 +308,7 @@ private def reachable (rows : Array Transfer) : Array Nat × Bool := Id.run do
 /-- A reachable edge contributes to a return if its destination can reach
     that return. Propagating two exit bits visits a block at most twice and
     avoids repeatedly propagating growing memory footprints around a cycle. -/
-private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Nat) : Array Nat := Id.run do
+private def returning (p : CheckedProc) (rows : Array EffectTransfer) (live : Array Nat) : Array Nat := Id.run do
   let mut preds : Array (List Nat) := Array.replicate rows.size []
   let mut ends := Array.replicate rows.size 0
   let mut work := []
@@ -307,10 +327,22 @@ private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Na
         work := src :: work
   return ends
 
+/-- Ambient leaves have a checked scalar signature. Evaluation can observe
+    rounding, set flags or math-library errno, and trap. Integer range checks
+    refuse before evaluation, without touching those effects or any view. -/
+private def ambientSummary (op : AmbientOp) : CallSummary :=
+  let fallible := match op with
+    | .truncI32 _ | .truncI64 _ | .truncU32 _ | .truncU64 _ => true
+    | _ => op.argumentKinds.toOption.get!.any fun k => k matches .i32 | .u32
+  let fp : Footprint := {fpEnvironment := true}
+  {success := some fp, refusal := if fallible then some {} else none, during := fp, mayFault := true}
+
 private def summarize (p : CheckedProc) (inputs : InputPlan) (read : String → Option ExactRead) (lookup : Lookup) : CallSummary := Id.run do
+  if let some (.ambient op) := p.decl.nativeLeaf then return ambientSummary op
   if p.decl.nativeLeaf.isSome || p.code.isEmpty then return CallSummary.unknown p.decl.args.length
   let slots := p.decl.slots.toArray
-  let rows := p.code.map (transfer lookup inputs slots)
+  let cursor : EffectCursor := ⟨lookup,inputs,slots,p.graph.calls⟩
+  let rows := p.code.map cursor.instruction
   let (live,cycle) := reachable rows
   let ends := returning p rows live
   let mut yes : Footprint := {}
@@ -319,11 +351,10 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (read : String → 
   for pc in live do
     let row := rows[pc]!
     result := {result with
-      during := result.during.join row.prefixEffects
+      during := result.during.join row.during
       mayFault := result.mayFault || row.mayFault
       mayDiverge := result.mayDiverge || row.mayDiverge}
     for (dst,e) in row.next do
-      result := {result with during := result.during.join e}
       if ends[dst]!.testBit 0 then yes := yes.join e
       if ends[dst]!.testBit 1 then no := no.join e
   let roots := if result.during.reads == 0 && result.during.writes == 0 then #[] else inputRoots p slots
@@ -414,35 +445,24 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
   (plan.summaries.get[name]?).elim (plan.imported name arity) (·.get)
 
-/-- Any place absent on this call exit loses its backing even when its
-    payload was untouched. Window formals never replace their caller's place. -/
-def callVacancies (p : CheckedProc) (name : String) (args : List Nat)
-    (windows : List CallWindow) (exit : SSA.Exit) : Nat := Id.run do
-  let formals := p.graph.calls.get! name
-  let mut vacant := 0
-  for (actual,i) in args.zipIdx do
-    unless formals[i]!.occupied exit || windows.any (·.position == i) do
-      vacant := vacant ||| bit actual
-  return vacant
+def EffectPlan.atProc (plan : EffectPlan) (p : CheckedProc) : EffectCursor :=
+  ⟨fun n k => plan.summary n k, plan.inputs, p.decl.slots.toArray, p.graph.calls⟩
 
-def EffectPlan.onOp (plan : EffectPlan) (slots : Array Slot) (op : Op) (exit : SSA.Exit) : Footprint :=
-  (atOp (fun n k => plan.summary n k) plan.inputs slots op exit).getD {}
-
-def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
-  match p.code[pc]? with
-  | some (.step op ..) => plan.onOp p.decl.slots.toArray op exit
-  | some .fault => {release := true}
+def EffectCursor.onEdge (c : EffectCursor) (ins : Instr) (exit : SSA.Exit) : Footprint :=
+  match ins with
+  | .step op .. => c.onOp op exit
+  | .fault => {release := true}
   | _ => {}
 
-/-- Merge the continuing edges once when several views of one loop need a
-    stability or interference query. The preflight contributes no changes. -/
+def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
+  (p.code[pc]?).elim {} fun ins => (plan.atProc p).onEdge ins exit
+
+/-- All observable effects, including those committed before a fault or
+    divergence. A schedule which changes order must account for those too. -/
 def EffectPlan.region (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) : Footprint :=
-  let slots := p.decl.slots.toArray
-  pcs.foldl (init := ({} : Footprint)) fun row (pc : Nat) => match (p.code[pc]? : Option Instr) with
-    | some (.step op ..) =>
-      [SSA.Exit.success, SSA.Exit.refusal].foldl (init := row) fun found exit =>
-        (atOp (fun n k => plan.summary n k) plan.inputs slots op exit).elim found found.join
-    | _ => row
+  let cursor := plan.atProc p
+  pcs.foldl (init := ({} : Footprint)) fun row pc =>
+    row.join (cursor.instruction p.code[pc]!).during
 
 def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
   (plan.region p pcs).stableExtent slot

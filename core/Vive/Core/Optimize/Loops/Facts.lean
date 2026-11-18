@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Info
+import Vive.Core.Optimize.Loops.Effects
 import Vive.Core.Optimize.Loops.Iteration
 import Vive.Core.Optimize.Loops.Linear
 import Vive.Core.Optimize.IndexedAccess
@@ -8,6 +8,7 @@ namespace Vive.Core.Loops
 
 /-- Index joins once for all the regions of a checked procedure. -/
 structure Definitions (p : CheckedProc) where
+  effects : Nat → RegionEffects := fun _ => {}
   decisions : Std.HashMap Nat Bool := {}
   accessSites : Array (Nat × Nat) := #[]
   joins : Std.HashMap SSA.Value SSA.Parameter := {}
@@ -15,15 +16,16 @@ structure Definitions (p : CheckedProc) where
   deriving Inhabited
 
 def Definitions.build (p : CheckedProc) (decisions : Std.HashMap Nat Bool := {})
-    (positions : Option (Array Nat) := none) : Definitions p := Id.run do
+    (info : Info p := discover p) (effects : EffectPlan := EffectPlan.build {records := [],procs := [p]} {}) :
+    Definitions p := Id.run do
   let mut accessPCs := #[]
   for h : pc in [:p.code.size] do
     if (Optimizer.Access.atInstr p.code[pc]).isSome then accessPCs := accessPCs.push pc
   let mut sites := #[]
   unless accessPCs.isEmpty do
-    let ranks := positions.getD ((discover p).ranks)
+    let ranks := info.ranks
     sites := (accessPCs.map fun pc => (ranks[pc]!,pc)).qsort (fun a b => a.1 < b.1)
-  let mut d : Definitions p := {decisions, accessSites := sites}
+  let mut d : Definitions p := {decisions, accessSites := sites, effects := RegionEffects.analyze effects p info}
   for param in p.graph.parameters do
     let .param pc _ := param.value | continue
     d := {d with joins := d.joins.insert param.value param
@@ -296,11 +298,13 @@ private def Projection.span? (q : Projection p) (recurs : Array Recurrence) (pc 
   return some ⟨pc,a.owner,a.width,base,Linear.signed x.scale,offset,step⟩
 
 structure Facts (p : CheckedProc) where
+  effects : Thunk RegionEffects := Thunk.mk fun _ => {}
   recurrences : Array Recurrence := #[]
   trip : Option Trip := none
   accesses : Array Span := #[]
   guards : List (Nat × UInt64) := []
-  deriving Inhabited
+
+instance : Inhabited (Facts p) := ⟨{}⟩
 
 /-- Guarded specialization substitutes only values defined outside this loop
     and available in the nominated frame home at the header. -/
@@ -350,7 +354,7 @@ def Definitions.facts {p : CheckedProc} (defs : Definitions p) (r : Region)
       -- A pre-test block executes once more on the final failed comparison.
       if trip.any (fun t => !t.postTest && p.graph.heads[pc]! == r.header && pc < t.test) then continue
       if let some span ← q.span? recurs pc then spans := spans.push span
-    return ⟨recurs,trip,spans,required⟩
+    return ⟨Thunk.mk (fun _ => defs.effects r.header),recurs,trip,spans,required⟩
   return action.run' {}
 
 def facts (p : CheckedProc) (r : Region) : Facts p := (Definitions.build p).facts r

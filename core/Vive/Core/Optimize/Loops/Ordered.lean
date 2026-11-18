@@ -106,7 +106,7 @@ def Plan.sharedSpan? (plan : Plan p) (proved : Nat → Bool) : Option (Plan p) :
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
   return .shared r {c with spans, fit := {separate := spans}}
 
-private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : Facts p) (defs : Definitions p) :
+private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) :
     Option Counted := do
   let trip ← f.trip
   -- A scalar lap starts at the original header. A pre-test with a prologue
@@ -118,12 +118,11 @@ private def counted? (p : CheckedProc) (effects : EffectPlan) (r : Region) (f : 
     | .lit _ => true
     | .reg i => occupied i
   guard (occupied trip.counter && available trip.limit && f.guards.all fun g => occupied g.1)
-  let observed := effects.region p r.members
   let views := (f.accesses.toList.map (·.view)).eraseDups.filter fun home =>
     let view := (slots[home]?).map (·.ty)
     (view == some .owner || view == some .span || view == some .bytes ||
       view == some .mutbytes || view == some (.slice .octet)) &&
-      occupied home && observed.stableExtent home
+      occupied home && f.effects.get.stableExtent home
   let spans := f.accesses.filter fun s => views.contains s.view && available s.base &&
     (p.code[s.pc]! matches .step (.load ..) .. | .step (.store ..) .. |
       .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) ..) &&
@@ -138,11 +137,11 @@ private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
     | .step op .. => !(op matches .bank .. | .protocol .. | .choice | .joinStart)
     | _ => false
 
-def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Region)
+def select (program : Checked) (p : CheckedProc) (r : Region)
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) : Option (Plan p) := do
   if let some map := elements? program p r.header then return .elements r map
   guard (scalarRegion p r)
-  if let some c := counted? p effects r f defs then
+  if let some c := counted? p r f defs then
     -- Hoisting total word operations needs no estimated trip count or
     -- duplicated scalar fallback when no fit or specialization test is due.
     if c.guards.isEmpty && c.spans.isEmpty && c.trip.step.natAbs == 1 then
@@ -150,7 +149,7 @@ def select (program : Checked) (effects : EffectPlan) (p : CheckedProc) (r : Reg
     return .counted r #[c]
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
-    if let some c := counted? p effects r (defs.facts r (choice :: f.guards)) defs then
+    if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs then
       variants := variants.push c
   if !variants.isEmpty then return .counted r variants
   let scratch := Motion.select defs r ordinary.get

@@ -32,14 +32,14 @@ def main (args : List String) : IO Unit := do
                       ("read_volume","interchange")] do
     let p ← IO.ofExcept (g.procedure name)
     let info := Loops.discover p
-    let defs := Loops.Definitions.build p
+    let defs := Loops.Definitions.build p {} info effects
     let facts := info.regions.map defs.facts
     let plans := Loops.Affine.select g p info facts effects
     let choices := plans.map (·.kindName)
     unless choices.contains kind do throw (IO.userError s!"{name}: expected {kind}, got {choices}")
   let p ← IO.ofExcept (g.procedure "shifted_pair")
   let info := Loops.discover p
-  let facts := info.regions.map (Loops.Definitions.build p).facts
+  let facts := info.regions.map (Loops.Definitions.build p {} info effects).facts
   let plans := Loops.Affine.select g p info facts effects
   if plans.any (·.kind == .fusion) then throw (IO.userError "fused a read of a future producer byte")
   checkPairBudget 2 none

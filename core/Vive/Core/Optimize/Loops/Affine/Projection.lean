@@ -288,11 +288,10 @@ private def project (p : CheckedProc) (effects : EffectPlan) (region : Loops.Reg
   let copies := row.isSome && dimensions.size == 2 && accesses.size == 2 && copiesElement p body
   return {row,column,beforeColumn := before,body,accesses,relations := q.accesses,actions := program,dimensions,copiesElement := copies}
 
-private def guards (p : CheckedProc) (effects : EffectPlan) (r : Region) :
+private def guards (p : CheckedProc) (effects : EffectPlan) (r : Region) (observed : Footprint) :
     Option (List (Nat × Nat)) := do
   let accesses := r.stages.toList.flatMap (·.accesses.toList)
   let views := (accesses.map (·.view)).eraseDups
-  let observed := effects.region p r.members
   guard (views.all observed.stableExtent)
   let origins := Thunk.mk fun _ => effects.backings p views.toArray
   let writers := (accesses.filterMap fun a => if a.write then some a.view else none).eraseDups
@@ -309,6 +308,7 @@ private def guards (p : CheckedProc) (effects : EffectPlan) (r : Region) :
 private structure Loop where
   region : Loops.Region
   trip : Trip
+  effects : Thunk RegionEffects
 
 private def leaf (p : CheckedProc) (l : Loop) (known : List (Nat × UInt64) := [])
     (stable : Nat → Bool := fun _ => false) : Option (Array Nat) := do
@@ -365,8 +365,7 @@ private def strip? (p : CheckedProc) (effects : EffectPlan) (l : Loop) : Option 
     ⟨some 1,capOf l.trip.limit⟩,#[stage],[],[]⟩
   guard (stage.accesses.size ≥ 2 || stage.accesses.any (·.write))
   guard (capOf l.trip.limit != some 1)
-  let observed := effects.region p r.members
-  guard (stage.accesses.all fun a => observed.stableExtent a.view)
+  guard (stage.accesses.all fun a => l.effects.get.stableExtent a.view)
   (Plan.certify p r .strip (r.tileWidth .strip)).toOption
 
 private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashMap Nat Loop) (outer inner : Loop)
@@ -405,7 +404,7 @@ private def nestRegion (p : CheckedProc) (effects : EffectPlan) (loops : Std.Has
     (if dims.size > 2 then program else [])
   let r : Region := ⟨outer.region.header,outer.trip.exit,outer.region.members,outer.trip.limit,columns,
     pitchCaps caps stage.accesses,#[stage],[],known⟩
-  let disjoint ← (guards p effects r).elim (throw "storage provenance or a stable extent is missing") pure
+  let disjoint ← (guards p effects r outer.effects.get.continuing).elim (throw "storage provenance or a stable extent is missing") pure
   return {r with disjoint}
 
 private def order? (r : Region) : Option Kind := do
@@ -514,7 +513,9 @@ private def sibling? (p : CheckedProc) (effects : EffectPlan) (loops : Std.HashM
       unless l.accesses.any (fun x => x.write && r.accesses.any (fun y => x.view == y.view)) do continue
       let region : Region := ⟨a.region.header,b.trip.exit,members,.lit 1,a.trip.limit,
         ⟨some 1,limitCap ctx a.trip.limit⟩,#[l,r],[],ctx⟩
-      let some disjoint := guards p effects region | continue
+      -- Exiting the first stage enters the bridge and the next stage.
+      let changed := a.effects.get.footprint.join (effects.region p bridge)
+      let some disjoint := guards p effects region (changed.join b.effects.get.continuing) | continue
       let region := {region with disjoint}
       match Plan.certify p region .fusion 1 with
       | .error why =>
@@ -543,7 +544,7 @@ def assess (p : CheckedProc) (info : Info p) (facts : Array (Facts p))
   let mut out := #[]
   let mut loops : Std.HashMap Nat Loop := {}
   for (r,f) in info.regions.zip facts do
-    if let some t := counterTrip r f then loops := loops.insert r.header ⟨r,t⟩
+    if let some t := counterTrip r f then loops := loops.insert r.header ⟨r,t,f.effects⟩
   for r in info.regions do
     let mut assessment : Assessment := {header := r.header}
     if let .error why := bodyBudget r.size then
@@ -580,7 +581,7 @@ def select (_graph : Checked) (p : CheckedProc) (info : Info p) (facts : Array (
   if info.regions.isEmpty then return #[]
   let mut loops : Std.HashMap Nat Loop := {}
   for (r,f) in info.regions.zip facts do
-    if let some trip := counterTrip r f then loops := loops.insert r.header ⟨r,trip⟩
+    if let some trip := counterTrip r f then loops := loops.insert r.header ⟨r,trip,f.effects⟩
   let mut result := #[]
   for region in info.regions do
     if !(bodyBudget region.size).isOk then continue

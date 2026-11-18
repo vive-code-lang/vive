@@ -158,7 +158,7 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
 
 
-  let defs := Definitions.build p decisions (some info.ranks)
+  let defs := Definitions.build p decisions info effects
   let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
   let mut ordinary := #[]
@@ -192,7 +192,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      if let some candidate := Ordered.select graph effects p r f defs source then
+      if let some candidate := Ordered.select graph p r f defs source then
         offers := offers.push (orderedOffer candidate orderedCount known proved (regionWork r))
         if let some span := candidate.sharedSpan? proved then
           offers := offers.push (orderedOffer span spanCount known proved (regionWork r))

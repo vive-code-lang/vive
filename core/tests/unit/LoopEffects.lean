@@ -101,3 +101,25 @@ private def recursiveExits (throughLeaf : Bool) : Bool := Id.run do
 
 #guard recursiveExits false
 #guard recursiveExits true
+
+-- The caller grows the buffer only if the conversion refuses. A wide
+-- operand cannot reach the growth. A rejected narrow operand never reaches
+-- floating arithmetic. On success the buffer length survives either call.
+private def ambientFallback (narrow : Bool) : Bool := Id.run do
+  let raw := formal "raw" .word
+  let result := {name := "value", ty := .fp .binary64, live := false : Slot}
+  let formula := Vive.IEEE.Expression.convertInput (if narrow then .u32 else .u64) 0
+  let op := AmbientOp.expressionCall .binary64 formula .nativeCall
+  let decl : Proc := {(default : Proc) with
+    name := "convert", args := [raw,result], yes := ["raw","value"], no := ["raw"],
+    isPrivate := true, nativeLeaf := some (.ambient op)}
+  let leaf := CheckedProc.ofCode decl #[]
+  let caller := proc "sample" [formal "buf" .owner,raw] #[
+    .step (.call "convert" [] [1,2] []) 1 2, .ret true,
+    .step (.reserve 0 (.reg 1)) 3 3, .ret false] [result] [leaf.decl]
+  let s := (EffectPlan.build {records := [], procs := [leaf,caller]} {}).summary "sample"
+  return s.mayFault && s.success.any (fun e => e.fpEnvironment && e.stableExtent 0) &&
+    if narrow then s.refusal.any (fun e => !e.fpEnvironment && !e.stableExtent 0) else s.refusal.isNone
+
+#guard ambientFallback true
+#guard ambientFallback false

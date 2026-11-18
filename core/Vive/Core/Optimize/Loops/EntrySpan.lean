@@ -61,7 +61,7 @@ private def Goal.closed : Goal → Bool
 
 structure Context (p : CheckedProc) where
   predecessors : Array (List SSA.Edge)
-  effects : EffectPlan
+  effects : EffectCursor
   gaps : GapPlan.Plan p
 
 def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {}) : Context p := Id.run do
@@ -72,7 +72,7 @@ def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {
     unless live[pc]?.getD false do continue
     for (dst,kind) in SSA.successors p.code[pc] do
       preds := preds.modify dst (.from pc kind :: ·)
-  return ⟨preds,effects,gaps⟩
+  return ⟨preds,effects.atProc p,gaps⟩
 
 private def value? : SSA.Word → Option SSA.Value
   | .literal n => some (.literal n) | .use v => some v | .load _ => none
@@ -129,7 +129,7 @@ mutual
     if g.closed then return true
     let .from pc kind := edge | return false
     if let .window view .. := g then
-      unless (c.effects.onEdge p pc kind).stableExtent view do return false
+      unless (c.effects.onEdge p.code[pc]! kind).stableExtent view do return false
     if let .step op .. := p.graph.sites[pc]!.instruction then
       if let .cmp cmp left right := op then
         if let some a := value? left then
@@ -182,14 +182,13 @@ private def obligation (p : CheckedProc) (r : Region) (t : Trip) (s : Span) : Op
 def covered (context : Thunk (Context p)) (r : Region) (f : Facts p) (already : Nat → Bool) : Array Nat := Id.run do
   let some trip := f.trip | return #[]
   if trip.postTest || !f.guards.isEmpty || r.entries.isEmpty then return #[]
-  let effects := Thunk.mk fun _ => context.get.effects.region p r.members
   let action : StateM Memo (Array Nat) := do
     let mut out := #[]
     for s in f.accesses do
       if already s.pc then continue
       let some g := obligation p r trip s | continue
       let c := context.get
-      unless effects.get.stableExtent s.view do continue
+      unless f.effects.get.stableExtent s.view do continue
       let known ← r.entries.allM fun e => onEdge c r.header e.edge g
       if known then out := out.push s.pc
     return out

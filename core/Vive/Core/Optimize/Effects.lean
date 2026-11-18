@@ -35,6 +35,7 @@ inductive Observation where
 def effects (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (observation : Observation) : Bounds.Graph := Id.run do
   let slots := p.decl.slots.toArray
   let owner := fun i => (slots[i]?).any (·.ty == .owner)
+  let cursor := Thunk.mk fun _ => summary.atProc p
   let effect := fun op ok => Id.run do
     let frame := fun (changed : List Nat) => if changed.isEmpty then Bounds.Effect.unchanged else .frame changed
     let system := fun o => Bounds.Effect.system o ok
@@ -58,14 +59,13 @@ def effects (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (obser
       if ok && observation == .extent && n != .reg d then return .frame [d] (some (.floor d n))
     | _ => pure ()
     let exit := if ok then SSA.Exit.success else .refusal
-    if let .call name _ args windows := op then
+    if let .call name _ args _ := op then
       let writes := inputs.writes name args
       if observation == .extent && writes.all (fun i => slots[i]!.ty.isScalar) then return frame writes
-      let e := summary.onOp slots op exit
+      let e := cursor.get.onOp op exit
       if observation == .cells && (e.external || e.writes != 0) then return .unknown
-      let vacant := callVacancies p name args windows exit
       let changed := writes.filter fun i =>
-        e.external || slots[i]!.ty.isScalar || vacant.testBit i || e.descriptors.testBit i
+        e.external || slots[i]!.ty.isScalar || e.descriptors.testBit i
       return frame changed
     if observation == .extent then
       let changed := (writes inputs slots.size op ok).filter (!op.writesPayloadOnly ·)

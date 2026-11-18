@@ -93,6 +93,7 @@ private def generated? (p : CheckedProc) (slots : Array Slot) (pc : Nat)
     ordinary refusal replaces a descriptor at the very same destination. -/
 def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc) (wanted : Array Nat) : Backings p := Id.run do
   let slots := p.decl.slots.toArray
+  let cursor := effects.atProc p
   let selected := dependencies p wanted
   let mut indices : Array (Option Nat) := Array.replicate slots.size none
   for (i,j) in selected.toList.zipIdx do indices := indices.set! i (some j)
@@ -109,14 +110,10 @@ def _root_.Vive.Core.EffectPlan.backings (effects : EffectPlan) (p : CheckedProc
     for (dst,exit) in SSA.successors ins do
       let mut out := incoming
       if let .step op .. := ins then
-        let changed := effects.onOp slots op exit
+        let changed := cursor.onOp op exit
         if changed.external then out := Array.replicate selected.size none
-        else
-          let invalid := match op with
-            | .call name _ args ws => changed.descriptors ||| callVacancies p name args ws exit
-            | _ => changed.descriptors
-          if invalid != 0 then
-            out := incoming.mapIdx fun j value => if invalid.testBit selected[j]! then none else value
+        else if changed.descriptors != 0 then
+          out := incoming.mapIdx fun j value => if changed.descriptors.testBit selected[j]! then none else value
         if exit == .success then
           if let some (home,view) := generated? p slots pc get op then
             if let some j := indices[home]! then out := out.set! j (some view)
