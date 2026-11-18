@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Ownership.Signatures
 
 namespace Vive.Surface.Elaboration
 
@@ -211,6 +212,13 @@ private partial def scan (stmts : Array Stmt) (out : Var) : Discover Unit := do
 def privateInputs (decls : Array Decl) : Solve Unit := do
   let q ← get
   unless q.parents.any (·.type.isNone) do return
+  let mut resourceViews : Std.HashSet Nat := {}
+  for d in decls do
+    let .function fn := d.value | continue
+    unless Ownership.Signatures.privateViewInference q.env d fn do continue
+    let some signature := q.signatures[d.name.text]? | continue
+    for p in fn.params, (_,v,mode) in signature.params do
+      if p.type.isNone && mode == .view then resourceViews := resourceViews.insert v
   let run : Discover Unit := do
     while !(← get).todo.isEmpty do
       let n :: rest := (← get).todo | break
@@ -231,7 +239,8 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
       if let some t := st.parents[r]!.type then
         let hasOwner := fun ty => q.env.isResource ty || (q.env.fields ty).any (q.env.isResource ·.2)
         let copyable := !hasOwner t && !(q.env.alternatives t).any (·.2.any hasOwner)
-        if copyable && (q.env.isRecord t || q.env.isOutcome t || q.env.isScalar t) then
+        if (copyable && (q.env.isRecord t || q.env.isOutcome t || q.env.isScalar t)) ||
+            (resourceViews.contains n && Ownership.Signatures.inferredViewResource q.env t) then
           specify (Site.atPosition 1 1) n t
 
 end Vive.Surface.Elaboration

@@ -5,7 +5,7 @@ import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
 import Vive.Surface.Elaboration.Patterns
 import Vive.Surface.Elaboration.Templates
-import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Signatures
 
 namespace Vive.Surface.Elaboration
 
@@ -62,7 +62,9 @@ private def formals (w : Work) : Solve Signature := do
       if p.mode == .view && !env.hosts.isEmpty then atSite p.name.toSite "S_SIGNATURE" "incoming host views require an explicit contract"
       if p.mode == .view && env.signatures.fold (fun found _ sig => found || sig.params.any (fun x => x.2 matches .view _)) false then
         atSite p.name.toSite "S_VIEW" "incoming views require an explicit contract"
-      if p.mode != .value then atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
+      unless p.mode == .value ||
+          (p.mode == .view && Ownership.Signatures.privateViewInference env w.decl fn) do
+        atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
     params := params.push (p.name,← fresh ty,p.mode)
   let some res := fn.result | do
     if let some f := env.signatures[w.decl.name.text]? then return ⟨params,← fresh (some f.result)⟩
@@ -97,6 +99,13 @@ private def infer (w : Work) : Solve Inferred := do
   modify fun q => {q with path := w.path}
   let f := (← get).signatures.get! w.decl.name.text
   let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
+  let inputs <- get
+  if Ownership.Signatures.privateViewInference inputs.env w.decl w.function then
+    for p in w.function.params, (_,v,_) in f.params do
+      if p.type.isNone && p.mode == .view then
+        let ty <- known p.name.toSite v "unresolved private resource view; add an annotation"
+        unless Ownership.Signatures.inferredViewResource inputs.env ty do
+          atSite p.name.toSite "S_RESOURCE" "inferred view inputs require an ordinary finalized resource"
   if w.function.result.isNone && !(← get).env.signatures.contains w.decl.name.text then
     unless (← get).env.isScalar result do
       atSite w.decl.name.toSite "S_UNSUPPORTED" "inferred private results require a scalar contract"
@@ -151,6 +160,9 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
   let ps ← sig.params.mapM fun (t,v,_) => do
     let ty ← known t.toSite v "unresolved private parameter contract; add an annotation"
     return (t.text,ty)
+  if Ownership.Signatures.privateViewInference q.env w.decl w.function &&
+      !Ownership.Signatures.privateViewContract q.env w.decl w.function ps then
+    atSite w.decl.name.toSite "S_RESOURCE" "private view inference requires an ordinary resource and scalar value inputs"
   let body := match w.function.body with | .statements xs => xs | _ => #[]
   let resolved ← liftM <| constants w.path q.env body row.stored exprs
   return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := resolved,bindings,origins := row.origins,

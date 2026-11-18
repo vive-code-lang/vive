@@ -16,6 +16,36 @@ private def scalarReturn (env : TypeEnv) : Ty → Bool
   | .result a b => env.isScalar a && env.isScalar b
   | t => env.isScalar t
 
+/-- Only the explicit mode may introduce this private input hole. Resource
+    identity is determined separately from prepared checked constraints. -/
+def privateViewInference (env : TypeEnv) (d : Decl) (fn : FunctionDecl) : Bool :=
+  !d.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
+    fn.effects.isNone &&
+    (fn.params.filter (fun p => p.mode == .view && p.type.isNone)).size == 1 &&
+    fn.params.all (fun p => p.mode == .value || (p.mode == .view && p.type.isNone)) &&
+    (match fn.result.map env.resolve with
+      | some (.result good bad) => env.isScalar good && env.isScalar bad
+      | _ => false)
+
+/-- The prepared Source nominal and its exact finalizer establish this ordinary
+    retained input. Carrier spellings never equate different Source resources. -/
+def inferredViewResource (env : TypeEnv) (ty : Ty) : Bool := Id.run do
+  unless env.isResource ty && env.ownerTypes.contains ty.spelling &&
+      !env.pendingRoots.contains ty.spelling do return false
+  let some (some finalizer) := env.resources[ty.spelling]? | return false
+  let some sig := env.signatures[finalizer]? | return false
+  return sig.params.size == 1 && (sig.params[0]?).any (fun p => p.2 == ty) &&
+    sig.modes == #[.take] && (match sig.result with
+      | .result good bad => env.isScalar good && env.isScalar bad
+      | _ => false)
+
+def privateViewContract (env : TypeEnv) (d : Decl) (fn : FunctionDecl)
+    (params : Array (Prod String Ty)) : Bool :=
+  privateViewInference env d fn && params.size == fn.params.size &&
+    (fn.params.zip params).all (fun (p,(_,ty)) =>
+      if p.mode == .view && p.type.isNone then inferredViewResource env ty
+      else p.mode == .value && env.isScalar ty)
+
 /-- Anchored view/duty pairs have a separate convention; an ordinary handle
     with a synchronous finalizer admits one incoming owner per call. -/
 def ordinaryInputs (env : TypeEnv) (path : String) (name : Token) (params : Array (String × Ty)) :
@@ -345,11 +375,14 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
           unless (f.exprs[value.site.key]?).any (fun info => env.isScalar info.type) do
             unsupported st.site
         | _ => unsupported st.site
+    let inferredView := !publicNames.contains f.decl.name.text && f.effects.isEmpty &&
+      privateViewContract env f.decl decl f.params
     let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>
       (productChild env t).isSome || carrier env t || namedOwnerShape env t
     for p in decl.params, (_,t) in f.params do
       if p.type.isNone then
-        if env.isResource t then failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit resource type and access mode"
+        if env.isResource t && !inferredView then
+          failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit resource type and access mode"
         if (productChild env t).isSome || carrier env t || namedOwnerShape env t then
           failAt f.path p.name.toSite "S_INFERENCE" "a consuming product input requires an explicit contract"
         if productBoundary && !env.isScalar t then
