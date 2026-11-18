@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module private_named_callers;
+pub domain Gate = 0..1;
+pub domain Mode = 0..2;
+pub domain Score = 0..999;
+pub domain Code = 0..63;
+domain Positive = 2..9;
+domain Tiny = 0..0;
+domain Done = 0..0;
+record Pair { left:Positive; right:Positive; }
+sum Choice { Short(Positive), Have(Pair) }
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(gate:Gate)->Result[Positive,Code] {
+  if gate==0 { return Ok(2); }
+  return Err(0);
+}
+left_trip(mode:Mode)->Gate {
+  if mode==1 { return 1; }
+  return 0;
+}
+right_trip(mode:Mode)->Gate {
+  if mode==2 { return 1; }
+  return 0;
+}
+safe(value:Positive,trip:Gate)->Positive {
+  checked:Tiny := Tiny(trip);
+  return value;
+}
+score_value(value:Choice)->Score {
+  match value {
+    Short(code) => { return Score(code)*10+3; }
+    Have(pair) => { return Score(pair.left)*10+Score(pair.right); }
+  }
+}
+make_value(source:Choice,gate:Gate,mode:Mode)->Choice {
+  saved := source;
+  source = Short(9);
+  match saved {
+    Have(pair) => {
+      return match probe(gate) { Ok(value) => Have(Pair(pair.left,safe(pair.right,left_trip(mode)))); Err(error) => Short(safe(7,right_trip(mode))); };
+    }
+    Short(code) => {
+      return match probe(gate) { Ok(value) => Short(safe(code,left_trip(mode))); Err(error) => Short(safe(7,right_trip(mode))); };
+    }
+  }
+}
+pub run_plain(gate:Gate,mode:Mode)->Result[Score,Code] {
+  match open_a() {
+    Err(open_error) => { return Err(open_error); }
+    Ok(a) => {
+      match open_b() {
+        Err(open_error) => {
+          closed_a := finish(a);
+          return Err(open_error);
+        }
+        Ok(b) => {
+          original:Choice := Have(Pair(2,9));
+          snapshot := original;
+          original = Short(9);
+          picked:Choice := make_value(snapshot,gate,mode);
+          caller_score := score_value(snapshot);
+          snapshot = Short(3);
+          after_score := score_value(snapshot);
+          original_score := score_value(original);
+          combined := score_value(picked)+caller_score+after_score+original_score;
+          result_b := finish(b);
+          result_a := finish(a);
+          match result_b {
+            Err(code) => { return Err(code); }
+            Ok(_) => {
+              match result_a {
+                Err(code) => { return Err(code); }
+                Ok(_) => { return Ok(combined); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub run_keep(gate:Gate,mode:Mode)->Result[Score,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  original:Choice := Have(Pair(2,9));
+  snapshot := original;
+  original = Short(9);
+  picked:Choice := make_value(snapshot,gate,mode);
+  caller_score := score_value(snapshot);
+  snapshot = Short(3);
+  after_score := score_value(snapshot);
+  original_score := score_value(original);
+  combined := score_value(picked)+caller_score+after_score+original_score;
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(combined);
+}
