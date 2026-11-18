@@ -1,0 +1,15 @@
+{
+  "schema": "count-compound-scopes-future-fences-1",
+  "status": "prospective; complete paired recipes; no targets run",
+  "rows": [
+    {
+      "id": "unrelated-count-must-not-grant-while-site",
+      "base": "record-candidate.vive",
+      "control_append": "\nunused_while()->Result[Total,Code] {\n  using keep a := open_a();\n  while false {\n    picked:Pair := select(0,0);\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "candidate_append": "\nunused_while()->Result[Total,Code] {\n  using keep a := open_a();\n  while false {\n    picked:Pair := match probe(0) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  }\n  closed_a := finish(a)?;\n  return Ok(0);\n}\n",
+      "control_expected": "admit after future outer-count permission only",
+      "candidate_expected": "S_UNSUPPORTED at appended while compound policy site",
+      "reason": "Both real graphs have usesCount=true. Local outer-count BODY permission must not leak to an unrelated one-owner while function, including unreachable while-false body."
+    }
+  ]
+}
