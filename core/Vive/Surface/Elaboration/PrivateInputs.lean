@@ -107,7 +107,7 @@ private partial def probe (expr : Expr) (expected : Option Var := none) (deferTa
       return v
     if let some f := (← get).signatures[n.text]? then
       for (a,(_,v,_)) in args.zip f.params do discard <| probe a (some v) true
-      return ← attach (← cell (some f.result)) expected
+      return ← attach f.result expected
     return ← cell
   | .field a t =>
     let v ← probe a
@@ -216,7 +216,7 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
       let .statements body := fn.body | continue
       let some f := q.signatures[d.name.text]? | continue
       for (name,v,_) in f.params do modify fun st => {st with locals := st.locals.insert name.text v}
-      scan body (← cell (some f.result))
+      scan body f.result
   let start : Snapshot := {signatures := q.signatures,templates := q.templates,types := q.env,parents := q.parents,tags := q.tags,
                            observable := Array.replicate q.parents.size true,dependencies := Array.replicate q.parents.size {},
                            todo := List.range decls.size,scheduled := Array.replicate decls.size true}

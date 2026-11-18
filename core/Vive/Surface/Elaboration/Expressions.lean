@@ -62,7 +62,8 @@ private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Sol
     let ty := q.env.asType name.text
     if q.env.isRecord ty || (q.env.domain ty).isSome then return some ty
     if q.templates.contains name.text then return none
-    return (q.signatures[name.text]?).map (·.result)
+    if let some f := q.signatures[name.text]? then return ← typeOf f.result
+    return none
   | _ => return none
 
 /-- One cheap scan chooses one ground nominal identity before any arm is checked.
@@ -197,7 +198,7 @@ mutual
       if let .call name _ := arg then
         let q ← get
         if let some callee := q.signatures[name.text]? then
-          if q.env.isOutcome callee.result then atSite arg.site "S_TYPE" "outcome arguments require a determined private parameter contract"
+          if (← typeOf callee.result).any q.env.isOutcome then atSite arg.site "S_TYPE" "outcome arguments require a determined private parameter contract"
       if let .name t := arg then
         let loc ← lookup t
         if let some ty ← typeOf loc.var then
@@ -217,7 +218,7 @@ mutual
         for (a,f) in args.zip fields do
           if let .call nested _ := a then
             if let some callee := q.signatures[nested.text]? then
-              if q.env.isOutcome callee.result && !q.env.isOutcome f then
+              if (← typeOf callee.result).any q.env.isOutcome && !q.env.isOutcome f then
                 atSite a.site "S_UNSUPPORTED" "outcome calls require a direct match, binding, return or propagation"
           discard <| expression a (some (← fresh (some f))); stored a
         return ← note t.toSite (← fresh (some result)) (some (.alternative result i))
@@ -281,7 +282,7 @@ mutual
                 atSite t.toSite "S_VIEW" "exclusive or word-span arguments require distinct incoming roots"
             roots := roots.insert n.text provided
     modify fun st => {st with calls := st.calls.insert t.text}
-    note t.toSite (← fresh (some f.result)) (some (.procedure t.text))
+    note t.toSite f.result (some (.procedure t.text))
 
   private partial def expressionCore (e : Expr) (expected : Option Var) : Solve Var := do
     match e with

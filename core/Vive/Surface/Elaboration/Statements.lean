@@ -39,8 +39,10 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
     | .ret _ (some e) =>
       if let .call callee _ := e then
         let q ← get
-        if !q.env.isOutcome q.result && (q.signatures[callee.text]?).any (fun f => q.env.isOutcome f.result) then
-          atSite e.site "S_UNSUPPORTED" "outcome calls require matching, propagation or an outcome return"
+        if !q.env.isOutcome q.result then
+          if let some f := q.signatures[callee.text]? then
+            if (← typeOf f.result).any q.env.isOutcome then
+              atSite e.site "S_UNSUPPORTED" "outcome calls require matching, propagation or an outcome return"
       discard <| expression e (some (← fresh (some (← get).result))); stored e
       terminal := true
     | .bind name annotation e =>
