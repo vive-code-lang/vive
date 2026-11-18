@@ -79,7 +79,7 @@
  static const int codelet_list_num = FF_ARRAY_ELEMS(codelet_list);
  
 +#if CONFIG_LIBVIVE_TX_PLAN
-+#include "tx_plan_adapter.h"
++#include "tx_catalog_adapter.h"
 +#else
  static const int cpu_slow_mask = AV_CPU_FLAG_SSE2SLOW | AV_CPU_FLAG_SSE3SLOW  |
                                   AV_CPU_FLAG_ATOM     | AV_CPU_FLAG_SSSE3SLOW |
@@ -90,7 +90,7 @@
 +
  typedef struct FFTXLenDecomp {
      int len;
-@@ -405,8 +428,10 @@
+@@ -405,12 +428,23 @@
  } FFTXLenDecomp;
  
 +#if !CONFIG_LIBVIVE_TX_PLAN
@@ -101,43 +101,32 @@
 +#endif
  
  int ff_tx_decompose_length(int dst[TX_MAX_DECOMPOSITIONS], enum AVTXType type,
-@@ -428,4 +453,11 @@
-             int fl = len;
-             int skip = 0, prio;
+                            int len, int inv)
+ {
 +#if CONFIG_LIBVIVE_TX_PLAN
-+            int factors_product;
-+            if (nb_decomp >= TX_MAX_DECOMPOSITIONS)
-+                goto sort;
-+            if (!tx_match(cd, type, inv, 0, cpu_flags, len, 1, &prio, &factors_product, &fl))
-+                continue;
++    uint32_t candidates[TX_MAX_DECOMPOSITIONS][4];
++    uint64_t added;
++    av_assert0(vive_tx_plan_decompose((uint8_t *)candidates,sizeof(candidates),
++                                      (uint8_t *)dst, TX_MAX_DECOMPOSITIONS * sizeof(*dst),
++                                      codelet_list_num, type, len, inv, (unsigned)av_get_cpu_flags(),
++                                      HAVE_BIGENDIAN, &added));
++    return added ? (int)added : AVERROR(EINVAL);
 +#else
-             int factors_product = 1, factors_mod = 0;
+     int nb_decomp = 0;
+     FFTXLenDecomp ld[TX_MAX_DECOMPOSITIONS];
+@@ -521,4 +555,5 @@
  
-@@ -485,4 +517,6 @@
-             prio = get_codelet_prio(cd, cpu_flags, factors_product) * factors_product;
- 
+     return nb_decomp;
 +#endif
-+
-             /* Check for duplicates */
-             for (int i = 0; i < nb_decomp; i++) {
-@@ -511,5 +545,10 @@
+ }
  
- sort:
-+#if CONFIG_LIBVIVE_TX_PLAN
-+    av_assert0(vive_tx_plan_order((uint8_t *)ld, nb_decomp * sizeof(*ld),
-+                                 nb_decomp, sizeof(*ld), offsetof(FFTXLenDecomp, prio), HAVE_BIGENDIAN));
-+#else
-     AV_QSORT(ld, nb_decomp, FFTXLenDecomp, cmp_decomp);
-+#endif
- 
-     for (int i = 0; i < nb_decomp; i++) {
-@@ -668,4 +707,5 @@
+@@ -668,4 +703,5 @@
  } TXCodeletMatch;
  
 +#if !CONFIG_LIBVIVE_TX_PLAN
  static int cmp_matches(TXCodeletMatch *a, TXCodeletMatch *b)
  {
-@@ -674,4 +714,7 @@
+@@ -674,4 +710,7 @@
  
  /* We want all factors to completely cover the length */
 +#endif
@@ -145,7 +134,7 @@
 +#if !CONFIG_LIBVIVE_TX_PLAN
  static inline int check_cd_factors(const FFTXCodelet *cd, int len)
  {
-@@ -710,4 +753,10 @@
+@@ -710,4 +749,10 @@
  }
  
 +#endif
@@ -156,7 +145,19 @@
 +
  av_cold int ff_tx_init_subtx(AVTXContext *s, enum AVTXType type,
                               uint64_t flags, FFTXCodeletOptions *opts,
-@@ -728,4 +777,8 @@
+@@ -716,7 +761,10 @@
+     int ret = 0;
+     AVTXContext *sub = NULL;
+-    TXCodeletMatch *cd_tmp, *cd_matches = NULL;
++    TXCodeletMatch *cd_matches = NULL;
++#if !CONFIG_LIBVIVE_TX_PLAN
++    TXCodeletMatch *cd_tmp;
+     unsigned int cd_matches_size = 0;
+     int codelet_list_idx = codelet_list_num;
++#endif
+     int nb_cd_matches = 0;
+ #if !CONFIG_SMALL
+@@ -728,4 +776,8 @@
      const int cpu_flags = av_get_cpu_flags();
  
 +#if CONFIG_LIBVIVE_TX_PLAN
@@ -165,39 +166,33 @@
 +#else
      /* Flags the transform wants */
      uint64_t req_flags = flags;
-@@ -748,4 +801,6 @@
+@@ -748,4 +800,18 @@
          req_flags &= ~(FF_TX_ALIGNED | AV_TX_UNALIGNED);
  
 +#endif
 +
++#if CONFIG_LIBVIVE_TX_PLAN
++    ViveTxMatches table = { 0 };
++    uint64_t accepted, complete;
++    av_assert0(vive_tx_plan_collect((uintptr_t)&table, codelet_list_num, type, len, inv,
++                                    req_flags, (unsigned)cpu_flags, &accepted, &complete));
++    cd_matches = table.rows;
++    nb_cd_matches = accepted;
++    if (!complete) {
++        av_free(cd_matches);
++        return AVERROR(ENOMEM);
++    }
++#else
      /* Loop through all codelets in all codelet lists to find matches
       * to the requirements */
-@@ -755,4 +810,9 @@
- 
-         while ((cd = *list++)) {
-+#if CONFIG_LIBVIVE_TX_PLAN
-+            int priority, product, leftover;
-+            if (!tx_match(cd, type, inv, req_flags, cpu_flags, len, 0, &priority, &product, &leftover))
-+                continue;
-+#else
-             /* Check if the type matches */
-             if (cd->type != TX_TYPE_ANY && type != cd->type)
-@@ -783,4 +843,7 @@
-             if (!check_cd_factors(cd, len))
-                 continue;
+@@ -798,4 +864,6 @@
+         }
+     }
 +
-+            int priority = get_codelet_prio(cd, cpu_flags, len);
 +#endif
  
-             /* Realloc array and append */
-@@ -794,5 +857,5 @@
-             cd_matches                     = cd_tmp;
-             cd_matches[nb_cd_matches].cd   = cd;
--            cd_matches[nb_cd_matches].prio = get_codelet_prio(cd, cpu_flags, len);
-+            cd_matches[nb_cd_matches].prio = priority;
-             nb_cd_matches++;
-         }
-@@ -816,5 +879,10 @@
+ #if !CONFIG_SMALL
+@@ -816,5 +884,10 @@
  
      /* Sort the list */
 +#if CONFIG_LIBVIVE_TX_PLAN
@@ -208,7 +203,7 @@
 +#endif
  
  #if !CONFIG_SMALL
-@@ -827,4 +895,12 @@
+@@ -827,4 +900,12 @@
  #endif
  
 +#if CONFIG_LIBVIVE_TX_PLAN
@@ -221,13 +216,13 @@
 +#else
      if (!s->sub) {
          s->sub = sub = av_mallocz(TX_MAX_SUB*sizeof(*sub));
-@@ -897,4 +973,5 @@
+@@ -897,4 +978,5 @@
  
  end:
 +#endif
      av_free(cd_matches);
      return ret;
-@@ -909,4 +986,11 @@
+@@ -909,4 +991,11 @@
      const float  default_scale_f = 1.0f;
  
 +#if CONFIG_LIBVIVE_TX_PLAN
@@ -239,7 +234,7 @@
 +#else
      if (!len || type >= AV_TX_NB || !ctx || !tx)
          return AVERROR(EINVAL);
-@@ -924,4 +1008,6 @@
+@@ -924,4 +1013,6 @@
          scale = &default_scale_f;
  
 +#endif

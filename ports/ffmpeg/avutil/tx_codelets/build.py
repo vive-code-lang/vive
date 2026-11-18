@@ -51,14 +51,14 @@ def library(out, compiler, cc, runtime):
     rounding = std / "native/float_to_int.vive"
     floating = (numeric, HERE / "twiddle.vive", std / "ambient_f32.vive", std / "ambient_f64.vive", rounding)
     grants = {
-        "radix": (numeric, HERE / "radix.vive"), "factors": (numeric, HERE / "factor_arithmetic.vive"),
+        "radix": (numeric, HERE / "radix.vive"), "factors": (numeric, HERE / "x86_fft_numeric.vive", HERE / "factor_arithmetic.vive"),
         "direct": (*floating, HERE / "direct.vive"), "tables": (*floating, HERE / "tables.vive"),
         "plan": (*floating, HERE / "tables.vive", HERE / "plan.vive"),
         "execute": (HERE / "execute.vive",), "dcst1": (HERE / "dcst1.vive", numeric),
         "dct23": (*floating, HERE / "dct23.vive"), "rdft": (*floating, HERE / "rdft.vive"),
         "mdct_naive": (*floating, HERE / "mdct_naive.vive"), "mdct_fft": (numeric, HERE / "mdct_fft.vive", HERE / "mdct_rotation.vive"),
         "mdct_pfa": (HERE / "mdct_pfa.vive", HERE / "mdct_fft.vive", HERE / "mdct_rotation.vive",
-                     numeric, HERE / "factor_arithmetic.vive"),
+                     numeric, HERE / "x86_fft_numeric.vive", HERE / "factor_arithmetic.vive"),
     }
     suffixes = tuple(suffix for _, suffix in SAMPLES)
     groups = [(HERE / (module + ".vive"), exports(family, suffixes), grants.get(module, ()))

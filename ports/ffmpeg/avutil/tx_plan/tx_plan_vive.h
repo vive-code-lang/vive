@@ -35,4 +35,13 @@ bool ff_vive_tx_fill_indices(uint64_t, uint64_t, uint64_t);
 bool ff_vive_tx_invert_indices(uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_tx_map_identity_or_reverse(uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool vive_tx_map_invert(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_tx_plan_collect(uint64_t frame, uint64_t groups, uint64_t type, uint64_t length,
+                          uint64_t inverse, uint64_t flags, uint64_t cpu, uint64_t *added, uint64_t *complete);
+bool vive_tx_plan_decompose(uint8_t *candidates, size_t bytes, uint8_t *dst, size_t size,
+                            uint64_t groups, uint64_t type, uint64_t length, uint64_t inverse,
+                            uint64_t cpu, uint64_t big, uint64_t *added);
+bool ff_vive_tx_catalog_entry(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_tx_catalog_match(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                              uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool ff_vive_tx_append_match(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 #endif
