@@ -459,72 +459,44 @@
          reset_all_predictors(sce->AAC_RENAME(predictor_state));
 --- a/libavcodec/aac/aacdec_fixed_coupling.h
 +++ b/libavcodec/aac/aacdec_fixed_coupling.h
-@@ -33,6 +33,9 @@
+@@ -33,6 +33,10 @@
  #define AVCODEC_AAC_AACDEC_FIXED_COUPLING_H
  
  #include "aacdec.h"
++
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +#include "coupling_dsp_vive.h"
-+#endif
++#else
  
  /**
   * Apply dependent channel coupling (applied before IMDCT).
-@@ -53,6 +56,10 @@
-                "Dependent coupling is not supported together with LTP\n");
-         return;
+@@ -134,4 +138,6 @@
      }
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_bands)(target, cce, index))
-+        return;
-+#endif
-     for (g = 0; g < ics->num_window_groups; g++) {
-         for (i = 0; i < ics->max_sfb; i++, idx++) {
-             if (cce->ch[0].band_type[idx] != ZERO_BT) {
-@@ -113,6 +120,10 @@
-     unsigned int *dest = target->output_fixed;
-     const int len = 1024 << (ac->oc[1].m4ac.sbr == 1);
+ }
  
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_output)(ac, target, cce, index))
-+        return;
 +#endif
-     c = cce_scale_fixed[gain & 7];
-     shift = (gain-1024) >> 3;
-     if (shift < -31) {
++
+ #endif /* AVCODEC_AAC_AACDEC_FIXED_COUPLING_H */
 --- a/libavcodec/aac/aacdec_float_coupling.h
 +++ b/libavcodec/aac/aacdec_float_coupling.h
-@@ -33,6 +33,9 @@
+@@ -33,6 +33,10 @@
  #define AVCODEC_AAC_AACDEC_FLOAT_COUPLING_H
  
  #include "aacdec.h"
++
 +#if CONFIG_LIBVIVE_AAC_CLASSIC
 +#include "coupling_dsp_vive.h"
-+#endif
++#else
  
  /**
   * Apply dependent channel coupling (applied before IMDCT).
-@@ -53,6 +56,10 @@
-                "Dependent coupling is not supported together with LTP\n");
-         return;
-     }
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_bands)(target, cce, index))
-+        return;
-+#endif
-     for (g = 0; g < ics->num_window_groups; g++) {
-         for (i = 0; i < ics->max_sfb; i++, idx++) {
-             if (cce->ch[0].band_type[idx] != ZERO_BT) {
-@@ -84,6 +91,10 @@
-     float *dest = target->output;
-     const int len = 1024 << (ac->oc[1].m4ac.sbr == 1);
- 
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+    if (AAC_RENAME(vive_cce_output)(ac, target, cce, index))
-+        return;
-+#endif
+@@ -87,4 +91,6 @@
      ac->fdsp->vector_fmac_scalar(dest, src, gain, len);
  }
  
++#endif
++
+ #endif /* AVCODEC_AAC_AACDEC_FLOAT_COUPLING_H */
 --- a/libavcodec/aac/aacdec_latm.h
 +++ b/libavcodec/aac/aacdec_latm.h
 @@ -44,6 +44,16 @@
@@ -796,14 +768,3 @@
  
  static void vector_fmul_c(float *dst, const float *src0, const float *src1,
                            int len)
-@@ -47,6 +50,10 @@
-     for (i = 0; i < len; i++)
-         dst[i] += src[i] * mul;
- }
-+
-+#if CONFIG_LIBVIVE_AAC_CLASSIC
-+#include "coupling_fmac_profile.h"
-+#endif
- 
- static void vector_dmac_scalar_c(double *dst, const double *src, double mul,
-                                  int len)

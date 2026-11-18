@@ -1,43 +1,35 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import apply.vive
+places: word
+arithmetic wrapping
 
-# The caller publishes only a completed span. Competing NaNs retain the
-# selected native vector routine's NaN payload and floating exception flags.
-fn aac_cce_span(edit dst:mutbytes, edit src:bytes, gain:word, edit big:word, fused independent:word)
-  let i n x y exponent raw:word, a b mul term sum:f32
-  exponent = gain & 0x7f800000
-  guard exponent == 0x7f800000 -> exceptional, begin
-  begin:
-  fp.from_bits(mul, gain) ?
-  i = 0
-  n = dst.len
-  loop:
-  guard i < n else done
-  invoke aac_dsp_load32(dst, i, big, x) ?
-  invoke aac_dsp_load32(src, i, big, y) ?
-  exponent = x & 0x7f800000
-  guard exponent == 0x7f800000 -> exceptional, source
-  source:
-  exponent = y & 0x7f800000
-  guard exponent == 0x7f800000 -> exceptional, arithmetic
-  arithmetic:
-  fp.from_bits(a, x) ?
-  fp.from_bits(b, y) ?
-  guard fused == 0 -> split, contracted
-  split:
-  fp.mul(term, mul, b)
-  fp.add(sum, a, term)
-  goto write
-  contracted:
-  fp.fma(sum, mul, b, a)
-  write:
-  fp.bits(raw, sum)
-  invoke aac_dsp_store32(dst, i, big, raw) ?
-  i = i +% 4
-  drop(x)
-  drop(y)
-  goto loop
-  done:
-  return
-  exceptional:
-  fail
+extern c report_ltp job = ff_aac_float_cce_unsupported
+extern c noescape combine_output job, dst:mutbytes, src:bytes, gain = ff_aac_cce_vector
+private ambient gain_add f32.region_expr x0 + x1 * x2
+
+static for (name, layout) in [(band_le, u32le), (band_be, u32be)]
+  private fn name dst:mutbytes, src:bytes, gain:f32, count
+    let a b r:f32
+    for i in 0..count
+      x = dst.layout[i * 4]?
+      y = src.layout[i * 4]?
+      fp.from_bits a x ?
+      fp.from_bits b y ?
+      invoke gain_add a gain b r ?
+      dst.layout[i * 4] = r.bits
+      drop a, b, r
+
+fn cce_band dst:mutbytes, src:bytes, scale big
+  let gain:f32
+  fp.from_bits gain scale ?
+  n = dst.len >> 2
+  if big
+    band_be dst src gain n ?
+  else
+    band_le dst src gain n ?
+
+fn aac_cce_output job, dst:mutbytes, src:bytes, gain big
+  combine_output job dst src gain ?
+
+fn cce_report_unsupported job
+  report_ltp job ?

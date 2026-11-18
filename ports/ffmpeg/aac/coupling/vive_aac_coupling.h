@@ -17,11 +17,13 @@ bool vive_aac_cce_header(const uint8_t *, size_t, uint64_t, uint64_t,
                          uint64_t *, uint64_t *, uint64_t *);
 bool vive_aac_cce_target(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                          uint64_t *, uint64_t *, uint64_t *);
-typedef bool ViveAACCouplingBands(uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
+typedef bool ViveAACCouplingBands(uint64_t, uint8_t *, size_t, const uint8_t *, size_t,
                                   const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t,
-                                  uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-typedef bool ViveAACCouplingSpan(uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t,
-                                 uint64_t, uint64_t);
-ViveAACCouplingBands vive_aac_cce_dependent, vive_aac_cce_dependent_fixed;
-ViveAACCouplingSpan vive_aac_cce_span, vive_aac_cce_span_fixed;
+                                  const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+typedef bool ViveAACCouplingOutput(uint64_t, uint8_t *, size_t, const uint8_t *, size_t, uint64_t, uint64_t);
+extern ViveAACCouplingBands vive_aac_cce_dependent, vive_aac_cce_dependent_fixed;
+extern ViveAACCouplingOutput vive_aac_cce_output, vive_aac_cce_output_fixed;
+bool ff_aac_float_cce_unsupported(uint64_t);
+bool ff_aac_fixed_cce_unsupported(uint64_t);
+bool ff_aac_cce_vector(uint64_t, uint8_t *, size_t, const uint8_t *, size_t, uint64_t);
 #endif
