@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Ownership.Model
 import Vive.Core.ByteLayout
 import Vive.Surface.Host
 
@@ -310,14 +311,20 @@ mutual
       let some result := expected
         | atSite keyword.toSite "S_INFERENCE" "scalar match values require an already determined result context"
       let resultTy ← known keyword.toSite result "scalar match values require an already determined result context"
-      unless q.env.isScalar resultTy do
-        atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar numeric domain or Bool"
+      -- Compound joins are word vectors only in ordinary resource-free graphs.
+      -- A record spelling/width alone never proves a physical owner copyable.
+      let records := q.env.resources.isEmpty && q.env.ownerTypes.isEmpty && q.env.privateCarriers.isEmpty
+      let copyable := fun ty => q.env.isScalar ty ||
+        (records && q.env.isRecord ty && (Ownership.coreType? q.env ty).isNone &&
+          (q.env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
+      unless copyable resultTy do
+        atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar or closed copyable record in an ordinary graph"
       let input ← expression value
       let inputTy ← known value.site input "match requires an exact outcome contract"
       let alternatives := q.env.alternatives inputTy
       unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
-          alternatives.all (fun arm => arm.2.all q.env.isScalar) do
-        atSite value.site "S_UNSUPPORTED" "match values require a copyable scalar-payload outcome"
+          alternatives.all (fun arm => arm.2.all copyable) do
+        atSite value.site "S_UNSUPPORTED" "match values require an outcome with scalar or closed copyable record payloads"
       let mut seen : Std.HashSet String := {}
       for (tag,names,_,arm) in arms do
         if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"

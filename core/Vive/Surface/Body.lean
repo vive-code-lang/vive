@@ -102,6 +102,19 @@ private def loweredArithmetic (op : Token) (leftTy : Option Ty) (a b : Value) : 
 private def constrain (s : Site) (ty : Option Ty) (v : Value) : Emit Value := do
   if let some t := ty then guardResult s t v else pure v
 
+/-- Scalar joins retain range-aware guards. Closed record joins guard every
+    selected field before any result lane is written. -/
+private def guardMatchResult (s : Site) (ty : Ty) (v : Value) : Emit Value := do
+  let types := (← read).types
+  if types.isScalar ty then return ← guardResult s ty v
+  unless types.resources.isEmpty && types.ownerTypes.isEmpty && types.privateCarriers.isEmpty &&
+      types.isRecord ty && (Ownership.coreType? types ty).isNone &&
+      (types.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256) &&
+      v.operands.size == types.width ty do
+    problem s "S_TYPE" "match result requires a closed copyable record word vector"
+  Aggregate.guardValue guardScalar s ty v.operands
+  return v
+
 mutual
   private partial def value (e : Expr) : Emit Value := valueInto e none
 
@@ -143,7 +156,7 @@ mutual
       return {operand := v.name, kind := v.kind, tail := v.tail, upper := min range.upper (if v.kind == .boolean then 1 else v.upper), lower := range.lower}
     | .matchValue keyword scrutinee arms =>
       let some resultTy := ty | problem keyword.toSite "S_TYPE" "missing checked match result"
-      Aggregate.matchValue value guardResult keyword scrutinee arms resultTy
+      Aggregate.matchValue value guardMatchResult keyword scrutinee arms resultTy
     | .unary op a =>
       if op.text == "-" && signed (ty.bind c.types.domain) then
         let arg ← value a
