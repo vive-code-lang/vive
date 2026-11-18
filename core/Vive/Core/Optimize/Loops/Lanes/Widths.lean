@@ -3,33 +3,51 @@ import Vive.Core.Optimize.Loops.Lanes.Expression
 
 namespace Vive.Core.Loops.Lanes
 
-/-- A word has an unsigned upper bound and an integer representative modulo
-    2^64 whose absolute value is at most `radius`. Small negative differences
-    can therefore stay in narrow lanes without pretending subtraction is exact. -/
+/-- The unsigned upper bound and the diameter of a signed interval around zero.
+    Diameter 2r represents [-r,r]. Diameter 2r-1 represents [-r,r-1], including
+    the entire signed range of a two's-complement lane when 2r is its modulus. -/
 structure WordRange where
   upper : Nat
-  radius : Nat
+  diameter : Nat
   deriving Inhabited
 
-def WordRange.unsigned (n : Nat) : WordRange := ⟨n,n⟩
+def WordRange.zigzag : Int → Nat
+  | .ofNat n => 2*n
+  | .negSucc n => 2*n+1
+
+def WordRange.radius (r : WordRange) := (r.diameter + 1) / 2
+def WordRange.signed32 (r : WordRange) : Bool := r.diameter < UInt32.size
+def WordRange.unsigned (n : Nat) : WordRange := ⟨n,2*n⟩
 
 def Value.range (facts : Array WordRange) : Value → WordRange
-  | .literal w => ⟨w.toNat,w.toBitVec.toInt.natAbs⟩
+  | .literal w => ⟨w.toNat,WordRange.zigzag w.toBitVec.toInt⟩
   | .input _ => .unsigned StoredWord.wordMax
   | .term k => facts[k]?.getD (.unsigned StoredWord.wordMax)
 
-def WordRange.capped (upper radius : Nat) : WordRange := ⟨upper,min upper radius⟩
+def WordRange.capped (upper diameter : Nat) : WordRange := ⟨upper,min (2*upper) diameter⟩
+
+def WordRange.symmetric (upper radius : Nat) : WordRange := .capped upper (2*radius)
+
+/-- Each block of 2^(shift+1) zigzag codes maps to the pair q and -q-1.
+    At a block boundary only q is included. One more code includes -q-1. -/
+def WordRange.shiftDiameter (diameter shift : Nat) : Nat :=
+  let block := 2 * 2^shift
+  let q := diameter / block
+  2*q + if diameter % block == 0 then 0 else 1
+
+def Value.minShift (width : IR.WordWidth) : Value → Nat
+  | .literal k => k.toNat % width.bits
+  | _ => 0
 
 def Term.range (facts : Array WordRange) (upper : Nat) : Term → WordRange
   | .magnitude x => .unsigned (min upper (x.range facts).radius)
-  | .select _ a b => .capped upper (max (a.range facts).radius (b.range facts).radius)
-  | .binary .add a b | .binary .sub a b => .capped upper ((a.range facts).radius + (b.range facts).radius)
-  | .binary .mul a b => .capped upper ((a.range facts).radius * (b.range facts).radius)
-  | .binary .shl a (.literal k) => .capped upper ((a.range facts).radius * 2^(k.toNat%64))
-  | .binary (.ashr .u64) a (.literal k) =>
-    let r := (a.range facts).radius
-    let shift := k.toNat % 64
-    if r < 2^63 then .capped upper (if shift == 0 then r else r / 2^shift + 1) else .unsigned upper
+  | .select _ a b => .capped upper (max (a.range facts).diameter (b.range facts).diameter)
+  | .binary .add a b | .binary .sub a b => .symmetric upper ((a.range facts).radius + (b.range facts).radius)
+  | .binary .mul a b => .symmetric upper ((a.range facts).radius * (b.range facts).radius)
+  | .binary .shl a (.literal k) => .symmetric upper ((a.range facts).radius * 2^(k.toNat%64))
+  | .binary (.ashr width) a count =>
+    let diameter := min (a.range facts).diameter (2^width.bits-1)
+    .capped upper (WordRange.shiftDiameter diameter (count.minShift width))
   | _ => .unsigned upper
 
 structure WordRanges where
@@ -45,7 +63,7 @@ inductive WordRep where
 
 def Value.wordRep (v : Value) (ranges : WordRanges) : WordRep :=
   let range := v.range ranges.facts
-  if range.upper < UInt32.size then .unsigned32 else if range.radius < 2^31 then .signed32 else .word
+  if range.upper < UInt32.size then .unsigned32 else if range.signed32 then .signed32 else .word
 
 def WordRanges.push (s : WordRanges) (term : Term) : WordRanges :=
   let upper := term.upperBound s.bounds

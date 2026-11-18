@@ -175,7 +175,7 @@ def Plan.wordCap (plan : Plan p) (value : Value) : Nat :=
   (value.range plan.ranges.get.facts).upper
 
 def Plan.signed32 (plan : Plan p) (value : Value) : Bool :=
-  (value.range plan.ranges.get.facts).radius < 2^31
+  (value.range plan.ranges.get.facts).signed32
 
 def Plan.hasFloat (plan : Plan p) : Bool :=
   plan.body.terms.any fun term => match term with | .scalar _ => true | _ => false
