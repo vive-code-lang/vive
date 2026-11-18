@@ -373,27 +373,22 @@ private def operators (tokens : Array Token) : Array Token := Id.run do
       i := i+1
   return out
 
+private def transfers := ["return","fail","goto","break","continue"]
+
 private def layout (path : String) (input : Array Token) : Except String (Array Token) := do
   let tokens := operators input
   let mut result := #[tokens[0]!.toSite.token "{"]
-  let mut levels : List Nat := []
+  let mut levels := [tokens[0]!.column]
   let mut i := 0
-  let mut pending := false
   while i < tokens.size - 1 do
     let first := tokens[i]!
-    if pending then
-      if (levels.head?).any (· ≥ first.column) then
-        return ← failAt path first.toSite "S_SYNTAX" "expected an indented block"
-      levels := first.column :: levels
-    else if levels.isEmpty then levels := [first.column]
-    else
-      while levels.length > 1 && levels.head! > first.column do
-        result := result.push (first.toSite.token "}")
-        levels := levels.tail!
-      unless levels.head! == first.column do
-        return ← failAt path first.toSite "S_SYNTAX" "inconsistent indentation"
+    while !levels.tail!.isEmpty && levels.head! > first.column do
+      result := result.push (first.toSite.token "}")
+      levels := levels.tail!
+    unless levels.head! == first.column do
+      return ← failAt path first.toSite "S_SYNTAX"
+        s!"inconsistent indentation, align this statement at column {levels.head!}"
     if first.text == "{" || first.text == "}" then
-      pending := false
       result := result.push first
       i := i+1
       continue
@@ -403,7 +398,8 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     let arm := if line[1]?.any (·.text == "=>") then some 1
       else if line[1]?.any (·.text == "|") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
-    pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
+    let indented := i < tokens.size - 1 && tokens[i]!.column > first.column
+    let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
     if let some recovery := line.findIdx? (·.text == "or") then
       if line[recovery+1]?.any (·.text == "return") && !pending then
         let site := line[recovery]!.toSite
@@ -414,15 +410,15 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       if line[eq+1]?.any (·.text == "if") &&
           (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
         result := result ++ (← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1)))
-        pending := false
         continue
     if pending && first.text == "if" then
-      if let some at_ := statementBoundary line ["return","fail","then"] then
+      -- With an indented body a transfer name may occur as a place in the condition.
+      let exits := if indented then ["return","fail"] else transfers
+      if let some at_ := statementBoundary line ("then" :: exits) then
         if line[at_]!.text == "then" then result := result ++ (← conditionalArms path line #[first.toSite.token "return"])
         else
           result := result ++ line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
             #[first.toSite.token ";",first.toSite.token "}"]
-        pending := false
         continue
     if let some arrow := arm then
       -- A constant return needs no shared computation. Keeping that exit at
@@ -439,7 +435,7 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       result := result.push (first.toSite.token "case") ++ line.extract 0 (arrow+1)
       if !pending then
         let body := line.extract (arrow+1) line.size
-        let value := !["return","fail","goto","break","continue"].contains body[0]!.text && !body[1]?.any (·.text == "=")
+        let value := !transfers.contains body[0]!.text && !body[1]?.any (·.text == "=")
         result := result.push (first.toSite.token "{")
         if body[0]!.text == "if" then
           result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
@@ -454,10 +450,14 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       result := result ++ #[first,line[2]!,first,line[1]!,first.toSite.token "("] ++ line.extract 3 line.size
       result := result.push (line.back!.toSite.token ")")
     else result := result ++ line
-    if pending then result := result.push (first.toSite.token "{")
+    if pending then
+      unless indented do
+        return ← failAt path first.toSite "S_SYNTAX"
+          s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
+      levels := tokens[i]!.column :: levels
+      result := result.push (first.toSite.token "{")
     else if line.back!.text != ":" then result := result.push (first.toSite.token ";")
   let last := tokens.back!
-  if pending then return ← failAt path last.toSite "S_SYNTAX" "expected an indented block"
   for _ in levels.drop 1 do result := result.push (last.toSite.token "}")
   return (result.push (last.toSite.token "}")).push last
 

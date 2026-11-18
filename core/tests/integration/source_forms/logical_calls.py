@@ -192,8 +192,7 @@ end
 private fn visit(index, edit seen total)
   for value in values.rows[index]
     seen +%= 1
-    if value == 2
-      continue
+    if value == 2 continue
     total +%= value
 private fn read(index, edit byte)
   byte = letters[index]
