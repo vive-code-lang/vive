@@ -5,22 +5,40 @@ bool ff_vive_buf_invalid_utf8(uint64_t ref,uint64_t big)
 {
     av_log(buf_context(ref),AV_LOG_ERROR,"Invalid UTF8 sequence in avio_put_str16%s\n",big?"be":"le");return true;
 }
-static uint64_t avio_integer(AVIOContext *s,int bytes,int big,int writing,uint64_t value)
+static av_noinline uint64_t avio_integer_edge(AVIOContext *s,int bytes,int big,int writing,uint64_t value)
 {
-    ptrdiff_t available = s->buf_end - s->buf_ptr;
+    BufferIO op = { .s = s, .byte = (uint8_t)value };
     uint64_t result;
+    if (bytes == 1) {
+        if (writing) {
+            vive_url_buf_write((uintptr_t)&op,1,1);
+            return 0;
+        }
+        return vive_io_next_byte((uintptr_t)&op,&result) ? result : 0;
+    }
+    return vive_avio_wire_integer((uintptr_t)&op,bytes,big,writing,value,&result) ? result : 0;
+}
+static av_always_inline uint64_t avio_integer(AVIOContext *s,int bytes,int big,int writing,uint64_t value)
+{
+    uint8_t *cursor = s->buf_ptr;
+    ptrdiff_t available = s->buf_end - cursor;
     if (!writing && bytes <= available) {
-        if (!vive_avio_buffered_word(s->buf_ptr, bytes, big, &result)) return 0;
-        s->buf_ptr += bytes;
-        return result;
+        s->buf_ptr = cursor + bytes;
+        struct vive_avio_buffered_word_result value = vive_avio_buffered_word(cursor,bytes,big);
+        if (!value.ok) {
+            s->buf_ptr = cursor;
+            return 0;
+        }
+        return value.out_value;
     }
     if (writing && bytes < available) {
-        if (vive_avio_buffer_word(s->buf_ptr, bytes, big, value)) s->buf_ptr += bytes;
+        if (vive_avio_buffer_word(cursor,bytes,big,value)) s->buf_ptr += bytes;
         return 0;
     }
-    BufferIO op = { .s = s };
-    return vive_avio_wire_integer((uintptr_t)&op, bytes, big, writing, value, &result) ? result : 0;
+    return avio_integer_edge(s,bytes,big,writing,value);
 }
+int avio_r8(AVIOContext *s){return avio_integer(s,1,0,0,0);}
+void avio_w8(AVIOContext *s,int b){avio_integer(s,1,0,1,(uint8_t)b);}
 #define AVIO_INTEGER(bits,type) \
     unsigned int avio_rl##bits(AVIOContext *s){return avio_integer(s,bits/8,0,0,0);} \
     unsigned int avio_rb##bits(AVIOContext *s){return avio_integer(s,bits/8,1,0,0);} \

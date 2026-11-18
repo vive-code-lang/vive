@@ -220,3 +220,14 @@ fn avio_buffer_word edit bytes:mutbytes, big value
       bytes.u16le[0] = value & 0xffff
   else
     bytes[0] = value & 255
+
+
+# A complete read can consume the last byte. A write ending at the boundary
+# must flush before returning. Direct output also runs through its callback.
+fn avio_window_prefix available requested output writing direct checksum -> moved
+  if requested >> 63 != 0 || available >> 63 != 0 return 0
+  if output == 0
+    if writing != 0 || requested > available return 0
+  else
+    if (direct != 0 && checksum == 0) || requested >= available return 0
+  return requested
