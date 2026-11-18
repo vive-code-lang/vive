@@ -108,7 +108,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Run the accumulated regression once at this stable composition batch, then continue the next reusable value/resource/library feature with focused checks.",
+  "next_milestone": "Admit pure scalar-argument helpers with closed aggregate results inside existing resource match sites.",
   "milestones": [
     {
       "id": "S0",
@@ -611,7 +611,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S029 exact outer count-body compound scopes qualified; D300/C312. One accumulated regression next.",
+    "status": "S029 qualified and accumulated3028 full passed with stable tools. Continue pure aggregate-helper result reuse.",
     "implementation_revision": "78826afa8982e181707067ad58a167904cd6b39f",
     "tools_source_revision": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
     "frozen_packet_revision": "b9b440f15578cff3ddba678218328cd0df124c22",
@@ -701,14 +701,33 @@
     "receipt_directory": ".research-cache/evidence/count-compound-scopes-linux-20261118-local",
     "previous_checkpoint": "959521d5f05d8945770b1fc0bf01acd5629c44b8",
     "next": [
-      "Publish checkpoint and verified Discord notice.",
-      "Run one accumulated durable full with stable HEAD/tools; inspect real exits and saved lifecycle ledger.",
-      "Prepare next implementation in scratch during full; resume tracked changes only after its final summary."
+      "Freeze pure aggregate-result helper Sources/APIs/independent histories/refusal controls.",
+      "Keep one existing pure checker, parameterized only for Ownership results/locals; preserve scalar parameters/default numeric purity/caller ABI.",
+      "Baseline then implement and qualify with focused checks; no repeated full after each small change."
     ],
     "limits": [
       "No general while/nested/header/modular-count or default-route permission.",
       "No new full, browser, archive, performance/size/token/native theorem/database parity claim."
-    ]
+    ],
+    "batch_full": {
+      "actual_exit": 0,
+      "source": "074cdd394bfd6538d37af829bbd14064b521c2a7",
+      "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+      "methods": 3028,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "events": 9084,
+      "unique_ids": 3028,
+      "tools_unchanged": true,
+      "unittest_seconds": 597.925,
+      "suite_seconds": 602.5657893659663,
+      "supervisor_seconds": 604.7733740609838,
+      "cargo_target_created": false,
+      "cargo_target": "/tmp/vive-surface-batch-full-compound-scopes-20261118/cargo-target",
+      "ledger_sha256": "2b826acc1a6013eb8b6d34582e84ae6b13e4b9649f4a3bb20763cc671c319c63",
+      "receipt_directory": ".research-cache/evidence/surface-batch-compound-scopes-linux-20261118-local"
+    }
   },
   "history": {
     "index": "surface/history/README.md",

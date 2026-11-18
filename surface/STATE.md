@@ -48,9 +48,21 @@ separate from native physical I/O; no native theorem follows.
 [Qualification](tests/resources/count-compound-scopes/QUALIFIED.md) and
 `.research-cache/evidence/count-compound-scopes-linux-20261118-local` retain
 all pins, original failure receipts and corrected attempts. Paired D300/C312
-static checks pass:1028 reviewed paths/28 candidate grammar examples. No new
-full/browser/archive/performance/size/token/native theorem claim at this pin.
+static checks pass:1028 reviewed paths/28 candidate grammar examples. The separate accumulated full below has its own source/tool pins; no new
+browser/archive/performance/size/token/native theorem claim.
 No own Cargo target created; retain active2.7GiB shared Lean cache.
+
+The accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
+errors/skips at source `074cdd394bfd6538d37af829bbd14064b521c2a7` /
+tools `7a4b6cc1755fe3646e842ed2a66f4a45448c571b`: actual suite/supervisor0,
+9084 exact start/success/stop events for3028 unique IDs, unchanged tools,
+597.925 unittest/604.773 supervised seconds. No Cargo target created. Ledger
+SHA `2b826acc1a6013eb8b6d34582e84ae6b13e4b9649f4a3bb20763cc671c319c63`.
+Receipts persist in
+`.research-cache/evidence/surface-batch-compound-scopes-linux-20261118-local`;
+Release retention pending. This fresh full does not imply native refinement,
+performance, whole-agent token gains or database parity. The earlier3016 full
+keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
 
@@ -72,15 +84,15 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Run ONE accumulated Surface regression at this stable multi-feature batch with
-HEAD/source/tools held fixed. Durable full wrapper and private recovery record
-must retain discovered/test/event counts, actual exits, unchanged tools and any
-failures. Do not count an interrupted/incomplete run as a pass. No repeated
-archive/browser/application-baseline campaign is needed for these language changes.
+Continue pure aggregate-result helper reuse inside resource match expressions.
+Use one optional admitted-value predicate in the existing Templates.checkPure,
+supplied only by Ownership's exact closed-copyable shapes. Numeric template and
+public-scheme defaults remain scalar/Result; every helper parameter stays scalar,
+and transitive effects/provider/body checks remain. Existing caller/public ABI
+and aggregate callers with their own expression matches stay excluded. Four
+Source drafts/16 manual histories and paired refusals are scratch-ready; freeze
+and baseline before permission. No implementation or target run for this next
+feature yet. Keep focused work moving; the accumulated regression is complete.
 
-Prepare the next main-language implementation in scratch while that run owns
-HEAD/tools. Prefer a reusable value/resource/library capability supported by the
-current Core over more audit bookkeeping. Read current PLAN/FEATURES and actual
-Source paths before treating historical issue comments as current blockers.
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

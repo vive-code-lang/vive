@@ -918,7 +918,16 @@ Headers, nested/while/outside-outer-count/modular-count/default routes stay deni
 The old modular empty-count/post-loop negative passes unchanged. No new Model,
 lowerer, CoreIR, grammar, ABI, provider change, performance claim or native theorem.
 
-Run one accumulated full at this stable multi-feature checkpoint, with stable
-HEAD/tools and durable per-test events. During it, prepare the next useful
-language/resource/library implementation in scratch. Continue focused feature
-work after the run; avoid repeated broad audits or archive campaigns.
+The accumulated S026-S029 full now passes3028 tests,0 failures/errors/skips,
+9084 exact lifecycle events at074cdd394/tools7a4, suite/supervisor0 with unchanged
+tools (604.773 supervised seconds). No Cargo target was created. Original receipts
+and earlier3016 pins remain separate; no universal native/performance result.
+
+Next reuse pure aggregate-returning Source helpers in existing resource matches.
+Parameterize the existing checkPure result/local-value predicate only for the
+Ownership caller, using exact already-admitted copyable shapes. Keep scalar
+helper parameters, transitive effects/provider/body checks, numeric-template
+scalar defaults and current caller/public ABI restrictions. Four Source drafts,
+16 independent histories and paired refusals are scratch-ready. Freeze and
+baseline before permission, then continue focused implementation. The broad
+regression for this batch is complete; avoid repeating it for each small step.
