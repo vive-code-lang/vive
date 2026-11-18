@@ -52,13 +52,12 @@ places entries:slots<KeyValue<K,V>>
 
 namespace btree
 
-fn len<K,V>(edit tree:BTreeMap<K,V>) -> size
-  with edit tree
-    size = tree.entries.len
+fn len<K,V>(tree:ref<BTreeMap<K,V>>) -> size = tree.entries.len
 
-fn read_len<K,V> tree -> size = tree.entries.len
+fn read_len<K,V>(tree:ref<BTreeMap<K,V>>) -> size
+  return len<K,V>(tree)?
 
-fn is_empty<K,V> edit tree -> empty
+fn is_empty<K,V>(tree:ref<BTreeMap<K,V>>) -> empty
   read_len tree n?
   empty = n == 0
 
@@ -1408,7 +1407,7 @@ fn btree_range_mut<K,V> take tree:BTreeMap<K,V> edit lower, lower_strict edit up
   drop(view)
   fail
 
-fn btree_iter_mut_len<K,V,M>(edit iter:ref<BTreeIterMut<K,V,M,BTreeFull>>) -> left
+fn btree_iter_mut_len<K,V,M>(iter:ref<BTreeIterMut<K,V,M,BTreeFull>>) -> left
   left = iter.left
 
 private fn tree_mut_step<K,V,M,S> take iter:BTreeIterMut<K,V,M,S> reverse -> entry, value ! iter
@@ -1521,7 +1520,7 @@ fn iter<K,V>(take tree:BTreeMap<K,V>) -> iter ! tree
   front, back = 0, split
   pack iter ..
 
-fn len<K,V>(edit iter:ref<BTreeIntoIter<K,V>>) -> left
+fn len<K,V>(iter:ref<BTreeIntoIter<K,V>>) -> left
   left = iter.entries.len
 
 namespace tree
@@ -1641,7 +1640,7 @@ instantiate IntoProjection(values, BTreeValues, V, K, other, item)
 
 namespace btree_into
 
-fn projection_len<K,V,M>(edit iter:ref<BTreeIntoProjection<K,V,M>>) -> n
+fn projection_len<K,V,M>(iter:ref<BTreeIntoProjection<K,V,M>>) -> n
   pairs = &iter.inner
   len pairs n?
 

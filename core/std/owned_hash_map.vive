@@ -47,9 +47,7 @@ places value:V
 places query:ref<K>
 places cells:slots<HmBucket<K,V>>
 
-fn map_len<K,V> edit map -> size
-  with edit map
-    size = map.cells.len
+fn map_len<K,V>(map:ref<HashMap<K,V>>) -> size = map.cells.len
 
 fn map_is_empty<K,V>(map:ref<HashMap<K,V>>) -> empty = map.cells.len == 0
 
@@ -529,7 +527,7 @@ static for (kind, Mode, Item, Other, left, right) in [(keys, MapOnlyKeys, K, V, 
     next iter.inner left right?
     drop(other)
 
-fn projection_len<K,V,M>(edit iter:ref<HashMapIntoProjection<K,V,M>>) -> n
+fn projection_len<K,V,M>(iter:ref<HashMapIntoProjection<K,V,M>>) -> n
   n = iter.inner.cells.len
 
 fn projection_pairs<K,V,M>(take iter:HashMapIntoProjection<K,V,M>) -> pairs:HashMapIntoIter<K,V> ! iter
@@ -550,7 +548,7 @@ fn drain<K,V> take map -> drain ! map
   into_iter map entries?
   pack drain entries
 
-fn drain_len<K,V>(edit drain:ref<HashMapDrain<K,V>>) -> count
+fn drain_len<K,V>(drain:ref<HashMapDrain<K,V>>) -> count
   count = drain.entries.cells.len
 
 fn drain_next<K,V> edit drain -> key, value
@@ -661,7 +659,7 @@ static for (kind, typeName) in [(iter, Key), (values, Only)]
 
 namespace map_iter_mut
 
-fn len<K,V,M>(edit iter:ref<HashMapIterMut<K,V,M>>) -> size
+fn len<K,V,M>(iter:ref<HashMapIterMut<K,V,M>>) -> size
   size = iter.state.left
 
 fn next<K,V,M>(take iter:HashMapIterMut<K,V,M>) -> entry:HashMapMutEntry<K,V,M>, value ! iter

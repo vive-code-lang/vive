@@ -72,7 +72,7 @@ bad_len3:
 end
 
 proc map_history in n:word reserve:word prune:word unused:word limit:word mode:word out:mutbytes rows?:word left?:word held?:word ok = rows left held err =
-  locals table:HashMap<word,owner> view:ref<HashMap<word,owner>> data:owner i:word rank:word flag:word
+  locals table:HashMap<word,owner> view:ref<HashMap<word,owner>> data:owner i:word rank:word flag:word observed:word
   call map_init<word,owner> table reserve ?
   set i 0
 fill:
@@ -103,7 +103,11 @@ open:
   eq mode 1 -> baseline read
 baseline:
   set rows 0
+  ref.local view table
   call map_len<word,owner> table left else bad_len
+  call map_len<word,owner> view observed else bad_len
+  eq observed left else bad_len
+  drop view
   set held 0xffffffffffffffff
   jump done
 read:
