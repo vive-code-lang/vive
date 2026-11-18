@@ -180,6 +180,18 @@ typedef struct vv_mutbytes {
     size_t len;
 } vv_mutbytes;
 
+/* Endpoint test shared by all projections of a signed-pitch window series.
+   The member check and offset are separate so the footprint is loop invariant. */
+static inline bool vv_byte_windows_fit(uint64_t len, uint64_t first, uint64_t width,
+                                       uint64_t pitch, uint64_t rows) {
+    if (!width || !rows) return true;
+    if (width > len || first > len - width) return false;
+    const bool back = pitch >> 63;
+    const uint64_t room = back ? first : len - width - first;
+    const vv_product_words travel = vv_word_product(rows - 1, back ? -pitch : pitch);
+    return !travel.hi && travel.lo <= room;
+}
+
 /* The host supplies live objects of the declared extent. Check the flat
    address ranges before entering Vive, without forming past-the-end pointers. */
 static inline bool vv_byte_range_valid(const void *data, size_t len) {

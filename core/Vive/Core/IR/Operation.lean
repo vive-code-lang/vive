@@ -22,6 +22,14 @@ structure CallRange (Word : Type) where
 
 abbrev CallWindow := CallRange Arg
 
+/-- Select one window from a series of equal widths. Pitch is a signed byte
+    displacement; rows and index are unsigned. -/
+structure WindowSeries (Word : Type) where
+  pitch : Word
+  rows : Word
+  index : Word
+  deriving Repr, Inhabited
+
 inductive RefRelation where
   | compare | equal
   deriving BEq, Repr, Inhabited
@@ -110,7 +118,7 @@ inductive Operation (Slot Word : Type) where
   | octetLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
   | octetFind (dst view needle : Slot) (reverse : Bool)
   | byteStore (view : Slot) (index value : Word) (layout : ByteLayout)
-  | openWindow (dst source : Slot) (start count : Word)
+  | openWindow (dst source : Slot) (start count : Word) (series : Option (WindowSeries Word))
   | openSpan (dst source : Slot) (start count : Word)
   | openSlice (dst source : Slot) (start count : Word)
   | equalViews (dst left right : Slot)

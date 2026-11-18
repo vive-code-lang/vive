@@ -1,5 +1,6 @@
 import Vive.IEEE
 import Vive.Core.ByteLayout
+import Vive.Core.RowWindows
 import Vive.Core.Span.Project
 import Vive.Core.Compaction.Cursor
 import Vive.Core.IndexedBuffer.Operations
@@ -60,6 +61,13 @@ def readArg (slots : Slots) : Arg → Result UInt64
   | .reg i => do
     let .word n ← liveAt slots i | throw "reference: expected word"
     return n
+
+private def readWindowStart (slots : Slots) (origin : Arg) (extent width : UInt64)
+    (series : Option (WindowSeries Arg)) : Result (Option UInt64) := do
+  let first ← readArg slots origin
+  let some series := series | return some first
+  return ByteRanges.RowWindows.offset? extent first width
+    (← readArg slots series.pitch) (← readArg slots series.rows) (← readArg slots series.index)
 
 private def readBuffer (slots : Slots) (i : Nat) : Result (Nat × Array Value) := do
   match ← liveAt slots i with
@@ -378,11 +386,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let frame := if borrowed then slots else slots.set! src none
     let opened := (fields.zip payload).foldl (fun (s : Slots) (i,v) => s.set! i (some (if borrowed then .reference v else v))) frame
     return ⟨true,opened,mem⟩
-  | .openWindow dst src atByte count => do
+  | .openWindow dst src atByte count series => do
     let view ← readByteView slots src
-    let off := (← readArg slots atByte).toNat
-    let n := (← readArg slots count).toNat
-    let some child := view.window off n | return ⟨false,slots,mem⟩
+    let n ← readArg slots count
+    let start ← readWindowStart slots atByte view.length.toUInt64 n series
+    let some child := start.bind (fun off => view.window off.toNat n.toNat) | return ⟨false,slots,mem⟩
     return ⟨true,slots.set! dst (some (.byteView child)),mem⟩
   | .pack dst fields => do
     let vs ← fields.mapM (liveAt slots)

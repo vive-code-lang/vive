@@ -196,13 +196,17 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     let l ← i left; let t ← refElem d l
     if op == "ref.cmp" then Requirements.Property.order.check p.records t else Requirements.Property.key.check p.records t
     return .relateRefs (if op == "ref.eq" then .equal else .compare) (← dst out) l (← d.typed right (.ref t))
-  | ["bytes.window", name, parent, start, count] =>
+  | "bytes.window" :: name :: parent :: start :: count :: args =>
     let result ← byteView name
     let src ← byteView parent
     if (result < d.arguments && (d.slot result).origins.isNone) || result == src then
       throw "a byte window requires a local or rooted result descriptor"
     unless (d.slot result).ty.acceptsCallArg (d.slot src).ty do throw "a shared window cannot grant mutable access"
-    return .openWindow result src (← w start) (← w count)
+    let series ← match args with
+      | [] => pure none
+      | [pitch, rows, index] => pure (some ⟨← w pitch, ← w rows, ← w index⟩)
+      | _ => throw "expected bytes.window child parent first width [pitch rows index]"
+    return .openWindow result src (← w start) (← w count) series
   | ["span.open", a, b, start, count] =>
     let view ← d.typed a .span
     let src ← i b
