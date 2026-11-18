@@ -10,7 +10,7 @@ from unittest.mock import patch
 CORE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(CORE / "tools"))
 from native_artifacts import export_local, export_many
-from native_objects import assemble_archive, compile_object
+from native_objects import assemble_archive, build_client, compile_object
 
 ENTRY = """import selected.vive
 proc score in val x:word value?:word tag?:word ok = value tag err =
@@ -68,7 +68,11 @@ int evaluate(void) {
 
         def evaluate():
             exe = work / "main"
-            subprocess.run([cc, work / "main.c", archive, "-o", exe], check=True)
+            def command(output):
+                return [cc, "main.c", "-L", work, "-lscore", "-o", output]
+
+            build_client(exe, command, cwd=work)
+            self.assertFalse(build_client(exe, command, cwd=work))
             return subprocess.run([exe]).returncode
 
         build()

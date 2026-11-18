@@ -6,7 +6,6 @@ import shlex
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
 
 from .avclient import client_link
 
@@ -42,13 +41,36 @@ def registered_object(build, rel, source, output, *flags):
     return output
 
 
-def link_client(build, source, output, objects=(), archives=()):
+def _client_command(build, source, output, objects, archives):
     cmd = client_link_cached(build).copy()
     i = cmd.index("ffprobe_g")
     cmd[i:i + 1] = [output, "-std=c11", "-D_DARWIN_C_SOURCE", "-I", build, "-I",
                     (build / "src").resolve(), source, *objects]
-    subprocess.run([*cmd, *archives], cwd=build, check=True)
+    return [*cmd, *archives]
+
+
+def link_client(build, source, output, objects=(), archives=()):
+    subprocess.run(_client_command(build, source, output, objects, archives), cwd=build, check=True)
     return output
+
+
+def cached_client(build, source, objects=(), archives=()):
+    """Reuse the public probe while its actual C and linker inputs are current."""
+    tools = str(Path(__file__).resolve().parents[3] / "core/tools")
+    if tools not in sys.path:
+        sys.path.insert(0, tools)
+    from native_build_inputs import locked
+    from native_objects import build_client
+
+    build, source = build.resolve(), source.resolve()
+    target = build / ".vive" / "clients" / source.relative_to(source.anchor).with_suffix("")
+
+    def command(output):
+        return _client_command(build, source, output, objects, archives)
+
+    with locked(target):
+        build_client(target, command, cwd=build)
+    return target
 
 
 client_link_cached = cache(client_link)
@@ -62,17 +84,16 @@ def compare_public_client(source):
             sys.path.insert(0, root)
         from ports.observations import first_difference
 
-        with TemporaryDirectory() as tmp:
-            def observe(directory, name):
-                client = link_client(directory, source, Path(tmp) / name)
-                return subprocess.check_output([client]).decode().splitlines(keepends=True)
+        def observe(directory):
+            client = cached_client(directory, source)
+            return subprocess.check_output([client]).decode().splitlines(keepends=True)
 
-            expected = observe(stock, "stock")
-            diff = first_difference(expected, observe(build, "checked"))
-            if diff:
-                print(f"{source.name}: {diff}")
-                return 1
-            print(f"{source.name}: {len(expected)} observations match stock")
-            return 0
+        expected = observe(stock)
+        diff = first_difference(expected, observe(build))
+        if diff:
+            print(f"{source.name}: {diff}")
+            return 1
+        print(f"{source.name}: {len(expected)} observations match stock")
+        return 0
 
     return compare
