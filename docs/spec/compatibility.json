@@ -12778,6 +12778,27 @@
         "surface/tests/resources/outcome-match-sites/Unchecked.lean",
         "surface/tests/resources/outcome-match-sites/TWO-OWNER.json"
       ]
+    },
+    "latest_numeric_outcome_batch_full": {
+      "actual_exit": 0,
+      "source": "84a5c7127a78f91476884c850093f29f6ec4be35",
+      "tools_source": "474f4763efe7c404e46836884e429f6ead72893e",
+      "methods": 3016,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "events": 9048,
+      "unique_ids": 3016,
+      "tools_unchanged": true,
+      "unittest_seconds": 709.08,
+      "suite_seconds": 712.8176588429487,
+      "supervisor_seconds": 717.1136576140416,
+      "cargo_target_created": false,
+      "cargo_target": "/tmp/vive-surface-batch-full-numeric-outcome-20261118/cargo-target",
+      "ledger_sha256": "6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec",
+      "receipt_directory": ".research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local",
+      "scope": "Subsequent query/effect/Doc/Bool/stdlib/S025 accumulated regression; exact original focused/native qualification pins remain.",
+      "limits": "No release-archive, benchmark, whole-agent token or native theorem claim"
     }
   }
 }
