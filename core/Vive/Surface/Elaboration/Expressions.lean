@@ -300,10 +300,13 @@ mutual
       let restricted : Ty → Bool
         | .view _ | .host _ | .hostSlice _ | .text => true
         | _ => false
-      if !q.env.resources.isEmpty || !q.env.ownerTypes.isEmpty || !q.env.privateCarriers.isEmpty ||
-          !q.env.hosts.isEmpty || q.task || q.env.signatures.toList.any (fun (_,f) =>
+      -- Resource graphs receive mandatory checked whole-helper certification in
+      -- Ownership.checkUnits. Mapping-only environments have no such authority.
+      let unvalidatedMappings := q.env.resources.isEmpty &&
+        (!q.env.ownerTypes.isEmpty || !q.env.privateCarriers.isEmpty)
+      if unvalidatedMappings || !q.env.hosts.isEmpty || q.task || q.env.signatures.toList.any (fun (_,f) =>
             f.effects.contains "spawn" || restricted f.result || f.params.any (fun p => restricted p.2)) then
-        atSite keyword.toSite "S_UNSUPPORTED" "scalar match values require a resource-free graph without host, view or task contexts"
+        atSite keyword.toSite "S_UNSUPPORTED" "scalar match values require ordinary or validated resource contexts without host, view or task authority"
       let some result := expected
         | atSite keyword.toSite "S_INFERENCE" "scalar match values require an already determined result context"
       let resultTy ← known keyword.toSite result "scalar match values require an already determined result context"

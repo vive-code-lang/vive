@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Ownership.Model
 import Vive.Surface.Ownership.Iteration
+import Vive.Surface.Elaboration.Templates
+import Vive.Surface.Profiles.Facts
 
 namespace Vive.Surface.Ownership
 
@@ -26,6 +28,7 @@ private structure Walk where
   fn : FunctionDecl
   result : Ty
   checked : Option CheckedFunction := none
+  independentScalarMatch : Bool := false
   expected : List Duty := []
   loops : Option (List Duty) := none
   /-- Only an outermost loop BODY can request an iteration-local acquisition. -/
@@ -230,7 +233,35 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         unless live.any (fun d => d.identity == .inl v.token.toSite.key) do
           problem c t.toSite "owner is unavailable or already consumed"
     return live
-  | .matchValue t .. => problem c t.toSite "scalar match values require a resource-free graph"
+  | .matchValue t value arms =>
+    let some checked := c.checked
+      | problem c t.toSite "resource scalar matches require checked ownership metadata" "S_UNSUPPORTED"
+    unless c.independentScalarMatch && live.isEmpty do
+      problem c t.toSite "resource scalar matches require a certified duty-free scalar helper" "S_UNSUPPORTED"
+    let some result := checked.exprs[t.toSite.key]?
+      | problem c t.toSite "resource scalar match result metadata is missing" "S_UNSUPPORTED"
+    let some input := checked.exprs[value.site.key]?
+      | problem c value.site "resource scalar match scrutinee metadata is missing" "S_UNSUPPORTED"
+    let variants := c.model.types.alternatives input.type
+    unless c.model.types.isScalar result.type && c.model.types.isOutcome input.type &&
+        !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
+      problem c t.toSite "resource scalar matches require exact scalar result and payload contracts" "S_UNSUPPORTED"
+    let entry ← eval c ls live value
+    unless entry.isEmpty do problem c value.site "scalar match scrutinee changes owner custody"
+    for (tag,names,_,arm) in arms do
+      let some (_,fields) := variants.find? (·.1 == tag.text)
+        | problem c tag.toSite "unknown scalar match alternative" "S_MATCH"
+      unless names.size == fields.size do problem c tag.toSite "scalar match payload arity differs" "S_MATCH"
+      let mut locals := ls
+      for name in names, field in fields do
+        if name.text != "_" then
+          unless checked.bindings[name.toSite.key]? == some field do
+            problem c name.toSite "scalar match payload metadata differs" "S_UNSUPPORTED"
+          -- Payload scope shadows even a same-spelled consumed outer owner.
+          locals := locals.insert name.text ⟨name,field⟩
+      unless (← eval c locals entry arm).isEmpty do
+        problem c arm.site "scalar match arm changes owner custody"
+    return entry
   | .unary _ a | .field a _ | .awaitTask _ a => eval c ls live a
   | .index a _ b => eval c ls (← eval c ls live a) b
   | .window a _ b z => eval c ls (← eval c ls (← eval c ls live a) b) z
@@ -486,6 +517,7 @@ structure Context where
   model : Model
   byName : Std.HashMap String CheckedFunction
   authored : Std.HashSet String
+  independentScalarMatches : Std.HashSet String := {}
   acquires : Std.HashSet String
   produces : Std.HashSet String
   terminals : Std.HashSet String
@@ -549,6 +581,39 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     terminals, directAcquires, storedTransitions, iterationFamily, phasePermission
   }
 
+private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl)
+    (result : Ty) (ownerLimit : Nat) (singleOwner : Std.HashSet String) : Walk := {
+  path, model := ctx.model, fn, ownerLimit, result
+  checked := ctx.byName[name]?
+  independentScalarMatch := ctx.independentScalarMatches.contains name
+  selected := singleOwner.contains name
+  authored := ctx.authored
+  acquires := ctx.acquires
+  produces := ctx.produces
+  terminals := ctx.terminals
+  directAcquires := ctx.directAcquires
+  storedTransitions := ctx.storedTransitions
+  phasePermission := ctx.phasePermission
+  iterationFamily := ctx.iterationFamily
+}
+
+/-- Derive authority from actual checked bodies, never a caller-supplied permit.
+    Whole-function purity is stronger than an empty duty list at one site. -/
+private def independentScalarMatches (types : TypeEnv) (typed : Array CheckedFunction) :
+    Except String (Std.HashSet String) := do
+  let mut certified : Std.HashSet String := {}
+  if types.resources.isEmpty then return certified
+  for checked in typed do
+    let .function fn := checked.decl.value | continue
+    let .statements body := fn.body | continue
+    let some site := Profiles.scalarMatchSite? body | continue
+    unless types.isScalar checked.result && checked.params.all (fun p => types.isScalar p.2) &&
+        fn.params.all (fun p => p.mode == .value) do
+      failAt checked.path site "S_UNSUPPORTED" "resource scalar matches require a whole pure scalar helper"
+    certified := certified.insert checked.decl.name.text
+  Elaboration.Templates.checkPure types typed certified
+  return certified
+
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
     (singleOwner : Std.HashSet String) : Except String Plan := do
   let model := ctx.model
@@ -587,22 +652,19 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
     if let .function fn := d.value then
       if let .statements stmts := fn.body then
         if let some sig := types.signatures[d.name.text]? then
-          let walk : Walk := {
-            path, model, fn, ownerLimit
-            result := sig.result
-            checked := ctx.byName[d.name.text]?
-            selected := singleOwner.contains d.name.text
-            authored := ctx.authored
-            acquires := ctx.acquires
-            produces := ctx.produces
-            terminals := ctx.terminals
-            directAcquires := ctx.directAcquires
-            storedTransitions := ctx.storedTransitions
-            phasePermission := ctx.phasePermission
-            iterationFamily := ctx.iterationFamily
-          }
+          let walk := functionWalk ctx path d.name.text fn sig.result ownerLimit singleOwner
           let plan ← analyzeFunction walk sig stmts
           funcs := funcs.insert d.name.text plan
+  -- Closed numeric instances are checked functions outside the authored module
+  -- declaration array. Their certified match bodies still need the duty walk.
+  for (name,checked) in ctx.byName do
+    unless checked.path == path && ctx.independentScalarMatches.contains name && !funcs.contains name do continue
+    let .function fn := checked.decl.value | continue
+    let .statements stmts := fn.body | continue
+    let some sig := types.signatures[name]?
+      | failAt path checked.decl.name.toSite "S_UNSUPPORTED" "checked scalar helper signature is missing"
+    let walk := functionWalk ctx path name fn sig.result ownerLimit singleOwner
+    funcs := funcs.insert name (← analyzeFunction walk sig stmts)
   return ⟨model,funcs⟩
 
 /-- First complete ordinary custody for the entire graph. A later unrelated loss
@@ -612,6 +674,8 @@ def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed
     (storedProviders : Std.HashSet String := {})
     (phasePermission : Iteration.Permission := {}) : Except String (Array Plan) := do
   let ctx := prepare units types typed storedProviders phasePermission
+  let certified ← independentScalarMatches types typed
+  let ctx := {ctx with independentScalarMatches := certified}
   let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}

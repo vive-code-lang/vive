@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.280 / contract 292.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4e715088f8e64e5ba6e5e0dfba2bbf73b96b8124`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.281 / contract 293.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -277,11 +277,35 @@ place written on that arm. No default domain value is invented; selected traps
 refuse before publication. Conservative bounds are restored across the join.
 Existing checked dispatch, guards, moves, labels and jumps suffice; Core needs
 no instruction, frame syntax, representation, ABI, grant or theorem extension.
-Initial resource/owner/private-carrier, host/view/text and task contexts remain
-excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
+Initial resource/owner/private-carrier contexts remain excluded except for
+certified duty-free scalar helpers under S-OUTCOME-017. Host/view/text and task
+contexts remain excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
 inside numeric templates, with unchanged exact scalar result and template
 signatures. Other template outcomes remain excluded. This is not a general
 custody-neutral or native refinement proof. [Surface scalar match rule](../../surface/spec/SPEC.md#s-outcome-016).
+
+Surface [S-OUTCOME-017](../../surface/spec/SPEC.md#s-outcome-017) separately
+certifies a whole ordinary pure scalar helper inside an admitted resource graph.
+Its scalar value parameters/result and complete scalar/Result Source closure
+carry no resource/provider/effect authority. The mandatory resource checker
+derives the certificate from checked functions, then validates empty incoming,
+post-scrutinee and per-arm duty states with exact arm-local payload metadata.
+Typed closed generated instances also receive that walk. Raw untyped metadata
+and resource-empty mapping-only environments do not authorize the expression.
+
+Owner-type/private-carrier maps may describe ordinary resource and acquisition
+representations; their presence is not proof that a helper touches an owner.
+Shared physical storage grants no Source nominal equivalence. Actual producer
+input/exit/output plans and designated finalizers remain authoritative. The
+owning caller uses its existing call/refusal cleanup boundary; the helper reuses
+ordinary scalar dispatch, guards, moves and jumps. No owner state is joined by
+the scalar emitter, and no direct live-duty match, owning return ABI, grant,
+instruction or theorem is added.
+
+At implementation/tools `8f85ea5ea`, the all-five build exits 0 in 78.670562 seconds and the explicit unchecked/mapping-only Lean check exits 0 in 0.969260 seconds. Two original 63-method focused attempts fail at provider control admission: first the input formal, then a missing refusal word. The exact additive correction at `a212f2181` uses the actual `x` formal and `Result[Tiny,Tiny]` singleton refusal contract; corrected 63 methods exit 0 (2.350 unittest / 2.473971 supervised seconds). At runtime source `a1211442e` with these tools and frozen packet `444a77a2c`, all 47 commands exit 0, with 8 Reference and 16 native observations over two independent success/trap histories, both call modes and O0/O2. Eight owned executables retire 125536 logical / 131072 allocated bytes. Separate Source/API and actual Core composition at `4f604408c` with the same tools passes one method (exit 0 / 0.232 unittest seconds): a scalar_join[T] closes one exact Tiny instance from the result context inside the owning caller, and both emitted Core call modes admit. This is no additional Reference/native generic-runtime qualification. The completed 2946-test full regression remains at earlier source `5b8a7974d` / tools `e0d146031`; it is not a fresh full-suite pass after this resource-composition change.
+Finite observations include no physical C finalizer event trace, general native
+refinement or performance/whole-agent gain.
+[Qualification](../../surface/tests/resources/independent-scalar-match/QUALIFIED.md).
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

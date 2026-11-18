@@ -1,0 +1,20 @@
+{
+  "schema": "resource-independent-match-origins-1",
+  "references": {
+    "ordinary-repack.vive": {
+      "path": "surface/tests/resources/finalizer-owned-results/ordinary-repack.vive",
+      "sha256": "a65c1b7359bb4318a806ddc36033a54d2cad4d58a0ce7fe31a48564fe614cb9b",
+      "git_blob": "d1e8b15fce00d424cb78b019e500b8d06782f673"
+    },
+    "provider.vive": {
+      "path": "surface/tests/resources/finalizer-owned-results/provider.vive",
+      "sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3",
+      "git_blob": "21307a118ee21f906ce96f4c8eafa36eac61db6c"
+    },
+    "host.c": {
+      "path": "surface/tests/resources/finalizer-owned-results/host.c",
+      "sha256": "6f8806fce5cb311fdc62d8c2f706530a238a4cd5e6fcd6e901ba4fe2638cd843",
+      "git_blob": "e61a075fcca97e7cae1dc576e4a232966c0cb49a"
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Specification changes
 
-## Draft 280 / contract 292 — calls across modules and borrowed C records
+## Draft 281 / contract 293 — calls across modules and borrowed C records
 
 A framed call reads its parameter modes and ordered results from the declaration
 visible at the call site. Imported procedures and public C bindings use that
@@ -27,6 +27,26 @@ explicit conversions for mixed inputs. Region planning tracks descriptor
 stability and payload effects. Grouping stores must preserve the written
 prefix on refusal. [Storage](../../core/spec/SPEC.md#vc-005) ·
 [Optimization](../../core/spec/SPEC.md#vc-016)
+
+## Draft 280 / contract 292 — duty-free scalar helper composition
+
+S-OUTCOME-017 is an explicit successor scope for S-OUTCOME-016 resource-graph
+composition. It requires whole pure scalar helper/callee certification and a
+checked empty-duty walk across scrutinee and each separately scoped arm.
+Representation-map presence is not local custody authority; resource-empty
+mapping environments reject. Owning callers retain their ordinary call/refusal
+cleanup boundary. Direct live-duty matches and arbitrary empty sites in owner-
+producing functions remain excluded. Typed generated instances receive the walk.
+
+Both references, VC-003/VC-004 and development/match mirrors preserve exact Source
+nominals, actual producer/finalizer mappings and existing owner ABI. No emitter
+owner-state join, Core instruction, frame syntax, grant or theorem change is
+required. Exact additive records preserve the historical combined graph refusal
+and both invalid provider attempts before the admitted correction.
+
+At implementation/tools `8f85ea5ea`, the all-five build exits 0 in 78.670562 seconds and the explicit unchecked/mapping-only Lean check exits 0 in 0.969260 seconds. Two original 63-method focused attempts fail at provider control admission: first the input formal, then a missing refusal word. The exact additive correction at `a212f2181` uses the actual `x` formal and `Result[Tiny,Tiny]` singleton refusal contract; corrected 63 methods exit 0 (2.350 unittest / 2.473971 supervised seconds). At runtime source `a1211442e` with these tools and frozen packet `444a77a2c`, all 47 commands exit 0, with 8 Reference and 16 native observations over two independent success/trap histories, both call modes and O0/O2. Eight owned executables retire 125536 logical / 131072 allocated bytes. Separate Source/API and actual Core composition at `4f604408c` with the same tools passes one method (exit 0 / 0.232 unittest seconds): a scalar_join[T] closes one exact Tiny instance from the result context inside the owning caller, and both emitted Core call modes admit. This is no additional Reference/native generic-runtime qualification. The completed 2946-test full regression remains at earlier source `5b8a7974d` / tools `e0d146031`; it is not a fresh full-suite pass after this resource-composition change.
+Finite publication/held0 observations establish no C finalizer event count/order,
+general custody-neutral expression join or performance/whole-agent gain.
 
 ## Draft 279 / contract 291 — pure Result computations in numeric templates
 
@@ -5023,4 +5043,6 @@ Interface review at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`: Review S-OUTCOME
 
 Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-003 all-arm template scopes and clone/call accounting plus pure scalar-payload Result intermediate/helper-result admission; retain scalar parameters, exact nominal specialization and transitive effect/provider refusals. Full2946 and runtime108 observed at5b8/tools e0d.
 
-Interface review at `4e715088f8e64e5ba6e5e0dfba2bbf73b96b8124`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
+Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME-017 mandatory whole-helper purity derivation, expression-match discovery, exact typed empty-flow ownership walks and generated-instance custody coverage; retain ordinary producer/finalizer mappings, existing emitter and no direct live-duty join. Qualified build/raw/focused/runtime pins are separate from prior full.
+
+Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
