@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MP2/MP3 format probing from FFmpeg's libavformat/mp3dec.c.
-import ../frame.vive
+import ../header/observe.vive
 import ../id3.vive
 
 places: word
@@ -13,7 +13,7 @@ fn stream_key header -> key
 
 # len excludes the caller's AVProbeData padding; ID3 may inspect that padding.
 # A candidate must account for both full frames and emulated syncs inside them.
-fn probe src:bytes fields:mutbytes len extension maxProbe -> score
+fn probe writer, src:bytes fields:mutbytes len extension maxProbe -> score
   end = if len >= 4 then len - 4 else 0
   first = 0
   while first < end
@@ -27,7 +27,7 @@ fn probe src:bytes fields:mutbytes len extension maxProbe -> score
     base, frames, total = at, 0, 0
     while base < end
       header = src.u32be[base]
-      invoke mpa_header_fields header fields size else series_end
+      invoke mpa_observed_header header fields writer size else series_end
       if !size
         drop size
         goto series_end

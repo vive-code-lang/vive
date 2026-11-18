@@ -3,6 +3,10 @@
 # aarch64/mpegaudiodsp_neon.S (Copyright (c) 2014 Janne Grunau).
 # Eight-tap synthesis window, Copyright (c) Fabrice Bellard and FFmpeg contributors.
 
+import arithmetic.vive
+
+import ordered.vive
+
 places: word
 
 arithmetic wrapping
@@ -20,7 +24,28 @@ private fn coefficient win:bytes pos -> weight:f32
 
 # Initializing directly from the first product preserves its zero sign. For a
 # negative dot, the final operation can negate both the addend and product.
-private fn dot8 history dct win:bytes fused first_product negate_last p w step subtract initial -> result
+private fn store_sample pcm:mutbytes sample word
+  pcm.u32le[sample << 2] = word
+
+# AArch64's alternate handling preserves the sign of a NaN operand in FNEG.
+private fn window_neg x:f32 alternate:word -> value:f32
+  bits = x.bits
+  if alternate == 0 || (bits & 0x7fffffff) <= 0x7f800000
+    bits ^= 0x80000000
+  fp.from_bits value bits ?
+
+# Each SIMD multiply keeps one operand in its destination register. Its NaN
+# payload wins if both the history and the caller's coefficient are NaNs.
+private fn window_product x y:f32 ordered weight_first tap:word -> product:f32
+  if ordered != 0
+    if (weight_first >> tap) & 1
+      product = mp3_ordered_mul(y, x, 1)?
+      return
+    product = mp3_ordered_mul(x, y, 1)?
+    return
+  product = mp3_math_mul(x, y)?
+
+private fn dot8 history dct win:bytes fused alternate product_first ordered weight_first first_product negate_last p w step subtract initial -> result
   let x y prod sum:f32
   fp.from_bits sum initial ?
   pos, coeff, i = p, w, 0
@@ -29,22 +54,32 @@ private fn dot8 history dct win:bytes fused first_product negate_last p w step s
     y = coefficient(win, coeff)?
     if first_product != 0
       if i == 0
-        sum = x * y
+        sum = window_product(x, y, ordered, weight_first, i)?
+        if first_product == 3
+          sum = window_neg(sum, alternate)?
         goto advance
+      if first_product == 2
+        if i == 1
+          y = window_neg(y, alternate)?
+          prod = mp3_ordered_mul(y, x, ordered)?
+          sum = mp3_ordered_sub(prod, sum, ordered)?
+          goto advance
     if negate_last != 0
       if i == 7
-        x = -x
-        sum = -sum
+        y = window_neg(y, alternate)?
+        sum = window_neg(sum, alternate)?
     if fused != 0
       if subtract != 0
-        x = -x
-      fp.fma sum x y sum
+        y = window_neg(y, alternate)?
+      sum = mp3_math_fma(y, x, sum)?
       goto advance
-    prod = x * y
+    prod = window_product(x, y, ordered, weight_first, i)?
     if subtract == 0
-      sum += prod
+      # Clang's split x86 sums accumulate in each new product register.
+      # Its payload survives when the running sum is also NaN.
+      sum = if (product_first >> i) & 1 then mp3_ordered_add(prod, sum, ordered)? else mp3_ordered_add(sum, prod, ordered)?
       goto advance
-    sum -= prod
+    sum = mp3_ordered_sub(sum, prod, ordered)?
     advance:
     i += 1
     pos += 64
@@ -52,12 +87,9 @@ private fn dot8 history dct win:bytes fused first_product negate_last p w step s
   until i >= 8
   result = sum.bits
 
-private fn store_sample pcm:mutbytes sample word
-  pcm.u32le[sample << 2] = word
-
 # The paired window alternates the two history positions at each tap. Combining
 # the two partial dot products afterwards changes the binary32 rounding.
-private fn paired_window history dct win:bytes edit pcm:mutbytes
+private fn paired_window history dct win:bytes edit pcm:mutbytes alternate
   let a b x y weight:f32
   i = 0
   while i < 16
@@ -68,66 +100,97 @@ private fn paired_window history dct win:bytes edit pcm:mutbytes
       x = history_sample(history, dct, tap + 16 + i)?
       y = history_sample(history, dct, tap + 48 - i)?
       weight = coefficient(win, tap + i)?
-      fp.fma a x weight a
-      y = -y
+      a = mp3_math_fma(weight, x, a)?
       weight = coefficient(win, tap + 32 + i)?
-      fp.fma a y weight a
-      if i != 0
-        x = -x
-        weight = coefficient(win, tap + 32 - i)?
-        fp.fma b x weight b
-        weight = coefficient(win, tap + 64 - i)?
-        fp.fma b y weight b
+      weight = window_neg(weight, alternate)?
+      a = mp3_math_fma(weight, y, a)?
+      # The NEON instructions execute the reflected lane for i=0 as well.
+      weight = coefficient(win, tap + 32 - i)?
+      weight = window_neg(weight, alternate)?
+      b = mp3_math_fma(weight, x, b)?
+      weight = coefficient(win, tap + 64 - i)?
+      weight = window_neg(weight, alternate)?
+      b = mp3_math_fma(weight, y, b)?
       tap += 64
     until tap == 512
     store_sample(pcm, i, a.bits)?
     if i != 0
       store_sample(pcm, 32 - i, b.bits)?
+    else
+      store_sample(pcm, 16, b.bits)?
     i += 1
-  middle = dot8(history, dct, win, 1, 0, 0, 32, 48, 64, 1, 0)?
+  # The second lane of the middle dot raises exceptions before its value is discarded.
+  unused = dot8(history, dct, win, 1, alternate, 0, 0, 0, 0, 0, 33, 49, 64, 1, 0)?
+  store_sample pcm 16 unused?
+  middle = dot8(history, dct, win, 1, alternate, 0, 0, 0, 0, 0, 32, 48, 64, 1, 0)?
   store_sample pcm 16 middle?
 
 # Scalar accumulation can contract products and can negate a dot product after
 # summing it. Paths 0, 3, 5 and 6 record the two independent choices. The SSE
 # window has distinct signed-zero rules for planar (1) and interleaved output
-# (2). The NEON window pairs products at each tap (4).
-fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produced
+# (2). The NEON window pairs products at each tap (4). Bit 3 records the
+# split compiler prefix. Bits 4–6 record AArch64 alternate handling, grouped
+# x86 sums and a unit output stride for the last three grouped pairs.
+fn mp3_float_window history dct win:bytes edit pcm:mutbytes order dither -> produced
   let left right out start:f32
   plus_flag, acc_empty, one, sixteen, middle_base, first_end, pitch = 0, 0, 1, 16, 32, 48, 64
-  guard path <= 6
-  static for (source, offset) in [(history, 2048), (dct, 128), (win, 3072), (pcm, 128)]
+  path = order & 7
+  negative_prefix = (order >> 3) & 1
+  alternate = (order >> 4) & 1
+  grouped, planar = (order >> 5) & 1, order >> 6
+  guard path <= 6, planar <= 1
+  scalar = if path == 0 then 1 else (if path >= 3 then 1 else 0)
+  window_bytes = if path == 4 then 3072 else (if scalar != 0 then 2048 else 3072)
+  guard win.len >= window_bytes
+  static for (source, offset) in [(history, 2048), (dct, 128), (pcm, 128)]
     n = source.len
     guard offset <= n
   zero = 0
   if path == 4
-    paired_window(history, dct, win, edit pcm)?
+    paired_window(history, dct, win, edit pcm, alternate)?
     produced = 32
     return
   fused = if path == 6 then 1 else (if path == 3 then 1 else 0)
   negative_dot = if path == 5 then 1 else (if path == 3 then 1 else 0)
-  scalar = if path == 0 then 1 else (if path >= 3 then 1 else 0)
+  product_first = if negative_prefix then 255 else 0
+  ordered = if scalar then (negative_prefix | grouped) else 1
+  weight_first = 255
   first_product = negate_last = 0
   if scalar != 0
     guard dither <= 0xffffffff
-    if dither >= 0x80000000
-      n = 0x100000000 - dither
-      fp.of_word start n
-      start = -start
-      goto dither_ready
-    fp.of_word start dither
-    dither_ready:
+    start = mp3_math_from_i32(dither)?
     n = start.bits
     a = dot8(.., sixteen, zero, pitch, plus_flag, n)?
     b = dot8(.., first_end, middle_base, pitch, one, a)?
     goto first_ready
+  # The SSE callback computes these packed lanes before replacing or ignoring
+  # their results. Their FP status remains visible to the caller.
+  static for (position, coefficient, spacing, weights, center) in [(16, 512, 16, 0, false), (32, 48, 64, 255, true), (32, 640, 16, 0, false)]
+    weight_first = weights
+    unused = dot8(.., position, coefficient, spacing, one, acc_empty)?
+    static if center
+      if path == 1
+        # sumc[16] is unwritten upstream. Zero defines the discarded planar
+        # lane without inheriting unrelated stack data in its FP status.
+        fp.from_bits left zero ?
+        fp.from_bits right unused ?
+        out = mp3_ordered_add(left, right, 1)?
+        unused = out.bits
+    store_sample pcm zero unused?
+    drop unused
+  weight_first = 255
   a = dot8(.., sixteen, zero, pitch, one, acc_empty)?
+  if grouped
+    product_first = 1
   b = dot8(.., first_end, middle_base, pitch, plus_flag, a)?
+  if grouped
+    product_first = 0
   fp.from_bits right b ?
   if path == 1
     fp.from_bits left zero ?
-    out = left - right
+    out = mp3_math_sub(left, right)?
     goto zero_ready
-  out = -right
+  out = mp3_math_neg(right)?
   zero_ready:
   b = out.bits
   first_ready:
@@ -139,15 +202,35 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
     j = 16 - i
     if scalar != 0
       first_product = negative_dot
+      weight_first = 255
+      if grouped
+        # The scalar function vectorizes twelve pairs, then emits two pairs
+        # together and one tail. Its add destinations select different NaNs.
+        product_first = 0
+        if i == 15
+          weight_first, product_first = 0, 0x66
+        else if i >= 13
+          product_first = if planar then 0x7e else 0xf0
       a = dot8(.., i, pitch, plus_flag, acc_empty)?
       w = 32 - i
       backward = if negative_dot != 0 then plus_flag else one
+      if negative_prefix != 0
+        first_product = 2
+      weight_first = 2
+      if grouped
+        first_product, weight_first, product_first = 3, 255, 0
       c = dot8(.., pitch, backward, acc_empty)?
       p = 48 - i
       w = 32 + i
+      weight_first = 255
       first_product = 0
+      if grouped && i >= 13
+        weight_first = if i == 15 then 0 else 128
       b = dot8(.., pitch, one, a)?
       w = 64 - i
+      weight_first = 0
+      if grouped && i >= 13
+        weight_first = if i == 15 then 191 else 255
       negate_last = negative_dot
       d = dot8(.., pitch, backward, c)?
       negate_last = 0
@@ -155,24 +238,28 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
         goto write_pair
       fp.from_bits left zero ?
       fp.from_bits right d ?
-      out = left + right
+      out = mp3_math_add(left, right)?
       d = out.bits
       goto write_pair
+    weight_first = 255
     a = dot8(.., i, pitch, one, acc_empty)?
     w = 512 + i
+    weight_first = 0
     c = dot8(.., sixteen, one, acc_empty)?
     p = 32 + j
     w = 48 + j
+    weight_first = 255
     b = dot8(.., pitch, one, acc_empty)?
     w = 640 + j
+    weight_first = 0
     d = dot8(.., sixteen, one, acc_empty)?
     fp.from_bits left d ?
     fp.from_bits right a ?
-    out = left - right
+    out = mp3_ordered_sub(left, right, 1)?
     fp.from_bits left b ?
     fp.from_bits right c ?
     b = out.bits
-    out = left + right
+    out = if path == 1 then mp3_ordered_add(right, left, 1)? else mp3_ordered_add(left, right, 1)?
     d = out.bits
     write_pair:
     store_sample pcm i b?
@@ -181,7 +268,11 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
     drop a, b, c, d
     i += 1
   until i >= 16
-  first_product = negate_last = negative_dot
+  weight_first = 0xfe
+  first_product = if negative_prefix == 0 then negative_dot else 2
+  if grouped
+    first_product, weight_first, product_first = 3, 255, 0
+  negate_last = negative_dot
   backward = if negative_dot != 0 then plus_flag else one
   a = dot8(.., middle_base, first_end, pitch, backward, acc_empty)?
   store_sample pcm sixteen a?

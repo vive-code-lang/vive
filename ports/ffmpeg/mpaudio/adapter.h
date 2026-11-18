@@ -126,29 +126,6 @@ static int vive_mp3_exponents_for(MPADecodeContext *s, GranuleDef *g, int16_t *e
     return written == 576 * sizeof(*exponents) ? 0 : AVERROR_EXTERNAL;
 }
 
-#if USE_FLOATS
-static void vive_mp3_small(INTFLOAT *dest, const void *magnitude, int negative)
-{
-    uint32_t bits = AV_RN32A(magnitude);
-    bits ^= (uint32_t)negative << 31;
-    AV_WN32A(dest, bits);
-}
-
-static void vive_mp3_pair_value(INTFLOAT *dest, int sample, int exponent)
-{
-    int magnitude = abs(sample);
-    if (!magnitude) {
-        *dest = 0;
-    } else if (magnitude < 15) {
-        vive_mp3_small(dest, RENAME(expval_table)[exponent] + magnitude, sample < 0);
-    } else {
-        int value = l3_unscale(magnitude, exponent);
-        *dest = sample < 0 ? -value : value;
-    }
-}
-
-#endif
-
 #if !USE_FLOATS
 static int vive_mp3_requant(GranuleDef *g, const uint8_t *quant, const int16_t *exponents, int pairs)
 {
@@ -196,16 +173,32 @@ static int vive_mp3_synthesis(MPADecodeContext *s, int ch, int slot, OUT_INT *sa
 }
 #endif
 
+#if USE_FLOATS
+#include "vive_mp3_stereo_order.h"
+#endif
+
 static int vive_mp3_stereo(MPADecodeContext *s, GranuleDef *left, GranuleDef *right)
 {
     uint64_t lines;
-    if (!RENAME(vive_mp3_stereo)((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
-                               (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
-                               right->scale_factors, sizeof(right->scale_factors), s->sample_rate_index,
-                               right->block_type, right->switch_point, s->lsf, right->scalefac_compress,
-                               s->mode_ext, HAVE_BIGENDIAN, &lines))
-        return USE_FLOATS ? 0 : AVERROR_INVALIDDATA;
-    return lines <= 576 ? 1 : AVERROR_EXTERNAL;
+#if USE_FLOATS
+    ViveMpaStereoFloat *const workers[] = {vive_mp3_stereo_registered, vive_mp3_stereo_host};
+    for (size_t i = 0; i < FF_ARRAY_ELEMS(workers); i++)
+        if (workers[i]((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
+                       (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
+                       right->scale_factors, sizeof(right->scale_factors),
+                       (const uint8_t *)is_table_lsf, sizeof(is_table_lsf), s->sample_rate_index,
+                       right->block_type, right->switch_point, s->lsf, right->scalefac_compress,
+                       s->mode_ext, HAVE_BIGENDIAN, mp3_stereo_order(s->butterflies_float), &lines))
+            return lines <= 576 ? 1 : AVERROR_EXTERNAL;
+#else
+    if (vive_mp3_stereo_fixed((uint8_t *)left->sb_hybrid, sizeof(left->sb_hybrid),
+                              (uint8_t *)right->sb_hybrid, sizeof(right->sb_hybrid),
+                              right->scale_factors, sizeof(right->scale_factors), s->sample_rate_index,
+                              right->block_type, right->switch_point, s->lsf, right->scalefac_compress,
+                              s->mode_ext, HAVE_BIGENDIAN, &lines))
+        return lines <= 576 ? 1 : AVERROR_EXTERNAL;
+#endif
+    return AVERROR_INVALIDDATA;
 }
 
 #endif

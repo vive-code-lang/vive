@@ -164,7 +164,7 @@ static int mp3_read_probe(const AVProbeData *p)
 {
     ViveMpaFields fields;
     uint64_t score;
-    return vive_mpa_demux_probe(p->buf, (size_t)p->buf_size + AVPROBE_PADDING_SIZE, (uint8_t *)&fields,
+    return vive_mpa_demux_probe(VIVE_MPA_HEADER_OBSERVER, p->buf, (size_t)p->buf_size + AVPROBE_PADDING_SIZE, (uint8_t *)&fields,
                                 sizeof(fields), p->buf_size, AVPROBE_SCORE_EXTENSION, PROBE_BUF_MAX, &score) ? (int)score : 0;
 }
 
@@ -173,7 +173,7 @@ static int mp3_read_header(AVFormatContext *s)
     MpaDemuxIO job = { s, NULL };
     ViveMpaFields fields;
     uint64_t status;
-    return vive_mpa_demux_open((uintptr_t)&job, (uint8_t *)&fields, sizeof(fields), &status) ? (int)status : AVERROR_EXTERNAL;
+    return vive_mpa_demux_open(VIVE_MPA_HEADER_OBSERVER, (uintptr_t)&job, (uint8_t *)&fields, sizeof(fields), &status) ? (int)status : AVERROR_EXTERNAL;
 }
 
 static int mp3_read_packet(AVFormatContext *s, AVPacket *pkt)
@@ -190,7 +190,7 @@ static int mp3_seek(AVFormatContext *s, int stream, int64_t stamp, int flags)
     MP3DecContext *m = s->priv_data;
     ViveMpaFields fields;
     uint64_t status;
-    return vive_mpa_demux_seek((uintptr_t)&job, stamp, flags, !!(flags & AVSEEK_FLAG_BACKWARD),
+    return vive_mpa_demux_seek(VIVE_MPA_HEADER_OBSERVER, (uintptr_t)&job, stamp, flags, !!(flags & AVSEEK_FLAG_BACKWARD),
                                !!(s->flags & AVFMT_FLAG_FAST_SEEK), m->xing_toc, m->usetoc, m->is_cbr,
                                s->streams[0]->duration, m->header_filesize, ffformatcontext(s)->data_offset,
                                m->frames, m->frame_duration, (uint8_t *)&fields, sizeof(fields), &status) ? (int)status : AVERROR_EXTERNAL;

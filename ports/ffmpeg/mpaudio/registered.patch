@@ -587,7 +587,48 @@
  #include "mathops.h"
  #include "mpegaudiodsp.h"
  #include "mpegaudio.h"
-@@ -196,6 +200,10 @@
+@@ -69,6 +73,10 @@
+ #   define SHR(a,b)       (((int)(a))>>(b))
+ #   define FIXR(a)        ((int)((a) * FRAC_ONE + 0.5))
+ #   define FIXHR(a)       ((int)((a) * (1LL<<32) + 0.5))
++#endif
++
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_synth_dsp.h"
+ #endif
+ 
+ /** Window for MDCT. Actually only the elements in [0,17] and
+@@ -133,6 +141,11 @@
+     int64_t sum, sum2;
+ #endif
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++    if (vive_mpa_apply(synth_buf, window, dither_state, samples, incr,
++                       mp3_window_order(1, incr == 1), true))
++        return;
++#endif
+     /* copy to avoid wrap */
+     memcpy(synth_buf + 512, synth_buf, 32 * sizeof(*synth_buf));
+ 
+@@ -181,6 +194,12 @@
+                                  OUT_INT *samples, ptrdiff_t incr,
+                                  MPA_INT *sb_samples)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO
++    ViveMpaSlot slot = { s, synth_buf_ptr, window, sb_samples, dither_state, samples, incr };
++    uint64_t next;
++    av_assert0(RENAME(vive_mpa_synth_filter)((uintptr_t)&slot, *synth_buf_offset, &next));
++    *synth_buf_offset = next;
++#else
+     MPA_INT *synth_buf;
+     int offset;
+ 
+@@ -192,10 +211,15 @@
+ 
+     offset = (offset - 32) & 511;
+     *synth_buf_offset = offset;
++#endif
+ }
  
  static av_cold void mpa_synth_init(MPA_INT *window)
  {
@@ -598,7 +639,7 @@
      int i, j;
  
      /* max = 18760, max sum over all 16 coefs : 44736 */
-@@ -221,6 +229,7 @@
+@@ -221,6 +245,7 @@
      for(i=0; i < 8; i++)
          for(j=0; j < 16; j++)
              window[512+128+16*i+j] = window[64*i+48-j];
@@ -619,7 +660,21 @@
  
  #define DECL(CPU)\
  static void imdct36_blocks_ ## CPU(float *out, float *buf, float *in, int count, int switch_point, int block_type);\
-@@ -241,6 +245,10 @@
+@@ -194,6 +198,13 @@
+     *out = sum;
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO && ARCH_X86_64
++int ff_vive_mpa_window_is_sse(const MPADSPContext *s);
++int ff_vive_mpa_window_is_sse(const MPADSPContext *s)
++{
++    return s->apply_window_float == apply_window_mp3;
++}
++#endif
+ #endif /* HAVE_6REGS && HAVE_SSE_INLINE */
+ 
+ #if HAVE_X86ASM
+@@ -241,6 +252,10 @@
  
  av_cold void ff_mpadsp_init_x86_tabs(void)
  {
@@ -630,7 +685,7 @@
      int i, j;
      for (j = 0; j < 4; j++) {
          for (i = 0; i < 40; i ++) {
-@@ -254,6 +262,7 @@
+@@ -254,6 +269,7 @@
              mdct_win_sse[1][j][4*i + 3] = ff_mdct_win_float[j + 4][i];
          }
      }
@@ -638,6 +693,31 @@
  }
  
  av_cold void ff_mpadsp_init_x86(MPADSPContext *s)
+@@ -288,3 +304,24 @@
+ #endif
+ #endif /* HAVE_X86ASM */
+ }
++
++#if CONFIG_LIBVIVE_MPAUDIO
++int ff_vive_mpa_imdct36_order(const MPADSPContext *s);
++int ff_vive_mpa_imdct36_order(const MPADSPContext *s)
++{
++    if (s->imdct36_blocks_float == ff_imdct36_blocks_float)
++        return 0;
++#if HAVE_X86ASM && HAVE_SSE
++    if (s->imdct36_blocks_float == imdct36_blocks_sse2)
++        return 2;
++    if (s->imdct36_blocks_float == imdct36_blocks_sse3 ||
++        s->imdct36_blocks_float == imdct36_blocks_ssse3)
++        return 1;
++#endif
++#if HAVE_X86ASM && HAVE_AVX_EXTERNAL
++    if (s->imdct36_blocks_float == imdct36_blocks_avx)
++        return 3;
++#endif
++    return -1;
++}
++#endif
 --- a/libavcodec/mpegaudioenc.c
 +++ b/libavcodec/mpegaudioenc.c
 @@ -43,6 +43,9 @@
@@ -709,3 +789,133 @@
  const FFCodecParser ff_ahx_parser = {
      PARSER_CODEC_LIST(AV_CODEC_ID_AHX),
      .priv_data_size = sizeof(AHXParseContext),
+--- a/libavcodec/mpegaudio.c
++++ b/libavcodec/mpegaudio.c
+@@ -27,6 +27,17 @@
+ #include "mpegaudio.h"
+ 
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include <vive_mpaudio.h>
++#include "libavutil/avassert.h"
++
++int ff_mpa_l2_select_table(int bitrate, int nb_channels, int freq, int lsf)
++{
++    uint64_t table;
++    av_assert0(vive_mpa_alloc_select_kbps(bitrate, nb_channels, freq, lsf, &table));
++    return table;
++}
++#else
+ /* bitrate is in kb/s */
+ int ff_mpa_l2_select_table(int bitrate, int nb_channels, int freq, int lsf)
+ {
+@@ -48,3 +59,4 @@
+     }
+     return table;
+ }
++#endif
+--- a/libavformat/mp3enc.c
++++ b/libavformat/mp3enc.c
+@@ -39,6 +39,7 @@
+ #include "libavutil/mathematics.h"
+ #include "libavutil/replaygain.h"
+ 
++#if !CONFIG_LIBVIVE_MPAUDIO
+ static int id3v1_set_string(AVFormatContext *s, const char *key,
+                             uint8_t *buf, int buf_size)
+ {
+@@ -92,6 +93,8 @@
+     return count;
+ }
+ 
++#endif
++
+ #define XING_NUM_BAGS 400
+ #define XING_TOC_SIZE 100
+ // size of the XING/LAME data, starting from the Xing tag
+@@ -137,6 +140,9 @@
+     PacketList queue;
+ } MP3Context;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_mux_adapter.h"
++#else
+ static const uint8_t xing_offtbl[2][2] = {{32, 17}, {17, 9}};
+ 
+ /*
+@@ -507,6 +513,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static const AVOption options[] = {
+     { "id3v2_version", "Select ID3v2 version to write. Currently 3 and 4 are supported.",
+       offsetof(MP3Context, id3v2_version), AV_OPT_TYPE_INT, {.i64 = 4}, 0, 4, AV_OPT_FLAG_ENCODING_PARAM},
+@@ -524,6 +532,7 @@
+     .version        = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if !CONFIG_LIBVIVE_MPAUDIO
+ static int mp3_write_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+     MP3Context *mp3 = s->priv_data;
+@@ -634,6 +643,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ static void mp3_deinit(struct AVFormatContext *s)
+ {
+--- a/libavcodec/dct32_template.c
++++ b/libavcodec/dct32_template.c
+@@ -22,6 +22,9 @@
+ #include "dct32.h"
+ #include "mathops.h"
+ #include "libavutil/internal.h"
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_synth_dct.h"
++#endif
+ 
+ #ifdef CHECKED
+ #define SUINT   int
+@@ -133,6 +136,16 @@
+              val16, val17, val18, val19, val20, val21, val22, val23,
+              val24, val25, val26, val27, val28, val29, val30, val31;
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#if DCT32_FLOAT
++    if (vive_mpa_float_dct(out, tab_arg, VIVE_MPA_SCALAR_DCT_PROFILE))
++        return;
++#else
++    if (vive_mpa_fixed_dct(out, tab_arg))
++        return;
++#endif
++#endif
++
+     /* pass 1 */
+     BF0( 0, 31, COS0_0 , 1);
+     BF0(15, 16, COS0_15, 5);
+--- a/libavformat/rtpdec_mpa_robust.c
++++ b/libavformat/rtpdec_mpa_robust.c
+@@ -35,6 +35,9 @@
+     AVIOContext *fragment;
+ };
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_rtp_adapter.h"
++#else
+ static void mpa_robust_close_context(PayloadContext *data)
+ {
+     ffio_free_dyn_buf(&data->fragment);
+@@ -190,6 +193,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const RTPDynamicProtocolHandler ff_mpeg_audio_robust_dynamic_handler = {
+     .enc_name          = "mpa-robust",
+     .codec_type        = AVMEDIA_TYPE_AUDIO,

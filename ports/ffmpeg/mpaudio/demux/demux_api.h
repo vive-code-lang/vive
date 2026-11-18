@@ -5,10 +5,10 @@
 #include <stdint.h>
 #include <stddef.h>
 
-bool vive_mpa_demux_probe(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
-bool vive_mpa_demux_open(uint64_t, uint8_t *, size_t, uint64_t *);
+bool vive_mpa_demux_probe(uint64_t writer, const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool vive_mpa_demux_open(uint64_t writer, uint64_t, uint8_t *, size_t, uint64_t *);
 bool vive_mpa_demux_packet(uint64_t, uint64_t, uint64_t, uint64_t *);
-bool vive_mpa_demux_seek(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+bool vive_mpa_demux_seek(uint64_t writer, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint8_t *, size_t, uint64_t *);
 
 bool ff_vive_mpa_demux_start(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);

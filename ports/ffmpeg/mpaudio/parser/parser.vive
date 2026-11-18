@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MPEG audio packet parser from FFmpeg 8.1.1 libavcodec/mpegaudio_parser.c.
 # Copyright (c) 2003 Fabrice Bellard and Michael Niedermayer.
-import ../frame.vive
+import ../header/observe.vive
 
 places: word
 arithmetic wrapping
 namespace mpa_parse
 
-private fn frame_bytes rolling, info:mutbytes -> bytes
+private fn frame_bytes writer rolling, info:mutbytes -> bytes
   on fail goto missing
-  bytes = mpa_header_fields(rolling, info)?
+  bytes = mpa_observed_header(rolling, info, writer)?
   return
   missing:
   return 0
@@ -24,7 +24,7 @@ private fn average current measured count -> value
 # in the current frame, most recent header, consecutive-header count, and
 # whether the parser is estimating the bit rate. A zero codec family means
 # unknown, 1..3 are the MPEG layers, and 4 preserves MP3ADU.
-fn scan src:bytes phase:mutbytes info:mutbytes published:mutbytes rolling codec bitrate complete -> state boundary update unsupported
+fn scan writer, src:bytes phase:mutbytes info:mutbytes published:mutbytes rolling codec bitrate complete -> state boundary update unsupported
   remaining = phase.u32le[0]
   previous = phase.u32le[4]
   count = phase.u32le[8]
@@ -47,7 +47,7 @@ fn scan src:bytes phase:mutbytes info:mutbytes published:mutbytes rolling codec 
     else
       window = ((window << 8) | src[i]) & 0xffffffff
       i += 1
-      length = frame_bytes(window, info)?
+      length = frame_bytes(writer, window, info)?
       if length < 4
         if i > 4
           count = 0xfffffffe

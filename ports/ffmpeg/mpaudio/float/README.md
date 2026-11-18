@@ -8,21 +8,41 @@ its own sample arithmetic. The hybrid transform advances each overlap buffer on
 normal and concealed granules. FFmpeg owns the public frames.
 [Stereo](../stereo.vive) · [Hybrid IMDCT](imdct/granule.vive)
 
-The scalar build probe measures whether the FFmpeg C compiler contracts a
-multiply and add, and whether it negates a completed dot product. These choices
-affect rounding and the sign of an exactly zero sample. The probe honors
-`CFLAGS`. Cross builds can run it with `TARGET_EXEC`. When the target
-executable cannot run, FFmpeg retains its scalar window and antialias
-callbacks. The checked window also implements the x86 SSE partial sums and
-the AArch64 NEON order, which alternates two fused products at each tap.
-[Arithmetic probe](scalar_order.c) · [Checked window](window.vive)
+The standalone workers use Core’s IEEE arithmetic. Registered decoders also
+compile the same Surface procedures against the host’s current rounding and
+subnormal modes. This lets callers change the floating-point environment
+between decoder initialization and playback. Stereo takes the LSF intensity
+table that the decoder initialized. Requantization converts signed escape
+values directly to binary32. Both publish the same spectra as the selected
+native schedule. [IEEE arithmetic](arithmetic.vive) ·
+[Host arithmetic](host_arithmetic.vive) · [Stereo](../stereo.vive)
 
-The selected DCT32 callback determines the checked butterfly ordering. [DCT32](dct32/dct32.vive) supplies a new block. Checked code reads
-that block and the previous ring history without modifying either. The adapter
-commits both copies of the block, the next ring offset and the strided PCM
-only after the whole slot succeeds. FFmpeg retains its original callbacks for
-a refused floating environment.
-[Requantization](requant.vive) · [Butterfly](butterfly.vive) · [Window](window.vive) · [Registration](../registered.patch)
+The native build probes FFmpeg’s compiler with its target flags. It observes
+contraction, the first two terms of a negative window sum, the sign of an
+exactly zero sum and whether antialias adds a product with a negated
+coefficient. A separate probe uses the original window body to identify
+which operand supplies the NaN in vectorized pairs and scalar tails. Cross builds can run the target probes with `TARGET_EXEC`.
+The actual callback selects the window’s scalar, SSE or NEON reduction order.
+[Build probe](scalar_order.c) · [Window grouping](fenv/window_profile.py) ·
+[Antialias probe](fenv/antialias_order.h) ·
+[Window](window.vive)
+
+DCT32 uses five reflected butterfly stages followed by ordered sums. The
+selected scalar, SSE2 or AVX callback determines its cosine coefficients,
+addition order and the arithmetic in discarded hardware lanes. These details
+can change NaN payloads and sticky exception flags while finite PCM stays
+identical. The synthesis adapter reads the previous history and new DCT block,
+then publishes both ring copies, the offset and the strided PCM together.
+[DCT32](dct32/dct32.vive) · [Scalar lanes](../synth_dsp/scalar_lanes.vive) ·
+[Decoder adapter](adapter.h)
+
+FFmpeg 8.1.1’s x86 contiguous SSE window also reads an uninitialized stack
+word in a discarded lane. Raw stock can return different floating exception
+flags in successive processes decoding identical packets. The independent
+initialized-padding control sets that unused word to zero. It preserves PCM
+and makes the flags reproducible. [Public synthesis qualification](../synth_dsp/check.py)
+
+## Earlier qualifications
 
 In the original Linux x86-64 qualification, 19 MPEG-1/2/2.5 files matched stock in 152 public decoder
 comparisons and 76 FFmpeg commands. These covered fixed and float decoders,
@@ -44,9 +64,8 @@ The checked requantizer reads the signed Huffman lines and the stock tables.
 Big-value pairs share their first exponent. Count1 lines use their own.
 Small coefficients preserve the table's binary32 bits, including their sign.
 Escape coefficients reuse the fixed decoder's power calculation, followed by
-one checked signed-magnitude conversion to binary32. All 576 results are
-published together. The decoder retains the decoded lines for native replay
-if the current floating environment refuses the conversion.
+one binary32 conversion. All 576 results are published together. The current
+registered worker uses the caller’s rounding mode for the signed conversion.
 
 On `f48c20ca`, the pre-stereo observer compared 3,628,224 binary32 values
 and all 3,628,224 exponents across 6,299 granules. FFmpeg retains three old
@@ -64,9 +83,8 @@ public client also exercised the registered float decoder and the checked
 exports. Changing only the checked butterfly subtraction altered 625,184 bytes
 of the 999,936-byte `compl.bit` float output. Changing only the window
 subtraction altered 272,256 bytes. An injected upward rounding mode refused
-one active antialias granule and one window before publication. Restoring the
-caller’s mode let FFmpeg use its original callbacks, and the following packets
-and output remained byte-exact. [Direct controls](registered_dsp_probe.c) ·
+one active antialias granule and one window before publication. In that qualification FFmpeg used its original callbacks after the refusal,
+and subsequent packets and outputs remained byte-exact. [Direct controls](registered_dsp_probe.c) ·
 [Registered observer](observe.c)
 
 The original arm64 study used the IEEE scalar-region prototype at `3d11f3dd`.
@@ -88,4 +106,22 @@ python3 ports/ffmpeg/mpaudio/float/check.py --stock "$WORK/release/stock" \
   --checked "$WORK/release/vive" --float-core "$CORE" \
   --float-revision "$COMPILER_REVISION" --samples "$SAMPLES" \
   --work "$WORK/check" --report "$WORK/results.json"
+```
+
+The environment checks compare 32-sample DCT and window results, full stereo
+and antialias granules, and the caller’s floating exception flags. The public
+decoder check exercises all three MPEG layers, ADU and MP3on4. It compares
+frame metadata and PCM in packed and planar formats under scalar and native
+dispatch. Pass a
+configured stock FFmpeg build. The stereo check accepts the antialias schedule
+measured by the native build (`fused`, `add_split` or `split`).
+
+```sh
+python3 ports/ffmpeg/mpaudio/float/fenv/check.py \
+  --stock "$WORK/release/stock" --work "$WORK/fenv-synthesis"
+python3 ports/ffmpeg/mpaudio/float/fenv/stereo_check.py \
+  --stock "$WORK/release/stock" --work "$WORK/fenv-stereo" --pair "$PAIR"
+python3 ports/ffmpeg/mpaudio/float/fenv/decoder.py \
+  --stock "$WORK/release/stock" --checked "$WORK/release/vive" \
+  --sample "$SAMPLES/mpeg1-stereo-vbr.mp3" --work "$WORK/fenv-decoder"
 ```

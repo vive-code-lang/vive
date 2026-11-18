@@ -219,27 +219,37 @@ fn mp3_dct32_fixed band:bytes edit out tmp:mutbytes big -> written
 arithmetic wrapping
 
 # Each window tap advances by 64 native words through the mirrored history.
-private fn synth_dot history:bytes pos window big -> value
-  at = pos << 2
-  w, k, total = window, 0, 0
-  repeat
-    synth_read history .. x ?
-    coeff = synth_window[w]
-    static for field in [coeff, x]
-      sar field field 0 32
-    total += x * coeff
-    drop(x)
-    w += 64
-    at += 256
-    k += 1
-  until k >= 8
-  value = total
+static for (source, supplied) in [(table, false), (caller, true)]
+  private fn synth_dot_{source} history win:bytes pos window big -> value
+    at = pos << 2
+    w, k, total = window, 0, 0
+    repeat
+      synth_read history .. x ?
+      let coeff
+      static if supplied
+        coeff = synth_read(win, w << 2, big)?
+      static if !supplied
+        coeff = synth_window[w]
+      static for field in [coeff, x]
+        sar field field 0 32
+      total += x * coeff
+      drop(x)
+      w += 64
+      at += 256
+      k += 1
+    until k >= 8
+    value = total
 
 # Clip the signed shifted accumulator to 16 bits and carry its 24-bit
 # residual to the next sample in the synthesis filter's publication order.
-private fn synth_sample out:mutbytes j stride big total -> residual
+private fn synth_clipped total -> clipped
   sar v total 24 64
-  if (v + 0x8000 & 0xffffffff) > 0xffff
+  return (v + 0x8000 & 0xffffffff) > 0xffff
+
+private fn synth_sample out:mutbytes j stride big total -> residual clipped
+  sar v total 24 64
+  hit = synth_clipped(total)?
+  if hit
     sar v v 31 32
     v ^= 0x7fff
   v &= 0xffff
@@ -249,7 +259,61 @@ private fn synth_sample out:mutbytes j stride big total -> residual
     goto done
   out.u16be[at] = v
   done:
-  residual = total & 0xffffff
+  residual, clipped = total & 0xffffff, hit
+
+static for source in [table, caller]
+  private fn synth_pcm_{source} history win:bytes edit pcm:mutbytes dither stride big -> residual clipped
+    any_clipped = 0
+    sar total dither 0 32
+    j = 0
+    repeat
+      pos = 16 + j
+      a = synth_dot_{source}(.., j, big)?
+      pos = 48 - j
+      w = j + 32
+      b = synth_dot_{source}(.., w, big)?
+      total = total + a - b
+      synth_sample pcm j stride big total back saturated ?
+      any_clipped |= saturated
+      total = back
+      drop a, b, back, saturated
+      if j != 0
+        idx = 32 - j
+        pos = 16 + j
+        a = synth_dot_{source}(.., idx, big)?
+        pos = 48 - j
+        w = idx + 32
+        b = synth_dot_{source}(.., w, big)?
+        total = total - a - b
+        synth_sample pcm idx stride big total back saturated ?
+        any_clipped |= saturated
+        total = back
+        drop a, b, back, saturated
+      j += 1
+    until j >= 16
+    pos = 32
+    a = synth_dot_{source}(.., 48, big)?
+    total -= a
+    synth_sample pcm j stride big total final saturated ?
+    residual, clipped = final, any_clipped | saturated
+
+# The DSP receives the current DCT slot followed by the next 480 ring words.
+# Its window belongs to the caller and can differ from the MPEG decoder table.
+fn mpa_window_fixed history win:bytes edit pcm:mutbytes dither big neon -> residual clipped
+  guard 2048 <= history.len, 2048 <= win.len, 64 <= pcm.len
+  if neon
+    guard 2052 <= win.len
+  synth_pcm_caller history win pcm dither 1 big carry hit ?
+  if neon != 0
+    if hit == 0
+      # NEON narrows two unused lanes as well. Either can set FPSR.QC.
+      a = synth_dot_caller(history, win, 16, 32, big)?
+      b = synth_dot_caller(history, win, 48, 64, big)?
+      hit = synth_clipped(0 - a - b)?
+      if hit == 0
+        c = synth_dot_caller(history, win, 33, 49, big)?
+        hit = synth_clipped(0 - c)?
+  residual, clipped = carry, hit
 
 # One channel's DCT ring has 512 words plus its wrap copy. offset indexes
 # the first 512. FFmpeg carries the dither across channels in decode order.
@@ -272,33 +336,6 @@ fn synth_fixed band:bytes edit history tmp pcm:mutbytes offset dither stride big
     dst += 4
     k += 1
   until k >= 32
-  sar total dither 0 32
-  j = 0
-  repeat
-    pos = offset + 16 + j
-    a = synth_dot(.., j, big)?
-    pos = offset + 48 - j
-    w = j + 32
-    b = synth_dot(.., w, big)?
-    total = total + a - b
-    back = synth_sample(pcm, ..)?
-    total = back
-    drop a, b, back
-    if j != 0
-      idx = 32 - j
-      pos = offset + 16 + j
-      a = synth_dot(.., idx, big)?
-      pos = offset + 48 - j
-      w = idx + 32
-      b = synth_dot(.., w, big)?
-      total = total - a - b
-      back = synth_sample(pcm, idx, ..)?
-      total = back
-      drop a, b, back
-    j += 1
-  until j >= 16
-  pos = offset + 32
-  a = synth_dot(.., 48, big)?
-  total -= a
-  residual = synth_sample(pcm, ..)?
+  src = offset << 2
+  synth_pcm_table history[src,2048] band pcm dither stride big residual clipped ?
   next = offset - 32 & 511

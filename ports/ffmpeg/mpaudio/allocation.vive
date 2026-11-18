@@ -4,6 +4,8 @@
 
 # Each distinct allocation row begins with its tag width. Nonzero tags select
 # direct mantissa widths or grouped quantizers with a radix in the low bits.
+import ../../../core/std/signed_divmod.vive
+
 private table mpa_quant_rows u8
   4 131 3 4 5 6 7 8 9 10 11 12 13 14 15 16
   4 131 133 3 137 4 5 6 7 8 9 10 11 12 13 16
@@ -19,9 +21,8 @@ places: word
 arithmetic wrapping
 namespace mpa_alloc
 
-fn select bitrate channels rate lsf -> table
+private fn profile kbps rate lsf -> table
   if lsf != 0 return 4
-  kbps = bitrate / 1000 / channels
   if kbps >= 56
     if rate == 48000 return 0
     if kbps <= 80 return 0
@@ -30,6 +31,17 @@ fn select bitrate channels rate lsf -> table
   if rate != 32000
     if kbps <= 48 return 2
   return 3
+
+fn select bitrate channels rate lsf -> table
+  return profile(bitrate / 1000 / channels, rate, lsf)?
+
+# The FFmpeg helper accepts signed rates in kb/s. A negative per-channel
+# bitrate is in the same allocation class as zero.
+fn select_kbps bitrate channels rate lsf -> table
+  perChannel, remainder = signed_divmod(bitrate, channels)?
+  if perChannel >> 63
+    perChannel = 0
+  return profile(perChannel, rate, lsf)?
 
 fn row table band -> offset
   if table < 2
