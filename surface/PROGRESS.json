@@ -603,7 +603,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Ordinary duty-list scalar matches qualify at exact source/tool pins; paired D284/C296 and retention checkpoint, then continue pure scoped-duty feasibility.",
+    "status": "Ordinary duty-list scalar matches and paired D284/C296 qualify; evidence upload/download/standard restore/saved inspection verified0. Publish checkpoint then continue scoped pure-site packet.",
     "current_Core": {
       "source_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
       "build_exit": 0,
@@ -674,7 +674,7 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "Ordinary-duty selected evidence preparation underway; publication verification pending. Earlier private-call graph retention remains verified at3446.",
+      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved inspection each exit0",
       "group": "ordinary-duty-matches-linux-20261118",
       "summary": "docs/research/results/ordinary-duty-matches-linux-20261118.json"
     },

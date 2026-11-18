@@ -54,6 +54,16 @@ Static checks pass20contracts/42features/24profiles/925reviewed sources and22
 candidate grammar examples. No reader styling changed. No new native theorem,
 whole-agent2x, speed, deployment-size or database-parity claim follows.
 
+## Retained evidence
+
+[Ordinary-duty evidence](docs/research/results/ordinary-duty-matches-linux-20261118.json) is verified through upload, fresh download,
+all9members/modes/hashes, standard isolated restore and optimized saved inspection,
+each exit0. Catalog group384 preserves all383earlier groups. The immutable asset
+contains3051976payload bytes,2575346compressed bytes; SHA256
+`0082ce30fe07fdacbcbff27d5e8c2def45308a9a6353658f830699caa0af289b`.
+Selected415raw captures and935Git objects preserve failures and exact origins.
+No binaries, private state, credentials or build caches are bundled.
+
 ## Next
 
 Publish the bounded ordinary-duty checkpoint with verified retained evidence,
