@@ -112,6 +112,20 @@ class VectorIndexedRead(unittest.TestCase):
             path = self.directory/(mode+'.vive')
             path.write_text(core)
             self.core_admits(path)
+        reordered_source = HEADER.replace(
+            'get(view renamed:Numbers,index:Count)',
+            'get(index:Count,view renamed:Numbers)')+RUN.replace(
+                'result:=get(vec,index);', 'result:=get(index,vec);')
+        reordered = self.checked(reordered_source)
+        reordered_plan = reordered.observation['providers']['get']
+        self.assertEqual(reordered_plan['inputs'], [1,0])
+        self.assertEqual(reordered_plan['ownerViews'], [0])
+        for mode in ('inline', 'shared'):
+            core, mapping = export(reordered, 'run', calls=mode)
+            self.assertTrue(mapping)
+            path = self.directory/('reordered-'+mode+'.vive')
+            path.write_text(core)
+            self.core_admits(path)
         public = load(ROOT/'surface/std/vector.vive', self.library)
         fn = public.api('get')['functions']['get']
         self.assertEqual(fn['parameters'], [['vec', 'std.vector.Vector'], ['index', 'std.vector.Count']])
