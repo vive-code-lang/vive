@@ -1,0 +1,280 @@
+{
+  "schema": "resource-outcome-site-authored-sites-1",
+  "status": "independently authored origins only; emitted maps unrun",
+  "source_revision": "60d5468c1226394899e85bcb1000110d8a4eab46",
+  "sites": [
+    {
+      "file": "result-candidate.vive",
+      "line": 17,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 21,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "acquisition"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 23,
+      "column": 9,
+      "authored": "Ok(owner) => {",
+      "role": "outer Lease payload"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 25,
+      "column": 13,
+      "authored": "picked:Result[Pair,Code] := match probe(gate) {",
+      "role": "typed outcome match site"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 26,
+      "column": 17,
+      "authored": "Ok(owner) => Ok(Pair(owner,original.right));",
+      "role": "inner payload shadow/record projection"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 27,
+      "column": 17,
+      "authored": "Err(error) => Err(safe_error(error,fail));",
+      "role": "selected Err payload"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 29,
+      "column": 13,
+      "authored": "original = Pair(9,2);",
+      "role": "source record mutation"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 31,
+      "column": 13,
+      "authored": "match picked {",
+      "role": "outcome dispatch"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 35,
+      "column": 13,
+      "authored": "match finish(owner) {",
+      "role": "explicit terminal finalizer"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 17,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 21,
+      "column": 5,
+      "authored": "match probe(gate) {",
+      "role": "statement control selection"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 22,
+      "column": 9,
+      "authored": "Ok(value) => { return Ok(Pair(value,right)); }",
+      "role": "record result construction"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 23,
+      "column": 9,
+      "authored": "Err(error) => { return Err(safe_error(error,fail)); }",
+      "role": "Err payload guard call"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 27,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "acquisition"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 29,
+      "column": 9,
+      "authored": "Ok(owner) => {",
+      "role": "outer Lease payload"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 31,
+      "column": 13,
+      "authored": "picked:Result[Pair,Code] := select_result(original.right,gate,fail);",
+      "role": "ordinary helper result binding"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 32,
+      "column": 13,
+      "authored": "original = Pair(9,2);",
+      "role": "source record mutation"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 34,
+      "column": 13,
+      "authored": "match picked {",
+      "role": "outcome dispatch"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 38,
+      "column": 13,
+      "authored": "match finish(owner) {",
+      "role": "explicit terminal finalizer"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 18,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected record field guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 22,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "acquisition"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 24,
+      "column": 9,
+      "authored": "Ok(owner) => {",
+      "role": "outer Lease payload"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 26,
+      "column": 13,
+      "authored": "picked:Choice := match probe(gate) {",
+      "role": "typed named outcome match site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 27,
+      "column": 17,
+      "authored": "Ok(owner) => Have(Pair(owner,safe(original.right,fail)));",
+      "role": "inner payload shadow/record projection"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 28,
+      "column": 17,
+      "authored": "Err(error) => Empty();",
+      "role": "empty alternative"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 30,
+      "column": 13,
+      "authored": "original = Pair(9,2);",
+      "role": "source record mutation"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 32,
+      "column": 13,
+      "authored": "match picked {",
+      "role": "named outcome dispatch"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 36,
+      "column": 13,
+      "authored": "match finish(owner) {",
+      "role": "explicit terminal finalizer"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 18,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected record field guard"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 22,
+      "column": 5,
+      "authored": "match probe(gate) {",
+      "role": "statement control selection"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 23,
+      "column": 9,
+      "authored": "Ok(value) => { return Have(Pair(value,safe(right,fail))); }",
+      "role": "record result construction"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 24,
+      "column": 9,
+      "authored": "Err(error) => { return Empty(); }",
+      "role": "empty alternative"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 28,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "acquisition"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 30,
+      "column": 9,
+      "authored": "Ok(owner) => {",
+      "role": "outer Lease payload"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 32,
+      "column": 13,
+      "authored": "picked:Choice := select_choice(original.right,gate,fail);",
+      "role": "ordinary helper result binding"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 33,
+      "column": 13,
+      "authored": "original = Pair(9,2);",
+      "role": "source record mutation"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 35,
+      "column": 13,
+      "authored": "match picked {",
+      "role": "named outcome dispatch"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 39,
+      "column": 13,
+      "authored": "match finish(owner) {",
+      "role": "explicit terminal finalizer"
+    }
+  ],
+  "requirements": [
+    "Each actual native/model map must retain these Source filename/line origins in both treatments/call modes; emitted positions must be bounded and columns positive.",
+    "Authored literal/column checks bind the manual list to frozen Source. Emitted expression-token columns need not equal whole-statement starting columns.",
+    "Outer Lease and inner Positive payload named owner are separate typed scopes; names alone do not grant custody.",
+    "Actual finalizer/guard origins are checked alongside physical observer close/event/live assertions. Map-line presence alone does not certify which hidden cleanup instruction executes.",
+    "The three-word join_vector_manual_only values are not observed by these scalar wrappers; padding/full-vector claims require separate source/Core structural checks."
+  ]
+}
