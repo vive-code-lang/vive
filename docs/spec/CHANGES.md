@@ -5258,3 +5258,5 @@ Interface review at `58db098a5b9c91a4214d0bf4ae55936e6c11f94c`: Review S024 stru
 Interface review at `3ffeb36316af56f841a105a5dcaa862af6dfe60d`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references
 
 Interface review at `8a0941daf8cde106486f1cf1356be6a76d09c8de`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references
+
+Interface review at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`: Reviewed merged binary16 interchange contracts and S024 record-site authority; integrated build, focused15 and runtime72 pass at ba3b7fbc1; existing full retains its pins

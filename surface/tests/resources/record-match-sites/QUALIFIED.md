@@ -34,3 +34,13 @@ profile actor is counted by this first corpus.
 No new parser, lowering/Core instruction, public ABI, provider grant, theorem,
 performance, binary-size, token or whole-agent result is implied. Root must add
 actual post-change pins and outcomes; pending fields are not passing receipts.
+
+## Compiler integration replay
+
+Merge `ba3b7fbc1` preserves Jeff's binary16 and FFmpeg history through
+`e62b9fd94`. All five tools rebuild with exit 0 in 349.650 seconds.
+The 15 targeted methods pass (exit 0, 5.817 unittest seconds). The same runtime
+receiver, frozen four histories and Model/Check implementation `be9905d6c`
+pass 72 commands, 16 Reference / 32 native observations and eight maps using
+source/tools `ba3b7fbc1`. Eight additional owned ELFs are retired. These
+are integration repetitions, not new histories or a new full-suite result.

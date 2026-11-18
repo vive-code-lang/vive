@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "58db098a5b9c91a4214d0bf4ae55936e6c11f94c",
+  "reviewed_commit": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2803,5 +2803,5 @@
       "path": "core/Vive/Surface/Syntax/Declarations.lean"
     }
   ],
-  "review_reason": "Review S024 structural record shape and mandatory one-owner policy-free site certificate; source/Core/raw baseline and corrected targeted/native lifecycle checks pass, full/archive refresh deferred"
+  "review_reason": "Reviewed merged binary16 interchange contracts and S024 record-site authority; integrated build, focused15 and runtime72 pass at ba3b7fbc1; existing full retains its pins"
 }

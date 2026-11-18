@@ -103,7 +103,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "58db098a5b9c91a4214d0bf4ae55936e6c11f94c",
+  "reviewed_core_revision": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
   "milestones": [
@@ -271,7 +271,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "58db098a5b9c91a4214d0bf4ae55936e6c11f94c",
+    "reviewed_core_revision": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -654,7 +654,7 @@
       "scope": "Includes S022/S023 and earlier compiler import/model intake. LaterFFmpeg-only merge changes no compiler paths or watched tools; its app results stay separate. No native theorem or controlled performance comparison. This full predates S024; do not relabel it as a new record-site full."
     },
     "next": {
-      "task": "Publish S024 focused checkpoint, then continue unblocked main features from maintained plan/source; keep targeted checks during implementation.",
+      "task": "Publish S024 checkpoint, then implement private monomorphic scalar/Bool return inference under #434",
       "scope": "Batch broad full/archive work at stable checkpoints; preserve current bounded authority and prior receipts.",
       "state": "Build, corrected15targeted and native72 pass; pairedD290/C302 generated."
     },
@@ -1032,6 +1032,34 @@
       "local_receipts": ".research-cache/evidence/resource-record-sites-linux-20261118-local",
       "scope": "At most one ordinary local live duty, policy None, checked site/purity/custody authority. Scalar helpers/caller/payloads unchanged. Old scalar multi-owner/policy support unchanged; resource outcomes remain excluded.",
       "full_archive": "Deferred to stable batch; previous full2981 predates S024."
+    },
+    "compiler_intake": {
+      "revision": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
+      "tools_source": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
+      "build_exit": 0,
+      "build_seconds": 349.6503364859964,
+      "focused_exit": 0,
+      "focused_methods": 15,
+      "focused_unittest_seconds": 5.817,
+      "runtime": {
+        "status": "passed",
+        "actual_exit": 0,
+        "revision": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
+        "tools_source_declared": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
+        "head_after": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
+        "seconds": 50.82561166200321,
+        "counts": {
+          "commands": 72,
+          "expected_exit0": 72,
+          "Reference": 16,
+          "native": 32,
+          "maps": 8,
+          "ELFs": 8,
+          "contextual_histories": 4
+        },
+        "retired_absent": true
+      },
+      "scope": "Same four frozen histories; no new full/archive. Peer binary16/FFmpeg history preserved."
     }
   },
   "history": {
