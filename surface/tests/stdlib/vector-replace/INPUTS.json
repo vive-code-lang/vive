@@ -1,0 +1,24 @@
+{
+  "schema": "std-vector-replace-source-inputs-1",
+  "source_files": {
+    "application.vive": "c3bc4e04c0b49152942a8a7e0658d2c3668d9379f29ff2c393d716df66b6b092",
+    "std/vector.vive": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867"
+  },
+  "cases_sha256": "ef8e7514187e025aa465bea3030d66c70f289c5c4d8fc2176ab894845cd2d621",
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c"
+  },
+  "production_module_sha256": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+  "compiler_tools_base": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+  "allowed_Core_library_transition": {
+    "path": "core/std/owned_vector.vive",
+    "before_revision": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+    "before_sha256": "e47cd5ab90186b1e823fd78d989a2400a01dcf6a49b34c00a998047600211cf6",
+    "after": "exact Git blob at explicit --library-revision; actual helper query/admission owned by Root before execution"
+  },
+  "no_compiler_execution": true
+}

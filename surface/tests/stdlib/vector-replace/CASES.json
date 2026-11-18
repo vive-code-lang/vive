@@ -1,0 +1,34 @@
+{
+  "schema": "std-vector-replace-cases-1",
+  "status": "eight independent preimplementation replacement histories; no targets",
+  "source": "application.vive",
+  "library": "std/vector.vive",
+  "provider": "core/std/vector_transfer.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "observer": "surface/tests/stdlib/vector-views/observer.c",
+  "entry": "run",
+  "native_symbol": "vive_vector",
+  "inputs": [
+    "mode",
+    "index",
+    "item",
+    "original_item"
+  ],
+  "report": "Replaced(displacedWord,popContents,actualSourceItem) tag0; Missing(zero,popContents,actualSourceItem) tag1; OpenRefused2; OperationRefused3; Invalid4",
+  "snapshot_witness": "Direct exact Count index and Value item actuals are compared after calls against independent mode-derived literal index and separate fourth-input item. Mode7 publishes firstOld*100+secondOld=2207, then performs later push44. Invalid on caller snapshot mismatch.",
+  "content_witness": "All remaining ordered contents are popped into base257 prefix1 finite code. Refusal leaves original11,22,33. Capacity3 or4 is sufficient; no growth/contraction during these replacement histories.",
+  "limits": [
+    "Fresh displaced word is published only on real Ok; ordinary Err publishes localzero with untouched resident contents.",
+    "Source-only library connector plus Core adapter; no compiler rebuild/profile/ABI/provider/observer change. Generic/owning values, raw trap, sanitizer, performance and size remain unqualified."
+  ],
+  "cases": [
+    {"id":"replace-first","inputs":[0,0,7,7],"deny_allocation":-1,"manual_pop_order":[33,22,7],"expected":{"status":"returned","words":[0,11,19159871,7],"raw_words":[0,11,19159871,7],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,11,19159871,7],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"replace-middle","inputs":[1,1,7,7],"deny_allocation":-1,"manual_pop_order":[33,7,11],"expected":{"status":"returned","words":[0,22,19156020,7],"raw_words":[0,22,19156020,7],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,22,19156020,7],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"replace-last","inputs":[2,2,7,7],"deny_allocation":-1,"manual_pop_order":[7,22,11],"expected":{"status":"returned","words":[0,33,17442601,7],"raw_words":[0,33,17442601,7],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,33,17442601,7],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"replace-same-value","inputs":[3,1,22,22],"deny_allocation":-1,"manual_pop_order":[33,22,11],"expected":{"status":"returned","words":[0,22,19159875,22],"raw_words":[0,22,19159875,22],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,22,19159875,22],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"replace-empty","inputs":[4,0,7,7],"deny_allocation":-1,"manual_pop_order":[],"expected":{"status":"returned","words":[1,0,1,7],"raw_words":[1,0,1,7],"allocation_attempts":0,"requested_bytes":[],"free_calls":1,"free_events":[[-1,0,false]],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,1,7],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"replace-exact-end","inputs":[5,3,7,7],"deny_allocation":-1,"manual_pop_order":[33,22,11],"expected":{"status":"returned","words":[1,0,19159875,7],"raw_words":[1,0,19159875,7],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,19159875,7],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"replace-maximum-index","inputs":[6,18446744073709551615,7,7],"deny_allocation":-1,"manual_pop_order":[33,22,11],"expected":{"status":"returned","words":[1,0,19159875,7],"raw_words":[1,0,19159875,7],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,19159875,7],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"repeat-and-mutate","inputs":[7,1,7,7],"deny_allocation":-1,"manual_pop_order":[44,33,8,11],"expected":{"status":"returned","words":[0,2207,5111534177,7],"raw_words":[0,2207,5111534177,7],"allocation_attempts":1,"requested_bytes":[32],"free_calls":1,"free_events":[[0,32,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,2207,5111534177,7],"allocation_attempts":1,"elements_held":0,"fault":null}}
+  ]
+}
