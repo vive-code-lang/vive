@@ -111,7 +111,8 @@
     "Bounded opaque-module count helpers admit one ordinary retained view formal beside edit, preserving family/finalizer/partition/scope/one-owner/readonly/drop/acquisition gates; exact endpoint/index capture semantics distinguish genuine reached read refusal from early return without new Core/grammar/lowerer/ABI authority (S-ITER-004).",
     "Exact private monomorphic readonly resource input type inference for one explicit view formal with explicit scalar Result, prepared Source nominal/finalizer authority and prebody determination; scalar extras keep existing inference, with no public/mode/result inference or AST/profile widening (S-INFER-008).",
     "Public std.deque word module with explicit nominal Count/Value/Deque and eight existing checked init/push/pop/query/release bindings; finite independent ring-order, wrap/growth/refusal and cleanup histories, with no compiler/Core/ABI permission change (S-LIBRARY-030).",
-    "Word-only std.vector.replace returns a fresh success-only displaced scalar through a concrete Core helper with explicit val copies, preserving caller index/item snapshots and bounds-refusal contents without compiler/binder/live-input-publication or generic owning exchange changes (S-LIBRARY-031)."
+    "Word-only std.vector.replace returns a fresh success-only displaced scalar through a concrete Core helper with explicit val copies, preserving caller index/item snapshots and bounds-refusal contents without compiler/binder/live-input-publication or generic owning exchange changes (S-LIBRARY-031).",
+    "Bounded disjoint mutable byte task captures preserve one original edit Bytes root, exact complementary pivot/immutable extent, prelaunch geometry, typed worker footprints, immediate join and Source Err/trap/no-start distinctions through existing Core frames; finite actual byte/launch/join observations (S-TASK-002)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -126,7 +127,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "aa4473bb0a40e23a67fe737e1f230dfc4a9da79a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation.",
+  "next_milestone": "Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases.",
   "milestones": [
     {
       "id": "S0",
@@ -629,53 +630,59 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-031 qualified; accumulated 3082-method collection batch passed",
-    "implementation_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
-    "library_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
-    "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
-    "frozen_packet_revision": "a389775879d9c5fd1673513e96cc4d2f34333f7e",
-    "qualification_source_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
-    "focused_source_revision": "2338a3339992147e6350bf9b4a130681e08e8043",
+    "status": "S-TASK-002 disjoint mutable byte workers qualified",
+    "implementation_revision": "01cb76656869458c1d18563a8266b1572806e212",
+    "initial_implementation_revision": "7b4b3a3f7c5152054e19684bf16e737cb536e0d2",
+    "tools_source": "01cb76656869458c1d18563a8266b1572806e212",
+    "frozen_packet_revision": "2b9abe060a42ec48beae23c7a8805ca2325393fb",
+    "qualification_source_revision": "8e623ee7a71c20ec2b0f4cc0704704b8770ebbdd",
+    "focused_source_revision": "6ae376b0dd019a75568940bf51e08a08c6ee3f3c",
     "checks": {
-      "initial_Core": {
+      "first_build": {
         "actual_exit": 1,
-        "note": "Read formal copying remains an alias under logical checking; preserved refusal."
+        "note": "Scope pattern/record syntax, original receipt retained.",
+        "revision": "7b4b3a3f7c5152054e19684bf16e737cb536e0d2"
       },
-      "corrected_Core": {
+      "build": {
         "actual_exit": 0,
-        "procedures": 25,
-        "note": "Explicit val index/item copies, existing convention; Source library0 and actual frame0."
+        "seconds": 62.30981068901019
+      },
+      "first_focus": {
+        "actual_exit": 1,
+        "methods": 85,
+        "note": "Two new fixture/API literals corrected without source permission change."
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 46,
-        "unittest_seconds": 3.838,
-        "supervised_seconds": 3.9321094709448516
+        "methods": 85,
+        "unittest_seconds": 0.369,
+        "supervised_seconds": 0.4676267440081574
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 10.267270319047384,
+        "seconds": 7.389640249020886,
         "counts": {
-          "commands": 18,
+          "commands": 50,
           "Reference": 16,
-          "native": 32,
+          "native": 36,
           "maps": 2,
-          "ELFs": 4
+          "ELFs": 4,
+          "native_launch_refusals": 4
         },
-        "note": "Eight independent finite histories, one imported candidate, unchanged observer. No new growth/trap/full/sanitizer gate."
+        "note": "Eight independent main histories, one native-only EAGAIN context. Existing Reference and real Linux launch actor unchanged; no both-trap/native-postawait-write/full/sanitizer cohort."
       }
     },
-    "guide": "surface/tests/stdlib/vector-replace/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/vector-word-replace-linux-20261118-local",
+    "guide": "surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/disjoint-byte-workers-linux-20261118-local",
     "next": [
-      "Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation."
+      "Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/deque/QUALIFIED.md",
-      "qualification_source_revision": "770011919bc24c4a63f360cccbe172830cb40f4b"
+      "guide": "surface/tests/stdlib/vector-replace/QUALIFIED.md",
+      "qualification_source_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a"
     },
     "limits": [
-      "Concrete word-only replacement, one imported candidate and eight finite histories. Original Core read-formal refusal preserved; val copies use existing convention. Compiler/binder/Core language/ABI unchanged; generic owning exchange, traps, allocation refusal and performance/native theorem remain unqualified."
+      "One incoming edit Bytes parent, exact complementary windows, immutable extent witness, existing immediate join/scalar parent result. Eight finite main cases plus separate native launch denial. Parent postawait store is Source/Core-only; no both-worker-trap, arbitrary interval, mixed-root, owner transfer, cancellation, task escape or general native/race/performance theorem."
     ],
     "batch_full": {
       "actual_exit": 0,

@@ -1036,18 +1036,22 @@ at original pins. Physical carrier sharing never merges resource contracts.
 
 [S-LIBRARY-030 qualification](tests/stdlib/deque/QUALIFIED.md) retains the public eight-operation module and finite ring/refusal histories at original pins.
 
-## Current checkpoint: fresh displaced word replacement
+## Delivered: fresh displaced word replacement
 
-S-LIBRARY-031 adds std.vector.replace with a fresh displaced word on success.
-The concrete Core library helper uses explicit val index/item formals and local
-exchange slots. Bounds refusal preserves contents and caller scalar snapshots.
-Existing compiler tools, ownership binder/lowerer, Core language and native ABI
-remain unchanged; library and compiler pins are separate. Paired draft317 /
-contract329.
+[S-LIBRARY-031 qualification](tests/stdlib/vector-replace/QUALIFIED.md) retains word replacement, fresh output, scalar snapshots and refusal contents at original pins.
 
-The word-only vector replacement passes 46 focused methods with exit 0. Corrected Core admission exits 0 (25 procedures), actual frame query exits 0 and Source library check exits 0 (19 functions). The initial read-formal adapter fails Core admission with exit 1 and Source check with exit 2; its signature-only query exits 0 and is not admission. Those receipts remain separate. Explicit val scalar formals plus local index/item copies use existing Core convention; no compiler permission changes. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported candidate, eight independent histories and inline/shared O0/O2. First/middle/last/self replacement, empty/end/MAX bounds refusal, repeated fresh old results and later mutation preserve exact output/raw/free/live tuples and caller scalar snapshots. Bounds refusal preserves original contents. The helper publishes a fresh old word only on success; native owner entry and view-to-edit forwarding remain refused. Compiler tools are unchanged and not rebuilt; Core stdlib/helper and Source alias have a separate library pin. No generic owning exchange, escaped reference, live-input publication, allocation-failure/trap/full/sanitizer, performance/size/token or native-theorem claim follows.
+## Current checkpoint: disjoint mutable byte tasks
 
-[Qualification](tests/stdlib/vector-replace/QUALIFIED.md) records the eight independent histories, fresh output and unchanged scalar snapshots.
+S-TASK-002 admits disjoint writable byte-window task captures over one original
+incoming edit Bytes root. Child right and foreground left share the exact checked
+pivot; a canonical extent conversion must remain unchanged. Setup validates
+geometry before dispatch, both workers settle before parent reuse, and normal
+Source Err remains data. Core checker/runtime/ABI stay unchanged. Paired
+draft318 / contract330.
+
+Corrected five-target build and 85 focused methods exit 0. Actual emitted Core admits in inline/shared modes, including the separate postawait parent-store control. The initial build exits 1 for Scope pattern/constructor syntax; the initial focus exits 1 for two new test literals (standalone API qualification and explicit length conversion). Original receipts remain; corrective commits change no intended permission or frozen behavior. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. Eight independent main histories repeat across both call modes/O0/O2, with one separate actual native EAGAIN context repeated four times. Empty/zero/full/asymmetric splits, ordinary child Err19 data, selected child/foreground raw traps and invalid geometry match complete final bytes, result/raw sentinels and canaries. Every started child records one actual enter/return/join before API return; invalid geometry records no create attempt; native launch denial records one attempt and no worker writes/start/join. Reached traps preserve visible prefix/sibling effects without rollback. Original readonly, word/copyable task and byte-store tests remain passing; extent reassignment/alias, noncomplementary/mismatched pivots, prelaunch store and observation escape remain refused. Parent postawait stores are Source/Core-qualified only, not a new native postawait-write cohort. Both-workers-trap, arbitrary intervals, mixed/extra roots, resources, cancellation/nesting/escape and wider task graphs are not newly exercised or admitted. Core checker/runtime/ABI remain unchanged; no sanitizer/full rerun, race theorem or performance/size/token claim follows.
+
+[Qualification](tests/concurrency/disjoint-byte-workers/QUALIFIED.md) separates eight main contexts from native-only EAGAIN. The full below predates this gate.
 
 ## Current accumulated regression
 
@@ -1083,4 +1087,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation.
+Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases.
