@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.304 / contract 316.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.305 / contract 317.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2367,7 +2367,8 @@ Surface's experimental [S-OWNER-001](../../surface/spec/SPEC.md#s-owner-001)
 additionally binds one opaque unanchored ordinary nominal through explicit
 acquire/edit/take declarations. The unique nominal owner may have a different
 Surface parameter name; scalar formal names and physical Core call order remain
-exact. This needs no Core forwarding adapter. Ordinary finalization and error policy remain
+exact. S-LIBRARY-021 separately admits only its checked two-retained-word-buffer
+provider profile; Source-body helpers keep their one-owner cap. This needs no Core forwarding adapter. Ordinary finalization and error policy remain
 Surface source; generated cleanup handles modeled Surface trap continuations
 only. The owner remains a typed Core local, and all generated joins, calls and
 exits require the existing custody checker. Acquisition refusal creates no
@@ -2399,6 +2400,25 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LIBRARY-021](../../surface/spec/SPEC.md#s-library-021) binds private
+explicit provider prototypes with exactly two edit ordinary finalizable resources
+and singleton-domain scalar Result arms. The actual checked frame must have only
+two incoming word buffers, both retained on both exits, no loans/extras/outputs.
+Mapping is exact checked name plus carrier and one-to-one completeness; original
+single-owner unique-carrier mapping remains unchanged.
+
+Actual arguments resolve to distinct live locally owned Source duties, excluding
+Source retained/incoming or staged operands. That Source restriction is separate
+from Core both-exit retention. Existing nominal/finalizer/producer authority and
+ordinary local policy remain, with no duty removal/reordering. The existing call
+plan/lowerer carries both edit inputs and their cleanup links; content semantics
+remain the checked callee's. Logical duty distinction does not prove foreign
+backing disjointness. No Core instruction, ABI, grant, Source-body owner-cap,
+public owner entry or general loan/owned-element transport changes. The
+[qualification](../../surface/tests/collections/retained-pair/QUALIFIED.md) keeps frame queries, old admission and finite
+actual collection/cleanup observations separate, with no native theorem or
+performance claim.
 
 Surface's [S-LIBRARY-002](../../surface/spec/SPEC.md#s-library-002) separately selects
 explicit private public-Core instances at `word`. Its selected terminal operation

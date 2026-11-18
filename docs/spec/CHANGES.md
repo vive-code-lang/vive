@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 305 / contract 317 - two retained word collections
+
+S-LIBRARY-021 adds only a private explicit two-edit ordinary-resource provider
+whose checked frame is exactly two both-exit-retained word buffers. Exact name+
+carrier mapping and distinct live locally owned duties are mandatory. Source
+retained-formal/operand actuals remain excluded; ordinary local policy is not
+changed. S-OWNER-001 gains only this narrow exception, preserving Source-body
+and old single-owner behavior. Existing call plans/cleanup suffice; lowerer,
+Core IR, grammar, schema, ABI, grants and public owner boundaries do not change.
+
+S-LIBRARY-021 qualifies private explicit checked two-retained-edit word-vector bindings. The corrected all-five build and 62 focused methods exit 0. Six complete Source refusal pairs and reversed exact formal order retain their actual admission/refusal behavior. At source 44eebe530 with tools 6d25bb1f6, the integration receiver and supervisor exit 0 in 46.055 seconds: 36 commands, 40 Reference and 80 native observations, four maps, eight ELF hosts and ten independent histories. Manual reserve-before-transfer controls and direct append preserve receiver/donor order, growth/refusal contents, donor reuse, allocation requests/counts and zero live backing; raw guard cleanup retains the unchanged observer sentinel assertions. The first build failed on a missing import and its receipt remains separate; the additive import correction changes no predicate or frozen actor. Checked Core names/carriers/both-exit retention/no-loan checks and distinct live local Source Duty identities remain mandatory. Source borrowed formals, broader carriers/results/public ABI and Source-body multi-owner helpers remain excluded; their complete malformed-frame/retained-formal boundaries are source-reviewed rather than newly runtime-qualified. No lowerer/Core/ABI or new full/performance/size/token/native-proof claim.
+See [qualification](../../surface/tests/collections/retained-pair/QUALIFIED.md) for exact pins and actual scope.
+
 ## Draft 304 / contract 316 - record-payload resource consumers
 
 S-OUTCOME-033 uses one shared scalar/validated-record match-field predicate in

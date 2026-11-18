@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.304",
+  "edition": "0.1-draft.305",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 316,
+  "contract_revision": 317,
   "core_reviewed_commit": "1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13666,6 +13666,95 @@
       },
       "evidence": [
         ".research-cache/evidence/record-payload-consumers-linux-20261118-local"
+      ]
+    },
+    "retained_collection_pair": {
+      "rule": "S-LIBRARY-021",
+      "status": "qualified",
+      "implementation_revision": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+      "packet_revision": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+      "original_packet_revision": "7ed9ce706",
+      "guide": "surface/tests/collections/retained-pair/QUALIFIED.md",
+      "packet": "surface/tests/collections/retained-pair/PROPOSAL.md",
+      "cases": "surface/tests/collections/retained-pair/CASES.json",
+      "checked_frames": "surface/tests/collections/retained-pair/CHECKED-FRAMES.json",
+      "fences": "surface/tests/collections/retained-pair/FENCES.json",
+      "scope": "Private explicit provider only; exactly2edit ordinary finalizable resources, singleton scalar numeric Result domains, no effects. Checked frame exactly2incoming word buffers retained ok/err, no loans/extras/outs. Exact name+carrier one-to-one binding.",
+      "authority": "Actuals are distinct live named locally owned Duty IDs, exact nominal/finalizer origins, no Source retained/incoming/operand duties. Core retention differs from SourceDuty.retained; shared carrier/different IDs do not prove nominal equality or foreign disjointness.",
+      "compatibility": "Old single-owner mapping and Source-body cap, local policies, lowerer/CoreIR/grammar/schema/ABI/grants unchanged. No public owner, take/result, loan, owned-element or new count/scope profile.",
+      "qualification": "S-LIBRARY-021 qualifies private explicit checked two-retained-edit word-vector bindings. The corrected all-five build and 62 focused methods exit 0. Six complete Source refusal pairs and reversed exact formal order retain their actual admission/refusal behavior. At source 44eebe530 with tools 6d25bb1f6, the integration receiver and supervisor exit 0 in 46.055 seconds: 36 commands, 40 Reference and 80 native observations, four maps, eight ELF hosts and ten independent histories. Manual reserve-before-transfer controls and direct append preserve receiver/donor order, growth/refusal contents, donor reuse, allocation requests/counts and zero live backing; raw guard cleanup retains the unchanged observer sentinel assertions. The first build failed on a missing import and its receipt remains separate; the additive import correction changes no predicate or frozen actor. Checked Core names/carriers/both-exit retention/no-loan checks and distinct live local Source Duty identities remain mandatory. Source borrowed formals, broader carriers/results/public ABI and Source-body multi-owner helpers remain excluded; their complete malformed-frame/retained-formal boundaries are source-reviewed rather than newly runtime-qualified. No lowerer/Core/ABI or new full/performance/size/token/native-proof claim.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 8,
+          "source": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+          "tools_source": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54"
+        },
+        "original_build_failure": {
+          "revision": "e4d073d205833c38364d7b947bc4257e8d0d2409",
+          "tools_source_declared": null,
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 26.086664379981812,
+          "head_after": "e4d073d205833c38364d7b947bc4257e8d0d2409",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "failed"
+        },
+        "build": {
+          "revision": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 96.51001540600555,
+          "head_after": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "tools_source_declared": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 15.855146966001485,
+          "head_after": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "methods": 62,
+          "unittest_seconds": 15.651,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 36,
+            "Reference": 40,
+            "native": 80,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "retired_absent": true
+        },
+        "runtime_supervised": {
+          "revision": "44eebe530647eea75991417783ebcec65910ef1f",
+          "tools_source_declared": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 46.05450519605074,
+          "head_after": "44eebe530647eea75991417783ebcec65910ef1f",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "retirement": {
+          "ELFs": 8,
+          "allocated_bytes": 196608,
+          "logical_bytes": 167232,
+          "absent": true
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/retained-collection-pair-linux-20261118-local"
       ]
     }
   }

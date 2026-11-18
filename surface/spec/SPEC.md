@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.304 / contract 316.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.305 / contract 317.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4742,7 +4742,9 @@ acquisition carries no owner and is not an application payload.
 
 Private Core prototypes use `edit handle:Handle` to retain that exact owner on
 both ordinary exits, or `take handle:Handle` to consume it on both. Each call
-admits exactly one owner and preserves exact nominal identity. Its Surface
+admits exactly one owner except for S-LIBRARY-021's private checked retained
+word-buffer pair; ordinary Source-body helpers retain their one-owner cap. Exact
+nominal identity is preserved. In the original one-owner path, its Surface
 parameter name may differ: that sole checked nominal/mode identifies the Core
 owner formal unambiguously. Scalar inputs still use the existing exact-name
 contract. Source argument evaluation order and Core physical formal order both
@@ -7882,6 +7884,55 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-021"></a>
+**S-LIBRARY-021 - Two retained word-collection calls.** A private explicit Core
+provider prototype MAY declare exactly two edit parameters, each an ordinary
+synchronous finalizable Source resource. Its result MUST be Result of two scalar
+numeric domains each containing exactly one value, allowing existing singleton
+reconstruction. Nonempty Source effects are not admitted. This is Source header
+eligibility only; ordinary Source-body helpers and all other one-owner mappings
+retain their existing cap and behavior.
+
+Binding MUST use the actual checked Catalog procedure and explicit instantiation.
+The physical frame MUST contain exactly two incoming word-buffer formals, both
+present on success and refusal, with no loan dependencies, scalar extras,
+additional outputs or other carriers. Each Source formal MUST map one-to-one by
+exact checked name AND physical carrier; matching a carrier alone is ambiguous
+here. Reversed Source formal order retains ordinary actual evaluation and maps
+to the checked physical order. Existing unique-carrier single-owner binding is
+unchanged. The checked `vector_append<word>` frame is the first collection use;
+the operation name itself is not an unchecked compiler special case.
+
+After normal checked provider binding, the ownership walk MUST resolve each bare
+named actual through current bindings to a live distinct local Duty identity.
+Both duties MUST have the exact Source nominal type and ordinary finalizer, be
+locally owned rather than retained incoming Source duties, and have no staged
+operand custody. Duplicate identities and rebinding aliases do not qualify.
+Core both-exit retention is distinct from Source Duty.retained: borrowed incoming
+edit/view formals are excluded as pair actuals in this first profile. Ordinary
+local keep/replace policy remains as previously admitted. No duty is removed or
+reordered by the edit call; content changes follow the actual checked operation,
+not an implied read-only or rollback promise.
+
+The eligibility/context marker is trusted internal pipeline data after successful
+provider preparation, not a caller-supplied public permission or unforgeable
+certificate. Each exact Source nominal/finalizer and actual producer mapping
+remains authoritative. Distinct logical duties do not independently prove foreign
+backing-memory disjointness, and shared physical carriers imply no Source nominal
+equality. Existing cleanup links retain reverse acquisition order on ordinary
+and raw trap paths. Existing take semantics and single-owner transitions remain.
+
+The [proposal](../../surface/tests/collections/retained-pair/PROPOSAL.md),
+[checked frames](../../surface/tests/collections/retained-pair/CHECKED-FRAMES.json),
+[manual cases](../../surface/tests/collections/retained-pair/CASES.json),
+[refusals](../../surface/tests/collections/retained-pair/FENCES.json) and
+[qualification](../../surface/tests/collections/retained-pair/QUALIFIED.md) distinguish binding/query admission from
+actual collection results and cleanup. No public owner ABI, two-incoming-owner
+Source body, owner result, take transition, general loan/anchored/host/pending
+carrier, owned-element transport, new scope/count permission, lowerer, Core IR,
+grammar, schema, ABI or provider grant is added. Finite collection observations
+establish no native theorem, performance, size, token or database parity result.
 
 <a id="s-library-020"></a>
 **S-LIBRARY-020 - Direct checked byte stores.** The normal development profile
