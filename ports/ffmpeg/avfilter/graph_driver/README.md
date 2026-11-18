@@ -1,13 +1,11 @@
-# Filter graph configuration draft
+# Filter graph configuration
 
-This is a partial port of FFmpeg 8.1.1's `libavfilter/avfiltergraph.c`. The four Surface modules contain draft implementations of callback configuration arrays, format validation, a round of graph negotiation, converter selection and insertion, configuration of links and sinks, and the order of graph configuration phases. The adapters access FFmpeg links, merger callbacks and graph storage. The ordinary product continues to use its existing graph driver.
+The shared library calls [gd_configure](configure.vive) from `avfilter_graph_config`. It validates the connections, negotiates their formats, configures the links and publishes the sink list. Each [negotiation round](query.vive) asks filters for their formats, merges compatible lists, inserts converters and retries delayed links. [Callback setup](callbacks.vive) supports both query APIs, including dynamically allocated pad arrays. The [adapter](graph_driver_host.h) binds the graph, pads, reference-owning lists, merger callbacks and diagnostic output to FFmpeg. The counters are local to each round.
 
-The three workers share five host accessors declared with `pub extern c` in [access.vive](access.vive). Each export grants host trust to its own module and to `access.vive`. Omitting the latter grant rejects `gd_query_filter` at the call to `vgd_pad_count`. Build the native archive from the repository root after building `nativeC` in `core/`.
+Build the [combined product](../../upstream/media.md) and run the paired public graph cases.
 
 ```sh
-PYTHONPATH=ports/ffmpeg python3 -c 'from pathlib import Path; from avfilter.graph_driver.build import library; library(Path("/tmp/vive-graph-driver"), Path("core/.lake/build/bin/nativeC").resolve(), "clang", Path("core/runtime").resolve())'
+python3 ports/ffmpeg/avfilter/graph_formats/check.py "$OUT/stock/ffmpeg" "$OUT/vive/ffmpeg"
 ```
 
-On November 17, 2026, a temporary FFmpeg 8.1.1 build redirected `filter_query_formats`, `query_formats`, and `avfilter_graph_config` to the three Surface workers. The rebuilt `avfiltergraph.o` imported all three exports. On Apple M5 Max and Intel Xeon Platinum 8573C, the relinked executable matched stock on the [public graph cases](../graph_formats/check.py), including ten three-packet audio and video streams and two refusals with automatic conversion disabled. Both comparisons exited 0.
-
-A release patch, provider registration, and tests for delayed queries, missing converters, filter-thread allocation and sink configuration are still needed. Upstream C handles the graph lifecycle, format scoring and final selection, command queue, sink heap and scheduler. The adjacent [graph-formats provider](../graph_formats/README.md) covers common configuration setters in `formats.c`.
+On M5 Max and Xeon, the registered builds matched across 12 connector states, 336 default queries, ten three-packet graphs and two negotiation refusals. The comparison exercises the graph through its public entry points. A complete fault sweep through allocation and delayed-query paths remains open.

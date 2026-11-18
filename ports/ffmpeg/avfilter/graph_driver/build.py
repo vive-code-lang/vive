@@ -1,24 +1,14 @@
-"""Build libavfilter's graph query and configuration workers."""
+"""Build the graph configuration driver and its format negotiation helpers."""
 from pathlib import Path
 
 from avutil.local_exports import archive_exports
-from native_exports import publish_if_changed
 
 HERE = Path(__file__).resolve().parent
-MODULES = {
-    "callbacks": ("gd_query_filter",),
-    "query": ("gd_query_round",),
-    "configure": ("gd_configure",),
-}
-ROOTS = tuple(root for group in MODULES.values() for root in group)
+ROOTS = ("gd_configure",)
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob("*.h"):
-        publish_if_changed(out / header.name, header.read_bytes())
-    access = HERE / "access.vive"
-    groups = [(HERE / (name + ".vive"), roots, (HERE / (name + ".vive"), access))
-              for name, roots in MODULES.items()]
-    return archive_exports(out, native, runtime, cc, "vive_graph_driver.h",
-                           "libvive_graph_driver.a", groups, generated_header=True)
+    grants = tuple(HERE / (name + ".vive") for name in ("configure", "query", "access", "callbacks"))
+    headers = (HERE / "graph_driver_adapter.h", HERE / "graph_driver_host.h")
+    return archive_exports(out, native, runtime, cc, "vive_graph_driver.h", "libvive_graph_driver.a",
+                           [(grants[0], ROOTS, grants)], headers=headers, generated_header=True)

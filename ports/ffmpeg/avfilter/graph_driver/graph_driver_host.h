@@ -90,8 +90,13 @@ bool vgd_query_error(uint64_t f, uint64_t code)
 }
 bool vgd_defaults(uint64_t f, uint64_t *code)
 { *code = ff_default_query_formats(VGD_FILTER(f)); return true; }
-bool vgd_query(uint64_t f, uint64_t *code)
-{ *code = filter_query_formats(VGD_FILTER(f)); return true; }
+bool vgd_callback_args(uint64_t job, uint64_t f, uint64_t *state, uint64_t *settings)
+{
+    *state = fffilter(VGD_FILTER(f)->filter)->formats_state;
+    *settings = VGD_W(&VGD_JOB(job)->args);
+    return true;
+}
+
 bool vgd_debug_filter(uint64_t job, uint64_t f)
 { print_filter_formats(VGD_JOB(job)->log, AV_LOG_DEBUG, VGD_FILTER(f)); return true; }
 
@@ -249,8 +254,6 @@ bool vgd_buffer_limit(uint64_t g, uint64_t *limit)
 { *limit = VGD_GRAPH(g)->max_buffered_frames; return true; }
 bool vgd_set_limit(uint64_t g, uint64_t limit)
 { fffiltergraph(VGD_GRAPH(g))->frame_queues.max_queued = limit; return true; }
-bool vgd_query_round(uint64_t g, uint64_t l, uint64_t *code)
-{ *code = query_formats(VGD_GRAPH(g), VGD_P(void, l)); return true; }
 bool vgd_unfinished(uint64_t g)
 { av_log(VGD_GRAPH(g), AV_LOG_DEBUG, "query_formats not finished\n"); return true; }
 bool vgd_reduce(uint64_t g, uint64_t *code)

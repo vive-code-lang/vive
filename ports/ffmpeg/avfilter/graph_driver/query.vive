@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import access.vive
+import callbacks.vive
 places: word
 
-extern c query filter -> status = vgd_query
 extern c debug_filter job filter = vgd_debug_filter
 extern c merger_count link -> count = vgd_merger_count
 extern c merger_at link index -> merger = vgd_merger_at
@@ -64,18 +64,18 @@ private fn settle job link ctx converter total nosys -> code
       merged += 2
   return merged
 
-private fn merge_link counters:mutbytes job graph link invalid nosys -> code
+private fn merge_link job graph link invalid nosys again nomem, edit sequence merged_count already delayed -> code
   total = merger_count(link)?
   nc,nr = discover(job,link,total)?
   for i in 0..total
     merger = merger_at(link,i)?
     a,b = lists(link,merger)?
     if !a || !b
-      counters.u64le[32] = counters.u64le[32] + 1
+      delayed += 1
     else if a == b
-      counters.u64le[24] = counters.u64le[24] + 1
+      already += 1
     else if !nc
-      counters.u64le[16] = counters.u64le[16] + 1
+      merged_count += 1
       merged = merge_lists(merger,a,b)?
       if merged >> 63 return merged
       if !merged
@@ -94,34 +94,35 @@ private fn merge_link counters:mutbytes job graph link invalid nosys -> code
     if !filter
       rejected(job,link,nr,1,index)?
       return invalid
-    seq = counters.u64le[0]
-    counters.u64le[0] = seq + 1
+    seq = sequence
+    sequence = seq + 1
     ctx,status = create_converter(job,index,filter,seq)?
     if status >> 63 return status
     inserted = insert_converter(link,ctx)?
     if inserted >> 63 return inserted
-    declared = query(ctx)?
+    declared = gd_query_filter(job,ctx,again,nomem)?
     if declared >> 63 return declared
   for index in 0..nc
     ctx = converter_at(job,index)?
     status = settle(job,link,ctx,index,total,nosys)?
     if status >> 63 return status
-    counters.u64le[16] = counters.u64le[16] + status
+    merged_count += status
   return nc
 
-fn gd_query_round counters:mutbytes job graph again invalid nosys io -> code
+fn gd_query_round job graph again invalid nomem nosys io -> code
+  sequence,queried,merged_count,already,delayed = 0,0,0,0,0
   i = 0
   n = filter_count(graph)?
   while i < n
     filter = filter_at(graph,i)?
     complete = gd_declared(filter)?
     if !complete
-      result = query(filter)?
+      result = gd_query_filter(job,filter,again,nomem)?
       if result >> 63
         if result != again return result
       else
         debug_filter(job,filter)?
-        counters.u64le[8] = counters.u64le[8] + 1
+        queried += 1
     i += 1
     n = filter_count(graph)?
   i = 0
@@ -133,18 +134,14 @@ fn gd_query_round counters:mutbytes job graph again invalid nosys io -> code
       if !restart
         link = link_at(filter,0,j)?
         if link
-          rc = merge_link(counters,job,graph,link,invalid,nosys)?
+          rc = merge_link(job,graph,link,invalid,nosys,again,nomem,edit sequence,edit merged_count,edit already,edit delayed)?
           if rc >> 63 return rc
           restart = rc
     i = if restart then 0 else i + 1
     n = filter_count(graph)?
-  queried = counters.u64le[8]
-  merged = counters.u64le[16]
-  already = counters.u64le[24]
-  delayed = counters.u64le[32]
-  summary(job,queried,merged,already,delayed)?
+  summary(job,queried,merged_count,already,delayed)?
   if !delayed return 0
-  if queried || merged return again
+  if queried || merged_count return again
   stuck_begin(job)?
   for pos in 0..n
     filter = filter_at(graph,pos)?
