@@ -53,6 +53,27 @@ class PackageBoolAuxiliaries(unittest.TestCase):
                     source.write_bytes((PACKET / 'controls' / (name + '.vive')).read_bytes())
                     self.invoke(root, 'check', source.parent, expected=1)
 
+    def test_lexical_Bool_binder_retains_numeric_priority(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('library', 'client_count'):
+                shutil.copytree(PACKET / name, root / name)
+            (root / 'library/source.vive').write_text('module extrema;\n'
+                'pub extreme[Bool](a:Bool,b:Bool,prefer_max:Bool)->Bool { return a; }\n')
+            self.invoke(root, 'pack', root / 'library', '--no-summaries',
+                '-o', root / 'bool-scheme-library.vpkg')
+            shutil.rmtree(root / 'library')
+            client = root / 'client_count/source.vive'
+            client.write_text('module client; import bool_scheme_library.extrema as e;\n'
+                'pub domain Count = 0..9;\n'
+                'pub run(a:Count,b:Count)->Count { return e.extreme(a,b,a); }\n'
+                'pub run_private(a:Count,b:Count)->Count { return a; }\n')
+            self.assertEqual(self.invoke(root, 'run', client.parent, '--entry', 'client.run',
+                '--inputs', '2', '5'), {'status': 'ok', 'result': 2})
+            client.write_text(client.read_text().replace('e.extreme(a,b,a)',
+                'e.extreme(a,b,true)'))
+            self.assertIn('S_TYPE', self.invoke(root, 'check', client.parent, expected=1))
+
     def test_Bool_cannot_select_numeric_identity_or_merge_equal_ranges(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
