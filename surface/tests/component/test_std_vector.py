@@ -31,6 +31,9 @@ class StandardVector(unittest.TestCase):
             'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n',
             'pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];\n',
             'pub get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;\n',
+            'pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];\n',
+            'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
+            'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
         ]
         production = LIBRARY.read_text()
         for added in additions:
@@ -45,7 +48,7 @@ class StandardVector(unittest.TestCase):
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
             api = load(LIBRARY, provider).api()
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find'})
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove'})
             for name in ('Count', 'Value'):
                 self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
             self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})

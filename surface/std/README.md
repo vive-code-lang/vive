@@ -144,3 +144,7 @@ or explicit `ReadRefused`. The vector remains available for later mutation.
 The [Source search qualification](../tests/stdlib/vector-find/QUALIFIED.md) records
 eight finite histories, including a stored and returned full-word key. ReadRefused
 with the normal checked providers remains unexecuted.
+
+`insert(edit vec,index,item)` preserves order and permits insertion at the live
+end. `remove(edit vec,index)` preserves remaining order; `swap_remove` fills the
+gap with the last element. Source index/item values remain available after calls.

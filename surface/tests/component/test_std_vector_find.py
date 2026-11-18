@@ -17,7 +17,16 @@ class StandardVectorFind(unittest.TestCase):
     core_admits = previous.UnchangedScalarMatch.core_admits
 
     def test_vendored_Source_and_exact_search_contract(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'std/vector.vive').read_bytes())
+        production = LIBRARY.read_bytes()
+        additions = [
+            b'pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];\n',
+            b'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
+            b'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
+        ]
+        for added in additions:
+            self.assertEqual(production.count(added), 1)
+            production = production.replace(added, b'')
+        self.assertEqual(production, (PACKET/'std/vector.vive').read_bytes())
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(CORE, Path(temporary))
             checked = load(LIBRARY, provider)
