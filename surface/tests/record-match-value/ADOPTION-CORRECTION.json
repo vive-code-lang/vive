@@ -1,0 +1,25 @@
+{
+  "schema": "record-match-adoption-correction-1",
+  "frozen_adoption": "ADOPTION.json",
+  "row": "copyable-record-result",
+  "reason": "The earlier native record ABI already admits provider-free flat copyable records. The new expression join does not add or remove that ABI. Blanket Source-only/S_ENTRY wording in the prospective packet is too broad.",
+  "source_basis": [
+    "core/Vive/Surface/Driver/Request.lean: interface allowsRecordABI predicate",
+    "core/Vive/Surface/Driver/Interface.lean: nativeRecord, sourceOnly, hostEntry"
+  ],
+  "provider_free": {
+    "expected": "admit actual Core export in both call modes, with same selected API/native_words as the existing statement control"
+  },
+  "with_provider": {
+    "provider": "surface/tests/modules/owning-call-arguments/trace/native.vive",
+    "expected": "Source admission then S_ENTRY for record export, through unchanged provider-bound layout restriction"
+  },
+  "first_focused": {
+    "revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+    "tools_source": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+    "methods": 132,
+    "actual_exit": 1,
+    "failure": "Diagnostic not raised at provider-free export; other 131 methods and new record cases passed"
+  },
+  "scope": "No implementation change, new ABI permission or removal of compound-entry gates. Preserve original frozen JSON and first failed receipt; no native execution credit for this old record-export control."
+}

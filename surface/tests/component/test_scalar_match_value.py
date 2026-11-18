@@ -122,7 +122,22 @@ class ScalarMatchValue(unittest.TestCase):
                         self.assertEqual(adoption['rows'][0]['historical_code'],row['expected_code'])
                         self.assertIsNone(adoption['rows'][0]['current_code'])
                         checked=load(path,library)
-                        with self.assertRaises(Diagnostic) as caught:export(checked,'run')
+                        # Preserve the existing provider-free flat record ABI.
+                        # The prospective Source-only label was too broad.
+                        correction=json.loads((ROOT/'surface/tests/record-match-value/ADOPTION-CORRECTION.json').read_text())
+                        self.assertEqual(correction['row'],row['id'])
+                        self.assertEqual(checked.api('run'),load(path,source=row['control']).api('run'))
+                        for mode in ('inline','shared'):
+                            core,_=export(checked,'run',calls=mode)
+                            emitted=directory/('record-adopted-'+mode+'.vive');emitted.write_text(core)
+                            admitted=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',emitted],capture_output=True,text=True,timeout=120)
+                            self.assertEqual(admitted.returncode,0,admitted.stdout+admitted.stderr)
+                        provider=ROOT/correction['with_provider']['provider']
+                        observed=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',provider],capture_output=True,text=True,timeout=120)
+                        self.assertEqual(observed.returncode,0,observed.stdout+observed.stderr)
+                        attached=Provider.for_source(provider,json.loads(observed.stdout)['interface'],output_directory=directory)
+                        bound=load(path,attached)
+                        with self.assertRaises(Diagnostic) as caught:export(bound,'run')
                         self.assertEqual(caught.exception.code,adoption['rows'][0]['native_export_code'])
                     else:
                         with self.assertRaises(Diagnostic) as caught:load(path,library)
