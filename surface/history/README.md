@@ -116,3 +116,8 @@ The completed scalar-value-match active field is preserved at
 [`51b013ff8`](https://github.com/vive-code-lang/vive/blob/51b013ff8de5166dce2adfc134f9fa435627e053/surface/PROGRESS.json),
 under `/active_work/scalar_match_value`. Current active context follows pure
 Result template composition and its separately pinned fresh full.
+
+The completed numeric Result template active field is preserved at
+[`1bfd70a75`](https://github.com/vive-code-lang/vive/blob/1bfd70a7543ac87bc49eedd80d312fe6d90437f0/surface/PROGRESS.json),
+under `/active_work/numeric_template_matches`. Its fresh2946full remains separately
+pinned; current active context follows duty-free resource-graph helpers.

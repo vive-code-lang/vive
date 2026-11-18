@@ -602,14 +602,20 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Published fd2493934/verifiedboardreadback;462and459closed. Resource-independent scalar helper463 packet frozen and nine baseline statuses pass; implementation pending.",
+    "status": "Duty-free helper463 build/raw/correctedfocused/runtime and separateSourceCorecomposition pass;D280/C292check0;verifiedevidence377. Readycheckpointpush.",
     "current_Core": {
-      "source_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+      "source_revision": "8f85ea5eaff70d2e1c3b7960fd43f5df2d6a07bb",
       "build_exit": 0,
-      "build_seconds": 48.87247322098119,
-      "focused_methods": 56,
+      "build_seconds": 78.67056228703586,
+      "focused_revision": "a212f2181db286234208ea3fb2079896e36f15bb",
+      "focused_methods": 63,
       "focused_exit": 0,
-      "focused_seconds": 4.158
+      "focused_seconds": 2.35,
+      "failed_fixture_prerequisite_exits": [
+        1,
+        1
+      ],
+      "unchecked_exit": 0
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -642,11 +648,8 @@
       "scope": "Fresh full with durable per-test events; does not explain or relabel original incomplete459."
     },
     "next": {
-      "task": "Implement mandatory whole-helper pure closure certification and checked empty flow for scalar joins in resource graphs. Keep direct live-duty joins and validation bypasses refused.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/463",
-      "packet_revision": "444a77a2cbff28e4b1fd0329b8d2f01c0ef9c458",
-      "baseline_commands": 9,
-      "baseline_tools": "e0d146031649498b3466bc6f8e04d51ea9418a5f"
+      "task": "Publish463, then inspect site-pure scalar joins preserving exact live duties and per-arm emitter ownership state. No successor permission selected yet.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/463"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -672,13 +675,13 @@
     },
     "retention": {
       "status": "uploaded/freshdownload/member/standardrestore/optimized-reader all0",
-      "group": "numeric-template-matches-linux-20261118",
-      "summary": "docs/research/results/numeric-template-matches-linux-20261118.json"
+      "group": "independent-scalar-match-linux-20261118",
+      "summary": "docs/research/results/independent-scalar-match-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
-      "owned_ELFs_retired": 16,
-      "allocated_bytes_recovered": 262144,
+      "owned_ELFs_retired": 8,
+      "allocated_bytes_recovered": 131072,
       "Lean_cache": "Retained for active compilation"
     },
     "completed_context": {
@@ -687,16 +690,23 @@
       "pointer": "/active_work",
       "index": "surface/history/README.md"
     },
-    "numeric_template_matches": {
-      "issue": 462,
-      "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
-      "runtime_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
-      "runtime_commands": 108,
-      "Reference": 28,
-      "native": 56,
-      "histories": 7,
-      "edition": "0.1-draft.279",
-      "contract_revision": 291
+    "independent_scalar_match": {
+      "issue": 463,
+      "guide": "surface/tests/resources/independent-scalar-match/QUALIFIED.md",
+      "runtime_revision": "a1211442e3d95c3e154b6e4c3b4716e4bc29f373",
+      "commands": 47,
+      "Reference": 8,
+      "native": 16,
+      "histories": 2,
+      "native_finalizer_events": "unobserved",
+      "separate_Source_Core_composition": {
+        "revision": "4f604408c2eb39ed7db9a7a4596364af600c75ae",
+        "methods": 1,
+        "exit": 0,
+        "runtime_credit": false
+      },
+      "edition": "0.1-draft.280",
+      "contract_revision": 292
     }
   },
   "history": {
@@ -1226,6 +1236,15 @@
           "scalar_match_value"
         ],
         "reason": "Completed scalar-match gate retained exactly; current active context follows Result template composition."
+      },
+      {
+        "revision": "1bfd70a7543ac87bc49eedd80d312fe6d90437f0",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "numeric_template_matches"
+        ],
+        "reason": "Completed pure Result template gate retained exactly; current active context follows duty-free helper composition."
       }
     ]
   },

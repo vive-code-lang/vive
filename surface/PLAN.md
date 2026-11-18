@@ -593,7 +593,7 @@ now records build0, 56 focused methods0, 28 Reference/56 native observations and
 the fresh 2946-method full pass. Broader generic and resource-duty joins remain
 separate; no complete-task or performance gain is inferred.
 
-## Next: duty-free scalar helpers in resource graphs
+## Delivered: duty-free scalar helpers in resource graphs
 
 [#463](https://github.com/vive-code-lang/vive/issues/463) replaces a global
 resource-table exclusion with checked whole-helper independence. Require scalar
@@ -604,5 +604,9 @@ identify an owning expression. Keep raw/untyped and validation-bypass paths
 closed. Direct joins over live duties still require a separate emitter/custody
 contract. The [frozen packet](tests/resources/independent-scalar-match/ARCHITECTURE.md)
 reuses actual producer/finalizer mappings and two independent histories; its
-nine-command baseline meets expected statuses. Compiler and native qualification
-remain pending; native finalizer count/order is not observed by this provider.
+nine-command baseline meets expected statuses. The [qualification](tests/resources/independent-scalar-match/QUALIFIED.md)
+records corrected63focused checks, raw/mapping-only rejection,47runtime commands
+with8Reference/16native observations, and a separate Source/Core template case.
+Original prerequisite failures remain preserved; native finalizer count/order
+is not observed by this provider. Direct live-duty joins remain a separate
+feasibility step requiring exact state equality and emitter state restoration.
