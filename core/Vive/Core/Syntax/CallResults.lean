@@ -16,11 +16,11 @@ def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) :
   let (line, rest) := match rest.dropWhile (· != "->") with
     | ["->", target] =>
       let args := rest ++ [target]
-      ({ line with words := "call" :: callee :: args }, args)
+      ({ line with content := "call" :: callee :: args }, args)
     | _ => (line, rest)
   unless rest.contains "=>" do return {p with body := p.body.push line}
   let (args, edge) := rest.span fun arg => arg != "?" && arg != "else" && arg != "->"
-  let plain := fun words => ({ location := line.location, words } : Line)
+  let plain := fun words => ({ location := line.location, content := .text words } : Line)
   let mut proc := p
   let mut actuals := #[]
   let mut results : Array (String × String) := #[]
@@ -35,11 +35,11 @@ def appendCall (p : Proc) (line : Line) (callee : String) (rest : List String) :
 
     else actuals := actuals.push src
   if results.isEmpty then
-    return { proc with body := proc.body.push { line with words := "call" :: callee :: (actuals.toList ++ edge) } }
+    return { proc with body := proc.body.push { line with content := "call" :: callee :: (actuals.toList ++ edge) } }
   let (suffix, success) := match edge with
     | ["->", yes, no] => (["else", no], some yes)
     | _ => (edge, none)
-  let mut body := proc.body.push { line with words := "call" :: callee :: (actuals.toList ++ suffix) }
+  let mut body := proc.body.push { line with content := "call" :: callee :: (actuals.toList ++ suffix) }
   for (dst, word) in results do body := body.push (plain ["set", dst, word])
   if let some label := success then body := body.push (plain ["jump", label])
   return { proc with body }

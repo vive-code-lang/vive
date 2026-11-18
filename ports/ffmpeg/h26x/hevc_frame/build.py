@@ -1,6 +1,5 @@
 """Build the HEVC picture-start callback in the registered FFmpeg decoder."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -13,12 +12,10 @@ ROOTS = ("hevc_frame_start", "hevc_frame_fill")
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_frame.h", "frame_adapter.h"):
-        copyfile(HERE / name, out / name)
     picture = HERE / "picture.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_frame.h", "libvive_hevc_frame.a",
-                           [(picture, ROOTS, (picture,))], flags)
+                           [(picture, ROOTS, (picture,))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_frame.h", "frame_adapter.h")))
 
 
 if __name__ == "__main__":

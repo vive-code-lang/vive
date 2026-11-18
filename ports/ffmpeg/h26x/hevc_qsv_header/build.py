@@ -1,6 +1,5 @@
 """Build the Surface extradata path used by FFmpeg's HEVC Quick Sync encoder."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -13,12 +12,10 @@ FLAGS = ("--enable-parser=hevc", "--enable-decoder=hevc", "--enable-demuxer=hevc
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_qsv_header.h", "qsv_header_adapter.h"):
-        copyfile(HERE / name, out / name)
     source = HERE / "header.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_qsv_header.h",
-                           "libvive_hevc_qsv_header.a", [(source, ROOTS, (source,))], flags)
+                           "libvive_hevc_qsv_header.a", [(source, ROOTS, (source,))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_qsv_header.h", "qsv_header_adapter.h")))
 
 
 if __name__ == "__main__":

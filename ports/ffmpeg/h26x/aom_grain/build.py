@@ -1,6 +1,5 @@
 """Build checked AV1 grain synthesis for FFmpeg's HEVC and VVC software decoders."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -16,12 +15,10 @@ FLAGS = ("--enable-decoder=hevc,vvc", "--enable-parser=hevc,vvc",
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_aom_grain.h", "rows_adapter.h", "compose_abi.h", "compose_adapter.h"):
-        copyfile(HERE / name, out / name)
     rows, compose = HERE / "rows.vive", HERE / "compose.vive"
     return archive_exports(out, native, runtime, cc, "vive_aom_grain.h", "libvive_aom_grain.a",
-                           [(rows, ROWS, (rows,)), (compose, ("aom_grain_compose",), (compose,))], flags)
+                           [(rows, ROWS, (rows,)), (compose, ("aom_grain_compose",), (compose,))], flags,
+                           headers=(HERE / name for name in ("vive_aom_grain.h", "rows_adapter.h", "compose_abi.h", "compose_adapter.h")))
 
 
 if __name__ == "__main__":

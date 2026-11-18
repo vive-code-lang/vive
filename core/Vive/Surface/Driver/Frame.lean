@@ -63,8 +63,8 @@ private def inputText (val : Json) : String := val.getStr?.toOption.getD val.com
 
 private def forward (target : Source.Declaration) (alias : String) : Source.Declaration :=
   let proc := target.procedure.get!
-  { header := {target.header with words := ["proc", alias] ++ target.frameWords}
-    body := #[{target.header with words := ["tail", proc.name]}]
+  { header := {target.header with content := ["proc", alias] ++ target.frameWords}
+    body := #[{target.header with content := ["tail", proc.name]}]
     procedure := some {proc with name := alias} }
 
 /-- Aliases use an ordinary tail call with the exact source frame. For a
@@ -84,20 +84,20 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     let mut ds := #[]
     for d in i.root.declarations do
       let rewrite := fun (ln : Source.Line) => do
-        let words ← Source.Targets.mapM ln.words fun n => pure (if n == "main" then inner else n)
-        pure {ln with words}
+        let content ← Source.Targets.mapInstruction ln.content fun n => pure (if n == "main" then inner else n)
+        pure {ln with content}
       let mut d := d
       if hasMain then
         d := {d with body := ← d.body.mapM rewrite, header := ← rewrite d.header}
         if d.procedure.any (·.name == "main") then
           d := d.renameProcedure inner
       if let ["import",dep] := d.header.words then
-        if dep.endsWith ".vive" || dep.contains '/' then d := {d with header := {d.header with words := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
+        if dep.endsWith ".vive" || dep.contains '/' then d := {d with header := {d.header with content := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
       ds := ds.push d
     return Export.render "main" (ds.push (← Export.wordMain target root args))
   let mut ds := i.root.declarations.map fun d =>
     match d.header.words with
-    | ["import",dep] => if !(dep.endsWith ".vive" || dep.contains '/') then d else {d with header := {d.header with words := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
+    | ["import",dep] => if !(dep.endsWith ".vive" || dep.contains '/') then d else {d with header := {d.header with content := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
     | _ => d
   if alias != name then
     ds := ds.push (forward root alias)
@@ -147,7 +147,7 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
       let p ← IO.ofExcept <| if let some target := alias then do
         let d ← entryDecl i n
         let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
-        let dep : Source.Declaration := {header := {d.header with words := ["import",relative]}}
+        let dep : Source.Declaration := {header := {d.header with content := ["import",relative]}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then
           failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
         pure (Export.render target #[dep,forward d target])

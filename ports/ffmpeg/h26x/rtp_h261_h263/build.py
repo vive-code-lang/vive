@@ -1,6 +1,5 @@
 """Build the registered H.261 and H.263 RTP senders in pinned FFmpeg."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -17,13 +16,11 @@ FLAGS = ("--enable-muxer=rtp,h261,h263,framecrc", "--enable-demuxer=h261,h263,ra
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob("*.h"):
-        copyfile(header, out / header.name)
     io, picture, legacy = (HERE / n for n in ("wire.vive", "picture.vive", "rfc2190.vive"))
     return archive_exports(out, native, runtime, cc, "vive_rtp_h261_h263.h", "libvive_rtp_h261_h263.a",
                            [(io, ("rtp_h263_boundary",), (io,)), (picture, (H261[0], H263[0]), (picture, io)),
-                            (legacy, RFC2190, (legacy, io))], flags)
+                            (legacy, RFC2190, (legacy, io))], flags,
+                           headers=HERE.glob("*.h"))
 
 
 if __name__ == "__main__":

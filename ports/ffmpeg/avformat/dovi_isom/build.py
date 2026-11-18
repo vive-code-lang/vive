@@ -1,6 +1,5 @@
 """Build the Dolby Vision container record reader and writer at their FFmpeg entry points."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = ("--enable-muxer=mov,mp4,matroska,framecrc,framemd5", "--enable-demuxer=
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_dovi_isom.h", "vive_dovi_isom_adapter.h", "record_projection.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "record.vive"
     return archive_exports(out, native, runtime, cc, "vive_dovi_isom.h", "libvive_dovi_isom.a",
-                           [(src, ROOTS, (src,))], flags)
+                           [(src, ROOTS, (src,))], flags,
+                           headers=(HERE / name for name in ("vive_dovi_isom.h", "vive_dovi_isom_adapter.h", "record_projection.h")))
 
 
 if __name__ == "__main__":

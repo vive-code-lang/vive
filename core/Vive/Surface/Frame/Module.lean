@@ -42,7 +42,7 @@ def isModule (source : String) := (preambleName? source).isSome
 def moduleName (path source : String) : Except String String :=
   match preambleName? source with
   | some name => pure name
-  | none => failAt path (Site.atPosition 1 1) "S_SYNTAX" "expected a frame module preamble"
+  | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 
 private def stringValue (t : Token) (raw : String) : Parse String := do
   match (Lean.Json.parse raw).bind Lean.Json.getStr? with
@@ -103,7 +103,7 @@ def readModule (path source : String) (file : Option String := none) : Except St
       let modifier ← if ← Surface.accept "private" then pure ["private"] else if ← Surface.accept "policy" then pure ["policy"] else pure []
       if (← Surface.peek).text == "proc" then
         let d ← Frame.parseDeclaration path file
-        let header := {d.header with words := modifier ++ d.header.words}
+        let header := {d.header with content := modifier ++ d.header.words}
         declarations := declarations.push {header,procedure := some d.procedure}
         bodies := bodies.insert (header.number,header.column) d.body
       else

@@ -1,6 +1,5 @@
 """Build the registered HEVC packet dispatcher and receive callback."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,12 +14,10 @@ ROOTS = PACKET + RECEIVE
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_decode.h", "hevc_decode_job.h", "hevc_decode_packet.h", "hevc_decode_receive.h"):
-        copyfile(HERE / name, out / name)
     packet, receive = HERE / "packet.vive", HERE / "receive.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_decode.h", "libvive_hevc_decode.a",
-                           [(packet, PACKET, (packet,)), (receive, RECEIVE, (packet, receive))], flags)
+                           [(packet, PACKET, (packet,)), (receive, RECEIVE, (packet, receive))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_decode.h", "hevc_decode_job.h", "hevc_decode_packet.h", "hevc_decode_receive.h")))
 
 
 if __name__ == "__main__":

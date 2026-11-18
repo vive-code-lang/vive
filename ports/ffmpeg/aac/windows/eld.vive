@@ -1,4 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc eld_mix3
+import proc eld_mix4
+import proc eld_scale
+import proc eld_neg
 import ../dsp_words.vive
 import ../../../../core/std/byte_ranges.vive
 places: word

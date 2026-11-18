@@ -1,6 +1,5 @@
 """Build Vulkan Video's AV1 picture and submission workers."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -12,9 +11,7 @@ ROOTS = (*PICTURE, *SUBMISSION)
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("av1_vk_api.h", "av1_vk_refs.h", "av1_vk_submit.h"):
-        copyfile(HERE / name, out / name)
     units = ((HERE / "picture.vive", PICTURE), (HERE / "submission.vive", SUBMISSION))
     return archive_exports(out, compiler, runtime, cc, "av1_vk_api.h", "libvive_av1_vulkan.a",
-                           [(source, names, (source,)) for source, names in units])
+                           [(source, names, (source,)) for source, names in units],
+                           headers=(HERE / name for name in ("av1_vk_api.h", "av1_vk_refs.h", "av1_vk_submit.h")))

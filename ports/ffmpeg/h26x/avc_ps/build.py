@@ -1,6 +1,5 @@
 """Build AVC sequence and picture parameter sets into libavcodec."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,12 +14,10 @@ FLAGS = ("--enable-parser=h264", "--enable-decoder=h264", "--enable-demuxer=h264
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in (HERE / "vive_avc_ps.h", HERE / "avc_ps_sps.h", HERE / "avc_ps_adapter.h",
-                   HERE / "avc_ps_sps_adapter.h", HERE / "avc_ps_pps_adapter.h", HERE.parent / "bit_context.h"):
-        copyfile(header, out / header.name)
     groups = [(HERE / name, roots, (HERE / name,)) for name, roots in GROUPS.items()]
-    return archive_exports(out, native, runtime, cc, "vive_avc_ps.h", "libvive_avc_ps.a", groups, flags)
+    return archive_exports(out, native, runtime, cc, "vive_avc_ps.h", "libvive_avc_ps.a", groups, flags,
+                           headers=(HERE / "vive_avc_ps.h", HERE / "avc_ps_sps.h", HERE / "avc_ps_adapter.h",
+                   HERE / "avc_ps_sps_adapter.h", HERE / "avc_ps_pps_adapter.h", HERE.parent / "bit_context.h"))
 
 
 if __name__ == "__main__":

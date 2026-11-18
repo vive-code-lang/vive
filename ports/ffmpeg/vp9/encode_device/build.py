@@ -1,5 +1,4 @@
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -13,12 +12,10 @@ QSV_COMMON = ("qsv_initial_extensions", "qsv_encoded_picture")
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for path in HERE.glob("*.h"):
-        copyfile(path, out / path.name)
     std = HERE.parents[3] / "core/std"
     trust = (HERE / "vaapi.vive", std / "ambient_f32.vive", std / "ambient_f64.vive")
     return archive_exports(out, compiler, runtime, cc, "vp9_encode_device.h", "libvive_vp9_encode_device.a",
                            [(HERE / "vaapi.vive", VAAPI, trust),
                             (HERE / "qsv.vive", (QSV_SETUP, QSV_READBACK), (HERE / "qsv.vive",)),
-                            (HERE.parents[1] / "qsv/encoder.vive", QSV_COMMON, ())])
+                            (HERE.parents[1] / "qsv/encoder.vive", QSV_COMMON, ())],
+                           headers=HERE.glob("*.h"))

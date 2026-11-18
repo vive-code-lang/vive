@@ -1,6 +1,5 @@
 """Build Surface reflection and child-first traversal for AVOptions."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -10,9 +9,7 @@ ROOTS = ("ff_opt_equal", "ff_av_opt_next", "ff_av_opt_find", "ff_av_opt_ptr",
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_opt_lookup.h", "option_lookup_adapter.h"):
-        copyfile(HERE / name, out / name)
     source = HERE / "find.vive"
     return archive_exports(out, compiler, runtime, cc, "vive_opt_lookup.h", "libvive_opt_lookup.a",
-                           [(source, ROOTS, (source,))])
+                           [(source, ROOTS, (source,))],
+                           headers=(HERE / name for name in ("vive_opt_lookup.h", "option_lookup_adapter.h")))

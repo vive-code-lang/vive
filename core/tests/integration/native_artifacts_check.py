@@ -31,6 +31,29 @@ end
 
 
 class NativeArtifacts(unittest.TestCase):
+    def test_response_edit(self):
+        with tempfile.TemporaryDirectory() as d:
+            src, obj, exe, outer, flags = [Path(d) / f for f in ('unit.c','unit.o','run','outer','inner flags')]
+            src.write_text('int main(void) { return VALUE; }')
+            outer.write_text(f'@"{flags}"')
+            cc = os.environ.get("CC","cc")
+            for value in (1, 2):
+                flags.write_text(f'-DVALUE={value}')
+                self.assertTrue(compile_object(src,obj,cc,['@'+str(outer)]))
+                self.assertFalse(compile_object(src,obj,cc,['@'+str(outer)]))
+                subprocess.run([cc,obj,'-o',exe],check=True)
+                self.assertEqual(subprocess.run([exe]).returncode,value)
+
+    def test_public_rename(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = Path(d) / 'entry.vive'
+            out = Path(d) / 'out'
+            for name in ('one','two','Two'):
+                src.write_text(f'fn {name}(x:word) -> y:word = x\n')
+                export_many(CORE/'.lake/build/bin/nativeC',src,out,['--public-prefix','vive_'])
+                self.assertEqual({p.name for p in out.glob('vive_*')},
+                                 {f'vive_{name}.c',f'vive_{name}.abi.h'})
+
     def test_consumer_rebuild(self):
         temporary = tempfile.TemporaryDirectory(prefix="vive consumer ")
         self.addCleanup(temporary.cleanup)

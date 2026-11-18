@@ -54,6 +54,13 @@ private def Builder.place (b : Builder) (rs : List Record) (d : Proc) (root : Na
 
 def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
     (token : String) (formal : Option Slot) (byValue : Bool) : Result (Builder × String) := do
+  if formal.any (fun s => s.live && (s.ty matches .ref _)) then
+    if let some slot := b.slots.find? (·.name == token) then
+      if !(slot.ty matches .ref _) then
+        let temp := s!"borrow {token} at {b.slots.size}"
+        let loan : Slot := {name := temp, ty := .ref slot.ty, location := some site.location}
+        let line : Line := {location := site.location, content := ["ref.local",temp,token]}
+        return ({b with slots := b.slots.push loan, before := b.before.push line},temp)
   let some (name,fields) := FieldProjection.path? token | return (b,token)
   let some base := b.slots.find? (·.name == name) | return (b,token)
   unless (base.ty matches .named .. | .ref (.named ..)) do return (b,token)
@@ -73,11 +80,11 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
   if wantsRef then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
-    let op := {site with words := ["borrow place",temp,name] ++ fields}
+    let op := {site with content := ["borrow place",temp,name] ++ fields}
     return ({b with slots := b.slots.push slot, before := b.before.push op}, temp)
   unless (t.useParams records .duplicate).isSome do throw s!"'{token}' cannot be copied from a shared place"
   let slot : Slot := {name := temp, ty := t, location := some site.location}
-  let op := {site with words := ["read place",temp,name] ++ fields}
+  let op := {site with content := ["read place",temp,name] ++ fields}
   return ({b with slots := b.slots.push slot, before := b.before.push op},temp)
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
@@ -92,13 +99,13 @@ def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : R
     if ["ref.local","set","dup"].contains op && !FieldProjection.candidate dst then
       if let some (root,fields) := FieldProjection.path? arg then
         let read := if op == "ref.local" then "borrow place" else "read place"
-        return (b,{line with words := [read,dst,root] ++ fields})
+        return (b,{line with content := [read,dst,root] ++ fields})
   let cmd :: args := line.words | return (b,line)
   let (b,names) ← args.zipIdx.foldlM (init := (b,[])) fun (state,names) (tok,pos) => do
     let snapshot := (cmd == "set" || cmd == "dup") && pos == 1
     let (state,n) ← actual records d line state tok none snapshot
     return (state,n :: names)
-  return (b,{line with words := cmd :: names.reverse})
+  return (b,{line with content := cmd :: names.reverse})
 
 def finish (d : Proc) (b : Builder) (matchResults : Std.HashSet String) (lines : Array Line) : Proc := Id.run do
   let normalized := if b.plan.products.isEmpty then lines else lines.map fun l => Id.run do
@@ -111,7 +118,7 @@ def finish (d : Proc) (b : Builder) (matchResults : Std.HashSet String) (lines :
       unless b.slots.any (·.name == child) do break
       base := child
       tail := tail.drop 1
-    return {l with words := [op,name,base] ++ tail}
+    return {l with content := [op,name,base] ++ tail}
   let locals := if matchResults.isEmpty then d.locals else d.locals.zipIdx.map fun (s,i) =>
     if matchResults.contains s.name then b.slots[d.args.length+i]! else s
   let extra := b.slots.extract d.slots.length b.slots.size
@@ -150,7 +157,7 @@ private def source (names : Array Slot) (loc : String) (op : Op) : Line :=
     | .pack i fs => "pack" :: names[i]!.name :: fs.map (names[·]!.name)
     | .unpack i fs => "unpack" :: names[i]!.name :: fs.map (names[·]!.name)
     | _ => []
-  {location := loc, words}
+  {location := loc, content := .text words}
 
 private inductive Target where
   | original (pc : Nat)

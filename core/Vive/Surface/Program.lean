@@ -98,7 +98,7 @@ def exportInputs (p : Program) (entries : Array String) (outputDir : Option File
   let mut preamble := #[]
   let mut imported : Std.HashSet String := {}
   if let some file := p.providerFile.filter (fun _ => !p.providers.isEmpty || !p.checked.types.hosts.isEmpty) then
-    preamble := preamble.push {header := {number := 1,words := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
+    preamble := preamble.push {header := {number := 1,content := ["import",outputDir.elim file.toString (relativeImport file)],file := some root.label}}
     imported := reserved
   preamble := preamble ++ Ownership.declarations p.checked.types
   let mut helpers : Std.HashSet String := {}

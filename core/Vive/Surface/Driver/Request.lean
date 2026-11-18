@@ -154,7 +154,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
         let bytes ← Source.readRegularFile path
         let some text := String.fromUTF8? bytes | throw <| IO.userError s!"{path}:1:1: S_PARSE: source is not UTF-8"
         pure text
-    if Frame.isModule text then
+    if Source.isPhysicalSource text then
       if op == "lex" then return .arr <| (← IO.ofExcept (lexFrame path text 1)).map SyntaxJson.token
       return ← FrameRequest.parse path text r
     return ← IO.ofExcept <| if op == "parse" then SyntaxJson.parseTree path text else SyntaxJson.lexed path text
@@ -165,9 +165,9 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     | some text => pure (some text)
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
   if let some text := entry then
-    if op == "signature" && !Source.isSurface text then
+    if op == "signature" && Source.isPhysicalSource text then
       return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
-    if Frame.isModule text then return ← FrameRequest.handle path text op r
+    if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
   let p ← Program.loadWith path opts (if supplied.isNone then entry else none)
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")

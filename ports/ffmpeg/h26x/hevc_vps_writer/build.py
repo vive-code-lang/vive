@@ -1,6 +1,5 @@
 """Build the HEVC VPS serializer compiled into FFmpeg's Quick Sync encoder."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 import subprocess
 
@@ -15,12 +14,10 @@ FLAGS = ("--enable-parser=hevc", "--enable-decoder=hevc", "--enable-demuxer=hevc
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_vps_writer.h", "vps_writer_adapter.h"):
-        copyfile(HERE / name, out / name)
     source = HERE / "encode.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_vps_writer.h",
-                           "libvive_hevc_vps_writer.a", [(source, ROOTS, (source,))], flags)
+                           "libvive_hevc_vps_writer.a", [(source, ROOTS, (source,))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_vps_writer.h", "vps_writer_adapter.h")))
 
 
 if __name__ == "__main__":

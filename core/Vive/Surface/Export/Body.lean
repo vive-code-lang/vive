@@ -74,7 +74,7 @@ private def push (line : Line) : Build Unit := do
   if s.body.size >= CallPlan.instructions then throw "generated instruction budget exceeded"
   set {s with body := s.body.push line}
 
-private def pushWords (line : Line) (words : List String) := push {line with words}
+private def pushWords (line : Line) (words : List String) := push {line with content := .text words}
 private def label (line : Line) (name : String) := pushWords line [name ++ ":"]
 
 private def home (spelling : String) (formals : Nat) : Build Unit := do
@@ -229,17 +229,17 @@ def rebuild (d : Declaration) (symbols : Names) (decls : Std.HashMap String Decl
   let p := d.procedure.get!
   let name := symbols.getD p.name p.name
   let head := d.words.drop 2
-  let header := {d.header with words := (if isPrivate then ["private"] else []) ++ ["proc",name] ++ head}
+  let header := {d.header with content := (if isPrivate then ["private"] else []) ++ ["proc",name] ++ head}
   let (locals,body) := splitLocals d
   if selected.isEmpty then
     let body := d.body.map fun ln =>
-      {ln with words := Id.run <| Source.Targets.mapM ln.words fun n => pure (symbols.getD n n)}
+      {ln with content := Id.run <| Source.Targets.mapInstruction ln.content fun n => pure (symbols.getD n n)}
     return {d with header,body,procedure := some {p with name}}
   let occupied := Std.HashSet.ofList ((p.frame.formals.map (·.name)) ++ locals.map slotName ++
     body.toList.filterMap fun ln => (Source.statement ln.words).1)
   let formals := p.frame.formals.length
   let (_,s) ← (expand ⟨decls,selected,symbols,formals,entryChecks⟩ d {} none).run {locals := locals.toArray,occupied}
-  let homes := if s.locals.isEmpty then #[] else #[{d.header with words := "locals"::s.locals.toList}]
+  let homes := if s.locals.isEmpty then #[] else #[{d.header with content := "locals"::s.locals.toList}]
   return {d with header,body := homes ++ s.body, procedure := some {p with name}}
 
 end Vive.Surface.Export

@@ -19,7 +19,7 @@ private def procedure (name origin : String) (args locals : List Slot)
     labels := labels ++ [(label, body.size)]
     for words in lines do
       body := body.push {
-        location := s!"{name}:{body.size + 1}", words,
+        location := s!"{name}:{body.size + 1}", content := .text words,
         resolvedCall := if words.head? == some "call" then some [] else none }
   return { name, params := [], args, locals, yes := returns, no := returns,
            labels, body, location := name, origin }
@@ -42,7 +42,7 @@ private def callees (p : Proc) := p.body.toList.filterMap fun line => match line
 private def bindCalls (p : Proc) (bind : String → List String → Result (List String)) : Result Proc := do
   let body ← p.body.mapM fun line => do
     let "call" :: name :: args := line.words | return line
-    return {line with words := "call" :: (← bind name args)}
+    return {line with content := "call" :: (← bind name args)}
   return {p with body}
 
 private partial def includeHelper (library : Program) (seen : List Proc) (callee : String) : Result (List Proc) := do

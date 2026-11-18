@@ -44,15 +44,17 @@ def _export(native, directory, key, args, source=None, local=None, destinations=
                 subprocess.run([*cmd, source, stage, *args], cwd=cwd, check=True)
 
             metadata = json.loads(interface.read_bytes())
+            previous = json.loads(manifest.read_bytes()) if manifest.exists() else {"exports": []}
+            prior = {name for root in previous["exports"] for name in root["files"]}
             files = {}
             for root in metadata['exports']:
                 names = [local] if local else root['files']
                 root['files'] = [destinations.get(name, name) for name in names]
                 files.update(zip(names, root['files']))
+            for optional in (prior | set(destinations.values())).difference(files.values()):
+                (directory / optional).unlink(missing_ok=True)
             for original, name in files.items():
                 publish_if_changed(directory / name, (stage / original).read_bytes())
-            for optional in set(destinations.values()).difference(files.values()):
-                (directory / optional).unlink(missing_ok=True)
             publish_if_changed(manifest, json.dumps(metadata).encode() + b'\n')
 
         inputs = [program, *metadata['sources']]

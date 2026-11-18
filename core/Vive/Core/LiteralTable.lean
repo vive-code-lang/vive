@@ -50,7 +50,7 @@ def WordTable.procedure (name file loc : String) (isPrivate : Bool) (width : Wor
   return {
     name, origin := file, location := loc, isPrivate, params := [], args := [reg],
     locals := [], yes := [reg.name], no := [reg.name], labels := [("outside", 2)], body := #[
-      { location := loc, words := ["table.lookup", reg.name, "else", "outside"], literalTable := some ⟨width, data⟩ },
-      { location := loc, words := ["return", "ok"] }, { location := loc, words := ["return", "err"] }] }
+      { location := loc, content := ["table.lookup", reg.name, "else", "outside"], literalTable := some ⟨width, data⟩ },
+      { location := loc, content := ["return", "ok"] }, { location := loc, content := ["return", "err"] }] }
 
 end Vive.Core

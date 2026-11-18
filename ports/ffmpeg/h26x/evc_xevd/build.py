@@ -1,6 +1,5 @@
 """Build FFmpeg's EVC decoder adapter with an installed libxevd dependency."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = (*EVC_INPUTS, "--enable-libxevd", "--enable-decoder=libxevd", "--enable-
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_evc_xevd.h", "evc_xevd_adapter.h"):
-        copyfile(HERE / name, out / name)
     decoder, plane = HERE / "decoder.vive", HERE / "plane.vive"
     return archive_exports(out, native, runtime, cc, "vive_evc_xevd.h", "libvive_evc_xevd.a",
-                           [(decoder, ROOTS[:3], (decoder,)), (plane, (ROOTS[3], "xevd_threads"), ())], flags)
+                           [(decoder, ROOTS[:3], (decoder,)), (plane, (ROOTS[3], "xevd_threads"), ())], flags,
+                           headers=(HERE / name for name in ("vive_evc_xevd.h", "evc_xevd_adapter.h")))
 
 
 if __name__ == "__main__":

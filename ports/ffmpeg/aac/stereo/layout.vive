@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc stereo_span
 import ../dsp_words.vive
 
 private fn stereo_select(edit left right:bytes, mask:bytes, edit sf:bytes, edit index width:word, intensity present:word, edit big:word) -> active:word, polarity:word, scale:word

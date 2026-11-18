@@ -475,7 +475,7 @@ def compileBody (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout
     hasHosts := fn.params.any fun (_,t) => t matches .host _ | .hostSlice _
   }
   let (entryChecks,b) ← Pass.finish (compile.run c) {}
-  let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,file := some path,words := "locals"::b.locals.toList : Line}]
+  let locals := if b.locals.isEmpty then #[] else #[{number := start.line,column := start.column,file := some path,content := "locals"::b.locals.toList : Line}]
   return ⟨locals ++ fallthrough b.lines,b.helpers,entryChecks⟩
 
 def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
@@ -485,10 +485,10 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
     Except String ProcedureGroup := do
   if let .function {body := .framed p lines,..} := fn.decl.value then
     let lines ← lines.mapM fun ln => do
-      let words ← Source.Targets.mapM ln.words fun n => pure ((links[n]?).map (·.name) |>.getD n)
-      return {ln with words}
+      let content ← Source.Targets.mapInstruction ln.content fun n => pure ((links[n]?).map (·.name) |>.getD n)
+      return {ln with content}
     let d := layout.declaration path fn.decl.name.toSite lines
-    let d := if p.cold then {d with header := {d.header with words := (d.header.words.takeWhile (· != "in")) ++ "cold" :: (d.header.words.dropWhile (· != "in"))},
+    let d := if p.cold then {d with header := {d.header with content := (d.header.words.takeWhile (· != "in")) ++ "cold" :: (d.header.words.dropWhile (· != "in"))},
                                      procedure := some {d.procedure.get! with cold := true}} else d
     return ⟨#[d],[0:0]⟩
   let body ← compileBody path types fn layout links providers procedureNames ownerOperands

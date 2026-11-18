@@ -1,5 +1,4 @@
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -12,10 +11,8 @@ OPTIONS = ('media_codec_decoder_fields', 'media_codec_rate', 'media_codec_quanti
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in ('mediacodec_format.h', 'vive_mediacodec_ids.h', 'vive_mediacodec_encode.h', 'vive_mediacodec_wrapper.h'):
-        copyfile(HERE / header, out / header)
     formats = HERE / 'format.vive'
     return archive_exports(out, compiler, runtime, cc, 'mediacodec_format.h', 'libvive_mediacodec_format.a',
                            ((HERE / 'profile.vive', PROFILE, ()), (formats, OPTIONS, (formats,)),
-                            (HERE / 'packet.vive', PACKET, ())))
+                            (HERE / 'packet.vive', PACKET, ())),
+                           headers=(HERE / name for name in ('mediacodec_format.h', 'vive_mediacodec_ids.h', 'vive_mediacodec_encode.h', 'vive_mediacodec_wrapper.h')))

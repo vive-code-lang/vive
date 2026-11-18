@@ -22,13 +22,13 @@ places visit:SetRetainVisit<K>
 places a b other set:ref<BTreeSet<K>>
 places key:ref<K>@set
 
-fn set_len<K>(edit set:BTreeSet<K>) -> n
+fn set_len<K>(set:ref<BTreeSet<K>>) -> n
   len set.map n?
 
-fn set_read_len<K> edit set -> n
-  read_len set.map n?
+fn set_read_len<K>(set:ref<BTreeSet<K>>) -> n
+  return set_len<K>(set)?
 
-fn set_is_empty<K> edit set -> empty
+fn set_is_empty<K>(set:ref<BTreeSet<K>>) -> empty
   set_read_len .. ?
   empty = n == 0
 
@@ -375,7 +375,7 @@ fn set_into_iter<K>(take set:BTreeSet<K>) -> iter:BTreeSetIntoIter<K> ! set
     into_iter tree inner?
     pack iter inner
 
-fn set_into_len<K>(edit iter:ref<BTreeSetIntoIter<K>>) -> n
+fn set_into_len<K>(iter:ref<BTreeSetIntoIter<K>>) -> n
   inner = &iter.inner
   into_len inner n?
 

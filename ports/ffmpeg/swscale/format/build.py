@@ -1,6 +1,5 @@
 """Build the checked AVFrame format and colorspace planner."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -12,10 +11,8 @@ FRAMES = ("sws_fmt_capability", "sws_fmt_admit", "sws_fmt_frame", "sws_fmt_infer
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_swscale_format.h", "format_pixels.h", "format_colors.h", "format_frames.h"):
-        copyfile(HERE / name, out / name)
     frame = HERE / "frames.vive"
     return archive_exports(out, native, runtime, cc, "vive_swscale_format.h", "libvive_swscale_format.a",
                            [(HERE / "pixels.vive", PIXELS, ()), (HERE / "colors.vive", COLOR, ()),
-                            (frame, FRAMES, (frame,))])
+                            (frame, FRAMES, (frame,))],
+                           headers=(HERE / name for name in ("vive_swscale_format.h", "format_pixels.h", "format_colors.h", "format_frames.h")))

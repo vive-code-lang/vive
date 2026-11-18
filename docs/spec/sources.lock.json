@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c12a744038964640a0ee3bf30e80981ebeb1152a",
+  "reviewed_commit": "232ccb688946e775bffa1212875009db01bfff3d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2140,6 +2140,9 @@
       "path": "core/Vive/Source/Signature.lean"
     },
     {
+      "path": "core/Vive/Source/Instruction.lean"
+    },
+    {
       "path": "core/Vive/Source/Call.lean"
     },
     {
@@ -2779,5 +2782,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed S-OUTCOME-019 per-duty list eligibility, exact ordered state and unchanged emitter snapshots; preserved existing count-four adoption and actual independent native module exports"
+  "review_reason": "Reviewed file-local imports, checked shared readers, typed calls and bounds provenance after merging ordinary duty lists"
 }

@@ -1,4 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc main_stride
+import proc main_store
+import proc main_mul
+import proc main_var
+import proc main_submul
+import proc main_coef
+import proc main_add_output
+import proc main_quant
+import proc main_dot
+import proc main_need_prediction
+import proc main_gain
+import proc main_constants
+import proc main_load
 import ../dsp_words.vive
 import read.vive
 

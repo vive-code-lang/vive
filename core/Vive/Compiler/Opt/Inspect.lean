@@ -97,13 +97,8 @@ def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.
     unless selectedSite p pc sel do continue
     let q := GapPlan.Demand.indexed pc a.owner a.index a.width
     let inBounds := w.inBounds pc
-    let producer := match trace.localProof[pc]! with
-      | .simplified => "access simplification"
-      | .preflight => "fixed-group preflight"
-      | .range => "worker range"
-      | .window => "window bound"
-      | .unknown => if trace.differences.proves q then "difference-bounds"
-        else if trace.loopEntries.contains pc then "loop entry" else "checked fallback"
+    let proof := w.bounds[pc]!
+    let producer := if inBounds then proof.producer else "checked fallback"
     let line := p.decl.body[pc]!
     let evidence := if sel.isSome then facts p trace.differences q else []
     let (history,groups) := if sel.isSome then Opt.evidence p trace.differences q else ([],[])
@@ -111,7 +106,7 @@ def decisions (w : Optimizer.Procedure) (sel : Option String) : List Json := Id.
     rows := rows.push <| Json.mkObj [("pc",toJson pc),("location",toJson line.location),
       ("source",toJson (String.intercalate " " line.words)),("proved",toJson inBounds),
       ("guarded",toJson (w.inBounds pc .guarded)),("full",toJson (w.inBounds pc .full)),
-      ("producer",toJson producer),("required",toJson s!"{endpoint p q.low} + {q.width} <= {endpoint p q.high}"),
+      ("producer",toJson producer),("availableProof",toJson proof.producer),("required",toJson s!"{endpoint p q.low} + {q.width} <= {endpoint p q.high}"),
       ("evidence",toJson history),("certifiedGroups",toJson groups),
       ("facts",toJson evidence.eraseDups),("predecessors",toJson incoming)]
   return rows.toList

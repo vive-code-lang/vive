@@ -1,4 +1,6 @@
 """Use a pinned FFmpeg build's libraries and platform link flags for a Vive CLI."""
+from pathlib import Path
+import tempfile
 import shlex
 import subprocess
 
@@ -23,3 +25,19 @@ def client_link(build):
                                     cwd=build, input=CLIENT_RULE, text=True).splitlines()
     link, = [shlex.split(line) for line in lines if " -o ffprobe_g " in line]
     return link
+
+
+def compare_clients(client, stock, vive):
+    """Compare a device's public transcript before running its extended probes."""
+    with tempfile.TemporaryDirectory() as tmp:
+        original, candidate = Path(tmp) / "stock", Path(tmp) / "vive"
+        client(stock, original)
+        client(vive, candidate)
+        expected = subprocess.check_output([original, "paired"], text=True)
+        actual = subprocess.check_output([candidate, "paired"], text=True)
+        if expected != actual:
+            import difflib
+            raise AssertionError("".join(difflib.unified_diff(
+                expected.splitlines(True), actual.splitlines(True), "stock", "vive")))
+        print(actual, end="")
+        subprocess.run([candidate, "extended"], check=True)

@@ -87,7 +87,7 @@ private def MapSpec.procedure (spec : MapSpec) (name origin location : String)
   for (label, lines) in blocks do
     if !label.isEmpty then labels := (label, body.size) :: labels
     for words in lines do
-      body := body.push { location, words }
+      body := body.push { location, content := .text words }
   let locals := ["length", "count", "residue", "read", if sharedCursor then "left" else "written", "sample"] ++
     (if borrowed then [] else ["byte"]) ++
     (if spec.inPlace then [] else ["capacity"]) ++ (if spec.capture == some .word then ["arg"] else [])

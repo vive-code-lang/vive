@@ -1,6 +1,5 @@
 """Build the checked forward-DCT kernels and FFmpeg's function-table adapter."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -17,11 +16,9 @@ MODULES = {
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in ("fdct_vive.h", "fdct_vive_adapter.h", "fdct_faan_adapter.h", "altivec_call.h"):
-        copyfile(HERE / header, out / header)
     std = runtime.parent / "std"
     grants = {"faan.vive": (HERE / "faan.vive", std / "ambient_f32.vive", std / "ambient_f64.vive"),
               "altivec.vive": (HERE / "altivec.vive",)}
     groups = [(HERE / module, (procedure,), grants.get(module, ())) for module, procedure in MODULES.items()]
-    return archive_exports(out, compiler, runtime, cc, "fdct_vive.h", "libvive_fdctdsp.a", groups)
+    return archive_exports(out, compiler, runtime, cc, "fdct_vive.h", "libvive_fdctdsp.a", groups,
+                           headers=(HERE / name for name in ("fdct_vive.h", "fdct_vive_adapter.h", "fdct_faan_adapter.h", "altivec_call.h")))

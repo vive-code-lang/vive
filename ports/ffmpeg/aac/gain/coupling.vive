@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc cce_gain
 import ../scale/vlc.vive
 
 # A CCE sends either one common gain or gain deltas in its active bands.

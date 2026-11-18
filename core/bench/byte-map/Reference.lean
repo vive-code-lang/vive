@@ -64,7 +64,7 @@ def main : IO Unit := do
   expect p "nested" [1,2] [9,9,9,9] [0,0,2,1] (some 4)
   -- Programmatic clients cannot attach a replacement body to a map declaration.
   let forged := parsed.procs.map fun d => if d.name == "bytecopy" then
-    { d with body := #[{ location := d.location, words := ["return", "err"] }], labels := [] } else d
+    { d with body := #[{ location := d.location, content := ["return", "err"] }], labels := [] } else d
   let checked ← IO.ofExcept (check { parsed with procs := forged })
   expect checked "bytecopy" [42] [9] [42] (some 1)
   reject (source ++ "map bad u24 u8 same") "unknown byte layout 'u24'"

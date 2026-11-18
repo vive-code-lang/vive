@@ -27,9 +27,7 @@ places item:T
 places links:owner
 places entries:slots<T>
 
-fn list_len<T> edit list -> count
-  with edit list as ..
-    count = entries.len
+fn list_len<T>(list:ref<LinkedList<T>>) -> count = list.entries.len
 
 # Pop in logical list order so owning elements are released in that order.
 # The list keeps its existing arena and free slots for subsequent pushes.
@@ -395,10 +393,10 @@ fn list_contains<K:key> edit list:LinkedList<K> edit query:K -> found
     invalid:
     fail
 
-fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len
-  len = list.entries.len
+fn list_len_ref<T>(list:ref<LinkedList<T>>) -> len
+  return list_len<T>(list)?
 
-fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty
+fn list_is_empty<T>(list:ref<LinkedList<T>>) -> empty
   list_len_ref list count?
   empty = count == 0
 
@@ -481,7 +479,7 @@ fn list_iter_mut<T> take list -> iter ! list
   pack list ..
   pack iter ..
 
-fn list_iter_mut_len<T>(edit iter:ref<ListIterMut<T>>) -> n
+fn list_iter_mut_len<T>(iter:ref<ListIterMut<T>>) -> n
   n = iter.left
 
 private fn list_iter_mut_step<T> take iter, reverse -> held, item ! iter

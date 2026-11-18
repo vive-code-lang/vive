@@ -1,6 +1,5 @@
 """Build the EVC parser in FFmpeg's registered codec API."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = ("--enable-parser=evc", "--enable-demuxer=evc,mov", "--enable-muxer=mov,
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_evc_parser.h", "evc_parser_adapter.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "parser.vive"
     return archive_exports(out, native, runtime, cc, "vive_evc_parser.h", "libvive_evc_parser.a",
-                           [(src, (*ROOTS, "evc_parser_depth"), (src,))], flags)
+                           [(src, (*ROOTS, "evc_parser_depth"), (src,))], flags,
+                           headers=(HERE / name for name in ("vive_evc_parser.h", "evc_parser_adapter.h")))
 
 
 if __name__ == "__main__":

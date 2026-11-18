@@ -1,6 +1,5 @@
 """Build FFmpeg's public Dolby Vision record allocator and level lookup."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -13,12 +12,10 @@ ROOTS = ("dovi_metadata_allocate", "dovi_metadata_level")
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_dovi_metadata.h", "dovi_metadata_adapter.h"):
-        copyfile(HERE / name, out / name)
     source = HERE / "metadata.vive"
     return archive_exports(out, native, runtime, cc, "vive_dovi_metadata.h", "libvive_dovi_metadata.a",
-                           [(source, ROOTS, (source,))], flags)
+                           [(source, ROOTS, (source,))], flags,
+                           headers=(HERE / name for name in ("vive_dovi_metadata.h", "dovi_metadata_adapter.h")))
 
 
 if __name__ == "__main__":

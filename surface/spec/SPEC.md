@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.284 / contract 296.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c12a744038964640a0ee3bf30e80981ebeb1152a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.285 / contract 297.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `232ccb688946e775bffa1212875009db01bfff3d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -21,6 +21,22 @@ Stable `VC-` identifiers are shared with Core. Layer-specific `S-` identifiers n
 The language reference describes observable behavior and accepted contracts. Optimization techniques, implementation plans, research rationale and performance results live in their own documents. The [maintenance guide](../../docs/spec/README.md) defines how this pair is changed and checked.
 
 ## Physical frame procedures
+
+In a file-based program, a procedure can call its own declarations and the
+public procedures in its transitive file imports. Importing two files from a
+third file gives each its own scope. To supply a procedure at composition
+time, put `import proc NAME` in the file that uses it. The selected provider's
+actual signature determines argument modes and both continuations. The call
+requires a public definition when the program is linked. For example, the
+[shared AAC coupling pass](../../ports/ffmpeg/aac/coupling/apply.vive) declares
+`import proc aac_cce_span`. Its fixed and floating roots each supply a
+definition. Package implementations use their package binding environment.
+
+A live input of type `ref<T>` can receive a place holding `T`. Elaboration
+creates a shared reference for the call. Passing an existing reference reuses
+that reference. The checker tracks the resulting loan and its lifetime on
+both exits. This lets a collection and an existing read borrow both use the
+same length procedure.
 
 **S-FRAME-001.** A physical frame describes named places and the live values a caller supplies or receives. A `frame module` declares these places directly. A `surface frame` body inside a Core procedure uses the surrounding declaration. Both forms lower to located Core declarations for the ordinary checker, interpreter and native backend. The [Core file procedure reference](../../core/spec/SPEC.md#file-authored-procedures) defines the shared frame and exit rules.
 
@@ -336,7 +352,8 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = "namespace", [ CORE-NAME ], NEWLINE
+logical-declaration = "import", "proc", CORE-NAME, NEWLINE
+                    | "namespace", [ CORE-NAME ], NEWLINE
                     | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
                       INDENT, logical-line, { logical-line }, DEDENT
                     | family-member

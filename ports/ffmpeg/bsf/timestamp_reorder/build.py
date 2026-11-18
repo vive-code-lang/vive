@@ -1,7 +1,6 @@
 """Build the checked dts2pts roots and install their FFmpeg services."""
 import argparse
 from pathlib import Path
-from shutil import copyfile
 import os
 import subprocess
 import sys
@@ -14,14 +13,12 @@ ROOTS = ("tr_receive", "tr_reset")
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob("*.h"):
-        copyfile(header, out / header.name)
     source = HERE / "filter.vive"
     grants = tuple(HERE / (name + ".vive") for name in ("filter", "h264", "hevc", "order"))
     groups = [(source, ROOTS, grants), (HERE / "order.vive", ("tr_unwrap",), ())]
     return archive_exports(out, native, runtime, cc, "vive_dts2pts.h",
-                           "libvive_dts2pts.a", groups)
+                           "libvive_dts2pts.a", groups,
+                           headers=HERE.glob("*.h"))
 
 
 if __name__ == "__main__":

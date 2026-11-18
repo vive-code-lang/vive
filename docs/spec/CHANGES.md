@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 285 / contract 297 — file calls and shared readers
+
+Physical and indented procedures resolve public names through their defining
+file’s imports. For a sibling-supplied provider, add a file import or declare
+`import proc NAME` at the use site. The AAC fixed and floating implementations
+exercise explicit selection. Package name resolution retains its explicit
+bindings. S-FRAME-001 includes indented files in the documented check and
+signature commands. A shared-reference formal can borrow a place at a call.
+Collection readers use this facility while an existing shared loan is live.
+The new call representation retains both continuations through lowering.
+The preceding ordinary-duty-list rule applies to scalar match expressions.
+
 ## Draft 284 / contract 296 — pure scalar sites over ordinary duty lists
 
 S-OUTCOME-019 removes only the scalar match's extra zero/one count fence.
@@ -5125,3 +5137,5 @@ Interface review at `f279772d50cbcfd61c9dd3a6711014d4227dba3f`: Reviewed the mer
 Interface review at `f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`: Review exact private formal-cell inference, lazy relay collection, demand-driven Source header caching and shared call resolution; preserve explicit modes, readonly effects, both exits and pinned native/full qualifications
 
 Interface review at `c12a744038964640a0ee3bf30e80981ebeb1152a`: Reviewed S-OUTCOME-019 per-duty list eligibility, exact ordered state and unchanged emitter snapshots; preserved existing count-four adoption and actual independent native module exports
+
+Interface review at `232ccb688946e775bffa1212875009db01bfff3d`: Reviewed file-local imports, checked shared readers, typed calls and bounds provenance after merging ordinary duty lists

@@ -30,14 +30,12 @@ places meta:owner
 places query:ref<K>
 places cells:slots<K>
 
-fn set_len<K> edit set -> n
-  with edit set as ..
-    n = cells.len
+fn set_len<K>(set:ref<HashSet<K>>) -> n = set.cells.len
 
-fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty
+fn set_is_empty<K>(set:ref<HashSet<K>>) -> empty
   empty = set.cells.len == 0
 
-fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
+fn set_capacity_ref<K>(set:ref<HashSet<K>>) -> count
   count = set.cells.capacity
 
 arithmetic wrapping
@@ -683,7 +681,7 @@ fn drain<K> take set -> drain ! set
 
 namespace set_drain
 
-fn len<K>(edit drain:ref<HashSetDrain<K>>) -> count
+fn len<K>(drain:ref<HashSetDrain<K>>) -> count
   entries = &drain.entries
   cells = &entries.cells
   count = cells.len

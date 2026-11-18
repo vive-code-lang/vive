@@ -1,6 +1,5 @@
 """Build the HEVC software decoder's reference picture manager."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -18,16 +17,14 @@ FLAGS = ("--enable-parser=hevc", "--enable-decoder=hevc", "--enable-demuxer=hevc
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_refs.h", "hevc_refs_adapter.h", "dpb_adapter.h", "slice_adapter.h", "rps_adapter.h",
-                 "alloc_adapter.h", "planes_adapter.h"):
-        copyfile(HERE / name, out / name)
     dpb, slice_rpl, rps, alloc, planes = (
         HERE / name for name in ("dpb.vive", "slice.vive", "rps.vive", "alloc.vive", "planes.vive"))
     groups = [(dpb, DPB, (dpb,)), (slice_rpl, SLICE, (slice_rpl,)), (rps, RPS, (rps,)),
               (alloc, ALLOC, (dpb, planes, alloc))]
     return archive_exports(out, native, runtime, cc, "vive_hevc_refs.h", "libvive_hevc_refs.a",
-                           groups, flags)
+                           groups, flags,
+                           headers=(HERE / name for name in ("vive_hevc_refs.h", "hevc_refs_adapter.h", "dpb_adapter.h", "slice_adapter.h", "rps_adapter.h",
+                 "alloc_adapter.h", "planes_adapter.h")))
 
 
 if __name__ == "__main__":

@@ -1,3 +1,4 @@
+import Vive.Source.Instruction
 import Vive.Analysis.Reachable
 import Vive.Core.Result
 import Vive.Core.IR.LoanOrigin
@@ -341,7 +342,7 @@ structure WordTable where
 
 structure Line where
   location : String
-  words : List String
+  content : Vive.Source.Instruction
   /-- Call arguments resolved in their lexical source scope, before a nominal
       record and a procedure parameter can collapse to the same spelling. -/
   resolvedCall : Option (List Ty) := none
@@ -350,6 +351,8 @@ structure Line where
   totalFork : Bool := false
   tailCall : Bool := false
   deriving Repr, Inhabited
+
+def Line.words (ln : Line) := ln.content.words
 
 /-- Native code may cache the ordinary result for inputs `0 .. count - 1`.
     Preserve the author’s name and location through private specialization. -/

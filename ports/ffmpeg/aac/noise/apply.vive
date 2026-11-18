@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc pulse_value
+import proc pulse_nonzero
 import ../dsp_words.vive
 
 # Cumulative wire positions are nondecreasing. Pulses can hit the same

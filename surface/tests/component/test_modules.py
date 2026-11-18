@@ -68,6 +68,17 @@ class Modules(unittest.TestCase):
             entry.write_text(entry.read_text().replace('as u;', 'as q;').replace('u.', 'q.'))
             self.assertEqual(load(entry).api(),checked.api())
 
+    def test_check_and_signature_share_logical_imports(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root/'types.vive').write_text('host Sample value:word\n')
+            path = root/'read.vive'
+            path.write_text('import types.vive\n# A borrowed application record\n'
+                            'fn read_sample(s:Sample) -> y:word = s.value\n')
+            sig = request('signature', path=str(path))
+            self.assertIn('read_sample', [s['name'] for s in sig['signatures']])
+            self.assertEqual(request('check', path=str(path))['core_admission'], 'checked')
+
     def test_signature_call_forms_resolve_in_the_callers_scope(self):
         entry = HERE / 'fixtures/entry.vive'
         report = request('signature', path=str(entry))

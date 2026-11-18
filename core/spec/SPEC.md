@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.284 / contract 296.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c12a744038964640a0ee3bf30e80981ebeb1152a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.285 / contract 297.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `232ccb688946e775bffa1212875009db01bfff3d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -49,6 +49,22 @@ The buffer remains one allocation. The view program gives the children disjoint 
 
 ## Ordinary source and grammar
 
+In a file-based program, a procedure can call its own declarations and the
+public procedures in its transitive file imports. Importing two files from a
+third file gives each its own scope. To supply a procedure at composition
+time, put `import proc NAME` in the file that uses it. The selected provider's
+actual signature determines argument modes and both continuations. The call
+requires a public definition when the program is linked. For example, the
+[shared AAC coupling pass](../../ports/ffmpeg/aac/coupling/apply.vive) declares
+`import proc aac_cce_span`. Its fixed and floating roots each supply a
+definition. Package implementations use their package binding environment.
+
+A live input of type `ref<T>` can receive a place holding `T`. Elaboration
+creates a shared reference for the call. Passing an existing reference reuses
+that reference. The checker tracks the resulting loan and its lifetime on
+both exits. This lets a collection and an existing read borrow both use the
+same length procedure.
+
 <a id="c-lex-001"></a>
 **C-LEX-001 - Lines and names.** Ordinary source is line-oriented UTF-8 text. A `#` starts a comment through the end of its line. Inside a quoted typed-storage call argument it is a byte of the argument. Whitespace separates tokens; the tokenizer also separates `(` and `)`. It does not insert separators around other punctuation. Each declaration header, instruction and `end` occupies a line. A label may precede the instruction on the same line.
 
@@ -58,7 +74,7 @@ Names begin with a character satisfying Lean's `Char.isAlpha` or `_`; subsequent
 
 ```ebnf
 document = { import-line }, { frame | procedure } ;
-import-line = "import", ( library | PATH ), NL ;
+import-line = "import", ( library | PATH | "proc", NAME ), NL ;
 library = "channel" | "publication" | "transaction" ;
 frame = "frame", NAME, field, { field }, NL, { frame-clause }, "end", NL ;
 frame-clause = ( "expose", { NAME } | "state", NAME, { NAME } ), NL ;
@@ -3678,6 +3694,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Compiler/Load.lean](../Vive/Compiler/Load.lean) |
 | [core/Vive/Compiler/Reference.lean](../Vive/Compiler/Reference.lean) |
 | [core/Vive/Source/Signature.lean](../Vive/Source/Signature.lean) |
+| [core/Vive/Source/Instruction.lean](../Vive/Source/Instruction.lean) |
 | [core/Vive/Source/Call.lean](../Vive/Source/Call.lean) |
 | [core/Vive/Frontend/Layouts.lean](../Vive/Frontend/Layouts.lean) |
 | [core/Vive/Frontend/Capabilities.lean](../Vive/Frontend/Capabilities.lean) |

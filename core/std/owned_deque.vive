@@ -210,9 +210,7 @@ fn split_off<T> edit deq, at -> suffix:Deque<T>
   pack deq src sh
   fail
 
-fn len<T> edit deq -> size
-  with edit deq as ..
-    size = cells.len
+fn len<T>(deq:ref<Deque<T>>) -> size = deq.cells.len
 
 # Move out an indexed item, keeping the sole deque in a ticket until the
 # slot is filled again. Dropping the ticket destroys the remaining items.
@@ -252,14 +250,14 @@ fn release_empty<T> take deq ! deq
   with move deq as ..
     slots.release_empty cells ?
 
-fn len_ref<T>(edit deq:ref<Deque<T>>) -> len
-  len = deq.cells.len
+fn len_ref<T>(deq:ref<Deque<T>>) -> len
+  return len<T>(deq)?
 
-fn is_empty<T>(edit deq:ref<Deque<T>>) -> empty
+fn is_empty<T>(deq:ref<Deque<T>>) -> empty
   len_ref deq n?
   empty = n == 0
 
-fn capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
+fn capacity_ref<T>(deq:ref<Deque<T>>) -> cap
   cap = deq.cells.capacity
 
 fn get<T> edit deq:ref<Deque<T>> index -> item:ref<T>@deq
@@ -782,7 +780,7 @@ fn drain<T> take deq, first stop -> drain ! deq
     a, b, front, back = first, stop, first, stop
     pack drain .. a b front back
 
-fn drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size
+fn drain_len<T>(drain:ref<DequeDrain<T>>) -> size
   let field:ref<word>, front back
   static for item in [front, back]
     item = drain.item

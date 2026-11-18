@@ -92,14 +92,12 @@ abbrev Compile := Pass State
 @[inline] def accept (s : String) := syntaxP (Surface.accept s)
 def problem (t : Token) (msg : String) : Compile α := syntaxP (Surface.syntaxError t msg)
 
-def emit (site : Site) (words : List String) : Compile Unit := do
+private def failureTarget : Compile (Option String) := do
   let st ← get
-  if words.getLast? == some "?" && (st.recoveryLabel.isSome || !st.opened.isEmpty || !st.failureLabel.isEmpty) then
+  if (st.recoveryLabel.isSome || !st.opened.isEmpty || !st.failureLabel.isEmpty) then
     let (target,keep) := st.recoveryLabel.getD (st.failureLabel,0)
     let opened := st.opened.take (st.opened.length-keep)
-    if opened.isEmpty then
-      modify fun s => {s with lines := s.lines.push ⟨site.line,words.dropLast ++ ["else",target],s.file,site.column⟩}
-      return
+    if opened.isEmpty then return some target
     let key := target :: opened.flatMap fun r => r.root :: r.parts
     let (label,st) := match st.cleanups[key]? with
       | some label => (label,st)
@@ -112,9 +110,23 @@ def emit (site : Site) (words : List String) : Compile Unit := do
           cleanups := st.cleanups.insert key label
           cleanupBodies := st.cleanupBodies.push (label,opened,target)}
         return (label,next)
-    set {st with lines := st.lines.push ⟨site.line,words.dropLast ++ ["else",label],st.file,site.column⟩}
-    return
-  modify fun s => {s with lines := s.lines.push ⟨site.line,words,s.file,site.column⟩}
+    set st
+    return some label
+  return none
+
+private def append (site : Site) (content : Source.Instruction) : Compile Unit :=
+  modify fun s => {s with lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
+
+def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do
+  let mut next := edge
+  if edge matches .propagate then
+    if let some label ← failureTarget then next := .otherwise label
+  append site (.invoke ⟨target,Source.Call.parse args,next⟩)
+
+def emit (site : Site) (words : List String) : Compile Unit := do
+  if words.getLast? == some "?" then
+    if let some label ← failureTarget then return ← append site (.ofWords (words.dropLast ++ ["else",label]))
+  append site (.ofWords words)
 
 def emitFailure (site : Site) : Compile Unit := do
   let st ← get

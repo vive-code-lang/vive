@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc aac_cce_span
 import ../dsp_words.vive
 
 # Independent coupling covers the complete channel after IMDCT. Dependent

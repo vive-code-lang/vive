@@ -1,6 +1,5 @@
 """Build FFmpeg's A/53 closed-caption encoding and decoding service."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,11 +13,9 @@ FLAGS = ("--enable-decoder=h264,hevc,mpeg2video", "--enable-parser=h264,hevc,mpe
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_a53.h", "a53_adapter.h"):
-        copyfile(HERE / name, out / name)
     return archive_exports(out, native, runtime, cc, "vive_a53.h", "libvive_a53.a",
-                           [(HERE / "captions.vive", ROOTS, ())], flags)
+                           [(HERE / "captions.vive", ROOTS, ())], flags,
+                           headers=(HERE / name for name in ("vive_a53.h", "a53_adapter.h")))
 
 
 if __name__ == "__main__":

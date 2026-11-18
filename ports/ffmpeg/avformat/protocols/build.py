@@ -1,6 +1,5 @@
 """Build the registered FFmpeg local and nested URL protocols."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -21,12 +20,10 @@ FLAGS = ('--enable-protocol=file,pipe,fd,data,subfile,concat,concatf',
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob('*.h'):
-        copyfile(header, out / header.name)
     groups = [(HERE / (name + '.vive'), roots, (HERE / (name + '.vive'),))
               for name, roots in MODULES.items()]
-    return archive_exports(out, native, runtime, cc, 'vive_protocols.h', 'libvive_protocols.a', groups)
+    return archive_exports(out, native, runtime, cc, 'vive_protocols.h', 'libvive_protocols.a', groups,
+                           headers=HERE.glob('*.h'))
 
 
 if __name__ == '__main__':

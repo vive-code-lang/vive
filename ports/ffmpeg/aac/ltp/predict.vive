@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc ltp_sum
+import proc ltp_product
 import ../dsp_words.vive
 import window.vive
 import ../../../../core/std/byte_ranges.vive

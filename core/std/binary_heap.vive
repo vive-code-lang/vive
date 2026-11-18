@@ -23,23 +23,21 @@ places edit:HeapRootEdit<T>
 places item:T
 places vec:Vector<T>
 
-fn heap_len<T> edit heap -> n
-  with edit heap as ..
-    n = cells.len
+fn heap_len<T>(heap:ref<BinaryHeap<T>>) -> n = heap.cells.len
 
 fn heap_drop<T>(take heap)
   drop(heap)
 
 namespace heap
 
-fn len_ref<T>(edit heap:ref<BinaryHeap<T>>) -> n
-  n = heap.cells.len
+fn len_ref<T>(heap:ref<BinaryHeap<T>>) -> n
+  return heap_len<T>(heap)?
 
-fn is_empty<T>(edit heap:ref<BinaryHeap<T>>) -> empty
+fn is_empty<T>(heap:ref<BinaryHeap<T>>) -> empty
   len_ref .. ?
   empty = n == 0
 
-fn capacity_ref<T>(edit heap:ref<BinaryHeap<T>>) -> count
+fn capacity_ref<T>(heap:ref<BinaryHeap<T>>) -> count
   count = heap.cells.capacity
 
 # Heap order is the initialized vector order. The shared slice is anchored
@@ -137,7 +135,7 @@ fn heap_drain<T> take heap -> drain ! heap
     vector_drain cells zero count inner?
     pack drain inner
 
-fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count
+fn heap_drain_len<T>(drain:ref<HeapDrain<T>>) -> count
   inner = &drain.inner
   if try vector_drain_len(inner, count) return
   fail

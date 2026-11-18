@@ -1,6 +1,5 @@
 """Build the EVC configuration writer in FFmpeg's MP4 muxer."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = ("--enable-parser=evc", "--enable-demuxer=evc,mov", "--enable-muxer=mov,
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_evc_mux.h", "evc_mux_adapter.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "record.vive"
     return archive_exports(out, native, runtime, cc, "vive_evc_mux.h", "libvive_evc_mux.a",
-                           [(src, (*ROOTS, "evc_mux_group"), (src,))], flags)
+                           [(src, (*ROOTS, "evc_mux_group"), (src,))], flags,
+                           headers=(HERE / name for name in ("vive_evc_mux.h", "evc_mux_adapter.h")))
 
 
 if __name__ == "__main__":

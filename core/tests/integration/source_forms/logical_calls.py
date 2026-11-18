@@ -62,8 +62,45 @@ fn read(x) -> y = clear(x)?
     subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
 
 
+def check_extraction(work):
+    helper = """places: word
+fn choose(x) -> value ! value
+  value = 99
+  guard x != 0
+  value = x +% 1
+"""
+    body = """places: word
+fn caller(x) -> value accepted input
+  accepted, input = 0, x
+  invoke choose x value else done
+  accepted = 1
+  done:
+"""
+    for form in ("local", "imported", "bound"):
+        folder = work / form
+        folder.mkdir()
+        (folder / "provider.vive").write_text(helper)
+        if form == "local":
+            text = helper + body
+        elif form == "imported":
+            text = "import provider.vive\n" + body
+        else:
+            text = "import reader.vive\nimport provider.vive\n"
+            reader = folder / "reader.vive"
+            reader.write_text(body)
+            entry = folder / "entry.vive"
+            entry.write_text(text)
+            proc = subprocess.run([CORE / ".lake/build/bin/vive", "check", entry], capture_output=True)
+            assert proc.returncode == 1 and b"requires import" in proc.stderr, proc.stderr
+            reader.write_text("import proc choose\n" + body)
+        fn = export(folder, text, [WORD])
+        assert observe(fn, 0) == (99, 0, 0)
+        assert observe(fn, 4) == (5, 1, 4)
+
+
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        check_extraction(Path(directory))
         check_private_calls(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word

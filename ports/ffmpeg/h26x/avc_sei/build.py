@@ -1,6 +1,5 @@
 """Build AVC supplemental enhancement message parsing into FFmpeg."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,11 +14,9 @@ FLAGS = ("--enable-parser=h264", "--enable-decoder=h264", "--enable-demuxer=h264
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_avc_sei.h", "avc_sei_adapter.h"):
-        copyfile(HERE / name, out / name)
     groups = [(HERE / name, roots, (HERE / name,)) for name, roots in GROUPS.items()]
-    return archive_exports(out, native, runtime, cc, "vive_avc_sei.h", "libvive_avc_sei.a", groups, flags)
+    return archive_exports(out, native, runtime, cc, "vive_avc_sei.h", "libvive_avc_sei.a", groups, flags,
+                           headers=(HERE / name for name in ("vive_avc_sei.h", "avc_sei_adapter.h")))
 
 
 if __name__ == "__main__":

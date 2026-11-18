@@ -249,15 +249,15 @@ def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Exce
   let frame ← Signature.parse ["in","result?:word","ok","=","result","err","="]
   let names := args.mapIdx fun i _ => s!"a{i}"
   let mut body : Array Line := #[]
-  if !names.isEmpty then body := body.push {site with words := "locals" :: names.toList.map (· ++ ":word")}
-  for (n,v) in names.zip args do body := body.push {site with words := ["set",n,toString v]}
+  if !names.isEmpty then body := body.push {site with content := "locals" :: names.toList.map (· ++ ":word")}
+  for (n,v) in names.zip args do body := body.push {site with content := ["set",n,toString v]}
   let actuals := (incoming.zip names.toList).foldl (init := ({} : Std.HashMap String String)) fun a (f,n) => a.insert f.name n
   let call := formals.map fun f => actuals.getD f.name "result"
-  body := body.push {site with words := ["call",target] ++ call ++ ["else","refused"]}
-  body := body.push {site with words := ["return","ok"]}
-  body := body.push {site with words := ["refused:","return","err"]}
+  body := body.push {site with content := ["call",target] ++ call ++ ["else","refused"]}
+  body := body.push {site with content := ["return","ok"]}
+  body := body.push {site with content := ["refused:","return","err"]}
   return {
-    header := {site with words := ["proc","main","in","result?:word","ok","=","result","err","="]}
+    header := {site with content := ["proc","main","in","result?:word","ok","=","result","err","="]}
     body
     procedure := some ⟨"main",frame,false⟩ }
 
@@ -271,7 +271,7 @@ def bindWords (input : Input) (args : Array UInt64) : Except String Product := d
   let main ← wordMain internal g.root args
   let mut ds := #[]
   for d in exported.declarations do
-    ds := ds.push (if d.procedure.any (·.name == internal) then {d with header := {d.header with words := "private"::d.words}} else d)
+    ds := ds.push (if d.procedure.any (·.name == internal) then {d with header := {d.header with content := "private"::d.words}} else d)
   return render "main" (ds.push main) none input.sourceFiles
 
 end Vive.Surface.Export

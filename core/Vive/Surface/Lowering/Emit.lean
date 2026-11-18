@@ -129,9 +129,14 @@ def problem (s : Site) (code message : String) : Emit α := do
   let c ← read
   throw s!"{c.path}:{s.line}:{s.column}: {code}: {message}"
 
-def emit (s : Site) (words : List String) : Emit Unit := do
+private def emitInstruction (s : Site) (words : Source.Instruction) : Emit Unit := do
   let path := (← read).path
   modify fun b => {b with lines := b.lines.push ⟨s.line,words,some path,s.column⟩}
+
+def emit (s : Site) (words : List String) := emitInstruction s (.ofWords words)
+
+def emitInvocation (s : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) :=
+  emitInstruction s (.invoke ⟨target,Source.Call.parse args,edge⟩)
 
 def fresh : Emit String := do
   let c ← read

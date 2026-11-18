@@ -25,25 +25,32 @@ namespace Vive.Core.Optimizer
 inductive Body where
   | ordinary | guarded | full
 
-structure BoundsAt where
-  ordinary : Bool := false
-  guarded : Bool := false
-  full : Bool := false
-  deriving Inhabited
-
-def BoundsAt.admits (b : BoundsAt) : Body → Bool
-  | .ordinary => b.ordinary
-  | .guarded => b.guarded
-  | .full => b.full
-
-inductive LocalBound where
-  | unknown | simplified | preflight | range | window
+/-- The first sufficient proof determines which worker bodies may omit the check. -/
+inductive BoundsAt where
+  | unknown | simplified | preflight | range | window | difference | entry | guardedRange | fullStore
   deriving BEq, Inhabited
 
+def BoundsAt.admits : BoundsAt → Body → Bool
+  | .unknown, _ | .guardedRange, .ordinary => false
+  | .fullStore, .full => true
+  | .fullStore, _ => false
+  | _, _ => true
+
+def BoundsAt.ordinary (b : BoundsAt) := b.admits .ordinary
+
+def BoundsAt.producer : BoundsAt → String
+  | .unknown => "checked fallback"
+  | .simplified => "access simplification"
+  | .preflight => "fixed-group preflight"
+  | .range => "worker range"
+  | .window => "window bound"
+  | .difference => "difference-bounds"
+  | .entry => "loop entry"
+  | .guardedRange => "guarded worker range"
+  | .fullStore => "full worker store"
+
 structure Inspection (p : CheckedProc) where
-  localProof : Array LocalBound
   differences : GapPlan.Plan p
-  loopEntries : Array Nat
 
 structure Procedure extends CallBounds.Worker where
   wordGuards : Bool := true
@@ -81,23 +88,20 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
   let window := Window.select p
   let ranged := fun hot pc (a : Access) => a.width == 1 && w.ranges.admits hot pc a.owner a.index
   let localProof := fun pc (a : Access) => Id.run do
-    if base[pc]?.getD false then return LocalBound.simplified
+    if base[pc]?.getD false then return BoundsAt.simplified
     let grouped := a.kind == .bytes && arity && (match a.index with
       | .reg i => groups.any (·.admits pc a.owner i a.width)
       | .lit _ => false)
     if grouped then return .preflight
     if ranged false pc a then return .range
     if a.width == 1 && window.any (·.admits pc a.owner a.index) then return .window
+    if ranged true pc a then return .guardedRange
+    if (p.code[pc]! matches .step (.store ..) ..) && w.stores.any (·.admits pc a.owner a.index) then return .fullStore
     return .unknown
-  let localBounds : Array BoundsAt := p.code.mapIdx fun pc ins => Id.run do
-    let some a := Access.atInstr ins | return ({} : BoundsAt)
-    let plain := localProof pc a != .unknown
-    let guarded := plain || ranged true pc a
-    let full := guarded || ((ins matches .step (.store ..) ..) && w.stores.any (·.admits pc a.owner a.index))
-    return ⟨plain,guarded,full⟩
+  let localBounds := p.code.mapIdx fun pc ins => (Access.atInstr ins).elim BoundsAt.unknown (localProof pc)
   let gaps := if options.differenceBounds then GapPlan.planAccesses p (fun pc => localBounds[pc]!.ordinary) else {}
   let bounds := if gaps.certificates.isEmpty && gaps.answers.facts.isEmpty && gaps.additional.isNone then localBounds else localBounds.mapIdx fun pc b =>
-    if !b.ordinary && (GapPlan.access pc p.code[pc]!).any gaps.proves then ⟨true,true,true⟩ else b
+    if !b.ordinary && (GapPlan.access pc p.code[pc]!).any gaps.proves then .difference else b
   let checkedInputs := if !w.ranges.guarded.isEmpty && Range.outlinesFallback w.ranges.guards then
     some (if p.decl.body.any (·.tailCall) then [] else WordInputs.select p) else none
   let joined := Parallel.hasGate p
@@ -110,12 +114,12 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     (SSA.WordFacts.decisions (SSA.WordFacts.contextOf p (wordInputs.arguments p.decl.name))).run' {}
   let analysis := Loops.analyze p info effects gaps (wordInputs.atHeader p) (fun pc => bounds[pc]!.ordinary) wordDecisions
   let bounds := if analysis.entryBounds.isEmpty then bounds else bounds.mapIdx fun pc b =>
-    if analysis.entryBounds.contains pc then ⟨true,true,true⟩ else b
+    if !b.ordinary && analysis.entryBounds.contains pc then .entry else b
   let recipes := Loops.Recipes.plan p analysis.info inputs effects (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
   return {
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
-    inspection := if options.observeBounds == some p.decl.name then some ⟨p.code.mapIdx (fun pc ins => (Access.atInstr ins).elim .unknown (localProof pc)),gaps,analysis.entryBounds.toArray⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
+    inspection := if options.observeBounds == some p.decl.name then some ⟨gaps⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,
     freshOwners := Initialization.select procedures p, bounds, checkedInputs, bytePrefix := BytePrefix.entry? p, narrowWords := if arity then narrow else [],
     lowCandidates := low, lowWords := storage, storedWords,
     loops,

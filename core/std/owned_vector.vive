@@ -99,10 +99,10 @@ fn pop<T> edit vec -> item
   empty:
   fail
 
-fn is_empty<T>(edit data:ref<Vector<T>>) -> empty
+fn is_empty<T>(data:ref<Vector<T>>) -> empty
   empty = data.len == 0
 
-fn len<T> edit vec -> size = vec.len
+fn len<T>(vec:ref<Vector<T>>) -> size = vec.len
 
 # Keep the prefix in its original allocation and dispose of the suffix in order.
 # A position beyond the initialized prefix leaves the vector unchanged.

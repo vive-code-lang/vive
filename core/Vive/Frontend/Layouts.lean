@@ -73,12 +73,15 @@ private def bindingLines (frames : List FrameSyntax.Frame) (names : List (String
     if token.startsWith "%" then
       return (← FrameSyntax.cutTokens frames [token]).map fun name => (names.lookup name).getD name
     return [token]
+  if let .invoke c := line.content then
+    let operands ← c.binding.operands.mapM expand
+    return {line with content := .invoke {c with binding := {c.binding with operands}}}
   let words ← match words with
     | op :: rest =>
       if ["call","tail","fork","dispatch","taildispatch","parallel"].contains op then pure (op :: (← expand rest))
       else pure words
     | [] => pure []
-  return {line with words := (label.map (· ++ ":")).toList ++ words}
+  return {line with content := (label.map (· ++ ":")).toList ++ words}
 
 abbrev Site := String × String
 private abbrev SlotId := Site × String

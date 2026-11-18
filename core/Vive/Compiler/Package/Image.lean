@@ -112,7 +112,25 @@ instance : FromJson Core.Slot where
             byteSource := s.byteSource, derivedForget := s.derivedForget, placeHome := s.placeHome}
 
 deriving instance ToJson, FromJson for Core.WordTable
-deriving instance ToJson, FromJson for Core.Line
+instance : ToJson Core.Line where
+  toJson x := Json.mkObj [("location",toJson x.location),
+    ("words",toJson x.words),
+    ("resolvedCall",toJson x.resolvedCall),
+    ("literalTable",toJson x.literalTable),
+    ("grantCut",toJson x.grantCut),
+    ("totalFork",toJson x.totalFork),
+    ("tailCall",toJson x.tailCall)]
+
+instance : FromJson Core.Line where
+  fromJson? j := do
+    return {
+      location := ← j.getObjValAs? _ "location",
+      content := .text (← j.getObjValAs? (List String) "words"),
+      resolvedCall := ← j.getObjValAs? _ "resolvedCall",
+      literalTable := ← j.getObjValAs? _ "literalTable",
+      grantCut := ← j.getObjValAs? _ "grantCut",
+      totalFork := ← j.getObjValAs? _ "totalFork",
+      tailCall := ← j.getObjValAs? _ "tailCall"}
 deriving instance ToJson, FromJson for Core.TableSpec
 deriving instance ToJson, FromJson for Core.ByteLayout
 deriving instance ToJson, FromJson for Core.MapCapture
@@ -161,7 +179,19 @@ deriving instance ToJson, FromJson for Source.Field
 deriving instance ToJson, FromJson for Source.Exit
 deriving instance ToJson, FromJson for Source.LogicalCall
 deriving instance ToJson, FromJson for Source.Signature
-deriving instance ToJson, FromJson for Source.Line
+instance : ToJson Source.Line where
+  toJson x := Json.mkObj [("number",toJson x.number),
+    ("words",toJson x.words),
+    ("file",toJson x.file),
+    ("column",toJson x.column)]
+
+instance : FromJson Source.Line where
+  fromJson? j := do
+    return {
+      number := ← j.getObjValAs? _ "number",
+      content := .text (← j.getObjValAs? (List String) "words"),
+      file := ← j.getObjValAs? _ "file",
+      column := ← j.getObjValAs? _ "column"}
 deriving instance ToJson, FromJson for Source.Procedure
 deriving instance ToJson, FromJson for Source.Declaration
 deriving instance ToJson, FromJson for Source.Module

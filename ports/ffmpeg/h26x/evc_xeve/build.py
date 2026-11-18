@@ -1,6 +1,5 @@
 """Build the FFmpeg adapter to the optional XEVE encoder."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -17,12 +16,10 @@ FLAGS = ("--enable-libxeve", "--enable-encoder=libxeve", "--enable-decoder=rawvi
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_evc_xeve.h", "vive_xeve_config.h", "xeve_config_adapter.h", "xeve_frame_adapter.h"):
-        copyfile(HERE / name, out / name)
     config, encoder = HERE / "config.vive", HERE / "encoder.vive"
     return archive_exports(out, native, runtime, cc, "vive_evc_xeve.h", "libvive_evc_xeve.a",
-                           [(config, INIT, (config,)), (encoder, FRAMES, (encoder,))], flags)
+                           [(config, INIT, (config,)), (encoder, FRAMES, (encoder,))], flags,
+                           headers=(HERE / name for name in ("vive_evc_xeve.h", "vive_xeve_config.h", "xeve_config_adapter.h", "xeve_frame_adapter.h")))
 
 
 if __name__ == "__main__":

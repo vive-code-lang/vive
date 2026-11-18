@@ -1,6 +1,5 @@
 """Build tile geometry and transform-address lookup tables in checked Surface."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,11 +13,9 @@ ROOTS = ("hevc_tile_axis", "hevc_tile_column_index", "hevc_tile_scan",
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in ("vive_hevc_tiles.h", "tiles_adapter.h"):
-        copyfile(HERE / header, out / header)
     return archive_exports(out, native, runtime, cc, "vive_hevc_tiles.h", "libvive_hevc_tiles.a",
-                           [(HERE / "tiles.vive", ROOTS, ())], flags)
+                           [(HERE / "tiles.vive", ROOTS, ())], flags,
+                           headers=(HERE / name for name in ("vive_hevc_tiles.h", "tiles_adapter.h")))
 
 
 if __name__ == "__main__":

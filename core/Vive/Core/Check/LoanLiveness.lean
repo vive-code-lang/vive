@@ -181,7 +181,7 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
       let ends := mask &&& without ((without live[pc]! e.written) ||| e.live) live[dst]!
       if ends == 0 then (dst,ops,lines) else
         let loans := locals.filter (ends.testBit ·)
-        let line := {location := d.body[pc]!.location, words := "end loans" :: loans.map (slots[·]!.name) : Line}
+        let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (slots[·]!.name) : Line}
         (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
     match ins with
     | .step op yes no =>
