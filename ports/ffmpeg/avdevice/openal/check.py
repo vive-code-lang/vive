@@ -5,11 +5,10 @@ import re
 import shlex
 import subprocess
 import sys
-import tempfile
 
 HERE=Path(__file__).resolve().parent
 sys.path.insert(0,str(HERE.parents[1]))
-from upstream.avclient import client_link
+from upstream.avclient import client_link, compare_clients
 
 
 def client(build,binary):
@@ -22,14 +21,8 @@ def client(build,binary):
     subprocess.run(cmd,cwd=build,check=True)
 
 
-def check(stock,vive):
-    with tempfile.TemporaryDirectory() as tmp:
-        bins=[Path(tmp)/mode for mode in ("stock","vive")]
-        for build,b in zip((stock,vive),bins):client(build,b)
-        a,b=[subprocess.check_output([exe,"paired"],text=True) for exe in bins]
-        assert a==b,(a,b)
-        print(b,end="")
-        subprocess.run([bins[1],"extended"],check=True)
+def check(stock, vive):
+    compare_clients(client, stock, vive)
 
 
 if __name__=="__main__":
