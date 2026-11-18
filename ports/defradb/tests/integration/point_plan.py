@@ -8,7 +8,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
-from ports.observations import deletions, first_difference, run_case, save_case
+from ports.observations import Difference, deletions, first_difference, run_case, save_case
 
 
 ADAPTER = "defradb-point-plan"
@@ -63,11 +63,17 @@ def expected_fields(data):
 
 
 def observations(directory, bodies):
-    output = subprocess.check_output([directory / "point-probe"], input=b"\n".join(bodies) + b"\n")
-    rows = output.splitlines()
-    if len(rows) != len(bodies):
-        raise ValueError(f"{directory}: expected {len(bodies)} responses, got {len(rows)}.")
-    return map(json.loads, rows)
+    result = subprocess.run([directory / "point-probe"], input=b"\n".join(bodies) + b"\n",
+                            stdout=subprocess.PIPE)
+    rows = result.stdout.split(b"\n")[:-1]
+    # The probe flushes one complete line per input. Attribute a process
+    # failure to the unfinished request (or the last one during cleanup).
+    for i in range(len(bodies)):
+        if i >= len(rows) or i + 1 == len(bodies):
+            result.check_returncode()
+            if len(rows) != len(bodies):
+                raise ValueError(f"expected {len(bodies)} responses, got {len(rows)}")
+        yield json.loads(rows[i])
 
 
 def compare_many(stock, build, options, bodies):
@@ -77,7 +83,17 @@ def compare_many(stock, build, options, bodies):
         expected = observations(stock, bodies)
     else:
         expected = map(expected_fields, bodies)
-    return map(first_difference, expected, observations(build, bodies))
+    candidate = observations(build, bodies)
+    for reference in expected:
+        try:
+            observed = next(candidate)
+        except subprocess.CalledProcessError as exc:
+            yield Difference(("status",), 0, exc.returncode, "exit")
+            return
+        except ValueError as exc:
+            yield Difference(("output",), "one JSON result per query", str(exc), "format")
+            return
+        yield first_difference(reference, observed)
 
 
 def candidates(options, data):

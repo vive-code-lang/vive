@@ -96,6 +96,7 @@ int main(void) {
     while ((n = getline(&body, &capacity, stdin)) >= 0) {
         if (n && body[n - 1] == '\n') --n;
         inspect((const uint8_t *)body, (size_t)n);
+        fflush(stdout);
     }
     free(body);
     return ferror(stdin) || ferror(stdout);
