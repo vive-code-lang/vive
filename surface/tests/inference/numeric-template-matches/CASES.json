@@ -1,0 +1,185 @@
+{
+  "schema": "numeric-template-match-value-1",
+  "status": "prospective independent packet; no compiler targets run",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "template_match",
+    "domains": {
+      "Value": [
+        2,
+        9
+      ],
+      "Twin": [
+        2,
+        9
+      ],
+      "Flag": [
+        0,
+        1
+      ]
+    },
+    "functions": {
+      "run_value": {
+        "parameters": [
+          [
+            "a",
+            "Value"
+          ],
+          [
+            "b",
+            "Value"
+          ],
+          [
+            "flag",
+            "Flag"
+          ]
+        ],
+        "result": "Value"
+      },
+      "run_twin": {
+        "parameters": [
+          [
+            "a",
+            "Twin"
+          ],
+          [
+            "b",
+            "Twin"
+          ],
+          [
+            "flag",
+            "Flag"
+          ]
+        ],
+        "result": "Twin"
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "run_value-0",
+      "entry": "run_value",
+      "inputs": [
+        2,
+        7,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "run_value-1",
+      "entry": "run_value",
+      "inputs": [
+        2,
+        7,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "run_twin-0",
+      "entry": "run_twin",
+      "inputs": [
+        2,
+        7,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "run_twin-1",
+      "entry": "run_twin",
+      "inputs": [
+        2,
+        7,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "value-below-domain",
+      "entry": "run_value",
+      "inputs": [
+        1,
+        7,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "twin-above-domain",
+      "entry": "run_twin",
+      "inputs": [
+        2,
+        10,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "flag-above-domain",
+      "entry": "run_value",
+      "inputs": [
+        2,
+        7,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      }
+    }
+  ],
+  "limits": [
+    "Private numeric schemes only; public call contracts remain concrete.",
+    "Value and Twin have identical bounds but distinct nominal specializations. Both exclude zero.",
+    "Only Result[scalar,scalar] intermediates/private helper returns are proposed; no resource/owner/host/view/task or generic runtime ABI.",
+    "No token, size, compile-time or performance claim from these finite semantic actors.",
+    "Three invalid-input histories observe existing export domain guards before the body; these are not selected template-body arithmetic traps. Native false output must retain987654321 sentinel."
+  ],
+  "native_frame": {
+    "sentinel": "987654321",
+    "canaries": [
+      "1234605616436508552",
+      "9833440827789222417"
+    ],
+    "prototype": "bool vive_template_match_run(uint64_t,uint64_t,uint64_t,uint64_t *)"
+  }
+}

@@ -21,6 +21,8 @@ mutual
     | .binary _ x y | .index x _ y => (exprSize f env x).plus (exprSize f env y) |>.plus ⟨2,0⟩
     | .window x _ y z => (exprSize f env x).plus (exprSize f env y) |>.plus (exprSize f env z) |>.plus ⟨2,0⟩
     | .call _ args => args.foldl (fun s a => s.plus (exprSize f env a)) ⟨2,0⟩
+    | .matchValue _ value arms => arms.foldl (fun s (_,names,_,arm) =>
+        s.plus (exprSize f env arm) |>.plus ⟨2+names.size,0⟩) ((exprSize f env value).plus ⟨3,0⟩)
     | .spawn _ body => (blockSize f env body).plus ⟨1,0⟩
 
   private partial def stmtSize (f : CheckedFunction) (env : TypeEnv) : Stmt → Size

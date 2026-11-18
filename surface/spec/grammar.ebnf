@@ -81,6 +81,8 @@ place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
 returned-arm = pattern, "=>", expression, ";" ;
+match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}" ;
+match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
@@ -98,7 +100,7 @@ call-argument = [ IDENT, ":" ], expression | ".." (* logical calls only *) ;
 primary = INT | FLOAT | STRING | "true" | "false" | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression, { ",", expression } ], ")"
         | "[", [ expression, { ",", expression } ], "]"
-        | "spawn", IDENT, block ;
+        | "spawn", IDENT, block | match-value ;
 binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
           | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;

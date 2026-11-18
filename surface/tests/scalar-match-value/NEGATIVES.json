@@ -1,0 +1,50 @@
+{
+  "status": "independent prospective semantic/syntax cases; earlier errors not coverage",
+  "rows": [
+    {
+      "id": "same-range-wrong-nominal",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\ndomain Other = 2..9;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n    Err(error) => Other(2);\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "S_TYPE exact nominal"
+    },
+    {
+      "id": "missing-arm",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "S_MATCH"
+    },
+    {
+      "id": "duplicate-arm",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n    Ok(error) => error;\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "S_MATCH"
+    },
+    {
+      "id": "wrong-payload-arity",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value,extra) => value;\n    Err(error) => Positive(2/(1-mode));\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "S_MATCH"
+    },
+    {
+      "id": "invalid-unselected-constant",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n    Err(error) => Positive(0);\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "S_CONSTANT even when selected input would be Ok"
+    },
+    {
+      "id": "payload-escapes",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n    Err(error) => Positive(2/(1-mode));\n  };\n  return Out(value)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "S_NAME"
+    },
+    {
+      "id": "statement-in-expression-arm",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n    Err(error) => { return Positive(2); }\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "syntax refusal"
+    },
+    {
+      "id": "return-in-expression-arm",
+      "source": "module scalar_match_value;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Positive = 2..9;\npub domain Out = 0..31;\ndomain Code = 0..0;\nprobe(n:N)->Result[Positive,Code] {\n  if n<2 { return Err(0); }\n  return Ok(Positive(n));\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Positive := match probe(n) {\n    Ok(value) => value;\n    Err(error) => return Positive(2);\n  };\n  return Out(picked)+Out(mode);\n}\npub truth(n:N)->Bool {\n  selected:Bool := match probe(n) {\n    Ok(_) => true;\n    Err(_) => false;\n  };\n  return selected;\n}\n",
+      "expected": "syntax refusal"
+    }
+  ],
+  "additional_boundaries": [
+    "Result/record/owning result joins remain excluded, with type-correct isolated cases to freeze before credit.",
+    "Owning/pending scrutinee/branch duty changes need their own exact refusal or later checked join control.",
+    "Unanchored literal arms must not choose a nominal domain from their values."
+  ]
+}

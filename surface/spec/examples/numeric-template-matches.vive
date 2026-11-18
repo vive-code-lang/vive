@@ -1,0 +1,17 @@
+module template_match;
+pub domain Value = 2..9;
+pub domain Twin = 2..9;
+pub domain Flag = 0..1;
+decide(flag:Flag)->Result[Flag,Flag] {
+  if flag==0 { return Ok(flag); }
+  return Err(flag);
+}
+pick[T](a:T,b:T,flag:Flag)->T {
+  picked:T := match decide(flag) {
+    Ok(value) => a;
+    Err(error) => b;
+  };
+  return picked;
+}
+pub run_value(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }
+pub run_twin(a:Twin,b:Twin,flag:Flag)->Twin { return pick(a,b,flag); }

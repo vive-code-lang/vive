@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.277 / contract 289.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.279 / contract 291.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ccf82ac86e3df71936778f7e828b95639bd794e3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -252,6 +252,20 @@ publication remain unchanged. Core needs no instruction, representation, frame
 syntax, ABI, grant or theorem extension. Finite Source qualification does not
 establish general frontend/native correspondence or admit a new owning profile.
 [Surface returned-match rule](../../surface/spec/SPEC.md#s-outcome-015).
+
+Surface S-OUTCOME-016 separately adds a known-context scalar match value.
+The frontend checks an exact numeric-domain/Bool result and scalar-payload
+outcome, checks every arm in its payload scope, evaluates one scrutinee and only
+the selected dynamic arm, and lowers through an initially vacant word result
+place written on that arm. No default domain value is invented; selected traps
+refuse before publication. Conservative bounds are restored across the join.
+Existing checked dispatch, guards, moves, labels and jumps suffice; Core needs
+no instruction, frame syntax, representation, ABI, grant or theorem extension.
+Initial resource/owner/private-carrier, host/view/text and task contexts remain
+excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
+inside numeric templates, with unchanged exact scalar result and template
+signatures. Other template outcomes remain excluded. This is not a general
+custody-neutral or native refinement proof. [Surface scalar match rule](../../surface/spec/SPEC.md#s-outcome-016).
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
@@ -3624,13 +3638,26 @@ only for binder positions and result; closed auxiliary cells keep their own
 exact contracts and ordinary name/type checks. Instance keys remain defining
 declaration plus nominal T, and exact identity survives equal bounds. The original call graph remains acyclic with depth 12,
 and every requested body is checked under its own closed domain. Explicit
-ordinary callee headers and reachable pure scalar Source authority remain
-required. Concrete native APIs, guards, inline/shared workers and native word
+ordinary callee headers and reachable pure ordinary Source authority remain
+required. Numeric templates additionally admit scalar-payload Result expression
+intermediates and ordinary helper returns; helper parameters remain scalar.
+All match-arm calls, lexical scopes and cloned nodes are accounted, including
+unselected arms. The complete pure-callee closure still rejects external
+providers, annotated effects, named sums, records, non-scalar Result payloads
+and outcome helper parameters. Public zero-instance scheme preflight checks
+lexical/call/purity authority while dependent typing remains deferred. This
+changes no Core instruction or ABI, and does not admit generic outcome entries.
+Concrete native APIs, guards, inline/shared workers and native word
 transport are unchanged; Source scheme/header metadata grants no native entry
 or public compiled-package/archive scheme transport. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word
 instances and does not infer cross-nominal body sharing.
+
+At implementation/tools `e0d146031`, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source `5b8a7974d` with the same tools and frozen packet `4fb0b92e7`, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
+See the [Result-template qualification](../../surface/tests/inference/numeric-template-matches/QUALIFIED.md).
+Finite histories do not establish general native refinement, resource custody,
+whole-agent token gains or performance.
 
 The initial budgets are 16 instances/template, 64/checked graph, 16384 cloned syntax
 nodes and 4096 requests, charged before the associated work. Inspection records

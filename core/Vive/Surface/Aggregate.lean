@@ -110,6 +110,43 @@ private def dispatch (s : Site) (tag : String) (labels : Array String) : Emit Un
     if i+2 < labels.size then mark s next
   if labels.size == 1 then jump s labels[0]!
 
+/-- A scalar join is vacant until the selected arm writes it. No domain value
+    (especially zero) is fabricated before the branch. -/
+def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → Emit Value)
+    (keyword : Token) (value : Expr) (branches : Array (Token × Array Token × Token × Expr))
+    (resultTy : Ty) : Emit Value := do
+  let types ← env
+  unless types.isScalar resultTy do problem keyword.toSite "S_TYPE" "expected scalar match result"
+  let inputTy ← typeOf value
+  let variants := arms types inputTy
+  if variants.isEmpty then problem keyword.toSite "S_MATCH" "expected a checked outcome"
+  let result ← slot
+  let labels ← variants.mapM fun _ => fresh
+  let done_ ← fresh
+  let input := (← eval value).operands
+  let before := (← get).bounds
+  dispatch keyword.toSite input[0]! labels
+  for (tag,names,arrow,expression) in branches do
+    let some arm := variants.find? (·.tag == tag.text)
+      | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
+    mark arrow.toSite labels[arm.ordinal]!
+    modify fun b => {b with bounds := before}
+    discard <| withScope do
+      bindFields names arm.fields input
+      let selected ← guard arrow.toSite resultTy (← eval expression)
+      discard <| typed expression.site selected (kindOf types resultTy)
+      moveTo arrow.toSite result selected.operand
+      jump arrow.toSite done_
+      pure true
+  mark keyword.toSite done_
+  modify fun b => {b with bounds := before.afterWrite}
+  let kind := kindOf types resultTy
+  let mut joined : Value := {operand := result,kind}
+  if resultTy == .named "Bool" then joined := {joined with upper := 1}
+  else if let some domain := types.domain resultTy then
+    if domain.lower ≥ 0 then joined := {joined with lower := domain.lower.toNat,upper := domain.upper.toNat}
+  return joined
+
 def statement? (eval : Expr → Emit Value) (stmts : Array Stmt → Emit Bool) (st : Stmt) : Emit (Option Bool) := do
   let types ← env
   match st with

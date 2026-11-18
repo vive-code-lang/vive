@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "2f52782fd60907863114e48cd68e123b80f192a7",
+  "reviewed_core_revision": "ccf82ac86e3df71936778f7e828b95639bd794e3",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
   "milestones": [
@@ -257,15 +257,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.277",
-    "contract_revision": 289,
+    "edition": "0.1-draft.279",
+    "contract_revision": 291,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "2f52782fd60907863114e48cd68e123b80f192a7",
+    "reviewed_core_revision": "ccf82ac86e3df71936778f7e828b95639bd794e3",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,29 +602,14 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Returned-match finite gates, D277 static checks and verified evidence371 ready for publication. Broad incomplete regression459 remains open.",
+    "status": "Numeric Result templates462 and finite gates pass, full2946pass0, verified evidence376, D279/C291 generated check0. Ready for checkpoint push.",
     "current_Core": {
-      "source_revision": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+      "source_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
       "build_exit": 0,
-      "build_seconds": 163.29403254401404,
-      "focused_methods": 65,
+      "build_seconds": 48.87247322098119,
+      "focused_methods": 56,
       "focused_exit": 0,
-      "focused_seconds": 1.96,
-      "first_build": {
-        "revision": "748d3543ecbe086ca5bad5afdeb071fa796784a0",
-        "actual_exit": 1,
-        "seconds": 8.568309318972751,
-        "correction": "Lean record-layout formatting only"
-      },
-      "post_intake": {
-        "revision": "2f52782fd60907863114e48cd68e123b80f192a7",
-        "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
-        "ambient_f32_exit": 0,
-        "seconds": 3.151299613993615,
-        "scope": "Incoming363f floating bit-transport/embedding fix; affected local integration check only, no new returned-match/full/cross-target qualification",
-        "local_receipt": "/tmp/vive-fp-transport-intake-20261117",
-        "retention": "Local smoke receipt pending next combined evidence checkpoint; peer source/history preserved"
-      }
+      "focused_seconds": 4.158
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -642,44 +627,23 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "757f1c83f4bddf6f9063e864c66cf215a2a77f26",
-      "tools_source": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+      "revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+      "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
       "actual_exit": 0,
       "supervisor_exit": 0,
-      "methods": 2917,
-      "test_seconds": 376.483,
-      "seconds": 379.4834332340397,
+      "methods": 2946,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "test_seconds": 368.463,
+      "seconds": 371.3379989329842,
       "stable_head": true,
-      "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
-      "scope": "Before later auxiliary package/native gates and stdlib merge; warnings retained, no Cargo target created."
+      "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
+      "scope": "Fresh full with durable per-test events; does not explain or relabel original incomplete459."
     },
     "next": {
-      "task": "Publish D277/verified371, then evaluate real value-producing match joins with no fabricated initializer and a separately frozen packet. Avoid another blind broad full;459 remains open.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/460",
-      "constraints": "Preserve all baseline/failed-build receipts, custody/source identities and oldS014refusals; no new owning profile or token-performance claim."
-    },
-    "returned_match": {
-      "issue": "https://github.com/vive-code-lang/vive/issues/460",
-      "packet": "b5137e231ca4ed54b876fc7c837d55faaaa76a49",
-      "runtime_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
-      "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
-      "runtime_exit": 0,
-      "commands": 76,
-      "Reference": 24,
-      "native": 48,
-      "native_true_false": [
-        32,
-        16
-      ],
-      "histories": 6,
-      "cells": 4,
-      "retired_ELFs": 8,
-      "retired_allocated_bytes": 131072,
-      "guide": "surface/tests/returned-match/QUALIFIED.md",
-      "Source_cost": "surface/tests/returned-match/SOURCE-COST.json",
-      "limits": "Statement normalization only; no Expr.match/typejoin/IR/ABI/newowning/nativeproof/wholeagent gain. Distinct arrow return sites and original logical scopes retained.",
-      "evidence": "docs/research/results/returned-match-linux-20261117.json",
-      "retention_group": 371
+      "task": "Publish462/full2946, then inspect sound empty-duty or unchanged-duty scalar joins in resource-containing graphs. No successor profile selected yet.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/462"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -693,7 +657,8 @@
       "narrow_IO_replay_exit": 0,
       "narrow_IO_unittest_seconds": 1.476,
       "issue": "https://github.com/vive-code-lang/vive/issues/459",
-      "limit": "Inferred test mapping/replay do not establish original cause or full pass; earlier2917full remains separately pinned."
+      "limit": "Narrow replay and fresh full do not establish original failure cause; original receipt remains unchanged.",
+      "followup": "Fresh2946full passes at5b8/tools e0d; original unknown completion/cause remains historical."
     },
     "published_prerequisites": {
       "public_numeric_schemes": {
@@ -703,23 +668,32 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "returned_match": 371,
-      "public_numeric_schemes": 370,
-      "catalog": "docs/artifacts/catalog.json"
+      "status": "uploaded/freshdownload/member/standardrestore/optimized-reader all0",
+      "group": "numeric-template-matches-linux-20261118",
+      "summary": "docs/research/results/numeric-template-matches-linux-20261118.json"
     },
     "cleanup": {
-      "owned_Rust_outputs": "none created",
-      "returned_match_native_ELFs": 8,
-      "returned_match_allocated_bytes_retired": 131072,
-      "public_schemes_native_ELFs": 48,
-      "public_schemes_allocated_bytes_retired": 786432,
-      "Lean_cache": "approximately2.7GiB retained for continued compiler work"
+      "owned_Cargo_outputs": false,
+      "owned_ELFs_retired": 16,
+      "allocated_bytes_recovered": 262144,
+      "Lean_cache": "Retained for active compilation"
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
       "path": "surface/PROGRESS.json",
       "pointer": "/active_work",
       "index": "surface/history/README.md"
+    },
+    "numeric_template_matches": {
+      "issue": 462,
+      "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
+      "runtime_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+      "runtime_commands": 108,
+      "Reference": 28,
+      "native": 56,
+      "histories": 7,
+      "edition": "0.1-draft.279",
+      "contract_revision": 291
     }
   },
   "history": {
@@ -1231,6 +1205,24 @@
           "typed_ambient_integration"
         ],
         "note": "Completed/historical active fields retained exactly at this Git revision. Current gates and failures use their owning guides; no feature/fixture/evidence removed."
+      },
+      {
+        "revision": "10721fd8276e34cddd4aa508f1fd1ec2d7238a0a",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "returned_match"
+        ],
+        "reason": "Completed returned-match gate preserved at its exact prior checkpoint; current active context tracks scalar value joins."
+      },
+      {
+        "revision": "51b013ff8de5166dce2adfc134f9fa435627e053",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "scalar_match_value"
+        ],
+        "reason": "Completed scalar-match gate retained exactly; current active context follows Result template composition."
       }
     ]
   },

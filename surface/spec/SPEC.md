@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.277 / contract 289.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.279 / contract 291.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ccf82ac86e3df71936778f7e828b95639bd794e3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -293,6 +293,8 @@ place = IDENT, { ".", IDENT | "[", expression, "]" } ;
 return = "return", [ expression ], ";" | returned-match ;
 returned-match = "return", "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
 returned-arm = pattern, "=>", expression, ";" ;
+match-value = "match", expression, "{", match-value-arm, { match-value-arm }, "}" ;
+match-value-arm = IDENT, [ "(", pattern-binding, { ",", pattern-binding }, ")" ], "=>", expression, ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
@@ -310,7 +312,7 @@ call-argument = [ IDENT, ":" ], expression | ".." (* logical calls only *) ;
 primary = INT | FLOAT | STRING | "true" | "false" | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression, { ",", expression } ], ")"
         | "[", [ expression, { ",", expression } ], "]"
-        | "spawn", IDENT, block ;
+        | "spawn", IDENT, block | match-value ;
 binary-op = "||" | "&&" | "==" | "!=" | "<" | "<=" | ">" | ">="
           | "+" | "-" | "*" | "+%" | "-%" | "*%" | "/" | "%" | "<<" | ">>" | "<<%" | ">>%" | "&" | "^" | "|" | ".." ;
 path = IDENT, { ".", IDENT } ;
@@ -2641,10 +2643,11 @@ return match work {
 Each arm MUST contain exactly one ordinary expression followed by `;`. The
 closing match brace MUST also be followed by `;`. This is a statement form,
 normalized to the existing match statement with one return in each arm; it is
-not a value-producing match expression. It MUST NOT make match available inside
-a binding, argument, parenthesized expression or arithmetic operand. Block arms,
-empty expressions, per-arm return statements, comma separators and nested match
-expressions are outside this compact form. Ordinary S-OUTCOME-014 matches remain
+not a value-producing match expression. This rule alone grants no match value
+in a binding, argument, parenthesized expression or arithmetic operand.
+S-OUTCOME-016 separately admits known-context scalar match values. Block arms,
+empty expressions, per-arm return statements and comma separators remain outside
+this compact statement form. Ordinary S-OUTCOME-014 matches remain
 available for explicit returning or multi-statement arms, including `return;`.
 
 The normalized arms MUST retain the same logical scope and nesting depth as
@@ -2665,6 +2668,68 @@ Source function. The [frozen packet](../tests/returned-match/CONTRACT.md) compar
 explicit-return-arm control with this form over six literal scalar histories.
 At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md). No temporal side-effect observer, new owning-profile qualification,
 performance or whole-agent gain is implied by those scalar expectations.
+
+<a id="s-outcome-016"></a>
+**S-OUTCOME-016 - Known-context scalar match values.** An ordinary Source
+expression MAY select one scalar value from an exhaustive match when its exact
+result contract is already determined by the enclosing context:
+
+```vive
+picked:Positive := match probe(n) {
+  Ok(value) => value;
+  Err(error) => Positive(2/(1-mode));
+};
+return Out(picked)+Out(mode);
+```
+
+The result contract MUST be one declared numeric domain or Bool. The compiler
+MUST NOT choose a nominal result from literal arm values, matching bounds or
+payload spellings. An unresolved result context rejects S_INFERENCE; a record,
+resource or outcome result is outside this profile. The scrutinee MUST have an
+already determined, nonempty Result or named-outcome contract whose payload
+fields are all copyable scalar domains or Bool. Each arm names one declared
+alternative, binds exactly its payload arity and contains one expression followed
+by `;`. Tags MUST be unique and exhaustive. `_` MAY discard a copyable payload;
+it is not a catch-all alternative. Block/return arms and comma separators are
+not match-value syntax. A binding's ordinary terminating semicolon remains.
+
+Every arm MUST check against the same exact result contract in its own payload
+scope, including arms not dynamically selected. Static constant validity,
+nominal identity, call/effect discovery, expression/block budgets and authored
+match/arrow/payload/expression sites remain checked; payload names MUST NOT
+escape their arm. Existing limits of 48 parser-expression levels, 64 semantic
+expression levels and 32 logical block levels apply. Numeric schemes MAY use
+this expression under the narrower pure scalar/Result computation conditions
+of S-INFER-003; that extension grants no general outcome generic signature.
+
+The scrutinee executes once, then only the selected expression executes. Lowering
+MUST reserve a vacant scalar result place, write it after that arm's ordinary
+result guard succeeds, and continue through the join. It MUST NOT fabricate a
+zero or default value; Positive2..9 excludes zero in the example. A selected
+trap takes ordinary refusal before a joined value is read or published.
+Incoming bound facts MUST be restored before each arm; post-join facts MUST be
+conservative rather than inherited from the last emitted arm.
+
+The initial profile excludes graphs containing resources, owned products,
+private owner carriers, host schemas or host/view/text signatures, and excludes
+task contexts or spawn effects. Logical/physical frame expressions, numeric
+templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
+outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
+result is not evidence of unchanged resource duties. Extending resource-bearing
+contexts requires a separate checked duty-join contract and qualification, not
+a syntax-only permission.
+
+S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
+S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
+scalar match uses this separate expression rule when its result context is
+known. The frozen prior refusals retain their historical scope; active adoption
+is recorded additively. No Core instruction, frame syntax, ABI, provider grant
+or theorem is added. The [complete example](examples/scalar-match-value.vive)
+and [frozen packet](../tests/scalar-match-value/SEAMS.md) separate the numeric
+runtime proposal from Bool Source/API coverage. At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits.
+The numeric histories do not establish temporal effect counts or Bool runtime;
+the separate effect actor provides only its finite trace observations, not
+resource custody, general native refinement, performance or whole-agent gains.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a
@@ -2711,7 +2776,7 @@ For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper
 function MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
 parameter MUST have an explicit value contract: the binder, Bool or a closed
 declared numeric domain. Its result MUST be exactly the binder. The body MUST
-be ordinary pure scalar Source code.
+be ordinary pure Source code within the scalar/Result computation profile below.
 Templates MAY be private or canonically public Source definitions. They MUST
 NOT be provider, framed or forwarding declarations and MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
 boundaries receive no permission. Existing signed-domain/profile restrictions
@@ -2754,16 +2819,24 @@ instance. An unused public Source scheme MAY remain explicitly deferred after
 the preflight below; dependent body typing is not universally established.
 Direct ordinary callees MUST have explicit parameter contracts; instantiation
 MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
-callees MUST be checked pure scalar Source bodies, with no external provider,
-framed, host, ownership or task effect authority. Empty inferred effects alone
-MUST NOT excuse an explicit nonempty effect annotation.
+callees MUST be checked pure ordinary Source bodies with scalar parameters.
+Intermediate expression types and ordinary helper results MAY additionally be
+`Result[A,B]` when both exact payload contracts are scalar numeric domains or
+Bool. Named sums, records, nested or owning Result payloads and outcome helper
+parameters remain outside this template computation profile. Template parameters
+and the exact binder result remain scalar; this is no outcome generic signature.
+Reachable bodies MUST have no external provider, framed, host, ownership or task
+effect authority. Empty inferred effects alone MUST NOT excuse an explicit
+nonempty effect annotation. Inspect the complete transitive callee closure,
+including calls in every dynamically unselected match arm.
 
 Public scheme authority MUST come from the canonical public declaration in the
 resolved Source graph, including imported declarations whose local visibility
 flag is hidden. Before admitting an unused public scheme, validate lexical
-formals/locals, assignment targets, duplicate names and branch/loop scopes;
+formals/locals, assignment targets, duplicate names, branch/loop scopes and
+separate match-arm payload scopes;
 resolve free calls and closed annotations in the defining module; require public
-closure of fixed auxiliary contracts; and check supported scalar shape, purity
+closure of fixed auxiliary contracts; and check supported scalar/Result shape, purity
 and the original acyclic/depth-limited call graph. An unused definition MUST NOT
 bypass unknown-name/type, visibility, provider or effect checks. This preflight
 MUST NOT invent a representative domain or claim universal dependent typing.
@@ -2775,8 +2848,11 @@ nominal identities or export the caller-private type as a library contract.
 The original resolved callable/template graph MUST be acyclic before expansion
 and satisfy existing depth 12. At most 16 instances per template and 64 across the
 checked graph, 16384 cumulative cloned syntax nodes and 4096 call requests are
-admitted. Charge each request before allocating its cell/evaluating nested
-actuals, and each instance before cloning/checking. Existing emission expansion,
+admitted. Charge every match scrutinee, arm expression, arm and payload binding
+toward cloned syntax, including dynamically unselected arms; discover their
+calls and check their lexical scopes as well. Charge each request before
+allocating its cell/evaluating nested actuals, and each instance before
+cloning/checking. Existing emission expansion,
 slot and instruction budgets remain. These are bounded safety policies, not
 measured optima or compile-time guarantees.
 
@@ -2799,6 +2875,34 @@ generated code is not authored source. Normal authored-body editing and the boun
 route follow the separate qualifications below; generated clones gain neither
 authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
 provider grant, semantic cross-nominal code sharing or proof is introduced.
+
+The typed local below supplies its already known closed T context after ordinary
+specialization. Its scrutinee has a closed scalar-payload Result contract;
+matching does not infer T from an arm or identify equal-range domains:
+
+```vive
+pick[T](a:T,b:T,flag:Flag)->T {
+  picked:T := match decide(flag) {
+    Ok(value) => a;
+    Err(error) => b;
+  };
+  return picked;
+}
+```
+
+All arms MUST retain exact nominal, tag, arity, constant and scope checking in
+each demanded closed instance. Existing S-OUTCOME-016 selected-arm execution,
+vacant result place and conservative join apply. An unused public scheme still
+has deferred dependent body typing after its lexical/call/purity preflight;
+preflight neither chooses a representative T nor proves every future instance.
+The [complete example](examples/numeric-template-matches.vive),
+[frozen packet](../tests/inference/numeric-template-matches/RECOMMENDATION.md)
+and [qualification guide](../../surface/tests/inference/numeric-template-matches/QUALIFIED.md) retain the bounded extension
+separately from the original template and match-value studies.
+
+At implementation/tools `e0d146031`, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source `5b8a7974d` with the same tools and frozen packet `4fb0b92e7`, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
+No new Core instruction, generic runtime representation, native entry, ABI,
+provider grant, owning-duty join, native theorem or performance claim follows.
 
 The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse

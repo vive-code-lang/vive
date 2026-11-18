@@ -23,6 +23,7 @@ mutual
     | .unary _ a | .propagate _ a | .field a _ => occurrence name a
     | .binary _ a b | .index a _ b => occurrence name a <|> occurrence name b
     | .window a _ b c => occurrence name a <|> occurrence name b <|> occurrence name c
+    | .matchValue _ value arms => occurrence name value <|> arms.findSome? (fun (_,_,_,e) => occurrence name e)
     | .call _ args => args.findSome? (occurrence name)
     | _ => none
 

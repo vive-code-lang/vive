@@ -564,3 +564,31 @@ is only119/120 tokens in both encodings, with byte-identical emitted C in each
 mode. Treat this as a bounded structured return form, not the mechanism for the
 minimum2x whole-agent target; that gate needs broader reusable mechanisms and
 failure-inclusive comparisons. Do not promote one-token savings into a gain.
+
+## Delivered: nonterminal scalar match values
+
+The [bounded join design](design/scalar-match-values.md) reserves a vacant result
+slot and writes it only from the selected arm, then continues common computation.
+The frozen Positive2..9 packet and helper control forbid any fabricated default
+initializer. Require a known exact scalar context, preserve scopes/static checks
+and conservative branch bounds, and keep custody-changing profiles excluded until
+an unchanged-duty join is qualified. AST/frontend, every visitor and branch-local
+lowering must agree. Bool initially has Source/API coverage only. The [finite qualification](tests/scalar-match-value/QUALIFIED.md) now covers
+72 focused methods, 24 Reference/48 native numeric observations and a separate
+16 Reference/32 native effect-order actor. Source/API-only Bool and broader profile
+fences remain explicit. No speed, size or whole-agent improvement is established.
+
+## Delivered: pure Result computation in numeric templates
+
+[#462](https://github.com/vive-code-lang/vive/issues/462) extends internal
+computation to scalar-payload Results while retaining scalar template contracts
+and helper parameters. Reuse S-OUTCOME-016 joins and ordinary monomorphization;
+visit every arm for scopes, calls, effects and budgets. Keep external/effectful
+helpers, named sums, records and resource/host/task joins excluded. The
+[frozen proposal](tests/inference/numeric-template-matches/RECOMMENDATION.md)
+uses two distinct same-bound nominal instances, four selection histories and
+three export-domain refusals. The eleven-command old-tool baseline meets its
+forecasts. [Qualification](tests/inference/numeric-template-matches/QUALIFIED.md)
+now records build0, 56 focused methods0, 28 Reference/56 native observations and
+the fresh 2946-method full pass. Broader generic and resource-duty joins remain
+separate; no complete-task or performance gain is inferred.

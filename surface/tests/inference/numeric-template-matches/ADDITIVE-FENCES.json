@@ -1,0 +1,53 @@
+{
+  "schema": "numeric-template-matches-additive-fences-1",
+  "status": "independent prospective controls; no new target observations",
+  "rule": "Admit each control before crediting the candidate refusal. Keep the frozen five-file packet and all older template fixtures unchanged.",
+  "public_positive": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\n",
+  "rows": [
+    {
+      "id": "zero-instance-unselected-unknown",
+      "control": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\n",
+      "candidate": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => missing;\n  };\n  return picked;\n}\n",
+      "expected_code": "S_NAME"
+    },
+    {
+      "id": "zero-instance-cross-arm-payload",
+      "control": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\n",
+      "candidate": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => value;\n  };\n  return picked;\n}\n",
+      "expected_code": "S_NAME"
+    },
+    {
+      "id": "zero-instance-duplicate-payload",
+      "control": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\n",
+      "candidate": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npub pick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value,value) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\n",
+      "expected_code": "S_DUPLICATE"
+    },
+    {
+      "id": "unselected-recursive-call",
+      "control": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "candidate": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => pick(a,b,flag);\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "named-outcome-helper-result",
+      "control": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\nsum Decision { Left(Flag), Right(Flag) }\ndecide(flag:Flag)->Decision {\n  if flag==0 { return Left(flag); }\n  return Right(flag);\n}\npick(a:Value,b:Value,flag:Flag)->Value {\n  picked:Value := match decide(flag) {\n    Left(value) => a;\n    Right(error) => b;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "candidate": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\nsum Decision { Left(Flag), Right(Flag) }\ndecide(flag:Flag)->Decision {\n  if flag==0 { return Left(flag); }\n  return Right(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Left(value) => a;\n    Right(error) => b;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "outcome-helper-parameter",
+      "control": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\nconsume(input:Result[Flag,Flag],value:Value)->Value { return value; }\npick(a:Value,b:Value,flag:Flag)->Value { ignored:Value := consume(decide(flag),Value(a)); return a; }\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "candidate": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\nconsume(input:Result[Flag,Flag],value:Value)->Value { return value; }\npick[T](a:T,b:T,flag:Flag)->T { ignored:Value := consume(decide(flag),Value(a)); return a; }\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "zero-instance-unselected-provider",
+      "control": "module provider_closure;\npub domain N=0..2;\ndomain Code=0..0;\nraw(x:N)->Result[N,Code] = raw_identity;\nnative(x:N)->N { match raw(x) { Ok(value) => {return value;} Err(_) => {return 0;} } }\npub domain Flag=0..1;\ndecide(flag:Flag)->Result[Flag,Flag] { if flag==0 { return Ok(flag); } return Err(flag); }\npub deferred[T](n:T,flag:Flag)->T { picked:T := match decide(flag) { Ok(_) => n; Err(_) => n; }; return picked; }\npub run(x:N)->N { return native(x); }\n",
+      "candidate": "module provider_closure;\npub domain N=0..2;\ndomain Code=0..0;\nraw(x:N)->Result[N,Code] = raw_identity;\nnative(x:N)->N { match raw(x) { Ok(value) => {return value;} Err(_) => {return 0;} } }\npub domain Flag=0..1;\ndecide(flag:Flag)->Result[Flag,Flag] { if flag==0 { return Ok(flag); } return Err(flag); }\npub deferred[T](n:T,flag:Flag)->T { picked:T := match decide(flag) { Ok(_) => n; Err(_) => T(native(N(0))); }; return picked; }\npub run(x:N)->N { return native(x); }\n",
+      "expected_code": "S_UNSUPPORTED",
+      "provider": "surface/tests/inference/public-numeric-schemes/provider-adopted.vive",
+      "provider_sha256": "90518ffeb6888539e14eb970ec404c7436d55944cd630ce72c7af0dfacf4affe",
+      "reason": "Ordinary public run admits the exact provider protocol first; unused public scheme reaches the provider only through its second match arm."
+    }
+  ]
+}

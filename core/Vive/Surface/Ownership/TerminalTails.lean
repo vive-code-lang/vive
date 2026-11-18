@@ -72,6 +72,7 @@ private def tail? (c : Context) (xs : Array Stmt) : Option Tail := do
 private partial def discardExpr (sites : SiteMap ExprInfo) (e : Expr) : SiteMap ExprInfo :=
   let sites := sites.erase e.site.key
   match e with
+  | .matchValue _ value arms => arms.foldl (fun s (_,_,_,arm) => discardExpr s arm) (discardExpr sites value)
   | .call _ args => args.foldl discardExpr sites
   | .binary _ l r => discardExpr (discardExpr sites l) r
   | .unary _ x | .propagate _ x => discardExpr sites x

@@ -1,5 +1,51 @@
 # Specification changes
 
+## Draft 279 / contract 291 — pure Result computations in numeric templates
+
+
+S-INFER-003 and S-OUTCOME-016 admit known-context scalar match values inside
+numeric template bodies. Internal expression types and ordinary helper returns
+may be Result of two scalar payload contracts. Helper parameters and template
+signature contracts remain scalar, with the exact numeric binder result. Named
+sums/records, nested or owning Result payloads, outcome helper parameters and
+external/effectful/framed/host/view/task bodies remain excluded.
+
+This is a deliberately bounded purity-profile extension, not removal of a
+syntax fence alone. Visit all arms for calls, lexical scopes and cloned syntax;
+charge arms/payload bindings and retain exact per-instance nominal/constant/tag/
+arity checks, existing budgets and full transitive pure-callee closure. Public
+zero-instance preflight retains dependent typing as deferred. No old fixture or
+qualification is relabeled; the original private/public/match studies keep their
+pins. Both references, all numeric-template mirrors and match-value mirrors
+record the explicit successor scope. Core dispatch, calls, guards and joins
+suffice; no instruction, frame grammar, representation, ABI, provider grant,
+generic native entry or theorem changes.
+
+At implementation/tools `e0d146031`, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source `5b8a7974d` with the same tools and frozen packet `4fb0b92e7`, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
+Qualification remains finite; no resource-duty join, generic all-types proof,
+binary/compile/runtime performance or whole-agent efficiency claim follows.
+
+## Draft 278 / contract 290 — known-context scalar match values
+
+S-OUTCOME-016 adds an expression node with exact already determined scalar
+result context and copyable scalar-payload outcome. All arms retain exact nominal,
+static-constant, payload-scope, call/effect, budget and source-origin checks.
+A fresh vacant scalar place is written only after the selected arm succeeds;
+no zero/default is fabricated and branch bounds are conservatively joined.
+
+Core dispatch, guards, moves and jumps are sufficient; its IR, frame grammar,
+ABI, grants and theorem boundary remain compatible. Both references and the
+VC-003/development mirrors distinguish this expression profile from terminal
+S-OUTCOME-015 and ordinary S-OUTCOME-014. Resource/owner/private-carrier,
+host/view/text, task, numeric-template and frame contexts remain excluded.
+Historical returned-match refusals are preserved, with explicit additive
+adoption for the newly available scalar expression context and a now-semantic
+missing-return refusal. No old qualification is relabeled as a new pass.
+
+At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime,
+universal effect ordering, resource custody, general native refinement, performance or
+whole-agent gains. The incomplete full regression #459 remains separate.
+
 ## Draft 277 / contract 289 — explicit returned match statements
 
 S-OUTCOME-015 shares an explicit outer return marker across expression arms and
@@ -4944,3 +4990,7 @@ Interface review at `a1a8af4091738d1dec85aa40034619c57707fa7e`: Reviewed Source-
 Interface review at `3672021abd9cd9462dc85a94515b0b55ff763192`: Reviewed b87 returned-match normalization, distinct authored-arrow return sites and outer statement heads, unchanged Scope/custody/lowering and depth budgets; include existing SyntaxJson reader in source coverage. Source/Core/native finite gates remain separate from unresolved full459
 
 Interface review at `2f52782fd60907863114e48cd68e123b80f192a7`: Reviewed363f91e07 floating bit transport builtin/fallback and embedding controls; preserves existing exact bit transport and native evaluation-mode contract. Incoming FFmpeg paths remain separately qualified. Returned-match Source/Core/ABI unchanged
+
+Interface review at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`: Review S-OUTCOME-016 scalar match AST, all visitors, known result contexts, explicit profile fences, selected vacant-slot writes and conservative joins; retain existing Core IR/ABI and finite numeric/effect evidence
+
+Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-003 all-arm template scopes and clone/call accounting plus pure scalar-payload Result intermediate/helper-result admission; retain scalar parameters, exact nominal specialization and transitive effect/provider refusals. Full2946 and runtime108 observed at5b8/tools e0d.

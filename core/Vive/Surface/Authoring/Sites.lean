@@ -46,10 +46,35 @@ private def liveAt (ix : Index) (s : Site) (state : SiteState) : Option (Array (
   let duties ← plan.entries[s.key]?
   duties.toArray.mapM fun duty => return (← state.refs[duty.source.toSite.key]?,duty)
 
+private partial def indexExpr (ix : Index) (e : Expr) (outer : Env) : StateM SiteState Unit := do
+  match e with
+  | .matchValue _ value arms =>
+    indexExpr ix value outer
+    for (_,names,_,arm) in arms do
+      let mut inner := outer
+      for name in names do inner ← declare ix inner name
+      indexExpr ix arm inner
+  | .call _ args => for arg in args do indexExpr ix arg outer
+  | .unary _ e | .field e _ | .propagate _ e | .awaitTask _ e => indexExpr ix e outer
+  | .binary _ a b | .index a _ b => indexExpr ix a outer; indexExpr ix b outer
+  | .window a _ b c => indexExpr ix a outer; indexExpr ix b outer; indexExpr ix c outer
+  -- Match values are explicitly refused in task contexts; existing spawn body
+  -- indexing remains separate from scalar expression payload scopes.
+  | .spawn .. | .name _ | .literal .. | .boolean .. => pure ()
+
+private def operands : Stmt → Array Expr
+  | .bind _ _ e | .assign _ e | .assignField _ _ e | .capture _ e |
+      .unpack _ _ e | .usingOwner _ _ e => #[e]
+  | .store _ a b => #[a,b]
+  | .ret _ e => e.toArray
+  | .branch e .. | .loop e _ | .count _ e _ | .patternBind _ _ e _ | .matchValue _ e _ => #[e]
+  | .taskScope .. | .transfer _ => #[]
+
 private partial def indexBlock (ix : Index) (block : Array Stmt) (outer : Env) (loop : Json) (indexType : Option Ty) :
     StateM SiteState Env := do
   let mut env := outer
   for st in block do
+    for e in operands st do indexExpr ix e env
     let s ← get
     let t := ix.heads.getD (st.site.line,st.site.column) (st.site.token (stmtKind st))
     let ref := Json.mkObj [("function",ix.fn),("ordinal",toJson s.statements.size),

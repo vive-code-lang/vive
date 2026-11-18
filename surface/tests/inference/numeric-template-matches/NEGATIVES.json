@@ -1,0 +1,36 @@
+{
+  "schema": "numeric-template-match-negatives-1",
+  "status": "prospective exact expected categories; unrun",
+  "rows": [
+    {
+      "id": "wrong-same-range-nominal",
+      "source": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => Twin(a);\n    Err(error) => b;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_TYPE",
+      "reason": "The closed Value instance must not accept a Twin result with identical bounds."
+    },
+    {
+      "id": "unselected-invalid-constant",
+      "source": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => T(0);\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_CONSTANT",
+      "reason": "Every demanded instance checks every arm even when a particular runtime input selects the other arm."
+    },
+    {
+      "id": "cross-arm-payload-scope",
+      "source": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n    Err(error) => value;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_NAME",
+      "reason": "Ok payload is not in the Err arm scope."
+    },
+    {
+      "id": "missing-outcome-arm",
+      "source": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value) => a;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_MATCH",
+      "reason": "All Result alternatives are required after specialization."
+    },
+    {
+      "id": "wrong-outcome-payload-arity",
+      "source": "module template_match;\npub domain Value = 2..9;\npub domain Twin = 2..9;\npub domain Flag = 0..1;\ndecide(flag:Flag)->Result[Flag,Flag] {\n  if flag==0 { return Ok(flag); }\n  return Err(flag);\n}\npick[T](a:T,b:T,flag:Flag)->T {\n  picked:T := match decide(flag) {\n    Ok(value,extra) => a;\n    Err(error) => b;\n  };\n  return picked;\n}\npub run(a:Value,b:Value,flag:Flag)->Value { return pick(a,b,flag); }\n",
+      "expected_code": "S_MATCH",
+      "reason": "Result payload arity remains exact."
+    }
+  ]
+}

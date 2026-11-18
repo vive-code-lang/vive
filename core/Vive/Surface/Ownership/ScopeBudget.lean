@@ -60,6 +60,11 @@ mutual
     | .binary _ x y | .index x _ y => expr c x; expr c y
     | .window a _ b z => expr c a; expr c b; expr c z
     | .call _ xs => xs.forM (expr c)
+    | .matchValue _ value arms =>
+      expr c value
+      for (tag,names,_,arm) in arms do
+        charge c tag.toSite (1+names.size)
+        expr c arm
     | .spawn _ body => countBlock c body.toList
     | _ => pure ()
     unless c.raw do charge c e.site

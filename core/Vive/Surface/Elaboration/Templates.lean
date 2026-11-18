@@ -32,6 +32,13 @@ mutual
         let a ← expression path binder arg
         s := ⟨s.nodes+a.nodes,s.calls++a.calls⟩
       return s
+    | .matchValue _ value arms =>
+      let mut s ← expression path binder value
+      s := {s with nodes := s.nodes+1}
+      for (_,names,_,arm) in arms do
+        let a ← expression path binder arm
+        s := ⟨s.nodes+1+names.size+a.nodes,s.calls++a.calls⟩
+      return s
     | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
   private partial def statements (path binder : String) (body : Array Stmt) : Except String Shape := do
     let mut s : Shape := {}
@@ -92,6 +99,17 @@ mutual
         unless fn.params.size == args.size do
           failAt path t.toSite "S_ARITY" s!"{t.text} expects {fn.params.size} arguments"
       for a in args do scopedExpression env definitions path binder locals a
+    | .matchValue _ value arms =>
+      scopedExpression env definitions path binder locals value
+      for (_,names,_,arm) in arms do
+        let mut visible := locals
+        let mut bound : Std.HashSet String := {}
+        for name in names do
+          if name.text == "_" then continue
+          if bound.contains name.text then failAt path name.toSite "S_DUPLICATE" "duplicate local binding"
+          bound := bound.insert name.text
+          visible := visible.insert name.text
+        scopedExpression env definitions path binder visible arm
     | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
 
   /-- This checks lexical validity without choosing a representative domain.
@@ -229,8 +247,15 @@ def instantiate (template : NumericTemplate) (argument : Ty) (name : String) : E
     body := .statements body}
   return {template.decl with name := {template.decl.name with text := name},value := .function fn,isPublic := false}
 
-/-- Only closed scalar Source callees may be reached from a template body. Caller
-    actuals remain governed by the ordinary caller's effects and evaluation order. -/
+/-- Internal Result transport does not change numeric template signatures.
+    Named sums, records and owning payloads retain their prior profile fence. -/
+private def pureValue (env : TypeEnv) : Ty → Bool
+  | .result ok error => env.isScalar ok && env.isScalar error
+  | ty => env.isScalar ty
+
+/-- Only pure closed scalar/Result Source computations may be reached from a
+    template body; parameters remain scalar. Caller actuals retain their ordinary
+    effects and evaluation order. -/
 def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : Std.HashSet String) : Except String Unit := do
   let index := functions.foldl (fun a f => a.insert f.decl.name.text f) ({} : Std.HashMap String CheckedFunction)
   let mut seen : Std.HashSet String := {}
@@ -245,9 +270,9 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
       | _ => true
     unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
         !annotatedEffects &&
-        env.isScalar f.result && f.params.all (fun p => env.isScalar p.2) &&
-        f.exprs.fold (fun ok _ info => ok && env.isScalar info.type) true do
-      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies require pure scalar Source callees"
+        pureValue env f.result && f.params.all (fun p => env.isScalar p.2) &&
+        f.exprs.fold (fun ok _ info => ok && pureValue env info.type) true do
+      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies require pure scalar Source callees or scalar-payload Result computations"
     for callee in f.calls do
       unless index.contains callee do
         failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies cannot call an external provider"

@@ -42,6 +42,7 @@ mutual
     | unary (op : Token) (arg : Expr)
     | binary (op : Token) (lhs rhs : Expr)
     | call (name : Token) (args : Array Expr)
+    | matchValue (keyword : Token) (scrutinee : Expr) (arms : Array (Token × Array Token × Token × Expr))
     | field (root : Expr) (name : Token)
     | index (root : Expr) (site : Site) (position : Expr)
     | window (root : Expr) (site : Site) (first stop : Expr)
@@ -72,7 +73,7 @@ end
 def Expr.site : Expr → Site
   | .literal s _ | .boolean s _ | .index _ s _ | .window _ s .. => s
   | .name t | .unary t _ | .binary t .. | .call t _ | .field _ t |
-    .propagate t _ | .spawn t _ | .awaitTask t _ => t.toSite
+    .propagate t _ | .spawn t _ | .awaitTask t _ | .matchValue t .. => t.toSite
 
 def Stmt.site : Stmt → Site
   | .ret s _ => s
@@ -370,6 +371,27 @@ mutual
         expect "else"
         pure (.call {t with text := "if word"} #[test,yes,← expression 1 (depth+1)])
       | "!" | "-" => do discard take; pure (.unary t (← expression 12 (depth+1)))
+      | "match" => do
+        if c.logicalFrame then parseError t "S_UNSUPPORTED" "scalar match values require ordinary Source expressions"
+        discard take
+        let value ← expression 1 (depth+1)
+        let opening ← peek
+        expect "{"
+        let mut arms := #[]
+        while !(← closeBlock opening) do
+          let tag ← identifier
+          let names ← patternPayloads
+          let arrow ← take
+          unless arrow.text == "=>" do syntaxError arrow "expected '=>'"
+          let armDepth := c.blockDepth+1
+          checkDepth armDepth 32 "block"
+          let parent := (← get).blockDepth
+          modify fun state => {state with blockDepth := armDepth}
+          let arm ← expression 1 (depth+1)
+          expect ";"
+          modify fun state => {state with blockDepth := parent}
+          arms := arms.push (tag,names,arrow,arm)
+        pure (.matchValue t value arms)
       | "await" => do discard take; pure (.awaitTask t (← expression 12 (depth+1)))
       | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block ((← get).blockDepth+1)))
       | "true" | "false" => do discard take; pure (.boolean t.toSite (t.text == "true"))

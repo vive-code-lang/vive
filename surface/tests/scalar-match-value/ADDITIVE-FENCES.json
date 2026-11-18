@@ -1,0 +1,60 @@
+{
+  "schema": "scalar-match-value-additive-fences-1",
+  "status": "independent pre-target fixtures; controls and candidates unrun",
+  "frozen_parent": "27415b301",
+  "admission_rule": "Each control MUST admit before candidate refusal is credited; preserve earliest failure and correct additively if prerequisite fails.",
+  "rows": [
+    {
+      "id": "unanchored-literals",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N)->N { picked:N := n; return N(picked); }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N)->N { picked := match probe(n) { Ok(_) => 2; Err(_) => 3; }; return N(picked); }",
+      "expected_code": "S_INFERENCE"
+    },
+    {
+      "id": "copyable-Result-result",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N,work:Result[N,N])->Result[N,N] { return work; }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N,work:Result[N,N])->Result[N,N] { return (match probe(n) { Ok(_) => work; Err(_) => work; }); }",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "copyable-record-result",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub record Pair { item:N; } pub run(n:N,pair:Pair)->Pair { return pair; }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub record Pair { item:N; } pub run(n:N,pair:Pair)->Pair { return (match probe(n) { Ok(_) => pair; Err(_) => pair; }); }",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "readonly-byte-view",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(view input:Bytes,n:N)->N { return n; }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(view input:Bytes,n:N)->N { picked:N := match probe(n) { Ok(value) => value; Err(code) => code; }; return picked; }",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "readonly-host-root",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(view input:host Order,n:N)->N { return n; }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(view input:host Order,n:N)->N { picked:N := match probe(n) { Ok(value) => value; Err(code) => code; }; return picked; }",
+      "expected_code": "S_UNSUPPORTED",
+      "provider": "surface/tests/host-ordering/provider.vive",
+      "provider_sha256": "5f3f7769cd7f0129c75aa3056e0ef5d56a185fa8dc2a5c4124cd79d7d082ecce"
+    },
+    {
+      "id": "resource-graph-and-owning-operations",
+      "control": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  match acquire() {\n    Err(code) => { return Err(code); }\n    Ok(held) => {\n      checked:Tiny := Tiny(gate);\n      match repack(held) {\n        Err(code) => { return Err(code); }\n        Ok(next) => {\n          match good_stop(next) {\n            Ok(_) => { return Ok(0); }\n            Err(code) => { return Err(code); }\n          }\n        }\n      }\n    }\n  }\n}\n\nscalar_probe(n:Code)->Result[Done,Code] { return Ok(Done(0)); }\nscalar_join(n:Code)->Done { return Done(0); }\n",
+      "candidate": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  match acquire() {\n    Err(code) => { return Err(code); }\n    Ok(held) => {\n      checked:Tiny := Tiny(gate);\n      match repack(held) {\n        Err(code) => { return Err(code); }\n        Ok(next) => {\n          match good_stop(next) {\n            Ok(_) => { return Ok(0); }\n            Err(code) => { return Err(code); }\n          }\n        }\n      }\n    }\n  }\n}\n\nscalar_probe(n:Code)->Result[Done,Code] { return Ok(Done(0)); }\nscalar_join(n:Code)->Done { picked:Done := match scalar_probe(n) { Ok(value) => value; Err(_) => Done(0); }; return picked; }\n",
+      "expected_code": "S_UNSUPPORTED",
+      "provider": "surface/tests/resources/finalizer-owned-results/provider.vive",
+      "origin": "surface/tests/resources/finalizer-owned-results/ordinary-repack.vive",
+      "origin_sha256": "a65c1b7359bb4318a806ddc36033a54d2cad4d58a0ce7fe31a48564fe614cb9b",
+      "limits": "Combined resource graph/owning operations fence; no isolated custody-change proof.",
+      "provider_sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3"
+    },
+    {
+      "id": "task-context",
+      "control": "module scalar_pair_candidate;\ndomain Wide = 0..63;\ndomain Small = 0..2;\ndomain SpawnError = 0..0;\n\nleft(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }\nright(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }\n\npub run(n:Wide,m:Wide,seed:Wide)->Result[Wide,SpawnError] !{spawn} {\n    scope jobs {\n        child := (spawn jobs { return right(m,seed); })?;\n        foreground := left(n,seed);\n        background := await child;\n        return Ok(foreground+background);\n    }\n}\n\nleft_result(n:Wide,seed:Wide)->Result[Wide,SpawnError] { return Ok(left(n,seed)); }\n",
+      "candidate": "module scalar_pair_candidate;\ndomain Wide = 0..63;\ndomain Small = 0..2;\ndomain SpawnError = 0..0;\n\nleft(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }\nright(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }\n\npub run(n:Wide,m:Wide,seed:Wide)->Result[Wide,SpawnError] !{spawn} {\n    scope jobs {\n        child := (spawn jobs { return right(m,seed); })?;\n        foreground:Wide := match left_result(n,seed) { Ok(value) => value; Err(_) => Wide(0); };\n        background := await child;\n        return Ok(foreground+background);\n    }\n}\n\nleft_result(n:Wide,seed:Wide)->Result[Wide,SpawnError] { return Ok(left(n,seed)); }\n",
+      "expected_code": "S_UNSUPPORTED",
+      "origin": "surface/tests/concurrency/scalar-pair/source.vive",
+      "origin_sha256": "b4dba148c06f406253bbac5a253b43295db222ca17bba302fe0d92c128e736bd"
+    }
+  ],
+  "limits": "No actor/runtime histories, owning join, host/view/task authority, or temporal evaluation proof is added."
+}

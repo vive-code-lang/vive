@@ -475,6 +475,7 @@ mutual
         if dest == some out then return out
         return ← assignWord e.site dest out
     match e with
+    | .matchValue t .. => problem t "scalar match values require ordinary Source expressions"
     | .propagate _ arg => value arg dest
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"

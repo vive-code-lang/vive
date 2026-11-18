@@ -1,0 +1,24 @@
+module scalar_match_value;
+pub domain N = 0..9;
+pub domain Mode = 0..2;
+pub domain Positive = 2..9;
+pub domain Out = 0..31;
+domain Code = 0..0;
+probe(n:N)->Result[Positive,Code] {
+  if n<2 { return Err(0); }
+  return Ok(Positive(n));
+}
+pub run(n:N,mode:Mode)->Out {
+  picked:Positive := match probe(n) {
+    Ok(value) => value;
+    Err(error) => Positive(2/(1-mode));
+  };
+  return Out(picked)+Out(mode);
+}
+pub truth(n:N)->Bool {
+  selected:Bool := match probe(n) {
+    Ok(_) => true;
+    Err(_) => false;
+  };
+  return selected;
+}

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.277",
+  "edition": "0.1-draft.279",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 289,
-  "core_reviewed_commit": "2f52782fd60907863114e48cd68e123b80f192a7",
+  "contract_revision": 291,
+  "core_reviewed_commit": "ccf82ac86e3df71936778f7e828b95639bd794e3",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -240,6 +240,46 @@
           "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
           "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
           "evidence": "docs/research/results/public-numeric-schemes-linux-20261117.json"
+        },
+        "pure_result_matches": {
+          "status": "finite-source-core-reference-native-qualified",
+          "rule": "S-INFER-003",
+          "match_rule": "S-OUTCOME-016",
+          "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
+          "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
+          "packet": "surface/tests/inference/numeric-template-matches/CASES.json",
+          "negative_cases": "surface/tests/inference/numeric-template-matches/NEGATIVES.json",
+          "profile_fences": "surface/tests/inference/numeric-template-matches/ADDITIVE-FENCES.json",
+          "source_tests": "surface/tests/component/test_numeric_template_matches.py",
+          "example": "surface/spec/examples/numeric-template-matches.vive",
+          "packet_revision": "4fb0b92e725e6c7cbe52a76d1f5b437564ab5e80",
+          "implementation_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+          "qualification_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+          "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+          "scope": "Known-context scalar match values inside numeric template bodies; intermediate expression types and ordinary Source helper returns may be Result[A,B] only when both exact payloads are scalar numeric domains or Bool. All ordinary helper parameters and template signature contracts remain scalar; the template result remains its numeric binder.",
+          "accounting": "Visit the scrutinee and every arm for calls, nodes and lexical scope. Charge each arm and payload binding in cloned syntax. Retain the original 16/64/16384/4096/depth12 policies and transitive pure Source callee closure, including unselected arms.",
+          "public_preflight": "Unused public schemes visit match payload scopes and every call/name; zero-instance positive, unknown/cross-arm names, duplicate payload and unselected external provider cases are Source-only. Dependent body typing remains deferred until every demanded exact nominal instance checks.",
+          "excluded": "Named sum/record and nested or owning Result intermediates/helper results; outcome helper parameters; non-scalar template signatures; external/provider/effectful/framed/host/view/task bodies; resource-duty joins and generic compiled-package/native/archive entries.",
+          "core_compatibility": "Existing scalar/Result lowering, checked calls, dispatch, guards, moves and joins; no Core IR, representation, ABI, grant, generic runtime or theorem change.",
+          "qualification": {
+            "build_exit": 0,
+            "focused_methods": 56,
+            "focused_exit": 0,
+            "runtime_commands": 108,
+            "Reference": 28,
+            "native": 56,
+            "histories": 7,
+            "cells": 8,
+            "owned_ELFs_retired": 16,
+            "full_methods": 2946,
+            "full_actual_exit": 0,
+            "full_supervisor_exit": 0,
+            "full_failures": 0,
+            "full_errors": 0,
+            "full_skips": 0
+          },
+          "full_regression": "A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.",
+          "limits": "Seven independent numeric histories and finite Source checks do not prove every generic body/instance, temporal effect order, resource custody, native refinement, smaller binaries, faster compilation/execution or whole-agent efficiency. Earlier qualification pins and original fixture bytes remain unchanged."
         }
       },
       "title": "Every outcome has a contract",
@@ -710,6 +750,50 @@
         "qualification": "surface/tests/returned-match/QUALIFIED.md",
         "example": "surface/spec/examples/returned-match.vive",
         "evidence": "docs/research/results/returned-match-linux-20261117.json"
+      },
+      "scalar_match_value": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OUTCOME-016",
+        "guide": "surface/tests/scalar-match-value/SEAMS.md",
+        "source_tests": "surface/tests/component/test_scalar_match_value.py",
+        "cases": "surface/tests/scalar-match-value/CASES.json",
+        "negative_cases": "surface/tests/scalar-match-value/NEGATIVES.json",
+        "profile_fences": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+        "example": "surface/spec/examples/scalar-match-value.vive",
+        "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
+        "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
+        "excluded": "Resource/owner/private-carrier graphs; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+        "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
+        "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
+        "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
+        "qualification_revision": "569221f644f5a4014ea4aaf1e93ab43bb84005d2",
+        "tools_source": "e3bd3309bedf9c873f058b7102e70523c24e278d",
+        "evidence": "surface/tests/scalar-match-value/QUALIFIED.md",
+        "qualification": {
+          "focused_methods": 72,
+          "numeric": {
+            "commands": 76,
+            "reference": 24,
+            "native": 48,
+            "histories": 6
+          },
+          "effects": {
+            "revision": "c6dbc3a2d582f14a903c24fe45b572a271102c80",
+            "packet_revision": "fba3a67140b89575d29f65f1210319a1039db66c",
+            "commands": 71,
+            "exit0": 70,
+            "expected_exit1": 1,
+            "reference": 16,
+            "native": 32,
+            "histories": 4
+          },
+          "full_regression": "incomplete broad gate #459 remains open"
+        },
+        "template_computation_extension": {
+          "rule": "S-INFER-003",
+          "scope": "Pure scalar-payload Result intermediates/helper returns only; scalar helper parameters and template signature preserved.",
+          "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md"
+        }
       }
     },
     {
@@ -1217,6 +1301,46 @@
           "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
           "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
           "evidence": "docs/research/results/public-numeric-schemes-linux-20261117.json"
+        },
+        "pure_result_matches": {
+          "status": "finite-source-core-reference-native-qualified",
+          "rule": "S-INFER-003",
+          "match_rule": "S-OUTCOME-016",
+          "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
+          "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
+          "packet": "surface/tests/inference/numeric-template-matches/CASES.json",
+          "negative_cases": "surface/tests/inference/numeric-template-matches/NEGATIVES.json",
+          "profile_fences": "surface/tests/inference/numeric-template-matches/ADDITIVE-FENCES.json",
+          "source_tests": "surface/tests/component/test_numeric_template_matches.py",
+          "example": "surface/spec/examples/numeric-template-matches.vive",
+          "packet_revision": "4fb0b92e725e6c7cbe52a76d1f5b437564ab5e80",
+          "implementation_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+          "qualification_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+          "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+          "scope": "Known-context scalar match values inside numeric template bodies; intermediate expression types and ordinary Source helper returns may be Result[A,B] only when both exact payloads are scalar numeric domains or Bool. All ordinary helper parameters and template signature contracts remain scalar; the template result remains its numeric binder.",
+          "accounting": "Visit the scrutinee and every arm for calls, nodes and lexical scope. Charge each arm and payload binding in cloned syntax. Retain the original 16/64/16384/4096/depth12 policies and transitive pure Source callee closure, including unselected arms.",
+          "public_preflight": "Unused public schemes visit match payload scopes and every call/name; zero-instance positive, unknown/cross-arm names, duplicate payload and unselected external provider cases are Source-only. Dependent body typing remains deferred until every demanded exact nominal instance checks.",
+          "excluded": "Named sum/record and nested or owning Result intermediates/helper results; outcome helper parameters; non-scalar template signatures; external/provider/effectful/framed/host/view/task bodies; resource-duty joins and generic compiled-package/native/archive entries.",
+          "core_compatibility": "Existing scalar/Result lowering, checked calls, dispatch, guards, moves and joins; no Core IR, representation, ABI, grant, generic runtime or theorem change.",
+          "qualification": {
+            "build_exit": 0,
+            "focused_methods": 56,
+            "focused_exit": 0,
+            "runtime_commands": 108,
+            "Reference": 28,
+            "native": 56,
+            "histories": 7,
+            "cells": 8,
+            "owned_ELFs_retired": 16,
+            "full_methods": 2946,
+            "full_actual_exit": 0,
+            "full_supervisor_exit": 0,
+            "full_failures": 0,
+            "full_errors": 0,
+            "full_skips": 0
+          },
+          "full_regression": "A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.",
+          "limits": "Seven independent numeric histories and finite Source checks do not prove every generic body/instance, temporal effect order, resource custody, native refinement, smaller binaries, faster compilation/execution or whole-agent efficiency. Earlier qualification pins and original fixture bytes remain unchanged."
         }
       },
       "title": "Values compose their duties",
@@ -1648,6 +1772,46 @@
           "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
           "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
           "evidence": "docs/research/results/public-numeric-schemes-linux-20261117.json"
+        },
+        "pure_result_matches": {
+          "status": "finite-source-core-reference-native-qualified",
+          "rule": "S-INFER-003",
+          "match_rule": "S-OUTCOME-016",
+          "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
+          "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
+          "packet": "surface/tests/inference/numeric-template-matches/CASES.json",
+          "negative_cases": "surface/tests/inference/numeric-template-matches/NEGATIVES.json",
+          "profile_fences": "surface/tests/inference/numeric-template-matches/ADDITIVE-FENCES.json",
+          "source_tests": "surface/tests/component/test_numeric_template_matches.py",
+          "example": "surface/spec/examples/numeric-template-matches.vive",
+          "packet_revision": "4fb0b92e725e6c7cbe52a76d1f5b437564ab5e80",
+          "implementation_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+          "qualification_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+          "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+          "scope": "Known-context scalar match values inside numeric template bodies; intermediate expression types and ordinary Source helper returns may be Result[A,B] only when both exact payloads are scalar numeric domains or Bool. All ordinary helper parameters and template signature contracts remain scalar; the template result remains its numeric binder.",
+          "accounting": "Visit the scrutinee and every arm for calls, nodes and lexical scope. Charge each arm and payload binding in cloned syntax. Retain the original 16/64/16384/4096/depth12 policies and transitive pure Source callee closure, including unselected arms.",
+          "public_preflight": "Unused public schemes visit match payload scopes and every call/name; zero-instance positive, unknown/cross-arm names, duplicate payload and unselected external provider cases are Source-only. Dependent body typing remains deferred until every demanded exact nominal instance checks.",
+          "excluded": "Named sum/record and nested or owning Result intermediates/helper results; outcome helper parameters; non-scalar template signatures; external/provider/effectful/framed/host/view/task bodies; resource-duty joins and generic compiled-package/native/archive entries.",
+          "core_compatibility": "Existing scalar/Result lowering, checked calls, dispatch, guards, moves and joins; no Core IR, representation, ABI, grant, generic runtime or theorem change.",
+          "qualification": {
+            "build_exit": 0,
+            "focused_methods": 56,
+            "focused_exit": 0,
+            "runtime_commands": 108,
+            "Reference": 28,
+            "native": 56,
+            "histories": 7,
+            "cells": 8,
+            "owned_ELFs_retired": 16,
+            "full_methods": 2946,
+            "full_actual_exit": 0,
+            "full_supervisor_exit": 0,
+            "full_failures": 0,
+            "full_errors": 0,
+            "full_skips": 0
+          },
+          "full_regression": "A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.",
+          "limits": "Seven independent numeric histories and finite Source checks do not prove every generic body/instance, temporal effect order, resource custody, native refinement, smaller binaries, faster compilation/execution or whole-agent efficiency. Earlier qualification pins and original fixture bytes remain unchanged."
         }
       },
       "title": "Public contracts are closed",
@@ -6140,6 +6304,46 @@
         "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
         "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
         "evidence": "docs/research/results/public-numeric-schemes-linux-20261117.json"
+      },
+      "pure_result_matches": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-INFER-003",
+        "match_rule": "S-OUTCOME-016",
+        "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
+        "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
+        "packet": "surface/tests/inference/numeric-template-matches/CASES.json",
+        "negative_cases": "surface/tests/inference/numeric-template-matches/NEGATIVES.json",
+        "profile_fences": "surface/tests/inference/numeric-template-matches/ADDITIVE-FENCES.json",
+        "source_tests": "surface/tests/component/test_numeric_template_matches.py",
+        "example": "surface/spec/examples/numeric-template-matches.vive",
+        "packet_revision": "4fb0b92e725e6c7cbe52a76d1f5b437564ab5e80",
+        "implementation_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+        "qualification_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+        "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+        "scope": "Known-context scalar match values inside numeric template bodies; intermediate expression types and ordinary Source helper returns may be Result[A,B] only when both exact payloads are scalar numeric domains or Bool. All ordinary helper parameters and template signature contracts remain scalar; the template result remains its numeric binder.",
+        "accounting": "Visit the scrutinee and every arm for calls, nodes and lexical scope. Charge each arm and payload binding in cloned syntax. Retain the original 16/64/16384/4096/depth12 policies and transitive pure Source callee closure, including unselected arms.",
+        "public_preflight": "Unused public schemes visit match payload scopes and every call/name; zero-instance positive, unknown/cross-arm names, duplicate payload and unselected external provider cases are Source-only. Dependent body typing remains deferred until every demanded exact nominal instance checks.",
+        "excluded": "Named sum/record and nested or owning Result intermediates/helper results; outcome helper parameters; non-scalar template signatures; external/provider/effectful/framed/host/view/task bodies; resource-duty joins and generic compiled-package/native/archive entries.",
+        "core_compatibility": "Existing scalar/Result lowering, checked calls, dispatch, guards, moves and joins; no Core IR, representation, ABI, grant, generic runtime or theorem change.",
+        "qualification": {
+          "build_exit": 0,
+          "focused_methods": 56,
+          "focused_exit": 0,
+          "runtime_commands": 108,
+          "Reference": 28,
+          "native": 56,
+          "histories": 7,
+          "cells": 8,
+          "owned_ELFs_retired": 16,
+          "full_methods": 2946,
+          "full_actual_exit": 0,
+          "full_supervisor_exit": 0,
+          "full_failures": 0,
+          "full_errors": 0,
+          "full_skips": 0
+        },
+        "full_regression": "A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.",
+        "limits": "Seven independent numeric histories and finite Source checks do not prove every generic body/instance, temporal effect order, resource custody, native refinement, smaller binaries, faster compilation/execution or whole-agent efficiency. Earlier qualification pins and original fixture bytes remain unchanged."
       }
     },
     "id": "scalar-0",
@@ -8275,6 +8479,50 @@
       "qualification": "surface/tests/returned-match/QUALIFIED.md",
       "example": "surface/spec/examples/returned-match.vive",
       "evidence": "docs/research/results/returned-match-linux-20261117.json"
+    },
+    "scalar_match_value": {
+      "status": "finite-source-core-reference-native-qualified",
+      "rule": "S-OUTCOME-016",
+      "guide": "surface/tests/scalar-match-value/SEAMS.md",
+      "source_tests": "surface/tests/component/test_scalar_match_value.py",
+      "cases": "surface/tests/scalar-match-value/CASES.json",
+      "negative_cases": "surface/tests/scalar-match-value/NEGATIVES.json",
+      "profile_fences": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+      "example": "surface/spec/examples/scalar-match-value.vive",
+      "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
+      "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
+      "excluded": "Resource/owner/private-carrier graphs; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+      "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
+      "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
+      "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
+      "qualification_revision": "569221f644f5a4014ea4aaf1e93ab43bb84005d2",
+      "tools_source": "e3bd3309bedf9c873f058b7102e70523c24e278d",
+      "evidence": "surface/tests/scalar-match-value/QUALIFIED.md",
+      "qualification": {
+        "focused_methods": 72,
+        "numeric": {
+          "commands": 76,
+          "reference": 24,
+          "native": 48,
+          "histories": 6
+        },
+        "effects": {
+          "revision": "c6dbc3a2d582f14a903c24fe45b572a271102c80",
+          "packet_revision": "fba3a67140b89575d29f65f1210319a1039db66c",
+          "commands": 71,
+          "exit0": 70,
+          "expected_exit1": 1,
+          "reference": 16,
+          "native": 32,
+          "histories": 4
+        },
+        "full_regression": "incomplete broad gate #459 remains open"
+      },
+      "template_computation_extension": {
+        "rule": "S-INFER-003",
+        "scope": "Pure scalar-payload Result intermediates/helper returns only; scalar helper parameters and template signature preserved.",
+        "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md"
+      }
     }
   }
 }
