@@ -78,7 +78,7 @@ def atCalls (p : Checked) (caller : CheckedProc) : CheckedProc × List String :=
         | .jump j => .jump (start+j)
         | .fault => .fault
       code := code.push next
-    lines := lines ++ site.callee.decl.body.map fun l => {location := l.location, words := []}
+    lines := lines ++ site.callee.decl.body.map fun l => {location := l.location, content := .text []}
     imported := site.callee.decl.name :: imported
   if imported.isEmpty then return (caller,[])
   let decl := {caller.decl with body := lines, locals := locals.toList}

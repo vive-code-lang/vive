@@ -101,9 +101,9 @@ def resolvedFn (ctx : Names) (f : FunctionDecl) : Result FunctionDecl := do
   let body ← match f.body with
     | .framed p lines => do
       let ls ← lines.mapM fun ln => do
-        let words ← Source.Targets.mapM ln.words fun n => do
+        let content ← Source.Targets.mapInstruction ln.content fun n => do
           return (← ctx.resolve ((Site.atPosition ln.number ln.column).token n)).text
-        return {ln with words}
+        return {ln with content}
       pure (.framed p ls)
     | .statements b => do pure <| .statements (← b.mapM (ctx.rewrite f.typeParameters).stmt)
     | .forwarding n args => do

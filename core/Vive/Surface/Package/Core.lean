@@ -133,10 +133,10 @@ def linkCore (ctx : Names) (unit : Source.Module) : Result Source.Module := do
   let localNames := Std.HashSet.ofList (unit.declarations.toList.filterMap fun d =>
     if d.isPrivate then d.procedure.map (Source.Targets.name ·.name) else none)
   let calls := fun (line : Source.Line) => do
-    let words ← Source.Targets.mapM line.words fun name => do
+    let content ← Source.Targets.mapInstruction line.content fun name => do
       if localNames.contains name then return name
       return (← ctx.resolve ((Site.atPosition line.number line.column).token name)).text
-    return {line with words}
+    return {line with content}
   let ds ← unit.declarations.mapM fun d => do
     let body ← d.body.mapM calls
     if let some p := d.procedure then

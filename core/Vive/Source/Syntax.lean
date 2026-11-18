@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Instruction
 import Std
 import Vive.Source.Signature
 
@@ -6,10 +7,12 @@ namespace Vive.Source
 
 structure Line where
   number : Nat
-  words : List String
+  content : Vive.Source.Instruction
   file : Option String := none
   column : Nat := 1
   deriving Inhabited, Repr
+
+def Line.words (ln : Line) := ln.content.words
 
 def Line.location (ln : Line) := (ln.file.map (· ++ ": ") |>.getD "") ++ s!"line {ln.number}"
 

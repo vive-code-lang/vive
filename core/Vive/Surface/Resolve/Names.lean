@@ -142,9 +142,9 @@ def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
       let body ← match f.body with
         | .framed p lines => do
           let ls ← lines.mapM fun ln => do
-            let words ← Source.Targets.mapM ln.words fun n => do
+            let content ← Source.Targets.mapInstruction ln.content fun n => do
               return (← functionName ns s ((Site.atPosition ln.number ln.column).token n)).text
-            return {ln with words}
+            return {ln with content}
           pure (.framed p ls)
         | .statements b => do pure <| .statements (← b.mapM (rewrite ns s f.typeParameters).stmt)
         | .forwarding t bs => do

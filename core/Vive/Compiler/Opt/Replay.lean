@@ -153,7 +153,7 @@ private def Frame.declaration (f original : Frame) (p : CheckedProc) : Result Pr
         if [["return","ok"],["return","err"],["fault"]].contains words then pure [words]
         else throw s!"{f.name} [{pc}]: missing successor"
       | none, some _ => throw "refusal requires a success edge"
-    for op in ops do body := body.push {words := op,location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
+    for op in ops do body := body.push {content := op,location := (old.map (·.location)).getD s!"{f.name}:{pc}"}
   return {p.decl with body,labels := labels.reverse,valueInputs := [],stagedResults := []}
 
 private def FrameSlot.agrees (issued saved : FrameSlot) : Bool :=

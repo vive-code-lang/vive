@@ -132,7 +132,7 @@ def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callab
     let target ← (ctx.resolve (textToken n)).toOption
     signatures[target.text]? <|> peers.find? target.text
   let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
-    ({number := site.line,column := site.column,file := some path,words := []} : Source.Line)
+    ({number := site.line,column := site.column,file := some path,content := .text []} : Source.Line)
   calls.withResolver resolve hidden
 
 private def claim (claims : Std.HashMap String String) (m : Interface) (n file : String) (line : Nat) :
@@ -313,7 +313,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
       let ds := (ds ++ wrappers.getD path #[]).map fun d =>
         match d.header.words with
         | "private" :: "variant" :: n :: args =>
-          if sealed.contains n then {d with header := {d.header with words := "sealed" :: "variant" :: n :: args}} else d
+          if sealed.contains n then {d with header := {d.header with content := "sealed" :: "variant" :: n :: args}} else d
         | _ => d
       lowered := lowered.push (path,⟨some path,ds,[]⟩)
   return {

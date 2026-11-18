@@ -4,24 +4,6 @@ import Vive.Core.SourceScope
 
 namespace Vive.Core.Check
 
-/-- Source edges remain symbolic while elaboration inserts operations. -/
-inductive Continuation where
-  | next | propagate | otherwise (no : String)
-  | target (both : String) | branch (yes no : String)
-  deriving Inhabited
-
-def Continuation.parse : List String → Result Continuation
-  | [] => pure .next
-  | ["?"] => pure .propagate
-  | ["else", no] => pure (.otherwise no)
-  | ["->", both] => pure (.target both)
-  | ["->", yes, no] => pure (.branch yes no)
-  | _ => throw "expected '-> success failure' or 'else failure'"
-
-def Continuation.words : Continuation → List String
-  | .next => [] | .propagate => ["?"] | .otherwise no => ["else", no]
-  | .target both => ["->", both] | .branch yes no => ["->", yes, no]
-
 def Continuation.success? : Continuation → Option String
   | .target dest | .branch dest _ => some dest
   | _ => none

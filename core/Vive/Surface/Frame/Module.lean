@@ -103,7 +103,7 @@ def readModule (path source : String) (file : Option String := none) : Except St
       let modifier ← if ← Surface.accept "private" then pure ["private"] else if ← Surface.accept "policy" then pure ["policy"] else pure []
       if (← Surface.peek).text == "proc" then
         let d ← Frame.parseDeclaration path file
-        let header := {d.header with words := modifier ++ d.header.words}
+        let header := {d.header with content := modifier ++ d.header.words}
         declarations := declarations.push {header,procedure := some d.procedure}
         bodies := bodies.insert (header.number,header.column) d.body
       else

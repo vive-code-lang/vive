@@ -11,14 +11,14 @@ import Vive.Core.ValueInputs
 namespace Vive.Core.ExclusiveSlices
 
 private def slot (name : String) (ty : Ty) : Slot := {name,ty,live := true}
-private def loc (d : Proc) (words : List String) : Line := {location := d.location, words}
+private def loc (d : Proc) (words : List String) : Line := {location := d.location, content := .text words}
 
 private def childWorker (name operation : String) (args locals : List Slot)
     (steps : Array (List String)) : Proc :=
   let site := s!"<mutslice.{operation}>"
   let frame := args.map (·.name)
   {name, params := ["T"], args, locals, yes := frame, no := frame,
-   labels := [("refused",steps.size-1)], body := steps.map fun words => {location := site,words},
+   labels := [("refused",steps.size-1)], body := steps.map fun words => {location := site,content := .text words},
    location := site,origin := "<mutslice>",isPrivate := true,childWindows := [⟨1,2⟩]}
 
 private def childArgs : List Slot :=
@@ -216,7 +216,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   let rangeHead := [root,slot n.first .word,slot n.count .word,slot n.cut .word]
   let boundary := n.first++"_end"
   let tail := ordinary.map (·.name) ++ ["else",n.refusal]
-  let invoke := {call with words := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
+  let invoke := {call with content := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
   let reborrow := {wrapper with
     name := name++"_split_child", args := rangeHead++ordinary
     requiredReadOnly := wrapper.requiredReadOnlyFor (rangeHead++ordinary)

@@ -240,7 +240,7 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
   let words := visibility ++ ["foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
     h.declaration.header.words.drop 2
-  return {h with declaration := {h.declaration with header := {h.declaration.header with words}}}
+  return {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 
 /-- Skip delimiters belonging to conditionals nested inside this statement. -/
 private def statementBoundary (tokens : Array Token) (words : List String) : Option Nat := Id.run do

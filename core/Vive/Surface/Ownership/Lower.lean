@@ -32,7 +32,7 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
         homes := homes.push dst
       else homes := homes.push src
     else homes := homes.push (← vacant f.ty.spelling)
-  emit s (["call",p.callee] ++ homes.toList ++ ["->",yes,no])
+  emitInvocation s p.callee homes.toList (.branch yes no)
   return homes
 
 /-- Supply a raw finalizer on exactly one physical edge. A refused finalizer
@@ -48,7 +48,7 @@ private def terminal (s : Site) (ty : Ty) (place yes no : String) : Emit Unit :=
     let mut actual := #[]
     for f in l.frame.formals do
       actual := actual.push (← if f.live then pure place else vacant (f.type.getD "word"))
-    emit s (["call",l.name] ++ actual.toList ++ ["->",yes,no])
+    emitInvocation s l.name actual.toList (.branch yes no)
     return
   problem s "S_CALL" s!"missing checked terminal '{target}'"
 

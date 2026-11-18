@@ -16,10 +16,10 @@ def fallthrough (lines : Array Source.Line) : Array Source.Line := Id.run do
       next := if label.endsWith ":" then label.dropRight 1 :: next else []
     | [cmp,a,b,"->",yes,no] =>
       if next.contains yes then
-        out := out.set! i {line with words := [cmp,a,b,"else",no]}
+        out := out.set! i {line with content := [cmp,a,b,"else",no]}
       else if next.contains no then
-        if cmp == "lt" then out := out.set! i {line with words := ["le",b,a,"else",yes]}
-        else if cmp == "le" then out := out.set! i {line with words := ["lt",b,a,"else",yes]}
+        if cmp == "lt" then out := out.set! i {line with content := ["le",b,a,"else",yes]}
+        else if cmp == "le" then out := out.set! i {line with content := ["lt",b,a,"else",yes]}
       next := []
     | _ => next := []
   return out

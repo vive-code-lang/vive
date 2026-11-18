@@ -59,7 +59,7 @@ private def helperName (role : String) : Emit String := do
 private def helper (site : Site) (name : String) (inputs outputs : List String)
     (instructions : List (List String)) : Emit Unit := do
   let path := (← read).path
-  let line := fun words => ({number := site.line, words, file := some path, column := site.column} : Source.Line)
+  let line := fun words => ({number := site.line, content := .text words, file := some path, column := site.column} : Source.Line)
   let signature := ["in"] ++ inputs ++ outputs.map (· ++ "?:word") ++ ["ok","="] ++ outputs ++ ["err","="]
   let frame ← liftM <| Source.Signature.parse signature
   addHelper {header := line (["private","proc",name] ++ signature), procedure := some ⟨name,frame,false⟩,
@@ -151,8 +151,8 @@ private def spans (s : Site) (root : String) (l r : Arm) (both unstarted trapped
   let status ← localSlot "?:word"
   let done_ ← fresh
   let other ← fresh
-  emit s (["call",outer,root] ++ (left.scalarActuals ++ right.scalarActuals).toList ++
-    (status :: (l.outputs ++ r.outputs).toList) ++ ["->",done_,trapped])
+  emitInvocation s outer ([root] ++ (left.scalarActuals ++ right.scalarActuals).toList ++
+    (status :: (l.outputs ++ r.outputs).toList)) (.branch done_ trapped)
   mark s done_
   emit s ["eq",status,"0","->",both,other]
   mark s other

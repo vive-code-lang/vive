@@ -42,24 +42,24 @@ def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n 
     let (name,_) ← nameArg target
     let callee ← scope.resolve d.origin name
     let some worker := edits.lookup callee.name | throw "missing resident edit procedure"
-    return {line with words := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
+    return {line with content := ["call",calleeName target worker,n.root,c.first,c.count,index] ++ tail}
   | "slice.view" :: dst :: name :: edge =>
     let c ← get name
-    return {line with words := ["slice.open",dst,n.root,c.first,c.count] ++ edge}
+    return {line with content := ["slice.open",dst,n.root,c.first,c.count] ++ edge}
   | "slice.exchange" :: name :: i :: item :: edge =>
     let c ← get name
-    return {line with words := ["call",n.exchange++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
+    return {line with content := ["call",n.exchange++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,item] ++ edge,
                        resolvedCall := some [c.elem]}
   | "slice.swap" :: name :: i :: j :: edge =>
     let c ← get name
-    return {line with words := ["call",n.swap++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,j] ++ edge,
+    return {line with content := ["call",n.swap++"<"++c.elem.spelling++">",n.root,c.first,c.count,i,j] ++ edge,
                        resolvedCall := some [c.elem]}
   | "slice.reverse" :: name :: edge =>
     let c ← get name
-    return {line with words := ["buffer.reverse_range",n.root,c.first,c.count] ++ edge}
+    return {line with content := ["buffer.reverse_range",n.root,c.first,c.count] ++ edge}
   | "slice.len" :: dst :: name :: edge | "read place" :: dst :: name :: "len" :: edge =>
     if let some c := spans.find? (·.name == name) then
-      return {line with words := ["set",dst,c.count] ++ edge}
+      return {line with content := ["set",dst,c.count] ++ edge}
     return line
   | command :: target :: args =>
     if command != "call" && command != "split.call" && command != "ranges.call" then return line
@@ -71,23 +71,23 @@ def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n 
     match command, children callee, args with
     | "call", [_], actual :: tail =>
       let c ← get actual
-      return {line with words := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail}
+      return {line with content := ["call",calleeName target internal,n.root,c.first,c.count] ++ tail}
     | "call", [_,_], left :: right :: tail =>
       let a ← get left
       let b ← get right
       if a.name == b.name then throw s!"cannot lend the same exclusive child '{left}' twice"
-      return {line with words := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail}
+      return {line with content := ["call",calleeName target internal,n.root,a.first,a.count,b.first,b.count] ++ tail}
     | "split.call", [_,_], root :: cut :: tail =>
       if let some c := spans.find? (·.name == root) then
-        return {line with words := ["call",calleeName target (internal++"_split_child"),
+        return {line with content := ["call",calleeName target (internal++"_split_child"),
           n.root,c.first,c.count,cut] ++ tail}
-      return {line with words := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
+      return {line with content := ["call",calleeName target (internal++"_split"),root,cut] ++ tail}
     | "ranges.call", [_,_], root :: a :: b :: c :: e :: tail =>
       let bounds := [a,b,c,e]
       if let some parent := spans.find? (·.name == root) then
-        return {line with words := ["call",calleeName target (internal++"_ranges_child"),
+        return {line with content := ["call",calleeName target (internal++"_ranges_child"),
           n.root,parent.first,parent.count] ++ bounds ++ tail}
-      return {line with words := ["call",calleeName target (internal++"_ranges"),root] ++ bounds ++ tail}
+      return {line with content := ["call",calleeName target (internal++"_ranges"),root] ++ bounds ++ tail}
     | _, _, _ => throw s!"exclusive children of '{name}' must come from one split or a live child parameter"
   | _ => return line
 

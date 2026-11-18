@@ -28,7 +28,7 @@ private def frame (site : Site) (callee : ProcedureLayout) (indices : Array Nat)
   let signature := ["in"] ++ ws.toList ++ ((geometry ++ out).map (· ++ ":word")).toList ++
     ["ok"] ++ retained ++ ["err"] ++ retained
   let signature' ← liftM <| Source.Signature.parse signature
-  let siteLine := fun words => ({number := site.line,column := site.column,file := some context.path,words} : Source.Line)
+  let siteLine := fun words => ({number := site.line,column := site.column,file := some context.path,content := .text words} : Source.Line)
   let destinations := out.mapIdx fun i _ => s!"next{i}"
   -- The callee writes its outputs into vacant places. Its successful edge transfers
   -- those words to live result carriers; refusal leaves the carriers untouched.
@@ -65,7 +65,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
     geometry := (geometry.push start).push length
   let results ← resultNames.mapM fun _ => do
     let n ← slot; emit site ["set",n,"0"]; return n
-  emit site (["call",name] ++ (actuals ++ geometry ++ results).toList ++ ["else",← refusal])
+  emitInvocation site name (actuals ++ geometry ++ results).toList (.otherwise (← refusal))
   let outputs := dest.getD results
   if dest.isSome then
     for (target,result) in outputs.zip results do emit site ["set",target,result]

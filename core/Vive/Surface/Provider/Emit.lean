@@ -131,7 +131,7 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
     if !f.entry then homes := homes.set! i (← localSlot ("?:" ++ f.ty.spelling))
   openWindows s windows
   let yes ← fresh; let no ← fresh; let finish ← fresh
-  emit s (["call",plan.callee] ++ homes.toList ++ ["->",yes,no])
+  emitInvocation s plan.callee homes.toList (.branch yes no)
   if let some stored := plan.stored then
     mark s no; jump s (← refusal); mark s yes
     if env.ownerTypes.contains result.spelling then return {operand := homes[stored.slot]!,kind := .place}

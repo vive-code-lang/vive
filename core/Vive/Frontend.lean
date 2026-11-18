@@ -220,7 +220,7 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
     ["call"] ++ left ++ ["->", hidden "left yes", hidden "left no"],
     ["call"] ++ right ++ ["->", both, leftOnly], ["call"] ++ right ++ ["->", rightOnly, neither]]
   let lines ← calls.mapM fun ws => do
-    let line := { ln with words := ws }
+    let line := { ln with content := ws }
     if let "call" :: target :: _ := ws then resolveCall resolve p.params line target
     else pure line
   return {p with body := p.body ++ lines.toArray, labels := labels.reverse ++ p.labels}
@@ -228,10 +228,10 @@ private def appendParallel (resolve : Resolve) (p : Proc) (ln : Line) (words : L
 private def appendStatement (resolve : Resolve) (records : List Record) (p : Proc) (ln : Line) : Result Proc := do
   match ln.words with
   | "match" :: "call" :: target :: rest =>
-    return {p with body := p.body.push (← resolveCall resolve p.params {ln with words := "match call" :: target :: rest} target)}
+    return {p with body := p.body.push (← resolveCall resolve p.params {ln with content := "match call" :: target :: rest} target)}
   | "match" :: value :: arms => Syntax.Variants.matchValue records p ln value arms
   | "return" :: result :: arm :: fields =>
-    return {p with body := (p.body.push {ln with words := ["inject",result,arm] ++ fields}).push {ln with words := ["return","ok"]}}
+    return {p with body := (p.body.push {ln with content := ["inject",result,arm] ++ fields}).push {ln with content := ["return","ok"]}}
   | "parallel" :: rest => appendParallel resolve p ln rest
   | "fork" :: left :: right :: "with" :: rest => do
     let (actuals, exits) ← Vive.Source.splitClause "->" rest
@@ -245,9 +245,9 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
   | "tail" :: name :: args => do
     let yes := s!"tail success {p.body.size}"
     let no := s!"tail refusal {p.body.size}"
-    let q ← appendInstruction resolve p {ln with words := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
+    let q ← appendInstruction resolve p {ln with content := ["call", name] ++ args ++ ["->",yes,no], tailCall := true}
     return {q with labels := (no,q.body.size+1) :: (yes,q.body.size) :: q.labels
-                   body := q.body ++ #[{ln with words := ["return","ok"]},{ln with words := ["return","err"]}]}
+                   body := q.body ++ #[{ln with content := ["return","ok"]},{ln with content := ["return","err"]}]}
   | "tabulate" :: config =>
     if p.tabulate.isSome then throw s!"duplicate tabulate directive in '{p.name}'"
     unless p.body.isEmpty && p.labels.isEmpty do throw "tabulate must precede instructions and labels"
@@ -263,6 +263,9 @@ private def appendStatement (resolve : Resolve) (records : List Record) (p : Pro
 
 private def appendLine (resolve : Resolve) (records : List Record) (p : Proc)
     (sourceLabels : Std.HashSet String) (ln : Line) : Result (Proc × Std.HashSet String) := do
+  if let .invoke c := ln.content then
+    let line ← resolveCall resolve p.params {ln with grantCut := ← Vive.Std.Primitives.grantCut? p.imports c.binding.grants} c.target
+    return ({p with body := p.body.push line},sourceLabels)
   let (label, words) := Vive.Source.statement ln.words
   let some raw := label | return (← appendStatement resolve records p ln,sourceLabels)
   let label ← identifier raw
@@ -270,7 +273,7 @@ private def appendLine (resolve : Resolve) (records : List Record) (p : Proc)
   if present then throw s!"duplicate label '{label}' in {p.name}"
   let p := {p with labels := (label,p.body.size) :: p.labels}
   if words.isEmpty then return (p,sourceLabels)
-  return (← appendStatement resolve records p {ln with words},sourceLabels)
+  return (← appendStatement resolve records p {ln with content := .text words},sourceLabels)
 
 private structure Source where
   path : String
@@ -285,7 +288,7 @@ private structure Source where
 
 private def parseModule (module : Vive.Source.Module) : Result Source := do
   let path := module.file.getD ""
-  let line := fun (ln : Vive.Source.Line) => { location := s!"{ln.file.getD path}:{ln.number}", words := ln.words : Line }
+  let line := fun (ln : Vive.Source.Line) => { location := s!"{ln.file.getD path}:{ln.number}", content := ln.content : Line }
   let mut doc : Source := { path }
   let mut declarations := false
   for decl in module.declarations do

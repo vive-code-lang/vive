@@ -16,10 +16,10 @@ def Check.expandRefusals (d : Proc) : Proc := Id.run do
   let some first := d.body.find? propagates | return d
   let target := d.body.findIdx? (·.words == ["return", "err"])
   let body := d.body.map fun line => if propagates line then
-    { line with words := line.words.dropLast ++ ["else", refusalLabel] } else line
+    { line with content := line.words.dropLast ++ ["else", refusalLabel] } else line
   return { d with
     labels := (refusalLabel, target.getD d.body.size) :: d.labels
-    body := if target.isSome then body else body.push { location := first.location, words := ["return", "err"] } }
+    body := if target.isSome then body else body.push { location := first.location, content := ["return", "err"] } }
 
 private def joinDifferent (slots : Array Slot) (i : Nat) (old incoming : SlotState) : Result SlotState := do
   if let .borrowed parent _ := old then

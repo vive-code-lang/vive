@@ -31,4 +31,11 @@ def mapM [Monad m] (words : List String) (resolve : String → m String) : m (Li
     output := output.set! i ((← resolve n) ++ arg.drop n.length)
   return (label.map (· ++ ":")).toList ++ output.toList
 
+def mapInstruction [Monad m] (ins : Instruction) (resolve : String → m String) : m Instruction := do
+  match ins with
+  | .invoke c =>
+    let n := name c.target
+    return .invoke {c with target := (← resolve n) ++ c.target.drop n.length}
+  | .text words => return .text (← mapM words resolve)
+
 end Vive.Source.Targets

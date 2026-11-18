@@ -700,11 +700,11 @@ mutual
     let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
-    if refused.isEmpty then emit t.toSite (["call",t.text] ++ actuals.toList ++ ["?"])
+    if refused.isEmpty then emitCall t.toSite t.text actuals.toList .propagate
     else
       let ok ← freshLabel
       let err ← freshLabel
-      emit t.toSite (["call",t.text] ++ actuals.toList ++ ["->",ok,err])
+      emitCall t.toSite t.text actuals.toList (.branch ok err)
       mark t.toSite err
       for (f,tmp) in refused do
         if let some dst := bound[f.name]? then publishResult t.toSite dst tmp

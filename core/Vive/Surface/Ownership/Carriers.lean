@@ -36,7 +36,7 @@ def declarations (env : TypeEnv) : Array Source.Declaration := Id.run do
         work := (arms.flatMap (·.2)).toList ++ work
         let alternatives := arms.toList.map fun (tag,payload) => tag :: schema env payload
         pure (["private","variant",storage,"="] ++ (alternatives.intersperse ["|"]).flatten)
-    declarations := declarations.push {header := {number := 1,words := header}}
+    declarations := declarations.push {header := {number := 1,content := header}}
   return declarations
 
 end Vive.Surface.Ownership

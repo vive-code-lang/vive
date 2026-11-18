@@ -47,7 +47,7 @@ def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) 
     procedure changes its Vive name and preserves its provider symbol. -/
 def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration :=
   let words := d.header.words.set (d.header.words.idxOf "proc" + 1) name
-  {d with header := {d.header with words}, procedure := d.procedure.map fun p => {p with name}}
+  {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
 def Declaration.frameWords (d : Declaration) : List String :=
   match d.header.words.drop (d.header.words.idxOf "proc" + 2) with

@@ -59,22 +59,22 @@ private theorem lineSpecification (params : List String) (t : String) (w : IEEE.
   cases cached with
   | some ts => rfl
   | none =>
-    cases words with
-    | nil => rfl
+    cases he : words.words with
+    | nil => simp [Line.words, he, lineAtWidth, sourceArguments, prepareLine, specializeLine]
     | cons op rest =>
       cases rest with
-      | nil => by_cases h : op = "call" <;> simp [lineAtWidth, sourceArguments, prepareLine, specializeLine, h]
+      | nil => by_cases h : op = "call" <;> simp [Line.words, he, lineAtWidth, sourceArguments, prepareLine, specializeLine, h]
       | cons target rest =>
         by_cases h : op = "call"
         · subst op
           cases hn : nameArg target with
-          | error e => simp [lineAtWidth, sourceArguments, prepareLine, problemAt, hn, Functor.map, Except.map, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.mapError]
+          | error e => simp [Line.words, he, lineAtWidth, sourceArguments, prepareLine, problemAt, hn, Functor.map, Except.map, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.mapError]
           | ok pair =>
             rcases pair with ⟨name, args⟩
             cases ha : args.mapM (parseTy params) <;>
-              simp [lineAtWidth, sourceArguments, prepareLine, specializeLine, problemAt, hn, ha,
+              simp [Line.words, he, lineAtWidth, sourceArguments, prepareLine, specializeLine, problemAt, hn, ha,
                 Functor.map, Except.map, Bind.bind, Except.bind, Pure.pure, Except.pure, Except.mapError]
-        · simp [lineAtWidth, sourceArguments, prepareLine, specializeLine, h]
+        · simp [Line.words, he, lineAtWidth, sourceArguments, prepareLine, specializeLine, h]
 
 private theorem listMapM_success (f : α → Result β) (xs : List α) (ys : List β)
     (h : xs.mapM f = .ok ys) : xs.map f = ys.map Except.ok := by

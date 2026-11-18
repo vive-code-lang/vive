@@ -98,9 +98,9 @@ def resolveLine (layouts : List ByteFields) (recordReceiver : String → Bool) (
   if let label :: body := line.words then
     if label.endsWith ":" then
       let some expanded ← instruction? layouts recordReceiver body | return line
-      return { line with words := label :: expanded }
+      return { line with content := label :: expanded }
   let some expanded ← instruction? layouts recordReceiver line.words | return line
-  return { line with words := expanded }
+  return { line with content := expanded }
 
 end ByteFields
 end Vive.Core

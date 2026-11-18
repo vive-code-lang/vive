@@ -35,7 +35,7 @@ private def Builder.literal (b : Builder) (d : Proc) (line : Line) (token : Stri
   if b.wordLiterals.contains n then return (b,name)
   return ({b with slots := b.slots.push {name, ty := .word, location := some d.location}
                   wordLiterals := b.wordLiterals.insert n
-                  initializers := b.initializers.push {location := d.location, words := ["set",name,toString n]}},name)
+                  initializers := b.initializers.push {location := d.location, content := ["set",name,toString n]}},name)
 
 private inductive Operand where
   | discard
@@ -46,13 +46,11 @@ private def Operand.actual? : Operand → Option (Nat × Option CallWindow)
   | .discard => none | .place _ i w => some (i,w)
 
 private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d visible : Proc)
-    (b : Builder) (line : Line) (pc : Nat) (spec : String) (rest : List String)
+    (b : Builder) (line : Line) (pc : Nat) (invocation : Vive.Source.Invocation)
     (matchResults : Std.HashSet String) : Result Builder := do
-  let (head,suffix) := rest.span fun s => s != "?" && s != "else" && s != "->"
-  let edge ← Continuation.parse suffix
+  let ⟨spec,source,edge⟩ := invocation
   let (name,spellings) ← nameArg spec
   let callee ← scope.resolve d.origin name
-  let source := Vive.Source.Call.parse head
   let tokens ← source.bind name (ValueInputs.bindings d) callee.args.length
   let spelled ← line.resolvedCall.elim (spellings.mapM (parseTy d.params)) pure
   let mut b := b
@@ -86,7 +84,7 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
       actuals := actuals.push (b.slots.size, none)
       b := {b with discards := true, slots := b.slots.push {name := n, ty, location := some line.location}}
       names := names.push n
-      drops := drops.push {location := line.location, words := ["drop",n]}
+      drops := drops.push {location := line.location, content := ["drop",n]}
   for n in tokens do
     if matchResults.contains n then
       let i ← b.index n
@@ -100,12 +98,12 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
   let cleanup := !drops.isEmpty && !returning
   let emitted := if cleanup then edge.insertOnSuccess else edge
   let atCall := b.lines.size + b.before.size
-  let line := {line with words := "call" :: spec :: (names.toList ++ source.grants ++ emitted.words)}
+  let line := {line with content := .invoke ⟨spec,{source with operands := if names.isEmpty then none else some names.toList},emitted⟩}
   b := {(b.addLine line) with calls := b.calls.insert atCall (op,emitted)}
   if cleanup then
     b := {b with lines := b.lines ++ drops}
     if let some dest := edge.success? then
-      if next != some (pc+1) then b := b.addLine {location := line.location, words := ["jump",dest]}
+      if next != some (pc+1) then b := b.addLine {location := line.location, content := ["jump",dest]}
   return b
 
 structure Body where
@@ -137,14 +135,14 @@ def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
     let line := d.body[pc]
     starts := starts.push b.lines.size
     b ← problemAt line.location do
-      if let "call" :: spec :: rest := line.words then
-        return ← call p scope methods d visible b line pc spec rest matchResults
+      if let some invocation ← line.content.call? then
+        return ← call p scope methods d visible b line pc invocation matchResults
       let mut b := b
       let mut resolved := line
       for i in byteLiteralOperands line do
         let (updated,name) ← b.literal d line line.words[i]!
         b := updated
-        resolved := {resolved with words := resolved.words.set i name}
+        resolved := {resolved with content := resolved.words.set i name}
       let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder
       return ({b with toBuilder := places} : Builder).addLine line
   let reserved := fun (test : String → Bool) =>

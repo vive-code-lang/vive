@@ -15,7 +15,7 @@ private def workers (coreName : String) (p : Shape) : Array Source.Declaration :
   let outputs := named "r"
   let child := p.physical[0]!
   let decl := fun (header : List String) (body : List (List String)) =>
-    ({header := {number := 1,words := header}, body := body.toArray.map fun ws => {number := 1,words := ws}} : Source.Declaration)
+    ({header := {number := 1,content := header}, body := body.toArray.map fun ws => {number := 1,content := .text ws}} : Source.Declaration)
   let word := fun (n : String) => n ++ ":word"
   let exitSlots := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
   let proc := fun (suffix_ : String) (args ok err : List String) =>

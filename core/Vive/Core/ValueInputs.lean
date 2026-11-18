@@ -13,7 +13,7 @@ private def copyInputs (d : Proc) (names : List String) : Result Proc := do
     let some arg := d.args.find? (·.name == name) | throw s!"unknown value parameter '{name}'"
     unless arg.live do throw s!"value parameter '{name}' must be live"
     copies := copies.push { arg with name := copySlot name, live := false }
-    init := init.push { location := d.location, words := ["dup", name, incoming name] }
+    init := init.push { location := d.location, content := ["dup", name, incoming name] }
   let retain := fun (exits : List String) => exits ++ names.filter (!exits.contains ·)
   return { d with
     locals := d.locals ++ copies.toList

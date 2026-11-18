@@ -16,14 +16,14 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
     | none =>
       let carriers := Std.HashMap.ofList (layout.frame.formals.map (fun f => (f.name, f.type.getD "word")))
       layout.outputs.mapM fun n => localSlot ("?:" ++ carriers.get! n)
-  let cmd := ["call",layout.name] ++ actuals.toList ++ outputs.toList
+  let call := emitInvocation site layout.name (actuals.toList ++ outputs.toList)
   let env := (← read).types
   let kind := kindOf env ty
   if let some exits := layout.exits then
     let logical ← (Array.range (env.width ty)).mapM fun _ => slot
     let lanes := Std.HashMap.ofList (layout.outputs.zip outputs).toList
     let yes ← fresh; let no ← fresh; let join_ ← fresh
-    emit site (cmd ++ ["->",yes,no])
+    call (.branch yes no)
     for e in exits do
       mark site (if e.success then yes else no)
       closeWindows site windows
@@ -32,7 +32,7 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
       jump site join_
     mark site join_
     return Value.ofOperands logical kind
-  emit site (cmd ++ ["else",← refusal])
+  call (.otherwise (← refusal))
   if dest.isNone && (kind == .word || kind == .boolean || kind == .composite) then
     let values ← outputs.mapM fun output => do
       let home ← slot

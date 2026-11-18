@@ -24,7 +24,7 @@ def expand (d : Proc) : Result Proc := do
     starts := starts.push body.size
     if line.words == ["return", "ok"] then
       for result in results do
-        body := body.push { location := line.location, words := ["move", result.name, destination result.name] }
+        body := body.push { location := line.location, content := ["move", result.name, destination result.name] }
     body := body.push line
   let labels := d.labels.map fun (name, pc) =>
     (name, starts[pc]?.getD (body.size + (pc - d.body.size)))

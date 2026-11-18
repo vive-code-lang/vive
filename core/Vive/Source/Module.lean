@@ -195,15 +195,15 @@ private def finishBlock (result : Module) (d : Declaration) : Except String Modu
   let ["table",name,width,"offsets",index,indexWidth] := d.words |
     return {result with declarations := result.declarations.push d}
   let mut count := 0
-  let mut endpoints := #[{d.header with words := ["0"]}]
+  let mut endpoints := #[{d.header with content := ["0"]}]
   for row in d.body do
     for item in row.words do
       if width == "u8" && item.startsWith "\"" then
         let bytes ← (Core.ByteLiterals.decode item).mapError fun msg => s!"{row.location}: {msg}"
         count := count + bytes.size
       else count := count + 1
-    endpoints := endpoints.push {row with words := [toString count]}
-  let header := fun n w => {d.header with words := (if d.isPrivate then ["private"] else []) ++ ["table",n,w]}
+    endpoints := endpoints.push {row with content := [toString count]}
+  let header := fun n w => {d.header with content := (if d.isPrivate then ["private"] else []) ++ ["table",n,w]}
   let tables := result.declarations.push {d with header := header name width}
   return {result with declarations := tables.push {header := header index indexWidth, body := endpoints}}
 
@@ -308,7 +308,7 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
       ["|", ((slice.trimLeft.drop 1).trimLeft).toString]
     else lineTokens slice
     if words.isEmpty then continue
-    let line := { number, words, file : Line }
+    let line := { number, content := .text words, file : Line }
     if let some d := current then
       if words == ["end"] then
         result ← finishBlock result d
