@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavutil/avstring.c, quoted token and destructive strtok grammars.
+import space.vive
 places: word
 places src terms:bytes
 places dst:mutbytes
@@ -32,16 +33,12 @@ private fn member ch a b c d -> found
     mask = c
   return (mask >> (ch & 63)) & 1
 
-private fn whitespace ch -> found
-  if ch in [9, 10, 13, 32] return 1
-  return 0
-
 # End points at the unconsumed delimiter or the end of the input. A closing
 # quote or an escaped byte protects all preceding trailing whitespace.
 fn ff_token_copy src at a b c d edit dst -> end length
   pos, used, protected = at, 0, 0
   while pos < src.len
-    space = whitespace(src[pos])?
+    space = ff_token_whitespace(src[pos])?
     guard space != 0 else scan
     pos += 1
   scan:
@@ -73,7 +70,7 @@ fn ff_token_copy src at a b c d edit dst -> end length
   dst[used] = 0
   while protected < used
     last = used - 1
-    space = whitespace(dst[last])?
+    space = ff_token_whitespace(dst[last])?
     guard space != 0 else done
     dst[last] = 0
     used = last

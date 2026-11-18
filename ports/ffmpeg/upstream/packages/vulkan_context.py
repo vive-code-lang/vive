@@ -1,7 +1,5 @@
 """Vulkan capability queries, queue family selection and reference ownership."""
 from avutil.vulkan_context.build import ROOTS, library
-from . import Package
+from avutil.vulkan_registration import source_package
 
-CALLER = "libavutil/vulkan"
-package = Package("vulkan-context", "avutil/vulkan_context/ffmpeg.patch", CALLER, ROOTS, library,
-                  caller_conditions=((CALLER, "CONFIG_VULKAN"),))
+package = source_package("vulkan-context", "avutil/vulkan_context/ffmpeg.patch", ROOTS, library)

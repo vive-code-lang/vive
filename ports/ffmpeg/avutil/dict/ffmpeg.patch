@@ -15,8 +15,7 @@
  enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
 --- a/libavutil/dict.c
 +++ b/libavutil/dict.c
-@@ -35,4 +35,9 @@
- };
+@@ -36,3 +36,8 @@
  
 +#include "config.h"
 +
