@@ -1,0 +1,26 @@
+{
+  "status": "source-only proposal; no observer execution",
+  "reference": "surface/tests/resources/outcome-match-sites/OBSERVER.json",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "selector": 3,
+  "actors": {
+    "record": {
+      "core_export": "multi_record_run",
+      "c_symbol": "vive_multi_record_run"
+    },
+    "result": {
+      "core_export": "multi_result_run",
+      "c_symbol": "vive_multi_result_run"
+    },
+    "named": {
+      "core_export": "multi_named_run",
+      "c_symbol": "vive_multi_named_run"
+    }
+  },
+  "invocation": "Per actor macro-map both vive_stack408_run3/run4 to its one actual generated symbol, force-include original headers, check actual prototype, pass both scalar words and all28provider-only controls.",
+  "limits": ["No expected tuple enters the original provider/model/observer.", "Open event suffix is actual identity1..4; close suffix is configured provider payload0, never remaining-live count.", "Newest-first explicit partial settlement has the same eventual close order as full LIFO cleanup; timing is not established by trace alone.", "Only A/B, A/B/C or A/B/C/D are acquired; each must finalize exactly once, unused identities remain untouched and every live flag ends false."]
+}
