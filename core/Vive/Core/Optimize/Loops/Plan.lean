@@ -34,7 +34,7 @@ private def preflightWork (c : Ordered.Counted) : Work :=
   {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
 private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
-    (proved : Nat → Bool) (regionWork : Thunk Work) : Offer p stored := Id.run do
+    (regionWork : Thunk Work) : Offer p stored := Id.run do
   let r := plan.region
   let cost : Cost := match plan with
     | .shared _ span =>
@@ -52,9 +52,8 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
       let mut best : Cost := {scalar := {}, trips}
       let mut setup : Work := {}
       for v in variants do
-        let elided := v.spans.countP fun s => !proved s.pc
         let bulk := v.bulk.isSome
-        let scalar : Work := {branches := elided, arithmetic := v.motion.items.size +
+        let scalar : Work := {branches := v.spans.size, arithmetic := v.motion.items.size +
           (if v.trip.step.natAbs == 1 then 0 else 1)}
         let c : Cost := {scalar := if bulk then regionWork.get else scalar
                          grouped := if bulk then {loads := 1, stores := 1} else {}
@@ -196,10 +195,10 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      if let some candidate := Ordered.select graph p r f defs source then
-        offers := offers.push (orderedOffer candidate orderedCount known proved (regionWork r))
-        if let some span := candidate.sharedSpan? proved then
-          offers := offers.push (orderedOffer span spanCount known proved (regionWork r))
+      if let some candidate := Ordered.select graph p r f defs source proved then
+        offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))
+        if let some span := candidate.sharedSpan? then
+          offers := offers.push (orderedOffer span spanCount known (regionWork r))
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views

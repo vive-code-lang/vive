@@ -95,18 +95,17 @@ def Plan.region : Plan p → Region
 /-- An entry preflight can remove checks while retaining the original loop
     body. Keeping one call site lets the native compiler inline the same
     helper on fitted and short inputs. All external entries refresh the fit. -/
-def Plan.sharedSpan? (plan : Plan p) (proved : Nat → Bool) : Option (Plan p) := do
+def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
   let .counted r #[c] := plan | none
   guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty)
   guard (r.entries.all (·.target == r.header) &&
     r.members.any fun pc => p.code[pc]! matches .step (.call ..) ..)
-  let spans := c.spans.filter fun s => !proved s.pc
-  guard (!spans.isEmpty && spans.all fun s =>
+  guard (!c.spans.isEmpty && c.spans.all fun s =>
     s.scale == 1 && s.offset == 0 &&
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
-  return .shared r {c with spans, fit := {separate := spans}}
+  return .shared r {c with fit := {separate := c.spans}}
 
-private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) :
+private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool) :
     Option Counted := do
   let trip ← f.trip
   -- A scalar lap starts at the original header. A pre-test with a prologue
@@ -124,9 +123,15 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
     !(slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
     f.effects.get.stableExtent s.view &&
     s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
+  let bulk := bulk? p r f trip spans
+  -- A scalar version executes the original sites in order. Only unresolved,
+  -- changing addresses need a whole-loop capacity test. An invariant address
+  -- already has a single invariant predicate for native loop motion.
+  -- Bulk operations need their complete footprint before the first write.
+  let spans := if bulk.isSome then spans else spans.filter fun s => s.step != 0 && !proved s.pc
   let motion := Motion.select defs r f
   guard (!spans.isEmpty || !motion.items.isEmpty)
-  return {trip,spans,fit := preflight defs r trip spans,guards := f.guards,bulk := bulk? p r f trip spans,motion}
+  return {trip,spans,fit := preflight defs r trip spans,guards := f.guards,bulk,motion}
 
 private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
   r.children.isEmpty && r.members.all fun pc => match p.code[pc]! with
@@ -135,10 +140,10 @@ private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
     | _ => false
 
 def select (program : Checked) (p : CheckedProc) (r : Region)
-    (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) : Option (Plan p) := do
+    (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool) : Option (Plan p) := do
   if let some map := elements? program p r.header then return .elements r map
   guard (scalarRegion p r)
-  if let some c := counted? p r f defs then
+  if let some c := counted? p r f defs proved then
     -- Hoisting total word operations needs no estimated trip count or
     -- duplicated scalar fallback when no fit or specialization test is due.
     if c.guards.isEmpty && c.spans.isEmpty && c.trip.step.natAbs == 1 then
@@ -146,7 +151,7 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     return .counted r #[c]
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
-    if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs then
+    if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved then
       variants := variants.push c
   if !variants.isEmpty then return .counted r variants
   let scratch := Motion.select defs r ordinary.get

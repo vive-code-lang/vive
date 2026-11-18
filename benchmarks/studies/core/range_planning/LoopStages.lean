@@ -38,7 +38,7 @@ open Lean Vive.Core Vive.Core.Loops
   let mut count := 0
   for (r,f) in w.loops.info.regions.zip w.loops.facts do
     let ordinary := Thunk.mk fun _ => if f.guards.isEmpty then f else defs.facts r
-    if (Ordered.select graph w.proc r f defs ordinary).isSome then count := count + 1
+    if (Ordered.select graph w.proc r f defs ordinary (fun pc => w.bounds[pc]!.ordinary)).isSome then count := count + 1
   return count
 
 @[noinline] private def lanes (effects : EffectPlan) (w : Optimizer.Procedure)
