@@ -666,6 +666,23 @@
         },
         "retired_absent": true,
         "seconds": 24.17073574796086
+      },
+      "intake": {
+        "revision": "2d034b88e56953d8ac2241329b4712f843e30949",
+        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "surface.tests.component.test_std_order"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 0.2739382829749957,
+        "head_after": "2d034b88e56953d8ac2241329b4712f843e30949",
+        "methods": 3,
+        "unittest_seconds": 0.105,
+        "status": "passed"
       }
     },
     "guide": "surface/tests/stdlib/order/QUALIFIED.md",
@@ -674,7 +691,14 @@
     "limits": [
       "No compiler change/rebuild, new full/archive/browser/performance/native theorem claim.",
       "Exact nominal authority, keys/budgets, Core ABI and private state boundaries remain unchanged."
-    ]
+    ],
+    "integration": {
+      "merge": "2d034b88e56953d8ac2241329b4712f843e30949",
+      "peer_tip": "d2dc216d599aa43c95fd94f5a03bae0b965d0378",
+      "changed_paths": 91,
+      "compiler_changes": false,
+      "scope": "Port/library-only peer intake; no rebuild or repeated application baseline."
+    }
   },
   "history": {
     "index": "surface/history/README.md",

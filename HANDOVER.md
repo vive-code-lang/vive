@@ -32,6 +32,13 @@ checks pass with1000 reviewed paths/28 examples, source review `3b74c41b9`.
 No new full/archive/browser/performance/theorem claim; previous full2995 below
 keeps its original pins. Keep active2.7GiB Lean cache for compiler work.
 
+Integration merge `2d034b88e` preserves Jeff's FFmpeg/SHA work through
+`d2dc216d5` (91 port/library paths). No compiler, package infrastructure or
+Surface standard-module path changed. Three std.order intake methods exit0
+(0.105s) with unchanged cdb6 tools; no rebuild or repeated application baseline
+was needed. The first publication attempt was rejected safely when upstream
+advanced; both histories are preserved without rewriting.
+
 Next publish this checkpoint/board notice and close bounded #476, then inspect
 copyable outcome match joins beside one policy-free ordinary local owner using
 the existing record-site certificate. Scratch review is underway, no permission
