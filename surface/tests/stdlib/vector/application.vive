@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_split_client;
+import std.vector as vector;
+pub domain Count = 0..3;
+pub domain Index = 0..18446744073709551615;
+pub domain Capacity = 0..4;
+pub domain Code = 0..1099511627775;
+domain Tiny = 0..0;
+pub sum Report { Complete(Bool,Code,Code), OpenRefused, BuildRefused }
+
+pub run(count:Count,index:Index,capacity:Capacity,guard:Bool)->Report {
+  match vector.init(vector.Count(capacity)) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      broken := false;
+      if count>0 { match vector.push(vec,1) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && count>1 { match vector.push(vec,2) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && count>2 { match vector.push(vec,3) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if broken { closed := vector.release(vec); return BuildRefused(); }
+      match vector.split_off(vec,vector.Count(index)) {
+        Err(_) => {
+          prefix:Code := 1;
+          while true {
+            match vector.pop(vec) {
+              Ok(value) => { prefix = prefix*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          closed := vector.release(vec);
+          return Complete(false,prefix,1);
+        }
+        Ok(suffix) => {
+          if guard { checked := Tiny(count); }
+          prefix:Code := 1;
+          while true {
+            match vector.pop(vec) {
+              Ok(value) => { prefix = prefix*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          tail:Code := 1;
+          while true {
+            match vector.pop(suffix) {
+              Ok(value) => { tail = tail*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          closed_suffix := vector.release(suffix);
+          closed_vec := vector.release(vec);
+          return Complete(true,prefix,tail);
+        }
+      }
+    }
+  }
+}
