@@ -1,0 +1,49 @@
+{
+  "schema": "std-vector-indexed-word-read-inputs-1",
+  "source_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+  "references": {
+    "core/Vive/Surface/Provider/Prepare.lean": {
+      "sha256": "0a30adb0676e38d38c6dbfc8dc08e1cfc5bfc8156928578ccd4f197a960b0023",
+      "git_blob": "751bb2b66ac55809b0c3645aa21fa095ec102967"
+    },
+    "core/std/owned_vector.vive": {
+      "sha256": "e47cd5ab90186b1e823fd78d989a2400a01dcf6a49b34c00a998047600211cf6",
+      "git_blob": "2d7762e5aee09b82ed48d66ebe39b8adeaf633ef"
+    },
+    "core/std/vector_transfer.vive": {
+      "sha256": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+      "git_blob": "1947c73eebe02b88062498c1dba60f257265f0a3"
+    },
+    "surface/std/vector.vive": {
+      "sha256": "aae770cb536f70d46a0a67bf9bd88e37d4136fee4128721cbc49ed400340f40e",
+      "git_blob": "87694965e4ccceddc56ee4207b4d60832aa1f7be"
+    },
+    "surface/tests/stdlib/vector-views/observer.c": {
+      "sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+      "git_blob": "f20479bec3cbb488f8af27f3f6dd4d56c99eaf3a"
+    },
+    "surface/tests/collections/vector/Reference.lean": {
+      "sha256": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+      "git_blob": "feb0219f49073015a38a17113385f517eb8a93a1"
+    },
+    "surface/tests/collections/vector/observer.c": {
+      "sha256": "37812484fe7c16801434cda4c21a418d681e7b69f7b8b666e044ce50f2f5f526",
+      "git_blob": "31e72c22b7bc07acd89eeb94f4cfa1252c05d97b"
+    }
+  },
+  "implementation_transition_paths": [
+    "core/Vive/Surface/Provider/Prepare.lean",
+    "core/std/owned_vector.vive",
+    "surface/std/vector.vive"
+  ],
+  "draft_files": {
+    "application.vive": "98af22ee4edee0cd55ec1b23fee7a04501d6b1812c3e7f34f77c8e4c53ffc23b",
+    "std/vector.vive": "aae770cb536f70d46a0a67bf9bd88e37d4136fee4128721cbc49ed400340f40e",
+    "CASES.json": "2b72eeb0b72816d99fd778120bb8a957c8c0d276a8221553ff2fe8acf6296f61"
+  },
+  "original_observer_sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+  "Source_binding": "pub get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;",
+  "scalar_formal_exact_name": "index",
+  "borrow_scope": "callee drops temporary element loan; existing caller drops resource reference on BOTH ordinary exits before guards/publication/mutation",
+  "runtime_Err": "empty,spare,end,MAX are actually ordinary Result Err, not raw traps or allocator failure"
+}

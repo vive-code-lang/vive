@@ -1,0 +1,56 @@
+{
+  "schema": "std-vector-get-postcopy-guard-1",
+  "base": "application.vive",
+  "edits": [
+    {
+      "old": "pub sum Report",
+      "new": "domain Tiny = 0..0;\npub sum Report",
+      "count": 1
+    },
+    {
+      "old": "        Ok(saved) => {",
+      "new": "        Ok(saved) => {\n          narrow := Tiny(saved);",
+      "count": 1
+    }
+  ],
+  "inputs": [
+    3,
+    1,
+    11,
+    22
+  ],
+  "deny_allocation": -1,
+  "expected": {
+    "status": "trap",
+    "words": [],
+    "raw_words": [
+      987654321,
+      987654322,
+      987654323,
+      987654324
+    ],
+    "allocation_attempts": 1,
+    "requested_bytes": [
+      16
+    ],
+    "free_calls": 1,
+    "free_events": [
+      [
+        0,
+        16,
+        false
+      ]
+    ],
+    "successful_allocations": 1,
+    "released_blocks": 1,
+    "live_blocks": 0
+  },
+  "reference_expected": {
+    "status": "trap",
+    "words": [],
+    "allocation_attempts": 1,
+    "elements_held": 0,
+    "fault": null
+  },
+  "scope": "Optional separate Source/raw-guard control only; existing six-row main receiver does not execute/count it. Freeze/execution requires Root choosing additive scope."
+}

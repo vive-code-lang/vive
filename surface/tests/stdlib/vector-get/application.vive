@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_get_client;
+import std.vector as vector;
+pub domain Mode = 0..5;
+pub domain Index = 0..18446744073709551615;
+pub domain Item = 0..63;
+pub domain Code = 0..1099511627775;
+pub sum Report { Found(Code,Code,Code), Missing(Code,Code,Code), OpenRefused, OperationRefused }
+
+pub run(mode:Mode,index:Index,first:Item,second:Item)->Report {
+  capacity:vector.Count := 2;
+  if mode==0 { capacity = 0; }
+  if mode==1 { capacity = 4; }
+  if mode==2 || mode==4 { capacity = 3; }
+  match vector.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      broken := false;
+      if mode>=2 { match vector.push(vec,vector.Value(first)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && mode>=2 { match vector.push(vec,vector.Value(second)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if broken { closed := vector.release(vec); return OperationRefused(); }
+      match vector.get(vec,vector.Count(index)) {
+        Err(code) => {
+          later:Code := 0;
+          if mode==4 {
+            match vector.pop(vec) {
+              Err(_) => { closed := vector.release(vec); return OperationRefused(); }
+              Ok(value) => { later = Code(value); }
+            }
+          }
+          contents:Code := 1;
+          while true {
+            match vector.pop(vec) { Err(_) => { break; } Ok(value) => { contents = contents*257+Code(value); } }
+          }
+          closed := vector.release(vec);
+          return Missing(later,contents,Code(code));
+        }
+        Ok(saved) => {
+          observed:Code := 0;
+          if mode==2 {
+            old_tail:vector.Value := 0;
+            match vector.pop(vec) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(value) => { old_tail = value; } }
+            match vector.pop(vec) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(_) => {} }
+            match vector.push(vec,vector.Value(first)+vector.Value(second)) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(_) => {} }
+            match vector.push(vec,old_tail) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(_) => {} }
+            match vector.get(vec,vector.Count(index)) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(value) => { observed = Code(value); } }
+          } else {
+            match vector.get(vec,vector.Count(index)) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(value) => { observed = Code(saved)+Code(value); } }
+          }
+          contents:Code := 1;
+          while true {
+            match vector.pop(vec) { Err(_) => { break; } Ok(value) => { contents = contents*257+Code(value); } }
+          }
+          closed := vector.release(vec);
+          return Found(Code(saved),observed,contents);
+        }
+      }
+    }
+  }
+}
