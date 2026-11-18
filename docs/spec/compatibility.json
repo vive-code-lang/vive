@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.294",
+  "edition": "0.1-draft.295",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 306,
+  "contract_revision": 307,
   "core_reviewed_commit": "a863adadc2f120b92ae60f4691ac92019b92be0f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -12495,6 +12495,186 @@
       "evidence": [
         "surface/tests/inference/package-bool-auxiliaries/EXPECTED.json",
         "surface/tests/inference/package-bool-auxiliaries/run.py"
+      ]
+    },
+    "numeric_predicate_results": {
+      "rule": "S-INFER-007",
+      "status": "focused-reference-native-qualified",
+      "implementation_revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+      "packet_revision": "777e99ffa082c99f92c069a3d85804b47d6988fd",
+      "guide": "surface/tests/inference/numeric-predicates/QUALIFIED.md",
+      "packet": "surface/tests/inference/numeric-predicates/README.md",
+      "adoption": "surface/tests/inference/numeric-predicates/ADOPTION.json",
+      "scope": "Private/public Source and required self-contained package numeric schemes may return unshadowed intrinsic Bool. Numeric request/T identity is independent from fixed Bool result; no numeric domain from Bool context/default. Binder Bool has priority; declared Bool is not intrinsic.",
+      "compatibility": "Existing exact declaration/T keys, parameter/closure limits, budgets, custody/effects, API/payload schema and cache paths retained. S022 may read fixed Bool header without requests; all arms still checked. Only named old package Bool-result actor adopted, original bytes/history retained. Concrete Bit wrappers add no native Bool/generic entry.",
+      "qualification": "Implementation/tools cdb6dd31765b87234902f8c56deaf4ed7501f5e0 builds all five tools with exit0 in123.890s. At source1d057dace,34 focused methods pass (20.835 unittest seconds). The main source-absent artifact and explicit/public/private Source gate passes79 commands in43.331s:56 Reference/112 native observations over eight frozen manual histories, both Source call modes, exact APIs/signatures/private relay inference, nominal instance keys, raw false-value/refusal output guards and actual headers. All18 owned native outputs/caches retire (303104 allocated bytes). Additive direct logical Bool wrappers at53d80526f pass14 commands with3 Reference/6native observations over three reused histories, no new independent cases or ABI. Existing monomorphic logical Bool already uses guarded word transport; original contrary packet forecast is corrected additively. Strengthened final5 methods at51d6c07ad pass (4.550s), including exact inference/type diagnostics, invalid unselected match arm and direct Bool Source-absent wrappers. First baseline refusal-status guess and malformed match/map fixture failures retain original receipts and corrected actors; all original26 packet bytes remain unchanged. Previousfull2995 keeps its earlier pins; no new full/archive/browser/performance claim.",
+      "checks": {
+        "build": {
+          "revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 123.88981817703461,
+          "head_after": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "1d057daceccf9c4f08099f98df7a01163067f561",
+          "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_numeric_predicates",
+            "surface.tests.component.test_package_bool_auxiliaries",
+            "surface.tests.component.test_private_numeric_template_auxiliaries",
+            "surface.tests.component.test_private_numeric_template_syntax",
+            "surface.tests.component.test_private_numeric_template_context",
+            "surface.tests.component.test_public_numeric_schemes",
+            "surface.tests.component.test_package_signatures"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 20.970522019953933,
+          "head_after": "1d057daceccf9c4f08099f98df7a01163067f561",
+          "methods": 34,
+          "unittest_seconds": 20.835,
+          "status": "passed"
+        },
+        "main": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 79,
+            "Reference": 56,
+            "native": 112,
+            "manual_histories": 8,
+            "native_hosts": 14,
+            "shared_libraries": 4,
+            "Source_treatments": 3,
+            "Source_calls": [
+              "inline",
+              "shared"
+            ],
+            "package_calls": "fixed incumbent lowering"
+          },
+          "retired_absent": true,
+          "seconds": 43.33065272402018
+        },
+        "direct": {
+          "actual_exit": 0,
+          "source": "53d80526f03f774654a42308488a2008d116dac9",
+          "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "commands": 14,
+          "Reference": 3,
+          "native": 6,
+          "new_independent_histories": 0,
+          "source_absent": true,
+          "retired": [
+            {
+              "path": "/tmp/vive-direct-predicate-runtime-20261118/lib-O0.so",
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-direct-predicate-runtime-20261118/host-O0",
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-direct-predicate-runtime-20261118/lib-O2.so",
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-direct-predicate-runtime-20261118/host-O2",
+              "allocated": 16384
+            }
+          ],
+          "headers": [
+            "#pragma once\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\nbool vive_direct_predicate(uint64_t x0, uint64_t x1, uint64_t *result);\n",
+            "#pragma once\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\nbool vive_direct_predicate(uint64_t x0, uint64_t x1, uint64_t *result);\n"
+          ],
+          "seconds": 2.311175007955171
+        },
+        "final_focused": {
+          "revision": "51d6c07ad6b54dd3c6878c09779185cc46d40e9f",
+          "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_numeric_predicates"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 4.675980777014047,
+          "head_after": "51d6c07ad6b54dd3c6878c09779185cc46d40e9f",
+          "methods": 5,
+          "unittest_seconds": 4.55,
+          "status": "passed"
+        },
+        "first_focused": {
+          "revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_numeric_predicates",
+            "surface.tests.component.test_package_bool_auxiliaries",
+            "surface.tests.component.test_private_numeric_template_auxiliaries",
+            "surface.tests.component.test_private_numeric_template_syntax",
+            "surface.tests.component.test_private_numeric_template_context",
+            "surface.tests.component.test_public_numeric_schemes",
+            "surface.tests.component.test_package_signatures"
+          ],
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 16.09268029400846,
+          "head_after": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "methods": 34,
+          "unittest_seconds": 15.906,
+          "status": "failed"
+        },
+        "diagnostic_receiver_first": {
+          "revision": "5bfa3c45b0f5639c5887e5dbfa1418538a697d34",
+          "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_numeric_predicates"
+          ],
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 4.8704664100077935,
+          "head_after": "5bfa3c45b0f5639c5887e5dbfa1418538a697d34",
+          "methods": 5,
+          "unittest_seconds": 4.717,
+          "status": "failed"
+        },
+        "same_cache": {
+          "status": "cold/warm admission and physical exact nominal instance checks only; no mutation study for this extension"
+        },
+        "full": {
+          "status": "not rerun for this extension",
+          "tests": 2995,
+          "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+          "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        }
+      },
+      "evidence": [
+        "surface/tests/inference/numeric-predicates/run.py",
+        "surface/tests/inference/numeric-predicates/FIXTURE_ADOPTION.json",
+        "surface/tests/inference/numeric-predicates/TRANSPORT_CORRECTION.md",
+        "surface/tests/inference/numeric-predicates/DIRECT_BOOL.json"
       ]
     }
   }

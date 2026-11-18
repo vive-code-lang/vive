@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 295 / contract 307 - intrinsic Bool numeric predicates
+
+S-INFER-007 permits numeric template results fixed to unshadowed intrinsic Bool
+across private/public Source and required package profiles. Numeric instance
+requests remain separate from expression results; Bool context never selects T.
+S022 may read fixed result metadata without requesting instances, while ordinary
+checking still resolves T and checks all arms/bodies. Binder Bool priority and
+all existing exact keys/budgets/effect/custody/closure limits remain. Original
+binder-result cohorts and the old named artifact result refusal remain frozen;
+only the explicit adoption changes admission. Package/query schemas, Core IR,
+word-wrapper ABI, cache identity and native generic authority are unchanged.
+
+Implementation/tools cdb6dd31765b87234902f8c56deaf4ed7501f5e0 builds all five tools with exit0 in123.890s. At source1d057dace,34 focused methods pass (20.835 unittest seconds). The main source-absent artifact and explicit/public/private Source gate passes79 commands in43.331s:56 Reference/112 native observations over eight frozen manual histories, both Source call modes, exact APIs/signatures/private relay inference, nominal instance keys, raw false-value/refusal output guards and actual headers. All18 owned native outputs/caches retire (303104 allocated bytes). Additive direct logical Bool wrappers at53d80526f pass14 commands with3 Reference/6native observations over three reused histories, no new independent cases or ABI. Existing monomorphic logical Bool already uses guarded word transport; original contrary packet forecast is corrected additively. Strengthened final5 methods at51d6c07ad pass (4.550s), including exact inference/type diagnostics, invalid unselected match arm and direct Bool Source-absent wrappers. First baseline refusal-status guess and malformed match/map fixture failures retain original receipts and corrected actors; all original26 packet bytes remain unchanged. Previousfull2995 keeps its earlier pins; no new full/archive/browser/performance claim.
+See [qualification](../../surface/tests/inference/numeric-predicates/QUALIFIED.md) for exact pins and pending checks.
+
 ## Draft 294 / contract 306 - intrinsic Bool package auxiliaries
 
 S-INFER-006 admits fixed intrinsic Bool value parameters beside numeric binder

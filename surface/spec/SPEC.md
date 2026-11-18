@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.295 / contract 307.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3329,6 +3329,8 @@ payload contracts. One bounded arm scan MAY obtain a ground type only from:
   S-INFER-004, prior signature discovery may establish it; this scan does not
   infer or revisit the helper body.
 - An intrinsic boolean literal, whose type is already the unique builtin Bool.
+- A direct S-INFER-007 predicate whose checked header fixes intrinsic Bool. This
+  reads only result metadata, without requesting or inferring an instance.
 
 The scan MUST NOT recursively typecheck an arm, request a generic/template
 instance, infer a helper body/signature, evaluate a call or search arbitrary
@@ -3472,12 +3474,66 @@ No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.
 
+<a id="s-infer-007"></a>
+**S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit
+numeric template MAY return unshadowed intrinsic Bool instead of its numeric
+binder. This applies to private templates, canonically public Source schemes
+and required self-contained package definitions, preserving each route's existing
+parameter/closure limits. A lexical binder named `Bool` remains the numeric
+binder; a separately declared type named Bool is not intrinsic Bool. Other fixed
+numeric results, Result/record/owner/view results and effect/custody extensions
+remain unsupported.
+
+The numeric instance identity and expression result are distinct. Each call MUST
+allocate its fresh numeric T request using the existing exact binder-argument
+constraints; its expression result is independently fixed intrinsic Bool. An
+expected Bool result MUST NOT select a numeric domain, unify T with Bool or
+supply a default. Bare numeric actuals without an exact numeric anchor refuse
+S_INFERENCE. This distinction MUST hold in both ordinary expression checking
+and watched private-signature discovery. Fixed Bool auxiliaries keep their own
+closed cells. Defining declaration plus exact nominal T remains the instance
+key, regardless of returned Bool or auxiliary values, with all existing finite
+request/instance/cloned-node budgets and conflict checks.
+
+A S-OUTCOME-022 arm-root scan MAY read a predicate's already checked fixed Bool
+result metadata without requesting an instance, checking its body or inferring
+its numeric arguments. Every arm then undergoes ordinary checking once, which
+still MUST determine T and validate the demanded instance. An unselected arm
+cannot hide bad typing, numeric ambiguity, effects or invalid body arithmetic.
+Numeric literal-only match results and generic T-result calls gain no anchor.
+Unused public scheme preflight and deferred dependent typing retain their prior
+meaning; no representative T or universal generic proof is introduced.
+
+For example, a concrete wrapper retains intrinsic Bool directly:
+
+```vive
+module numeric_predicates;
+pub domain N=0..9;
+pub earlier[T](a:T,b:T)->Bool { return a<b; }
+pub run(a:N,b:N)->Bool { return earlier(a,b); }
+```
+
+Public header/query relationships and required package definitions retain their
+existing schemas, canonical origins, preflight, consumer-local physical routing
+and logical dependency/cache freshness. Original generic schemes remain
+Source-level contracts, never native entries. Concrete package wrappers retain
+their existing guarded word ABI, including the already supported logical Bool
+result. No new native Bool or generic entry is introduced. Existing Source/private/artifact cohorts and all prior resource/effect
+permissions remain distinct.
+
+The [independent packet](../../surface/tests/inference/numeric-predicates/README.md),
+[adoption](../../surface/tests/inference/numeric-predicates/ADOPTION.json) and
+[qualification](../../surface/tests/inference/numeric-predicates/QUALIFIED.md) preserve the old artifact Bool-result actor
+and its golden history unchanged, adopting only that named result refusal.
+No performance, token, size, generic-native or theorem claim follows.
+
 <a id="s-infer-006"></a>
 **S-INFER-006 - Intrinsic Bool package auxiliaries.** A required self-contained
 numeric definition under S-INFER-005 MAY additionally declare fixed intrinsic
 Bool value parameters, interleaved with its numeric binder parameters. Every
 parameter MUST have an explicit value contract equal to that one binder or
-intrinsic Bool; the result MUST remain exactly the binder. A lexical numeric
+intrinsic Bool; the result MUST remain exactly the binder except for the
+S-INFER-007 fixed intrinsic Bool predicate result. A lexical numeric
 binder named `Bool` takes precedence: occurrences of its name are numeric binder
 positions, not intrinsic Bool auxiliaries. Existing zero-parameter and result-
 context cases remain unchanged; no numeric nominal default is introduced.
@@ -3493,7 +3549,7 @@ Normal parsing/preflight, required authored definition bytes, canonical origin,
 consumer-local instance routing and logical dependency/cache freshness remain
 mandatory. No payload schema, type-closure serialization or native generic ABI
 is added. Other closed numeric types, helper/import/provider/effect closures,
-non-binder results, owner/view/record/outcome contracts and non-value access
+other non-binder results, owner/view/record/outcome contracts and non-value access
 remain excluded from this package transport. Existing Source/private schemes
 retain their broader, separately checked auxiliary profiles.
 
@@ -3512,7 +3568,8 @@ follows from this bounded transport permission.
 package interface MAY carry a public numeric scheme as required authored Source
 input when it is one self-contained pure ordinary definition with one explicit
 numeric binder, every parameter a value exactly that binder, and a result
-exactly the binder. S-INFER-006 separately extends these inputs with intrinsic Bool. Zero-parameter definitions retain ordinary exact caller/result
+exactly the binder. S-INFER-006 separately extends these inputs with intrinsic
+Bool; S-INFER-007 separately permits a fixed intrinsic Bool predicate result. Zero-parameter definitions retain ordinary exact caller/result
 context inference and do not introduce a nominal default. Each required row MUST contain precisely that
 one definition and its canonical declaring package/module origin. Separate
 ordinary types/members and multiple scheme rows MAY coexist in the interface;
@@ -3530,7 +3587,8 @@ Preflight does not choose a representative domain or prove all future instances.
 
 Apart from S-INFER-006 intrinsic Bool inputs, this profile excludes
 helper/import/provider/effect closures, other fixed auxiliary parameters,
-non-binder results, record/outcome/owner/view contracts and bodyless
+non-binder results other than S-INFER-007 intrinsic Bool,
+record/outcome/owner/view contracts and bodyless
 interface scheme declarations. Existing private templates and broader Source-only
 public schemes retain their own profiles and qualification. Each downstream call
 MUST demand an ordinary fully checked instance under its exact caller nominal
@@ -3631,7 +3689,8 @@ For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper
 **S-INFER-003 — Bounded numeric templates and public Source schemes.** A Source
 function MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
 parameter MUST have an explicit value contract: the binder, Bool or a closed
-declared numeric domain. Its result MUST be exactly the binder. The body MUST
+declared numeric domain. Its result MUST be exactly the binder except for the
+S-INFER-007 fixed intrinsic Bool predicate profile. The body MUST
 be ordinary pure Source code within the scalar/Result computation profile below.
 Templates MAY be private or canonically public Source definitions. They MUST
 NOT be provider, framed or forwarding declarations and MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
@@ -3660,8 +3719,9 @@ There is no implicit conversion, type choice from a body literal or first-call
 specialization. Closed names use ordinary module resolution and visibility:
 unknown closed contracts refuse S_TYPE; known non-scalar auxiliary contracts
 refuse S_UNSUPPORTED. Closed actuals retain exact nominal checks, even when
-bounds coincide. No binder-typed input is required: existing zero-argument and
-result-only schemes remain valid when T is determined. Actual arguments retain
+bounds coincide. No binder-typed input is required for the original binder-result profile:
+existing zero-argument and result-only schemes remain valid when T is determined.
+A S-INFER-007 Bool result supplies no numeric T context by itself. Actual arguments retain
 ordinary eager source-order evaluation.
 
 After caller constraints settle, intern each exact defining-declaration/closed-
@@ -3679,8 +3739,8 @@ callees MUST be checked pure ordinary Source bodies with scalar parameters.
 Intermediate expression types and ordinary helper results MAY additionally be
 `Result[A,B]` when both exact payload contracts are scalar numeric domains or
 Bool. Named sums, records, nested or owning Result payloads and outcome helper
-parameters remain outside this template computation profile. Template parameters
-and the exact binder result remain scalar; this is no outcome generic signature.
+parameters remain outside this template computation profile. Template parameters and binder/fixed-Bool results remain scalar;
+S-INFER-007 adds no outcome generic signature.
 Reachable bodies MUST have no external provider, framed, host, ownership or task
 effect authority. Empty inferred effects alone MUST NOT excuse an explicit
 nonempty effect annotation. Inspect the complete transitive callee closure,
@@ -3764,8 +3824,8 @@ The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONT
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
 without qualifying public compiled-package/interface/archive scheme transport.
 S-INFER-005 separately adopts the self-contained all-T artifact profile, with
-only the S-INFER-006 intrinsic Bool extension; other public package scheme
-closures remain excluded.
+the S-INFER-006 intrinsic Bool input and S-INFER-007 fixed-Bool result
+extensions; other public package scheme closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
 records the additive admission. Qualification remains separate in the

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.295 / contract 307.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -447,7 +447,9 @@ Surface [S-OUTCOME-022](../../surface/spec/SPEC.md#s-outcome-022) separately
 selects an exact match result type when the existing context cell is ungrounded.
 After one scrutinee check, a bounded arm-root scan reads actual ground local or
 payload types, explicit record/domain constructors, non-template helper result
-signatures and builtin Bool literals. Payload names shadow outer names in their
+signatures and builtin Bool literals. S-INFER-007 adds lookup of checked
+fixed-Bool predicate metadata without requesting an instance. Payload names
+shadow outer names in their
 actual arm. Numeric literals, recursive speculation, generic requests and later
 uses cannot supply a nominal default. Ground conflicts refuse S_TYPE; absence
 refuses S_INFERENCE. Every arm then passes ordinary checking once against the
@@ -4188,10 +4190,27 @@ Existing frames, call checking, package cache identity and native authority rema
 unchanged. No Core instruction, ABI, generic native entry or theorem is added.
 See [qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) for exact pins and pending checks.
 
+Surface [S-INFER-007](../../surface/spec/SPEC.md#s-infer-007) permits numeric
+templates to return unshadowed intrinsic Bool under existing private, public
+Source and required package profiles. Numeric request inference and fixed Bool
+expression type remain separate; Bool context cannot select T or create a
+numeric default. Lexical binder Bool priority, exact nominal instance keys,
+finite budgets and closure/effect/custody checks remain authoritative.
+
+Checked predicate-result metadata may supply an existing S022 match-arm Bool
+anchor without speculative instance requests. Ordinary checking still determines
+numeric T and checks every demanded body, including unselected arms. Required
+package definitions and query/API schema use existing paths; consumer physical
+names, local routing and logical cache invalidation remain. No Core instruction,
+ABI, new native Bool/generic entry, resource authority or theorem is added. The
+[qualification](../../surface/tests/inference/numeric-predicates/QUALIFIED.md) keeps concrete word-wrapper observations
+separate from the predicate's Source-level intrinsic Bool contract.
+
 Surface [S-INFER-006](../../surface/spec/SPEC.md#s-infer-006) adds intrinsic
 Bool value auxiliaries to required package numeric definitions, using existing
-Source closed-auxiliary checking. Numeric binder positions and the exact binder
-result remain unchanged; a binder named Bool retains lexical priority. Bool
+Source closed-auxiliary checking. Numeric binder positions remain unchanged;
+results stay exactly the binder except for S-INFER-007 intrinsic Bool predicates.
+A binder named Bool retains lexical priority. Bool
 values do not add instance-key dimensions, numeric defaults, payload fields or
 native generic entries. Other type/helper/import/provider/effect/owner/view
 closures remain excluded from this transport.
@@ -4205,12 +4224,13 @@ No Core instruction, ABI, authority or theorem changes.
 
 Surface [S-INFER-005](../../surface/spec/SPEC.md#s-infer-005) transports a
 self-contained pure all-T numeric definition as required logical package
-interface content, with only the S-INFER-006 intrinsic Bool input extension. The ordinary Source parser/preflight revalidates each row's
+interface content, with only the S-INFER-006 intrinsic Bool input and
+S-INFER-007 fixed intrinsic Bool result extensions. The ordinary Source parser/preflight revalidates each row's
 name, canonical declaring origin and definition before demand; optional summaries
 or disabled concrete body publication do not remove it. Multiple rows and
 independent ordinary types/members may coexist, but each row contains only its
 one supported definition. Existing helper/import/provider/effect, non-Bool
-auxiliary, non-binder result and owning/view closures remain excluded from this
+auxiliary, other non-binder result and owning/view closures remain excluded from this
 transport.
 
 Consumers instantiate exact checked concrete Source bodies with consumer-specific
@@ -4249,7 +4269,8 @@ remain separate Source API metadata, with unused dependent body typing explicitl
 deferred after name/type/call/purity/cycle preflight; every demanded body is
 checked. Private unused templates retain their refusal. Explicit value parameters may use the binder or a
 closed Bool/numeric-domain contract. Each occurrence has a fresh numeric T cell
-only for binder positions and result; closed auxiliary cells keep their own
+only for binder positions and binder-dependent results; S-INFER-007 predicate
+results have a separate fixed intrinsic Bool cell. Closed auxiliary cells keep their own
 exact contracts and ordinary name/type checks. Instance keys remain defining
 declaration plus nominal T, and exact identity survives equal bounds. The original call graph remains acyclic with depth 12,
 and every requested body is checked under its own closed domain. Explicit
@@ -4265,7 +4286,7 @@ changes no Core instruction or ABI, and does not admit generic outcome entries.
 Concrete native APIs, guards, inline/shared workers and native word
 transport are unchanged; Source scheme/header metadata grants no native entry.
 S-INFER-005 separately admits required self-contained all-T package definitions,
-with only S-INFER-006 intrinsic Bool auxiliaries;
+with only S-INFER-006 intrinsic Bool auxiliaries and S-INFER-007 fixed Bool results;
 other compiled-package/archive scheme closures remain excluded. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word
