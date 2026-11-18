@@ -51,6 +51,19 @@ class IndependentScalarMatch(unittest.TestCase):
                         self.assertTrue(mapping)
                         path=directory/(treatment+'-'+calls+'.vive');path.write_text(core);self.core_admits(path)
 
+    def test_closed_numeric_instance_composes_with_the_ordinary_resource_caller(self):
+        actor=json.loads((PACKET/'TEMPLATE-COMPOSITION.json').read_text())
+        with tempfile.TemporaryDirectory() as directory:
+            directory=Path(directory);library=self.provider(ROOT/CASES['provider'],directory)
+            checked=load(directory/'template.vive',library,source=actor['source'])
+            instances=[f for f in checked.functions.values() if 'template_instance' in f]
+            self.assertEqual(len(instances),actor['expected_instances'])
+            self.assertEqual(instances[0]['template_instance']['argument'],actor['expected_instance_argument'])
+            self.assertEqual(checked.api('run')['functions'],CASES['api_literal']['functions'])
+            for mode in ('inline','shared'):
+                core,mapping=export(checked,'run',calls=mode);self.assertTrue(mapping)
+                path=directory/(mode+'.vive');path.write_text(core);self.core_admits(path)
+
     def test_each_profile_refusal_has_an_admitted_actual_provider_control(self):
         self.assertEqual(len(FENCES['rows']),10)
         self.assertEqual(hashlib.sha256((ROOT/CORRECTIONS['frozen_fixture']).read_bytes()).hexdigest(),CORRECTIONS['frozen_sha256'])

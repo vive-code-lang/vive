@@ -1,0 +1,8 @@
+{
+  "schema": "independent-scalar-match-template-composition-1",
+  "status": "independent source-level composition actor; target checks pending",
+  "source": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  match acquire() {\n    Err(code) => { return Err(code); }\n    Ok(held) => {\n      checked:Tiny := scalar_join(gate);\n      match repack(held) {\n        Err(code) => { return Err(code); }\n        Ok(next) => {\n          match good_stop(next) {\n            Ok(_) => { return Ok(0); }\n            Err(code) => { return Err(code); }\n          }\n        }\n      }\n    }\n  }\n}\n\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\nscalar_join[T](gate:Gate)->T {\n  picked:T := match scalar_probe(gate) {\n    Ok(value) => T(value);\n    Err(error) => T(gate);\n  };\n  return picked;\n}\n",
+  "expected_instance_argument": "Tiny",
+  "expected_instances": 1,
+  "scope": "Source/API and actual checked Core inline/shared only; no additional Reference/native observations or unchanged-duty join permission"
+}
