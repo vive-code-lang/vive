@@ -1,5 +1,30 @@
 # Specification changes
 
+## Draft 282 / contract 294 — pure scalar sites with unchanged duties
+
+S-OUTCOME-018 supplies one exact typed expression-site certificate for empty
+helpers and ordinary resource-producing callers. It replaces the function-only
+eligibility machinery of S-OUTCOME-017 while preserving that cohort and pins.
+All subtree nodes/arms/nested matches and actual pure Source callee closures
+check; unrelated caller resource operations are not expression purity roots.
+Caller contracts remain value-only scalar/Result without owners.
+
+Zero or one ordinary local finalizable duty stays ordered-exactly unchanged
+across scrutinee and every arm. Nonempty scoped/retained/pending/temporary/
+product/envelope or multiple states remain excluded. The common emitter compares
+and restores three cleanup fields plus conservative bounds, preserving generated
+instructions and fresh/refusal state. Post-settlement traps cannot reuse stale
+cleanup. Both references, VC-003/VC-004, development and predecessor mirrors
+record the successor and two explicit historical refusal adoptions.
+
+Core calls/guards/dispatch suffice; no Core instruction, owner ABI, provider
+grant or theorem changes. Two full provider-dependent Source examples retain
+the live-owner and after-settlement contexts without inventing lifecycle traces.
+
+The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered. The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.
+No physical finalizer count/order, broader resource join, native theorem,
+binary/compile/runtime performance or whole-agent efficiency is established.
+
 ## Draft 281 / contract 293 — calls across modules and borrowed C records
 
 A framed call reads its parameter modes and ordered results from the declaration
@@ -5047,8 +5072,12 @@ Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME
 
 Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
 
+Interface review at `c5f23bb022ed4d7be2962553643ebb62c587925a`: Review incoming Core interfaces, exact Surface site purity and ordered duty checks, scalar cleanup snapshots and native link freshness; preserve earlier profile and theorem limits
+
 Interface review at `7bdf6514f3305c8ede760a83a0d7312a76e347f0`: Reviewed merged duty-free scalar helpers, checked call metadata and import reuse, package headers, invariant loop guards and mutable row loans. Linked the package header command and identified the frozen region source paths at their original review revision.
 
 Interface review at `b544d62e82b749b28c1184be58baa3a960aaf7bc`: Reviewed cached frame headers and package layout expansion. Visibility diagnostics retain the authored site of a private C binding, and expanded package declarations retain their logical call contracts.
+
+Interface review at `68d06c8a295fe95e6f6af6526170b2aca3c8d11b`: Reconcile S018 with peer cached frame headers, deferred typed calls, package C headers and expanded logical contracts at merged68d06c8a2; preserve both review histories, exact modes/exits and all prior evidence pins
 
 Interface review at `67f2e8300eef0a7cdea148cdca4f447477d6f6be`: Reviewed package lookups shared across signature scopes and demand-driven inference for incomplete frame headers and fresh call destinations. Complete declarations carry their existing modes and ordered exits through package expansion.

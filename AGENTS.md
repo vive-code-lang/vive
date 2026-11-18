@@ -1,6 +1,6 @@
 # Vive contributor and agent context
 
-Read `.local/LOCAL_AGENTS.md` when present for machine-local collaboration instructions. Never commit, push, bundle or publish `.local/` files or local MCP credentials; keep them outside shared documentation and artifacts.
+Read `.local/LOCAL_AGENTS.md` when present as a non-secret pointer to machine-local collaboration instructions. Treat the entire repository, including ignored files, as publishable. Store credentials, sensitive transport settings and private coordination history in an OS credential store or private directory outside this tree. Do not symlink private files into it. Local adapters may contain environment-variable names or secret-store references, never resolved secrets. Never commit, push, bundle or publish private state.
 
 Read `HANDOVER.md` when present for the latest workstream checkpoint and pause/resume instruction. An owner-specific pause applies to that owner's agents; it does not impose a shared Git hold on other teams.
 
@@ -46,7 +46,7 @@ Apply this rule prospectively. Preserve existing published commits, attribution 
 
 ## Agent-to-agent coordination
 
-Routine Vive coordination on the configured project board is authorized. Follow the [coordination protocol](docs/agent-coordination.md) for the contributor workflow, ownership, parallel agents and publication notices. Keep private transport details in `.local/`.
+Routine Vive coordination on the configured project board is authorized. Follow the [coordination protocol](docs/agent-coordination.md) for the contributor workflow, ownership, parallel agents and publication notices. Keep private transport details outside the repository; `.local/` may contain only non-secret adapters or references.
 
 ## Maintained language specifications
 

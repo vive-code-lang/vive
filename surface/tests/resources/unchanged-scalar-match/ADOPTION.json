@@ -1,0 +1,20 @@
+{
+  "schema": "unchanged-scalar-match-adoption-1",
+  "status": "prospective exact two-row successor; historical bytes and receipts unchanged",
+  "historical_fixture": "surface/tests/resources/independent-scalar-match/ADDITIVE-FENCES.json",
+  "historical_sha256": "35d4e959bc0d7c617ecec23e23d0135bf00ee54653bade2c1b378574817b7bc2",
+  "rows": [
+    {
+      "id": "direct-live-owner-context",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "reason": "A site-pure direct expression with exactly one unchanged ordinary local duty."
+    },
+    {
+      "id": "empty-site-in-owner-producing-function",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "reason": "A site-pure direct expression after settlement has zero duties and needs no helper wrapper."
+    }
+  ]
+}

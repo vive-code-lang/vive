@@ -1,68 +1,70 @@
 # Vive recovery checkpoint
 
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index.
-No active build or runtime hold. Helpers prepare scratch-only patches.
-Read `.local/LOCAL_AGENTS.md` for private transport and process details.
+No active build or runtime hold. Read `.local/LOCAL_AGENTS.md` as a non-secret pointer to external private
+transport/process instructions. Keep small Conventional Commits and peer history.
 
 ## Current delivered work
 
-Duty-free scalar helpers now compose inside admitted resource graphs (#463).
-Implementation `8f85ea5ea` derives whole-helper scalar/pure Source-Result closure
-certification internally. Its ownership walk requires exact checked metadata,
-empty incoming/post-scrutinee/per-arm duty flow and fresh payload locals.
-Ordinary owner/carrier representation maps do not determine helper custody.
-An owning caller keeps its existing call/refusal cleanup boundary. Direct joins
-with live duties remain excluded. Read [qualification](surface/tests/resources/independent-scalar-match/QUALIFIED.md).
+S-OUTCOME-018 derives exact expression-site purity and preserves zero or one
+unchanged ordinary locally acquired finalizable duty through scalar matches.
+This removes helper wrappers before acquisition, while one owner remains live,
+and after settlement. Actual typed subtrees/callee closure and ordered duty
+identity check; the emitter compares/restores cleanup state and conservative
+bounds. S017 helpers remain admitted through the unified site proof. Owning
+inputs/results, pending/scoped/retained/product/multiple-duty extensions remain
+excluded. Read [qualification](surface/tests/resources/unchanged-scalar-match/QUALIFIED.md).
 
-The five-file packet is frozen at `444a77a2c`; nine old-tool baseline statuses
-meet forecasts. Build exits 0/78.670562 s. The explicit unchecked/mapping-only
-Lean check exits 0/0.969260 s. First focused63 at8f85 exits1 on invalid external
-formal; corrected a48 also exits1 on missing refusal output. Exact additive
-FENCE-CORRECTIONS preserve original bytes and both failed prerequisites. Final
-corrected63 at `a212f2181` / tools8f85 pass0/2.350 s unittest. No compiler change
-or rebuild was needed for those test-control corrections.
+Frozen packet `79c769a22` and post-Core-intake baseline each meet sixteen
+expected statuses. First build `c28579b95` fails1 on record-update formatting;
+format-only `1c4b5de7b` builds all five tools0/84.188957s. At `5d6f0ef61` with
+those tools,84focused methods pass0/9.317s and explicit unchecked controls0.
+Runtime `ced3c9b11` passes91commands0,16Reference/32native observations over two
+input recipes in two Source cleanup contexts, candidate/control, both call modes
+and O0/O2. Sixteen owned ELFs retired262144allocated bytes. Native finalizer
+events/count/order are unobserved; the reused provider is a pure nominal word.
 
-Runtime `a1211442e` / tools8f85 passes47commands0,8Reference/16native observations,
-two success/trap histories, candidate/control, inline/shared and O0/O2.
-The exact reused pure nominal-word provider/host observe outputs, false sentinels,
-three canaries and Reference held0, not native finalizer events or allocation.
-Eight owned ELFs are retired:125536logical/131072allocated bytes. Separate
-Source/API+checked Core both modes at `4f604408c` pass1method0/0.232 s for a closed
-numeric instance; this adds no Reference/native generic-runtime credit.
+The incoming Core interfaces history is preserved through merge `2ff00b195`:
+all-fivebuild0/624.896567s,79affected Source methods0,ambient_f32 and
+ambient_region0. Its unchanged native consumer regression initially fails1:
+cached13 instead of15 because GNU ld2.43 omits selected archives from depfiles.
+Fix `5d6f0ef61` tracks actual selected ELF linker inputs alongside dependencies,
+refusing unsupported traces. Seven parser/mock checks0 and unchanged GCC and
+Clang integration tests each0. Darwin/LLD branches have mocks only.
 
-S-OUTCOME-017 is defined in paired D280/C292; generated/static checks exit0 with
-887reviewed paths and19grammar examples. Verified evidence group
-`independent-scalar-match-linux-20261118` retains both failures, corrected gates,
-93selected Git objects and153raw captures. Upload/fresh-download/member checks/
-standard isolated restore/optimized saved-reader all exit0. Retention-script
-selector/indentation failures remain separate from language results. No reader
-CSS/JS changed; no new browser coverage is claimed.
+## Specification and retained evidence
 
-## Earlier full and publication
+D282/C294 and generated HTML pass static checks:20contracts,42features,
+24resource profiles,925reviewed sources,21candidate grammar examples.
+No reader CSS/JS changed; no fresh browser coverage is claimed.
+[Combined retained evidence](docs/research/results/unchanged-scalar-match-linux-20261118.json) preserves original failures and corrected
+receipts:334raw captures,174selected Git objects. Upload/fresh download/all-member
+checks/standard isolated restore/optimized saved reader all exit0. Asset SHA256
+`c7b256f449fd97c494728206dc7beb15f2cad3572bf3f51d4955b3315010678c`.
+Selected debug text is retained; the owned41-file C debug tree was retired,
+recovering192512allocated bytes. No owned Cargo output was created. Keep the
+active2.7GiB Lean cache for imminent compilation.
 
-The fresh completed2946full remains `5b8a7974d` / tools `e0d146031`, before463:
-zero failures/errors/skips, actual test/supervisor0,368.463unittest seconds.
-No new full after463 is claimed. Original incomplete459 receipts remain unchanged;
-its missing-current-full gap is closed by that separately pinned fresh run.
-Public numeric Result templates462 and scalar match461 are already published.
+## Earlier full and next work
 
-Push this checkpoint, verify remote, notify/read back Discord and close bounded
-463. Last verified published revision remains `fd2493934` until that push.
-Keep small Conventional Commits, peer identities and all published history.
-No owned Cargo output was created; retain the active Lean cache for compilation.
+The completed2946full at `5b8a7974d` / tools `e0d146031` predates these changes
+and Core intake. It remains a separate pass; no fresh full is claimed here.
+Original incomplete459 remains unchanged with unknown cause.
 
-## Next
+The second incoming Core update `00b6d8bb1` is preserved through merge
+`68d06c8a2`: all-five build0/202.654236s;84Source methods0;7native parser checks0;
+unchanged consumer0;package/mixed-package/ambientf32 each0. Mixed packages
+report12Reference/42native observations. Their separate [verified intake evidence](docs/research/results/core-intake-00b6-linux-20261118.json) retains exact pins.
 
-Inspect a direct scalar match in an ordinary owning caller with exactly unchanged
-live duties. A site-pure checked-expression/callee certificate may remove the
-wrapper without granting ownership effects. Verify exact sameState fields,
-traps/pending policies and per-arm restoration of ownerFailure/ownerParent/
-ownerScopes plus bounds before selecting it. The feasibility helper is /tmp-only;
-no successor permission, implementation or runtime is selected yet.
-
-Jeff/Interfaces owns typed host projections, framed visibility/call checks,
-storage views, owner publication, optimizer regions and native package metadata.
-Use the next actual paired edition and notify peers when publishing; do not
-regress earlier specs or discard their source. Broader resource/generic/native
-features, complete language/database parity and minimum2x whole-agent gates stay
-open. Finite tests establish no universal native theorem or performance gain.
+Publish the current #464/#465 checkpoint, verify upstream and announce the push.
+Then continue #434 local acyclic private-call type propagation: exact physical
+caller anchors and private formal-cell equalities through the existing solver/
+per-header overlays. Freeze independent EBML relay behavior and old-gate baseline
+before implementation. Keep access modes, public/results/exits, owners, imports
+and foreign boundaries explicit; no new ABI or whole-task gain is selected.
+Do not stop at this checkpoint. Coordinate overlapping paths with Jeff's team;
+leave bulk Core development with them. The next feature is selected for implementation planning;
+its new admission/runtime remains unimplemented. Broader S0/resource/concurrency,
+public owning ABI, complete language/database parity and minimum2x whole-agent
+cost gates remain open. Finite cases establish no universal native proof or
+binary/compile/runtime performance gain.

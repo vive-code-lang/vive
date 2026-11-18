@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "67f2e8300eef0a7cdea148cdca4f447477d6f6be",
+  "reviewed_core_revision": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
+  "next_milestone": "Publish current checkpoint; implement bounded local acyclic private-call type propagation under #434 after freezing EBML relay behavior and old-gate baseline.",
   "milestones": [
     {
       "id": "S0",
@@ -257,15 +257,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.281",
-    "contract_revision": 293,
+    "edition": "0.1-draft.282",
+    "contract_revision": 294,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "67f2e8300eef0a7cdea148cdca4f447477d6f6be",
+    "reviewed_core_revision": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,20 +602,19 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Duty-free helper463 build/raw/correctedfocused/runtime and separateSourceCorecomposition pass;D280/C292check0;verifiedevidence377. Readycheckpointpush.",
+    "status": "S018 zero/one unchanged-duty scalar sites and native consumer freshness qualified; checkpoint publication pending, then continue planned implementation.",
     "current_Core": {
-      "source_revision": "8f85ea5eaff70d2e1c3b7960fd43f5df2d6a07bb",
+      "source_revision": "1c4b5de7bffc75eea024bf946a8b97229854e836",
       "build_exit": 0,
-      "build_seconds": 78.67056228703586,
-      "focused_revision": "a212f2181db286234208ea3fb2079896e36f15bb",
-      "focused_methods": 63,
+      "build_seconds": 84.18895726295887,
+      "focused_revision": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
+      "focused_methods": 84,
       "focused_exit": 0,
-      "focused_seconds": 2.35,
-      "failed_fixture_prerequisite_exits": [
-        1,
-        1
-      ],
-      "unchecked_exit": 0
+      "unchecked_exit": 0,
+      "first_build_exit": 1,
+      "incoming_revision": "2ff00b1955705d56649a8f48ac10fbf3a3b45087",
+      "incoming_Source_methods": 79,
+      "incoming_Source_exit": 0
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -645,11 +644,16 @@
       "seconds": 371.3379989329842,
       "stable_head": true,
       "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
-      "scope": "Fresh full with durable per-test events; does not explain or relabel original incomplete459."
+      "scope": "Historical completed full before S017/S018 and later Core intake; original incomplete459 remains unchanged. No fresh full after these changes."
     },
     "next": {
-      "task": "Publish463, then inspect site-pure scalar joins preserving exact live duties and per-arm emitter ownership state. No successor permission selected yet.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/463"
+      "task": "Publish current checkpoint; implement bounded local acyclic private-call type propagation under #434 after freezing EBML relay behavior and old-gate baseline.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/434",
+      "paths": [
+        "core/Vive/Source/PrivateTypes.lean",
+        "surface/tests/inference/private-package/"
+      ],
+      "constraints": "Exact caller anchors/formal equalities; no inferred mode, public, result/exit, generic, owner, import or foreign contracts. No new ABI/performance claim."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -674,15 +678,17 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "uploaded/freshdownload/member/standardrestore/optimized-reader all0",
-      "group": "independent-scalar-match-linux-20261118",
-      "summary": "docs/research/results/independent-scalar-match-linux-20261118.json"
+      "status": "Upload, fresh download, every-member verification, isolated standard restore and optimized saved reader all exit0",
+      "group": "unchanged-scalar-match-linux-20261118",
+      "summary": "docs/research/results/unchanged-scalar-match-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
-      "owned_ELFs_retired": 8,
-      "allocated_bytes_recovered": 131072,
-      "Lean_cache": "Retained for active compilation"
+      "owned_ELFs_retired": 16,
+      "runtime_allocated_bytes_recovered": 262144,
+      "debug_files_retired": 41,
+      "debug_allocated_bytes_recovered": 192512,
+      "Lean_cache": "2.7 GiB retained for active compilation; no active owned target consumers"
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
@@ -690,23 +696,50 @@
       "pointer": "/active_work",
       "index": "surface/history/README.md"
     },
-    "independent_scalar_match": {
-      "issue": 463,
-      "guide": "surface/tests/resources/independent-scalar-match/QUALIFIED.md",
-      "runtime_revision": "a1211442e3d95c3e154b6e4c3b4716e4bc29f373",
-      "commands": 47,
-      "Reference": 8,
-      "native": 16,
-      "histories": 2,
+    "unchanged_scalar_match": {
+      "issue": 464,
+      "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md",
+      "runtime_revision": "ced3c9b11e80188345393d78d490d845d7f5e2f5",
+      "tools_revision": "1c4b5de7bffc75eea024bf946a8b97229854e836",
+      "commands": 91,
+      "Reference": 16,
+      "native": 32,
+      "input_recipes": 2,
+      "Source_contexts": 2,
+      "contextual_cases": 4,
       "native_finalizer_events": "unobserved",
-      "separate_Source_Core_composition": {
-        "revision": "4f604408c2eb39ed7db9a7a4596364af600c75ae",
-        "methods": 1,
-        "exit": 0,
-        "runtime_credit": false
-      },
-      "edition": "0.1-draft.280",
-      "contract_revision": 292
+      "edition": "0.1-draft.282",
+      "contract_revision": 294
+    },
+    "native_consumer_freshness": {
+      "issue": 465,
+      "implementation": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
+      "original_integration_exit": 1,
+      "diagnosis": "cached13 versus independently expected fresh15; selected archive omitted from GNU ld2.43 depfile",
+      "mock_methods": 7,
+      "mock_exit": 0,
+      "gcc_integration_methods": 1,
+      "gcc_exit": 0,
+      "clang_integration_methods": 1,
+      "clang_exit": 0,
+      "limit": "Darwin/LLD mocked only; no compiler/ABI change"
+    },
+    "post_merge_intake": {
+      "revision": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
+      "upstream": "00b6d8bb1",
+      "build_exit": 0,
+      "build_seconds": 202.6542355430429,
+      "Source_methods": 84,
+      "Source_exit": 0,
+      "native_parser_methods": 7,
+      "native_parser_exit": 0,
+      "native_consumer_exit": 0,
+      "package_exit": 0,
+      "mixed_package_exit": 0,
+      "mixed_Reference": 12,
+      "mixed_native": 42,
+      "ambient_exit": 0,
+      "retention": "docs/research/results/core-intake-00b6-linux-20261118.json"
     }
   },
   "history": {
@@ -1245,6 +1278,15 @@
           "numeric_template_matches"
         ],
         "reason": "Completed pure Result template gate retained exactly; current active context follows duty-free helper composition."
+      },
+      {
+        "revision": "87d0908a39adfe23f95e67661edc60f6acde6a4b",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "independent_scalar_match"
+        ],
+        "reason": "Preserve completed S017 helper qualification exactly; current site certificate supersedes eligibility while retaining that cohort."
       }
     ]
   },

@@ -110,6 +110,12 @@ private def dispatch (s : Site) (tag : String) (labels : Array String) : Emit Un
     if i+2 < labels.size then mark s next
   if labels.size == 1 then jump s labels[0]!
 
+/-- Compare logical cleanup state without relying on hash-map iteration order. -/
+private def sameOwners (a b : Build) : Bool :=
+  a.ownerFailure == b.ownerFailure && a.ownerScopes == b.ownerScopes &&
+    a.ownerParent.size == b.ownerParent.size &&
+    a.ownerParent.toList.all (fun (k,v) => b.ownerParent[k]? == some v)
+
 /-- A scalar join is vacant until the selected arm writes it. No domain value
     (especially zero) is fabricated before the branch. -/
 def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → Emit Value)
@@ -123,14 +129,17 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
   let result ← slot
   let labels ← variants.mapM fun _ => fresh
   let done_ ← fresh
+  let owners ← get
   let input := (← eval value).operands
+  unless sameOwners owners (← get) do
+    problem value.site "S_RESOURCE" "scalar match scrutinee changed cleanup state"
   let before := (← get).bounds
   dispatch keyword.toSite input[0]! labels
   for (tag,names,arrow,expression) in branches do
     let some arm := variants.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
     mark arrow.toSite labels[arm.ordinal]!
-    modify fun b => {b with bounds := before}
+    modify fun b => {b with bounds := before, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
     discard <| withScope do
       bindFields names arm.fields input
       let selected ← guard arrow.toSite resultTy (← eval expression)
@@ -138,8 +147,13 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
       moveTo arrow.toSite result selected.operand
       jump arrow.toSite done_
       pure true
+    unless sameOwners owners (← get) do
+      problem arrow.toSite "S_RESOURCE" "scalar match arm changed cleanup state"
+    modify fun b => {b with ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
   mark keyword.toSite done_
-  modify fun b => {b with bounds := before.afterWrite}
+  unless sameOwners owners (← get) do
+    problem keyword.toSite "S_RESOURCE" "scalar match join changed cleanup state"
+  modify fun b => {b with bounds := before.afterWrite, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
   let kind := kindOf types resultTy
   let mut joined : Value := {operand := result,kind}
   if resultTy == .named "Bool" then joined := {joined with upper := 1}

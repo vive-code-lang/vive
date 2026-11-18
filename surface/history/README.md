@@ -121,3 +121,7 @@ The completed numeric Result template active field is preserved at
 [`1bfd70a75`](https://github.com/vive-code-lang/vive/blob/1bfd70a7543ac87bc49eedd80d312fe6d90437f0/surface/PROGRESS.json),
 under `/active_work/numeric_template_matches`. Its fresh2946full remains separately
 pinned; current active context follows duty-free resource-graph helpers.
+
+The completed S017 active context is retained at `87d0908a39adfe23f95e67661edc60f6acde6a4b`. Retrieve
+`surface/PROGRESS.json` at that revision for `/active_work/independent_scalar_match`;
+S018 preserves its original cohort and qualification through site-level eligibility.
