@@ -1,0 +1,113 @@
+{
+  "schema": "zero-duty-post-settlement-scalar-match-1",
+  "status": "prospective independent packet; no implementation or target execution",
+  "treatments": {
+    "control": "after-settlement-control.vive",
+    "candidate": "after-settlement-candidate.vive"
+  },
+  "provider": "surface/tests/resources/finalizer-owned-results/provider.vive",
+  "entry": "run",
+  "rows": [
+    {
+      "id": "settled-owner-match-success",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "settled-owner-post-join-trap",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321,
+          123456789
+        ]
+      }
+    }
+  ],
+  "scope": {
+    "histories": 2,
+    "treatments": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "0",
+      "2"
+    ],
+    "prospective_Reference_observations": 8,
+    "prospective_native_observations": 16,
+    "prospective_owned_ELFs": 8
+  },
+  "limits": [
+    "R is acquired/repacked/finalized through the unchanged actual provider before the direct match.",
+    "The selected Gate value reaches Tiny(selected) after the join. Gate1 traps after settlement, with no live Source duty; false keeps raw sentinels unchanged.",
+    "Core occupancy and Reference held0 can expose stale cleanup/double-consumption; native host does not observe a physical finalizer event trace.",
+    "Zero or one duty follows the same site-purity/equality contract; no new pending/multiple/retained/scoped live-duty permission."
+  ],
+  "api_entry": "run",
+  "api_literal": {
+    "module": "finalizer_owned_results",
+    "profile": "scalar-0",
+    "domains": {
+      "Gate": [
+        0,
+        1
+      ],
+      "Done": [
+        0,
+        0
+      ],
+      "Code": [
+        0,
+        63
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Done",
+            "Code"
+          ]
+        }
+      }
+    }
+  },
+  "admission": "Site-pure expression, checked zero-or-one unchanged duty state; if nonempty exactly one ordinary locally acquired finalizable duty, no retained/policy/operand/pending/product/multiple"
+}

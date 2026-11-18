@@ -1,0 +1,32 @@
+module finalizer_owned_results;
+pub domain Gate = 0..1;
+pub domain Done = 0..0;
+pub domain Code = 0..63;
+domain Payload = 0..7;
+domain Tiny = 0..0;
+resource R using good_stop;
+acquire()->Result[R,Code] = acquire;
+good_stop(take owner:R)->Result[Done,Code] = good_stop;
+repack(take owner:R)->Result[R,Code] = repack_ok;
+pub run(gate:Gate)->Result[Done,Code] {
+  match acquire() {
+    Err(code) => { return Err(code); }
+    Ok(held) => {
+      checked:Tiny := Tiny(gate);
+      match repack(held) {
+        Err(code) => { return Err(code); }
+        Ok(next) => {
+          match good_stop(next) {
+            Ok(_) => { return Ok(0); }
+            Err(code) => { return Err(code); }
+          }
+        }
+      }
+    }
+  }
+}
+
+scalar_probe(gate:Gate)->Result[Tiny,Tiny] {
+  if gate==0 { return Ok(0); }
+  return Err(0);
+}
