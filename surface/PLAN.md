@@ -683,3 +683,15 @@ policy cleanup and successful settlement before changing admission. Retain all
 existing profile limits and pending/retained/product/temporary/caller-owner
 boundaries. No new scoped join, target evidence or error-policy inference is
 claimed before that packet and its actual baseline.
+
+## Following candidate: closed record-valued match joins
+
+The [source-only feasibility note](design/record-match-values.md) selects a
+resource-free word-vector join for exact copyable records, with scalar or record
+outcome payloads. Reuse validated finite layouts, full fresh result lanes,
+recursive selected-value guards and snapshot assignment; never fabricate a zero
+default for positive fields. Preserve current scalar-only resource certificates,
+host/view/task exclusions and compound native S_ENTRY. Outcome-valued results
+remain a later gate. Freeze asymmetric records, aliases, selected/unselected
+traps and exact nominal/scoping refusals before permission or target execution.
+This candidate has no implementation, native or cost qualification yet.
