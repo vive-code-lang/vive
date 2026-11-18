@@ -54,25 +54,35 @@ their focused receipts. All original failed fixture/receiver attempts and
 additive corrections remain separately retained. Historical S019-S024 resource
 and earlier inference/package guides retain their own cohorts.
 
-## Broad regression and next work
+## Latest broad regression and next work
 
-Latest completed full remains2995 tests, zero failures/errors/skips at
-`d3454abe8173ffbdedfb1c515220a6128e858a29` / tools
-`81baeb9179b27bad09e6b788fbd44e7c522b8bc1`: actual0,8985 lifecycle events,
-637.084 unittest/641.045 supervised seconds. It predates this delivered batch.
-Original1816-test diagnostic failure remains separate.
+The accumulated batch full PASSES all3016 discovered tests, zero failures,
+errors or skips at source `84a5c7127a78f91476884c850093f29f6ec4be35` / tools
+`474f4763efe7c404e46836884e429f6ead72893e`. Actual suite/supervisor exit0,
+9048 exact start/success/stop events for3016 unique IDs; tool identities unchanged.
+Timings:709.080 unittest/712.818 suite/717.114 supervised seconds. No Cargo target
+was created. Ledger SHA256:
+`6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec`.
+Receipts persist locally under
+`.research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local`;
+release retention is pending. Prior2995 full and original1816 diagnostic failure
+keep their separate original pins. No benchmark/native theorem follows.
 
-After publishing this checkpoint, run ONE accumulated full for the completed
-query/Bool/stdlib/S025 batch, with stable HEAD/tools, durable per-test lifecycle
-ledger, subtest failure recording and an isolated owned Cargo target. Wrapper:
-`/tmp/vive-surface-batch-durable-full-numeric-outcome-20261118.py`; output:
-`/tmp/vive-surface-batch-full-numeric-outcome-20261118`. The run is planned, not
-yet passed. Record actual supervisor/suite/ledger results and preserve failures.
-No extra application baseline, browser or archive campaign is needed.
+#478 is the next main feature: compound joins over complete already admitted
+ordered ordinary duty lists. Only the compound count fence would change;
+policies, current caller limits, every-duty eligibility, sameState and newest-
+first consumption remain. One-file patch is scratch only:
+`/tmp/vive-multi-duty-aggregate-proposal-20261118.patch`.
+Independent12-row record2/Result3/named4 packet is being prepared under
+`/tmp/vive-multi-duty-aggregate-packet-20261118`. Both full-live and newest-owner-
+already-settled routes require observable aggregate scores and real LIFO close/
+finalization/live/sentinel checks. Close order alone does not establish join
+timing; Source/maps and distinct scores establish route. Finite cohort is not a
+shape/depth crossproduct proof. Freeze before targets and permission.
 
-During stable-source regression, prepare scratch-only proposals for copyable
-record/outcome joins retaining multiple already admitted ordinary owners, using
-complete ordered duty snapshots. Freeze two/three/four-owner close/trap cases
-before any relaxation. That next extension is proposed, not implemented.
-Complete resource/concurrency coverage, whole-agent cost target, production
-compiler and database parity remain unfinished. Keep implementing after checks.
+Adopt only the old record FENCES two-live-ordinary-record-site and S025
+TWO-OWNER.json actor through additive metadata. Preserve all frozen bytes and
+original failures; consuming/keep/pending/retained/operand/carrier/helper/raw/
+mapping and non-LIFO negatives remain. Complete resource/concurrency coverage,
+whole-agent cost target, production compiler and database parity stay open.
+Keep implementing without repeating full checks after every small step.

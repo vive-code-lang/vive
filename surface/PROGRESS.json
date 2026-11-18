@@ -105,7 +105,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "4d36953ddcf0930d68d2302773187f7662d8fd90",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Complete one accumulated full, then qualify compound joins over already admitted ordered ordinary duties.",
+  "next_milestone": "Deliver compound joins over complete admitted ordinary duty lists under #478.",
   "milestones": [
     {
       "id": "S0",
@@ -608,7 +608,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-OUTCOME-025 focused/reference/native qualified, D296/C308. Publish then run one accumulated full while preparing scratch next feature.",
+    "status": "S025 delivered and accumulated3016-test full passed with stable tools; #478 ordered compound duties next.",
     "implementation_revision": "474f4763efe7c404e46836884e429f6ead72893e",
     "frozen_packet_revision": "60d5468c1226394899e85bcb1000110d8a4eab46",
     "contract_revision": "f3997b7608487a263133ff11bdc042587e04ac68",
@@ -679,14 +679,32 @@
         "status": "previous2995 predates query/Bool/stdlib/S025; accumulated refresh planned at next stable batch",
         "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
         "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+      },
+      "latest_accumulated_full": {
+        "actual_exit": 0,
+        "source": "84a5c7127a78f91476884c850093f29f6ec4be35",
+        "tools_source": "474f4763efe7c404e46836884e429f6ead72893e",
+        "methods": 3016,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "events": 9048,
+        "unique_ids": 3016,
+        "tools_unchanged": true,
+        "unittest_seconds": 709.08,
+        "suite_seconds": 712.8176588429487,
+        "supervisor_seconds": 717.1136576140416,
+        "cargo_target_created": false,
+        "cargo_target": "/tmp/vive-surface-batch-full-numeric-outcome-20261118/cargo-target",
+        "ledger_sha256": "6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec"
       }
     },
     "guide": "surface/tests/resources/outcome-match-sites/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/resource-outcome-sites-linux-20261118-local",
-    "next": "One accumulated full with stable source/tools; scratch-only preparation for ordered ordinary-duty record/outcome joins beyond one owner.",
+    "next": "Freeze independent multi-owner compound packet, baseline controls/old refusals, adopt exact two old negatives, implement one-file count-fence removal and focused/native qualify.",
     "limits": [
       "Internal3-word/padding vectors are manual only, scalar wrappers do not expose them.",
-      "No new full/archive/browser/performance/native theorem claim until actual evidence.",
+      "Fresh3016 batch full passed at84a/tools474; archive/performance/native theorem claims remain open.",
       "Exact nominal authority, custody, Core ABI and private state boundaries remain unchanged."
     ]
   },

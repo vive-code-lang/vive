@@ -23,3 +23,12 @@ The old S023 keep-scope negative, S024 record controls and policy/multiple-owner
 raw-metadata refusals retain their existing scope. No old resource-outcome actor
 is adopted here. Prior full/native results do not automatically qualify this
 extension; no full/archive/browser/performance or native theorem claim follows.
+
+## Subsequent accumulated regression
+
+At source `84a5c7127a78f91476884c850093f29f6ec4be35` / tools474f4763e, the
+accumulated query/Bool/stdlib/S025 batch passes3016 tests with no failures,
+errors or skips. Actual supervisor/suite0,9048 exact lifecycle events for3016
+unique IDs and unchanged tool identities;709.080 unittest/717.114 supervised
+seconds. No Cargo target was created. This subsequent full does not replace
+any earlier qualification receipt or establish a native theorem/performance gain.
