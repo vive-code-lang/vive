@@ -55,6 +55,7 @@ class ResourceRecordSites(unittest.TestCase):
             path = ROOT / item['fixture']
             row = next(r for r in json.loads(path.read_text())['rows'] if r['id'] == item['id'])
             self.assertEqual(row['expected_code'], item['expected_code'])
+            row = dict(row, provider=row.get('provider', previous.COHORTS[0]['provider']))
             rows.append((row, path.parent))
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
