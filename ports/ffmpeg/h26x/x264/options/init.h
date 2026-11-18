@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include "x264_options_api.h"
+#include "vive_x264.h"
 
 static av_always_inline uint32_t xco_float_bits(float value)
 {

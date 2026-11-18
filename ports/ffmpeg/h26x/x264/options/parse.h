@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include "x264_options_api.h"
+#include "vive_x264.h"
 
 #if X264_BUILD >= 161
 #define XCO_BAD_ALLOC ((uint32_t)X264_PARAM_ALLOC_FAILED)

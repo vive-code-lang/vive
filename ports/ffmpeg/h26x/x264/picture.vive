@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Input picture lifetime, plane borrows and per-frame encoder metadata.
 import ../roi.vive
+import reconfigure.vive
 places: word
 arithmetic wrapping
 
@@ -14,7 +15,6 @@ extern c stamp job clock -> index count = ff_vxi_stamp
 extern c next_opaque job index = ff_vxi_next
 extern c frame_type job -> type forced = ff_vxi_type
 extern c set_type job type = ff_vxi_set_type
-extern c reconfigure job = ff_vxi_reconfigure
 extern c frame_features job -> cc udu = ff_vxi_features
 extern c caption job -> rc present = ff_vxi_caption
 extern c caption_slot job -> ok = ff_vxi_caption_slot
@@ -28,7 +28,6 @@ extern c attach_payload job index = ff_vxi_attach_payload
 extern c payload_count job -> count = ff_vxi_payload_count
 extern c release_payload job i = ff_vxi_release_payload
 extern c release_picture job = ff_vxi_release_picture
-extern c ready job = ff_vxi_ready
 
 extern c regions job -> present = ff_vxi_regions
 extern c roi_mode job -> aq interlaced warned = ff_vxi_roi_mode
@@ -37,7 +36,6 @@ extern c roi_storage job -> size stride = ff_vxi_roi_storage
 extern c allocate_offsets job blocks -> ok = ff_vxi_allocate_offsets
 extern c region job offset -> left top right bottom num den = ff_vxi_region
 extern c draw_region job cols rows left top right bottom num den range = ff_vxi_draw_region
-extern c discard_offsets job = ff_vxi_discard_offsets
 extern c attach_offsets job = ff_vxi_attach_offsets
 extern c roi_error job kind = ff_vxi_roi_error
 
@@ -52,7 +50,7 @@ extern c hint_warning job err = ff_vxi_hint_warning
 extern c dimensions job -> width height = ff_vxi_dimensions
 
 fn x264_roi_rectangle edit offsets:mutbytes cols rows left top right bottom num den range big
-  h26x_roi_rectangle offsets cols rows 16 left top right bottom num den range big ?
+  h26x_roi_rectangle(edit offsets, cols, rows, 16, left, top, right, bottom, num, den, range, big)?
 
 fn x264_mb_map job edit blocks:mutbytes cols rows changed count constant
   value = if changed then constant else 0
@@ -91,10 +89,9 @@ private fn prepare_regions job depth nomem invalid -> result
     offset -= stride
     left, top, right, bottom, num, den = region(job, offset)?
     if den == 0
-      discard_offsets job ?
       roi_error job 1 ?
       return invalid
-    draw_region job cols rows left top right bottom num den (51 + 6 * (depth - 8)) ?
+    draw_region(job,cols,rows,left,top,right,bottom,num,den,51+6*(depth-8))?
   attach_offsets job ?
   return 0
 
@@ -167,7 +164,7 @@ fn x264_input job present copy prft nomem invalid -> result
   if prft
     clock = clock_now()?
   index, count = stamp(job, clock)?
-  next_opaque job ((index + 1) % count) ?
+  next_opaque(job,(index + 1) % count)?
   kind, forced = frame_type(job)?
   if kind == 1
     type = if forced then 1 else 6
@@ -178,10 +175,9 @@ fn x264_input job present copy prft nomem invalid -> result
   else
     type = 0
   set_type job type ?
-  reconfigure job ?
+  x264_reconfigure job ?
   err = picture_metadata(job, depth, nomem, invalid)?
   if err >> 63
     discard_picture job ?
     return err
-  ready job ?
   return 0

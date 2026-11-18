@@ -7,6 +7,11 @@ import re
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from upstream.avcodec_client import compile_unit_probe
 
 W, H, N = 64, 48, 6
 
@@ -83,11 +88,11 @@ def main(stock, checked, output):
     with ThreadPoolExecutor() as pool:
         rows = list(pool.map(compare,variants))
     def inspect(build):
-        with (output/(build.name+"-state-build.log")).open("w") as log:
-            subprocess.run(["make","-f","Makefile","-f",Path(__file__).with_name("probe.mk").resolve(),
-                            "x264-options-probe",f"STOCK_SOURCE={(stock/'src').resolve()}"],cwd=build,
-                           stdout=log,stderr=subprocess.STDOUT,check=True)
-        return subprocess.check_output([build/"x264-options-probe"])
+        unit = "libavcodec/libx264.c"
+        with tempfile.TemporaryDirectory() as work:
+            exe = Path(work) / "probe"
+            compile_unit_probe(build, unit, HERE / "probe.c", exe, source=stock / "src" / unit)
+            return subprocess.check_output([exe])
 
     with ThreadPoolExecutor() as pool:
         control, candidate = pool.map(inspect, (stock, checked))
