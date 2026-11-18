@@ -9,7 +9,7 @@ Keep maintained inputs and independent expectations in Git beside their owner. P
 | Required generated deliverables | Track the paired spec HTML beside its Markdown, and approved brand sources, production imagery and licenses under `assets/brand/`. Keep preview renders and distribution bundles in ignored build output. |
 | Raw observations needed to inspect or reproduce a result | Publish a versioned asset in a private `vive-code-lang/vive` GitHub Release. Examples include per-sample timings, actor transcripts, disassembly used in an analysis and the first failed attempt that explains a fix. List the asset in the [catalog](catalog.json). |
 | Disposable or reusable local files | Use `/tmp/<task>/` for experiments and one-off outputs. Keep reusable baselines and local benchmark runs in `.research-cache/`, and builds in the tool's ignored output directory. Discard them when their users are finished. |
-| Private machine state | Keep machine-specific coordination settings in `.local/` and credentials in the configured secret store. Exclude private settings, credentials and private coordination history from commits and release bundles. |
+| Private machine state | Keep credentials in an OS secret store and private settings/history in a private location outside the repository, including its ignored directories. Do not symlink private files into the tree. Non-secret adapters may refer to external stores; exclude all private state from commits and release bundles. |
 
 If a captured input exposes a compiler bug, commit a small reproducer and an independent expected result with the regression test. Archive the original capture if it explains the failure or is needed for replay.
 
