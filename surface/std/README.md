@@ -14,7 +14,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
-| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length, transfer, splitting and capacity operations |
+| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -112,7 +112,8 @@ The module declares word elements and full-word count/value boundaries. These ar
 library transport contracts. `len(view vec)` returns the checked length without
 transferring ownership. Its temporary immutable Core reference ends on either
 exit before result guards. A Source view cannot be forwarded for edit or take.
-Generic elements, escaping borrowed views and capacity queries remain separate. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
+The matching `capacity(view vec)` observes allocated element slots through the
+same adapter. Generic elements and escaping borrowed views remain separate. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
 values and allocation cases at its original pins. A separate
 [shrink qualification](../tests/stdlib/vector-shrink/QUALIFIED.md) covers eight
 finite shrink_to/shrink_to_fit histories and their init/push/pop/release paths,

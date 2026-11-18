@@ -27,23 +27,30 @@ class StandardVector(unittest.TestCase):
 
     def test_public_library_and_vendored_bytes_have_exact_contracts(self):
         frozen = (PACKET / 'std/vector.vive').read_text()
-        added = 'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n'
-        self.assertEqual(LIBRARY.read_text().replace(added, ''), frozen)
-        self.assertEqual(LIBRARY.read_text().count(added), 1)
+        additions = [
+            'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n',
+            'pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];\n',
+        ]
+        production = LIBRARY.read_text()
+        for added in additions:
+            self.assertEqual(production.count(added), 1)
+            production = production.replace(added, '')
+        self.assertEqual(production, frozen)
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
             api = load(LIBRARY, provider).api()
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len'})
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity'})
             for name in ('Count', 'Value'):
                 self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
             self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})
             self.assertEqual(api['functions']['split_off']['result'],
                 {'Result': ['std.vector.Vector', 'std.vector.Refused']})
             self.assertEqual(api['functions']['release']['access'], {'vec': 'take'})
-            self.assertEqual(api['functions']['len']['access'], {'vec': 'view'})
-            self.assertEqual(api['functions']['len']['result'],
-                {'Result': ['std.vector.Count', 'std.vector.Refused']})
+            for name in ('len', 'capacity'):
+                self.assertEqual(api['functions'][name]['access'], {'vec': 'view'})
+                self.assertEqual(api['functions'][name]['result'],
+                    {'Result': ['std.vector.Count', 'std.vector.Refused']})
             self.assertTrue(api['functions']['append']['surface_only'])
 
     def test_split_application_emits_admitted_Core_in_both_modes(self):

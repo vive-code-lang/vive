@@ -104,6 +104,8 @@ fn is_empty<T>(data:ref<Vector<T>>) -> empty
 
 fn len<T>(vec:ref<Vector<T>>) -> size = vec.len
 
+fn capacity<T>(vec:ref<Vector<T>>) -> size = vec.capacity
+
 # Keep the prefix in its original allocation and dispose of the suffix in order.
 # A position beyond the initialized prefix leaves the vector unchanged.
 namespace

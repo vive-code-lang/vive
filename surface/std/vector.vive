@@ -12,6 +12,7 @@ pub push(edit vec:Vector,item:Value)->Result[Done,Refused] = vector_push[word];
 pub pop(edit vec:Vector)->Result[Value,Empty] = vector_pop[word];
 pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];
 pub release(take vec:Vector)->Result[Done,Done] = vector_drop[word];
+pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];
 pub reserve(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve[word];
 pub reserve_exact(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve_exact[word];
 pub shrink_to(edit vec:Vector,minimum:Count)->Result[Done,Refused] = vector_shrink_to[word];
