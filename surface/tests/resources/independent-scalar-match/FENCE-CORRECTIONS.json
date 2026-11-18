@@ -1,0 +1,22 @@
+{
+  "schema": "independent-scalar-match-fence-corrections-1",
+  "frozen_fixture": "surface/tests/resources/independent-scalar-match/ADDITIVE-FENCES.json",
+  "frozen_sha256": "35d4e959bc0d7c617ecec23e23d0135bf00ee54653bade2c1b378574817b7bc2",
+  "original_observation": {
+    "source_revision": "8f85ea5eaff70d2e1c3b7960fd43f5df2d6a07bb",
+    "focused_actual_exit": 1,
+    "case": "unselected-external-provider",
+    "stage": "control admission",
+    "diagnostic": "S_LIBRARY: raw_identity: unexpected or duplicate parameter gate",
+    "boundary_coverage": false
+  },
+  "rows": [
+    {
+      "id": "unselected-external-provider",
+      "from": "native_probe(gate:Gate)->Result[Tiny,Code] = raw_identity;",
+      "to": "native_probe(x:Gate)->Result[Tiny,Code] = raw_identity;",
+      "occurrences_per_source": 1,
+      "reason": "The unchanged actual provider names its input x. Correct only the Source external formal name in both treatments; arguments and expected purity refusal remain unchanged."
+    }
+  ]
+}

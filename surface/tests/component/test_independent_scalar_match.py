@@ -13,6 +13,17 @@ PACKET=ROOT/'surface/tests/resources/independent-scalar-match'
 CASES=json.loads((PACKET/'CASES.json').read_text())
 FENCES=json.loads((PACKET/'ADDITIVE-FENCES.json').read_text())
 ADOPTION=json.loads((PACKET/'ADOPTION.json').read_text())
+CORRECTIONS=json.loads((PACKET/'FENCE-CORRECTIONS.json').read_text())
+
+
+def fence_source(row,key):
+    changes=[c for c in CORRECTIONS['rows'] if c['id']==row['id']]
+    if not changes:return row[key]
+    if len(changes)!=1:raise AssertionError('one exact named correction required')
+    change=changes[0];source=row[key]
+    if source.count(change['from'])!=change['occurrences_per_source']:
+        raise AssertionError('frozen correction anchor differs')
+    return source.replace(change['from'],change['to'])
 
 
 class IndependentScalarMatch(unittest.TestCase):
@@ -42,6 +53,8 @@ class IndependentScalarMatch(unittest.TestCase):
 
     def test_each_profile_refusal_has_an_admitted_actual_provider_control(self):
         self.assertEqual(len(FENCES['rows']),10)
+        self.assertEqual(hashlib.sha256((ROOT/CORRECTIONS['frozen_fixture']).read_bytes()).hexdigest(),CORRECTIONS['frozen_sha256'])
+        self.assertEqual([r['id'] for r in CORRECTIONS['rows']],['unselected-external-provider'])
         with tempfile.TemporaryDirectory() as directory:
             directory=Path(directory);ordinary=self.provider(ROOT/CASES['provider'],directory)
             for row in FENCES['rows']:
@@ -55,8 +68,8 @@ class IndependentScalarMatch(unittest.TestCase):
                         provider=directory/'combined.vive';provider.write_bytes(b'\n'.join(parts))
                         library=self.provider(provider,directory)
                     path=directory/(row['id']+'.vive')
-                    load(path,library,source=row['control'])
-                    with self.assertRaises(Diagnostic) as caught:load(path,library,source=row['candidate'])
+                    load(path,library,source=fence_source(row,'control'))
+                    with self.assertRaises(Diagnostic) as caught:load(path,library,source=fence_source(row,'candidate'))
                     self.assertEqual(caught.exception.code,row['expected_code'])
                     self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
@@ -72,8 +85,8 @@ class IndependentScalarMatch(unittest.TestCase):
                 self.assertEqual(row['expected_code'],change['historical_code'])
                 self.assertIsNone(change['current_code'])
                 library=self.provider(ROOT/row['provider'],directory)
-                self.assertEqual(load(directory/'control.vive',library,source=row['control']).api('run'),
-                                 load(directory/'candidate.vive',library,source=row['candidate']).api('run'))
+                self.assertEqual(load(directory/'control.vive',library,source=fence_source(row,'control')).api('run'),
+                                 load(directory/'candidate.vive',library,source=fence_source(row,'candidate')).api('run'))
 
 
 if __name__=='__main__':unittest.main()
