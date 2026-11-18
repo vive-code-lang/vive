@@ -1,0 +1,7 @@
+module effects;
+pub domain N = 0..9;
+pub leaf(x:N)->N !{spawn} { return x; }
+relay(x:N)->N { return leaf(x); }
+pub run(x:N)->N !{spawn} { return relay(x); }
+pub pure(x:N)->N { return x; }
+pub empty(x:N)->N !{} { return x; }
