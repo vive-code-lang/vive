@@ -18,16 +18,6 @@ def annotated (t : Token) : Solve Ty := do
 private def expected? (t : Option Token) : Solve (Option Var) := do
   match t with | none => return none | some name => return some (← fresh (some (← annotated name)))
 
-private def openFields (tag : Token) (names : Array Token) (v : Ty) : Solve Unit := do
-  let env := (← get).env
-  let some (_,fields) := (env.alternatives v).find? (fun arm => arm.1 == tag.text)
-    | atSite tag.toSite "S_MATCH" s!"unknown alternative {tag.text} for {v}"
-  if fields.size != names.size then atSite tag.toSite "S_MATCH" s!"{tag.text} requires {fields.size} payload bindings"
-  for (t,ty) in names.zip fields do
-    if t.text == "_" then
-      if env.isResource ty then atSite t.toSite "S_RESOURCE" "an acquired owner cannot be discarded"
-    else bind t (← fresh (some ty))
-
 private def outcome (e : Expr) : Solve Ty := do
   let v ← expression e
   let ty ← known e.site v "match requires an exact outcome contract"
@@ -127,7 +117,7 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
       for (tag,names,body) in arms do
         if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
         seen := seen.insert tag.text
-        let term ← nested do openFields tag names ty; statements body
+        let term ← nested do bindOutcomeFields tag names ty; statements body
         terminal := terminal && term
       let missing := ((← get).env.alternatives ty).filter (!seen.contains ·.1)
       if !missing.isEmpty then atSite t.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
@@ -140,7 +130,7 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
         atSite tag.toSite "S_RESOURCE" "scalar pattern bindings cannot discard resource alternatives"
       if (env.alternatives ty).size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
       unless ← nested (statements otherwise) do atSite tag.toSite "S_CONTROL" "pattern binding else must return, break or continue on every path"
-      openFields tag names ty
+      bindOutcomeFields tag names ty
     | .capture t e =>
       unless capturePrefix do atSite t.toSite "S_UNSUPPORTED" "host captures require a leading function declaration prefix"
       bind t (← hostCapture e)

@@ -32,6 +32,7 @@ mutual
         let a ← expression path binder arg
         s := ⟨s.nodes+a.nodes,s.calls++a.calls⟩
       return s
+    | .matchValue t .. => failAt path t.toSite "S_UNSUPPORTED" "numeric templates do not yet admit match values"
     | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
   private partial def statements (path binder : String) (body : Array Stmt) : Except String Shape := do
     let mut s : Shape := {}
@@ -92,6 +93,7 @@ mutual
         unless fn.params.size == args.size do
           failAt path t.toSite "S_ARITY" s!"{t.text} expects {fn.params.size} arguments"
       for a in args do scopedExpression env definitions path binder locals a
+    | .matchValue t .. => failAt path t.toSite "S_UNSUPPORTED" "numeric templates do not yet admit match values"
     | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
 
   /-- This checks lexical validity without choosing a representative domain.

@@ -85,7 +85,7 @@ private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr)
     unless readonly (← typeAt fn base) do bad e.site
     discard <| captureRoot fn base
     pureExpr types fn index
-  | .window .. | .spawn .. | .awaitTask .. => bad e.site
+  | .window .. | .spawn .. | .awaitTask .. | .matchValue .. => bad e.site
 
 private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) : Except String Unit := do
   for stmt in body do

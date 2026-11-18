@@ -21,6 +21,10 @@ mutual
     | .index x at_ i => do return .index (← r.expr x) at_ (← r.expr i)
     | .window x at_ a b => do return .window (← r.expr x) at_ (← r.expr a) (← r.expr b)
     | .propagate t x => do return .propagate t (← r.expr x)
+    | .matchValue t value arms => do
+      let arms ← arms.mapM fun (tag,names,arrow,value) => do
+        return (tag,names,arrow,← r.expr value)
+      return .matchValue t (← r.expr value) arms
     | .spawn t b => do return .spawn t (← b.mapM r.stmt)
     | .awaitTask t x => do return .awaitTask t (← r.expr x)
     | x => pure x

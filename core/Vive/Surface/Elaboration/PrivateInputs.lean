@@ -133,6 +133,22 @@ private partial def probe (expr : Expr) (expected : Option Var := none) (deferTa
     return ← cell
   | .index a _ b => discard <| probe a; discard <| probe b; cell
   | .window a _ lo hi => discard <| probe lo; discard <| probe hi; probe a
+  | .matchValue _ value arms =>
+    let input ← probe value
+    let ty ← observe input
+    let result ← attach (← cell) expected
+    let visible := (← get).locals
+    for (tag,names,_,arm) in arms do
+      modify fun q => {q with locals := visible}
+      if let some ty := ty then
+        if let some (_,fields) := ((← get).types.alternatives ty).find? (·.1 == tag.text) then
+          for (name,field) in names.zip fields do
+            if name.text != "_" then
+              let v ← cell (some field)
+              modify fun q => {q with locals := q.locals.insert name.text v}
+      discard <| probe arm (some result)
+    modify fun q => {q with locals := visible}
+    return result
   | .spawn .. | .awaitTask .. => cell
 
 private def scope (action : Discover Unit) : Discover Unit := do

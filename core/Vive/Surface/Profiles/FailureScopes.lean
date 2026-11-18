@@ -41,6 +41,7 @@ private partial def visitExpr (acquires : Std.HashSet String) (b : Body) (e : Ex
     return child (if whole then b else {b with nestedPropagation := b.nestedPropagation <|> some n.toSite}) x
   | .binary _ a c | .index a _ c => return child (child b a) c
   | .window a _ c d => return child (child (child b a) c) d
+  | .matchValue _ value arms => return arms.foldl (fun a (_,_,_,e) => child a e) (child b value)
   | .unary _ x | .field x _ | .awaitTask _ x => return child b x
   | _ => return b
 

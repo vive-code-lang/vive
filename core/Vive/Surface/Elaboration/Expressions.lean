@@ -7,6 +7,16 @@ namespace Vive.Surface.Elaboration
 
 def boolTy := Ty.named "Bool"
 
+def bindOutcomeFields (tag : Token) (names : Array Token) (v : Ty) : Solve Unit := do
+  let env := (← get).env
+  let some (_,fields) := (env.alternatives v).find? (fun arm => arm.1 == tag.text)
+    | atSite tag.toSite "S_MATCH" s!"unknown alternative {tag.text} for {v}"
+  if fields.size != names.size then atSite tag.toSite "S_MATCH" s!"{tag.text} requires {fields.size} payload bindings"
+  for (t,ty) in names.zip fields do
+    if t.text == "_" then
+      if env.isResource ty then atSite t.toSite "S_RESOURCE" "an acquired owner cannot be discarded"
+    else bind t (← fresh (some ty))
+
 private def viewArgument (s : Site) (actual required : Ty) : Solve Unit := do
   if actual != required && !(actual == .view .mutableBytes && required == .view .bytes) then
     atSite s "S_VIEW" "argument requires the declared view capability"
@@ -46,7 +56,7 @@ mutual
     modify fun q => {q with depth := depth+1}
     if let some v := expected then
       if let some ty ← typeOf v then
-        if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .propagate ..) then
+        if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .propagate .. | .matchValue ..) then
           atSite e.site "S_RESULT" "expected an outcome constructor, local or helper call"
     let var ← expressionCore e expected
     if let some context := expected then
@@ -285,6 +295,38 @@ mutual
         atSite e.site "S_UNSUPPORTED" "word projections require an immediate explicit domain conversion"
       if ty matches .host _ | .hostSlice _ | .view _ | .text then atSite e.site "S_UNSUPPORTED" "host/view descriptors are not ordinary Source values"
       return v
+    | .matchValue keyword value arms =>
+      let q ← get
+      let restricted : Ty → Bool
+        | .view _ | .host _ | .hostSlice _ | .text => true
+        | _ => false
+      if !q.env.resources.isEmpty || !q.env.ownerTypes.isEmpty || !q.env.privateCarriers.isEmpty ||
+          !q.env.hosts.isEmpty || q.task || q.env.signatures.toList.any (fun (_,f) =>
+            f.effects.contains "spawn" || restricted f.result || f.params.any (fun p => restricted p.2)) then
+        atSite keyword.toSite "S_UNSUPPORTED" "scalar match values require a resource-free graph without host, view or task contexts"
+      let some result := expected
+        | atSite keyword.toSite "S_INFERENCE" "scalar match values require an already determined result context"
+      let resultTy ← known keyword.toSite result "scalar match values require an already determined result context"
+      unless q.env.isScalar resultTy do
+        atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar numeric domain or Bool"
+      let input ← expression value
+      let inputTy ← known value.site input "match requires an exact outcome contract"
+      let alternatives := q.env.alternatives inputTy
+      unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
+          alternatives.all (fun arm => arm.2.all q.env.isScalar) do
+        atSite value.site "S_UNSUPPORTED" "match values require a copyable scalar-payload outcome"
+      let mut seen : Std.HashSet String := {}
+      for (tag,names,_,arm) in arms do
+        if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"
+        seen := seen.insert tag.text
+        nested do
+          bindOutcomeFields tag names inputTy
+          discard <| expression arm (some result)
+          stored arm
+      let missing := alternatives.filter (!seen.contains ·.1)
+      unless missing.isEmpty do
+        atSite keyword.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
+      note keyword.toSite result
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"
     | .propagate t a =>
       if (← get).rhs != some e.site.key then modify fun q => {q with propagation := q.propagation <|> some t.toSite}

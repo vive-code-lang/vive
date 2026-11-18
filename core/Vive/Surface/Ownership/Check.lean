@@ -230,6 +230,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         unless live.any (fun d => d.identity == .inl v.token.toSite.key) do
           problem c t.toSite "owner is unavailable or already consumed"
     return live
+  | .matchValue t .. => problem c t.toSite "scalar match values require a resource-free graph"
   | .unary _ a | .field a _ | .awaitTask _ a => eval c ls live a
   | .index a _ b => eval c ls (← eval c ls live a) b
   | .window a _ b z => eval c ls (← eval c ls (← eval c ls live a) b) z

@@ -1,0 +1,23 @@
+{
+  "schema": "returned-match-scalar-value-adoption-1",
+  "status": "prospective exact adoption; new implementation targets not yet run",
+  "historical_fixture_revision": "b5137e231ca4ed54b876fc7c837d55faaaa76a49",
+  "historical_fixture": "surface/tests/returned-match/NEGATIVES.json",
+  "successor_profile": "scalar-match-value",
+  "rule": "Preserve all twelve frozen sources and historical codes. Only these exact named rows change under scalar value-expression support; the remaining ten retain their original diagnostics. Admission here requires checked Source and both checked Core call modes, without a new runtime claim.",
+  "rows": [
+    {
+      "id": "binding-expression",
+      "historical_code": "S_SYNTAX",
+      "current_code": "S_RETURN",
+      "reason": "The explicit Out binding supplies the exact scalar context. The original still lacks a terminal return; completing it with return picked admits.",
+      "completed_source": "module returned_match;\npub domain N = 0..9;\npub domain Mode = 0..2;\npub domain Out = 0..31;\ndomain Code = 0..0;\nchoose(n:N)->Result[N,Code] {\n  if n==0 { return Err(0); }\n  return Ok(n);\n}\npub run(n:N,mode:Mode)->Out {\n  picked:Out := match choose(n) {\n    Ok(value) => Out(value)+Out(mode);\n    Err(error) => (Out(10)+Out(error))/(Out(1)-Out(mode));\n  };\n  return picked;\n}\n"
+    },
+    {
+      "id": "parenthesized-expression",
+      "historical_code": "S_SYNTAX",
+      "current_code": null,
+      "reason": "The enclosing Out return supplies the exact scalar context through parentheses. The unchanged frozen source now admits."
+    }
+  ]
+}

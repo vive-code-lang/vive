@@ -43,6 +43,9 @@ mutual
     | .index root _ i => node "index" [("root",expression heads root),("position",expression heads i)]
     | .window root _ l r => node "window" [("root",expression heads root),("first",expression heads l),("stop",expression heads r)]
     | .propagate _ a => node "propagate" [("arg",expression heads a)]
+    | .matchValue _ value arms => node "matchValue" [
+        ("value",expression heads value),("arms",.arr <| arms.map fun (tag,names,arrow,value) =>
+          Json.mkObj [("tag",token tag),("names",tokens names),("arrow",token arrow),("value",expression heads value)])]
     | .spawn n body => node "spawn" [("group",token n),("body",statements heads body)]
     | .awaitTask _ a => node "await" [("arg",expression heads a)]
 

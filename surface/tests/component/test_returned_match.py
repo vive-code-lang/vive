@@ -14,6 +14,7 @@ PACKET=ROOT/'surface/tests/returned-match'
 CASES=json.loads((PACKET/'CASES.json').read_text())
 ORIGINS=json.loads((PACKET/'ORIGINS.json').read_text())
 NEGATIVES=json.loads((PACKET/'NEGATIVES.json').read_text())['rows']
+ADOPTION=json.loads((PACKET/'ADOPTION.json').read_text())
 CANDIDATE=(PACKET/'candidate.vive').read_text()
 CONTROL=(PACKET/'control.vive').read_text()
 
@@ -86,12 +87,39 @@ class ReturnedMatch(unittest.TestCase):
         self.assertEqual(len(set(sites)),2)
         self.assertNotIn((marker['line'],marker['column']),sites)
 
-    def test_all_twelve_frozen_negatives_keep_exact_diagnostic_categories(self):
+    def test_twelve_frozen_negatives_use_only_explicit_scalar_value_adoptions(self):
         self.assertEqual(len(NEGATIVES),12)
+        adopted={row['id']:row for row in ADOPTION['rows']}
+        self.assertEqual(set(adopted),{'binding-expression','parenthesized-expression'})
+        self.assertEqual(len(adopted),len(ADOPTION['rows']))
         for row in NEGATIVES:
+            adoption=adopted.get(row['id'])
+            if adoption:
+                self.assertEqual(row['expected_code'],adoption['historical_code'])
+                if adoption['current_code'] is None:continue
+            expected=adoption['current_code'] if adoption else row['expected_code']
             with self.subTest(case=row['id']),self.assertRaises(Diagnostic) as caught:
                 check(row['source'])
-            self.assertEqual(caught.exception.code,row['expected_code'])
+            self.assertEqual(caught.exception.code,expected)
+
+    def test_adopted_parenthesized_and_completed_binding_values_admit(self):
+        frozen={row['id']:row for row in NEGATIVES}
+        for row in ADOPTION['rows']:
+            source=row.get('completed_source',frozen[row['id']]['source'])
+            with self.subTest(case=row['id']):
+                checked=check(source)
+                self.assertIn('run',checked.api()['functions'])
+                tree=parse(source)
+                self.assertEqual(sum(n['kind']=='matchValue' for n in nodes(tree)),1)
+                for mode in ('inline','shared'):
+                    core,mapping=export(checked,'run',calls=mode)
+                    self.assertTrue(mapping)
+                    with tempfile.TemporaryDirectory() as directory:
+                        path=Path(directory)/'adopted.vive';path.write_text(core)
+                        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',path],
+                                           capture_output=True,text=True,timeout=120)
+                        self.assertEqual(run.returncode,0,
+                                         f'actual Core exit {run.returncode}\n{run.stdout}{run.stderr}')
 
     def test_existing_explicit_return_arms_and_bare_expression_fences_stay_unchanged(self):
         source='module m; domain N=0..9; sum R { V(N), E } f(r:R)->N { BODY }'

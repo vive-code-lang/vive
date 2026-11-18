@@ -24,6 +24,7 @@ mutual
     | .binary _ x y | .index x _ y => expression (expression a x) y
     | .unary _ x | .field x _ | .propagate _ x | .awaitTask _ x => expression a x
     | .window x _ lo hi => expression (expression (expression a x) lo) hi
+    | .matchValue _ value arms => arms.foldl (fun s (_,_,_,e) => expression s e) (expression a value)
     | .spawn _ body => body.foldl statement a
     | .literal .. | .boolean .. | .name _ => a
   private partial def statement (a : Scan) (s : Stmt) : Scan :=

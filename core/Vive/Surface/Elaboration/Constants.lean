@@ -95,6 +95,12 @@ mutual
     | .field r _ | .propagate _ r | .awaitTask _ r => discard <| foldExpr r; return none
     | .index r _ i => discard <| foldExpr r; discard <| foldExpr i; return none
     | .window r _ lo hi => discard <| foldExpr r; discard <| foldExpr lo; discard <| foldExpr hi; return none
+    | .matchValue _ value arms =>
+      discard <| foldExpr value
+      -- All arms retain static checks, but a dynamic selection is never folded
+      -- by evaluating both branches or guessing one selected result.
+      for (_,_,_,arm) in arms do discard <| foldExpr arm
+      return none
     | .spawn _ body => foldBlock body; return none
 
   private partial def foldBlock (body : Array Stmt) : Fold Unit := do

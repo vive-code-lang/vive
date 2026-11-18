@@ -49,6 +49,9 @@ private partial def arguments (c : Context) : Expr → Except String Unit
       if let some arg := args[0]? then
         unless arg matches .name _ do blame c arg.site "wrapper construction requires a named owner"
     args.forM (arguments c)
+  | .matchValue _ value arms => do
+    arguments c value
+    for (_,_,_,arm) in arms do arguments c arm
   | .unary _ e | .field e _ | .propagate _ e | .awaitTask _ e => arguments c e
   | .binary _ a b | .index a _ b => do arguments c a; arguments c b
   | .window e _ lo hi => do arguments c e; arguments c lo; arguments c hi
