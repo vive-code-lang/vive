@@ -82,9 +82,17 @@ class IndependentScalarMatch(unittest.TestCase):
                         library=self.provider(provider,directory)
                     path=directory/(row['id']+'.vive')
                     load(path,library,source=fence_source(row,'control'))
-                    with self.assertRaises(Diagnostic) as caught:load(path,library,source=fence_source(row,'candidate'))
-                    self.assertEqual(caught.exception.code,row['expected_code'])
-                    self.assertNotEqual(caught.exception.code,'S_SYNTAX')
+                    if row['id'] in {'direct-live-owner-context','empty-site-in-owner-producing-function'}:
+                        adoption=json.loads((ROOT/'surface/tests/resources/unchanged-scalar-match/ADOPTION.json').read_text())
+                        changes={r['id']:r for r in adoption['rows']}
+                        self.assertEqual(set(changes),{'direct-live-owner-context','empty-site-in-owner-producing-function'})
+                        self.assertEqual(changes[row['id']]['historical_code'],row['expected_code'])
+                        self.assertIsNone(changes[row['id']]['current_code'])
+                        load(path,library,source=fence_source(row,'candidate'))
+                    else:
+                        with self.assertRaises(Diagnostic) as caught:load(path,library,source=fence_source(row,'candidate'))
+                        self.assertEqual(caught.exception.code,row['expected_code'])
+                        self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
     def test_exact_historical_combined_graph_refusal_adopts_only_pure_helper(self):
         historical=ROOT/ADOPTION['historical_fixture']

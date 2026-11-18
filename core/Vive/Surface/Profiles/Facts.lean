@@ -8,6 +8,7 @@ namespace Vive.Surface.Profiles
 structure BodyFacts where
   count : Option Site := none
   scalarMatch : Option Site := none
+  scalarMatches : Array Expr := #[]
   window : Option Site := none
   subscript : Option Site := none
   windowCalls : Array (Token × Site × Bool) := #[]
@@ -32,7 +33,8 @@ mutual
     | .binary _ x y => exprFacts (exprFacts s x) y
     | .index x at_ y => exprFacts (exprFacts {s with subscript := s.subscript <|> some at_} x) y
     | .matchValue t value arms => arms.foldl (fun a (_,_,_,e) => exprFacts a e)
-        (exprFacts {s with scalarMatch := s.scalarMatch <|> some t.toSite} value)
+        (exprFacts {s with scalarMatch := s.scalarMatch <|> some t.toSite,
+          scalarMatches := s.scalarMatches.push (.matchValue t value arms)} value)
     | .spawn _ body => body.foldl stmtFacts s
     | .name _ | .literal .. | .boolean .. => s
   private partial def stmtFacts (s : BodyFacts) : Stmt → BodyFacts
@@ -53,6 +55,9 @@ end
 
 /-- Expression matches only; ordinary statement matches do not request this profile. -/
 def scalarMatchSite? (body : Array Stmt) : Option Site := (body.foldl stmtFacts {}).scalarMatch
+
+/-- Include nested expression matches; caller context is not a purity root. -/
+def scalarMatchValues (body : Array Stmt) : Array Expr := (body.foldl stmtFacts {}).scalarMatches
 
 structure FunctionFacts where
   decl : Decl

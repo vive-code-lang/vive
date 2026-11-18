@@ -28,7 +28,7 @@ private structure Walk where
   fn : FunctionDecl
   result : Ty
   checked : Option CheckedFunction := none
-  independentScalarMatch : Bool := false
+  scalarMatchSites : Std.HashSet (Nat × Nat) := {}
   expected : List Duty := []
   loops : Option (List Duty) := none
   /-- Only an outermost loop BODY can request an iteration-local acquisition. -/
@@ -236,8 +236,16 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
   | .matchValue t value arms =>
     let some checked := c.checked
       | problem c t.toSite "resource scalar matches require checked ownership metadata" "S_UNSUPPORTED"
-    unless c.independentScalarMatch && live.isEmpty do
-      problem c t.toSite "resource scalar matches require a certified duty-free scalar helper" "S_UNSUPPORTED"
+    unless c.scalarMatchSites.contains t.toSite.key do
+      problem c t.toSite "resource scalar matches require checked expression purity" "S_UNSUPPORTED"
+    let ordinary := match live with
+      | [] => true
+      | [d] => !d.retained && d.policy.isNone && d.operand.isNone &&
+          c.model.types.isResource d.ty &&
+          (c.model.types.resources[d.ty.spelling]?).any Option.isSome
+      | _ => false
+    unless ordinary do
+      problem c t.toSite "scalar matches preserve zero or one ordinary unscoped local owner" "S_UNSUPPORTED"
     let some result := checked.exprs[t.toSite.key]?
       | problem c t.toSite "resource scalar match result metadata is missing" "S_UNSUPPORTED"
     let some input := checked.exprs[value.site.key]?
@@ -247,7 +255,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
       problem c t.toSite "resource scalar matches require exact scalar result and payload contracts" "S_UNSUPPORTED"
     let entry ← eval c ls live value
-    unless entry.isEmpty do problem c value.site "scalar match scrutinee changes owner custody"
+    unless sameState live entry do problem c value.site "scalar match scrutinee changes owner custody"
     for (tag,names,_,arm) in arms do
       let some (_,fields) := variants.find? (·.1 == tag.text)
         | problem c tag.toSite "unknown scalar match alternative" "S_MATCH"
@@ -259,7 +267,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
             problem c name.toSite "scalar match payload metadata differs" "S_UNSUPPORTED"
           -- Payload scope shadows even a same-spelled consumed outer owner.
           locals := locals.insert name.text ⟨name,field⟩
-      unless (← eval c locals entry arm).isEmpty do
+      unless sameState entry (← eval c locals entry arm) do
         problem c arm.site "scalar match arm changes owner custody"
     return entry
   | .unary _ a | .field a _ | .awaitTask _ a => eval c ls live a
@@ -517,7 +525,7 @@ structure Context where
   model : Model
   byName : Std.HashMap String CheckedFunction
   authored : Std.HashSet String
-  independentScalarMatches : Std.HashSet String := {}
+  scalarMatchSites : Std.HashMap String (Std.HashSet (Nat × Nat)) := {}
   acquires : Std.HashSet String
   produces : Std.HashSet String
   terminals : Std.HashSet String
@@ -585,7 +593,7 @@ private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl
     (result : Ty) (ownerLimit : Nat) (singleOwner : Std.HashSet String) : Walk := {
   path, model := ctx.model, fn, ownerLimit, result
   checked := ctx.byName[name]?
-  independentScalarMatch := ctx.independentScalarMatches.contains name
+  scalarMatchSites := ctx.scalarMatchSites.getD name {}
   selected := singleOwner.contains name
   authored := ctx.authored
   acquires := ctx.acquires
@@ -597,21 +605,63 @@ private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl
   iterationFamily := ctx.iterationFamily
 }
 
-/-- Derive authority from actual checked bodies, never a caller-supplied permit.
-    Whole-function purity is stronger than an empty duty list at one site. -/
-private def independentScalarMatches (types : TypeEnv) (typed : Array CheckedFunction) :
-    Except String (Std.HashSet String) := do
-  let mut certified : Std.HashSet String := {}
+private structure MatchProof where
+  roots : Std.HashSet String := {}
+  sites : Std.HashSet (Nat × Nat) := {}
+
+private abbrev MatchCheck := StateT MatchProof (Except String)
+
+/-- Every actual subtree node carries its checked type and call resolution.
+    Resource operations elsewhere in the caller are deliberately not roots. -/
+private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFunction)
+    (e : Expr) : MatchCheck Unit := do
+  let bad : String → MatchCheck Unit := fun message =>
+    liftM <| failAt checked.path e.site "S_UNSUPPORTED" message
+  let some info := checked.exprs[e.site.key]?
+    | bad "scalar match expression requires checked metadata for every node"
+  unless Elaboration.Templates.scalarOrResult types info.type do
+    bad "scalar match expression cannot reference owners or non-scalar values"
+  match e with
+  | .literal .. | .boolean .. | .name _ => pure ()
+  | .unary _ a => pureScalarExpression types checked a
+  | .binary _ a b =>
+    pureScalarExpression types checked a
+    pureScalarExpression types checked b
+  | .call _ args =>
+    match info.call with
+    | some (.procedure name) => modify fun p => {p with roots := p.roots.insert name}
+    | some (.convert _) | some (.alternative ..) => pure ()
+    | _ => bad "scalar match calls require an exact checked scalar conversion, Result constructor or pure Source procedure"
+    for a in args do pureScalarExpression types checked a
+  | .matchValue t value arms =>
+    pureScalarExpression types checked value
+    for (_,_,_,arm) in arms do pureScalarExpression types checked arm
+    modify fun p => {p with sites := p.sites.insert t.toSite.key}
+  | _ => bad "scalar match expressions exclude propagation, views, host paths and task operations"
+
+/-- Exact function/site authority is derived internally. Pure helpers with no
+    duties retain admission; a caller can own resources outside the subtree. -/
+private def certifyScalarMatchSites (types : TypeEnv) (typed : Array CheckedFunction) :
+    Except String (Std.HashMap String (Std.HashSet (Nat × Nat))) := do
+  let mut certified : Std.HashMap String (Std.HashSet (Nat × Nat)) := {}
   if types.resources.isEmpty then return certified
+  let mut roots : Std.HashSet String := {}
   for checked in typed do
     let .function fn := checked.decl.value | continue
     let .statements body := fn.body | continue
-    let some site := Profiles.scalarMatchSite? body | continue
-    unless types.isScalar checked.result && checked.params.all (fun p => types.isScalar p.2) &&
+    let expressions := Profiles.scalarMatchValues body
+    if expressions.isEmpty then continue
+    unless Elaboration.Templates.scalarOrResult types checked.result &&
+        checked.params.all (fun p => Elaboration.Templates.scalarOrResult types p.2) &&
         fn.params.all (fun p => p.mode == .value) do
-      failAt checked.path site "S_UNSUPPORTED" "resource scalar matches require a whole pure scalar helper"
-    certified := certified.insert checked.decl.name.text
-  Elaboration.Templates.checkPure types typed certified
+      failAt checked.path expressions[0]!.site "S_UNSUPPORTED" "scalar match callers require value-only scalar or scalar-payload Result contracts"
+    let run : MatchCheck Unit := do
+      for e in expressions do
+        unless (← get).sites.contains e.site.key do pureScalarExpression types checked e
+    let (_,proof) ← run.run {roots}
+    roots := proof.roots
+    certified := certified.insert checked.decl.name.text proof.sites
+  Elaboration.Templates.checkPure types typed roots "scalar match expression callees"
   return certified
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
@@ -658,7 +708,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
   -- Closed numeric instances are checked functions outside the authored module
   -- declaration array. Their certified match bodies still need the duty walk.
   for (name,checked) in ctx.byName do
-    unless checked.path == path && ctx.independentScalarMatches.contains name && !funcs.contains name do continue
+    unless checked.path == path && ctx.scalarMatchSites.contains name && !funcs.contains name do continue
     let .function fn := checked.decl.value | continue
     let .statements stmts := fn.body | continue
     let some sig := types.signatures[name]?
@@ -674,8 +724,8 @@ def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed
     (storedProviders : Std.HashSet String := {})
     (phasePermission : Iteration.Permission := {}) : Except String (Array Plan) := do
   let ctx := prepare units types typed storedProviders phasePermission
-  let certified ← independentScalarMatches types typed
-  let ctx := {ctx with independentScalarMatches := certified}
+  let certified ← certifyScalarMatchSites types typed
+  let ctx := {ctx with scalarMatchSites := certified}
   let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}
