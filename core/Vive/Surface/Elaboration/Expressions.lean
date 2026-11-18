@@ -48,6 +48,45 @@ private def hostPath (e : Expr) : Solve (Option Host.Path) := do
 private def packedLayout (n : String) : Bool :=
   if let .ok l := Core.ByteLayout.parse n then l != .u8 else false
 
+/-- Read only independent exact arm-root evidence. Payload names shadow outer
+    locals structurally; no arm checking, speculative calls or template request. -/
+private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Solve (Option Ty) := do
+  let q ← get
+  match arm with
+  | .name t =>
+    if let some ty := payloads[t.text]? then return some ty
+    if let some loc := q.locals[t.text]? then return ← typeOf loc.var
+    return none
+  | .boolean .. => return some boolTy
+  | .call name _ =>
+    let ty := q.env.asType name.text
+    if q.env.isRecord ty || (q.env.domain ty).isSome then return some ty
+    if q.templates.contains name.text then return none
+    return (q.signatures[name.text]?).map (·.result)
+  | _ => return none
+
+/-- One cheap scan chooses one ground nominal identity before any arm is checked.
+    Numeric literals and nested matches cannot manufacture that identity. -/
+private def matchResultAnchor (keyword : Token) (inputTy : Ty)
+    (arms : Array (Token × Array Token × Token × Expr)) : Solve Ty := do
+  let alternatives := (← get).env.alternatives inputTy
+  let mut chosen : Option Ty := none
+  for (tag,names,_,arm) in arms do
+    let some (_,fields) := alternatives.find? (fun candidate => candidate.1 == tag.text)
+      | atSite tag.toSite "S_MATCH" s!"unknown alternative {tag.text} for {inputTy}"
+    if fields.size != names.size then
+      atSite tag.toSite "S_MATCH" s!"{tag.text} requires {fields.size} payload bindings"
+    let mut payloads : Std.HashMap String Ty := {}
+    for name in names, ty in fields do
+      if name.text != "_" then payloads := payloads.insert name.text ty
+    if let some ty ← matchArmAnchor payloads arm then
+      chosen ← match chosen with
+        | none => pure (some ty)
+        | some prior => some <$> combine arm.site prior ty
+  let some ty := chosen
+    | atSite keyword.toSite "S_INFERENCE" "match result requires a known context or one exact typed arm"
+  return ty
+
 /- An expression may receive a closed outcome context. A bare tag in a new,
     unannotated binding cannot acquire one retroactively from a later use. -/
 mutual
@@ -308,23 +347,36 @@ mutual
       if unvalidatedMappings || !q.env.hosts.isEmpty || q.task || q.env.signatures.toList.any (fun (_,f) =>
             f.effects.contains "spawn" || restricted f.result || f.params.any (fun p => restricted p.2)) then
         atSite keyword.toSite "S_UNSUPPORTED" "scalar match values require ordinary or validated resource contexts without host, view or task authority"
-      let some result := expected
-        | atSite keyword.toSite "S_INFERENCE" "scalar match values require an already determined result context"
-      let resultTy ← known keyword.toSite result "scalar match values require an already determined result context"
       -- Compound joins are word vectors only in ordinary resource-free graphs.
       -- A record spelling/width alone never proves a physical owner copyable.
       let records := q.env.resources.isEmpty && q.env.ownerTypes.isEmpty && q.env.privateCarriers.isEmpty
       let copyable := fun ty => q.env.isScalar ty ||
         (records && q.env.isRecord ty && (Ownership.coreType? q.env ty).isNone &&
           (q.env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
-      unless copyable resultTy do
-        atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar or closed copyable record in an ordinary graph"
-      let input ← expression value
-      let inputTy ← known value.site input "match requires an exact outcome contract"
+      let inputType : Solve Ty := do
+        let input ← expression value
+        let inputTy ← known value.site input "match requires an exact outcome contract"
+        let alternatives := q.env.alternatives inputTy
+        unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
+            alternatives.all (fun arm => arm.2.all copyable) do
+          atSite value.site "S_UNSUPPORTED" "match values require an outcome with scalar or closed copyable record payloads"
+        return inputTy
+      let context ← match expected with | some result => typeOf result | none => pure none
+      let (result,inputTy) ← if let (some result,some resultTy) := (expected,context) then do
+          -- Preserve the known-context fast path, including its diagnostic order.
+          unless copyable resultTy do
+            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar or closed copyable record in an ordinary graph"
+          pure (result,← inputType)
+        else do
+          let inputTy ← inputType
+          let resultTy ← matchResultAnchor keyword inputTy arms
+          unless copyable resultTy do
+            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar or closed copyable record in an ordinary graph"
+          let result ← match expected with
+            | some cell => specify keyword.toSite cell resultTy; pure cell
+            | none => fresh (some resultTy)
+          pure (result,inputTy)
       let alternatives := q.env.alternatives inputTy
-      unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
-          alternatives.all (fun arm => arm.2.all copyable) do
-        atSite value.site "S_UNSUPPORTED" "match values require an outcome with scalar or closed copyable record payloads"
       let mut seen : Std.HashSet String := {}
       for (tag,names,_,arm) in arms do
         if seen.contains tag.text then atSite tag.toSite "S_MATCH" "duplicate outcome match arm"

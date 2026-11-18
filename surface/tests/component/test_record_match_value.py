@@ -51,6 +51,19 @@ class RecordMatchValue(unittest.TestCase):
                 path = directory / (row['id'] + '.vive')
                 with self.subTest(case=row['id']):
                     load(path, library, source=row['control'])
+                    if row['id'] == 'missing-result-context':
+                        adoption = json.loads((ROOT / 'surface/tests/match-result-inference/ADOPTION.json').read_text())
+                        self.assertEqual([r['id'] for r in adoption['rows']], [row['id']])
+                        self.assertEqual(adoption['rows'][0]['historical_code'], row['expected_code'])
+                        self.assertIsNone(adoption['rows'][0]['current_code'])
+                        checked = load(path, library, source=row['candidate'])
+                        for mode in ('inline', 'shared'):
+                            core, mapping = export(checked, 'run', calls=mode)
+                            self.assertTrue(mapping)
+                            emitted = directory / ('adopted-record-context-' + mode + '.vive')
+                            emitted.write_text(core)
+                            self.core_admits(emitted)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, library, source=row['candidate'])
                     self.assertEqual(caught.exception.code, row['expected_code'])
