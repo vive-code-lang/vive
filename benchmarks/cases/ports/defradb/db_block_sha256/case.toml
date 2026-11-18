@@ -13,6 +13,6 @@ units_per_call = 334
 probe_calls = 1024
 
 [native]
-assembly = ["ports/defradb/sha256/instructions.vive"]
+assembly = ["core/std/native/sha256.vive"]
 modules = { "ports/defradb/sha256/block.vive" = "ports/defradb/sha256/native_block.vive" }
 control_sources = ["benchmarks/cases/ports/defradb/db_block_sha256/native.c"]

@@ -1,4 +1,4 @@
-import ../sha_stream.vive
+import ../../../core/std/sha_stream.vive
 import block.vive
 
 places: word
@@ -17,24 +17,14 @@ arithmetic wrapping
 
 namespace
 
-instantiate ShaStream(sha1, 92, 20, 28, false)
+instantiate ShaStream(sha1, 20, 28, 64, false, true)
 
 namespace sha1
 
 fn final(edit context, digest:mutbytes)
   guard 92 <= context.len
   guard 20 <= digest.len
-  count = context.u64be[20]
-  guard count <= 0x1fffffffffffffff
-  pos = (count & 63) + 28
-  context[pos] = 0x80
-  pos = pos + 1
-  if !(pos <= 84)
-    zero .. 92 ?
-    invoke compress context ?
-    pos = 28
-  zero .. 84 ?
-  context.u64be[84] = count << 3
+  pad(..)?
   invoke compress context ?
   pos = 0
   while pos < 20

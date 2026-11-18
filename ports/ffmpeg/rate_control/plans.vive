@@ -99,7 +99,7 @@ private fn seed_bits complexity index macroblocks -> out
   invoke fake_bits a b c d ?
   return d.bits
 
-extern c rc_fps job -> raw = vrp_fps
+pub extern c rc_fps job -> raw = vrp_fps
 extern c set_use job raw = vrp_use
 extern c equation job -> code = vrp_equation
 extern c reset_kind job kind coefficient count decay last = vrp_reset_kind
@@ -114,11 +114,11 @@ extern c put_sums job kind intra inter motion frames = vrp_put_sums
 extern c work job count -> status = vrp_work
 extern c run_search job count bits filter -> expected over = vrp_search
 extern c release_work job = vrp_free_work
-extern c frame_q job index factor frame -> raw = vrp_get_q
+pub extern c frame_q job index factor frame -> raw = vrp_get_q
 extern c recent job kind raw = vrp_recent
-extern c differential job index raw -> new = vrp_diff
+pub extern c differential job index raw -> new = vrp_diff
 extern c entry_kind job index -> kind = vrp_kind
-extern c modified job index raw -> new = vrp_modify
+pub extern c modified job index raw frame -> new = vrp_modify
 extern c prediction job index raw -> bits motion misc = vrp_predict
 extern c vbv job bits -> stuffing = vrp_vbv
 extern c store_expected job index bits = vrp_expected
@@ -126,9 +126,9 @@ extern c new_scale job index -> value = vrp_new_q
 extern c trace_step job expected available factor = vrp_trace_step
 extern c diagnostics job bitrate average = vrp_diagnostics
 extern c event job which line assignments = vrp_log
-extern c seed_entry job kind scale variance macroblocks itex ptex mv intra = vrp_seed_entry
-extern c wanted job -> bits equation_sum = vrp_wanted
-extern c set_wanted job bits = vrp_set_wanted
+pub extern c seed_entry job kind scale variance macroblocks itex ptex mv intra f b = vrp_seed_entry
+pub extern c wanted job -> bits equation_sum = vrp_wanted
+pub extern c set_wanted job bits = vrp_set_wanted
 extern c adaptive_tables job size -> status = vrp_adaptive
 extern c release_field ctx field = vrp_release
 extern c allocate_entries job count -> status = vrp_entries
@@ -204,7 +204,7 @@ fn rc_plan_read_stats edit data:mutbytes job present b_frames macroblocks lambda
     first = end+1
   return count,0
 
-private fn add_entry job i -> overhead
+fn add_entry job i -> overhead
   kind,intra,inter,motion,misc,scale = entry_info(job,i)?
   set_kind(job,i,kind)?
   a,b,c,n = kind_sums(job,kind)?
@@ -284,7 +284,7 @@ fn rc_plan_pass2 edit q:mutbytes smooth:mutbytes job count budget filter blur bu
     expected = 0
     for i in 0..count
       value = smooth.u64(big)[8*i]
-      adjusted = modified(job,i,value)?
+      adjusted = modified(job,i,value,i)?
       assigned = single(adjusted)?
       raw,mv,misc = prediction(job,i,assigned)?
       a,b = rc_si(mv)?,rc_si(misc)?
@@ -367,7 +367,7 @@ private fn prime_history job complexity gop b_frames macroblocks picture lambda 
       tex = rc_mul(bits,0x3feccccccccccccd)?
       motion = rc_mul(bits,0x3fb999999999999a)?
       ptex,mv = rc_ti(tex)?,rc_ti(motion)?
-    seed_entry(job,kind,2*lambda,variance,macroblocks,itex,ptex,mv,intra)?
+    seed_entry(job,kind,2*lambda,variance,macroblocks,itex,ptex,mv,intra,2,1)?
     _ = add_entry(job,0xffffffffffffffff)?
     desired,total = wanted(job)?
     factor = rc_div(desired,total)?

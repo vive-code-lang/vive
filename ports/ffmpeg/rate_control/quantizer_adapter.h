@@ -4,7 +4,7 @@
 #define VIVE_FFMPEG_RC_QUANTIZER_ADAPTER_H
 #include "libavutil/avassert.h"
 #include "libavutil/intfloat.h"
-#include "quantizer_api.h"
+#include "vive_rate_control.h"
 
 static inline MPVMainEncContext *rcq_owner(uint64_t owner)
 {

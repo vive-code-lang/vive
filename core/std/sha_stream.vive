@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# A stream retains chaining words, a big-endian byte count, and a pending
+# block. The compression worker can use the block as schedule scratch.
+# A bulk worker may accept a run of complete blocks at an aligned boundary.
+family ShaStream(prefix, countAt, blockAt, blockSize, bulk, limited)
+  fn {prefix}_update(edit context:mutbytes, input:bytes)
+    guard blockAt + blockSize <= context.len
+    size = input.len
+    count = context.u64be[countAt]
+    static if limited
+      guard count <= 0x1fffffffffffffff
+      guard size <= 0x1fffffffffffffff - count
+    pos = (count & (blockSize - 1)) + blockAt
+    count += size
+    context.u64be[countAt] = count
+    at = 0
+    static if bulk
+      guard pos == blockAt else next
+      aligned:
+      full_bytes = (size - at) & (0 - blockSize)
+      guard full_bytes != 0 else next
+      {prefix}_try_blocks context input[at,full_bytes] else next
+      at += full_bytes
+    next:
+    guard at < size else done
+    octet = input[at]
+    context[pos] = octet
+    at += 1
+    pos += 1
+    guard pos < blockAt + blockSize -> next, full
+    full:
+    invoke {prefix}_compress context ?
+    pos = blockAt
+    static if bulk
+      goto aligned
+    static if !bulk
+      goto next
+    done:
+
+  # Pad the last block, leaving its compression to the caller.
+  fn {prefix}_pad(edit context:mutbytes)
+    end_at = blockAt + blockSize
+    guard end_at <= context.len
+    count = context.u64be[countAt]
+    static if limited
+      guard count <= 0x1fffffffffffffff
+    pos = (count & (blockSize - 1)) + blockAt
+    write context[edit pos] u8(0x80)
+    if pos > end_at - (blockSize >> 3)
+      for i in pos..end_at
+        context[i] = 0
+      invoke {prefix}_compress context ?
+      pos = blockAt
+    for i in pos..(end_at - 8)
+      context[i] = 0
+    context.u64be[end_at - 8] = count << 3

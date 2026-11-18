@@ -15,7 +15,7 @@ case "$#:${1-}" in
            --use-module "$sha1/block.vive" "$sha1/native_block.vive" \
            --use-module "$sha256/block.vive" "$sha256/native_block.vive" \
            --trust-asm-module "$VIVE_STDLIB/native/crc32.vive" \
-           --trust-asm-module "$sha1/native_block.vive" --trust-asm-module "$sha256/instructions.vive" ;;
+           --trust-asm-module "$VIVE_STDLIB/native/sha1.vive" --trust-asm-module "$VIVE_STDLIB/native/sha256.vive" ;;
   *) echo "usage: build.sh CORE OUT [--native-providers]" >&2; exit 2 ;;
 esac
 "$core/.lake/build/bin/nativeC" export-local "$src/frame.vive" \

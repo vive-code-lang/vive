@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include "abi.h"
+#include "vive_spdif.h"
 
 void ff_spdif_bswap_buf16(uint16_t *dst, const uint16_t *src, int w)
 {

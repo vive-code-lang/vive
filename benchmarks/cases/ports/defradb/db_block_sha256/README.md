@@ -7,4 +7,4 @@ Each call initializes the 104-byte SHA-256 context, hashes the complete 334-byte
 The portable profile runs checked Vive and independently written C++ and Rust
 rounds. The native profile compares Vive-authored instructions against the C++
 and Rust controls' accelerated implementation. All arms publish the chaining
-state, byte count and final message schedule. [Checked hash](../../../../../ports/defradb/sha256/sha256.vive) · [Vive instructions](../../../../../ports/defradb/sha256/instructions.vive) · [Control implementation](native.c)
+state, byte count and final message schedule. [Checked hash](../../../../../ports/defradb/sha256/sha256.vive) · [Vive instructions](../../../../../core/std/native/sha256.vive) · [Control implementation](native.c)

@@ -18,6 +18,6 @@ printf abc | "$out/sha1-example"
 The result is `a9993e364706816aba3e25717850c26c9cd0d89d`. [C signatures](sha1.h)
 
 To use SHA instructions in this example or an application that imports UUIDv5,
-pass `--use-module "$src/block.vive" "$src/native_block.vive" --trust-asm-module "$src/native_block.vive"`
+pass `--use-module "$src/block.vive" "$src/native_block.vive" --trust-asm-module "$src/../../../core/std/native/sha1.vive"`
 to nativeC. The public procedures and context layout are the same on both paths.
-[SHA-1 instructions and portable fallback](native_block.vive)
+[SHA-1 instructions](../../../core/std/native/sha1.vive) · [Fallback selection](native_block.vive)

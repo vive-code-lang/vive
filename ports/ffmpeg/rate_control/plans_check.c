@@ -16,7 +16,7 @@ static void *plan_array(size_t n, size_t size)
 }
 #define av_mallocz plan_zero
 #define av_malloc_array plan_array
-#include "libavcodec/ratecontrol.c"
+#include VIVE_PROBE_SOURCE
 static int checked_open(MPVMainEncContext *m);
 static void checked_close(RateControlContext *rcc);
 #define ff_rate_control_init checked_open

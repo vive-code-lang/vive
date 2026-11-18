@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import instructions.vive
+import ../../../core/std/native/sha256.vive
 import rounds.vive
 
 

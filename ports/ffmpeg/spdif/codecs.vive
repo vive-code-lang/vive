@@ -13,18 +13,13 @@ extern c eac_update ctx filled count = ff_vive_iec_eac_update
 extern c eac_publish ctx filled = ff_vive_iec_eac_publish
 extern c codec_log format kind a b c -> error = ff_vive_iec_codec_log
 
-namespace spdif_codec
 
-fn ac3 ctx, data:bytes
+fn spdif_codec_ac3 ctx, data:bytes
   envelope(ctx, 1 | ((data[5] & 7) << 8), 6144)?
-
-fn copy src:bytes edit dst:mutbytes, at bytes
-  for i in 0..bytes
-    dst[at + i] = src[i]
 
 # E-AC-3 can supply one, two, three, or six blocks in a coded frame.
 # Accumulate enough frames for the six-block transmission interval.
-fn eac3 ctx pkt, data:bytes, size nomem -> status
+fn spdif_codec_eac3 ctx pkt, data:bytes, size nomem -> status
   repeat_frames = 1
   if (data[5] >> 3) > 10 && (data[4] & 0xc0) != 0xc0
     blocks = (data[4] >> 4) & 3
@@ -44,7 +39,7 @@ fn eac3 ctx pkt, data:bytes, size nomem -> status
   eac_update(ctx, 0, 0)?
   return 0
 
-fn mpeg format ctx, data:bytes, invalid -> status
+fn spdif_codec_mpeg format ctx, data:bytes, invalid -> status
   version = (data[1] >> 3) & 3
   layer = 3 - ((data[1] >> 1) & 3)
   ext = data[2] & 1
@@ -61,7 +56,7 @@ fn mpeg format ctx, data:bytes, invalid -> status
     envelope(ctx, tag, span)?
   return 0
 
-fn aac format ctx, data:bytes, invalid -> status
+fn spdif_codec_aac format ctx, data:bytes, invalid -> status
   problem, samples, frames = spdif_adts(data, 0)?
   if problem return codec_log(format, 2, problem, 0, 0)?
   set_period(ctx, samples << 2)?

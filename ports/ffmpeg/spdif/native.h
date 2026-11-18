@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #ifndef VIVE_IEC61937_NATIVE_H
 #define VIVE_IEC61937_NATIVE_H
-#include "abi.h"
+#include "vive_spdif.h"
 #include "libavcodec/adts_header.h"
 static const enum AVCodecID spdif_codec_ids[] = {
     AV_CODEC_ID_NONE, AV_CODEC_ID_AC3, AV_CODEC_ID_MP1, AV_CODEC_ID_MP2, AV_CODEC_ID_MP3,

@@ -73,7 +73,8 @@ private fn bounded q -> out
   if signed >> 63 || !signed return 1
   return min(signed,32767)
 
-fn mpeg_rc_quant_limits lo hi kind i_factor i_offset b_factor b_offset -> lower upper
+fn mpeg_rc_quant_limits lo hi kind i_factor i_offset b_factor b_offset -> minimum maximum
+  let lower upper
   factor,offset = i_factor,i_offset
   if kind == 3
     factor,offset = b_factor,b_offset
@@ -84,8 +85,9 @@ fn mpeg_rc_quant_limits lo hi kind i_factor i_offset b_factor b_offset -> lower 
     lower,upper = lo,hi
   lower = bounded(lower)?
   upper = max(lower,bounded(upper)?)
+  return lower,upper
 
-fn mpeg_rc_limit_delta q kind previous last_p last_non_b last i_factor i_offset b_factor b_offset maxdiff -> next last_kind
+fn mpeg_rc_limit_delta q kind previous last_p last_non_b last i_factor i_offset b_factor b_offset maxdiff -> result previous_kind
   one = 0x3ff0000000000000
   next,last_kind = q,previous
   if kind == 1
@@ -112,6 +114,7 @@ fn mpeg_rc_limit_delta q kind previous last_p last_non_b last i_factor i_offset 
         next = lo
   if kind != 3
     last_kind = kind
+  return next,last_kind
 
 private fn abs_word x -> magnitude
   if x >> 63 return 0-x
@@ -129,7 +132,7 @@ private fn at_least_one value -> bits
   if rc_dlt(one,value)? return value
   return one
 
-fn mpeg_rc_modify_quant job entry original frame kind fps qmin qmax -> value
+fn mpeg_rc_modify_quant job entry original frame kind fps qmin qmax -> result
   size,minimum,maximum,index = buffer(job)?
   freq,amp,soft,aggression,min_use,max_use = options(job)?
   min_rate = rc_ddiv(rc_dfrom_i64(minimum)?,fps)?
@@ -164,14 +167,14 @@ fn mpeg_rc_modify_quant job entry original frame kind fps qmin qmax -> value
   if !(soft & 0x7fffffff) || qmin == qmax
     if rc_dlt(value,lo)? return lo
     if rc_dlt(hi,value)? return hi
-    return
+    return value
   bottom = qlog(lo)?
   spread = rc_dsub(qlog(hi)?,bottom)?
   pos = rc_ddiv(rc_dsub(qlog(value)?,bottom)?,spread)?
   pos = rc_dmul(rc_dsub(pos,0x3fe0000000000000)?,0xc010000000000000)?
   return expand(squash(pos)?,spread,bottom)?
 
-fn mpeg_rc_vbv_update job frame fps qscale qmax mpeg4 -> stuffing
+fn mpeg_rc_vbv_update job frame fps qscale qmax mpeg4 -> result
   size,minimum,maximum,index = buffer(job)?
   min_rate = rc_ddiv(rc_dfrom_i64(minimum)?,fps)?
   max_rate = rc_ddiv(rc_dfrom_i64(maximum)?,fps)?
@@ -208,3 +211,4 @@ fn mpeg_rc_vbv_update job frame fps qscale qmax mpeg4 -> stuffing
   next = rc_dsub(next,rc_dfrom_i64(8*stuffing)?)?
   store_index(job,next)?
   stuffing_log(job,stuffing)?
+  return stuffing

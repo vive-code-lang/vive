@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include "v360.h"
+#include <vive_v360.h>
 #include "libavutil/intfloat.h"
 
 static int checked_project(const V360Context *s, int i, int j, int width, int height, float *vec)
@@ -124,49 +124,21 @@ static void checked_rotation(float yaw, float pitch, float roll, float q[2][4], 
                                   av_float2int(yaw), av_float2int(pitch), av_float2int(roll), HAVE_BIGENDIAN));
 }
 
-bool ff_v360_source_pixel(uint64_t address, uint64_t offset, uint64_t bytes, uint64_t *pixel)
-{
-    const uint8_t *p = (const uint8_t *)(uintptr_t)address + (ptrdiff_t)offset;
-    *pixel = bytes == 1 ? *p : *(const uint16_t *)p;
-    return true;
-}
-
-#define V360_LINE(taps, bytes) \
-static void checked_line_##taps##_##bytes(uint8_t *dst, int width, const uint8_t *src, ptrdiff_t stride, \
-                                          const int16_t *u, const int16_t *v, const int16_t *weights) \
-{ \
-    size_t span = (size_t)width * taps * sizeof(*u); \
-    av_assert0(vive_v360_remap_row(dst, (size_t)width * bytes, (const uint8_t *)u, span, \
-                                   (const uint8_t *)v, span, (const uint8_t *)weights, \
-                                   taps == 1 ? 0 : span, (uintptr_t)src, width, stride, taps, bytes, HAVE_BIGENDIAN)); \
-}
-V360_LINE(1, 1)
-V360_LINE(1, 2)
-V360_LINE(4, 1)
-V360_LINE(4, 2)
-V360_LINE(9, 1)
-V360_LINE(9, 2)
-V360_LINE(16, 1)
-V360_LINE(16, 2)
-#undef V360_LINE
-
 void ff_v360_init(V360Context *s, int depth)
 {
-    static void (*const lines[4][2])(uint8_t *, int, const uint8_t *, ptrdiff_t,
-                                     const int16_t *, const int16_t *, const int16_t *) = {
-        { checked_line_1_1, checked_line_1_2 }, { checked_line_4_1, checked_line_4_2 },
-        { checked_line_9_1, checked_line_9_2 }, { checked_line_16_1, checked_line_16_2 },
-    };
-    uint64_t side, samples, size;
-    av_assert0(vive_v360_interpolation(s->interp, &side, &samples, &size));
-    s->remap_line = lines[side - 1][depth > 8];
+    /* A null override selects the worker taking a bounded plane view. */
+    s->remap_line = NULL;
+#if ARCH_X86 && HAVE_X86ASM
+    ff_v360_init_x86(s, depth);
+#endif
 }
 
 typedef struct V360Job {
     V360Context *s;
     ThreadData *frames;
     const SliceXYRemap *r;
-    const uint8_t *src, *mask;
+    const uint8_t *src, *mask, *input;
+    size_t length;
     uint8_t *dst;
     ptrdiff_t in_stride, out_stride;
     int plane, map;
@@ -184,6 +156,15 @@ bool ff_v360_plane_view(uint64_t job, uint64_t eye, uint64_t plane, uint64_t *he
     j->src = j->frames->in->data[plane] + eye * (s->in_offset_h[plane] * j->in_stride + s->in_offset_w[plane] * bytes);
     j->dst = j->frames->out->data[plane] + eye * (s->out_offset_h[plane] * j->out_stride + s->out_offset_w[plane] * bytes);
     j->mask = plane == 3 ? j->r->mask : NULL;
+    AVBufferRef *owner = av_frame_get_plane_buffer(j->frames->in, plane);
+    if (owner) {
+        j->input = owner->data;
+        j->length = owner->size;
+    } else {
+        ptrdiff_t last = (s->inplaneheight[plane]-1) * j->in_stride;
+        j->input = j->src + FFMIN(last,0);
+        j->length = FFABS(last) + s->inplanewidth[plane] * bytes;
+    }
     *has_mask = j->mask != NULL;
     *height = s->pr_height[plane];
     return true;
@@ -194,9 +175,20 @@ bool ff_v360_map_line(uint64_t job, uint64_t y, uint64_t table_row)
     V360Job *j = (V360Job *)(uintptr_t)job;
     size_t base = table_row * j->s->uv_linesize[j->plane] * j->s->elements;
     const int16_t *k = j->r->ker[j->map];
-    j->s->remap_line(j->dst + (ptrdiff_t)y * j->out_stride, j->s->pr_width[j->plane], j->src, j->in_stride,
-                     j->r->u[j->map] + base, j->r->v[j->map] + base, k ? k + base : NULL);
-    return true;
+    int width = j->s->pr_width[j->plane], bytes = j->s->mask_size;
+    const int16_t *u = j->r->u[j->map] + base, *v = j->r->v[j->map] + base;
+    uint8_t *dst = j->dst + (ptrdiff_t)y * j->out_stride;
+    k = k ? k + base : NULL;
+    if (j->s->remap_line) {
+        j->s->remap_line(dst,width,j->src,j->in_stride,u,v,k);
+        return true;
+    }
+    int taps = j->s->elements;
+    size_t size = (size_t)width*taps*sizeof(*u);
+    return vive_v360_remap_row(dst, (size_t)width*bytes,
+                               (const uint8_t *)u, size, (const uint8_t *)v, size,
+                               (const uint8_t *)k, k ? size : 0, j->input, j->length,
+                               j->src-j->input, width, j->in_stride, taps, bytes, HAVE_BIGENDIAN);
 }
 
 bool ff_v360_mask_line(uint64_t job, uint64_t y, uint64_t table_row)
@@ -214,3 +206,5 @@ static int checked_remap(AVFilterContext *ctx, void *arg, int index, int workers
     return vive_v360_remap_slice((uintptr_t)&job, index, workers,
                                  1 + (s->out_stereo > STEREO_2D), s->nb_planes) ? 0 : AVERROR_BUG;
 }
+
+#include "v360_config_adapter.h"

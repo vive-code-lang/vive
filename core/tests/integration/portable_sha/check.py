@@ -89,15 +89,17 @@ def main():
                           args.native_c.resolve(), args.cc, family)
 
         directory = port / "sha256"
-        family = (PORT / "sha_stream.vive").read_text()
+        family = (CORE / "std/sha_stream.vive").read_text()
         stream = (PORT / "sha256/sha256.vive").read_text()
         shutil.copyfile(PORT / "sha256/block.vive", directory / "block.vive")
+        # Point the isolated caller at the stream variant under test.
+        stream = stream.replace("../../../core/std/sha_stream.vive", "../sha_stream.vive")
         reset = "    pos = blockAt\n"
         traces = []
         for variant, body in (
             ("stream", family),
-            ("shifted-reset", family.replace(reset, "    pos = blockAt + 1\n")),
-            ("observable-write", family.replace(reset, reset + "    context.u32be[countAt] = 235\n")),
+            ("shifted-reset", family.replace(reset, "    pos = blockAt + 1\n", 1)),
+            ("observable-write", family.replace(reset, reset + "    context.u32be[countAt] = 235\n", 1)),
         ):
             (port / "sha_stream.vive").write_text(body)
             traces.append(check_stream(directory, variant, stream, args.native_c.resolve(), args.cc))

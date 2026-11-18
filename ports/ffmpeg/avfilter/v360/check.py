@@ -1,8 +1,9 @@
 """Compare real decoded pictures through the original v360 filter registration."""
-import argparse
-import json
 from pathlib import Path
-import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from avfilter.video_cases import main
 
 PROJECTIONS = ("e", "c3x2", "c6x1", "eac", "flat", "dfisheye", "barrel", "c1x6", "sg",
                "mercator", "ball", "hammer", "sinusoidal", "fisheye", "pannini", "cylindrical",
@@ -11,17 +12,16 @@ PROJECTIONS = ("e", "c3x2", "c6x1", "eac", "flat", "dfisheye", "barrel", "c1x6",
 INTERPOLATION = ("near", "linear", "lagrange9", "cubic", "lanczos", "spline16", "gaussian", "mitchell")
 
 
-def decoded(exe, clip, fmt):
-    command = [exe, "-v", "error", "-threads", "1", "-i", clip, "-an", "-frames:v", "3",
-               "-vf", "scale=96:64", "-pix_fmt", fmt, "-c:v", "rawvideo", "-f", "rawvideo", "pipe:1"]
-    return subprocess.run(command, check=True, stdout=subprocess.PIPE).stdout
-
-
 def cases():
     for i, proj in enumerate(PROJECTIONS):
         yield ("yuv420p", f"v360=e:{proj}:{INTERPOLATION[i % 8]}:w=96:h=64:yaw=11:pitch=-7", "rawvideo", True)
         if proj != "perspective":
             yield ("yuv420p", f"v360={proj}:e:{INTERPOLATION[(i + 2) % 8]}:w=96:h=64:yaw=-19:roll=12", "framecrc", True)
+    for i, dst in enumerate(PROJECTIONS):
+        src = PROJECTIONS[(i + 4) % len(PROJECTIONS)]
+        if src == "perspective":
+            src = "e"
+        yield ("yuv444p", f"v360={src}:{dst}:cubic:id_fov=147.25:d_fov=201.75:w=82:h=58", "rawvideo", True)
     for i, src in enumerate(PROJECTIONS):
         if src != "perspective":
             target = PROJECTIONS[(7 * i + 4) % len(PROJECTIONS)]
@@ -56,37 +56,5 @@ def cases():
         yield ("yuv420p", "v360=" + opts, "rawvideo", False)
 
 
-def check(stock, selected, decode, clip, report):
-    media = {}
-    records = []
-    for fmt, graph, mux, valid in cases():
-        if fmt not in media:
-            media[fmt] = decoded(decode, clip, fmt)
-        args = ["-v", "error", "-filter_threads", "3", "-f", "rawvideo", "-pixel_format", fmt,
-                "-video_size", "96x64", "-framerate", "25", "-i", "pipe:0", "-vf", graph,
-                "-pix_fmt", fmt, "-c:v", "rawvideo", "-f", mux, "pipe:1"]
-        a, b = (subprocess.run([exe, *args], input=media[fmt], capture_output=True) for exe in (stock, selected))
-        record = dict(format=fmt, filter=graph, mux=mux, stock=a.returncode, selected=b.returncode,
-                      matched=a.stdout == b.stdout, output_bytes=len(a.stdout))
-        records.append(record)
-        if (a.returncode != b.returncode or (a.returncode == 0) != valid or a.stdout != b.stdout
-                or (valid and not a.stdout) or (not valid and a.stdout)):
-            pos = next((i for i, (x, y) in enumerate(zip(a.stdout, b.stdout)) if x != y), None)
-            if report:
-                report.write_text(json.dumps(records, indent=2) + "\n")
-            raise ValueError(f"{record}, first different byte {pos}, stock {a.stderr[-350:]!r}, selected {b.stderr[-350:]!r}")
-    if report:
-        report.write_text(json.dumps(records, indent=2) + "\n")
-    print(f"{sum(c[3] for c in cases())} matching raw video/framecrc streams and "
-          f"{sum(not c[3] for c in cases())} matching refusals from {clip.name}")
-
-
 if __name__ == "__main__":
-    ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("stock", type=Path)
-    ap.add_argument("selected", type=Path)
-    ap.add_argument("clip", type=Path)
-    ap.add_argument("--decode", type=Path, help="full stock FFmpeg used only to decode the source pictures")
-    ap.add_argument("--report", type=Path)
-    opts = ap.parse_args()
-    check(opts.stock, opts.selected, opts.decode or opts.stock, opts.clip, opts.report)
+    main(cases, __doc__)
