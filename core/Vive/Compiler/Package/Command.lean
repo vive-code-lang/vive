@@ -56,7 +56,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
     IO.ofExcept (Surface.Package.prepare inputs provider)
   let mut modules := #[]
   let mut mapped := #[]
-  let mut paths := prepared.paths ++ (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
+  let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
   let mut logical : Std.HashMap String Surface.Package.SourceInfo := {}
   for info in prepared.infos do
     logical := logical.insert (← IO.FS.realPath (root / info.disk)).toString info
@@ -72,14 +72,11 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
   for (disk,frame) in prepared.frames do
     let p := (← IO.FS.realPath (root / disk)).toString
     files := {files with surfaceModules := files.surfaceModules.insert p frame}
-  for path in files.sourcePaths do
+  paths := paths ++ files.sourcePaths
+  for (path,src) in files.texts do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
-    paths := paths.push path
-  for (path,src) in files.texts do
     let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
-    for dep in m.imports do
-      if dep.endsWith ".vive" then paths := paths.push (((System.FilePath.mk path).parent.getD ".") / dep).toString
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some info := logical[path]? then
       let m ← IO.ofExcept (Surface.Package.linkCore prepared.scope info m)

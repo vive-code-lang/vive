@@ -275,6 +275,8 @@ abbrev Texts := List (String × String)
 structure Files where
   texts : Texts := []
   dependencies : Std.HashMap String (List String) := {}
+  /-- Requested paths that resolved to a different physical source or implementation. -/
+  aliases : Array String := #[]
   /-- A logical Surface import closure elaborates into its owning physical Core module. -/
   surfaceModules : Std.HashMap String Module := {}
   surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
@@ -296,7 +298,7 @@ def Files.sourceTexts (files : Files) : Texts := Id.run do
 
 /-- Rebuild tracking includes symlink names as well as their current physical destinations. -/
 def Files.sourcePaths (files : Files) : Array String := Id.run do
-  let mut paths := #[]
+  let mut paths := files.aliases
   for (root,_) in files.texts do
     paths := paths.push root
     let some capture := files.surfaceCaptures[root]? | continue
@@ -310,11 +312,15 @@ def Files.sourcePaths (files : Files) : Array String := Id.run do
 /-- Build-selected implementations retain their own canonical origin and import directory. -/
 abbrev Implementations := Std.HashMap String String
 
-private def implementation (choices : Implementations) (path : System.FilePath) : System.FilePath :=
-  (choices[path.toString]?).elim path System.FilePath.mk
-
 private structure Snapshot extends Files where
   seen : Std.HashSet String := {}
+
+private def Snapshot.resolve (input : Snapshot) (choices : Implementations)
+    (requested : System.FilePath) (site : Option String) : IO (Snapshot × System.FilePath) := do
+  let physical ← readAt requested site (Surface.ModuleGraph.overlayPath requested)
+  let selected := (choices[physical.toString]?).elim physical System.FilePath.mk
+  if requested == selected then return (input, selected)
+  return ({input with aliases := input.aliases.push requested.toString}, selected)
 
 private def isSurface (text : String) := Id.run do
   let mut pos : String.Pos := 0
@@ -368,8 +374,7 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
   let follow := fun (input : Snapshot) (line : Nat) (dep : String) => do
     let target := (path.parent.getD ".") / dep
     let atLine := some s!"{path}:{line}"
-    let physical ← readAt target atLine (Surface.ModuleGraph.overlayPath target)
-    let child := implementation choices physical
+    let (input, child) ← input.resolve choices target atLine
     let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
     visit child {input with dependencies := deps} supplied choices atLine
   if Surface.Frame.isModule source then
@@ -431,9 +436,10 @@ private def Files.bindFrameImports (files : Files) : Except String Files := do
 def loadRoots (paths : List System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) : IO Files := do
   let overlay := Std.HashMap.ofList supplied.reverse
   let mut snapshot : Snapshot := {}
+  let dir ← IO.currentDir
   for path in paths do
-    let path ← readAt path none (Surface.ModuleGraph.overlayPath ((← IO.currentDir) / path))
-    snapshot ← visit (implementation choices path) snapshot overlay choices
+    let (resolved, root) ← snapshot.resolve choices (dir / path) none
+    snapshot ← visit root resolved overlay choices
   IO.ofExcept <| ({snapshot.toFiles with texts := snapshot.texts.reverse} : Files).bindFrameImports
 
 def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementations := {}) :=
