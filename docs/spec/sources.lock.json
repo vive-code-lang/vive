@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191",
+  "reviewed_commit": "167a3e36ece450636c3d6aaa369eedf2d09d1757",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3143,7 +3143,13 @@
     },
     {
       "path": "surface/tests/resources/record-payload-consumers/result-control.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-pair/candidate.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-pair/control.vive"
     }
   ],
-  "review_reason": "Review S033 shared record payload eligibility, exact resource site checks and independent consumers"
+  "review_reason": "Review S-LIBRARY-021 exact checked pair mapping, local Duty alias guards and unchanged single-owner defaults"
 }
