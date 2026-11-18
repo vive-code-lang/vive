@@ -24,3 +24,22 @@ append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_ap
 pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
   return append_impl(vec,donor);
 }
+
+pub sum Search { Found(Count), Missing, ReadRefused }
+
+pub find(view vec:Vector,key:Value)->Search {
+  match len(vec) {
+    Err(_) => { return ReadRefused(); }
+    Ok(length) => {
+      index:Count := 0;
+      while index<length {
+        match get(vec,index) {
+          Err(_) => { return ReadRefused(); }
+          Ok(value) => { if value==key { return Found(index); } }
+        }
+        index=index+1;
+      }
+      return Missing();
+    }
+  }
+}

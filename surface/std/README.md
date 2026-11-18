@@ -136,3 +136,7 @@ from unchanged compiler tools. Capacity is measured in element slots.
 The [indexed-read qualification](../tests/stdlib/vector-get/QUALIFIED.md) covers
 copied values surviving resident mutation and ordinary empty/spare/end/MAX-index
 refusal, with later mutation and cleanup. The optional raw-guard recipe is unrun.
+
+`find(view vec,key)` is written in ordinary Source using `len`, `get` and a
+`while` loop. It returns `Search`: the first matching `Found(Count)`, `Missing`,
+or explicit `ReadRefused`. The vector remains available for later mutation.
