@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.286 / contract 298<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/5e46cc839aa2b64cb3b290e502cc69e5db879c2c">5e46cc8</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.287 / contract 299<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/7dd48a32f46b1506efc5e3c151a78ded80170a17">7dd48a3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -2525,8 +2525,10 @@ S-OUTCOME-019 admits already-authorized ordinary duty lists at those pure sites;
 S-OUTCOME-020 separately composes existing keep/replace failure scopes. Host schemas, host/view/text
 signatures, task contexts and spawn effects remain excluded. Logical/physical
 frame expressions, numeric
-templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
-outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
+templates beyond the S-INFER-003 pure scalar/Result slice and owning/pending/
+outcome-result joins remain excluded. S-OUTCOME-021 separately admits checked
+copyable record results and record payloads only in ordinary resource-free
+graphs; it does not widen the scalar resource-site certificates. A scalar
 result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies exact
 expression-site proof, and S-OUTCOME-019 applies its unchanged-state check to an
 already-admitted ordinary duty list. Other resource-bearing joins require a
@@ -2811,6 +2813,66 @@ bytes, pins, failures and limits. Native finalizer evidence must come from the
 new actual run; it cannot be inferred from model output or observer reuse.
 Broader phases, mixed policies, asynchronous cleanup, native ownership proofs,
 speed/size/token and whole-agent gains remain separate.</p>
+<p><a id="s-outcome-021"></a>
+<strong>S-OUTCOME-021 - Closed record match values.</strong> In an ordinary resource-free
+Source graph, a match expression MAY return an already-known exact copyable
+record type. The matched outcome MAY carry scalar or closed copyable record
+payloads, including previously admitted nested records. A scalar result MAY
+also select a record payload under this same shape restriction. Outcome-valued
+expression results remain outside this successor.</p>
+<p>A participating record MUST have a checked positive width no greater than
+256 words in the existing record-layout table and no <code>Ownership.coreType?</code>
+physical carrier. The graph MUST have no Source resources, owner mappings or
+private owner carriers. A record spelling, equal width or shared layout alone
+does not establish copyability. Existing validation of field types, cycles,
+canonical nominal identities, visibility and layout budgets remains mandatory.
+Host/view/text authority, task/spawn contexts and broader numeric-template
+contracts receive no new permission.</p>
+<p>The result context MUST be known before checking the match. Exact nominal
+unification, exhaustive distinct alternatives, logical payload arity, fresh
+arm-local bindings, expression budgets and static checking of every arm are
+unchanged. Payload record lanes are snapshots; arm-local names cannot escape.
+The scrutinee executes once, then only the selected arm executes. Constructor
+fields execute once in their existing order; an unselected dynamic trap or
+callback MUST NOT run. Statically invalid expressions still refuse in an
+unselected arm.</p>
+<p>Lowering MUST reserve the full checked-width vector of fresh result word
+places without fabricating a default record. Every successful arm MUST produce
+exactly that width. Its entire selected record is recursively guarded before
+all lanes are assigned to the common vector. The numeric-only <code>guardResult</code>
+operation is insufficient for a composite: existing <code>Aggregate.guardValue</code>
+checks the record's exact scalar leaves recursively. The resulting Value
+retains every operand/tail lane and the checked composite kind. Truncating a
+zip or assigning only the first lane cannot establish initialization.</p>
+<p>The common scalar path preserves its existing bounds optimization. Scrutinee
+and arm widths are checked explicitly, each arm starts from the common bounds,
+and joined bounds remain conservative. Existing payload snapshots, simultaneous
+word assignment and complete cleanup-state checks/restoration are reused.
+A selected trap takes the ordinary refusal path before any joined value is
+read or caller outputs are published. No zero-filled mutable result workaround
+is required; the Positive2..9 example has no legal zero field initializer.</p>
+<p>This is a local word-layout extension, not a physical Core variant or owner
+join. The S018/S019/S020 resource-graph certificates remain scalar-only. Owning
+products/results, retained/pending/temporary duties, resource-provider authority,
+record policies and custody transfer gain no permission. Core uses its existing
+checked word places, dispatch, guards, moves, labels and joins; no parser form,
+Core instruction, new ABI, grant or formal theorem is added.</p>
+<p>Existing native admission is preserved. Provider-free flat record exports that
+already satisfy the declared native record ABI remain admitted. Provider-bound
+or other unsupported compound layouts retain their actual existing <code>S_ENTRY</code>
+gates. Neither the frozen packet's erroneous blanket Source-only claim nor an
+internal record join can add or remove native record transport. The
+<a href="../tests/record-match-value/ADOPTION-CORRECTION.json">adoption correction</a>
+records that distinction without rewriting the original frozen expectation.</p>
+<p>The <a href="examples/record-match-value.vive">complete example</a>,
+<a href="../tests/record-match-value/DESIGN.md">design</a> and
+<a href="../tests/record-match-value/QUALIFIED.md">qualification guide</a> preserve twelve contextual histories:
+asymmetric two-word snapshots, nested three-word payloads and selected-field
+callback order, each with success/unselected-trap/selected-trap controls.
+Reference values and native event/canary/sentinel observations remain distinct.
+Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
+No native proof, compiler/runtime speed, binary-size, token or whole-agent
+improvement follows from this finite connector.</p>
 <p><a id="s-infer-002"></a>
 <strong>S-INFER-002 - Exact private copyable inputs.</strong> A private Surface function with a
 body MAY omit a copyable Result, named-outcome or closed record input annotation
@@ -7356,5 +7418,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 5e46cc839aa2b64cb3b290e502cc69e5db879c2c -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 7dd48a32f46b1506efc5e3c151a78ded80170a17 -->
 </body></html>

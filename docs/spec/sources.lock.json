@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "5e46cc839aa2b64cb3b290e502cc69e5db879c2c",
+  "reviewed_commit": "7dd48a32f46b1506efc5e3c151a78ded80170a17",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2782,5 +2782,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed S020 policy-bearing state, exact scalar cleanup snapshots, structured-call intake and bounded resource-free record-vector implementation; native record qualification remains separately pending"
+  "review_reason": "Reviewed S021 closed record layouts, full vacant vector joins, exact arities and recursive selected-value guards; preserved provider-free flat ABI, provider-bound gates and scalar resource-site certificates"
 }
