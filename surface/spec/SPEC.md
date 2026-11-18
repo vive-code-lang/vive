@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.312 / contract 324.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9505751efc8986b7a226692738ea52de1217ca94`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.313 / contract 325.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9505751efc8986b7a226692738ea52de1217ca94`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7888,6 +7888,35 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-029"></a>
+**S-LIBRARY-029 - Immutable queries over ordinary nominal resources.** S024/S026's
+single-resource view adapter MAY also use a closed ordinary opaque Core named
+carrier whose actual arguments are all word. Its catalog declaration MUST NOT be
+host-owned, constructible, anchored or paired, and its actual arity MUST match.
+The binder MUST revalidate this existing ordinary-owner classification against
+the actual catalog, including when a physical carrier map was already supplied.
+Merely accepting a reference-shaped name does not grant ordinary-owner authority.
+The existing word-buffer path remains admitted.
+
+The checked reference MUST have the exact physical referent, retain it on both
+ordinary exits and carry no loan/alternate/paired-origin metadata. Exactly named
+scalar value inputs and vacant word/singleton Result outputs retain S026's gates.
+Original Source nominal, finalizer and live-duty identities MUST remain distinct:
+two resources mapping to the same Core Deque<word> are not interchangeable.
+Module ownership/visibility, readonly original-formal checks and both-exit drop
+before payload guards/publication/cleanup remain mandatory. No Source field,
+stored/returned reference, host-owner, asynchronous/pending or broader policy
+permission is added.
+
+Lowering reuses ref.local and drop with the exact checked reference type. Its
+reference-shape check is not an unforgeable proof of ordinary classification;
+the catalog-backed binder and complete emitted-Core check remain authoritative.
+The [nominal-view cohort](../../surface/tests/resources/nominal-views/QUALIFIED.md) uses genuine existing opaque deque
+construction/finalization and immutable length/capacity readers, with eight
+separate literal histories. It does not change Core libraries/checker/IR or native
+ABI, merge Source nominals, expose generic/escaping borrows or establish global
+purity, callee-fault unwinding, performance/size/token or native refinement.
+
 <a id="s-library-028"></a>
 **S-LIBRARY-028 - Existing indexed word-vector mutations.** The ordinary
 std.vector module adds explicit word-instance bindings over existing checked
@@ -7955,8 +7984,9 @@ performance/size/token or native theorem claim.
 <a id="s-library-026"></a>
 **S-LIBRARY-026 - Nonescaping indexed word reads.** The S024 checked resource-view
 adapter MAY additionally accept scalar value inputs. It MUST still admit exactly
-one ordinary finalized word-buffer resource in view mode and exactly one matching
-incoming immutable Core reference, retained on both ordinary exits. Every other
+one ordinary finalized word-buffer resource in view mode (or S029's separately
+validated ordinary nominal carrier) and exactly one matching incoming immutable
+Core reference, retained on both ordinary exits. Every other
 Source argument MUST be scalar in value mode and map by its exact name to one
 incoming Core word, also retained on both exits. Every checked input MUST be
 mapped exactly once. No input/output may carry loan or alternate/paired-origin
@@ -8015,7 +8045,9 @@ is added.
 **S-LIBRARY-024 - Call-scoped immutable resource queries.** An explicit checked
 Core binding MAY accept exactly one ordinary finalized Source resource in view
 mode and return Result with scalar arms. The exact nominal/finalizer-derived
-carrier MUST be a word buffer. The checked frame MUST have exactly one incoming
+carrier is a word buffer in S024's original profile; S-LIBRARY-029 separately
+admits catalog-revalidated ordinary opaque named carriers. The checked frame
+MUST have exactly one incoming
 reference to that carrier, retained on both ordinary exits, and no loan, alternate
 origin or paired-origin metadata. In S024's original no-extra-input cohort, all
 other formals MUST be initially vacant word outputs; each exit MUST select

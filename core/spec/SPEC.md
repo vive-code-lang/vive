@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.312 / contract 324.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9505751efc8986b7a226692738ea52de1217ca94`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.313 / contract 325.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9505751efc8986b7a226692738ea52de1217ca94`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2402,6 +2402,21 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LIBRARY-029](../../surface/spec/SPEC.md#s-library-029) extends the
+single-resource immutable adapter to existing ordinary opaque Core named carriers
+with exact all-word arguments/arity, no host ownership, construction, anchor or
+paired roots. The actual catalog revalidates ordinary classification even for a
+preexisting carrier map. Exact referent, both-exit retention, no loans, named
+scalar inputs and word/singleton outputs remain mandatory. A lowerer shape check
+alone is not an unforgeable certificate; complete emitted Core must still admit.
+
+Existing opaque deque readers supply the [finite cohort](../../surface/tests/resources/nominal-views/QUALIFIED.md).
+Source nominal/finalizer/live-duty identities remain exact for the same Core
+carrier. Existing ref.local/drop, readonly/module guards and ordinary cleanup
+remain; no Core library/operation/checker/IR or native ABI changes. This grants no
+host/anchor/field exposure, generic escaping reference, global purity or callee-
+fault-unwinding theorem; earlier vector and accumulated full pins remain separate.
+
 Surface [S-LIBRARY-028](../../surface/spec/SPEC.md#s-library-028) adds ordinary
 std.vector insert/remove/swap_remove aliases to existing checked word instances.
 Insert preserves order and permits the live-end index; remove compacts in order;
@@ -2432,7 +2447,8 @@ query pins stay separate; no MAX extent/exhaustion, escaping/generic borrow,
 native owner entry or performance/native theorem result follows.
 
 Surface [S-LIBRARY-026](../../surface/spec/SPEC.md#s-library-026) admits exactly
-named scalar value inputs beside S024's single ordinary word-buffer resource view.
+named scalar value inputs beside S024's single ordinary word-buffer resource view;
+S-LIBRARY-029 separately extends the eligible ordinary carrier classification.
 The checked frame retains its one immutable reference and every incoming word on
 both ordinary exits, with no loan/origin metadata. The Source plan records only
 the mapped reference index in ownerViews; scalar snapshots and formal order use
@@ -2463,7 +2479,8 @@ entry, full allocation/exhaustion or performance/native theorem claim follows.
 
 Surface [S-LIBRARY-024](../../surface/spec/SPEC.md#s-library-024) adapts one
 ordinary finalized word-buffer Source owner to an existing call-scoped immutable
-Core reference. The checked frame has exactly one incoming reference retained
+Core reference. S-LIBRARY-029 separately adds catalog-revalidated ordinary nominal
+carriers without changing this original cohort. The checked frame has exactly one incoming reference retained
 on both ordinary exits, no loan/origin metadata, and only vacant word outputs or
 scalar singleton reconstruction. S-LIBRARY-026 separately permits exactly named
 retained scalar value inputs; the original no-extra-input cohort remains intact. Lowering uses existing ref.local

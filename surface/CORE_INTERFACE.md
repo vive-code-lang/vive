@@ -811,3 +811,8 @@ native owner-entry boundaries remain. The [independent nominal-view packet](test
 uses genuine opaque deque readers; its exact execution scope must be qualified
 separately from earlier word-buffer queries. No general lifetime, host admission,
 global-purity or fault-unwinding guarantee follows from this adapter.
+
+The [qualified nominal-view scope](tests/resources/nominal-views/QUALIFIED.md)
+records the matched deque histories, exact Source fences and original failed
+fixture-count replay separately. The same carrier type does not imply either
+Source nominal equivalence or aliasing of two allocated objects.

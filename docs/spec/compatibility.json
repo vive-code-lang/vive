@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.312",
+  "edition": "0.1-draft.313",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 324,
+  "contract_revision": 325,
   "core_reviewed_commit": "9505751efc8986b7a226692738ea52de1217ca94",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14226,6 +14226,64 @@
         ".research-cache/evidence/vector-mutations-linux-20261118-local/vive-vector-mutations-focused-first-20261118/summary.json"
       ],
       "limits": "Twelve finite literal histories; MAX-index/denied growth not full extent/exhaustion. No compiler/Core/grammar/lowerer/ABI/provider/owner-count change; replacement, generic/owning elements, escaping borrows/native owner/performance/native proof excluded."
+    },
+    "ordinary_nominal_resource_views": {
+      "rule": "S-LIBRARY-029",
+      "status": "qualified",
+      "packet_revision": "83820ce7b6fedd388492abac9e8b040de63699b1",
+      "implementation_revision": "b7a89ae1d90747e510a3093879630df22e84ee6d",
+      "qualification_source_revision": "b3ed6d35e438aa30367eb1c4a7730bb3889a1ede",
+      "tools_source": "b7a89ae1d90747e510a3093879630df22e84ee6d",
+      "guide": "surface/tests/resources/nominal-views/QUALIFIED.md",
+      "packet": "surface/tests/resources/nominal-views/README.md",
+      "cases": "surface/tests/resources/nominal-views/CASES.json",
+      "core_library": "core/std/owned_deque.vive",
+      "scope": "One immutable resource view over existing ordinary opaque named all-word carriers; actual Catalog owner classification revalidated even with seeded physical maps. Exact Source nominal/finalizer/duty identity, ref referent/retained/no-loan frame, scalar input/output and readonly/drop rules unchanged.",
+      "qualification": "Build and 53 focused methods exit 0. All twelve original Source/API/emit/Core child commands exit 0; their combined receiver then exits 1 before fence targets because the frozen mirror-query recipe expected one occurrence and the actor contains two. Original Source, recipe and failed receipt remain unchanged. Additive FENCES-CORRECTION at c03d13ccd corrects only that count; four corrected fence commands produce expected [0,2,0,2] with S_TYPE/S_RESOURCE and supervisor0. Runtime/supervisor exit0: all36 commands,32 Reference/64 native observations,four maps,eight independent histories repeated across two treatments and inline/shared O0/O2. Genuine opaque Deque queries preserve FIFO values,clear/reuse,growth/refusal and two live distinct Source nominal/finalizer identities. Actual raw outputs,backing requests/free callbacks and zero live blocks match literals. Reader ordinary Err remains unexecuted. Nominal flag negatives may reject earlier in existing resource classification; seeded-map revalidation is source-reviewed, with no fabricated positive metadata. No Core/checker/ABI, escaping/host-owned/anchored borrow,purity/fault theorem,full/sanitizer or performance claim follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 104.64297895302298
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 53,
+          "unittest_seconds": 4.885,
+          "supervised_seconds": 5.106718123017345
+        },
+        "initial_admission_fence_receiver": {
+          "actual_exit": 1,
+          "seconds": 2.1395777750294656,
+          "commands_completed": 12,
+          "note": "All12 child commands0; original fixture-count assertion stops before fence targets. Preserved."
+        },
+        "corrected_fences": {
+          "actual_exit": 0,
+          "seconds": 0.972655315999873,
+          "commands": 4,
+          "expected_refusals": 2,
+          "note": "Actual CLI statuses0,2,0,2; exact S_TYPE and S_RESOURCE."
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 51.336770461988635,
+          "counts": {
+            "commands": 36,
+            "Reference": 32,
+            "native": 64,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "note": "Eight independent histories repeated across matched treatments; query Err unexecuted. No sanitizer/full rerun."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/nominal-resource-views-linux-20261118-local/vive-nominal-views-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/nominal-resource-views-linux-20261118-local/vive-nominal-views-focused-first-20261118/summary.json",
+        ".research-cache/evidence/nominal-resource-views-linux-20261118-local/vive-nominal-views-admission-supervised-20261118/summary.json",
+        ".research-cache/evidence/nominal-resource-views-linux-20261118-local/vive-nominal-views-fences-corrected-supervised-20261118/summary.json"
+      ],
+      "limits": "Eight finite histories, no Core library/checker/IR/ABI change. Shared physical carrier never merges Source identities. No host/constructible/anchor/paired/field exposure, stored/escaping/generic borrow, asynchronous/pending/policy expansion, global purity/callee-fault/performance/native theorem claim."
     }
   }
 }

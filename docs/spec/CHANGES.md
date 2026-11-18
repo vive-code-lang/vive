@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 313 / contract 325 - ordinary nominal resource views
+
+S-LIBRARY-029 admits existing ordinary opaque named all-word carriers through the
+single-resource immutable adapter. Actual catalog owner classification is
+revalidated even for seeded physical maps; exact Source nominal/finalizer/duty
+identities never collapse to shared physical storage. S024/S026's retained exact
+reference, no-loan, named-scalar, vacant-output, readonly and both-exit drop gates
+remain. Existing opaque deque readers provide the finite cohort. No Core library,
+checker/IR/native ABI, host/anchor/field/escaping/generic/pending/policy expansion
+or global purity/callee-fault theorem follows.
+
+Build and 53 focused methods exit 0. All twelve original Source/API/emit/Core child commands exit 0; their combined receiver then exits 1 before fence targets because the frozen mirror-query recipe expected one occurrence and the actor contains two. Original Source, recipe and failed receipt remain unchanged. Additive FENCES-CORRECTION at c03d13ccd corrects only that count; four corrected fence commands produce expected [0,2,0,2] with S_TYPE/S_RESOURCE and supervisor0. Runtime/supervisor exit0: all36 commands,32 Reference/64 native observations,four maps,eight independent histories repeated across two treatments and inline/shared O0/O2. Genuine opaque Deque queries preserve FIFO values,clear/reuse,growth/refusal and two live distinct Source nominal/finalizer identities. Actual raw outputs,backing requests/free callbacks and zero live blocks match literals. Reader ordinary Err remains unexecuted. Nominal flag negatives may reject earlier in existing resource classification; seeded-map revalidation is source-reviewed, with no fabricated positive metadata. No Core/checker/ABI, escaping/host-owned/anchored borrow,purity/fault theorem,full/sanitizer or performance claim follows.
+See [qualification](../../surface/tests/resources/nominal-views/QUALIFIED.md) for actual pins and distinct gate depth.
+
 ## Draft 312 / contract 324 - indexed word-vector mutation aliases
 
 S-LIBRARY-028 adds Source insert/remove/swap_remove aliases using existing checked
