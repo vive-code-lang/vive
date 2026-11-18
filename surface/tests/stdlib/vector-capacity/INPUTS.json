@@ -1,0 +1,47 @@
+{
+  "schema": "std-vector-capacity-inputs-1",
+  "source_revision": "a46dfea6b493e773c1371fc6b78b68855008a27d",
+  "references": {
+    "core/std/owned_vector.vive": {
+      "sha256": "b37bea6969c22257d40127781470188f09a8b923615c6149f5a7dd59fded30a3",
+      "git_blob": "8315fdc3f9dad7b5c1db8e318a0ce127e14bef77"
+    },
+    "core/std/vector_transfer.vive": {
+      "sha256": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+      "git_blob": "1947c73eebe02b88062498c1dba60f257265f0a3"
+    },
+    "surface/std/vector.vive": {
+      "sha256": "888e0b6972144ac80a063f055e635d32c4414a76d54e7536804454bf904ba1e3",
+      "git_blob": "8003df23809b1f5271fc1b95dac63c60fa416d9a"
+    },
+    "core/runtime/vive_core.h": {
+      "sha256": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+      "git_blob": "51d55154f22037bb1443ea2746dbf714add146af"
+    },
+    "surface/tests/collections/vector/Reference.lean": {
+      "sha256": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+      "git_blob": "feb0219f49073015a38a17113385f517eb8a93a1"
+    },
+    "surface/tests/stdlib/vector-views/observer.c": {
+      "sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+      "git_blob": "f20479bec3cbb488f8af27f3f6dd4d56c99eaf3a"
+    },
+    "surface/tests/collections/vector/observer.c": {
+      "sha256": "37812484fe7c16801434cda4c21a418d681e7b69f7b8b666e044ce50f2f5f526",
+      "git_blob": "31e72c22b7bc07acd89eeb94f4cfa1252c05d97b"
+    }
+  },
+  "draft_files": {
+    "application.vive": "71e48bbfb3ad210ef776eb2e6f1b30198310286190d1906efb5b8f3d9571b463",
+    "std/vector.vive": "888e0b6972144ac80a063f055e635d32c4414a76d54e7536804454bf904ba1e3",
+    "observer.c": "52047fae5e5a503a3b97451ee4a79ff6652ebc07ca51597a72ebf4ca84287635",
+    "CASES.json": "40dcf180a01a0af8980a8c5d86ac966ada9bf3692a47ce3ed37fb40ac30126b8",
+    "OBSERVER.patch": "f5a19096bbe7dbd2da4fb85b8e2a6f0bfbe4ad0b5d8529c41408f3b350c1ea53"
+  },
+  "previous_free_observer_sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+  "new_observer_sha256": "52047fae5e5a503a3b97451ee4a79ff6652ebc07ca51597a72ebf4ca84287635",
+  "observer_change": "Only remove bytes>=prior assertion and copy min(prior,bytes); preserve earlier observers byte-for-byte.",
+  "compiler_change": false,
+  "Core_data_accessor": "fn capacity<T>(vec:ref<Vector<T>>) -> size = vec.capacity",
+  "Source_binding": "pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];"
+}

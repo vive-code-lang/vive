@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_capacity_client;
+import std.vector as vector;
+pub domain Mode = 0..5;
+pub domain Item = 0..63;
+pub domain Code = 0..1099511627775;
+pub sum Report { Complete(Code,Code,Code), ChangeRefused(Code,Code,Code), OpenRefused, BuildRefused }
+
+pub run(mode:Mode,first:Item,second:Item,third:Item)->Report {
+  initial:vector.Count := 5;
+  if mode==0 { initial = 0; }
+  if mode==1 || mode==3 { initial = 4; }
+  if mode==2 { initial = 1; }
+  match vector.init(initial) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      before:Code := 0;
+      match vector.capacity(vec) {
+        Err(_) => { closed := vector.release(vec); return BuildRefused(); }
+        Ok(value) => { before = Code(value); }
+      }
+      broken := false;
+      if mode>=2 { match vector.push(vec,vector.Value(first)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && mode>=4 { match vector.push(vec,vector.Value(second)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && mode==5 { match vector.push(vec,vector.Value(third)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if broken { closed := vector.release(vec); return BuildRefused(); }
+      accepted := true;
+      if mode==2 { match vector.reserve_exact(vec,4) { Ok(_) => {} Err(_) => { accepted = false; } } }
+      if mode==3 { match vector.reserve_exact(vec,2) { Ok(_) => {} Err(_) => { accepted = false; } } }
+      if mode==4 { match vector.shrink_to(vec,1) { Ok(_) => {} Err(_) => { accepted = false; } } }
+      if mode==5 { match vector.shrink_to_fit(vec) { Ok(_) => {} Err(_) => { accepted = false; } } }
+      after:Code := 0;
+      match vector.capacity(vec) {
+        Err(_) => { closed := vector.release(vec); return BuildRefused(); }
+        Ok(value) => { after = Code(value); }
+      }
+      contents:Code := 1;
+      while true {
+        match vector.pop(vec) {
+          Err(_) => { break; }
+          Ok(value) => { contents = contents*257+Code(value); }
+        }
+      }
+      closed := vector.release(vec);
+      if !accepted { return ChangeRefused(before,after,contents); }
+      return Complete(before,after,contents);
+    }
+  }
+}

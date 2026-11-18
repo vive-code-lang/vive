@@ -1,0 +1,15 @@
+--- qualified-vector-views-observer.c
++++ capacity-contraction-observer.c
+@@ -53,11 +53,10 @@
+ }
+ static void *observe_resize(void *old,size_t bytes) {
+     size_t prior=old ? blocks[block_index(old)].bytes : 0;
+-    assert(bytes>=prior);
+     void *p=observe_allocate(bytes);
+     if (p && old) {
+         assert(p!=old);
+-        memcpy(p,old,prior);
++        memcpy(p,old,prior<bytes ? prior : bytes);
+         from_resize=true;
+         observe_free(old);
+         from_resize=false;
