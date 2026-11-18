@@ -1,0 +1,4 @@
+module client;
+import bool_scheme_library.extrema as e;
+pub domain Count = 0..9;
+pub run(a:Count,b:Count)->Count { return e.extreme(a,b,a); }

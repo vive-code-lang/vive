@@ -1,0 +1,3 @@
+module extrema;
+pub domain Flag = 0..1;
+pub extreme[T](a:T,b:T,flag:Flag)->T { return a; }

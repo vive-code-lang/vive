@@ -1,0 +1,11 @@
+[package]
+name="count_toggle_client"
+version="1"
+[dependencies]
+bool_scheme_library={artifact="../bool-scheme-library.vpkg"}
+[[module]]
+name="client"
+surface=["source.vive"]
+[exports]
+"client.run"="vive_toggle_count"
+"client.run_private"="vive_toggle_private"

@@ -1,0 +1,2 @@
+module extrema;
+pub extreme[T](a:T,b:T,flag:Bool)->Bool { return flag; }
