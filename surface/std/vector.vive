@@ -46,3 +46,5 @@ pub find(view vec:Vector,key:Value)->Search {
     }
   }
 }
+
+pub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;

@@ -130,6 +130,14 @@ fn vector_clear<T>(edit vec)
 fn vector_exchange<T> edit vec edit i edit item
   buffer.exchange vec i item ?
 
+# Return a displaced word through a fresh output, never a live input slot.
+fn vector_replace_word(edit vec:Vector<word>, val index:word, val item:word) -> old:word
+  let at carried:word
+  at = index
+  carried = item
+  buffer.exchange vec at carried ?
+  old = carried
+
 fn vector_swap<T> edit vec edit i j
   buffer.swap vec i j ?
 

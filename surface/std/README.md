@@ -154,6 +154,12 @@ The [indexed-mutation qualification](../tests/stdlib/vector-mutations/QUALIFIED.
 records twelve finite order/refusal/snapshot histories under both call modes.
 It remains separate from the accumulated regression that precedes these aliases.
 
+`std.vector.replace(edit vec,index,item)` returns the displaced word on Ok.
+An index outside the live length reports Empty and preserves the contents.
+The caller keeps its original scalar index and item on both exits. A concrete
+Core helper exchanges local copies and writes a fresh success-only output; this
+does not expose an element loan or change generic owning-element conventions.
+
 ## Owned word deque
 
 Vendor `deque.vive` as `std/deque.vive` beside your entry file. Its eight

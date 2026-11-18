@@ -48,7 +48,7 @@ class StandardVector(unittest.TestCase):
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
             api = load(LIBRARY, provider).api()
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove'})
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get', 'find', 'insert', 'remove', 'swap_remove', 'replace'})
             for name in ('Count', 'Value'):
                 self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
             self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})

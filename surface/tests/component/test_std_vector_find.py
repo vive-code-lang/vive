@@ -23,6 +23,7 @@ class StandardVectorFind(unittest.TestCase):
             b'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
             b'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
         ]
+        additions.append(b'\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n')
         for added in additions:
             self.assertEqual(production.count(added), 1)
             production = production.replace(added, b'')
