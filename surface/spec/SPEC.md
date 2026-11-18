@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.310 / contract 322.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `52af15019746d98bf93f2ca362a73dd7425e3913`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.311 / contract 323.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `52af15019746d98bf93f2ca362a73dd7425e3913`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7887,6 +7887,33 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-027"></a>
+**S-LIBRARY-027 - Ordinary Source vector search.** The std.vector module declares
+`pub sum Search { Found(Count), Missing, ReadRefused }` and
+`find(view vec:Vector,key:Value)->Search` using existing len/get, while and
+statement matches. It returns Found with the first zero-based live index whose
+word equals key. Empty input or reaching the live end without equality returns
+Missing. Ordinary refusal from len or get returns ReadRefused, never Missing.
+Search and its Count payload retain their exact declaring-module identities.
+
+Find retains the caller's owner and readonly authority; no element reference
+escapes, no contents/capacity change and no allocation is introduced by the
+search. Each scalar query retains S024/S026's local/outer reference-drop rules.
+The index starts at zero and increments only after an iteration admitted by
+index<length. With length within Count, that bound ensures the increment fits;
+this arithmetic argument is not a new compiler theorem. The ordinary while path
+preserves existing loop custody checks. No count-loop resource gate is widened.
+
+The [search qualification](../../surface/tests/stdlib/vector-find/QUALIFIED.md) keeps eight independently authored
+finite histories and Source/library observations separate from
+earlier query cohorts. A full-word key/value case does not qualify a MAX-sized
+collection or allocation exhaustion. ReadRefused remains a specified branch
+without normal-provider execution credit unless an actual admitted refusal
+producer is separately tested. This is Source library composition: no Core,
+compiler, grammar, ABI, provider or capability change is introduced. It adds no
+escaping/generic/owning-element borrow, iterator permission, native owner entry,
+performance/size/token or native theorem claim.
 
 <a id="s-library-026"></a>
 **S-LIBRARY-026 - Nonescaping indexed word reads.** The S024 checked resource-view

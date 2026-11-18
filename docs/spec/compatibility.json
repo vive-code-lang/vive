@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.310",
+  "edition": "0.1-draft.311",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 322,
+  "contract_revision": 323,
   "core_reviewed_commit": "52af15019746d98bf93f2ca362a73dd7425e3913",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14138,6 +14138,50 @@
         ".research-cache/evidence/vector-get-linux-20261118-local/vive-vector-get-focused-first-20261118/summary.json"
       ],
       "limits": "Existing zero-extra-input plans, readonly/drop/purity/authority/ABI gates unchanged. No composite or additional owner/view input, owning/generic element copy, borrowed output, stored/escaping ref, performance/native theorem claim."
+    },
+    "standard_vector_find": {
+      "rule": "S-LIBRARY-027",
+      "status": "qualified",
+      "packet_revision": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+      "library_revision": "e819ab568497f889a50103bf5b1092a1425192a6",
+      "qualification_source_revision": "3ff689ea54da982e688a8f6171f35e7dfc0a1b8b",
+      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "guide": "surface/tests/stdlib/vector-find/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/vector-find/README.md",
+      "cases": "surface/tests/stdlib/vector-find/CASES.json",
+      "library": "surface/std/vector.vive",
+      "scope": "Ordinary Source find over len/get/while/statement matches; exact public Search Found(Count)/Missing/ReadRefused, first matching live index. Caller retains owner, readonly authority and contents/capacity; no search allocation. Existing drop/loop/index rules, no count-loop gate change.",
+      "qualification": "All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; accumulated full regression is the next checkpoint.",
+      "checks": {
+        "focused": {
+          "actual_exit": 0,
+          "methods": 47,
+          "unittest_seconds": 3.4,
+          "supervised_seconds": 3.5371342099970207
+        },
+        "admission": {
+          "actual_exit": 0,
+          "commands": 6,
+          "seconds": 0.8783759300131351
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 22.6726667790208,
+          "counts": {
+            "commands": 18,
+            "Reference": 16,
+            "native": 32,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "note": "Eight independent main histories, actual full-word element/key/output. ReadRefused unexecuted; no sanitizer or compiler rebuild."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/vector-find-linux-20261118-local/vive-vector-find-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/vector-find-linux-20261118-local/vive-vector-find-focused-first-20261118/summary.json"
+      ],
+      "limits": "Normal-provider cohort does not execute ReadRefused. Finite full-word key is not MAX extent/allocation-exhaustion. No Core/compiler/grammar/ABI/provider/capability change, escaping/generic borrow/native-owner/performance/native theorem claim."
     }
   }
 }

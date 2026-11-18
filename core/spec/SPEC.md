@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.310 / contract 322.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `52af15019746d98bf93f2ca362a73dd7425e3913`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.311 / contract 323.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `52af15019746d98bf93f2ca362a73dd7425e3913`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2401,6 +2401,20 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LIBRARY-027](../../surface/spec/SPEC.md#s-library-027) adds an ordinary
+Source std.vector.find helper over existing length and indexed word reads. Its
+Search outcome distinguishes first Found(Count), Missing and ReadRefused. Empty
+or exhausted search is Missing; actual len/get refusal is ReadRefused. The caller
+retains the vector, readonly access and unchanged contents/capacity. Existing
+local element and outer resource loans end before scalar Source continuation.
+
+The helper uses ordinary while/statement matches and existing checked index
+arithmetic; no count-loop gate, Core library/checker/IR, compiler, ABI or provider
+changes. The [search cohort](../../surface/tests/stdlib/vector-find/QUALIFIED.md) keeps eight finite literal histories,
+full-word-key scope and normal-provider ReadRefused noncoverage distinct. Earlier
+query pins stay separate; no MAX extent/exhaustion, escaping/generic borrow,
+native owner entry or performance/native theorem result follows.
 
 Surface [S-LIBRARY-026](../../surface/spec/SPEC.md#s-library-026) admits exactly
 named scalar value inputs beside S024's single ordinary word-buffer resource view.

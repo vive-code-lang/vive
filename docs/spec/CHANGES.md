@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 311 / contract 323 - ordinary Source vector search
+
+S-LIBRARY-027 adds std.vector.find and public Search {Found(Count),Missing,
+ReadRefused}. Existing length/indexed-read queries and ordinary while/statement
+matches implement first-match search without allocation, mutation or owner
+transfer. Refusal stays distinct from absence. Existing index bounds and loan
+closure apply; no count-loop gate is widened. No compiler/Core/grammar/ABI,
+provider or capability change is introduced.
+
+Eight literal histories include a full-word key, not a MAX extent or allocator
+exhaustion test. Normal checked providers do not exercise ReadRefused; its
+contract must not be reported as observed refusal behavior. Prior query cohorts
+retain their original separate pins, with no performance/native theorem claim.
+
+All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; accumulated full regression is the next checkpoint.
+See [qualification](../../surface/tests/stdlib/vector-find/QUALIFIED.md) for actual gates and independent history scope.
+
 ## Draft 310 / contract 322 - checked indexed word reads
 
 S-LIBRARY-026 extends S024 only with exactly named scalar value inputs retained

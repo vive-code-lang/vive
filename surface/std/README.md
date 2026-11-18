@@ -140,3 +140,7 @@ refusal, with later mutation and cleanup. The optional raw-guard recipe is unrun
 `find(view vec,key)` is written in ordinary Source using `len`, `get` and a
 `while` loop. It returns `Search`: the first matching `Found(Count)`, `Missing`,
 or explicit `ReadRefused`. The vector remains available for later mutation.
+
+The [Source search qualification](../tests/stdlib/vector-find/QUALIFIED.md) records
+eight finite histories, including a stored and returned full-word key. ReadRefused
+with the normal checked providers remains unexecuted.
