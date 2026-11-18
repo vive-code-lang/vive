@@ -44,19 +44,24 @@
  
 --- a/libavcodec/x86/snowdsp.c
 +++ b/libavcodec/x86/snowdsp.c
-@@ -28,4 +28,5 @@
+@@ -26,6 +26,10 @@
+ #include "libavutil/x86/asm.h"
+ #include "libavcodec/snow_dwt.h"
++#if CONFIG_LIBVIVE_SNOW_INVERSE
++#include <snow_inverse_dsp.h>
++#endif
  
  #if HAVE_INLINE_ASM
 +#if !CONFIG_LIBVIVE_SNOW_INVERSE
  
  static void ff_snow_horizontal_compose97i_sse2(IDWTELEM *b, IDWTELEM *temp, int width){
-@@ -606,4 +607,5 @@
+@@ -606,4 +610,5 @@
  }
  #endif //HAVE_7REGS
 +#endif /* !CONFIG_LIBVIVE_SNOW_INVERSE */
  
  #if HAVE_6REGS
-@@ -886,8 +888,10 @@
+@@ -886,8 +891,10 @@
      if (mm_flags & AV_CPU_FLAG_MMX) {
          if(mm_flags & AV_CPU_FLAG_SSE2 & 0){
 +#if !CONFIG_LIBVIVE_SNOW_INVERSE
@@ -67,15 +72,22 @@
 +#endif
  #if HAVE_6REGS
              c->inner_add_yblock = ff_snow_inner_add_yblock_sse2;
-@@ -895,4 +899,5 @@
+@@ -895,4 +902,5 @@
          }
          else{
 +#if !CONFIG_LIBVIVE_SNOW_INVERSE
              if (mm_flags & AV_CPU_FLAG_MMXEXT) {
              c->horizontal_compose97i = ff_snow_horizontal_compose97i_mmx;
-@@ -901,4 +906,5 @@
+@@ -901,4 +909,12 @@
  #endif
              }
++#else
++            if (mm_flags & AV_CPU_FLAG_MMXEXT) {
++                c->horizontal_compose97i = ff_vive_snow_compose97_packed_row;
++#if HAVE_7REGS
++                c->vertical_compose97i = ff_vive_snow_compose97_packed_vertical;
++#endif
++            }
 +#endif
  #if HAVE_6REGS
              c->inner_add_yblock = ff_snow_inner_add_yblock_mmx;

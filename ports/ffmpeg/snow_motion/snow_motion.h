@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "picture_api.h"
 
 bool ff_vive_snow_reference(uint64_t job, uint64_t x, uint64_t y, uint64_t width, uint64_t height,
                             uint64_t plane_w, uint64_t plane_h, uint64_t edge);

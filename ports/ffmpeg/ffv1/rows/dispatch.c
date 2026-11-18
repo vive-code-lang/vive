@@ -41,8 +41,8 @@ __attribute__((constructor)) static void start(void)
 
 bool ffv1_actual_line_put(RO(row),RO(top),RO(old),RO(q),RW(bank),RW(dst),WORD w,WORD cell,WORD big,WORD bits,
                           WORD start,WORD run,WORD *end,WORD *next,WORD *n);
-bool ffv1_actual_line_get(RW(row),RO(top),RO(q),RW(bank),RO(src),WORD w,WORD cell,WORD big,WORD bits,
-                          WORD start,WORD stop,WORD run,WORD *end,WORD *next,WORD *n);
+bool ffv1_actual_packet_line_get(RW(row),RO(top),RO(q),RW(bank),RO(src),WORD w,WORD cell,WORD big,WORD bits,
+                          WORD start,WORD stop,WORD limit,WORD run,WORD *end,WORD *next,WORD *n,WORD *complete);
 bool vive_ffv1_line_put(RO(row),RO(top),RO(old),RO(q),RW(bank),RW(dst),WORD w,WORD cell,WORD big,WORD bits,
                         WORD start,WORD run,WORD *end,WORD *next,WORD *n)
 {
@@ -51,11 +51,11 @@ bool vive_ffv1_line_put(RO(row),RO(top),RO(old),RO(q),RW(bank),RW(dst),WORD w,WO
     if (ok) atomic_fetch_add(&symbols[PUT][bits],*n);
     return ok;
 }
-bool vive_ffv1_line_get(RW(row),RO(top),RO(q),RW(bank),RO(src),WORD w,WORD cell,WORD big,WORD bits,
-                        WORD start,WORD stop,WORD run,WORD *end,WORD *next,WORD *n)
+bool vive_ffv1_packet_line_get(RW(row),RO(top),RO(q),RW(bank),RO(src),WORD w,WORD cell,WORD big,WORD bits,
+                        WORD start,WORD stop,WORD limit,WORD run,WORD *end,WORD *next,WORD *n,WORD *complete)
 {
-    bool ok=enter(GET,bits) && ffv1_actual_line_get(AREA(row),AREA(top),AREA(q),AREA(bank),AREA(src),
-                                                    w,cell,big,bits,start,stop,run,end,next,n);
+    bool ok=enter(GET,bits) && ffv1_actual_packet_line_get(AREA(row),AREA(top),AREA(q),AREA(bank),AREA(src),
+                                                    w,cell,big,bits,start,stop,limit,run,end,next,n,complete);
     if (ok) atomic_fetch_add(&symbols[GET][bits],*n);
     return ok;
 }
@@ -74,20 +74,20 @@ bool vive_ffv1_range_restore(WORD diff,WORD pred,WORD sign,WORD bits,WORD *value
 {
     return enter(RESTORE,bits) && ffv1_actual_range_restore(diff,pred,sign,bits,value);
 }
-bool ffv1_actual_slice_count(RO(src),WORD version,WORD ec,WORD limit,WORD *count);
-bool vive_ffv1_slice_count(RO(src),WORD version,WORD ec,WORD limit,WORD *count)
+bool ffv1_actual_packet_slice_count(RO(src),WORD ec,WORD limit,WORD *count);
+bool vive_ffv1_packet_slice_count(RO(src),WORD ec,WORD limit,WORD *count)
 {
-    return enter(COUNT,0) && ffv1_actual_slice_count(AREA(src),version,ec,limit,count);
+    return enter(COUNT,0) && ffv1_actual_packet_slice_count(AREA(src),ec,limit,count);
 }
 bool ffv1_actual_slice_crc(RO(src),WORD size,WORD ref,WORD *crc);
 bool vive_ffv1_slice_crc(RO(src),WORD size,WORD ref,WORD *crc)
 {
     return enter(CRC,0) && ffv1_actual_slice_crc(AREA(src),size,ref,crc);
 }
-bool ffv1_actual_slice_tail(RO(src),WORD end,WORD index,WORD version,WORD ec,WORD *start,WORD *total,WORD *payload);
-bool vive_ffv1_slice_tail(RO(src),WORD end,WORD index,WORD version,WORD ec,WORD *start,WORD *total,WORD *payload)
+bool ffv1_actual_packet_slice(RO(src),WORD index,WORD version,WORD ec,WORD *start,WORD *total);
+bool vive_ffv1_packet_slice(RO(src),WORD index,WORD version,WORD ec,WORD *start,WORD *total)
 {
-    return enter(TAIL,0) && ffv1_actual_slice_tail(AREA(src),end,index,version,ec,start,total,payload);
+    return enter(TAIL,0) && ffv1_actual_packet_slice(AREA(src),index,version,ec,start,total);
 }
 bool ffv1_actual_slice_seal(RW(dst),WORD payload,WORD index,WORD version,WORD ec,WORD ref,WORD *used);
 bool vive_ffv1_slice_seal(RW(dst),WORD payload,WORD index,WORD version,WORD ec,WORD ref,WORD *used)

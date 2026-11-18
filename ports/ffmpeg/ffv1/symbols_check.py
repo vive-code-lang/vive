@@ -43,12 +43,14 @@ def compile_pair(stock,checked,tmp):
         HERE/"stock_oracle.c",stock/"libavutil/libavutil.a","-o",ref],check=True)
     link = checked.parent/"link"
     subprocess.run([cc,"-O2","-fPIC","-shared","-std=c11",link/"ffv1_rice_put.c",
-                    link/"ffv1_rice_get.c","-o",gen],check=True)
+                    link/"ffv1_rice_get.c",link/"ffv1_packet_rice_get.c","-o",gen],check=True)
     oracle, funcs = ct.CDLL(str(ref)),ct.CDLL(str(gen))
     oracle.ffv1_reference_put.argtypes = [ct.POINTER(State),ct.c_int,ct.c_int,PTR]
     oracle.ffv1_reference_get.argtypes = [ct.POINTER(State),PTR,ct.c_int,ct.c_int,ct.c_int,ct.c_int,ct.POINTER(ct.c_int)]
     funcs.vive_ffv1_rice_put.argtypes = [WORD]*4 + [ct.POINTER(WORD)]*3
     funcs.vive_ffv1_rice_get.argtypes = [PTR,SIZE]+[WORD]*4+[ct.POINTER(WORD)]*3
+    funcs.vive_ffv1_packet_rice_get.argtypes = funcs.vive_ffv1_rice_get.argtypes
+    funcs.vive_ffv1_packet_rice_get.restype = ct.c_bool
     funcs.vive_ffv1_rice_put.restype = funcs.vive_ffv1_rice_get.restype = ct.c_bool
     return oracle,funcs
 
@@ -140,6 +142,25 @@ def histories(oracle,funcs):
     return report,clamped
 
 
+def packet_windows(oracle,funcs):
+    # The logical slice can end inside a symbol. Younger slices may follow
+    # the nominal end in memory; the last slice has zero-filled packet padding.
+    cases = 0
+    for bits in (1, 8, 12, 16, 19):
+        for stop in range(40):
+            for start in range(max(0,stop-7),stop+9):
+                for suffix in (bytes(8), b"\xff\x83\x06\x11\xdd\x00\xfe\xc6"):
+                    data = (b"\x00\x01\x07\x00\xd3"[:(stop+7)//8] + suffix)
+                    state=State(1 << bits,-4,7,1)
+                    before=state.packed()
+                    used=ct.c_int()
+                    value=oracle.ffv1_reference_get(ct.byref(state),data,len(data),start,stop,bits,ct.byref(used))
+                    got,n,next_state=call(funcs.vive_ffv1_packet_rice_get,(data,len(data),start,stop+8,bits,before))
+                    assert (signed(got),n,next_state)==(value,used.value,state.packed()), (bits,start,stop,data)
+                    cases+=1
+    return cases
+
+
 def initial_one_bit(oracle,funcs):
     # FFmpeg initializes contexts with sum=4. At width one the writer uses k=2
     # while the reader clamps k to one. Compare each direction independently.
@@ -170,7 +191,8 @@ def main():
         independent(checked)
         rows,clamped=histories(oracle,checked)
         result={"ffmpeg":PIN,"symbol_widths":rows,"decoder_k_clamp_cases":clamped,
-                "initial_context_one_bit":initial_one_bit(oracle,checked)}
+                "initial_context_one_bit":initial_one_bit(oracle,checked),
+                "registered_packet_windows":packet_windows(oracle,checked)}
         if args.sanitize:
             exe=Path(td)/"guard"
             link=args.checked.resolve().parent/"link"

@@ -38,18 +38,19 @@ static inline int vive_ffv1_put_line(FFV1Context *f, FFV1SliceContext *sc, Plane
 static inline int vive_ffv1_get_line(FFV1Context *f, FFV1SliceContext *sc, PlaneContext *p, GetBitContext *gb,
                                      uint8_t *row, const uint8_t *top, int w, int cell, int bits)
 {
-    uint64_t end, next, symbols;
+    uint64_t end, next, symbols, complete;
     int start = get_bits_count(gb);
     size_t row_bytes = ((size_t)w + 2) * cell;
-    if (sc->rice_bytes < 0 || !vive_ffv1_line_get(row-2*cell,row_bytes,top-cell,row_bytes,
+    if (!vive_ffv1_packet_line_get(row-2*cell,row_bytes,top-cell,row_bytes,
                     (const uint8_t *)f->quant_tables[p->quant_table_index],sizeof(f->quant_tables[0]),
-                    (uint8_t *)p->vlc_state,p->context_count*sizeof(VlcState),gb->buffer,sc->rice_bytes,
-                    w,cell,HAVE_BIGENDIAN,bits,start,(uint64_t)sc->rice_bytes*8,sc->run_index,&end,&next,&symbols)) {
+                    (uint8_t *)p->vlc_state,p->context_count*sizeof(VlcState),gb->buffer,
+                    (size_t)get_bits_bytesize(gb, 1) + AV_INPUT_BUFFER_PADDING_SIZE, w,cell,HAVE_BIGENDIAN,bits,
+                    start,gb->size_in_bits,VIVE_FFV1_INDEX_LIMIT(gb),sc->run_index,&end,&next,&symbols,&complete)) {
         sc->rice_refused = 2;
         return AVERROR_INVALIDDATA;
     }
     skip_bits_long(gb, end-start);
     sc->run_index = next;
-    return 0;
+    return complete ? 0 : AVERROR_INVALIDDATA;
 }
 #endif

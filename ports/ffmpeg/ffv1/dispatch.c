@@ -36,7 +36,7 @@ bool vive_ffv1_rice_put(uint64_t v, uint64_t b, uint64_t s, uint64_t cap,
     return ffv1_actual_put(v,b,s,cap,wire,len,next);
 }
 
-bool vive_ffv1_rice_get(const uint8_t *src, size_t bytes, uint64_t pos, uint64_t stop, uint64_t b, uint64_t s,
+bool vive_ffv1_packet_rice_get(const uint8_t *src, size_t bytes, uint64_t pos, uint64_t stop, uint64_t b, uint64_t s,
                         uint64_t *v, uint64_t *used, uint64_t *next)
 {
     atomic_fetch_add(&dec[b],1);

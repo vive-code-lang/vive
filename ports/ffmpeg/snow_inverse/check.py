@@ -12,11 +12,15 @@ sys.path.insert(0, str(HERE.parent))
 from me_wavelet.check import pictures
 
 
-def direct(build, archive, out):
-    exe = out.with_suffix(".check")
+def executable(build, archive, source, exe):
     subprocess.run(["make", "-s", "-f", "Makefile", "-f", HERE.parent / "h26x/service_check.mk",
-                    f"CHECK_SOURCE={HERE / 'check.c'}", f"CHECK_LIB={archive}",
+                    f"CHECK_SOURCE={HERE / source}", f"CHECK_LIB={archive}",
                     f"CHECK_OUT={exe}", exe], cwd=build, check=True)
+    return exe
+
+
+def direct(build, archive, out):
+    exe = executable(build, archive, "check.c", out.with_suffix(".check"))
     with out.open("wb") as trace:
         return subprocess.run([exe], stdout=trace, stderr=subprocess.PIPE, text=True,
                               check=True).stderr.strip()
@@ -54,6 +58,9 @@ def check(stock, candidate, archive):
         if summaries[0] != summaries[1] or not cmp(a, b, shallow=False):
             raise ValueError("Snow row pool, inverse coefficients or DSP trace differs")
         print(f"{summaries[0]}, {a.stat().st_size} state and sample bytes matched", flush=True)
+        config = set((stock / "config.h").read_text().splitlines())
+        if {"#define ARCH_X86_64 1", "#define HAVE_INLINE_ASM 1"} <= config:
+            subprocess.run([executable(stock, archive, "packed_check.c", work / "packed.check")], check=True)
         frames = 12
         data = pictures(80, 48, frames)
         cases = [(pred, quality, portable) for pred, quality in ((0, "4"), (1, "4"), (1, ".001"))

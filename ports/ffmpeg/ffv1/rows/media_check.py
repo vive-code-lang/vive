@@ -20,7 +20,7 @@ gray=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gray)
 from qoi_upstream_check import link_line
 
-EXPORTS=("line_put","line_get","range_predict","range_difference","range_restore","slice_count","slice_crc","slice_tail","slice_seal")
+EXPORTS=("line_put","packet_line_get","range_predict","range_difference","range_restore","packet_slice_count","slice_crc","packet_slice","slice_seal")
 
 
 def diagnostic(checked,tmp):
@@ -131,12 +131,7 @@ def v2(stock,baseline,checked,tmp):
             size=len(images[0]);assert len(p.stdout)%size==0
             output=[p.stdout[j:j+size] for j in range(0,len(p.stdout),size)]
             matches=[a==b for a,b in zip(output,images)]
-            if name=="stock":
-                assert p.returncode==0 and len(matches)==6 and matches[3:]==[False]*3
-            elif name=="residual_cut":
-                assert p.returncode and len(matches)==3 and b"FFV1 Rice symbol read refused" in p.stderr
-            else:
-                assert p.returncode and b"FFV1 row read refused" in p.stderr
+            assert p.returncode==0 and len(matches)==6 and matches[3:]==[False]*3
             reads[name].append({"exit":p.returncode,"authored_pixel_match":matches})
     return {"codec_packet_sizes":[int(x["size"]) for x in packets["stock"][1]],"readers":reads}
 
@@ -177,7 +172,7 @@ def damaged(stock,baseline,checked):
             for name,b in builds.items():
                 row["readers"][name]={}
                 if fault in ("crc","status"):expected=[0,0,2]
-                elif fault=="remove_two" and name=="stock":expected=[0,None,2]
+                elif fault=="remove_two":expected=[0,None,2]
                 else:expected=[0,2]
                 for t in (1,2):
                     r,_=run(b/"ffmpeg",["-v","error","-threads",str(t),"-thread_type","frame","-i","pipe:0",
@@ -271,7 +266,7 @@ def main():
                 found=sorted(word for line in raw.splitlines() if line.split()
                              and (word:=line.split()[-1].lstrip("_")).startswith("vive_ffv1_"))
                 wanted={"ffv1enc":{"vive_ffv1_line_put","vive_ffv1_range_predict","vive_ffv1_range_difference","vive_ffv1_slice_seal"},
-                        "ffv1dec":{"vive_ffv1_line_get","vive_ffv1_range_predict","vive_ffv1_range_restore","vive_ffv1_slice_count","vive_ffv1_slice_crc","vive_ffv1_slice_tail"}}
+                        "ffv1dec":{"vive_ffv1_packet_line_get","vive_ffv1_range_predict","vive_ffv1_range_restore","vive_ffv1_packet_slice_count","vive_ffv1_slice_crc","vive_ffv1_packet_slice"}}
                 if label=="rows":assert wanted[unit].issubset(found),(unit,found)
                 else:assert not found,(unit,found)
                 result["imports"][label][unit]=found

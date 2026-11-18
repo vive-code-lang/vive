@@ -3,6 +3,10 @@
 #define VIVE_FFV1_RICE_STATE_H
 #include "ffv1_rice_vive.h"
 
+/* GetBitContext includes AVPacket's accessible input padding. Its logical
+ * cursor either clamps eight bits past the stream or advances unchecked. */
+#define VIVE_FFV1_INDEX_LIMIT(gb) (UNCHECKED_BITSTREAM_READER ? UINT64_MAX : (uint64_t)(gb)->size_in_bits + 8)
+
 /* Serialize the fields rather than assuming the host VlcState's byte order. */
 static inline uint64_t vive_ffv1_pack_state(const VlcState *s)
 {

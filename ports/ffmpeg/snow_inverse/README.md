@@ -16,9 +16,12 @@ stack. Initialization releases the buffers already allocated when a later
 allocation fails.
 
 FFmpeg provides allocations, typed row pointers and the DSP callback table.
-The checked 9/7 kernels stay installed on x86 as well. Callers can provide
-their own table to the buffered API. The companion [forward transform](../me_wavelet/README.md)
-handles analysis and encoder motion scores.
+Its x86 MMXEXT dispatch selects a Surface 9/7 kernel that narrows intermediate
+sums to signed 16-bit lanes, just as FFmpeg’s packed instructions do. This
+matters when damaged packets produce large residuals. The scalar tails and
+portable path use wide sums. Callers can supply their own table to the buffered
+API. The [forward transform](../me_wavelet/README.md) handles analysis and
+encoder motion scores.
 
 ## Qualification
 
@@ -39,5 +42,10 @@ reconstructions. Its 14,966,628 trace bytes include row identities, coefficient
 values, scratch rows and 10,662 DSP calls. Six Snow encodes matched stock in
 202,946 bytes on each host. File and pipe decoding matched across 144 frames,
 including exact input recovery in lossless mode. The Xeon build used Clang 18
-with x86 assembly enabled. Both M5 builds passed the six upstream VSynth cases
-above.
+with x86 assembly enabled. Its native pass added 384 transform cases and
+10,748 DSP calls, bringing the trace to 28,791,994 matching bytes. A separate
+[packed arithmetic check](packed_check.c) compared 8,320 horizontal and 8,320
+vertical cases directly against FFmpeg’s MMXEXT code on the Xeon and under
+Rosetta on M5. It includes
+16-bit extrema, odd row widths, untouched memory and scratch contents. Both M5
+builds passed the six upstream VSynth cases above.

@@ -6,6 +6,11 @@ The filter computes the half-pixel samples that the selected phase needs. Snow c
 
 Overlapped block motion compensation blends four predictions using the four quadrants of a weight table. The encoder subtracts the result from the signed transform row. The decoder adds the residual, rounds, clips and writes output pixels. FFmpeg supplies the frame, slice buffer and dispatch tables. [Pixel and slice-buffer bindings](snow_motion_adapter.h) · [FFmpeg registration](ffmpeg.patch)
 
+The [picture scheduler](picture.vive) visits the four blocks touching each
+window, reuses equal predictions, clips the window at frame edges and blends
+into either a contiguous plane or the decoder’s buffered rows. The encoder
+uses the same window to construct and score trial predictions.
+
 ```sh
 port=ports/ffmpeg/snow_motion
 python3 "$port/build.py" stock --archive "$ARCHIVE" --out "$OUT"

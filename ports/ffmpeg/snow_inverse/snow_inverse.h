@@ -30,6 +30,8 @@ bool vsip_top(uint64_t, uint64_t *);
 bool vive_snow_inverse_begin(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_snow_inverse_lift(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_snow_inverse_picture(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool vive_snow_inverse_packed_row(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
+bool vive_snow_inverse_packed_vertical(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
 bool vive_snow_inverse_row(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
 bool vive_snow_inverse_slice(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_snow_inverse_vertical97(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t);
