@@ -1,0 +1,87 @@
+{
+  "schema": "count-compound-scopes-transport-1",
+  "status": "source/manual CASES wire projection only; no target results",
+  "basis": "The unchanged Reference/observer empty array represents no published words, while CASES retains its null no-publication convention. Successful words/status/events/count/live/sentinels are unchanged.",
+  "rows": [
+    {
+      "id": "record-zero",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [0, 0], "fault": null},
+      "native": {"status": "returned", "words": [0, 0], "raw_words": [0, 0], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-repeat-three",
+      "reference": {"inputs": [3, 0], "ok": true, "words": [0, 175], "fault": null},
+      "native": {"status": "returned", "words": [0, 175], "raw_words": [0, 175], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-break-before-second",
+      "reference": {"inputs": [3, 2], "ok": true, "words": [0, 29], "fault": null},
+      "native": {"status": "returned", "words": [0, 29], "raw_words": [0, 29], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-continue-second",
+      "reference": {"inputs": [3, 3], "ok": true, "words": [0, 102], "fault": null},
+      "native": {"status": "returned", "words": [0, 102], "raw_words": [0, 102], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-selected-trap-second",
+      "reference": {"inputs": [3, 4], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:256", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-ordinary-after-loop-keep",
+      "reference": {"inputs": [3, 1], "ok": true, "words": [1, 175], "fault": null},
+      "native": {"status": "returned", "words": [1, 175], "raw_words": [1, 175], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-ordinary-inside-loop-replace",
+      "reference": {"inputs": [3, 5], "ok": true, "words": [1, 3], "fault": null},
+      "native": {"status": "returned", "words": [1, 3], "raw_words": [1, 3], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-explicit-terminal-question-keep",
+      "reference": {"inputs": [3, 0], "ok": true, "words": [1, 4], "fault": null},
+      "native": {"status": "returned", "words": [1, 4], "raw_words": [1, 4], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-zero",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [0, 0], "fault": null},
+      "native": {"status": "returned", "words": [0, 0], "raw_words": [0, 0], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-repeat-three",
+      "reference": {"inputs": [3, 0], "ok": true, "words": [0, 175], "fault": null},
+      "native": {"status": "returned", "words": [0, 175], "raw_words": [0, 175], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-break-before-second",
+      "reference": {"inputs": [3, 2], "ok": true, "words": [0, 29], "fault": null},
+      "native": {"status": "returned", "words": [0, 29], "raw_words": [0, 29], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-continue-second",
+      "reference": {"inputs": [3, 3], "ok": true, "words": [0, 102], "fault": null},
+      "native": {"status": "returned", "words": [0, 102], "raw_words": [0, 102], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-selected-trap-second",
+      "reference": {"inputs": [3, 4], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:256", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-ordinary-after-loop-keep",
+      "reference": {"inputs": [3, 1], "ok": true, "words": [1, 175], "fault": null},
+      "native": {"status": "returned", "words": [1, 175], "raw_words": [1, 175], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-ordinary-inside-loop-replace",
+      "reference": {"inputs": [3, 5], "ok": true, "words": [1, 3], "fault": null},
+      "native": {"status": "returned", "words": [1, 3], "raw_words": [1, 3], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-explicit-terminal-question-keep",
+      "reference": {"inputs": [3, 0], "ok": true, "words": [1, 4], "fault": null},
+      "native": {"status": "returned", "words": [1, 4], "raw_words": [1, 4], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    }
+  ]
+}
