@@ -10,10 +10,10 @@ private def checkedProcess (cmd : String) (args : Array String) : IO String := d
   return p.stdout
 
 /-- Exercise the public host ABI, including the refusal output sentinel. -/
-def probe (p : Checked) (r : Request) : IO Json := do
+def probe (p : Checked) (r : Request) : IO (Json × Option ProbeFailure) := do
   let abi ← IO.ofExcept (ProbeABI.prepare p r)
   let start ← IO.monoNanosNow
-  let reference ← IO.ofExcept (abi.reference p r.root)
+  let reference ← IO.ofExcept (abi.observeReference p r.root)
   let refTime ← IO.monoNanosNow
   let unit ← IO.ofExcept (cSource p r)
   let exportTime ← IO.monoNanosNow
@@ -31,12 +31,19 @@ def probe (p : Checked) (r : Request) : IO Json := do
     let beginRun ← IO.monoNanosNow
     let execution ← IO.Process.output {cmd := exe.toString}
     let endRun ← IO.monoNanosNow
-    let (native,callNs) ← if execution.exitCode == 0 then do
+    let (native,callNs,nativeDifference) ← if execution.exitCode == 0 then do
       let (value,ns) ← IO.ofExcept (abi.native execution.stdout)
-      pure (value,toJson ns)
-    else pure (Json.mkObj [("status",toJson "native-exit"),("exit",toJson execution.exitCode.toNat),
-      ("diagnostic",toJson execution.stderr)],Json.null)
-    return Json.mkObj [("reference",reference),("native",native),("match",toJson (native == reference)),
+      pure (toJson value,toJson ns,abi.firstDifference reference value)
+    else do
+      let code := toJson execution.exitCode.toNat
+      let value := Json.mkObj [("status",toJson "native-exit"),("exit",code),("diagnostic",toJson execution.stderr)]
+      pure (value,Json.null,some ⟨[toJson "exit"],"native-exit",toJson 0,code⟩)
+    let refDifference := r.expected.bind fun j => abi.expectedDifference j reference
+    let failure := refDifference.map (ProbeFailure.mk "reference") <|> nativeDifference.map (ProbeFailure.mk "native")
+    let report := Json.mkObj [("reference",toJson reference),("native",native),("match",toJson nativeDifference.isNone),
+      ("firstMismatch",toJson (failure.map (·.stage))),("firstDifference",toJson (failure.map (·.difference))),
       ("referenceNs",toJson (refTime-start)),("coreExportNs",toJson (exportTime-refTime)),
       ("cCompileAndLinkNs",toJson (beginRun-beginCC)),("nativeCallNs",callNs),("nativeProcessNs",toJson (endRun-beginRun))]
+    let report := if let some j := r.expected then report.setObjVal! "expected" j else report
+    return (report,failure)
 end Vive.Compiler.Opt

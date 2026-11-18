@@ -80,8 +80,10 @@ Reduction tries removing source ranges and concrete blocks and rechecks each
 candidate. If the input already contains graph edits, it preserves those edits
 while shrinking blocks. For `--keep proved` or `--keep kept`, select exactly
 one access. The reducer follows its source location as PCs change and preserves the required
-inequality and the pass responsible for the decision. Use
-`--keep mismatch -- INPUTS...` to preserve a reference/native disagreement.
+inequality and the pass responsible for the decision. For a probe failure,
+`--keep mismatch` preserves the first differing stage, field and kind of
+difference, including the byte offset for a mutable view. It preserves the
+direction of an exit mismatch and the exit code of a failed native process.
 For a port-specific symptom, supply `--oracle /path/to/executable`. The
 reducer invokes it with the candidate snapshot path, root and remaining input
 arguments. Exit 0 keeps the candidate, exit 1 discards it, and any other exit
@@ -102,6 +104,34 @@ comma-separated decimal words for a word span. The probe compares the exit,
 every fresh success word result, and mutable bytes on either exit. Refusal
 also checks that the native caller's output sentinels survive. Use a custom
 oracle for other host ABIs or an application with external providers.
+
+Pass `--expect JSON` to compare an independent observation with Reference.
+The probe checks that comparison before comparing Reference with native.
+`match` reports agreement between the executors. `firstMismatch` names the
+first disagreeing stage (`reference` or `native`), and `firstDifference`
+gives its path, kind, expected value and actual value. Both fields are null
+on agreement. The exit code is 1 on disagreement.
+
+Try the Opus parser with a deliberately wrong pre-skip of 313. The probe
+reports `["result","preSkip"]` with an actual value of 312. Replay and
+reduce that observation with the same packet and expectation.
+
+```sh
+./dev opt probe ports/ffmpeg/opus/packet.vive opus_head \
+  --save-case /tmp/opus.vir --expect '{"status":"ok","result":[2,313,48000,0]}' \
+  -- hex:4f707573486561640102380180bb0000000000 0 19
+./dev opt probe /tmp/opus.vir
+./dev opt reduce /tmp/opus.vir --keep mismatch --out /tmp/short.vir
+./dev opt probe /tmp/short.vir
+```
+
+`--save-case` captures the admitted program and its inputs before running
+the probe. A failure adds the first difference to the capture. Both
+`--save-case` and `opt repro` record any independent expectation, disabled
+passes and active loop profile. To try new inputs, supply `-- INPUTS...`.
+Use `--expect null` in `opt probe` to clear a saved expectation.
+`VIVE_LOOP_PROFILE` overrides the saved profile. Replay uses the current
+compiler, runtime and `CC`. Supply any native trust grants at replay time.
 
 `referenceNs` measures reference execution and its entry preparation.
 `coreExportNs` measures checked-program export to C. `cCompileAndLinkNs`
@@ -139,9 +169,10 @@ needs its application observer.
 
 Each invocation retains the generated Core, source map, portable checked snapshot,
 emitted C and JSON report in a fresh directory. Use `--out-dir DIR` to choose its
-parent. The report includes the input and independent expected observation.
-`firstMismatch` identifies the first observed disagreement (Reference or native).
-Agreement between the executors alone cannot find incorrect Surface lowering.
+parent or `--save-case FILE.vir` to set the snapshot path. Supply `--expect` to
+detect errors in Surface lowering that affect both executors. The snapshot
+replays the resulting Core program. Run the Surface probe on the authored
+source again to test a change to lowering.
 With `--line N`, the mapped instructions also carry their guard decision and
 operand bounds for comparisons in the selected export worker. To trace where
 a bound came from, use the reported snapshot and guard PC with

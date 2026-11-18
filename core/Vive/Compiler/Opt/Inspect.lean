@@ -6,7 +6,15 @@ namespace Vive.Compiler.Opt
 open Core Lean
 open Core.Optimizer
 
-structure Request where
+/-- Portable probe settings. Host executables and native trust grants remain local. -/
+structure ProbeInput where
+  inputs : List String := []
+  expected : Option Json := none
+  disabled : List String := []
+  loopProfile : Option String := none
+  deriving FromJson, ToJson, BEq
+
+structure Request extends ProbeInput where
   root : String
   worker : Option String := none
   stage : String := "bounds"
@@ -14,6 +22,7 @@ structure Request where
   options : Optimizer.Options := {}
   output : Option System.FilePath := none
   saveC : Option System.FilePath := none
+  saveCase : Option System.FilePath := none
   json : Bool := false
   emit : String := "ssa"
   replacement : Option String := none
@@ -22,7 +31,6 @@ structure Request where
   runtime : Option String := none
   nativeFlags : List String := []
   trusted : List String := []
-  inputs : List String := []
   predicate : String := "kept"
 
 def stages := ["input","borrows","constants","accesses","calls","bounds","guards","loops","c"]
@@ -33,7 +41,10 @@ def parse (r : Request) : List String → Result Request
   | "--through" :: s :: rest => do
     unless stages.contains s do throw s!"unknown stage '{s}'"
     parse {r with stage := s} rest
-  | "--without" :: p :: rest => do parse {r with options := ← r.options.disable p} rest
+  | "--without" :: p :: rest => do
+    parse {r with options := ← r.options.disable p, disabled := r.disabled.insert p} rest
+  | "--expect" :: s :: rest => do
+    parse {r with expected := ← fromJson? (← Json.parse s)} rest
   | "--use-module" :: src :: impl :: rest =>
     parse {r with nativeFlags := r.nativeFlags ++ ["--use-module",src,impl]} rest
   | "--trust-asm-module" :: path :: rest =>
@@ -45,6 +56,7 @@ def parse (r : Request) : List String → Result Request
   | "--oracle" :: exe :: rest => parse {r with oracle := some exe} rest
   | "--at" :: a :: rest => parse {r with site := some a} rest
   | "--save-c" :: p :: rest => parse {r with saveC := some p} rest
+  | "--save-case" :: p :: rest => parse {r with saveCase := some p} rest
   | "--out" :: p :: rest => parse {r with output := some p} rest
   | "--emit" :: e :: rest => do
     unless ["ssa","c","bounds","reference"].contains e do throw "expected --emit ssa, bounds, c or reference"
@@ -135,17 +147,18 @@ private def wordGuards (w : Procedure) (r : Request) := Id.run do
 
 def report (source : Checked) (r : Request) : Result Json := do
   let (graph,resolved,instances) ← concreteWorker source r
+  let ctx : EffectContext := {isCallback := (HostView.ABI.direct none).isCallback}
   let stage := r.stage
   let (p,rows,stats) ← if let some boundary := RewriteStage.parse? stage then do
     let input ← graph.procedure resolved
     let retained := Optimizer.retainedInputs graph
-    let (p,_) ← rewriteThrough input retained (EffectPlan.build graph retained) r.options boundary
+    let (p,_) ← rewriteThrough input retained (EffectPlan.build graph retained ctx) r.options boundary
     pure (p,[],Json.null)
   else if stage == "calls" then do
-    let plan ← throughCalls graph r.root true r.options
+    let plan ← throughCalls graph r.root true r.options ctx
     pure (← plan.called.graph.procedure resolved,[],Json.null)
   else do
-    let plan ← Optimizer.run graph r.root (policy := r.policy) (options := {r.options with observeBounds := some resolved})
+    let plan ← Optimizer.run graph r.root (ctx := ctx) (policy := r.policy) (options := {r.options with observeBounds := some resolved})
     let some w := plan.procedures.find? (·.proc.decl.name == resolved) | throw s!"unknown reachable worker '{resolved}'"
     let some t := w.inspection | throw "missing optimizer inspection"
     if stage == "guards" then pure (w.proc,[],wordGuards w r) else

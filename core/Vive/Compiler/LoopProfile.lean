@@ -38,11 +38,10 @@ private def update (p : Policy) : String → List String → Except String Polic
 
 /-- Each row supplies one procedure's prices, replay widths or observed
     group counts. Reading a profile requires only the normal compiler runtime. -/
-def loopPolicy : IO PolicyFile := do
-  let some path ← IO.getEnv "VIVE_LOOP_PROFILE" | return {}
+private def parseProfile (path text : String) : IO PolicyFile := do
   let mut file : PolicyFile := {}
   let mut seen : Std.HashSet (String × String × String) := {}
-  for (raw,i) in (← IO.FS.readFile path).splitOn "\n" |>.zipIdx do
+  for (raw,i) in text.splitOn "\n" |>.zipIdx do
     let line := raw.trim
     if line.isEmpty || line.startsWith "#" then continue
     let at_ := s!"{path}:{i+1}"
@@ -57,5 +56,14 @@ def loopPolicy : IO PolicyFile := do
     let priced ← IO.ofExcept ((update (file.getD proc {}) tag fields).mapError fun msg => s!"{at_}: {msg}")
     file := file.insert proc priced
   return file
+
+def loadLoopProfile (saved : Option String := none) : IO (PolicyFile × Option String) := do
+  if let some path ← IO.getEnv "VIVE_LOOP_PROFILE" then
+    let text ← IO.FS.readFile path
+    return (← parseProfile path text, some text)
+  if let some text := saved then return (← parseProfile "snapshot profile" text, saved)
+  return ({},none)
+
+def loopPolicy : IO PolicyFile := return (← loadLoopProfile).1
 
 end Vive.Compiler

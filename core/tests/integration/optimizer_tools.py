@@ -1,5 +1,6 @@
 """Exercise portable optimizer graphs and observations through the shipped tools."""
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -8,12 +9,12 @@ CORE = Path(__file__).resolve().parents[2]
 VIVE = CORE/'.lake/build/bin/vive'
 
 
-def opt(*args, fail=False):
+def opt(*args, fail=False, status=0):
     result = subprocess.run([VIVE, 'opt', *args], capture_output=True, text=True)
     if fail:
         assert result.returncode, result.stdout
         return result.stderr
-    assert result.returncode == 0, result.stderr
+    assert result.returncode == status, (result.stderr, result.stdout)
     return result.stdout
 
 
@@ -72,6 +73,68 @@ def host_probes(tmp):
     assert run['match'] and run['native']['result'][0] == 1
 
 
+def native_faults(tmp):
+    source = tmp/'read.vive'
+    source.write_text('proc read in src:bytes dst:mutbytes tag?:word cursor?:word ok = tag cursor err =\n'
+                      '  bytes.load tag src 0 ?\n  bytes.len cursor dst\n  return ok\nend\n')
+    # Corrupt the second result and a writable byte after the generated worker returns.
+    cc = tmp/'corrupt-cc'
+    cc.write_text("""#!/usr/bin/env python3
+import os, sys
+from pathlib import Path
+worker = next(Path(arg) for arg in sys.argv if arg.endswith('/worker.c'))
+worker.write_text('#define vive_probe original_probe\\n' + worker.read_text() + '''
+#undef vive_probe
+bool vive_probe(const uint8_t *src, size_t n, uint8_t *dst, size_t m, uint64_t *tag, uint64_t *cursor) {
+  bool ok = original_probe(src, n, dst, m, tag, cursor);
+  if (dst[0]) *cursor = 7;
+  dst[1] = 9;
+  return ok;
+}
+''')
+cc = os.environ['REAL_CC']
+os.execvp(cc, [cc, *sys.argv[1:]])
+""")
+    cc.chmod(0o755)
+    env = dict(os.environ, CC=str(cc), REAL_CC=os.environ.get('CC', 'clang'))
+    for src, dst, path, kind, expected, actual in [
+        ('ff', '0103', ['result', 'cursor'], 'value', 2, 7),
+        ('', '0103', ['refusal', 'cursor'], 'clobbered', 2**64-1, 7),
+        ('', '0003', ['mutableBytes', 'dst', 1], 'value', 3, 9),
+    ]:
+        run = subprocess.run([VIVE, 'opt', 'probe', source, 'read', '--', 'hex:'+src, 'hex:'+dst],
+                             env=env, capture_output=True, text=True)
+        assert run.returncode == 1 and run.stdout, run
+        report = json.loads(run.stdout)
+        assert report['firstMismatch'] == 'native' and not report['match'], report
+        assert report['firstDifference'] == dict(path=path, kind=kind, expected=expected, actual=actual), report
+
+
+def reduce_observation(tmp):
+    source = tmp / 'positions.vive'
+    case, small = tmp / 'positions.vir', tmp / 'reduced.vir'
+    source.write_text('proc positions in x:word packet?:word cursor?:word ok = packet cursor err =\n'
+                      '  set packet 0\n  add packet x 9\n'
+                      '  set cursor 8\n  add cursor cursor 1\n  return ok\nend\n')
+    expected = '{"status":"ok","result":[12,10]}'
+    first = json.loads(opt('probe', source, 'positions', '--expect', expected, '--save-case', case,
+                           '--', '3', status=1))
+    assert first['match'] and first['firstMismatch'] == 'reference'
+    assert first['firstDifference'] == dict(kind='value', path=['result', 'cursor'], expected=10, actual=9)
+    source.unlink()
+    assert json.loads(opt('probe', case, status=1))['firstDifference'] == first['firstDifference']
+    opt('reduce', case, '--keep', 'mismatch', '--out', small)
+    blocks = lambda f: json.loads(f.read_text())['frames'][0]['blocks']
+    assert len(blocks(small)) < len(blocks(case))
+    # Deleting the packet update would also reproduce a mismatch, in the wrong field.
+    reduced = json.loads(opt('probe', small, status=1))
+    assert reduced['firstDifference']['path'] == ['result', 'cursor']
+    assert reduced['reference']['result'][0] == 12
+    saved = json.loads(small.read_text())['probe']['failure']
+    assert saved == dict(stage='reference', difference=reduced['firstDifference'])
+    assert json.loads(opt('probe', small, '--expect', 'null', '--', '7'))['native']['result'][0] == 16
+
+
 def surface_import_snapshot(tmp):
     source = tmp / 'front.vive'
     imported = tmp / 'calc.vive'
@@ -115,6 +178,7 @@ def main():
         tmp = Path(directory)
         loan_snapshot(tmp)
         surface_import_snapshot(tmp)
+        reduce_observation(tmp)
         src, dep = tmp/'input.vive', tmp/'read.vive'
         dep.write_text('proc plus in x:word y?:word ok = y err =\n  add y x 7\n  return ok\nend\n')
         src.write_text('import read.vive\nproc apply in x:word y?:word ok = y err =\n'
@@ -157,7 +221,8 @@ def main():
         assert opt('inspect', source, 'read_sized', '--emit', 'c') == subprocess.check_output(
             [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe'], text=True)
         disabled = [CORE/'.lake/build/bin/nativeC', 'export', source, 'read_sized', 'vive_probe', '--without', 'difference-bounds']
-        assert opt('inspect', source, 'read_sized', '--emit', 'c', '--without', 'difference-bounds') == subprocess.check_output(disabled, text=True)
+        opt('repro', source, 'read_sized', '--without', 'difference-bounds', '--out', snap)
+        assert opt('replay', snap, '--emit', 'c') == subprocess.check_output(disabled, text=True)
         small = tmp/'small.vir'
         opt('reduce', source, 'read_sized', *picked, '--keep', 'proved', '--out', small)
         reduced = json.loads(opt('replay', small, 'read_sized', '--json', *picked))
@@ -165,6 +230,7 @@ def main():
         joined_word_guards(CORE/'tests/integration/checked_optimizer/accesses.vive')
         partitioned_bounds(tmp)
         host_probes(tmp)
+        native_faults(tmp)
     print('Optimizer stages, linked replay, editable blocks, invalid edges, C comparisons and reduction passed.')
 
 

@@ -17,6 +17,7 @@ private def bytes (chars : List Char) : Result (List UInt8) := go chars [] where
     | [_], _ => throw "hex input needs two digits per byte"
 
 structure ProbeArgument where
+  name : String
   input : HostInput
   types : List String
   actuals : List String
@@ -26,7 +27,7 @@ structure ProbeArgument where
 private def argument (s : Slot) (text : String) (index : Nat) : Result ProbeArgument := do
   if s.ty == .word then
     let n ← Reference.parseWordInput text
-    return ⟨.word n,["uint64_t"],[s!"UINT64_C({n})"],none,none⟩
+    return ⟨s.name,.word n,["uint64_t"],[s!"UINT64_C({n})"],none,none⟩
   let (ty,input,values,region) ← match s.ty with
     | .bytes | .mutbytes => do
       unless text.startsWith "hex:" do throw s!"{s.name} expects hex: followed by byte pairs"
@@ -43,12 +44,12 @@ private def argument (s : Slot) (text : String) (index : Nat) : Result ProbeArgu
   let name := s!"data{index}"
   let initializer := if values.isEmpty then "0" else String.intercalate ", " values
   let pointer := (if region == some true then "" else "const ") ++ ty ++ " *"
-  return ⟨input,[pointer,"size_t"],[name,toString values.length],
+  return ⟨s.name,input,[pointer,"size_t"],[name,toString values.length],
     some ("  " ++ ty ++ " " ++ name ++ "[] = {" ++ initializer ++ "};"),region⟩
 
 structure ProbeABI where
   arguments : List ProbeArgument
-  outputs : Nat
+  outputs : Array String
 
 def ProbeABI.prepare (p : Checked) (r : Request) : Result ProbeABI := do
   let d := (← p.entry r.root).decl
@@ -57,27 +58,99 @@ def ProbeABI.prepare (p : Checked) (r : Request) : Result ProbeABI := do
     throw "use an external oracle for this result ABI"
   let live := d.args.filter (·.live)
   unless live.length == r.inputs.length do throw s!"{r.root} expects {live.length} inputs"
-  return ⟨← (live.zip r.inputs).zipIdx.mapM (fun ((s,text),i) => argument s text i),outputs.length⟩
+  let args ← (live.zip r.inputs).zipIdx.mapM fun ((s,text),i) => argument s text i
+  return ⟨args,outputs.toArray.map (·.1.name)⟩
 
-private def observed (ok : Bool) (words : List Nat) (regions : List (List Nat)) :=
-  let value := if !ok then Json.null else match words with | [n] => toJson n | ns => toJson ns
-  Json.mkObj ([("status",toJson (if ok then "ok" else "err")),("result",value)] ++
-    (if regions.isEmpty then [] else [("mutableBytes",toJson regions)]))
+/-- The output pointers are observable on both exits. On refusal the caller
+    expects to find the sentinel it wrote before the call. -/
+structure ProbeObservation where
+  ok : Bool
+  words : Array Nat
+  regions : Array (Array Nat)
 
-def ProbeABI.reference (abi : ProbeABI) (p : Checked) (root : String) : Result Json := do
+private def sentinel : Nat := 2^64 - 1
+
+private def ProbeObservation.status (o : ProbeObservation) : String :=
+  if o.ok then "ok" else "err"
+
+instance : ToJson ProbeObservation where
+  toJson o := Id.run do
+    if !o.ok && o.words.any (· != sentinel) then
+      return Json.mkObj [("status",toJson "clobbered"),("outputs",toJson o.words)]
+    let result := if !o.ok then Json.null else
+      if o.words.size == 1 then toJson o.words[0]! else toJson o.words
+    return Json.mkObj ([("status",toJson o.status),("result",result)] ++
+      (if o.regions.isEmpty then [] else [("mutableBytes",toJson o.regions)]))
+
+def ProbeABI.observeReference (abi : ProbeABI) (p : Checked) (root : String) : Result ProbeObservation := do
   let (report,regions) ← runHostObserved p root (abi.arguments.map (·.input))
   if let some fault := report.fault then throw fault
+  let words := if report.ok then report.outputs.toArray.map (·.2.toNat)
+    else Array.replicate abi.outputs.size sentinel
   let mutableBytes := ((abi.arguments.filterMap (·.byteRegion)).zip regions.toList).filterMap
-    fun (writable,data) => if writable then some (data.data.toList.map (·.toNat)) else none
-  return observed report.ok (report.outputs.map (·.2.toNat)) mutableBytes
+    fun (writable,data) => if writable then some (data.data.map UInt8.toNat) else none
+  return ⟨report.ok,words,mutableBytes.toArray⟩
+
+def ProbeABI.reference (abi : ProbeABI) (p : Checked) (root : String) : Result Json :=
+  toJson <$> abi.observeReference p root
 
 def ProbeABI.refused (abi : ProbeABI) : Json :=
-  let bytes := abi.arguments.filterMap fun a => match a.input with
-    | .mutbytes data => some (data.data.toList.map (·.toNat)) | _ => none
-  observed false [] bytes
+  let regions := abi.arguments.filterMap fun a => match a.input with
+    | .mutbytes data => some (data.data.map UInt8.toNat) | _ => none
+  toJson (ProbeObservation.mk false (Array.replicate abi.outputs.size sentinel) regions.toArray)
+
+structure ProbeDifference where
+  path : List Json
+  kind : String
+  expected : Json
+  actual : Json
+  deriving ToJson, FromJson
+
+structure ProbeFailure where
+  stage : String
+  difference : ProbeDifference
+  deriving ToJson, FromJson
+
+private def differingIndex? [BEq α] (xs ys : Array α) : Option Nat := Id.run do
+  for i in [:max xs.size ys.size] do
+    if xs[i]? != ys[i]? then return some i
+  return none
+
+/-- Compare exits, then output pointers in declaration order, then writable
+    regions in argument order. Slot names survive removal of other formals. -/
+def ProbeABI.firstDifference (abi : ProbeABI) (expected actual : ProbeObservation) : Option ProbeDifference := Id.run do
+  if expected.ok != actual.ok then
+    return some ⟨[toJson "status"],"status",toJson expected.status,toJson actual.status⟩
+  if let some i := differingIndex? expected.words actual.words then
+    let (field,kind) := if expected.ok then ("result","value") else ("refusal","clobbered")
+    let name := (abi.outputs[i]?.map toJson).getD (toJson i)
+    return some ⟨[toJson field,name],kind,toJson expected.words[i]?,toJson actual.words[i]?⟩
+  if let some i := differingIndex? expected.regions actual.regions then
+    let slots := abi.arguments.filter (·.byteRegion == some true)
+    let name := (slots[i]?.map (toJson ·.name)).getD (toJson i)
+    let path := [toJson "mutableBytes",name]
+    if let (some xs,some ys) := (expected.regions[i]?,actual.regions[i]?) then
+      if let some j := differingIndex? xs ys then
+        return some ⟨path ++ [toJson j],"value",toJson xs[j]?,toJson ys[j]?⟩
+    return some ⟨path,"value",toJson expected.regions[i]?,toJson actual.regions[i]?⟩
+  return none
+
+private def ProbeABI.readExpected? (abi : ProbeABI) (j : Json) : Option ProbeObservation := do
+  let status ← (j.getObjValAs? String "status").toOption
+  let result ← (j.getObjVal? "result").toOption
+  let words ← if status == "err" then some (Array.replicate abi.outputs.size sentinel)
+    else if let .ok n := result.getNat? then some #[n] else (fromJson? result).toOption
+  let regions := (j.getObjValAs? (Array (Array Nat)) "mutableBytes").toOption.getD #[]
+  let o : ProbeObservation := ⟨status == "ok",words,regions⟩
+  guard (toJson o == j)
+  return o
+
+def ProbeABI.expectedDifference (abi : ProbeABI) (j : Json) (actual : ProbeObservation) : Option ProbeDifference :=
+  if let some expected := abi.readExpected? j then abi.firstDifference expected actual
+  else some ⟨[],"shape",j,toJson actual⟩
 
 def ProbeABI.caller (abi : ProbeABI) : String := Id.run do
-  let indices := List.range abi.outputs
+  let indices := List.range abi.outputs.size
   let types := abi.arguments.flatMap (·.types) ++ indices.map fun _ => "uint64_t *"
   let actuals := abi.arguments.flatMap (·.actuals) ++ indices.map fun i => s!"&out{i}"
   let mut lines := ["#define _POSIX_C_SOURCE 200809L", "#ifdef __APPLE__", "#define _DARWIN_C_SOURCE", "#endif",
@@ -96,13 +169,12 @@ def ProbeABI.caller (abi : ProbeABI) : String := Id.run do
       lines := lines ++ [s!"  for (size_t i = 0; i < {size}; ++i) printf(\"%02x\", (unsigned){name}[i]);","  putchar('\\n');"]
   return String.intercalate "\n" (lines ++ ["}",""])
 
-def ProbeABI.native (abi : ProbeABI) (output : String) : Result (Json × Nat) := do
+def ProbeABI.native (abi : ProbeABI) (output : String) : Result (ProbeObservation × Nat) := do
   let clock :: status :: rest := (output.splitOn "\n").dropLast | throw "invalid native observation"
   let some ns := clock.toNat? | throw "invalid native clock"
-  let words ← (rest.take abi.outputs).mapM Reference.parseWordInput
-  let regions ← (rest.drop abi.outputs).mapM fun text => do return (← bytes text.toList).map (·.toNat)
-  if status == "0" && words.any (· != UInt64.ofNat (2^64-1)) then
-    return (Json.mkObj [("status",toJson "clobbered"),("outputs",toJson (words.map (·.toNat)))],ns)
-  return (observed (status == "1") (words.map (·.toNat)) regions,ns)
+  let words ← (rest.take abi.outputs.size).mapM Reference.parseWordInput
+  let regions ← (rest.drop abi.outputs.size).mapM fun text => do
+    return (← bytes text.toList).toArray.map UInt8.toNat
+  return (⟨status == "1",words.toArray.map UInt64.toNat,regions.toArray⟩,ns)
 
 end Vive.Compiler.Opt

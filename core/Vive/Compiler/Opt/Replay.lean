@@ -1,4 +1,4 @@
-import Vive.Compiler.Opt.Inspect
+import Vive.Compiler.Opt.ProbeABI
 import Vive.JsonInput
 
 namespace Vive.Compiler.Opt
@@ -35,6 +35,10 @@ structure ModuleImage where
   surface : Option Surface.ModuleCapture := none
   deriving FromJson, ToJson, Inhabited
 
+structure ProbeCase extends ProbeInput where
+  failure : Option ProbeFailure := none
+  deriving FromJson, ToJson
+
 /-- Linked declarations authenticate frame layouts and compiler-issued operations.
     The editable graph contains executable instructions and both ordinary exits. -/
 structure Snapshot where
@@ -42,7 +46,11 @@ structure Snapshot where
   modules : Array ModuleImage
   frames : Array Frame
   lexicalSources : Array (String × String) := #[]
+  probe? : Option ProbeCase := none
   deriving FromJson, ToJson
+
+def Snapshot.withProbe (s : Snapshot) (input : ProbeInput) (failure : Option ProbeFailure := none) : Snapshot :=
+  {s with probe? := some {toProbeInput := input, failure}}
 
 private def Snapshot.source (s : Snapshot) : Result Checked := do
   let texts := s.modules.toList.map fun m => (m.origin,String.intercalate "\n" m.lines.toList)
@@ -186,13 +194,34 @@ def Snapshot.refresh (s : Snapshot) : Result Snapshot := do
   let graph ← (← s.source).reachable s.root
   return {s with frames := graph.procs.toArray.map frameOf}
 
-def capture (path root : String) (choices : Source.Implementations := {}) : IO Snapshot := do
-  let files ← Source.load path (choices := choices)
+/-- Keep the exact loaded module images until the probe finishes so a failing
+    case can capture them even if the on-disk sources changed during compilation. -/
+inductive ProgramInput where
+  | files (images : Source.Files)
+  | snapshot (graph : Snapshot)
+
+def ProgramInput.admit : ProgramInput → Result Checked
+  | .files images => Compiler.fromFiles images
+  | .snapshot s => s.admit
+
+private def captureFiles (files : Source.Files) (source : Checked) (root : String) : Result Snapshot := do
+  let frames := (← source.reachable root).procs.toArray.map frameOf
   let modules := files.texts.toArray.map fun (name,text) =>
     {origin := name,dependencies := files.dependencies[name]?.getD [],lines := (text.splitOn "\n").toArray,
      surface := files.surfaceCaptures[name]? : ModuleImage}
   let lexicalSources := (files.sourceTexts.drop files.texts.length).toArray
-  IO.ofExcept (Snapshot.refresh {root,modules,frames := #[],lexicalSources})
+  return {root, modules, frames, lexicalSources}
+
+def ProgramInput.capture (input : ProgramInput) (r : Request) (checked : Option Checked := none) : Result Snapshot := do
+  let s ← match input with
+    | .snapshot s => pure s
+    | .files images => do
+      let p ← match checked with
+        | some p => pure p
+        | none => Compiler.fromFiles images
+      captureFiles images p r.root
+  if (s.probe?.map (·.toProbeInput)).getD {} == r.toProbeInput then return s
+  return s.withProbe r.toProbeInput
 
 def Snapshot.resolveWorker (s : Snapshot) (r : Request) : Result Request := do
   if r.worker.isNone then return r
