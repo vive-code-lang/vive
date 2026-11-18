@@ -1,28 +1,14 @@
 import Std.Data.HashSet
-import Vive.Compiler.Native
-import Vive.Compiler.Options
+import Vive.Compiler.ExportGroup
 
 namespace Vive.Compiler
 
 open Core (Result embeddedPrefix)
 
-def exportPairs : List String → Result (List (String × String))
-  | [] => pure []
-  | proc :: symbol :: rest => return (proc, symbol) :: (← exportPairs rest)
-  | _ => throw "expected a procedure and a C symbol for each export"
-
 private def sourceGroups : List String → List (List String)
   | [] => [[]]
   | "--from" :: rest => [] :: sourceGroups rest
   | arg :: rest => (sourceGroups rest).modify 0 (arg :: ·)
-
-/-- Retain the declarations after an export reaches its provisional file. -/
-structure ExportNames where
-  symbol : String
-  providers : List (String × List Core.Foreign.Param)
-  fpEnvironment : Bool
-
-def ExportNames.ofUnit (u : C.Export) : ExportNames := ⟨u.symbol,u.providers,u.fpEnvironment⟩
 
 def copyTo (path : System.FilePath) (sink : IO.FS.Stream) : IO Unit :=
   IO.FS.withFile path .read fun source => do
@@ -38,21 +24,19 @@ def finishExports (jobs : List (Task (Except IO.Error α))) : IO (List α) := do
 
 /-- Check a source group once. Each root is specialized with only the
     grants on its own file group, then rendered in its own C namespace. -/
-private def localGroup (dir : System.FilePath) (inlineRoots : List String) : List String → IO (List (Task (Except IO.Error ExportNames)))
+private def localGroup (dir : System.FilePath) (inlineRoots : List String) (withInterface : Bool) :
+    List String → IO (Array String × List (Task (Except IO.Error ExportNames)))
   | [] => throw <| IO.userError "expected an input file after export-local or --from"
   | path :: args => do
-    let (entries, flags) := args.span (!·.startsWith "--")
-    let pairs ← IO.ofExcept <| exportPairs entries
-    if pairs.isEmpty then throw <| IO.userError s!"{path}: expected at least one export"
-    let options ← exportOptions (pairs.map (·.2)) flags
-    let program ← Compiler.load path (choices := options.modules)
-    let prepared := Compiler.exporter program (pairs.map (·.2)) options.trusted options.valueRoots (← loopPolicy) options.optimizer options.workspaceRoots
-    let emit ← IO.ofExcept <| prepared.mapError fun msg => s!"{path}: {msg}"
+    let (selection, flags) ← IO.ofExcept (ExportSelection.parse args)
+    let group ← ExportGroup.prepare path selection flags withInterface
     IO.FS.createDirAll dir
-    pairs.zipIdx.mapM fun ((proc,symbol),i) => IO.asTask do
-      let unit ← IO.ofExcept <| (emit proc symbol (.embedded (inlineRoots.contains symbol))).mapError fun msg => s!"{path}: {msg}"
+    let jobs ← group.entries.zipIdx.mapM fun ((proc,symbol),i) => IO.asTask do
+      let placement := C.Placement.embedded (inlineRoots.contains symbol)
+      let unit ← IO.ofExcept <| (group.emit proc symbol placement).mapError fun msg => s!"{path}: {msg}"
       IO.FS.writeFile (dir / toString i) unit.code
-      return ExportNames.ofUnit unit
+      return group.describe proc unit placement
+    return (group.sources, jobs)
 
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
     Result (List (String × List Core.Foreign.Param)) := do
@@ -92,28 +76,35 @@ private def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Res
   let declarations := providers.map fun (name,params) => declaration name params
   return String.intercalate "\n" (Core.Native.exportHeader ieee :: declarations)
 
-private def localOptions (hostPrototypes : Bool) (roots : List String) :
-    List String → Result (Bool × List String × List String)
-  | "--host-prototypes" :: rest => localOptions true roots rest
-  | "--inline-root" :: symbol :: rest => localOptions hostPrototypes (symbol :: roots) rest
+private def localOptions (hostPrototypes : Bool) (roots : List String) (metadata : Option String) :
+    List String → Result (Bool × List String × Option String × List String)
+  | "--host-prototypes" :: rest => localOptions true roots metadata rest
+  | "--inline-root" :: symbol :: rest => localOptions hostPrototypes (symbol :: roots) metadata rest
   | ["--inline-root"] => throw "expected a local export symbol after --inline-root"
-  | rest => pure (hostPrototypes, roots, rest)
+  | "--interface" :: file :: rest => localOptions hostPrototypes roots (some file) rest
+  | ["--interface"] => throw "expected a file after --interface"
+  | rest => pure (hostPrototypes, roots, metadata, rest)
 
 def exportLocal (args : List String) : IO UInt32 := do
   try
-    let (hostPrototypes, roots, args) ← IO.ofExcept (localOptions false [] args)
+    let (hostPrototypes, roots, metadata, args) ← IO.ofExcept (localOptions false [] none args)
     IO.FS.withTempDir fun dir => do
+      let mut sources := #[]
       let mut groups := #[]
       try
         for (args,g) in (sourceGroups args).zipIdx do
-          groups := groups.push (← localGroup (dir / toString g) roots args)
+          let (inputs,jobs) ← localGroup (dir / toString g) roots metadata.isSome args
+          sources := sources ++ inputs
+          groups := groups.push jobs
       catch err =>
         for batch in groups do for job in batch do discard <| pure job.get
         throw err
       let units ← finishExports groups.toList.flatten
       for symbol in roots do
         unless units.any (·.symbol == symbol) do throw <| IO.userError s!"unknown local export symbol '{symbol}' for --inline-root"
-      IO.print (← IO.ofExcept (localHeader units hostPrototypes))
+      let header ← IO.ofExcept (localHeader units hostPrototypes)
+      writeInterface metadata sources units
+      IO.print header
       let sink ← IO.getStdout
       for (batch,g) in groups.toList.zipIdx do
         for i in [:batch.length] do
