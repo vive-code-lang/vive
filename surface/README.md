@@ -17,6 +17,18 @@ The build driver uses Python 3.11+ and the [pinned Lean toolchain](../core/READM
 
 The example returns 210. The CLI runs the compiled Lean frontend from `core/.lake/build/bin/surfaceCompiler`. These examples bind the input during emission. `build` also uses a system C compiler. For runtime inputs, callable libraries, generated headers and provider integration, use the [build and export guide](BUILDING.md). Consult the [implemented profile](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
 
+## Find how to call a procedure
+
+Run the query against the file where you’re writing the call. Omit the name to list visible procedures, including imported names and private local helpers.
+
+```sh
+./dev signature core/tests/integration/source_forms/logical_calls.vive pair
+```
+
+For `pair`, the report suggests `low, high = pair(x)` and `invoke pair(low, x, high) else refused`. The first form binds results in their declared order. The second passes every frame place in storage order and lets the caller handle refusal at a label. Replace the example names with your own places and label. The JSON includes input modes, the values available on each exit and the declaration location. For a generic frame procedure, quote a specialization such as `'take_payload<word>'` to inspect its concrete types.
+
+The query reads headers before lowering indented procedure bodies, so you can use it while writing the caller. Scalar modules use the checked types, including inferred signatures. After building, invoke `./surface/vive signature FILE --entry NAME` directly or send a `signature` request to `./surface/vive serve` with `path`, optional `entry` and source overrides in `files`.
+
 ## Choose a guide
 
 | Task | Guide |

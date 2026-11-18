@@ -6,6 +6,8 @@ import Vive.Surface.Ownership.Product
 import Vive.Surface.Ownership.Reports
 import Vive.Surface.SyntaxJson
 import Vive.Surface.Authoring.Graph
+import Vive.Surface.Driver.FrameSignature
+import Vive.Surface.Driver.ScalarSignature
 import Vive.Surface.Driver.Interface
 import Vive.Surface.Driver.Native
 import Vive.Surface.Driver.Frame
@@ -163,9 +165,12 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
     | some text => pure (some text)
     | none => try pure (String.fromUTF8? (← Source.readRegularFile path)) catch _ => pure none
   if let some text := entry then
+    if op == "signature" && !Source.isSurface text then
+      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
     if Frame.isModule text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
   let p ← Program.loadWith path opts (if supplied.isNone then entry else none)
+  if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
   let entry := (string? r "entry").getD "main"
   match op with

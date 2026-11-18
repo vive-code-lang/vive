@@ -42,7 +42,7 @@ def run (args : List String) : IO UInt32 := do
   | [] | ["--help"] | ["-h"] => IO.println usage; return 0
   | "edit" :: _ => return ← host args
   | _ =>
-    unless args.head?.any (fun s => ["check","api","core-api","emit-core","emit-core-export","emit-core-unit","emit-core-exports","run","build","build-lib"].contains s) do
+    unless args.head?.any commands.contains do
       (← IO.getStderr).putStrLn usage
       return 2
     try

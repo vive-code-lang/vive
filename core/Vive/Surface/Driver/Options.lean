@@ -4,7 +4,7 @@ import Lean.Data.Json
 namespace Vive.Surface.Driver
 open Lean
 
-def usage := "surface/vive (check|api|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs JSON] [--output PATH] [--map FILE] [--core-library FILE]"
+def usage := "surface/vive (check|api|signature|core-api|emit-core|emit-core-export|emit-core-unit|emit-core-exports|run|build|build-lib|edit) FILE [--entry NAME] [--calls inline|shared|auto] [--inputs JSON] [--output PATH] [--map FILE] [--core-library FILE]"
 
 structure Options where
   operation : String
@@ -27,7 +27,7 @@ structure Options where
   bundle : Bool := false
   deriving Inhabited
 
-private def commands := ["check","api","core-api","emit-core","emit-core-export","emit-core-unit",
+def commands := ["check","api","signature","core-api","emit-core","emit-core-export","emit-core-unit",
   "emit-core-exports","run","build","build-lib"]
 
 private partial def flags (o : Options) : List String → Except String Options

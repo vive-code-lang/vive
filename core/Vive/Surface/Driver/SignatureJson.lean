@@ -1,0 +1,49 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Data.Json
+import Vive.Surface.Syntax
+
+namespace Vive.Surface.Driver
+open Lean
+
+/-- Source-level information available to an agent writing a call. Templates use
+    the callee's formal names so they can be substituted positionally. -/
+structure SignatureInfo where
+  name : String
+  kind : String
+  scope : String
+  public_ : Bool
+  file : String
+  line : Nat
+  column : Nat
+  typeParams : List String := []
+  parameters : List (String × String × String) := []
+  success : List (String × String) := []
+  failure : List (String × String) := []
+  calls : List (String × String)
+  frame : Option Json := none
+
+private def places (xs : List (String × String)) : Json :=
+  toJson (xs.map fun (name,ty) => Json.mkObj [("name",name),("type",ty)])
+
+private def SignatureInfo.report (i : SignatureInfo) : Json :=
+  Json.mkObj <| [
+    ("name",toJson i.name), ("kind",toJson i.kind), ("scope",toJson i.scope), ("public",toJson i.public_),
+    ("declaration",Json.mkObj [("file",i.file),("line",toJson i.line),("column",toJson i.column)]),
+    ("type_params",toJson i.typeParams),
+    ("parameters",toJson (i.parameters.map fun (name,ty,mode) =>
+      Json.mkObj [("name",name),("type",ty),("mode",mode)])),
+    ("success",places i.success), ("failure",places i.failure),
+    ("calls",toJson (i.calls.map fun (form,s) => Json.mkObj [("form",form),("text",s)]))
+  ] ++ i.frame.toList.map (fun f => ("frame",f))
+
+def signatureReport (path : String) (entry : Option String) (infos : Array SignatureInfo) :
+    Except String Json := do
+  let infos := infos.filter fun i => entry.all (· == i.name)
+  if let some name := entry then
+    if infos.isEmpty then
+      failAt path (Site.atPosition 1 1) "S_SIGNATURE"
+        s!"no callable '{name}' in this module's scope. Query without a name to list the visible signatures"
+  let infos := infos.qsort (·.name < ·.name)
+  return Json.mkObj [("signatures",.arr (infos.map SignatureInfo.report))]
+
+end Vive.Surface.Driver
