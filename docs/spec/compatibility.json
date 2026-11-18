@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.313",
+  "edition": "0.1-draft.314",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 325,
+  "contract_revision": 326,
   "core_reviewed_commit": "2d6fdf41741ca636706b25575a80bdff8a9844a7",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14284,6 +14284,54 @@
         ".research-cache/evidence/nominal-resource-views-linux-20261118-local/vive-nominal-views-fences-corrected-supervised-20261118/summary.json"
       ],
       "limits": "Eight finite histories, no Core library/checker/IR/ABI change. Shared physical carrier never merges Source identities. No host/constructible/anchor/paired/field exposure, stored/escaping/generic borrow, asynchronous/pending/policy expansion, global purity/callee-fault/performance/native theorem claim."
+    },
+    "readonly_resource_count_helpers": {
+      "rule": "S-ITER-004",
+      "status": "qualified",
+      "packet_revision": "fec51e4ab3a45e5a9d08cfa40613bc1309dc4890",
+      "implementation_revision": "9b1229ea9341144809bd7fc9ace78e668bcbc410",
+      "library_revision": "cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7",
+      "qualification_source_revision": "55e9df605ec3fdd5dc8491f3d31ca1ca62e34065",
+      "tools_source": "9b1229ea9341144809bd7fc9ace78e668bcbc410",
+      "guide": "surface/tests/iteration/readonly-count-helpers/QUALIFIED.md",
+      "packet": "surface/tests/iteration/readonly-count-helpers/README.md",
+      "cases": "surface/tests/iteration/readonly-count-helpers/CASES.json",
+      "scope": "Bounded opaque-module count helpers may retain one explicit ordinary view resource as well as existing edit. Canonical family/finalizer/signatures/partitions, scope exclusions, ownerLimit1 and budgets unchanged. Endpoint snapshots once; index inherits exact endpoint nominal; no collection-length relation inferred.",
+      "qualification": "Build, 87 focused methods and all twelve Source/API/emit/Core admission commands exit 0. Focus includes the new readonly gate/fences and existing count-instance, opaque-module, imported-helper, full-word, borrow and collection suites. Runtime and supervisor exit 0: all 36 commands, 40 Reference and 80 native observations, four maps, ten independent prefix histories repeated across while/count treatments and inline/shared O0/O2. Zero count, first/last/absent results, genuine reached get Err -> ReadRefused, early return before invalid later work, MAX-limit early/refusal paths and later mutation preserve exact results, pop fingerprints, raw outputs and allocation/free callbacks. Original observer and production std.vector remain unchanged; optional production find rewrite is deferred. Existing family/finalizer/explicit-signature, ownerLimit1, scope/stored-sum, readonly/acquisition/take and depth12/13 guards remain. No Core/grammar/lowerer/ABI, general iterator, MAX-extent/termination, full/sanitizer, performance/size/token or theorem claim follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 60.08637399395229
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 87,
+          "unittest_seconds": 4.92,
+          "supervised_seconds": 5.0848861539852805
+        },
+        "admission": {
+          "actual_exit": 0,
+          "commands": 12,
+          "seconds": 0.7182344809989445
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 23.000816118030343,
+          "counts": {
+            "commands": 36,
+            "Reference": 40,
+            "native": 80,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "note": "Ten new histories repeated across matched while/count treatments; genuine ReadRefused and early return. Production find unchanged; no sanitizer/full rerun."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/readonly-count-helpers-linux-20261118-local/vive-count-readonly-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/readonly-count-helpers-linux-20261118-local/vive-count-readonly-focused-first-20261118/summary.json"
+      ],
+      "limits": "Ten finite matched histories, genuine reached get Err versus early return; no MAX extent/termination proof. No take/acquisition/stored-owning/pending/operation/failure-scope/extra-owner widening; readonly/drop/Core/grammar/lowerer/ABI/provider representation unchanged."
     }
   }
 }

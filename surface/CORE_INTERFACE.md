@@ -816,3 +816,10 @@ The [qualified nominal-view scope](tests/resources/nominal-views/QUALIFIED.md)
 records the matched deque histories, exact Source fences and original failed
 fixture-count replay separately. The same carrier type does not imply either
 Source nominal equivalence or aliasing of two allocated objects.
+
+A bounded opaque-module count helper may retain one ordinary resource in view
+mode as well as edit. Canonical family/finalizer, explicit signatures, one-owner,
+readonly, scope and budget checks remain. The index uses the endpoint's exact
+nominal type; no bound by collection length is inferred. The
+[readonly count qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md)
+keeps real read refusal separate from early return. Production find remains unchanged.

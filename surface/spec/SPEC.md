@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.313 / contract 325.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2d6fdf41741ca636706b25575a80bdff8a9844a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.314 / contract 326.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2d6fdf41741ca636706b25575a80bdff8a9844a7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1539,6 +1539,36 @@ compilation remains unqualified. Earlier receipts and failures retain their own
 pins. That historical receipt does not qualify the later owner/count extension.
 No token, speed, deployment-size or native-theorem claim follows.
 
+<a id="s-iter-004"></a>
+**S-ITER-004 - Bounded count helpers retain readonly resource formals.** The
+opaque-module count composition of S-ITER-002 MAY use one ordinary explicit view
+resource formal instead of edit. The helper MUST have an actual Source body and
+retain the same incoming duty on every ordinary return and continuing loop edge.
+Canonical resource family/module authority, explicit checked finalizer, exact
+signatures, complete parsed/linked partitions, scope exclusions, one-live-owner
+limit and existing source/compiler budgets remain mandatory. The edit route is
+unchanged. This exception adds no acquisition, take, stored-owning-sum/transition,
+pending/operation, failure-scope, extra-owner or task permission.
+
+S-ITER-001 still evaluates/snapshots the endpoint once and gives the immutable
+index its exact endpoint nominal, with a zero-based unsigned-word domain and the
+existing dedicated latch. A std.vector.Count endpoint therefore gives get its
+exact index type without conversion; equal ranges never merge other nominals.
+No endpoint-to-collection-length relationship is inferred. A reached out-of-live-
+range get yields its ordinary Err and may produce ReadRefused in a prefix search;
+an earlier return can avoid that later read even with a MAX endpoint. Finite
+prefix/early-return cases do not execute a MAX extent or prove termination.
+
+Original-formal readonly checks still forbid edit/take forwarding. Query-local
+references end before Source continuation; active-loop acquisition, inherited
+scope/custody and ordinary cleanup guards remain unchanged. The checked
+std.vector.find MAY use this count spelling with its existing Search semantics;
+its earlier while cohort and frozen bytes retain separate history. The
+[readonly-count qualification](../../surface/tests/iteration/readonly-count-helpers/QUALIFIED.md) records ten independent matched
+histories, including genuine checked get refusal. No Core, grammar, lowerer, ABI,
+provider or borrowing representation changes, global purity, native refinement,
+performance/size/token or whole-agent claim follows.
+
 <a id="s-iter-003"></a>
 **S-ITER-003 - Counted readonly word spans.** The normal Source profile MAY
 combine S-ITER-001 with one explicit readonly builtin Words root per function,
@@ -1599,7 +1629,7 @@ metadata snapshots; it is not an optimizer hint or authority from a cached flag.
 The bounded opaque-module composition additionally permits canonical public
 resource families under S-MODULE-005 and one checked provider. Every count-bearing
 function MUST be an ordinary retained-`edit` helper with exactly one explicit
-owner input of one family. It MAY belong to the defining module or an importer;
+owner input of one family, or satisfy S-ITER-004's separate retained-view exception. It MAY belong to the defining module or an importer;
 an importer may call only operations visible through the ordinary module rules.
 Public acquisition and consuming terminal declarations retain their existing module rules; resource-bearing
 helpers remain `surface_only`, never native owning entries. Aliases of the same
@@ -1615,12 +1645,12 @@ profile. Defining-module-only bindings, closed nominal identity and ordinary
 whole-graph checking remain mandatory. This exception does not admit failure
 scopes, private operation units, host/span/projection mixtures, owning sums or
 transitions or count-bearing functions without that explicit retained-edit
-contract. The existing module/source budgets still bound declaration graphs.
+contract or S-ITER-004's ordinary retained-view contract. The existing module/source budgets still bound declaration graphs.
 
 Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
 preserve the exact ordered tuple of entry Binding identities. Function returns
 obey their function custody contract: an owning caller may consume then return,
-while an edit helper MUST retain its input. A terminal body path MUST NOT erase
+while an edit helper (or S-ITER-004 view helper) MUST retain its input. A terminal body path MUST NOT erase
 the separate zero-trip path's custody or modeled-trap cleanup. Count capture,
 nominal inference, immutable indices and latch behavior remain S-ITER-001.
 
@@ -1633,8 +1663,8 @@ preheader, but not inside an outer loop. This analysis neither establishes
 provider purity nor constrains all provider-internal allocation.
 
 Complete parsed authority MUST establish the profile before specialized dispatch.
-Pending/no-terminal/view duties and actual private
-operation units reject with `S_OPERATION`; owner/host, builtin span and currently
+Pending/no-terminal duties, view duties outside S-ITER-004's ordinary retained-
+formal exception, and actual private operation units reject with `S_OPERATION`; owner/host, builtin span and currently
 host-only projection-group mixtures reject with `S_VIEW`. Imported/public-owner count shapes outside the bounded opaque-helper exception,
 resource declarations outside that exception and owning stored sums/transitions
 reject with `S_RESOURCE`. A family with explicit owner targets MUST satisfy the
@@ -7957,8 +7987,8 @@ proof claim follows.
 <a id="s-library-027"></a>
 **S-LIBRARY-027 - Ordinary Source vector search.** The std.vector module declares
 `pub sum Search { Found(Count), Missing, ReadRefused }` and
-`find(view vec:Vector,key:Value)->Search` using existing len/get, while and
-statement matches. It returns Found with the first zero-based live index whose
+`find(view vec:Vector,key:Value)->Search` using existing len/get and statement
+matches. Its original while spelling is separate from S-ITER-004's counted form. It returns Found with the first zero-based live index whose
 word equals key. Empty input or reaching the live end without equality returns
 Missing. Ordinary refusal from len or get returns ReadRefused, never Missing.
 Search and its Count payload retain their exact declaring-module identities.

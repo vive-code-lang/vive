@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 314 / contract 326 - retained readonly resource count helpers
+
+S-ITER-004 admits one ordinary retained view formal beside S-ITER-002's existing
+edit helpers. Canonical family/finalizer/partitions/signatures, scope exclusions,
+one-owner budget, readonly/acquisition/take and existing count semantics remain.
+The endpoint snapshots once and gives the index its exact nominal; no length
+relationship is inferred. Ten matched finite prefix histories distinguish genuine
+read refusal from early return before invalid later work. Optional std.vector.find
+while-to-count refactoring preserves its API and old frozen cohort; it does not
+turn prior Source-only review into execution credit. No Core/grammar/lowerer/ABI
+or borrowing representation changes, MAX extent/termination/native theorem or
+performance claim is introduced.
+
+Build, 87 focused methods and all twelve Source/API/emit/Core admission commands exit 0. Focus includes the new readonly gate/fences and existing count-instance, opaque-module, imported-helper, full-word, borrow and collection suites. Runtime and supervisor exit 0: all 36 commands, 40 Reference and 80 native observations, four maps, ten independent prefix histories repeated across while/count treatments and inline/shared O0/O2. Zero count, first/last/absent results, genuine reached get Err -> ReadRefused, early return before invalid later work, MAX-limit early/refusal paths and later mutation preserve exact results, pop fingerprints, raw outputs and allocation/free callbacks. Original observer and production std.vector remain unchanged; optional production find rewrite is deferred. Existing family/finalizer/explicit-signature, ownerLimit1, scope/stored-sum, readonly/acquisition/take and depth12/13 guards remain. No Core/grammar/lowerer/ABI, general iterator, MAX-extent/termination, full/sanitizer, performance/size/token or theorem claim follows.
+See [qualification](../../surface/tests/iteration/readonly-count-helpers/QUALIFIED.md) for exact pins, admission depth and scope.
+
 ## Draft 313 / contract 325 - ordinary nominal resource views
 
 S-LIBRARY-029 admits existing ordinary opaque named all-word carriers through the

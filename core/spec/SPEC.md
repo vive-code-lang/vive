@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.313 / contract 325.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2d6fdf41741ca636706b25575a80bdff8a9844a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.314 / contract 326.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2d6fdf41741ca636706b25575a80bdff8a9844a7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1068,7 +1068,8 @@ from native owner export, including after linking rewrites host-export flags. Th
 Core operation, checked declaration schema, public ABI or native-proof boundary.
 
 Surface S-ITER-002 also composes ordinary count loops with retained-edit helpers
-over opaque resource families under S-MODULE-005, including helpers declared
+(and S-ITER-004's separately admitted retained-view helpers) over opaque resource
+families under S-MODULE-005, including helpers declared
 by an importing module. Distinct families may be used sequentially under Surface's
 unchanged one-live-owner count limit; equal Core layout grants no Source
 nominal equality. Surface rechecks complete
@@ -2439,9 +2440,10 @@ or exhausted search is Missing; actual len/get refusal is ReadRefused. The calle
 retains the vector, readonly access and unchanged contents/capacity. Existing
 local element and outer resource loans end before scalar Source continuation.
 
-The helper uses ordinary while/statement matches and existing checked index
-arithmetic; no count-loop gate, Core library/checker/IR, compiler, ABI or provider
-changes. The [search cohort](../../surface/tests/stdlib/vector-find/QUALIFIED.md) keeps eight finite literal histories,
+The original helper uses ordinary while/statement matches and existing checked
+index arithmetic; S-ITER-004 separately permits its counted spelling. S027 itself
+changes no count-loop gate, Core library/checker/IR, compiler, ABI or provider
+rule. The [search cohort](../../surface/tests/stdlib/vector-find/QUALIFIED.md) keeps eight finite literal histories,
 full-word-key scope and normal-provider ReadRefused noncoverage distinct. Earlier
 query pins stay separate; no MAX extent/exhaustion, escaping/generic borrow,
 native owner entry or performance/native theorem result follows.
@@ -4595,6 +4597,22 @@ instruction, callable signature, resource rule or host authority. The instructio
 budget remains unchanged; fewer generated lines may avoid that implementation
 limit, and fixed Reference-fuel outcomes need not be identical. The independent
 guarded baseline and changed-output qualification remain separate evidence.
+
+Surface [S-ITER-004](../../surface/spec/SPEC.md#s-iter-004) extends the bounded
+opaque-module count-helper gate from retained edit to one retained ordinary view
+formal. Existing canonical family/finalizer/signature/partition/scope/budget and
+one-owner checks remain. No active-loop acquisition, take, failure scope,
+pending/owning transition or broader borrowing authority is added. Whole typed
+Source ownership and complete Core admission remain necessary after lexical
+profile admission; readonly forwarding and temporary-reference drop are unchanged.
+
+Count endpoints still snapshot once and share their exact zero-based nominal
+with the immutable index. No collection-length fact is inferred. The
+[ten-history cohort](../../surface/tests/iteration/readonly-count-helpers/QUALIFIED.md) distinguishes reached ordinary read refusal
+from early return before later invalid work. MAX early-return inputs are finite
+observations, not MAX-extent execution or termination proof. Existing control
+flow/calls/slots suffice; Core, grammar, lowerer and native ABI do not change.
+Original edit-count and while-search pins remain separate.
 
 Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
 count AST with ordinary synchronous Source owners and selected consuming
