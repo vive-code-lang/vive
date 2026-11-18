@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_mutation_client;
+import std.vector as vector;
+pub domain Mode = 0..11;
+pub domain Code = 0..1099511627775;
+pub sum Report { Complete(vector.Value,Code,vector.Value), MutationRefused(vector.Value,Code,vector.Value), OpenRefused, OperationRefused, Invalid }
+
+pub run(mode:Mode,index:vector.Count,item:vector.Value,original_item:vector.Value)->Report {
+  capacity:vector.Count := 3;
+  if mode==0 || mode==8 { capacity = 0; }
+  if mode==6 { capacity = 4; }
+  if mode==7 || mode==10 || mode==11 { capacity = 2; }
+  match vector.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      broken := false;
+      if mode!=0 && mode!=8 {
+        match vector.push(vec,11) { Ok(_) => {} Err(_) => { broken = true; } }
+        if !broken { match vector.push(vec,22) { Ok(_) => {} Err(_) => { broken = true; } } }
+      }
+      if !broken && (mode==5 || mode==6) { match vector.push(vec,33) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && mode==6 { match vector.push(vec,44) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if broken { closed := vector.release(vec); return OperationRefused(); }
+      expected_index:vector.Count := 1;
+      if mode==0 || mode==1 || mode==8 { expected_index = 0; }
+      if mode==2 || mode==9 { expected_index = 2; }
+      if mode==4 { expected_index = 3; }
+      if mode==10 { expected_index = 18446744073709551615; }
+      accepted := true;
+      payload:vector.Value := 0;
+      if mode<=4 || mode==11 {
+        match vector.insert(vec,index,item) {
+          Ok(value) => { payload = vector.Value(value); }
+          Err(code) => { accepted = false; payload = vector.Value(code); }
+        }
+      } else {
+        if mode==6 {
+          match vector.swap_remove(vec,index) {
+            Ok(value) => { payload = value; }
+            Err(code) => { accepted = false; payload = vector.Value(code); }
+          }
+        } else {
+          match vector.remove(vec,index) {
+            Ok(value) => { payload = value; }
+            Err(code) => { accepted = false; payload = vector.Value(code); }
+          }
+        }
+      }
+      if index!=expected_index || item!=original_item { closed := vector.release(vec); return Invalid(); }
+      contents:Code := 1;
+      while true {
+        match vector.pop(vec) { Err(_) => { break; } Ok(value) => { contents = contents*257+Code(value); } }
+      }
+      closed := vector.release(vec);
+      if !accepted { return MutationRefused(payload,contents,item); }
+      return Complete(payload,contents,item);
+    }
+  }
+}
