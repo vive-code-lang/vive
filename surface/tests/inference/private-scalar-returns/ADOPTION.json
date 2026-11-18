@@ -1,0 +1,12 @@
+{
+  "schema": "private-return-independent-diagnostic-review-1",
+  "original_packet": "1e492f5a1394bfd6e20a9377148dd8cff828da00",
+  "original_fence": "recursive-calls-stay-refused",
+  "original_expected": "S_UNSUPPORTED",
+  "actual": "S_INFERENCE",
+  "reason": "The original recursive actor anchors only its result with N(3). Its unknown parameter is compared only to a literal and passed back to itself; no exact nominal input is determined. Early unresolved-parameter refusal is correct. Frozen source and original forecast remain unchanged.",
+  "corrected_expected": "S_INFERENCE",
+  "additional_recursive_actor_edit": ["leaf(value)", "leaf(value:N)"],
+  "additional_expected": "S_UNSUPPORTED",
+  "additional_reason": "With both result and input independently grounded, the existing acyclic-call restriction must refuse recursion. No numeric default or cycle inference permission is added."
+}

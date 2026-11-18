@@ -31,6 +31,7 @@ class PrivateScalarReturns(unittest.TestCase):
 
     def test_valid_controls_precede_omission_and_nominal_refusals(self):
         fences = json.loads((PACKET / 'FENCES.json').read_text())
+        adoption = json.loads((PACKET / 'ADOPTION.json').read_text())
         with tempfile.TemporaryDirectory() as directory:
             for row in [*fences['rows'], fences['retained_local_lexical_fence']['frozen_row']]:
                 with self.subTest(case=row['id']):
@@ -38,7 +39,13 @@ class PrivateScalarReturns(unittest.TestCase):
                     load(path, source=row['control'])
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, source=row['candidate'])
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                    expected = adoption['corrected_expected'] if row['id'] == adoption['original_fence'] else row['expected_code']
+                    self.assertEqual(caught.exception.code, expected)
+                    if row['id'] == adoption['original_fence']:
+                        old, new = adoption['additional_recursive_actor_edit']
+                        with self.assertRaises(Diagnostic) as grounded:
+                            load(path, source=row['candidate'].replace(old, new))
+                        self.assertEqual(grounded.exception.code, adoption['additional_expected'])
 
     def test_body_edit_changes_exact_private_result_without_public_API_drift(self):
         source = (PACKET / 'cache-candidate.vive').read_text()
