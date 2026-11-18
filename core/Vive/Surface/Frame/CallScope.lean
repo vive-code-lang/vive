@@ -67,7 +67,7 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
-    if c.origin.words.head? == some "private" then s.hide (symbol n) c.origin
+    if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else {s with shared := s.shared.insert (symbol n) c}) scope
 
 def withLocals (s declarations : Callables) :=

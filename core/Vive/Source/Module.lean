@@ -154,9 +154,9 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures (privateDefaults defaults privateTypes line) qualifier
       if !exportedOnly then headers := headers.insert line h
       let (name, callable) ← Surface.Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
-      if exportedOnly && (slice.dropPrefix? "extern ".toSubstring).isSome then
+      calls := calls.declare name callable exportedOnly
+      if (slice.dropPrefix? "extern ".toSubstring).isSome then
         calls := calls.hide name ⟨line,lineTokens slice,file,1⟩
-      else calls := calls.declare name callable exportedOnly
     else if (slice.dropPrefix? "private ambient ".toSubstring).isSome then
       let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | continue
       let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{file.getD "<source>"}:{line}: {msg}"
