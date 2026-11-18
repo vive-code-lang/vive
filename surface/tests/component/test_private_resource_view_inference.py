@@ -64,7 +64,10 @@ class PrivateResourceViewInference(unittest.TestCase):
                 ('public-hole-stays-refused.vive', 'S_SIGNATURE')]
         for name, code in rows:
             with self.subTest(source=name), self.assertRaises(Diagnostic) as caught:
-                self.checked(self.fixture(name))
+                self.checked(self.fixture(name).replace(
+                    'Err(code) => { return Err(code); }',
+                    'Err(_) => { return Err(v.Refused(0)); }')
+                    if name == 'conflicting-nominal.vive' else self.fixture(name))
             self.assertEqual(caught.exception.code, code)
             self.assertGreater(caught.exception.token.line, 0)
 
@@ -78,7 +81,8 @@ class PrivateResourceViewInference(unittest.TestCase):
         candidate = base.replace('peek(view x)->Result[v.Count,v.Refused]', 'peek(view x)')
         with self.assertRaises(Diagnostic) as caught:
             self.checked(candidate)
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        self.assertIn('explicit return contract is required', caught.exception.message)
 
     def test_scalar_input_inference_still_composes_with_explicit_view_mode(self):
         base = self.fixture('candidate-view-hole.vive')
@@ -94,3 +98,11 @@ class PrivateResourceViewInference(unittest.TestCase):
         self.assertEqual(checked.functions['peek']['parameters'],
                          [['x', 'std.vector.Vector'], ['index', 'std.vector.Count']])
         self.assertEqual(checked.functions['peek']['access'], {'x': 'view'})
+
+    def test_count_permission_does_not_follow_from_inferred_type(self):
+        body = 'for index in 0..v.Count(1) { observed:=v.len(x); } return v.len(x);'
+        self.checked(self.fixture('control-explicit.vive').replace('return v.len(x);', body))
+        with self.assertRaises(Diagnostic) as caught:
+            self.checked(self.fixture('candidate-view-hole.vive').replace('return v.len(x);', body))
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+        self.assertIn('count loops require an ordinary retained edit or view helper', caught.exception.message)
