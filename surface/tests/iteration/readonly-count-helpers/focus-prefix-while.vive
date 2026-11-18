@@ -1,0 +1,28 @@
+module prefix_probe;
+import std.vector as v;
+
+pub prefix(view vec:v.Vector,key:v.Value,limit:v.Count)->v.Search {
+  index:v.Count := 0;
+  while index<limit {
+    match v.get(vec,index) {
+      Err(_) => { return ReadRefused(); }
+      Ok(value) => { if value==key { return Found(index); } }
+    }
+    index=index+1;
+  }
+  return Missing();
+}
+
+pub run(limit:v.Count,key:v.Value)->v.Search {
+  match v.init(2) {
+    Err(_) => { return ReadRefused(); }
+    Ok(vec) => {
+      pushed:=v.push(vec,11);
+      result:=prefix(vec,key,limit);
+      closed:=v.release(vec);
+      return result;
+    }
+  }
+}
+pub zero()->v.Search { return run(0,99); }
+pub refused()->v.Search { return run(2,99); }

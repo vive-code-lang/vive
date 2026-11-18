@@ -1,0 +1,58 @@
+{
+  "status": "preimplementation complete Source pairs; unrun; no frozen packet bytes changed",
+  "provider": "core/std/vector_transfer.vive",
+  "vendor": "unchanged surface/std/vector.vive",
+  "candidate_preextension": "View/count candidates hit the old retained-edit lexical gate before later guards except earlier failure-scope classification; preserve that old receipt. expected_code here is POST-extension.",
+  "rows": [
+    {
+      "id": "view-to-edit",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  for index in 0..v.Count(1) {\n    observed:=v.push(vec,1);\n  }\n  return 0;\n}\n",
+      "expected_code": "S_RESOURCE",
+      "message_contains": "view resource cannot be passed for edit or take"
+    },
+    {
+      "id": "view-to-take",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  for index in 0..v.Count(1) {\n    observed:=v.release(vec);\n  }\n  return 0;\n}\n",
+      "expected_code": "S_RESOURCE",
+      "message_contains": "view resource cannot be passed for edit or take"
+    },
+    {
+      "id": "active-loop-acquisition",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  for index in 0..v.Count(1) {\n    match v.init(0) { Err(_) => {} Ok(extra) => { closed:=v.release(extra); } }\n  }\n  return 0;\n}\n",
+      "expected_code": "S_RESOURCE"
+    },
+    {
+      "id": "two-resource-formals",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector,view other:v.Vector)->v.Count {\n  for index in 0..v.Count(1) {\n    observed:=v.len(vec);\n  }\n  return 0;\n}\n",
+      "expected_code": "S_RESOURCE"
+    },
+    {
+      "id": "taking-count-formal",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(take vec:v.Vector)->v.Count {\n  for index in 0..v.Count(1) {\n    observed:=v.len(vec);\n  }\n  return 0;\n}\n",
+      "expected_code": "S_RESOURCE"
+    },
+    {
+      "id": "immutable-index",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->v.Count {\n  for index in 0..v.Count(1) {\n    index=0;\n  }\n  return 0;\n}\n",
+      "expected_code": "S_CONTROL"
+    },
+    {
+      "id": "failure-scope",
+      "control": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->Result[v.Done,v.Refused] {\n  index:v.Count := 0;\n  while index<v.Count(1) {\n    observed:=v.len(vec);\n    index=index+1;\n  }\n  return Ok(0);\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\npub probe(view vec:v.Vector)->Result[v.Done,v.Refused] {\n  using keep extra := v.init(0);\n  for index in 0..v.Count(1) {\n    observed:=v.len(vec);\n  }\n  return Ok(0);\n}\n",
+      "expected_code": "S_SCOPE"
+    },
+    {
+      "id": "exact-index-nominal",
+      "control": "module count_view_fence;\nimport std.vector as v;\ndomain Other=0..4;\npub probe(view vec:v.Vector)->v.Count {\n  index:Other := 0;\n  while index<Other(1) {\n    observed:=v.get(vec,v.Count(index));\n    index=index+1;\n  }\n  return 0;\n}\n",
+      "candidate": "module count_view_fence;\nimport std.vector as v;\ndomain Other=0..4;\npub probe(view vec:v.Vector)->v.Count {\n  for index in 0..Other(1) {\n    observed:=v.get(vec,index);\n  }\n  return 0;\n}\n",
+      "expected_code": "S_TYPE"
+    }
+  ]
+}

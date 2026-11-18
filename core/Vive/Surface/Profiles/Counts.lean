@@ -58,8 +58,8 @@ private def opaqueOwners (g : Graph) (at_ : ModuleFacts × Site) : Except String
         entry.fail s "S_RESOURCE" "opaque count results require a defining ordinary acquisition prototype"
       if f.facts.count.isSome then
         let owners := f.fn.params.filter (fun p => p.type.any (fun t => t matches .named _ && mentionsOwner g group t))
-        unless owners.size == 1 && owners[0]!.mode == .edit && f.defined do
-          entry.fail s "S_RESOURCE" "count loops require an ordinary retained-edit helper"
+        unless owners.size == 1 && (owners[0]!.mode == .edit || owners[0]!.mode == .view) && f.defined do
+          entry.fail s "S_RESOURCE" "count loops require an ordinary retained edit or view helper"
 
 def counts (g : Graph) : Except String Unit := do
   let some site := g.site? (·.facts.count) | return
