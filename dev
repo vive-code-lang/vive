@@ -14,6 +14,28 @@ ROOT = Path(__file__).resolve().parent
 CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
 
+TOOLS = ['vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations']
+
+
+def edited_modules():
+    roots = ['core/Vive', 'core/tests/unit']
+    tracked = ['diff', '--name-only', '--diff-filter=ACMR', '-z', 'HEAD']
+    added = ['ls-files', '--others', '--exclude-standard', '-z']
+    files = set()
+    for args in (tracked, added):
+        output = subprocess.check_output(['git', *args, '--', *roots], cwd=ROOT)
+        files.update(os.fsdecode(p) for p in output.split(b'\0') if p.endswith(b'.lean'))
+    return sorted(files)
+
+
+def lake_target(target):
+    if not target.endswith('.lean'):
+        return target
+    path = (ROOT / target).resolve()
+    base = CORE / 'tests' if path.is_relative_to(CORE / 'tests/unit') else CORE
+    return '+' + '.'.join(path.relative_to(base).with_suffix('').parts)
+
+
 CORE_SUITES = {
     'bounds': ['core-byte-unit', 'core-byte-integration'],
     'words': ['core-word-unit'],
@@ -29,7 +51,9 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--lake', help='explicit Lake executable')
     commands = parser.add_subparsers(dest='command', required=True)
-    commands.add_parser('build', help='build the Core and Surface compilers and C exporter')
+    build = commands.add_parser('build', help='build compiler tools or selected Lean modules')
+    build.add_argument('targets', nargs='*', help='Lake targets or repo-relative compiler .lean paths')
+    build.add_argument('--changed', action='store_true', help='include edited modules in core/Vive and core/tests/unit')
     check = commands.add_parser('check', help='run a focused development suite')
     check.add_argument('layer', choices=[*CORE_SUITES, 'surface', 'optimizer'])
     check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
@@ -117,7 +141,11 @@ def run_command(args, parser, resolved, tools):
         subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
 
     if args.command == 'build':
-        run([resolved, 'build', 'vive', 'nativeC', 'packageCore', 'surfaceCompiler', 'declarations'], CORE)
+        targets = args.targets + (edited_modules() if args.changed else [])
+        if not targets and args.changed:
+            print('No edited compiler or unit modules.')
+            return
+        run([resolved, 'build', *dict.fromkeys(map(lake_target, targets or TOOLS))], CORE)
         return
     if args.command == 'package':
         run([resolved, 'build', 'packageCore'], CORE)
