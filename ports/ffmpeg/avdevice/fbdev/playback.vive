@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c video_stream job -> valid = ff_vive_fb_video_stream
+extern c connect job -> state = ff_vive_fb_out_connect
+extern c release job = ff_vive_fb_out_release
+extern c refresh job = ff_vive_fb_out_refresh
+extern c same_format job -> yes = ff_vive_fb_same_format
+extern c draw job pkt -> valid = ff_vive_fb_draw_packet
+
+fn fbdev_output_open job invalid -> status
+  valid = video_stream(job)?
+  if valid == 0 return invalid
+  return connect(job)?
+
+fn fbdev_output_packet job pkt invalid -> status
+  refresh job ?
+  same = same_format(job)?
+  if same == 0 return invalid
+  ok = draw(job, pkt)?
+  if ok == 0 return invalid
+  return 0
+
+fn fbdev_output_close job -> status
+  release job ?
+  return 0

@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libx265, Copyright (c) 2013-2014 Derek Buitenhuis.
+import records.vive
+import ../roi.vive
+places: word
+arithmetic wrapping
+
+extern c roi_settings job -> present aq warned qg = ff_vive_x265_roi_settings
+extern c roi_info job -> bytes width height depth = ff_vive_x265_roi_info
+extern c roi_layout job -> stride fields available = ff_vive_x265_roi_layout
+extern c roi_allocate job count -> ok = ff_vive_x265_roi_allocate
+extern c roi_values job at -> left top right bottom num den = ff_vive_x265_roi_values
+extern c roi_paint job cols rows block left top right bottom num den qp = ff_vive_x265_roi_paint
+extern c release_offsets job = ff_vive_x265_free_offsets
+extern c mark_roi_warned job = ff_vive_x265_warn_roi
+extern c note job kind = ff_vive_x265_note
+extern c input_state job -> ctx components forced type copy cc udu dovi = ff_vive_x265_input_state
+extern c input_plane job i = ff_vive_x265_input_plane
+extern c input_timing job type = ff_vive_x265_input_timing
+extern c save_duration job slot = ff_vive_x265_save_duration
+extern c save_opaque job slot -> status = ff_vive_x265_save_opaque
+extern c input_user job slot = ff_vive_x265_input_user
+extern c caption_data job -> status data bytes = ff_vive_x265_caption
+extern c reserve_payload job count -> ok = ff_vive_x265_reserve_payload
+extern c side_data_count job -> count = ff_vive_x265_side_count
+extern c user_data job index -> matches data bytes = ff_vive_x265_user_data
+extern c duplicate data bytes -> copy = ff_vive_x265_duplicate
+extern c free_data data = ff_vive_x265_free
+extern c append_payload job at data bytes registered = ff_vive_x265_payload
+extern c payload_count job -> count = ff_vive_x265_payload_count
+extern c free_payload job index = ff_vive_x265_free_payload
+extern c rpu_data job -> side = ff_vive_x265_rpu_data
+extern c generate_rpu job side -> status = ff_vive_x265_rpu
+extern c free_rpu job = ff_vive_x265_free_rpu
+extern c input_owner job -> ctx tag = ff_vive_x265_input_owner
+extern c reset_input job = ff_vive_x265_reset_input
+
+fn x265_roi_rectangle edit offsets:mutbytes cols rows block left top right bottom num den qp big
+  h26x_roi_rectangle(edit offsets, cols, rows, block, left, top, right, bottom, num, den, qp, big)?
+
+private fn prepare_roi job invalid nomem -> status
+  present, aq, warned, qg = roi_settings(job)?
+  if present == 0 return 0
+  if aq == 0
+    if warned == 0
+      mark_roi_warned(job)?
+    return 0
+  bytes, w, h, depth = roi_info(job)?
+  stride, fields, available = roi_layout(job)?
+  if stride == 0
+    note(job, 0)?
+    return invalid
+  if bytes % stride != 0
+    note(job, 0)?
+    return invalid
+  if bytes != 0 && bytes - stride + fields > available
+    note(job, 0)?
+    return invalid
+  block = if qg == 8 then 8 else 16
+  cols, rows = h26x_roi_grid(w, h, block)?
+  ok = roi_allocate(job, cols * rows)?
+  if ok == 0 return nomem
+  qp = 51 + 6 * (depth - 8)
+  i = bytes / stride
+  while i != 0
+    i -= 1
+    left, top, right, bottom, num, den = roi_values(job, i * stride)?
+    if den == 0
+      release_offsets(job)?
+      note(job, 1)?
+      return invalid
+    roi_paint(job, cols, rows, block, left, top, right, bottom, num, den, qp)?
+  return 0
+
+fn x265_release_picture job cancel
+  count = payload_count(job)?
+  for i in 0..count
+    free_payload(job, i)?
+  # x265 copies the input RPU into its frame during encoder_encode.
+  free_rpu(job)?
+  if cancel
+    ctx, tag = input_owner(job)?
+    if tag != 0
+      x265_record_release(ctx, tag - 1)?
+  release_offsets(job)?
+  if cancel
+    reset_input(job)?
+
+private fn input_sei job cc udu dovi nomem invaliddata -> status
+  n = 0
+  if cc
+    rc, data, bytes = caption_data(job)?
+    if (rc >> 63) != 0
+      note(job, 2)?
+    else if data != 0
+      ok = reserve_payload(job, 1)?
+      if ok == 0
+        free_data(data)?
+        return nomem
+      append_payload(job, 0, data, bytes, 1)?
+      n = 1
+  if udu
+    count = side_data_count(job)?
+    for i in 0..count
+      matches, data, bytes = user_data(job, i)?
+      if matches
+        ok = reserve_payload(job, n + 1)?
+        if ok == 0 return nomem
+        owned = duplicate(data, bytes)?
+        if owned == 0 return nomem
+        append_payload(job, n, owned, bytes, 0)?
+        n += 1
+  if dovi
+    sd = rpu_data(job)?
+    if sd == 0
+      note(job, 3)?
+      return invaliddata
+    rc = generate_rpu(job, sd)?
+    if rc >> 63 return rc
+  return 0
+
+fn x265_input job invalid nomem invaliddata -> status
+  ctx, planes, force_idr, type, copy, cc, udu, dovi = input_state(job)?
+  for i in 0..planes
+    input_plane(job, i)?
+  slice = 0
+  if type == 1
+    slice = if force_idr then 1 else 2
+  else if type == 2
+    slice = 3
+  else if type == 3
+    slice = 5
+  input_timing(job, slice)?
+  rc = prepare_roi(job, invalid, nomem)?
+  if rc >> 63 return rc
+  slot = x265_record_get(ctx, nomem)?
+  if slot >> 63
+    x265_release_picture(job, 1)?
+    return slot
+  save_duration(job, slot)?
+  if copy
+    err = save_opaque(job, slot)?
+    if err >> 63
+      x265_record_release(ctx, slot)?
+      x265_release_picture(job, 1)?
+      return err
+  input_user(job, slot + 1)?
+  result = input_sei(job, cc, udu, dovi, nomem, invaliddata)?
+  if result >> 63
+    x265_release_picture(job, 1)?
+  return result

@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Spatial predictors and signed full-pixel limits from FFmpeg motion_est.c.
+places: word
+places preds:mutbytes
+arithmetic wrapping
+
+fn mpv_signed_min a b -> v
+  sign = 0x8000000000000000
+  return min(a^sign,b^sign)^sign
+
+fn mpv_signed_max a b -> v
+  sign = 0x8000000000000000
+  return max(a^sign,b^sign)^sign
+
+private fn median a b c -> v
+  return mpv_signed_min(mpv_signed_max(a,b)?,mpv_signed_max(mpv_signed_min(a,b)?,c)?)?
+
+fn mpv_put_pred preds i x y big
+  preds.u32(big)[8*i] = x&0xffffffff
+  preds.u32(big)[8*i+4] = y&0xffffffff
+
+# style 0 is forward frame prediction, 1 reverse prepass, 2 partition, 3 direct.
+fn mpv_spatial preds big shift style first use_median xmin xmax ymin ymax lx ly tx ty rx ry -> px py
+  left,right,top,bottom = xmin<<shift,xmax<<shift,ymin<<shift,ymax<<shift
+  ax,ay,bx,by,cx,cy = lx,ly,tx,ty,rx,ry
+  if style == 3
+    ax = mpv_signed_max(left,mpv_signed_min(right,ax)?)?
+    ay = mpv_signed_max(top,mpv_signed_min(bottom,ay)?)?
+    bx = mpv_signed_max(left,mpv_signed_min(right,bx)?)?
+    by = mpv_signed_max(top,mpv_signed_min(bottom,by)?)?
+    cx = mpv_signed_max(left,mpv_signed_min(right,cx)?)?
+    cy = mpv_signed_max(top,mpv_signed_min(bottom,cy)?)?
+  else if style == 1
+    ax = mpv_signed_max(left,ax)?
+    by = mpv_signed_max(top,by)?
+    cx = mpv_signed_min(right,cx)?
+    cy = mpv_signed_max(top,cy)?
+  else
+    ax = mpv_signed_min(right,ax)?
+    by = mpv_signed_min(bottom,by)?
+    cx = mpv_signed_max(left,cx)?
+    if style == 2
+      cx = mpv_signed_min(right,cx)?
+    cy = mpv_signed_min(bottom,cy)?
+  mpv_put_pred(preds,1,ax,ay,big)?
+  if first
+    if style == 1
+      for i in 2..5
+        mpv_put_pred(preds,i,0,0,big)?
+    return ax,ay
+  mx,my = median(ax,bx,cx)?,median(ay,by,cy)?
+  mpv_put_pred(preds,2,bx,by,big)?
+  mpv_put_pred(preds,3,cx,cy,big)?
+  mpv_put_pred(preds,4,mx,my,big)?
+  if use_median return mx,my
+  return ax,ay

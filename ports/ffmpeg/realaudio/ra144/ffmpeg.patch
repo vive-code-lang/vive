@@ -1,0 +1,74 @@
+--- a/configure
++++ b/configure
+@@ -308,4 +308,5 @@
+   --enable-libxevd         enable EVC decoding via libxevd [no]
+   --enable-libxevdb        enable EVC decoding via libxevd (Base profile) [no]
++  --enable-libvive-ra144    encode and decode RealAudio 1.0 with Vive [no]
+   --enable-libxavs         enable AVS encoding via xavs [no]
+   --enable-libxavs2        enable AVS2 encoding via xavs2 [no]
+@@ -2108,4 +2109,5 @@
+     libxeve
+     libxeveb
++    libvive_ra144
+     libxml2
+     libzimg
+@@ -7432,4 +7434,8 @@
+ enabled libx265           && require_pkg_config libx265 x265 x265.h x265_api_get &&
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
++enabled libvive_ra144       && { require_headers ra144_decoder_exports.h;
++    test_ldflags -lvive_ra144 || die "ERROR: libvive_ra144 not found";
++    libvive_ra144_extralibs="-lvive_ra144 $libm_extralibs"
++    avcodec_extralibs="$avcodec_extralibs libvive_ra144_extralibs"; enable vive_celp_profile; }
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
+--- a/libavcodec/ra144dec.c
++++ b/libavcodec/ra144dec.c
+@@ -28,4 +28,8 @@
+ #include "decode.h"
+ #include "get_bits.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_RA144
++#include <ra144_decoder_adapter.h>
++#else
+ #include "ra144.h"
+ 
+@@ -127,4 +131,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_ra_144_decoder = {
+     .p.name         = "real_144",
+--- a/libavcodec/ra144enc.c
++++ b/libavcodec/ra144enc.c
+@@ -36,4 +36,8 @@
+ #include "mathops.h"
+ #include "put_bits.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_RA144
++#include <ra144_encoder_adapter.h>
++#else
+ #include "ra144.h"
+ 
+@@ -536,4 +540,6 @@
+ 
+ 
++#endif
++
+ const FFCodec ff_ra_144_encoder = {
+     .p.name         = "real_144",
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -671,6 +671,10 @@
+ OBJS-$(CONFIG_R210_DECODER)            += r210dec.o
+ OBJS-$(CONFIG_R210_ENCODER)            += r210enc.o
+-OBJS-$(CONFIG_RA_144_DECODER)          += ra144dec.o ra144.o celp_filters.o
+-OBJS-$(CONFIG_RA_144_ENCODER)          += ra144enc.o ra144.o celp_filters.o
++OBJS-$(CONFIG_RA_144_DECODER)          += ra144dec.o celp_filters.o
++OBJS-$(CONFIG_RA_144_ENCODER)          += ra144enc.o celp_filters.o
++ifneq ($(CONFIG_LIBVIVE_RA144),yes)
++OBJS-$(CONFIG_RA_144_DECODER)          += ra144.o
++OBJS-$(CONFIG_RA_144_ENCODER)          += ra144.o
++endif
+ OBJS-$(CONFIG_RA_288_DECODER)          += ra288.o celp_filters.o
+ OBJS-$(CONFIG_RALF_DECODER)            += ralf.o

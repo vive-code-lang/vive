@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c format ctx side -> value flags = ff_vive_swt_format
+extern c wire role -> format = ff_vive_swt_wire
+extern c publish ctx side fmt alpha xyz = ff_vive_swt_publish
+extern c table_state ctx -> exists = ff_vive_swt_table_state
+extern c copy_matrices ctx = ff_vive_swt_copy_matrices
+extern c allocate_tables ctx entries -> owned = ff_vive_swt_allocate_tables
+extern c attach_tables ctx small a b c = ff_vive_swt_attach_tables
+extern c build_tables ctx small = ff_vive_swt_build_tables
+
+namespace swt
+
+# The enum catalogue supplies flags for the five full-range JPEG spellings,
+# untagged packed RGB, and XYZ endianness. Ordinary integer gray layouts
+# with one or two channels use the full range at 8 through 16 bits.
+fn jpeg fmt role gray channels depth -> mapped full
+  if role
+    pixel = wire(role)?
+    return pixel, 1
+  if !gray return fmt, 0
+  if channels == 2
+    if depth == 8 return fmt, 1
+    if depth == 16 return fmt, 1
+    return fmt, 0
+  if channels != 1 return fmt, 0
+  if depth < 8 return fmt, 0
+  if depth > 16 return fmt, 0
+  return fmt, 1
+
+# The public structure accumulates zero-alpha and XYZ traits even when
+# a colorspace setter has already canonicalized its pixel format.
+fn prepare ctx small nomem -> status
+  for side in 0..2
+    fmt, role = format(ctx,side)?
+    alpha = mark = 0
+    if role >= 6
+      fmt = wire(role)?
+      if role <= 9
+        alpha = 1
+        if (role & 1) != 0
+          alpha = 4
+      else
+        mark = 1
+    publish ctx side fmt alpha mark ?
+  # Existing marked contexts also call the idempotent table initializer.
+  existing = table_state(ctx)?
+  if (existing & 2) == 0 return 0
+  return install(ctx,small,nomem)?
+
+fn install ctx small nomem -> status
+  state = table_state(ctx)?
+  if (state & 1) != 0 return 0
+  copy_matrices ctx ?
+  if small
+    storage = allocate_tables(ctx,2 * (4096 + 65536))?
+    if !storage return nomem
+  attach_tables ctx small 4096 8192 73728 ?
+  build_tables ctx small ?
+  return 0

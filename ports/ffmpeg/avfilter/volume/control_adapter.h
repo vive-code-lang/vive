@@ -3,7 +3,9 @@
 #ifndef VIVE_AVFILTER_VOLUME_CONTROL_ADAPTER_H
 #define VIVE_AVFILTER_VOLUME_CONTROL_ADAPTER_H
 #include "control.h"
-#include "rounding.h"
+#if ARCH_X86 && HAVE_X86ASM
+#include "libavutil/x86/cpu.h"
+#endif
 #include "libavutil/intfloat.h"
 
 static AVFilterContext *vvc_context(uint64_t ctx)
@@ -65,15 +67,34 @@ bool vvc_evaluated(uint64_t ctx, uint64_t requested, uint64_t applied, uint64_t 
         vol->volume_i = (int32_t)q;
         av_log(vvc_context(ctx), AV_LOG_VERBOSE, "volume_i:%d/255 ", vol->volume_i);
     }
-    av_log(vvc_context(ctx), AV_LOG_VERBOSE, "volume:%f volume_dB:%f\n", vol->volume,
-           20.0 * log10(vol->volume));
-    vvol_select_rounding(vol);
     return true;
 }
 
-bool vvc_host_int32(uint64_t bits, uint64_t *value)
+bool vvc_report_gain(uint64_t ctx, uint64_t db)
 {
-    *value = (uint32_t)(int)av_int2double(bits);
+    av_log(vvc_context(ctx), AV_LOG_VERBOSE, "volume:%f volume_dB:%f\n",
+           vvc_volume(ctx)->volume, av_int2double(db));
+    return true;
+}
+
+bool vvc_use_kernel(uint64_t ctx, uint64_t policy)
+{
+    vvc_volume(ctx)->s32_rounding = policy;
+    return true;
+}
+
+bool vvc_fixed_kernels(uint64_t raw, uint64_t *sse2, uint64_t *atom, uint64_t *avx)
+{
+    *sse2 = *atom = *avx = 0;
+#if ARCH_X86 && HAVE_X86ASM
+    VolumeContext *vol = vvc_volume(raw);
+    if (av_get_packed_sample_fmt(vol->sample_fmt) == AV_SAMPLE_FMT_S32) {
+        int flags = av_get_cpu_flags();
+        *sse2 = EXTERNAL_SSE2(flags);
+        *atom = EXTERNAL_SSSE3(flags) && (flags & AV_CPU_FLAG_ATOM);
+        *avx = EXTERNAL_AVX_FAST(flags);
+    }
+#endif
     return true;
 }
 
@@ -111,12 +132,6 @@ bool vvc_remove_replay(uint64_t frame)
     return true;
 }
 
-bool vvc_exp10(uint64_t bits, uint64_t *result)
-{
-    *result = av_double2int(ff_exp10(av_int2double(bits)));
-    return true;
-}
-
 bool vvc_replayed(uint64_t ctx, uint64_t gain, uint64_t applied, uint64_t q, uint64_t missing)
 {
     VolumeContext *vol = vvc_volume(ctx);
@@ -126,7 +141,6 @@ bool vvc_replayed(uint64_t ctx, uint64_t gain, uint64_t applied, uint64_t q, uin
            av_int2double(gain));
     vol->volume = av_int2double(applied);
     vol->volume_i = (int32_t)q;
-    vvol_select_rounding(vol);
     return true;
 }
 

@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ISO/IEC 14496-3 SBR inverse-filter bandwidth smoothing, after FFmpeg.
+import numeric.vive
+places: word
+arithmetic wrapping
+
+private ambient smooth_down f32.native_expr bits(0x3f400000) * x0 + bits(0x3e800000) * x1
+private ambient smooth_up f32.native_expr bits(0x3f680000) * x0 + bits(0x3dc00000) * x1
+private ambient chirp_less f32.lt
+
+table sbr_chirp_targets_f32 u32
+  0 0x3f400000 0x3f666666 0x3f7ae148 0x3f19999a
+end
+table sbr_chirp_targets_q31 u32
+  0 1610612736 1932735283 2104533975 1288490189
+end
+
+private fn smooth_float mode previous -> result
+  let target old value cutoff:f32
+  bits = mode
+  invoke sbr_chirp_targets_f32(bits) ?
+  fp.from_bits target bits ?
+  fp.from_bits old previous ?
+  invoke chirp_less target old falls ?
+  if falls
+    invoke smooth_down target old value ?
+  else
+    invoke smooth_up target old value ?
+  fp.from_bits cutoff 0x3c800000 ?
+  invoke chirp_less value cutoff tiny ?
+  if tiny
+    return 0
+  return value.bits
+
+private fn smooth_fixed mode previous -> result
+  target = mode
+  invoke sbr_chirp_targets_q31(target) ?
+  sext old previous 32
+  w = 1946157056
+  if (target ^ 0x80000000) < (previous ^ 0x80000000)
+    w = 1610612736
+  weighted = target * w + old * (0x80000000 - w)
+  biased = weighted + 0x40000000
+  sar value biased 31 64
+  if ((value & 0xffffffff) ^ 0x80000000) < 0x82000000
+    return 0
+  return value & 0xffffffff
+
+fn aac_sbr_chirp modes:bytes bandwidth:mutbytes count fixed big
+  band = 0
+  while band < count
+    mode = modes[band]
+    if mode + modes[5 + band] == 1
+      mode = 4
+    previous = sbr_native_get32(bandwidth, 4 * band, big)?
+    value = 0
+    if fixed
+      value = smooth_fixed(mode, previous)?
+    else
+      value = smooth_float(mode, previous)?
+    sbr_native_put32(bandwidth, 4 * band, value, big)?
+    band += 1

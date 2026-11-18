@@ -1,0 +1,62 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp9-loop-filter use checked VP9 deblocking filter scheduling [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp9_loop_filter"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_vp9_loop_filter && { require libvive_vp9_loop_filter vp9_loop_filter.h vive_vp9_filter_pixels -lvive_vp9_loop_filter;
++                            avcodec_extralibs="$avcodec_extralibs libvive_vp9_loop_filter_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/vp9lpf.c
++++ b/libavcodec/vp9lpf.c
+@@ -25,4 +25,7 @@
+ #include "vp9dec.h"
+ 
++#if CONFIG_LIBVIVE_VP9_LOOP_FILTER
++#include <vp9_loop_filter_host.h>
++#else
+ static av_always_inline void filter_plane_cols(VP9Context *s, int col, int ss_h, int ss_v,
+                                                uint8_t *lvl, uint8_t (*mask)[4],
+@@ -202,2 +205,3 @@
+     }
+ }
++#endif
+--- a/libavcodec/vp9dsp.c
++++ b/libavcodec/vp9dsp.c
+@@ -86,6 +86,11 @@
+ 
+ 
++#if CONFIG_LIBVIVE_VP9_LOOP_FILTER || CONFIG_LIBVIVE_VP9_PIXEL_DSP
++#include <vive_vp9_dsp_providers.h>
++#endif
++
+ av_cold void ff_vp9dsp_init(VP9DSPContext *dsp, int bpp, int bitexact)
+ {
++#if !(CONFIG_LIBVIVE_VP9_LOOP_FILTER && CONFIG_LIBVIVE_VP9_PIXEL_DSP)
+     if (bpp == 8) {
+         ff_vp9dsp_init_8(dsp);
+@@ -110,3 +115,9 @@
+     ff_vp9dsp_init_loongarch(dsp, bpp);
+ #endif
++#else
++    av_assert0(bpp == 8 || bpp == 10 || bpp == 12);
++#endif
++#if CONFIG_LIBVIVE_VP9_LOOP_FILTER || CONFIG_LIBVIVE_VP9_PIXEL_DSP
++    vp9_install_checked_dsp(dsp, bpp);
++#endif
+ }

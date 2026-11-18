@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c filter_count graph -> count = vgd_filter_count
+extern c filter_at graph index -> filter = vgd_filter_at
+extern c pad_count filter side -> count = vgd_pad_count
+extern c link_at filter side index -> link = vgd_link_at
+extern c media_type link -> media = vgd_media_type
+extern c slot_mask link side -> mask = vgd_slot_mask
+
+fn gd_declared filter -> result
+  for side in 0..2
+    count = pad_count(filter,side)?
+    for i in 0..count
+      link = link_at(filter,side,i)?
+      media = media_type(link)?
+      present = slot_mask(link,side)?
+      required = if media == 0 then 57 else if media == 1 then 7 else 1
+      if (present & required) != required return 0
+  return 1

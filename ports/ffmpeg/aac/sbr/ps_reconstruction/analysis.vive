@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 Parametric Stereo hybrid filterbank, derived from FFmpeg's aacps.c.
+places: word
+arithmetic wrapping
+
+family PSReconstruction(kind)
+  places: word
+  arithmetic wrapping
+
+  extern c noescape filter_bank job, dst:mutbytes, src:bytes, table stride count = ff_psr_{kind}_filter_bank
+  extern c noescape interleave job, bands:mutbytes, qmf:bytes, offset start slots = ff_psr_{kind}_interleave
+  extern c noescape deinterleave job, qmf:mutbytes, bands:bytes, offset start slots = ff_psr_{kind}_deinterleave
+  extern c noescape clear_delay job first count allpass = ff_psr_{kind}_clear_delay
+  extern c noescape analyze job = ff_psr_{kind}_analyze
+  extern c noescape decorrelate job = ff_psr_{kind}_decorrelate
+  extern c noescape mix_stereo job = ff_psr_{kind}_mix_stereo
+  extern c noescape synthesize job right = ff_psr_{kind}_synthesize
+
+  # A symmetric 13-tap filter gives two real-filter subbands. The even
+  # off-center coefficients are zero. The two complex components are independent.
+  private fn ps_two_{kind} bands:mutbytes, history filter:bytes, channel first reverse slots big
+    for t in 0..slots
+      for comp in 0..2
+        origin = ((channel * 44 + t) * 2 + comp) * 4
+        x = history.u32(big)[origin + 48]
+        scale = filter.u32(big)[24]
+        center = ps_{kind}_mul31(x, scale)?
+        phase = 0
+        tap = 1
+        while tap < 6
+          coeff = filter.u32(big)[tap * 4]
+          a = history.u32(big)[origin + tap * 8]
+          b = history.u32(big)[origin + (12 - tap) * 8]
+          phase = ps_{kind}_accumulate(phase, coeff, a, b)?
+          tap += 2
+        phase = ps_{kind}_round(phase)?
+        at = ((first * 32 + t) * 2 + comp) * 4
+        plus = ps_{kind}_add(center, phase)?
+        minus = ps_{kind}_sub(center, phase)?
+        bands.u32(big)[at + reverse * 256] = plus
+        bands.u32(big)[at + (1 - reverse) * 256] = minus
+
+  fn aac_ps_hybrid_analysis_{kind} job, bands history temp:mutbytes, qmf filter:bytes, wide slots big
+    for channel in 0..5
+      for t in 0..38
+        q = (t * 64 + channel) * 4
+        h = (channel * 44 + t + 6) * 8
+        a = qmf.u32(big)[q]
+        b = qmf.u32(big)[q + 38 * 64 * 4]
+        history.u32(big)[h] = a
+        history.u32(big)[h + 4] = b
+    if wide
+      first = 0
+      for channel in 0..5
+        count = 4
+        if channel == 0
+          count = 12
+        else if channel == 1
+          count = 8
+        table = 3
+        if channel < 2
+          table = channel + 1
+        span = ((count - 1) * 32 + 1) * 8
+        for t in 0..slots
+          at = (first * 32 + t) * 8
+          src = (channel * 44 + t) * 8
+          invoke filter_bank job bands[at,span] history[src,104] table 32 count ?
+        first += count
+      interleave job bands qmf 27 5 slots ?
+    else
+      for t in 0..slots
+        at = t * 8
+        invoke filter_bank job temp history[at,104] 0 1 8 ?
+        for comp in 0..2
+          c = comp * 4
+          at = t * 8 + c
+          for k in 0..4
+            value = temp.u32(big)[((k + 6) & 7) * 8 + c]
+            bands.u32(big)[at + k * 256] = value
+          for k in 0..2
+            a = temp.u32(big)[(2 + k) * 8 + c]
+            b = temp.u32(big)[(5 - k) * 8 + c]
+            value = ps_{kind}_add(a, b)?
+            bands.u32(big)[at + (4 + k) * 256] = value
+      ps_two_{kind} bands history filter 1 6 1 slots big ?
+      ps_two_{kind} bands history filter 2 8 0 slots big ?
+      interleave job bands qmf 7 3 slots ?
+    for channel in 0..5
+      for t in 0..6
+        at = (channel * 44 + t) * 8
+        pair = history.u64le[at + 32 * 8]
+        history.u64le[at] = pair
+
+  fn aac_ps_hybrid_synthesis_{kind} job, qmf:mutbytes, bands:bytes, wide slots big
+    channels = 3
+    offset = 7
+    if wide
+      channels = 5
+      offset = 27
+    first = 0
+    for channel in 0..channels
+      if wide
+        count = 4
+        if channel == 0
+          count = 12
+        else if channel == 1
+          count = 8
+      else
+        count = 2
+        if channel == 0
+          count = 6
+      for t in 0..slots
+        for comp in 0..2
+          at = (first * 32 + t) * 8 + comp * 4
+          total = 0
+          start = 0
+          if wide == 0
+            total = bands.u32(big)[at]
+            start = 1
+          for k in start..count
+            value = bands.u32(big)[at + k * 256]
+            total = ps_{kind}_add(total, value)?
+          qmf.u32(big)[((comp * 38 + t) * 64 + channel) * 4] = total
+      first += count
+    deinterleave job qmf bands offset channels slots ?
+
+  fn aac_ps_apply_{kind} job wide top
+    bands = 71
+    allpass = 30
+    if wide
+      bands = 91
+      allpass = 50
+    first = top + bands - 64
+    count = bands - first
+    clear_delay job first count 0 ?
+    if first < allpass
+      count = allpass - first
+      clear_delay job first count 1 ?
+    analyze job ?
+    decorrelate job ?
+    mix_stereo job ?
+    synthesize job 0 ?
+    synthesize job 1 ?

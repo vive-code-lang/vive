@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Whisper filter, Copyright (c) 2025 Vittorio Palmisano.
+import ../../../../../core/std/ascii.vive
+import ../../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+# [BLANK_AUDIO], in the ASCII uppercase used by av_strireplace.
+private table blank u8
+  91 66 76 65 78 75 95 65 85 68 73 79 93
+end
+
+private fn marker src:bytes at -> yes
+  if src.len - at < 13 return 0
+  for i in 0..13
+    value = src[at + i]
+    if value - 97 < 26
+      value -= 32
+    expected = blank[i]
+    if value != expected return 0
+  return 1
+
+private fn split_marker text:bytes -> yes
+  n = text.len
+  if n == 1
+    c = text[0]
+    return c == 91 || c == 93 || c == 95
+  if n == 5
+    first = text.u32be[0]
+    last = text[4]
+    return (first == 0x424c414e && last == 75) || (first == 0x41554449 && last == 79)
+  return 0
+
+# Remove exactly one leading whitespace byte, then every complete marker.
+# Only the five case-sensitive fragments are suppressed when max_len is set.
+fn whisper_clean src:bytes edit dst:mutbytes split -> size
+  at, used = 0, 0
+  if src.len
+    c = src[0]
+    if c == 32 || (c - 9) < 5
+      at = 1
+  while at < src.len
+    c = src[at]
+    found = 0
+    if c == 91
+      found = marker(src, at)?
+    if found
+      at += 13
+    else
+      dst[used] = c
+      used += 1
+      at += 1
+  if split
+    invoke split_marker dst[0,used] skipped ?
+    if skipped
+      used = 0
+  dst[used] = 0
+  return used
+
+fn whisper_format_kind text:bytes -> mode
+  if text.len == 3
+    a = text[0] | 32
+    b = text[1] | 32
+    c = text[2] | 32
+    if a == 115 && b == 114 && c == 116 return 1
+  if text.len == 4
+    a = text[0] | 32
+    b = text[1] | 32
+    c = text[2] | 32
+    d = text[3] | 32
+    if a == 106 && b == 115 && c == 111 && d == 110 return 2
+  return 0
+
+private fn absword value -> absolute
+  if value >> 63 return 0 - value
+  return value
+
+private fn width value minimum -> count
+  magnitude = absword(value)?
+  count = ascii_decimal_width(magnitude)? + (value >> 63)
+  if count < minimum return minimum
+  return count
+
+private fn decimal edit dst:mutbytes at value minimum -> end
+  magnitude = absword(value)?
+  digits = ascii_decimal_width(magnitude)?
+  pos = at
+  if value >> 63
+    dst[pos] = 45
+    pos += 1
+    digits += 1
+  while digits < minimum
+    dst[pos] = 48
+    pos += 1
+    digits += 1
+  return ascii_write_decimal(dst, pos, magnitude)?
+
+# C signed division and remainder keep the sign of each nonzero field.
+private fn clock_parts stamp -> hours minutes seconds millis
+  mag = absword(stamp)?
+  hours = mag / 3600000
+  minutes = (mag / 60000) % 60
+  seconds = (mag / 1000) % 60
+  millis = mag % 1000
+  if stamp >> 63
+    static for field in [hours, minutes, seconds, millis]
+      field = 0 - field
+
+private fn clock_width stamp -> count
+  h, m, s, ms = clock_parts(stamp)?
+  return width(h, 2)? + width(m, 2)? + width(s, 2)? + width(ms, 3)? + 3
+
+private fn clock_text edit dst:mutbytes at stamp -> end
+  h, m, s, ms = clock_parts(stamp)?
+  pos = decimal(edit dst, at, h, 2)?
+  dst[pos] = 58
+  pos = decimal(edit dst, pos + 1, m, 2)?
+  dst[pos] = 58
+  pos = decimal(edit dst, pos + 1, s, 2)?
+  dst[pos] = 44
+  return decimal(edit dst, pos + 1, ms, 3)?
+
+# Literals: {"start":  ,"end":  ,"text":"  "}\n  and the SRT arrow.
+private table fragments u8
+  123 34 115 116 97 114 116 34 58
+  44 34 101 110 100 34 58
+  44 34 116 101 120 116 34 58 34
+  34 125 10
+  32 45 45 62 32
+end
+
+private fn literal edit dst:mutbytes at first count -> end
+  for i in 0..count
+    dst[at + i] = fragments[first + i]
+  return at + count
+
+fn whisper_record_extent mode id start stop length -> size
+  if mode == 1
+    return width(id, 1)? + clock_width(start)? + clock_width(stop)? + length + 9
+  if mode == 2
+    return width(start, 1)? + width(stop, 1)? + length + 28
+  return length + 1
+
+fn whisper_record text:bytes edit dst:mutbytes mode id start stop -> written
+  pos = 0
+  if mode == 1
+    pos = decimal(edit dst, pos, id, 1)?
+    dst[pos] = 10
+    pos = clock_text(edit dst, pos + 1, start)?
+    pos = literal(edit dst, pos, 28, 5)?
+    pos = clock_text(edit dst, pos, stop)?
+    dst[pos] = 10
+    pos += 1
+  else
+    if mode == 2
+      pos = literal(edit dst, pos, 0, 9)?
+      pos = decimal(edit dst, pos, start, 1)?
+      pos = literal(edit dst, pos, 9, 7)?
+      pos = decimal(edit dst, pos, stop, 1)?
+      pos = literal(edit dst, pos, 16, 9)?
+  n = text.len
+  invoke byte_copy_into text dst[pos,n] ?
+  pos += n
+  if mode == 2 return literal(edit dst, pos, 25, 3)?
+  dst[pos] = 10
+  pos += 1
+  if mode == 1
+    dst[pos] = 10
+    pos += 1
+  return pos
+
+fn whisper_duration_text separator:bytes edit dst:mutbytes micros -> written
+  pos = decimal(edit dst, 0, micros / 1000000, 1)?
+  n = separator.len
+  invoke byte_copy_into separator dst[pos,n] ?
+  pos = decimal(edit dst, pos + n, micros % 1000000, 6)?
+  dst[pos] = 0
+  return pos

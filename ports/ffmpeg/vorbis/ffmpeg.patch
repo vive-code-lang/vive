@@ -1,0 +1,126 @@
+--- a/configure
++++ b/configure
+@@ -297,4 +297,5 @@
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-vorbis  use checked native Vorbis encoding and decoding [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_vorbis
+     libvorbis
+     libvpx
+@@ -7393,4 +7395,6 @@
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_vorbis    && { require libvive_vorbis vorbis_checked.h vive_vorbis_nth_root -lvive_vorbis;
++    avcodec_extralibs="$avcodec_extralibs libvive_vorbis_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+--- a/libavcodec/vorbis.c
++++ b/libavcodec/vorbis.c
+@@ -36,4 +36,7 @@
+ 
+ 
++#if CONFIG_LIBVIVE_VORBIS
++#include <vorbis_common_host.h>
++#else
+ /* Helper functions */
+ 
+@@ -220,2 +223,4 @@
+         render_line(lx, ly, samples, ly, out);
+ }
++#endif
++
+--- a/libavcodec/vorbisdsp.c
++++ b/libavcodec/vorbisdsp.c
+@@ -21,4 +21,7 @@
+ #include "vorbisdsp.h"
+ 
++#if CONFIG_LIBVIVE_VORBIS
++#include <vorbis_dsp_host.h>
++#else
+ static void vorbis_inverse_coupling_c(float *mag, float *ang, ptrdiff_t blocksize)
+ {
+@@ -60,2 +63,4 @@
+ #endif
+ }
++#endif
++
+--- a/libavcodec/vorbisdec.c
++++ b/libavcodec/vorbisdec.c
+@@ -180,4 +180,10 @@
+     }
+ 
++#if CONFIG_LIBVIVE_VORBIS
++#include <vorbis_dec_setup.h>
++#include <vorbis_dec_floor.h>
++#include <vorbis_dec_residue.h>
++#include <vorbis_dec_packet.h>
++#else
+ static float vorbisfloat2float(unsigned val)
+ {
+@@ -1885,4 +1891,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_vorbis_decoder = {
+     .p.name          = "vorbis",
+--- a/libavcodec/vorbisenc.c
++++ b/libavcodec/vorbisenc.c
+@@ -154,4 +154,9 @@
+ #define NUM_RESIDUE_PARTITIONS (RESIDUE_SIZE/RESIDUE_PART_SIZE)
+ 
++#if CONFIG_LIBVIVE_VORBIS
++#include <vorbis_encode_host.h>
++#include <vorbis_enc_setup.h>
++#include <vorbis_enc_packet.h>
++#else
+ static inline int put_codeword(PutBitContext *pb, vorbis_enc_codebook *cb,
+                                int entry)
+@@ -1304,4 +1309,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_vorbis_encoder = {
+     .p.name         = "vorbis",
+--- a/libavcodec/vorbis_parser.c
++++ b/libavcodec/vorbis_parser.c
+@@ -41,6 +41,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_VORBIS
++#include <vorbis_parser_host.h>
++#else
+ static int parse_id_header(AVVorbisParseContext *s,
+                            const uint8_t *buf, int buf_size)
+ {
+@@ -183,6 +186,7 @@
+     av_free(rev_buf);
+     return ret;
+ }
++#endif
+ 
+ static int vorbis_parse_init(AVVorbisParseContext *s,
+                              const uint8_t *extradata, int extradata_size)
+@@ -213,6 +217,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_VORBIS
+ int av_vorbis_parse_frame_flags(AVVorbisParseContext *s, const uint8_t *buf,
+                                 int buf_size, int *flags)
+ {
+@@ -264,6 +269,7 @@
+ 
+     return duration;
+ }
++#endif
+ 
+ int av_vorbis_parse_frame(AVVorbisParseContext *s, const uint8_t *buf,
+                           int buf_size)

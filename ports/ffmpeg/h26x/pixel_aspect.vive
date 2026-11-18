@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264, H.265 and H.266 share the wire aspect_ratio_idc values.
+places: word
+arithmetic wrapping
+
+# High and low halves hold the H.264 Table E-1 numerator and denominator.
+table h26x_aspect_pairs u32
+  0x00000001 0x00010001 0x000c000b 0x000a000b 0x0010000b 0x00280021
+  0x0018000b 0x0014000b 0x0020000b 0x00500021 0x0012000b 0x000f000b
+  0x00400021 0x00a00063 0x00040003 0x00030002 0x00020001
+end
+
+fn h26x_aspect_ratio idc -> numerator denominator
+  pair = h26x_aspect_pairs[idc]
+  return pair >> 16, pair & 65535
+
+# Metadata filters search assigned IDCs from one. Hardware encoders also
+# accept the unspecified 0/1 entry when a rational rounds to zero.
+fn h26x_aspect_idc numerator denominator first -> idc
+  if (numerator | denominator) >> 16 return 255
+  wanted = numerator << 16 | denominator
+  i = first
+  while i < 17
+    if h26x_aspect_pairs[i] == wanted return i
+    i += 1
+  return 255

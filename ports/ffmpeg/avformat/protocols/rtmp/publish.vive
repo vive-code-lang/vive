@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../http/text.vive
+import ../../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+extern c write_state job -> skip used size offset type packets = ff_vive_rtmp_write_state
+extern c write_skip job count = ff_vive_rtmp_write_skip
+extern c write_header_used job count = ff_vive_rtmp_write_header_used
+extern c write_size job size = ff_vive_rtmp_write_size
+extern c fresh_header job channel -> result = ff_vive_rtmp_fresh_header
+extern c create_payload job channel type stamp size -> result = ff_vive_rtmp_create_payload
+extern c noescape copy_payload job, data:bytes = ff_vive_rtmp_copy_payload
+extern c needs_frame job -> yes = ff_vive_rtmp_needs_frame
+extern c prepend_frame job -> result = ff_vive_rtmp_prepend_frame
+extern c send_payload job -> result = ff_vive_rtmp_send_payload
+extern c write_finished job = ff_vive_rtmp_write_finished
+extern c start_flush job = ff_vive_rtmp_start_flush
+extern c poll_peer job -> result byte = ff_vive_rtmp_poll_peer
+extern c read_peer job byte -> result = ff_vive_rtmp_read_peer
+extern c parse_peer job -> result = ff_vive_rtmp_parse_peer
+extern c release_peer job = ff_vive_rtmp_release_peer
+
+fn rtmp_frame_name text:bytes -> yes
+  if text.len < 3 || text[0] != 2 return 0
+  raw = text.u16be[1]
+  if raw >= 64 return 0
+  width = min(raw, text.len - 3)
+  at = 0
+  while at < width
+    guard text[3 + at] != 0 else found
+    at += 1
+  found:
+  invoke http_equal(text[3,at], "onMetaData", 0, yes_meta) ?
+  if yes_meta != 0 return 1
+  invoke http_equal(text[3,at], "|RtmpSampleAccess", 0, yes_access) ?
+  return yes_access
+
+fn rtmp_write_media job, data:bytes edit header:mutbytes, interval again -> result
+  pos, packets = 0, 0
+  more:
+  write_state job skip used size offset kind count ?
+  packets = count
+  if skip != 0
+    n = min(skip, data.len - pos)
+    write_skip(job, skip - n)?
+    pos += n
+  else
+    if used < 11
+      n = min(11 - used, data.len - pos)
+      invoke byte_copy_into(data[pos,n], header[used,n]) ?
+      used += n
+      pos += n
+      write_header_used job used ?
+      guard used == 11 else flush
+      kind = header[0]
+      size = header.u24be[1]
+      timestamp = header.u24be[4] | (header[7] << 24)
+      write_size job size ?
+      channel = if kind == 9 then 6 else 4
+      if ((kind == 8 || kind == 9) && timestamp == 0) || kind == 18
+        cleared = fresh_header(job, channel)?
+        if cleared >> 63 != 0 return cleared
+      created = create_payload(job, channel, kind, timestamp, size)?
+      if created >> 63 != 0 return created
+    n = min(size - offset, data.len - pos)
+    invoke copy_payload(job, data[pos,n]) ?
+    pos += n
+    if offset + n == size
+      write_skip job 4 ?
+      if kind == 18 && needs_frame(job)? != 0
+        framed = prepend_frame(job)?
+        if framed >> 63 != 0 return framed
+      sent = send_payload(job)?
+      if sent >> 63 != 0 return sent
+      write_finished job ?
+      packets += 1
+  if pos < data.len
+    drop skip, used, size, offset, kind, count
+    goto more
+  flush:
+  if packets < interval return data.len
+  start_flush job ?
+  poll_peer job polled octet ?
+  if polled == again return data.len
+  if polled >> 63 != 0 return polled
+  if polled == 1
+    read = read_peer(job, octet)?
+    if read == 0 || read >> 63 != 0 return read
+    parsed = parse_peer(job)?
+    release_peer job ?
+    if parsed >> 63 != 0 return parsed
+  return data.len
+
+extern c send_seek job timestamp -> result = ff_vive_rtmp_send_seek
+extern c seek_sent job = ff_vive_rtmp_seek_sent
+extern c send_pause job value -> result = ff_vive_rtmp_send_pause
+extern c seek_notice job phase timestamp = ff_vive_rtmp_seek_notice
+extern c pause_notice job phase = ff_vive_rtmp_pause_notice
+
+fn rtmp_seek_media job stamp -> result
+  seek_notice job 0 stamp ?
+  sent = send_seek(job, stamp)?
+  if sent >> 63 != 0
+    seek_notice job 1 stamp ?
+    return sent
+  seek_sent job ?
+  return stamp
+
+fn rtmp_pause_media job paused -> result
+  pause_notice job 0 ?
+  sent = send_pause(job, paused)?
+  if sent >> 63 != 0
+    pause_notice job 1 ?
+    return sent
+  return 0
+
+extern c discard_output job = ff_vive_rtmp_discard_output
+extern c shutdown_command job type -> result = ff_vive_rtmp_shutdown_command
+extern c release_session job = ff_vive_rtmp_release_session
+
+fn rtmp_close_session job input state -> result
+  ret = 0
+  if input == 0
+    discard_output job ?
+    if state > 2
+      ret = shutdown_command(job, 2)?
+  if state > 1
+    ret = shutdown_command(job, 4)?
+  release_session job ?
+  return ret

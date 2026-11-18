@@ -16,7 +16,10 @@ FFmpeg 8.1.1 computed the wait from the current coding unit's bottom row and a
 scale factor. In the direct example, its edge copier reads reference row 131
 while the worker asks for progress at row 68. With the corrected native control
 and Surface the wait and read both reach 131. The probe labels source pixels by
-row and reads the actual edge buffer.
+row and reads the actual edge buffer. It then reports completed CTU rows through
+the reference frame’s real progress callbacks. Pinned FFmpeg wakes after 128 rows
+and copies an unfinished pixel. Both fixes wake after 192 and read the completed
+row.
 
 Build a pinned upstream decoder, corrected native decoder and registered decoder
 with the usual VVC FATE dependencies. Pass their directories and the FATE samples

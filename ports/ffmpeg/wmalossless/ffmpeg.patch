@@ -1,0 +1,142 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-wma-lossless    enable checked Windows Media Audio Lossless decoding [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_wma_lossless
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_wma_lossless      && { require libvive_wma_lossless wmall.h vive_wmall_stereo -lvive_wma_lossless;
++    avcodec_extralibs="$avcodec_extralibs libvive_wma_lossless_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/wmalosslessdec.c
++++ b/libavcodec/wmalosslessdec.c
+@@ -94,4 +94,7 @@
+ 
+     /* packet decode state */
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++    uint8_t vive_packet[44];
++#endif
+     GetBitContext   pgb;                            ///< bitstream reader context for the packet
+     int             next_packet_start;              ///< start offset of the next WMA packet in the demuxer packet
+@@ -180,4 +183,7 @@
+ #define WMASIGN(x) (((x) > 0) - ((x) < 0))
+ 
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_open.h>
++#else
+ static av_cold int decode_init(AVCodecContext *avctx)
+ {
+@@ -287,4 +293,5 @@
+     return 0;
+ }
++#endif
+ 
+ /**
+@@ -294,4 +301,7 @@
+  * @return decoded subframe length on success, < 0 in case of an error
+  */
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_syntax.h>
++#else
+ static int decode_subframe_length(WmallDecodeCtx *s, int offset)
+ {
+@@ -579,5 +589,9 @@
+             s->lpc_coefs[ch][i] = get_sbits(&s->gb, cbits);
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_history.h>
++#else
+ static void clear_codec_buffers(WmallDecodeCtx *s)
+ {
+@@ -623,5 +637,9 @@
+     }
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_predict.h>
++#else
+ static void mclms_update(WmallDecodeCtx *s, int icoef, int *pred)
+ {
+@@ -836,5 +854,9 @@
+     }
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_tile.h>
++#else
+ static int decode_subframe(WmallDecodeCtx *s)
+ {
+@@ -1016,4 +1038,5 @@
+     return 0;
+ }
++#endif
+ 
+ /**
+@@ -1023,4 +1046,7 @@
+  *         1 if there are additional frames
+  */
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_frame.h>
++#else
+ static int decode_frame(WmallDecodeCtx *s)
+ {
+@@ -1119,4 +1145,5 @@
+     return more_frames;
+ }
++#endif
+ 
+ /**
+@@ -1126,4 +1153,7 @@
+  * @return remaining size in bits
+  */
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall_packet.h>
++#else
+ static int remaining_bits(WmallDecodeCtx *s, GetBitContext *gb)
+ {
+@@ -1315,4 +1345,5 @@
+     init_put_bits(&s->pb, s->frame_data, s->max_frame_size);
+ }
++#endif
+ 
+ static av_cold int decode_close(AVCodecContext *avctx)
+--- a/libavcodec/wma_common.c
++++ b/libavcodec/wma_common.c
+@@ -30,4 +30,15 @@
+  *@return log2 of the number of output samples per frame
+  */
++#include "config.h"
++#if CONFIG_LIBVIVE_WMA_LOSSLESS
++#include <wmall.h>
++
++av_cold int ff_wma_get_frame_len_bits(int rate, int version, unsigned int flags)
++{
++    uint64_t bits;
++    vive_wma_frame_len_bits((uint64_t)(int64_t)rate, (uint64_t)(int64_t)version, flags, &bits);
++    return bits;
++}
++#else
+ av_cold int ff_wma_get_frame_len_bits(int sample_rate, int version,
+                                       unsigned int decode_flags)
+@@ -58,2 +69,3 @@
+     return frame_len_bits;
+ }
++#endif

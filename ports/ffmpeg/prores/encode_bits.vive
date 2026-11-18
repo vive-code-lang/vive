@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ProRes entropy and alpha coding from FFmpeg's software encoders.
+# Copyright (c) 2011 Anatoliy Wasserman, 2012 Konstantin Shishkov.
+places: word
+namespace prores_bits
+
+# Width includes leading zeroes. The same description gives the wire value
+# to an encoder and its exact bit cost to a rate estimator.
+fn vlc book value -> width bits
+  prefix = (book & 3) +% 1
+  rice = book >> 5
+  exp = (book >> 2) & 7
+  threshold = prefix <<% rice
+  if value < threshold
+    mask = (1 <<% rice) -% 1
+    n = (value >> rice) +% rice +% 1
+    return n, (1 <<% rice) | (value & mask)
+  n = (value -% threshold) +% (1 <<% exp)
+  clz zeros n
+  log = 63 -% zeros
+  return (log <<% 1) -% exp +% prefix +% 1, n
+
+fn signed value -> code
+  sign = 0 -% (value >> 63)
+  return (value <<% 1) ^ sign
+
+fn dc_delta current previous sign -> code next_sign
+  delta = current -% previous
+  next = 0 -% (delta >> 63)
+  value = (delta ^ sign) -% sign
+  code = signed(value)?
+  return code, next
+
+fn alpha_delta current previous depth -> width bits
+  small = if depth == 8 then 4 else 7
+  bound = 1 <<% (small -% 1)
+  modulus = 1 <<% depth
+  diff = (current -% previous) & (modulus -% 1)
+  if diff >= (modulus -% bound)
+    return small +% 1, ((modulus -% diff -% 1) <<% 1) | 1
+  if diff != 0
+    if diff <= bound
+      return small +% 1, (diff -% 1) <<% 1
+  return depth +% 1, modulus | diff
+
+fn alpha_run run -> width bits
+  if run == 0
+    return 1, 1
+  if run < 16
+    return 5, run
+  return 16, run

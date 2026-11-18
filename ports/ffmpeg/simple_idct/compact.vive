@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg simple_idct.c. Copyright (c) 2001 Michael Niedermayer.
+import ../idctdsp/basis.vive
+import ../idctdsp/layout.vive
+import ../../../core/std/byte_io.vive
+places: word
+arithmetic wrapping
+
+private fn row8 edit block:mutbytes y big weights shift
+  at = y * 16
+  let a b c d e f g h
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+    v = read_i16_order(block, at + i * 2, big)?
+  a,b,c,d,e,f,g,h = idct_basis_row(8, 0, 0, weights, shift, a,b,c,d,e,f,g,h)?
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+    block.u16(big)[at + i*2] = v & 65535
+
+# Both four-point passes use the same even/odd rotation. The shifts and
+# constants encode FFmpeg's different row, column and interlaced scales.
+private fn four a b c d even k1 k2 shift -> r0 r1 r2 r3
+  bias = 1 << (shift - 1)
+  lo = (a + c)*even + bias
+  hi = (a - c)*even + bias
+  u = b*k1 + d*k2
+  v = b*k2 - d*k1
+  t0,t1,t2,t3 = lo+u, hi+v, hi-v, lo-u
+  sar r0 t0 shift 32
+  sar r1 t1 shift 32
+  sar r2 t2 shift 32
+  sar r3 t3 shift 32
+
+private fn row4 edit block:mutbytes y big
+  at = y * 16
+  let a b c d
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d)]
+    v = read_i16_order(block, at + i*2, big)?
+  a,b,c,d = four(a,b,c,d,23170,30274,12540,11)?
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d)]
+    block.u16(big)[at + i*2] = v & 65535
+
+private fn pixel edit dst:mutbytes at residual add
+  value = residual
+  if add
+    value += dst[at]
+  dst[at] = idct_clip(value, 255)?
+
+private fn col4 block:bytes edit dst:mutbytes x first_row row_step first pitch field big
+  at = (first_row * 8 + x) * 2
+  let a b c d
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d)]
+    v = read_i16_order(block, at + i * row_step * 16, big)?
+  if field
+    a,b,c,d = four(a,b,c,d,2048,2676,1108,17)?
+  else
+    a,b,c,d = four(a,b,c,d,2896,3784,1567,17)?
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d)]
+    pixel(edit dst, first + x + i * row_step * pitch, v, !field)?
+
+private fn col8 block:bytes edit dst:mutbytes x first pitch big weights shift bias
+  let a b c d e f g h
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+    v = read_i16_order(block, (i*8 + x)*2, big)?
+  a = idct_basis_dc(8,0,bias,a)?
+  a,b,c,d,e,f,g,h = idct_basis_column(weights,shift,0,a,b,c,d,e,f,g,h)?
+  static for (i, v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+    pixel(edit dst, first + x + i*pitch, v, 1)?
+
+fn idct_compact edit block:mutbytes dst:mutbytes first pitch width height field big
+  weights, row_shift, col_shift, bias = idct_basis_plan(8,0,0)?
+  if field
+    # DV interleaves the two four-line transforms in the same block.
+    for y in 0..4
+      for x in 0..8
+        at = (16*y + x)*2
+        a = block.u16(big)[at]
+        b = block.u16(big)[at + 16]
+        block.u16(big)[at] = (a + b) & 65535
+        block.u16(big)[at + 16] = (a - b) & 65535
+  for y in 0..height
+    if width == 8
+      row8(edit block, y, big, weights, row_shift)?
+    else
+      row4(edit block, y, big)?
+  for x in 0..width
+    if field
+      col4(block, edit dst, x, 0, 2, first, pitch, 1, big)?
+      col4(block, edit dst, x, 1, 2, first + pitch, pitch, 1, big)?
+    else
+      if height == 4
+        col4(block, edit dst, x, 0, 1, first, pitch, 0, big)?
+      else
+        col8(block, edit dst, x, first, pitch, big, weights, col_shift, bias)?

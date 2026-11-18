@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import packet.vive
+import pnm.vive
+import float.vive
+private ambient scale_sample f32.mul
+private ambient reciprocal f32.div
+
+namespace netpbm
+places: word
+places src:bytes, dst green blue:mutbytes
+arithmetic wrapping
+
+private fn get_float src edit at, dst pos half little native big edit scale:f32
+  if half
+    if little
+      read src[edit at] u16le(word)
+    else
+      read src[edit at] u16be(word)
+    bits = widen_half(word, native)?
+  else
+    if little
+      read src[edit at] u32le(bits)
+    else
+      read src[edit at] u32be(bits)
+  let value product:f32
+  fp.from_bits value bits ?
+  invoke scale_sample value scale product ?
+  out = product.bits
+  if big
+    dst.u32be[pos] = out
+  else
+    dst.u32le[pos] = out
+
+private fn decode_float src dst green blue magic width little scale_bits native big -> consumed
+  let one denominator scale:f32
+  fp.from_bits one 0x3f800000 ?
+  fp.from_bits denominator scale_bits ?
+  invoke reciprocal one denominator scale ?
+  half = magic == 72 || magic == 104
+  at = pos = i = 0
+  while i < width
+    get_float(src, edit at, dst, pos, half, little, native, big, edit scale)?
+    if magic == 70 || magic == 72
+      get_float(src, edit at, green, pos, half, little, native, big, edit scale)?
+      get_float(src, edit at, blue, pos, half, little, native, big, edit scale)?
+    pos += 4
+    i += 1
+  return at
+
+private fn decode_mono src dst magic width -> consumed
+  at = out = x = acc = 0
+  mask = 128
+  stop = src.len
+  if magic == 52
+    n = (width + 7) >> 3
+    pnm_copy(src, edit at, dst, edit out, n)?
+    return at
+  while x < width
+    if magic == 49
+      value = got = 0
+      packet_digit(src, edit at, stop, 1, 1, 2, edit value, edit got)?
+      guard got
+    else
+      read src[edit at] u8(value)
+      value &= 1
+    acc |= value * mask
+    mask >>= 1
+    x += 1
+    if mask == 0 || x == width
+      write dst[edit out] u8(acc)
+      acc, mask = 0, 128
+  return at
+
+fn decode_row src dst green blue magic width channels bits limit yuv little scale_bits native big -> consumed
+  if bits == 32
+    return decode_float(.., magic, width, little, scale_bits, native, big)?
+  if bits == 1
+    return decode_mono(src, dst, magic, width)?
+  stop = src.len
+  count = width * channels
+  if yuv
+    count = width
+  if bits == 8 && (yuv || ((limit == 255 || channels == 2 || channels == 4) && magic >= 52))
+    at = out = 0
+    pnm_copy(src, edit at, dst, edit out, count)?
+    return at
+  let peak shift factor
+  peak, shift, factor = pnm_sample_scale(limit)?
+  bias = 1 << (shift - 1)
+  half = limit >> 1
+  at = out = i = 0
+  while i < count
+    if magic < 52 && yuv == 0
+      sample = got = 0
+      packet_digit(src, edit at, stop, magic - 48, limit, 2, edit sample, edit got)?
+      guard got
+      value = (sample * peak + half) / limit
+    else
+      if bits == 8
+        read src[edit at] u8(sample)
+      else
+        read src[edit at] u16be(sample)
+      value = (sample * factor + bias) >> shift
+      if yuv && limit < 1024
+        value = sample
+    if bits == 8
+      value &= 255
+      write dst[edit out] u8(value)
+    else
+      value &= 65535
+      if big
+        write dst[edit out] u16be(value)
+      else
+        write dst[edit out] u16le(value)
+    i += 1
+  return at

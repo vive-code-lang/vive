@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Broadcast Wave extension writer in FFmpeg's RIFF muxer.
+import ../../../../core/std/ascii.vive
+import ../../../../core/std/ascii_signed.vive
+places: word
+arithmetic wrapping
+
+extern c bext_start ctx -> start = ff_vive_wb_start
+extern c bext_end ctx start = ff_vive_wb_end
+extern c noescape bext_lookup ctx, key:bytes kind width = ff_vive_wb_lookup
+extern c noescape bext_bytes ctx, text:bytes = ff_vive_wb_bytes
+extern c bext_fill ctx count = ff_vive_wb_fill
+extern c bext_le64 ctx value = ff_vive_wb_le64
+extern c bext_le16 ctx value = ff_vive_wb_le16
+extern c bext_be64 ctx value = ff_vive_wb_be64
+extern c bext_range ctx = ff_vive_wb_range
+
+namespace wav_bext
+
+# Each UMID group has exactly 16 input bytes and is converted as unsigned hex.
+# This includes a sign, leading spaces, an optional 0x, and a partial digit run.
+private fn umid_word text:bytes begin -> result
+  spaces, digit, negative, value = 0, 0, 0, 0
+  invoke ascii_skip_space text[begin,16] 0 spaces ?
+  at, stop = begin + spaces, begin + 16
+  if at >= stop return 0
+  c = text[at]
+  if c == 43 || c == 45
+    if c == 45
+      negative = 1
+    at += 1
+  if stop - at >= 2
+    if (text.u16be[at] | 32) == 0x3078
+      at += 2
+  while at < stop
+    byte = text[at]
+    ascii_radix_digit byte digit else done
+    guard digit < 16 else done
+    value = value << 4 | digit
+    at += 1
+  done:
+  if negative return 0 - value
+  return value
+
+# A present dictionary value includes its final zero, as required by coding_history.
+fn value ctx kind width found, text:bytes
+  n = 0
+  if found
+    n = text.len - 1
+  if !kind
+    used = if n < width then n else width
+    if found
+      invoke bext_bytes ctx text[0,used] ?
+    bext_fill(ctx, width - used)?
+    return
+  if kind == 1
+    if found
+      invoke ascii_signed text[0,n] 0 10 consumed reference overflow ?
+      if overflow
+        bext_range(ctx)?
+    else
+      reference = 0
+    bext_le64(ctx, reference)?
+    bext_le16(ctx, 1)?
+    return
+  if kind == 2
+    groups = 0
+    if n > 2
+      groups = (n - 2) >> 4
+    i = 0
+    while i < groups
+      at = 2 + i * 16
+      chunk = umid_word(text, at)?
+      bext_be64(ctx, chunk)?
+      i += 1
+    bext_fill(ctx, 64 - i * 8)?
+    bext_fill(ctx, 190)?
+    return
+  if found
+    bext_bytes(ctx, text)?
+
+fn write ctx
+  start = bext_start(ctx)?
+  bext_lookup(ctx, "description\x00", 0, 256)?
+  bext_lookup(ctx, "originator\x00", 0, 32)?
+  bext_lookup(ctx, "originator_reference\x00", 0, 32)?
+  bext_lookup(ctx, "origination_date\x00", 0, 10)?
+  bext_lookup(ctx, "origination_time\x00", 0, 8)?
+  bext_lookup(ctx, "time_reference\x00", 1, 0)?
+  bext_lookup(ctx, "umid\x00", 2, 0)?
+  bext_lookup(ctx, "coding_history\x00", 3, 0)?
+  bext_end(ctx, start)?

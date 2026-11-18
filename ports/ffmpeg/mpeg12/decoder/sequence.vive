@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/mpeg12dec.c, Fabrice Bellard and Michael Niedermayer.
+import syntax.vive
+import ../matrix.vive
+import ../../bitstream/msb.vive
+places: word
+arithmetic wrapping
+
+fn mpeg12_default_matrices ia ib pa pb:mutbytes intra inter permutation:bytes big
+  mpeg12_default_matrix(ia, ib, intra, permutation, big)?
+  mpeg12_default_matrix(pa, pb, inter, permutation, big)?
+
+# Decode until the first damaged entry, preserving the prefix and cursor.
+# The low byte records a nonstandard DC value, bit eight a zero coefficient.
+private fn load_matrix data:bytes first second:mutbytes zigzag permutation:bytes edit pos:word, intra pair big -> diagnostic
+  event = 0
+  for i in 0..64
+    z = zigzag[i]?
+    j = permutation[z]?
+    value = mpeg12_take(data, edit pos, 8)?
+    if value == 0 return event | 256
+    if intra && i == 0 && value != 8
+      event = value
+      value = 8
+    first.u16(big)[j << 1] = value
+    if pair
+      second.u16(big)[j << 1] = value
+  return event
+
+fn mpeg12_quant_extension data:bytes ia ib pa pb:mutbytes zigzag permutation:bytes begin big -> finish a b c d
+  pos, f0, f1, f2, f3 = begin, 0, 0, 0, 0
+  if mpeg12_take(data, edit pos, 1)?
+    f0 = load_matrix(data, ia, ib, zigzag, permutation, edit pos, 1, 1, big)?
+  if mpeg12_take(data, edit pos, 1)?
+    f1 = load_matrix(data, pa, pb, zigzag, permutation, edit pos, 0, 1, big)?
+  if mpeg12_take(data, edit pos, 1)?
+    f2 = load_matrix(data, ia, ib, zigzag, permutation, edit pos, 1, 0, big)?
+  if mpeg12_take(data, edit pos, 1)?
+    f3 = load_matrix(data, pa, pb, zigzag, permutation, edit pos, 0, 0, big)?
+  return pos, f0, f1, f2, f3
+
+fn mpeg12_sequence_fields data:bytes state ia ib pa pb:mutbytes zigzag permutation default_i default_p:bytes strict force_low big -> diagnostics rate_code intra_warning inter_warning failed
+  read state[0] u64le(aspect, rate, bitrate, buffer_size, width, height, low_delay)
+  pos, flags, bad_rate, i_warn, p_warn, error = 0, 0, 0, 0, 0, 1
+  w = mpeg12_take(data, edit pos, 12)?
+  h = mpeg12_take(data, edit pos, 12)?
+  if w == 0 || h == 0
+    flags |= 1
+    if strict
+      goto publish
+  aspect = mpeg12_take(data, edit pos, 4)?
+  if aspect == 0
+    flags |= 2
+    if strict
+      goto publish
+  rate = mpeg12_take(data, edit pos, 4)?
+  if rate == 0 || rate > 13
+    flags |= 4
+    bad_rate = rate
+    rate = 1
+  bitrate = mpeg12_take(data, edit pos, 18)? * 400
+  marker = mpeg12_take(data, edit pos, 1)?
+  if marker == 0
+    flags |= 8
+    goto publish
+  buffer_size = mpeg12_take(data, edit pos, 10)? << 14
+  pos += 1
+  if mpeg12_take(data, edit pos, 1)?
+    i_warn = load_matrix(data, ia, ib, zigzag, permutation, edit pos, 1, 1, big)?
+  else
+    mpeg12_default_matrix(ia, ib, default_i, permutation, big)?
+  if mpeg12_take(data, edit pos, 1)?
+    p_warn = load_matrix(data, pa, pb, zigzag, permutation, edit pos, 0, 1, big)?
+  else
+    mpeg12_default_matrix(pa, pb, default_p, permutation, big)?
+  if av_msb_peek(data, pos, 23)?
+    flags |= 16
+    goto publish
+  width, height, error = w, h, 0
+  if force_low
+    low_delay = 1
+  publish:
+  write state[0] u64le(aspect, rate, bitrate, buffer_size, width, height, low_delay)
+  return flags, bad_rate, i_warn, p_warn, error

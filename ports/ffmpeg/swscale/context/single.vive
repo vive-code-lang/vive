@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Public scaler initialization from FFmpeg 8.1.1 libswscale/utils.c.
+places: word
+arithmetic wrapping
+
+extern c ssi_preflight handle flags sw sh dw dh -> status = ff_vive_swsi_preflight
+extern c ssi_formats handle rounder -> same src_float src_grayf dst_grayf dst_gray8 src_alpha dst_alpha alpha_enabled = ff_vive_swsi_formats
+extern c ssi_chroma handle -> flags horizontal vertical = ff_vive_swsi_chroma
+extern c ssi_storage handle sw dw -> status stride depth = ff_vive_swsi_storage
+extern c ssi_phase handle flags horizontal -> status = ff_vive_swsi_phase
+extern c ssi_early handle unscaled -> status = ff_vive_swsi_early
+extern c ssi_float_table handle = ff_vive_swsi_float_table
+extern c ssi_depth handle depth = ff_vive_swsi_depth
+extern c ssi_blend handle unscaled filtered -> status = ff_vive_swsi_blend
+extern c ssi_direct handle unscaled filtered flags -> status = ff_vive_swsi_direct
+extern c ssi_fast handle -> inline_mmxext can_use = ff_vive_swsi_fast
+extern c ssi_axis handle vertical flags -> status = ff_vive_swsi_axis
+extern c ssi_arch_workspace handle -> status = ff_vive_swsi_arch_workspace
+extern c ssi_workspace handle stride alpha -> status = ff_vive_swsi_workspace
+extern c ssi_after_axes handle dh = ff_vive_swsi_after_axes
+extern c ssi_fallback handle status -> result = ff_vive_swsi_fallback
+extern c ssi_log_options handle -> count dest native_mmxext native_mmx native_altivec = ff_vive_swsi_log_options
+extern c ssi_log_flag i -> flag = ff_vive_swsi_log_flag
+extern c ssi_dither_formats  -> bgr555 bgr565 rgb444be rgb444le bgr444be bgr444le = ff_vive_swsi_dither_formats
+extern c ssi_log handle idx dither cpu sw sh dw dh = ff_vive_swsi_log
+extern c ssi_callbacks handle = ff_vive_swsi_callbacks
+extern c ssi_filters handle -> status = ff_vive_swsi_filters
+
+namespace swc
+
+private fn report_single handle flags sw sh dw dh
+  count, target, mmxext, mmx, altivec = ssi_log_options(handle)?
+  algorithm = count
+  for i in 0..count
+    flag = ssi_log_flag(i)?
+    if flags & flag
+      algorithm = i
+      break
+  b555, b565, r444b, r444l, b444b, b444l = ssi_dither_formats()?
+  dithered = (target == b555) | (target == b565) | (target == r444b) | (target == r444l) | (target == b444b) | (target == b444l)
+  cpu = altivec
+  if mmx
+    cpu = 2
+  if mmxext
+    cpu = 3
+  ssi_log(handle, algorithm, dithered, cpu, sw, sh, dw, dh)?
+
+fn single handle original_flags sw sh dw dh -> status
+  unscaled = sw == dw && sh == dh
+  rc = ssi_preflight(handle, original_flags, sw, sh, dw, dh)?
+  if rc >> 63 return rc
+  same, floating, grayf, target_grayf, target_gray8, src_alpha, dst_alpha, alpha_enabled = ssi_formats(handle, 0x0004000400040004)?
+  flags, horizontal, vertical = ssi_chroma(handle)?
+  filtered = horizontal | vertical
+  rc, stride, depth = ssi_storage(handle, sw, dw)?
+  if rc >> 63 return ssi_fallback(handle, rc)?
+  rc = ssi_phase(handle, flags, horizontal)?
+  if rc >> 63 return rc
+  rc = ssi_early(handle, unscaled)?
+  if rc != 1 return rc
+  if (unscaled && depth == 8) && target_grayf
+    ssi_float_table(handle)?
+  if floating && (!unscaled || (!same && (!grayf || !target_gray8)))
+    ssi_depth(handle, 16)?
+  if (alpha_enabled && src_alpha) && !dst_alpha
+    rc = ssi_blend(handle, unscaled, filtered)?
+    if rc != 1 return rc
+  rc = ssi_direct(handle, unscaled, filtered, flags)?
+  if rc != 1 return rc
+  native_fast, can_use = ssi_fast(handle)?
+  # Segmented fast bilinear reads its phases directly, without horizontal tap tables.
+  if !(native_fast && can_use && (flags & 1))
+    rc = ssi_axis(handle, 0, flags)?
+    if rc >> 63 return ssi_fallback(handle, rc)?
+  rc = ssi_axis(handle, 1, flags)?
+  if rc >> 63 return ssi_fallback(handle, rc)?
+  rc = ssi_arch_workspace(handle)?
+  if rc >> 63 return ssi_fallback(handle, rc)?
+  alpha = src_alpha | (dst_alpha << 1) | (alpha_enabled << 2)
+  rc = ssi_workspace(handle, stride, alpha)?
+  if rc >> 63 return ssi_fallback(handle, rc)?
+  ssi_after_axes(handle, dh)?
+  if flags & 0x1000
+    report_single(handle, flags, sw, sh, dw, dh)?
+  ssi_callbacks(handle)?
+  return ssi_filters(handle)?

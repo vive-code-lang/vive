@@ -1,0 +1,87 @@
+--- a/libavcodec/mpegaudiodec_template.c
++++ b/libavcodec/mpegaudiodec_template.c
+@@ -743,6 +743,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos, int *end_pos2);
++#else
+ static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos,
+                           int *end_pos2)
+ {
+@@ -757,6 +760,7 @@
+         *pos      = get_bits_count(&s->gb);
+     }
+ }
++#endif
+ 
+ /* Following is an optimized code for
+             INTFLOAT v = *src
+@@ -1276,6 +1280,10 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_history_adapter.h"
++#endif
++
+ /* main layer3 decoding function */
+ static int mp_decode_layer3(MPADecodeContext *s)
+ {
+@@ -1381,6 +1389,11 @@
+ #if CONFIG_LIBVIVE_MPAUDIO
+ side_ready:
+ #endif
++#if CONFIG_LIBVIVE_MPAUDIO
++    ret = history_begin(s, main_data_begin, nb_granules, use_vive, &gr);
++    if (ret < 0)
++        return ret;
++#else
+     if (!s->adu_mode) {
+         int skip;
+         const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
+@@ -1400,14 +1413,7 @@
+                 g = &s->granules[ch][gr];
+                 s->last_buf_size += g->part2_3_length;
+                 memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
+-#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
+-                if (use_vive) {
+-                    ret = vive_mp3_imdct(g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
+-                    if (ret < 0)
+-                        return ret;
+-                } else
+-#endif
+-                    compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
++                compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
+             }
+         }
+         skip = s->last_buf_size - 8 * main_data_begin;
+@@ -1423,6 +1429,7 @@
+         gr = 0;
+         s->extrasize = 0;
+     }
++#endif
+ 
+     for (; gr < nb_granules; gr++) {
+         for (ch = 0; ch < s->nb_channels; ch++) {
+@@ -1637,6 +1644,11 @@
+     default:
+         nb_frames = mp_decode_layer3(s);
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++        ret = history_finish(s, buf + HEADER_SIZE, buf_size - HEADER_SIZE, nb_frames);
++        if (ret < 0)
++            return ret;
++#else
+         s->last_buf_size=0;
+         if (s->in_gb.buffer) {
+             align_get_bits(&s->gb);
+@@ -1662,6 +1674,7 @@
+         av_assert1(i <= buf_size - HEADER_SIZE && i >= 0);
+         memcpy(s->last_buf + s->last_buf_size, s->gb.buffer + buf_size - HEADER_SIZE - i, i);
+         s->last_buf_size += i;
++#endif
+     }
+ 
+     if(nb_frames < 0)

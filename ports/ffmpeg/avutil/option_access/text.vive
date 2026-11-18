@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import write.vive
+import ../../../../core/std/hex.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+resource OptionAllocation raw:word
+
+extern c take_text field -> old = ff_vive_access_take_text
+extern c put_text field text = ff_vive_access_put_text
+extern c read_binary field -> data size = ff_vive_access_read_binary
+extern c put_binary field data size = ff_vive_access_put_binary
+extern c alloc size -> data = ff_vive_access_malloc
+extern c duplicate input -> copy = ff_vive_access_strdup
+extern c release raw = ff_vive_access_free
+extern c cstrlen input -> size = ff_vive_access_strlen
+extern c hex input length dst size = ff_vive_access_hex
+extern c copy_bytes input dst size = ff_vive_access_copy
+
+private fn discard take memory:OptionAllocation
+  unpack memory raw
+  release raw either
+
+fn ff_opt_hex_view text:bytes edit dst:mutbytes
+  written = hex_decode(text, dst)?
+
+fn ff_opt_copy_view src:bytes edit dst:mutbytes
+  byte_copy_into(src, edit dst)?
+
+fn ff_opt_set_text field input oom -> status
+  let previous:OptionAllocation
+  old = take_text(field)?
+  raw = old
+  pack previous raw
+  result, alias = 0, 0
+  if old && old <= input
+    invoke cstrlen old length else abort
+    if input - old <= length
+      alias = 1
+  if alias
+    invoke duplicate input copy else abort
+    result = copy
+    discard previous either
+  else
+    discard previous either
+    if input
+      result = duplicate(input)?
+  put_text field result ?
+  if input && !result return oom
+  return 0
+  abort:
+  discard previous either
+  return oom
+
+private fn decode field input invalid oom -> status
+  let buffer:OptionAllocation
+  if !input return 0
+  length = cstrlen(input)?
+  if !length return 0
+  if length & 1 return invalid
+  size = length >> 1
+  data = alloc(size)?
+  if !data return oom
+  raw = data
+  pack buffer raw
+  hex input length data size else malformed
+  unpack buffer saved
+  put_binary field saved size ?
+  return 0
+  malformed:
+  discard buffer either
+  return invalid
+
+fn ff_opt_set_hex field input invalid oom -> status
+  let previous:OptionAllocation
+  old, size = read_binary(field)?
+  raw = old
+  pack previous raw
+  put_binary field 0 0 else abort
+  if old && old <= input && input - old < size
+    invoke decode field input invalid oom code else abort
+    discard previous either
+    return code
+  discard previous either
+  return decode(field, input, invalid, oom)?
+  abort:
+  discard previous either
+  return invalid
+
+private fn overlap a n b m -> yes
+  if !a || !b || !n || !m return 0
+  if a < b
+    if b - a < n return 1
+  else if a - b < m
+    return 1
+  return 0
+
+fn ff_av_opt_binary object name search kind source size missing invalid oom -> status
+  code, descriptor, target, field = ff_opt_write_target(object, name, search, kind, missing, invalid)?
+  if code != 0 return code
+  data = 0
+  if size
+    data = alloc(size)?
+    if !data return oom
+  old, old_size = read_binary(field)?
+  alias = overlap(source, size, old, old_size)?
+  if alias
+    copy_bytes source data size ?
+  release old ?
+  put_binary field data size ?
+  if size && !alias
+    copy_bytes source data size ?
+  return 0

@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2015 Pedro Arthur
+places: word
+arithmetic wrapping
+namespace sws
+
+# Each ring keeps two copies of its row pointers. Advance one ring length
+# when the requested row crosses the end of that second window.
+fn rotate_window requested available first length -> start count
+  if requested != 0
+    delta = requested - first
+    if (delta ^ 0x8000000000000000) >= ((available << 1) ^ 0x8000000000000000)
+      return first + available, length - available
+  return first, length
+
+# Reuse a plane's current row table when the slice fits. Otherwise rebase
+# at the first incoming row and bind only as many rows as the table holds.
+fn bind_window first length capacity at rows -> start count offset bound
+  end = at + rows
+  total = end - first
+  if (at ^ 0x8000000000000000) >= (first ^ 0x8000000000000000)
+    if (total ^ 0x8000000000000000) <= (capacity ^ 0x8000000000000000)
+      size = total
+      if (length ^ 0x8000000000000000) > (total ^ 0x8000000000000000)
+        size = length
+      return first, size, at - first, rows
+  extent = min(rows, capacity)
+  return at, extent, 0, extent
+
+# The buffered horizontal rows must cover both vertical filters at their
+# common chroma boundary, including a gap on a later input slice.
+fn ring_capacity lum chr:bytes lum_taps chr_taps subsample big -> luma chroma
+  lh, ch = lum.len >> 2, chr.len >> 2
+  ln, cn = lum_taps, chr_taps
+  align = 1 << subsample
+  for y in 0..lh
+    cy = (y * ch) / lh
+    p = lum.u32(big)[y << 2]
+    q = chr.u32(big)[cy << 2]
+    sext lp p 32
+    sext cp q 32
+    end_l = lp + lum_taps - 1
+    end_c = (cp + chr_taps - 1) << subsample
+    end = end_l
+    if (end_c ^ 0x8000000000000000) > (end_l ^ 0x8000000000000000)
+      end = end_c
+    end &= 0 - align
+    l = end - lp
+    sar c end subsample 64
+    c -= cp
+    if (l ^ 0x8000000000000000) > (ln ^ 0x8000000000000000)
+      ln = l
+    if (c ^ 0x8000000000000000) > (cn ^ 0x8000000000000000)
+      cn = c
+  return ln, cn
+
+fn neutral_line edit dst:mutbytes, depth n big
+  if depth < 16
+    end = n + 1
+    for x in 0..end
+      dst.u16(big)[x << 1] = 16384
+  else
+    end = (n >> 1) + 1
+    for x in 0..end
+      dst.u32(big)[x << 2] = 262144

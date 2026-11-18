@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+table mxpeg_event_short_mask u8
+  0
+end
+table mxpeg_event_alloc_mask u8
+  1
+end
+table mxpeg_event_alloc_completion u8
+  2
+end
+table mxpeg_event_size_mismatch u8
+  3
+end
+table mxpeg_event_plane_mismatch u8
+  4
+end
+table mxpeg_event_frame_mismatch u8
+  5
+end
+table mxpeg_event_quant_error u8
+  6
+end
+table mxpeg_event_huffman_error u8
+  7
+end
+table mxpeg_event_multiple_sof u8
+  8
+end
+table mxpeg_event_sof_error u8
+  9
+end
+table mxpeg_event_interlaced u8
+  10
+end
+table mxpeg_event_missing_sof u8
+  11
+end
+table mxpeg_event_first_no_sof u8
+  12
+end
+table mxpeg_event_missing_mask u8
+  13
+end

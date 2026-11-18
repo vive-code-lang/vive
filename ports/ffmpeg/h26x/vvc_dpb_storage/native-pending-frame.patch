@@ -1,0 +1,18 @@
+--- a/libavcodec/vvc/refs.c
++++ b/libavcodec/vvc/refs.c
+@@ -46,3 +46,3 @@
+     /* frame->frame can be NULL if context init failed */
+-    if (!frame->frame || !frame->frame->buf[0])
++    if ((!frame->frame || !frame->frame->buf[0]) && !frame->sps && !frame->pps)
+         return;
+@@ -53,3 +53,4 @@
+     if (!frame->flags) {
+-        av_frame_unref(frame->frame);
++        if (frame->frame)
++            av_frame_unref(frame->frame);
+ 
+@@ -146,3 +147,3 @@
+         if (ret < 0)
+-            return NULL;
++            goto fail;
+ 

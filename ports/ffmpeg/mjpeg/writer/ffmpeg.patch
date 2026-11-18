@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -271,2 +271,3 @@
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
++  --enable-libvive-mjpeg-writer write JPEG markers, headers and entropy in checked Vive [no]
+   --enable-librist         enable RIST via librist [no]
+@@ -2079,2 +2080,3 @@
+     librav1e
++    libvive_mjpeg_writer
+     librist
+@@ -7362,2 +7364,4 @@
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
++enabled libvive_mjpeg_writer && { require libvive_mjpeg_writer mjpeg_writer.h vive_mjpeg_writer_capacity -lvive_mjpeg_writer;
++                             avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_writer_extralibs"; }
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
+--- a/libavcodec/mjpegenc_common.c
++++ b/libavcodec/mjpegenc_common.c
+@@ -34,6 +34,11 @@
+ #include "mjpegenc_common.h"
+ #include "mjpeg.h"
+ #include "version.h"
++#include "config.h"
++
++#if CONFIG_LIBVIVE_MJPEG_WRITER
++#include "writer_adapter.h"
++#else
+ 
+ /* table_class: 0 = DC coef, 1 = AC coefs */
+ static int put_huffman_table(PutBitContext *p, int table_class, int table_id,
+@@ -499,6 +504,7 @@
+                "Non full-range YUV is non-standard, set strict_std_compliance "
+                "to at most unofficial to use it.\n");
+         return AVERROR(EINVAL);
+     }
+     return 0;
+ }
++#endif

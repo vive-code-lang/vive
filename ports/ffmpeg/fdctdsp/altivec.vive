@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Portable expression of FFmpeg's libavcodec/ppc/fdctdsp.c.
+# Copyright (C) 2003  James Klicman <james@klicman.org>
+#
+# This file is part of FFmpeg.
+#
+# FFmpeg is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+#
+# FFmpeg is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+# Lesser General Public License for more details.
+#
+# You should have received a copy of the GNU Lesser General Public
+# License along with FFmpeg; if not, write to the Free Software
+# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+
+places: word
+arithmetic wrapping
+
+private ambient vector_add f32.add
+private ambient vector_sub f32.sub
+private ambient vector_madd f32.fma
+private ambient vector_float f32.from_i32
+
+# The row butterfly adds and subtracts in signed-short lanes before widening.
+private fn fdct_ppc_short raw -> value:f32
+  sext signed raw 16
+  invoke vector_float signed value ?
+
+# Both axes use these rotations. Fused operations and the final separate
+# additions reproduce the binary32 rounding points of the vector kernel.
+private fn fdct_ppc_rotate edit work:mutbytes, at step, lo hi even2 even6 d4 d5 d6 d7:f32
+  let k0 k1 k2 k3 k4 k5 k6 k7 k8 k9 ka kb zero:f32
+  static for (constant, bits) in [
+    (k0, 0xbfec835e), (k1, 0x3f43ef15), (k2, 0x3f0a8bd4), (k3, 0x3f968317),
+    (k4, 0x3e98e635), (k5, 0x40036651), (k6, 0x4044a74c), (k7, 0x3fc02b4a),
+    (k8, 0xbf6664d7), (k9, 0xc02406cf), (ka, 0xbffb14be), (kb, 0xbec7c5c2),
+    (zero, 0x80000000)
+  ]
+    fp.from_bits constant bits ?
+  let e t x0 x1 x2 x3 x8 f1 f2 f3 f5 f6 f7:f32
+  t = vector_add(even2, even6)?
+  e = vector_madd(k2, t, zero)?
+  f2 = vector_madd(k1, even2, e)?
+  f6 = vector_madd(k0, even6, e)?
+  x0 = vector_add(d4, d7)?
+  x1 = vector_add(d5, d6)?
+  x2 = vector_add(d4, d6)?
+  x3 = vector_add(d5, d7)?
+  t = vector_add(x2, x3)?
+  x8 = vector_madd(k3, t, zero)?
+  t = vector_madd(k8, x0, zero)?
+  x0 = t
+  t = vector_madd(k9, x1, zero)?
+  x1 = t
+  t = vector_madd(ka, x2, x8)?
+  x2 = t
+  t = vector_madd(kb, x3, x8)?
+  x3 = t
+  t = vector_madd(k4, d4, x0)?
+  f7 = vector_add(t, x2)?
+  t = vector_madd(k5, d5, x1)?
+  f5 = vector_add(t, x3)?
+  t = vector_madd(k6, d6, x1)?
+  f3 = vector_add(t, x2)?
+  t = vector_madd(k7, d7, x0)?
+  f1 = vector_add(t, x3)?
+  static for (i, v) in [(0,lo),(1,f1),(2,f2),(3,f3),(4,hi),(5,f5),(6,f6),(7,f7)]
+    work.u32le[at + i * step] = v.bits
+
+private fn fdct_ppc_row block:bytes edit work:mutbytes, row big
+  let a b c d e f g h
+  static for (i, input) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+    input = block.u16(big)[row * 16 + i * 2]?
+  s0, s1, s2, s3 = a + h, b + g, c + f, d + e
+  let lo hi even2 even6 d4 d5 d6 d7:f32
+  lo = fdct_ppc_short((s0 + s3) + (s1 + s2))?
+  hi = fdct_ppc_short((s0 + s3) - (s1 + s2))?
+  even2 = fdct_ppc_short(s0 - s3)?
+  even6 = fdct_ppc_short(s1 - s2)?
+  d4 = fdct_ppc_short(d - e)?
+  d5 = fdct_ppc_short(c - f)?
+  d6 = fdct_ppc_short(b - g)?
+  d7 = fdct_ppc_short(a - h)?
+  fdct_ppc_rotate(edit work, row * 32, 4, lo, hi, even2, even6, d4, d5, d6, d7)?
+
+private fn fdct_ppc_column edit work:mutbytes, column
+  let a b c d e f g h:f32
+  static for (i, input) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+    raw = work.u32le[column * 4 + i * 32]?
+    fp.from_bits input raw ?
+  let s0 s1 s2 s3 d4 d5 d6 d7 lo hi even2 even6 left right:f32
+  s0 = vector_add(a, h)?
+  s1 = vector_add(b, g)?
+  s2 = vector_add(c, f)?
+  s3 = vector_add(d, e)?
+  left = vector_add(s0, s3)?
+  right = vector_add(s1, s2)?
+  lo = vector_add(left, right)?
+  hi = vector_sub(left, right)?
+  even2 = vector_sub(s0, s3)?
+  even6 = vector_sub(s1, s2)?
+  d4 = vector_sub(d, e)?
+  d5 = vector_sub(c, f)?
+  d6 = vector_sub(b, g)?
+  d7 = vector_sub(a, h)?
+  fdct_ppc_rotate(edit work, column * 4, 32, lo, hi, even2, even6, d4, d5, d6, d7)?
+
+# vrfin rounds to nearest, ties to even; vpkuwum retains the low 16 bits.
+# All coefficients here originate from signed shorts and fit a signed word.
+private fn fdct_ppc_round raw -> packed
+  exponent = (raw >> 23) & 255
+  if exponent < 126 return 0
+  significand = (raw & 0x7fffff) | 0x800000
+  if exponent < 150
+    shift = 150 - exponent
+    half = 1 << (shift - 1)
+    tie = (significand >> shift) & 1
+    magnitude = (significand + half - 1 + tie) >> shift
+  else
+    magnitude = significand << (exponent - 150)
+  if (raw >> 31) != 0
+    magnitude = 0 - magnitude
+  return magnitude & 65535
+
+fn fdct_altivec edit block:mutbytes edit scratch:mutbytes, big
+  for row in 0..8
+    fdct_ppc_row(block, edit scratch, row, big)?
+  for column in 0..8
+    fdct_ppc_column(edit scratch, column)?
+  for i in 0..64
+    raw = scratch.u32le[i * 4]?
+    value = fdct_ppc_round(raw)?
+    block.u16(big)[i * 2] = value

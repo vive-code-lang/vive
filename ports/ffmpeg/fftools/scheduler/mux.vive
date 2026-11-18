@@ -74,6 +74,15 @@ extern c mux_lock sch acquire = vsch_mux_lock
 extern c stream_ready mux -> ready total = vsch_stream_ready
 extern c state sch -> value = vsch_state
 
+extern c clear_sdp_name sch = vsch_clear_sdp_name
+extern c copy_sdp_name sch name -> allocated = vsch_copy_sdp_name
+
+fn ffmpeg_sched_sdp_filename sch name nomem -> result
+  clear_sdp_name(sch)?
+  allocated = copy_sdp_name(sch, name)?
+  if allocated == 0 return nomem
+  return 0
+
 fn ffmpeg_sched_mux_init sch mux -> result
   code = init_callback(mux)?
   if code >> 63 return code

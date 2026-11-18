@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg testsrc, color bands, moving circle and decimal timestamp.
+import ../../avutil/time/time.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+private table digit_mask u8
+  125 96 55 103 106 79 95 97 127 111
+end
+private table digit_segment u16
+  0x1051 0x1651 0x1c51 0x0115 0x0715 0x6115 0x6715
+end
+extern c draw_row frame y width height quad gradient kind = ff_vive_classic_row
+extern c ink frame x y bytes value = ff_vive_classic_span
+
+private fn shade grad -> r g b
+  part = grad >> 8
+  delta = grad & 255
+  rest = 255 - delta
+  if part == 0 return 255, delta, 0
+  if part == 1 return rest, 255, 0
+  if part == 2 return 0, 255, delta
+  if part == 3 return 0, rest, 255
+  if part == 4 return delta, 0, 255
+  return 255, 0, rest
+
+fn classic_row edit dst:mutbytes y width height quad gradient kind
+  color = residue = 0
+  circle = quad
+  step = 1 - width
+  grad = gradient
+  stride = 1536 / width
+  extra = 1536 % width
+  for x in 0..width
+    off = x * 3
+    if kind
+      r, g, b = shade(grad)?
+      dst[off] = r
+      dst[off + 1] = g
+      dst[off + 2] = b
+      grad += stride
+      residue += extra
+      if residue >= 1536
+        grad += 1
+        residue -= 1536
+      if grad >= 1536
+        grad -= 1536
+    else
+      value = color
+      if circle & 0x80000000
+        value ^= 7
+      static for channel in [0, 1, 2]
+        k = (value >> channel) & 1
+        dst[off + channel] = 255 * k
+      residue += 8
+      if residue >= width
+        residue -= width
+        color += 1
+      circle += step
+      step += 2
+
+private fn rectangle frame x y w h value
+  for j in 0..h
+    ink(frame, x, y + j, w * 3, value)?
+
+private fn classic_digit frame x y scale digit
+  rectangle(frame, x, y, scale * 8, scale * 13, 0)?
+  bits = digit_mask[digit]
+  for i in 0..7
+    if bits & (1 << i)
+      segment = digit_segment[i]
+      left = x + (segment >> 12) * scale
+      top = y + ((segment >> 8) & 15) * scale
+      w = ((segment >> 4) & 15) * scale
+      h = (segment & 15) * scale
+      rectangle(frame, left, top, w, h, 255)?
+
+fn classic_paint frame width height number num den decimals
+  radius = (width + height) / 4
+  quad = width * width / 4 + height * height / 4 - radius * radius
+  step = 1 - height
+  time = 256 * number * num
+  sext time time 32
+  divided, tmp = signed_divmod(time, den)?
+  ignored, grad = signed_divmod(divided, 1536)?
+  band_y = height * 3 / 4
+  for y in 0..height
+    kind = y >= band_y && y <= band_y + height / 8
+    draw_row(frame, y, width, height, quad, grad, kind)?
+    quad += step
+    step += 2
+  scale = width / 80
+  if !scale || height < 13 * scale return
+  power = 1
+  for i in 0..decimals
+    power *= 10
+  ticks = number * num
+  value = av_rescale_rnd(ticks, power, den, 0)?
+  if value >= 0x7fffffff return
+  x = width - (width - scale * 64) / 2
+  y = (height - scale * 13) / 2
+  for i in 0..8
+    x -= scale * 8
+    classic_digit(frame, x, y, scale, value % 10)?
+    value /= 10
+    if !value return

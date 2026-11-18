@@ -1,0 +1,210 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG rate-control quantizers and video buffering verifier, from FFmpeg ratecontrol.c.
+import numbers.vive
+import equation.vive
+places: word
+arithmetic wrapping
+
+# These are the C expression boundaries where the target may contract a multiply
+# with an add. Quantizer limits do the operation at binary32 before adding 0.5.
+private ambient scale_float f32.native_expr x0 * select(x1 >= bits(0), x1, -x1) + x2
+private ambient scale_double f64.native_expr x0 * x1 + x2
+private ambient overflow_distance f64.native_expr bits(0x4000000000000000) * (x0 - x1) / x0
+private ambient underflow_distance f64.native_expr bits(0x4000000000000000) * x0 / x1
+private ambient distance_power f64.native_expr pow(x0, bits(0x3ff0000000000000) / x1)
+private ambient log_value f64.native_expr log(x0)
+private ambient logistic f64.native_expr bits(0x3ff0000000000000) / (bits(0x3ff0000000000000) + exp(x0))
+private ambient expand_log f64.native_expr exp(x0 * x1 + x2)
+private ambient stuffing_count f64.native_expr ceil((x0 - x1) / bits(0x4020000000000000))
+
+static for (name,math) in [(qlog,log_value),(squash,logistic)]
+  private fn name x -> bits
+    let a b:f64
+    fp.from_bits a x
+    invoke math a b ?
+    return b.bits
+
+static for (name,math) in [(overflow_fraction,overflow_distance),(underflow_fraction,underflow_distance),(power,distance_power),(stuff_needed,stuffing_count)]
+  private fn name x y -> bits
+    let a b c:f64
+    fp.from_bits a x
+    fp.from_bits b y
+    invoke math a b c ?
+    return c.bits
+
+static for (name,math) in [(scale_offset,scale_double),(expand,expand_log)]
+  private fn name x y z -> bits
+    let a b c d:f64
+    fp.from_bits a x
+    fp.from_bits b y
+    fp.from_bits c z
+    invoke math a b c d ?
+    return d.bits
+
+extern c buffer job -> size minimum maximum index = rcq_buffer
+extern c options job -> frequency amplitude squish aggression min_use max_use = rcq_options
+extern c limit_log job q limit = rcq_limit_log
+extern c quant_log job q max_rate min_rate size index aggression = rcq_quant_log
+extern c vbv_log job size index frame min_rate max_rate = rcq_vbv_log
+extern c store_index job index = rcq_store_index
+extern c underflow_log job exhausted = rcq_underflow_log
+extern c stuffing_log job amount = rcq_stuffing_log
+
+fn mpeg_rc_fps_q rate_num rate_den time_num time_den -> num den
+  if rate_num > 0 && rate_num < 0x8000000000000000 && rate_den > 0 && rate_den < 0x8000000000000000
+    num,den = rate_num,rate_den
+    return
+  num,den = time_den,time_num
+
+fn mpeg_rc_fps num den -> value
+  return rc_ddiv(rc_dfrom_i64(num)?, rc_dfrom_i64(den)?)?
+
+private fn scaled_bound bound factor offset -> quant
+  let x y z scaled:f32
+  x = ambient_f32_from_i32(bound)?
+  fp.from_bits y factor ?
+  fp.from_bits z offset ?
+  invoke scale_float x y z scaled ?
+  wide = rc_widen(scaled.bits)?
+  return rc_dtrunc_i32(rc_dadd(wide,0x3fe0000000000000)?)?
+
+private fn bounded q -> out
+  sext signed q 32
+  if signed >> 63 || !signed return 1
+  return min(signed,32767)
+
+fn mpeg_rc_quant_limits lo hi kind i_factor i_offset b_factor b_offset -> lower upper
+  factor,offset = i_factor,i_offset
+  if kind == 3
+    factor,offset = b_factor,b_offset
+  if kind == 1 || kind == 3
+    lower = scaled_bound(lo,factor,offset)?
+    upper = scaled_bound(hi,factor,offset)?
+  else
+    lower,upper = lo,hi
+  lower = bounded(lower)?
+  upper = max(lower,bounded(upper)?)
+
+fn mpeg_rc_limit_delta q kind previous last_p last_non_b last i_factor i_offset b_factor b_offset maxdiff -> next last_kind
+  one = 0x3ff0000000000000
+  next,last_kind = q,previous
+  if kind == 1
+    if rc_dlt(0,i_factor)? || previous == 2
+      magnitude = i_factor
+      if !rc_dle(0,i_factor)?
+        magnitude ^= 0x8000000000000000
+      next = scale_offset(last_p,magnitude,i_offset)?
+  else if kind == 3
+    if rc_dlt(0,b_factor)?
+      next = scale_offset(last_non_b,b_factor,b_offset)?
+  if rc_dlt(next,one)?
+    next = one
+  if previous == kind || kind != 1
+    difference = maxdiff * 118
+    sext difference difference 32
+    delta = rc_dfrom_i64(difference)?
+    hi = rc_dadd(last,delta)?
+    if rc_dlt(hi,next)?
+      next = hi
+    else
+      lo = rc_dsub(last,delta)?
+      if rc_dlt(next,lo)?
+        next = lo
+  if kind != 3
+    last_kind = kind
+
+private fn abs_word x -> magnitude
+  if x >> 63 return 0-x
+  return x
+
+private fn pressure d aggression -> scale
+  one = 0x3ff0000000000000
+  low = 0x3f1a36e2eb1c432d
+  if rc_dlt(one,d)? return power(one,aggression)?
+  if rc_dlt(d,low)? return power(low,aggression)?
+  return power(d,aggression)?
+
+private fn at_least_one value -> bits
+  one = 0x3ff0000000000000
+  if rc_dlt(one,value)? return value
+  return one
+
+fn mpeg_rc_modify_quant job entry original frame kind fps qmin qmax -> value
+  size,minimum,maximum,index = buffer(job)?
+  freq,amp,soft,aggression,min_use,max_use = options(job)?
+  min_rate = rc_ddiv(rc_dfrom_i64(minimum)?,fps)?
+  max_rate = rc_ddiv(rc_dfrom_i64(maximum)?,fps)?
+  capacity = rc_dfrom_i64(size)?
+  value = original
+  if freq && kind == 2
+    divisor = abs_word(freq)?
+    if abs_word(frame)? % divisor == 0
+      value = rc_dmul(value,amp)?
+  if size
+    if min_rate & 0x7fffffffffffffff
+      d = overflow_fraction(capacity,index)?
+      value = rc_dmul(value,pressure(d,aggression)?)?
+      room = rc_dadd(rc_dsub(min_rate,capacity)?,index)?
+      bits = at_least_one(rc_dmul(room,min_use)?)?
+      limit = rc_quant_ratio(entry,bits,1)?
+      if rc_dlt(limit,value)?
+        limit_log(job,value,limit)?
+        value = limit
+    if max_rate & 0x7fffffffffffffff
+      d = underflow_fraction(index,capacity)?
+      value = rc_ddiv(value,pressure(d,aggression)?)?
+      bits = at_least_one(rc_dmul(index,max_use)?)?
+      limit = rc_quant_ratio(entry,bits,1)?
+      if rc_dlt(value,limit)?
+        limit_log(job,value,limit)?
+        value = limit
+  quant_log(job,value,max_rate,min_rate,capacity,index,aggression)?
+  lo = rc_dfrom_i64(qmin)?
+  hi = rc_dfrom_i64(qmax)?
+  if !(soft & 0x7fffffff) || qmin == qmax
+    if rc_dlt(value,lo)? return lo
+    if rc_dlt(hi,value)? return hi
+    return
+  bottom = qlog(lo)?
+  spread = rc_dsub(qlog(hi)?,bottom)?
+  pos = rc_ddiv(rc_dsub(qlog(value)?,bottom)?,spread)?
+  pos = rc_dmul(rc_dsub(pos,0x3fe0000000000000)?,0xc010000000000000)?
+  return expand(squash(pos)?,spread,bottom)?
+
+fn mpeg_rc_vbv_update job frame fps qscale qmax mpeg4 -> stuffing
+  size,minimum,maximum,index = buffer(job)?
+  min_rate = rc_ddiv(rc_dfrom_i64(minimum)?,fps)?
+  max_rate = rc_ddiv(rc_dfrom_i64(maximum)?,fps)?
+  vbv_log(job,size,index,frame,min_rate,max_rate)?
+  if !size return 0
+  frame_size = rc_dfrom_i64(frame)?
+  next = rc_dsub(index,frame_size)?
+  store_index(job,next)?
+  if rc_dlt(next,0)?
+    exhausted = rc_dlt(max_rate,frame_size)?
+    if qscale != qmax
+      exhausted = 0
+    underflow_log(job,exhausted)?
+    next = 0
+    store_index(job,next)?
+  capacity = rc_dfrom_i64(size)?
+  headroom = rc_dsub(rc_dsub(capacity,next)?,0x3ff0000000000000)?
+  left = rc_dtrunc_i32(headroom)?
+  sext left left 32
+  low = rc_dtrunc_i32(min_rate)?
+  sext low low 32
+  high = rc_dtrunc_i32(max_rate)?
+  sext high high 32
+  if (left ^ 0x8000000000000000) < (low ^ 0x8000000000000000)
+    left = low
+  else if (left ^ 0x8000000000000000) > (high ^ 0x8000000000000000)
+    left = high
+  next = rc_dadd(next,rc_dfrom_i64(left)?)?
+  store_index(job,next)?
+  if !rc_dlt(capacity,next)? return 0
+  stuffing = rc_dtrunc_i32(stuff_needed(next,capacity)?)?
+  if mpeg4 && stuffing < 4
+    stuffing = 4
+  next = rc_dsub(next,rc_dfrom_i64(8*stuffing)?)?
+  store_index(job,next)?
+  stuffing_log(job,stuffing)?

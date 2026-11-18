@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+fn mov_cover_type src:bytes declared -> kind
+  if declared == 27 return declared
+  guard declared in [13,14]
+  if src.len < 8 return declared
+  if src.u64be[0] == 0x89504e470d0a1a0a return 14
+  return 13

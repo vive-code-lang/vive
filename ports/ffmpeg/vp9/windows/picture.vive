@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# DXVA_PicParams_VP9 is the same little-endian wire record on DXVA2,
+# D3D11 and D3D12. The SDK packs the record without inter-field padding.
+places: word
+arithmetic wrapping
+
+fn vp9_dxva_picture out:mutbytes, ref_deltas mode_deltas:bytes, profile key invisible error sx sy refresh parallel intra context reset hp width height depth_y depth_uv interp level sharp delta_enabled delta_update last_mvs base_q y_dc uv_dc uv_ac tile_cols tile_rows header partition previous_report -> report
+  for i in 0..out.len
+    out[i] = 0
+  flags = (key == 0) | ((invisible == 0) << 1) | (error << 2) | (sx << 3) | (sy << 4)
+  flags |= (refresh << 6) | (parallel << 7) | (intra << 8) | (context << 9) | (reset << 11)
+  if key == 0
+    flags |= hp << 13
+  out[1] = profile
+  out.u16le[2] = flags & 65535
+  out.u32le[4] = width & 0xffffffff
+  out.u32le[8] = height & 0xffffffff
+  out[12] = (depth_y - 8) & 255
+  out[13] = (depth_uv - 8) & 255
+  out[14] = (interp ^ (interp <= 1)) & 255
+  out[95] = level
+  out[96] = sharp & 255
+  out[97] = (delta_enabled | (delta_update << 1) | (last_mvs << 2)) & 255
+  for i in 0..4
+    out[98 + i] = ref_deltas[i]
+  for i in 0..2
+    out[102 + i] = mode_deltas[i]
+  out.u16le[104] = base_q
+  out[106] = y_dc & 255
+  out[107] = uv_dc & 255
+  out[108] = uv_ac & 255
+  out[192] = tile_cols & 255
+  out[193] = tile_rows & 255
+  out.u16le[194] = header & 65535
+  out.u16le[196] = partition & 65535
+  next = (previous_report + 1) & 0xffffffff
+  out.u32le[204] = next
+  return next
+
+# The segment record holds eight flags and four signed feature values per
+# segment. Disabled temporal prediction uses the all-255 probabilities.
+fn vp9_dxva_segments out:mutbytes, trees predicted features:bytes, enabled update temporal absolute stride q_offset lf_offset ref_offset
+  out[0] = (enabled | (update << 1) | (temporal << 2) | (absolute << 3)) & 255
+  for i in 0..7
+    out[1 + i] = trees[i]
+  for i in 0..3
+    out[8 + i] = if temporal != 0 then predicted[i] else 255
+  for i in 0..8
+    src = i * stride
+    mask = features[src] | (features[src + 1] << 1) | (features[src + 2] << 2) | (features[src + 3] << 3)
+    out[75 + i] = mask & 255
+    at = 11 + i * 8
+    out.u16le[at] = features.u16le[src + q_offset]
+    signed_lf = features[src + lf_offset]
+    sext lf signed_lf 8
+    out.u16le[at + 2] = lf & 65535
+    out.u16le[at + 4] = features[src + ref_offset]
+    out.u16le[at + 6] = 0

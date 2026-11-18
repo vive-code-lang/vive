@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ops.vive
+places: word
+arithmetic wrapping
+
+private fn graph_permute edit masks:mutbytes, lanes
+  lo = masks.u64le[0]
+  hi = masks.u64le[8]
+  for i in 0..4
+    index = (lanes >> (i << 3)) & 255
+    source = lo
+    if index >= 2
+      source = hi
+    bits = source >> ((index & 1) << 5)
+    masks.u32le[i << 2] = bits & 0xffffffff
+
+private fn graph_shuffle_op list index tag size expand blank edit masks:mutbytes
+  if tag == 4
+    lanes = sws_graph_order(list, index)?
+    graph_permute(edit masks, lanes)?
+    return
+  if tag == 10
+    guard expand != 0
+  else
+    if tag != 3
+      guard tag == 9
+  for i in 0..4
+    at = i << 2
+    value = masks.u32le[at]
+    if tag == 3
+      if size == 2
+        value = ((value & 255) << 8) | ((value >> 8) & 255)
+      if size == 4
+        value = ((value & 0xff00ff) << 8) | ((value >> 8) & 0xff00ff)
+        value = (value << 16) | (value >> 16)
+    else
+      if tag == 10
+        if size == 1
+          value = (value & 255) * 0x01010101
+        if size == 2
+          value = (value & 65535) * 0x00010001
+      else
+        invoke sws_graph_constant list index i num den ?
+        if den != 0
+          guard num == 0, blank != 0
+          value = blank * 0x01010101
+        drop(num)
+        drop(den)
+    masks.u32le[at] = value & 0xffffffff
+
+private fn graph_write_shuffle masks:mutbytes edit dst:mutbytes, channels size step blank -> groups consumed written
+  chunk = channels * size
+  count = dst.len / max(chunk, step)
+  for i in 0..dst.len
+    dst[i] = blank
+  for n in 0..count
+    for c in 0..channels
+      lane = masks.u32le[c << 2]
+      for byte in 0..size
+        index = (lane >> (byte << 3)) & 255
+        if index != blank
+          dst[n * chunk + c * size + byte] = (n * step + index) & 255
+  return count, count * step, count * chunk
+
+fn sws_graph_shuffle list count edit masks:mutbytes, edit dst:mutbytes, blank invalid unsupported -> result read written
+  if count == 0 return invalid, 0, 0
+  invoke sws_graph_op list 0 tag elems packed frac size ?
+  guard tag == 1, frac == 0 else reject
+  if elems > 1
+    guard packed != 0 else reject
+  step = elems * size
+  masks.u64le[0] = 0
+  masks.u64le[8] = 0
+  for c in 0..elems
+    masks.u32le[c << 2] = (0x01010101 * c * size + 0x03020100) & 0xffffffff
+  drop(tag)
+  drop(elems)
+  drop(packed)
+  drop(frac)
+  drop(size)
+  for i in 1..count
+    invoke sws_graph_op list i tag elems packed frac size ?
+    if tag == 2
+      guard frac == 0 else reject
+      if elems > 1
+        guard packed != 0 else reject
+      groups, used, made = graph_write_shuffle(masks, edit dst, elems, size, step, blank)?
+      return groups, used, made
+    invoke graph_shuffle_op list i tag size packed blank masks else reject
+    drop(tag)
+    drop(elems)
+    drop(packed)
+    drop(frac)
+    drop(size)
+  return invalid, 0, 0
+  reject:
+  return unsupported, 0, 0

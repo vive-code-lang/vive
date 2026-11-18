@@ -17,7 +17,7 @@ def probe(build, mode, w):
     objects = []
     for name, source, root in (("ctu", "probe.c", "vive_vcrw_collect"),
                                ("thread", "probe_thread.c", "vive_vcrw_schedule"),
-                               ("inter", "probe_inter.c", None)):
+                               ("inter", "probe_inter.c", None), ("refs", "probe_progress.c", None)):
         unit = Path("libavcodec/vvc") / (name + ".c")
         if root:
             imports = subprocess.check_output(["nm", "-u", build / unit.with_suffix(".o")], text=True).split()
@@ -40,13 +40,14 @@ def compare(stock, native, checked, samples, streams):
         if fixed != surface:
             index = next(i for i, (a, b) in enumerate(zip(fixed, surface)) if a != b)
             raise ValueError(f"row listener mismatch, native {fixed[index]}, Surface {surface[index]}")
-        if "copied=131 10:68" not in original[0] or "copied=131 10:131" not in surface[0]:
+        if "copied=131 10:68 woke=128 pixel=253" not in original[0] or "copied=131 10:131 woke=192 pixel=131" not in surface[0]:
             raise ValueError(f"windowed downsampling: {original[0]!r} / {surface[0]!r}")
         if not all(old == new for old, new in zip(original, surface) if old.split()[1] == "U"):
             raise ValueError("unscaled dependency changed")
         listeners = sum(int(row.split(" listeners=")[1].split()[0]) for row in surface)
         print(f"{len(surface)} CTU histories, {listeners} matching listeners. "
-              "Pinned FFmpeg copied row 131 after waiting for 68; both fixes wait for 131.", flush=True)
+              "Pinned FFmpeg wakes at 128 complete rows and reads an unfinished pixel. "
+              "Both fixes wait for row 131 and read it after 192 rows complete.", flush=True)
         for stream, oracle in streams:
             expected = oracle.read_bytes()
             for binary in (native, checked):

@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../bitstream/msb.vive
+places: word
+arithmetic wrapping
+
+extern c clear_filters job = wmt_clear
+extern c reset_filters job = wmt_reset
+extern c set_seek job seek = wmt_seek
+extern c ac_header job start -> next = wmt_ac
+extern c multi_header job start -> next = wmt_multi
+extern c cascade_header job start -> next accepted = wmt_cascade_header
+extern c lpc_header job start -> next = wmt_lpc
+extern c ready job -> order = wmt_ready
+extern c wait_for_restart job = wmt_wait
+extern c raw_plane job ch start count bits -> next = wmt_raw
+extern c residue_plane job ch start count -> next = wmt_residue
+extern c adapt job ch seek = wmt_adapt
+extern c cascade job ch count wide = wmt_cascade
+extern c zero_plane job ch count = wmt_zero
+extern c apply_multi job count = wmt_apply_multi
+extern c apply_stereo job count = wmt_apply_stereo
+extern c apply_ac job count = wmt_apply_ac
+extern c scale_planes job count quant = wmt_scale
+extern c write_plane job ch count padding wide = wmt_write
+
+# Each channel contributes its next tile length and number of decoded samples.
+# Only channels with both the earliest offset and the same length advance.
+fn wmall_tile_group edit channels:mutbytes, count samples -> length membership complete
+  at = samples
+  size = samples
+  for ch in 0..count
+    cur = channels.u16le[ch << 2]
+    if cur < at
+      at = cur
+      size = channels.u16le[(ch << 2) + 2]
+  todo = count * samples
+  mask = 0
+  for ch in 0..count
+    off = ch << 2
+    cur = channels.u16le[off]
+    todo -= cur
+    if at == cur
+      if size == channels.u16le[off + 2]
+        todo -= size
+        channels.u16le[off] = cur + size
+        mask |= 1 << ch
+  select.eq done todo 0 1 0
+  return size, mask, done
+
+fn wmall_decode_tile job:word src:bytes edit modes config coded:mutbytes, start limit count channels membership depth version big -> next status
+  at = start
+  seek = av_msb_get(src, edit at, limit, 1)?
+  set_seek job seek ?
+  if seek
+    clear_filters job ?
+    modes[0] = av_msb_get(src, edit at, limit, 1)?
+    if modes[0] return at, 2
+    modes[1] = av_msb_get(src, edit at, limit, 1)?
+    modes[2] = av_msb_get(src, edit at, limit, 1)?
+    modes[3] = av_msb_get(src, edit at, limit, 1)?
+    if modes[1]
+      at = ac_header(job, at)?
+    if modes[3]
+      at = multi_header(job, at)?
+    invoke cascade_header(job, at, next_bit, accepted) ?
+    at = next_bit
+    if !accepted return at, 1
+    config.u32(big)[0] = av_msb_get(src, edit at, limit, 3)?
+    config.u32(big)[4] = av_msb_get(src, edit at, limit, 8)? + 1
+    reset_filters job ?
+  raw = av_msb_get(src, edit at, limit, 1)?
+  if !raw
+    if !ready(job)?
+      wait_for_restart job ?
+      return at, 3
+  for ch in 0..channels
+    coded.u32(big)[ch << 2] = 1
+  if !raw
+    for ch in 0..channels
+      coded.u32(big)[ch << 2] = av_msb_get(src, edit at, limit, 1)?
+    if version
+      modes[4] = av_msb_get(src, edit at, limit, 1)?
+      if modes[4]
+        at = lpc_header(job, at)?
+    else
+      modes[4] = 0
+  if at >= limit return at, 1
+  pad = 0
+  if av_msb_get(src, edit at, limit, 1)?
+    pad = av_msb_get(src, edit at, limit, 5)?
+  select.lt wide 16 depth 1 0
+  if raw
+    if pad >= depth return at, 1
+    width = depth - pad
+    for ch in 0..channels
+      at = raw_plane(job, ch, at, count, width)?
+  else
+    if depth < pad return at, 1
+    for ch in 0..channels
+      if coded.u32(big)[ch << 2]
+        at = residue_plane(job, ch, at, count)?
+        adapt job ch seek ?
+        cascade job ch count wide ?
+      else
+        zero_plane job ch count ?
+    if modes[3]
+      apply_multi job count ?
+    if modes[2]
+      apply_stereo job count ?
+    if modes[1]
+      apply_ac job count ?
+    quant = config.u32(big)[4]
+    if quant != 1
+      scale_planes job count quant ?
+  for ch in 0..channels
+    if (membership >> ch) & 1
+      write_plane job ch count pad wide ?
+  return at, 0
+
+fn wmall_dequantize edit planes:mutbytes, channels stride count quant big
+  for ch in 0..channels
+    for i in 0..count
+      at = ch * stride + (i << 2)
+      planes.u32(big)[at] = (planes.u32(big)[at] * quant) & 0xffffffff

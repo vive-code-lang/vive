@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/float_dsp/precision.vive
+
+places: word
+arithmetic wrapping
+extern c noescape probe_mac dsp, src:bytes edit dst:mutbytes width gain = vad_probe_mac
+extern c noescape probe_scale dsp edit data:mutbytes width gain = vad_probe_scale
+instantiate MacPrecision(adaptive, adaptive_mac_precision, probe_mac)
+
+# The coefficient array is scaled in place. Record which multiplicand supplies
+# the quiet/signaling payload when both the gain and input are NaNs.
+static for (kind, layout, width, exponent, quiet, one) in [
+  (f32, u32, 4, 0x7f800000, 0x400000, 0x3f800000),
+  (f64, u64, 8, 0x7ff0000000000000, 0x8000000000000, 0x3ff0000000000000)
+]
+  private fn scale_probe_{kind} dsp edit data:mutbytes big -> profile
+    for i in 0..16
+      data.layout(big)[i * width] = one
+    order = 0
+    for right in 0..2
+      factor = exponent | 2
+      if !right
+        factor |= quiet
+      data.layout(big)[0] = exponent | quiet | 1
+      data.layout(big)[width] = exponent | 1
+      invoke probe_scale(dsp, data, width, factor) ?
+      for left in 0..2
+        bits = data.layout(big)[left * width]?
+        chosen = dsp_selected_operand(bits, 1, 2)?
+        order |= chosen << ((left * 2 + right) * 2)
+    return order
+
+fn adaptive_mul_precision dsp edit data:mutbytes width big -> profile
+  if width == 4
+    guard data.len == 64
+    scale_probe_f32 .. ?
+    return
+  guard width == 8, data.len == 128
+  scale_probe_f64 .. ?

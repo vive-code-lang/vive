@@ -18,3 +18,15 @@ The four-sample version used less time than the previous checked predictor in al
 
 The callback and full-decoder benchmark accepts paths to the original stock build, checked archives or executables, physical CPU and SMT sibling, and output directory. It records every admitted and rejected group. Run `python3 fractional_bench.py --help` for the arguments of the `kernel` and `decode` modes.
 
+## Packed 10-bit interpolation
+
+The two-sample filter preserves FFmpeg 8.1.1’s intermediate precision on damaged reference pictures. It chooses the six-tap arithmetic when installing each callback and selects the horizontal, vertical or diagonal loop once per block. Integer copies use the standard library’s strided row copy. The measurements below used legal pixels and the prior Surface implementation as the baseline.
+
+| Runtime, final / previous Surface | M5 Max | Xeon Platinum 8573C |
+| --- | ---: | ---: |
+| 10-bit QPEL callback, all widths, phases and stride signs | 0.728 | 0.747 |
+| 10-bit QPEL callback, integer phase only | 0.618 | 0.491 |
+| Complete decode, High 8-bit | 0.887 | 0.812 |
+| Complete decode, High 10-bit | 0.956 | 0.859 |
+
+Each ratio is the median of 12 interleaved, paired rounds. The callback benchmark retained every output block. The full decoder timed preloaded packets and checked frame counts and sample checksums. On the M5, the 10-bit stream exercising all fractional positions took 0.923 times the previous Surface runtime and 2.014 times stock FFmpeg’s runtime. [Callback harness](fractional_bench.c) · [Full-decoder harness](../h264_idct_bench.c)

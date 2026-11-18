@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c loop job -> made = ff_pctx_loop
+extern c api job -> ok = ff_pctx_api
+extern c context job -> ok = ff_pctx_context
+extern c dial job -> ok = ff_pctx_dial
+extern c poll_context job -> state = ff_pctx_poll_context
+extern c step job -> ok = ff_pctx_step
+extern c drop_context job = ff_pctx_drop_context
+extern c drop_loop job = ff_pctx_drop_loop
+
+fn pctx_state raw ready bad1 bad2 -> state
+  if raw == ready return 1
+  if raw == bad1 || raw == bad2 return 2
+  return 0
+
+fn pctx_disconnect job
+  drop_context job ?
+  drop_loop job ?
+
+fn pctx_connect job nomem external -> code
+  ok = loop(job)?
+  if ok == 0 return nomem
+  ok = api(job)?
+  if ok == 0
+    goto dead
+  ok = context(job)?
+  if ok == 0
+    drop_loop job ?
+    return nomem
+  ok = dial(job)?
+  if ok == 0
+    goto dead
+  while 1 == 1
+    s = poll_context(job)?
+    if s == 1 return 0
+    if s == 2
+      goto dead
+    ok = step(job)?
+    if ok == 0
+      goto dead
+  dead:
+  pctx_disconnect job ?
+  return external
+
+extern c connect_query job -> code = ff_pctx_connect_query
+extern c request job stage_id -> op = ff_pctx_request
+extern c poll_operation op -> state = ff_pctx_op_state
+extern c unref op = ff_pctx_unref
+extern c query_step job -> ok = ff_pctx_query_step
+extern c error_status job -> code = ff_pctx_status
+extern c count job -> size = ff_pctx_count
+extern c matches job id -> match = ff_pctx_matches
+extern c select_index job index = ff_pctx_index
+extern c release_query job = ff_pctx_release_query
+
+fn pctx_query job external -> code
+  ret = connect_query(job)?
+  if ret != 0 return ret
+  stage_id = 0
+  while stage_id < 2
+    op = request(job,stage_id)?
+    if op == 0
+      ret = external
+      goto done
+    while 1 == 1
+      state = poll_operation(op)?
+      if state == 1
+        goto completed
+      if state == 2
+        goto aborted
+      ok = query_step(job)?
+      if ok == 0
+        goto aborted
+    aborted:
+    ret = external
+    completed:
+    unref op ?
+    if ret != 0
+      goto done
+    ret = error_status(job)?
+    if ret != 0
+      goto done
+    stage_id += 1
+  n = count(job)?
+  i = 0
+  index = 0xffffffffffffffff
+  while i < n
+    found = matches(job,i)?
+    if found
+      index = i
+      goto matched
+    i += 1
+  matched:
+  select_index job index ?
+  done:
+  release_query job ?
+  return ret

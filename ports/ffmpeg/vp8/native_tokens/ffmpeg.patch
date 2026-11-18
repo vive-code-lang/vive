@@ -1,0 +1,81 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-vp8-native-tokens use checked VP8 macroblock entropy decoding [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_vp8_native_tokens
+     libsnappy
+     libsoxr
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_vp8_native_tokens && { require libvive_vp8_native_tokens vp8_tokens.h vive_vp8_native_mb_header -lvive_vp8_native_tokens;
++                                       avcodec_extralibs="$avcodec_extralibs libvive_vp8_native_tokens_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavcodec/vp8.c
++++ b/libavcodec/vp8.c
+@@ -1124,4 +1124,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_TOKENS
++#include "vp8_tokens_motion.h"
++#endif
++
+ static av_always_inline
+ void vp8_decode_mvs(VP8Context *s, const VP8mvbounds *mv_bounds, VP8Macroblock *mb,
+@@ -1148,4 +1152,8 @@
+     }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_TOKENS
++    vive_vp8_inter_modes(c, s, mv_bounds, mb, mb_edge[0], mb_edge[1], mb_edge[2]);
++    return;
++#endif
+     AV_ZERO32(&near_mv[0]);
+     AV_ZERO32(&near_mv[1]);
+@@ -1259,4 +1267,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_TOKENS
++#include "vp8_tokens_header.h"
++#endif
++
+ static av_always_inline
+ void decode_mb_mode(VP8Context *s, const VP8mvbounds *mv_bounds,
+@@ -1269,4 +1281,10 @@
+                                                      "partial-golden-update",
+                                                      "blit-pitch" };
++#if CONFIG_LIBVIVE_VP8_NATIVE_TOKENS
++    if (!is_vp7) {
++        vive_vp8_mb_mode(s, mv_bounds, mb, mb_x, mb_y, segment, ref, layout);
++        return;
++    }
++#endif
+     if (is_vp7) {
+         int i;
+@@ -1486,4 +1504,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_TOKENS
++#include "vp8_tokens_residual.h"
++#endif
++
+ static av_always_inline
+ void decode_mb_coeffs(VP8Context *s, VP8ThreadData *td, VPXRangeCoder *c,
+@@ -1496,4 +1518,10 @@
+     int block_dc = 0;
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_TOKENS
++    if (!is_vp7) {
++        vive_vp8_mb_coeffs(s, td, c, mb, t_nnz, l_nnz);
++        return;
++    }
++#endif
+     if (mb->mode != MODE_I4x4 && (is_vp7 || mb->mode != VP8_MVMODE_SPLIT)) {
+         nnz_pred = t_nnz[8] + l_nnz[8];

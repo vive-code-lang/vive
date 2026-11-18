@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# WMA Pro and Lossless tile the same channel timeline. Pro sends frame shifts,
+# while Lossless sends multiples of the shortest permitted tile.
+import ../bitstream/msb.vive
+places: word
+arithmetic wrapping
+
+fn wma_tile_layout src:bytes edit record progress:mutbytes, start limit samples minimum max_tiles channels pro sizes long_size -> next accepted
+  cursor = start
+  fixed = 1
+  if !pro
+    aligned = av_msb_get(src, edit cursor, limit, 1)?
+    if max_tiles != 1
+      fixed = aligned
+  else
+    if max_tiles != 1
+      fixed = av_msb_get(src, edit cursor, limit, 1)?
+  for ch in 0..channels
+    record[ch * 132] = 0
+    progress.u32le[ch << 2] = 0
+  mask_channels = channels
+  offset = 0
+  smaller = max_tiles - 1
+  clz z smaller
+  width = 64 - z
+  while offset < samples
+    use = 0
+    for ch in 0..channels
+      done = progress.u32le[ch << 2]
+      if done == offset
+        chosen = 1
+        if !fixed
+          if mask_channels != 1
+            if offset != samples - minimum
+              chosen = av_msb_get(src, edit cursor, limit, 1)?
+        use |= chosen << ch
+    if !pro
+      if !use return cursor, 0
+    n = minimum
+    if offset != samples - minimum
+      if pro
+        if cursor >= limit return cursor, 0
+        shrink = 0
+        if long_size
+          if av_msb_get(src, edit cursor, limit, 1)?
+            shrink = 1 + av_msb_get(src, edit cursor, limit, sizes - 1)?
+        else
+          shrink = av_msb_get(src, edit cursor, limit, sizes)?
+        n = samples >> shrink
+      else
+        ratio = av_msb_get(src, edit cursor, limit, width)?
+        n = minimum * (ratio + 1)
+      if n < minimum return cursor, 0
+      if n > samples return cursor, 0
+    offset += n
+    for ch in 0..channels
+      at = ch * 132
+      done = progress.u32le[ch << 2]
+      if (use >> ch) & 1
+        tiles = record[at]
+        if tiles >= 32 return cursor, 0
+        entry = at + 4 + (tiles << 2)
+        record.u16le[entry] = n
+        record.u16le[entry + 2] = done
+        record[at] = tiles + 1
+        done += n
+        progress.u32le[ch << 2] = done
+        if done > samples return cursor, 0
+      else
+        if done <= offset
+          if done < offset
+            mask_channels = 0
+            offset = done
+          mask_channels += 1
+  return cursor, 1
+

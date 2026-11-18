@@ -1,0 +1,272 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libopenh264enc: encoder policy, error handling and ordered NAL publication.
+places: word
+arithmetic wrapping
+
+extern c create job -> rc = ff_ohe_create
+extern c option job field = ff_ohe_trace_option
+extern c defaults job = ff_ohe_defaults
+extern c framerate job -> num den = ff_ohe_rate
+extern c direct_rate job = ff_ohe_direct_rate
+extern c inverse_timebase job = ff_ohe_inverse_timebase
+extern c sizes job -> w h bitrate maximum mode workers = ff_ohe_sizes
+extern c quantizers job -> min_q max_q default_max = ff_ohe_quantizers
+extern c get_controls job -> gop skip loopfilter coder = ff_ohe_controls
+extern c set_sizes job w h target maximum mode workers = ff_ohe_set_sizes
+extern c set_qmax job value = ff_ohe_qmax
+extern c set_qmin job value = ff_ohe_qmin
+extern c layers job temporal spatial = ff_ohe_layers
+extern c tuning job denoise background adaptive skip ltr period = ff_ohe_tuning
+extern c intra_period job period = ff_ohe_intra
+extern c coding job prefix deblock entropy = ff_ohe_coding
+extern c constant_parameter_ids job = ff_ohe_constant_ids
+extern c profiles job -> private_id av_id = ff_ohe_profiles
+extern c set_profile job profile = ff_ohe_profile
+extern c first_layer job profile = ff_ohe_first_layer
+extern c aspect job -> num den = ff_ohe_aspect
+extern c reduce_aspect job max -> num den = ff_ohe_reduce_aspect
+extern c aspect_present job enabled = ff_ohe_aspect_present
+extern c aspect_id job id = ff_ohe_aspect_id
+extern c aspect_ext job num den = ff_ohe_aspect_ext
+extern c slices job -> n max_nal mode fixed limited = ff_ohe_slices
+extern c slice_mode job mode = ff_ohe_slice_mode
+extern c slice_args job mode count = ff_ohe_slice_args
+extern c slice_limit job amount = ff_ohe_slice_limit
+extern c color job -> range jpeg matrix primaries transfer = ff_ohe_color
+extern c video_undefined job = ff_ohe_video_undefined
+extern c full_range job yes = ff_ohe_full_range
+extern c description job yes = ff_ohe_description
+extern c component job field code = ff_ohe_color_component
+extern c present_color job -> full described = ff_ohe_present_color
+extern c video_signal job enabled = ff_ohe_video_signal
+extern c initialize job -> rc = ff_ohe_initialize
+extern c extra_enabled ctx -> enabled = ff_ohe_global
+extern c parameter_sets job = ff_ohe_parameters
+extern c nal_count bs layer -> n = ff_ohe_nals
+extern c nal_length bs layer nal -> size = ff_ohe_length
+extern c extra_buffer job size -> yes = ff_ohe_extra_buffer
+extern c extra_copy job size = ff_ohe_extra_copy
+extern c cpb job -> yes = ff_ohe_cpb
+extern c note ctx event level value = ff_ohe_note
+extern c context ctx -> present skips = ff_ohe_context
+extern c destroy ctx = ff_ohe_destroy
+extern c input job plane = ff_ohe_input_plane
+extern c picture job = ff_ohe_picture
+extern c i_picture job -> yes = ff_ohe_intra_picture
+extern c force_idr job = ff_ohe_force
+extern c encode job -> rc = ff_ohe_encode
+extern c encoded job -> layers skipped idr = ff_ohe_encoded
+extern c count_skip ctx = ff_ohe_count_skip
+extern c remember job layer size = ff_ohe_remember
+extern c remembered job layer -> size = ff_ohe_remembered
+extern c get_buffer job size -> rc = ff_ohe_buffer
+extern c copy_layer job layer offset size = ff_ohe_copy
+extern c stamp job = ff_ohe_stamp
+extern c key job = ff_ohe_key
+extern c got job = ff_ohe_got
+
+private table sar u8
+  1 1 12 11 10 11 16 11 40 33 24 11 20 11 32 11 80 33 18 11 15 11 64 33 160 99
+end
+
+private fn clamp_q value high -> clipped
+  if value < 1 return 1
+  if value > high return high
+  return value
+
+private fn nal_bytes bs layer -> bytes
+  n = nal_count(bs, layer)?
+  size = 0
+  for i in 0..n
+    size += nal_length(bs, layer, i)?
+  return size
+
+private fn configure_video job -> entropy
+  fnom, fden = framerate(job)?
+  if fnom != 0 && fden != 0 && (fnom >> 63) == 0 && (fden >> 63) == 0
+    direct_rate(job)?
+  else
+    inverse_timebase(job)?
+  w, h, bitrate, maximum, mode, workers = sizes(job)?
+  target = if bitrate == 0 || (bitrate >> 63) != 0 then 2000000 else bitrate
+  if (maximum ^ 0x8000000000000000) < (bitrate ^ 0x8000000000000000)
+    maximum = bitrate
+  set_sizes(job, w, h, target, maximum, mode, workers)?
+  qmin, qmax, max_q = quantizers(job)?
+  if (qmax >> 63) == 0
+    max_q = clamp_q(qmax, 51)?
+    set_qmax(job, max_q)?
+  if (qmin >> 63) == 0
+    q = clamp_q(qmin, max_q)?
+    set_qmin(job, q)?
+  gop, skip, loopfilter, coder = get_controls(job)?
+  layers(job, 1, 1)?
+  tuning(job, 0, 1, 1, skip, 0, 30)?
+  if (gop >> 63) == 0
+    intra_period(job, gop)?
+  constant_parameter_ids(job)?
+  coding_mode = if coder >> 63 then 1 else coder
+  coding(job, 0, loopfilter == 0, coding_mode)?
+  return coding_mode
+
+private fn configure_profile job ctx abi entropy unknown high main baseline
+  profile, requested = profiles(job)?
+  if profile == unknown && requested != unknown
+    if requested == high || requested == main || requested == baseline
+      profile = requested
+      set_profile(job, profile)?
+    else
+      note(ctx, 3, 24, requested)?
+  gop, skip, loopfilter, coder = get_controls(job)?
+  if profile == unknown && (coder >> 63) == 0
+    profile = if coder == 0 then baseline else if abi >= 108 then high else main
+    set_profile(job, profile)?
+  if profile == high
+    note(ctx, 4, 40, entropy)?
+  else if profile == main
+    note(ctx, 5, 40, entropy)?
+  else
+    if profile == baseline || profile == unknown
+      note(ctx, 6, 40, 0)?
+    else
+      note(ctx, 7, 24, 0)?
+    profile = baseline
+    set_profile(job, profile)?
+    coding(job, 0, loopfilter == 0, 0)?
+  first_layer(job, profile)?
+
+private fn configure_aspect job
+  n, d = aspect(job)?
+  if n == 0 || d == 0
+    aspect_present(job, 0)?
+    return
+  num, den = reduce_aspect(job, 65535)?
+  id = 255
+  for i in 0..13
+    if Word(sar[i * 2]?) == num && Word(sar[i * 2 + 1]?) == den
+      id = i + 1
+      break
+  aspect_id(job, id)?
+  if id == 255
+    aspect_ext(job, num, den)?
+  aspect_present(job, 1)?
+
+private fn configure_slices job ctx invalid -> result
+  n, max_nal, mode, fixed, limited = slices(job)?
+  if n > 1 && max_nal != 0
+    note(ctx, 8, 16, 0)?
+    return invalid
+  if n > 1
+    mode = fixed
+    slice_mode(job, mode)?
+  if max_nal != 0
+    mode = limited
+    slice_mode(job, mode)?
+  slice_args(job, mode, n)?
+  if n == 0 && mode == fixed
+    note(ctx, 9, 24, 0)?
+  if mode == limited
+    if max_nal == 0
+      note(ctx, 10, 16, 0)?
+      return invalid
+    slice_limit(job, max_nal)?
+  return 0
+
+private fn configure_color job
+  video_undefined(job)?
+  range, jpeg, matrix, pri, trc = color(job)?
+  if range != 0
+    full_range(job, range == 2)?
+  else if jpeg
+    full_range(job, 1)?
+  if matrix != 2 || pri != 2 || trc != 2
+    description(job, 1)?
+  if matrix != 2
+    component(job, 0, matrix)?
+  if pri != 2
+    component(job, 1, pri)?
+  if trc != 2
+    component(job, 2, trc)?
+  full, described = present_color(job)?
+  video_signal(job, full != 0 || described != 0)?
+
+fn oh_encoder_open job ctx bs abi unknown high main baseline failure invalid nomem -> result
+  rc = create(job)?
+  if rc != 0
+    note(ctx, 0, 16, 0)?
+    return failure
+  for i in 0..3
+    option(job, i)?
+  defaults(job)?
+  mode = configure_video(job)?
+  configure_profile(job, ctx, abi, mode, unknown, high, main, baseline)?
+  if abi >= 107
+    configure_aspect(job)?
+  rc = configure_slices(job, ctx, invalid)?
+  if rc != 0 return rc
+  if abi >= 106
+    configure_color(job)?
+  rc = initialize(job)?
+  if rc != 0
+    note(ctx, 1, 16, 0)?
+    return failure
+  global = extra_enabled(ctx)?
+  if global
+    parameter_sets(job)?
+    size = nal_bytes(bs, 0)?
+    ok = extra_buffer(job, size)?
+    if ok == 0 return nomem
+    extra_copy(job, size)?
+  ok = cpb(job)?
+  if ok == 0 return nomem
+  return 0
+
+fn oh_encoder_frame job ctx bs failure -> result
+  for i in 0..3
+    input(job, i)?
+  picture(job)?
+  intra = i_picture(job)?
+  if intra
+    force_idr(job)?
+  rc = encode(job)?
+  if rc != 0
+    note(ctx, 11, 16, 0)?
+    return failure
+  n, skipped, idr = encoded(job)?
+  if skipped
+    count_skip(ctx)?
+    note(ctx, 12, 48, 0)?
+    return 0
+  global = extra_enabled(ctx)?
+  first = if global then n - 1 else 0
+  total = 0
+  for i in first..n
+    size = nal_bytes(bs, i)?
+    remember(job, i, size)?
+    total += size
+  slices = nal_count(bs, n - 1)?
+  note(ctx, 13, 48, slices)?
+  rc = get_buffer(job, total)?
+  if rc != 0 return rc
+  at = 0
+  for i in first..n
+    size = remembered(job, i)?
+    copy_layer(job, i, at, size)?
+    at += size
+  stamp(job)?
+  if idr
+    key(job)?
+  got(job)?
+  return 0
+
+fn oh_encoder_close ctx -> result
+  has, skip = context(ctx)?
+  if has
+    destroy(ctx)?
+  if skip != 0 && (skip >> 63) == 0
+    note(ctx, 2, 24, skip)?
+  return 0
+
+fn oh_copy dst:mutbytes src:bytes at
+  for i in 0..src.len
+    dst[at + i] = src[i]

@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhwp
+
+extern c create_caps s -> queues exportable enabled = ff_vkhwp_create_caps
+extern c allocate_frame s -> status = ff_vkhwp_allocate_frame
+extern c image_format s i -> fmt = ff_vkhwp_image_format
+extern c create_image s i fmt shared -> status = ff_vkhwp_create_image
+extern c create_sem s i exporting -> status = ff_vkhwp_create_sem
+extern c set_tracking s i shared = ff_vkhwp_set_tracking
+extern c finish_frame s = ff_vkhwp_finish_frame
+extern c discard s = ff_vkhwp_discard
+
+fn create s -> result
+  queues, exportable, enabled = create_caps(s)?
+  exporting = exportable && enabled
+  shared = queues > 1
+  status = allocate_frame(s)?
+  if status return status
+  i = 0
+  while true
+    fmt = image_format(s, i)?
+    if !fmt
+      goto done
+    status = create_image(s, i, fmt, shared)?
+    if status
+      goto failed
+    status = create_sem(s, i, exporting)?
+    if status
+      goto failed
+    set_tracking s i shared ?
+    i += 1
+  done:
+  finish_frame s ?
+  return 0
+  failed:
+  discard s ?
+  return status
+
+extern c export_caps s -> opaque_ok opaque dma_ok dma drm = ff_vkhwp_export_caps
+extern c modifier_list s -> list count = ff_vkhwp_modifier_list
+extern c probe s kind modlist i -> success compatible = ff_vkhwp_probe
+extern c planes s -> count = ff_vkhwp_planes
+extern c allocation_info s i exported = ff_vkhwp_allocation_info
+extern c pool_create s compatible -> status = ff_vkhwp_pool_create
+extern c pool_bind s -> status = ff_vkhwp_pool_bind
+extern c usage s -> dpb dst encode transfer = ff_vkhwp_usage
+extern c pool_prepare s mode -> status = ff_vkhwp_pool_prepare
+extern c wrap s -> buf = ff_vkhwp_wrap
+
+private fn export_type s kind drm previous_flags previous_types -> e c
+  exported = previous_flags
+  compatible = previous_types
+  list = 0
+  n = 1
+  if drm
+    found, count = modifier_list(s)?
+    if found
+      list = found
+      n = count
+  i = 0
+  while i < n
+    success, bits = probe(s, kind, list, i)?
+    if success
+      exported = exported | kind
+      compatible = compatible | bits
+    i += 1
+  return exported, compatible
+
+fn pool s -> result
+  opaque_ok, opaque, dma_ok, dma, drm = export_caps(s)?
+  exported = 0
+  compatible = 0
+  if opaque_ok
+    exported, compatible = export_type(s, opaque, drm, exported, compatible)?
+  if dma_ok && drm
+    exported, compatible = export_type(s, dma, drm, exported, compatible)?
+  n = planes(s)?
+  i = 0
+  while i < n
+    allocation_info s i exported ?
+    i += 1
+  status = pool_create(s, compatible)?
+  if status return 0
+  status = pool_bind(s)?
+  if status
+    goto failed
+  dpb, dst, encode, transfer = usage(s)?
+  mode = 0
+  if dpb && !dst
+    mode = 2
+  else
+    if dst
+      mode = 3
+    else
+      if encode
+        mode = 4
+      else
+        if transfer
+          mode = 1
+  status = pool_prepare(s, mode)?
+  if status
+    goto failed
+  buf = wrap(s)?
+  if buf return buf
+  failed:
+  discard s ?
+  return 0

@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import dynamics.vive
+places: word
+arithmetic wrapping
+resource AudioFrame raw:word
+places frame:AudioFrame
+
+extern c store_plan ctx size hop spacing = vsd_store_plan
+extern c buffers ctx size bins = vsd_buffers
+extern c fill_window ctx = vsd_window
+extern c init_tx ctx channel inverse scale -> status = vsd_plan
+extern c initial_transfer ctx -> status = vsd_initial
+extern c release_channel ctx ch = vsd_free_channel
+extern c release_all ctx = vsd_free_all
+
+fn adrc_setup ctx rate channels oom -> status
+  size, hop, spacing, scale = adrc_plan(rate)?
+  store_plan .. ?
+  bins = size / 2 + 1
+  buffers ctx size bins else failed
+  fill_window ctx ?
+  for ch in 0..channels
+    code = init_tx(ctx, ch, 0, scale)?
+    if code >> 63 return code
+    code = init_tx(ctx, ch, 1, 0x3f800000)?
+    if code >> 63 return code
+  initial_transfer ctx status ?
+  return
+  failed:
+  return oom
+
+fn adrc_destroy ctx channels
+  for ch in 0..channels
+    release_channel .. ?
+  release_all ctx ?
+
+extern c set_option ctx cmd arg res count flags -> status = vsd_option
+extern c parse_transfer ctx arg -> handle code = vsd_parse
+extern c free_transfer handle = vsd_free_transfer
+extern c install_transfer ctx handle = vsd_install_transfer
+resource TransferExpr handle:word
+places expr:TransferExpr
+
+private fn text_equal a b:bytes -> yes
+  if a.len != b.len return 0
+  for i in 0..a.len
+    if a[i] != b[i] return 0
+  return 1
+
+private fn transfer_command name:bytes -> yes
+  if name.len != 8 return 0
+  return name.u64le[0] == 0x726566736e617274
+
+private fn discard take expr
+  unpack expr handle
+  free_transfer handle either
+
+private fn install ctx take expr
+  unpack expr handle
+  install_transfer ctx handle ?
+
+# Reject a malformed transfer before changing the AVOption or replacing its
+# active expression. A rejected command leaves the next frame usable.
+fn adrc_command command current requested:bytes ctx cmd arg res count flags -> status
+  change = transfer_command(command)?
+  if !change
+    set_option .. ?
+    return
+  same = text_equal(current, requested)?
+  if same
+    set_option .. ?
+    return
+  let handle parsed, expr:TransferExpr
+  parse_transfer ctx arg handle parsed ?
+  if parsed >> 63 return parsed
+  pack expr handle
+  let code
+  set_option ctx cmd arg res count flags code else failed
+  if code >> 63
+    discard expr either
+    return code
+  invoke install ctx expr ?
+  return code
+  failed:
+  discard expr either
+  fail
+
+extern c select_layout ctx all -> status = vsd_select
+extern c downstream ctx -> code = vsd_downstream
+extern c stop ctx code = vsd_stop
+extern c consume ctx hop -> raw count = vsd_consume
+extern c ack ctx -> present code pts = vsd_ack
+extern c finish ctx code pts = vsd_finish
+extern c queued ctx -> count = vsd_queued
+extern c ready ctx = vsd_ready
+extern c wanted ctx -> yes = vsd_wanted
+extern c request ctx = vsd_request
+extern c allocate ctx input hop -> raw = vsd_allocate
+extern c capture ctx input output rise fall = vsd_capture
+extern c execute ctx jobs = vsd_execute
+extern c prepare ctx channel = vsd_prepare
+extern c transform ctx channel inverse = vsd_transform
+extern c spectrum ctx channel = vsd_spectrum
+extern c reconstruct ctx channel = vsd_reconstruct
+extern c free_shell raw = vsd_release
+extern c send_shell ctx raw -> status = vsd_send
+
+fn adrc_slice ctx channels slice slices
+  first = channels * slice / slices
+  last = channels * (slice + 1) / slices
+  for channel in first..last
+    prepare .. ?
+    transform ctx channel 0 ?
+    spectrum .. ?
+    transform ctx channel 1 ?
+    reconstruct .. ?
+
+private fn release take frame
+  unpack frame raw
+  free_shell raw either
+
+private fn deliver ctx take frame -> status
+  unpack frame raw
+  send_shell ctx raw status ?
+
+private fn process ctx input channels threads rate attack release_ms hop oom -> status
+  let in_frame out_frame:AudioFrame, raw rise fall
+  raw = input
+  pack in_frame raw
+  adrc_rate rate attack rise else bad_input
+  adrc_rate rate release_ms fall else bad_input
+  allocate ctx input hop raw else no_frame
+  output = raw
+  pack out_frame raw
+  capture ctx input output rise fall else bad_output
+  jobs = if channels < threads then channels else threads
+  execute ctx jobs else bad_output
+  let sent
+  deliver ctx out_frame sent else bad_input
+  release in_frame either
+  if sent >> 63 return sent
+  return 0
+  bad_output:
+  release out_frame either
+  bad_input:
+  release in_frame either
+  fail
+  no_frame:
+  release in_frame either
+  return oom
+
+fn adrc_activate layout:bytes ctx rate channels threads hop attack release_ms oom -> status
+  all = 0
+  if layout.len == 3
+    all = (layout[0] == 97) && (layout[1] == 108) && (layout[2] == 108)
+  code = select_layout(ctx, all)?
+  if code >> 63 return code
+  code = downstream(ctx)?
+  if code
+    stop ctx code ?
+    return 0
+  let raw count
+  consume ctx hop raw count ?
+  if count >> 63 return count
+  if count
+    process ctx raw channels threads rate attack release_ms hop oom status ?
+    return
+  let present reason pts
+  ack ctx present reason pts ?
+  if present
+    finish ctx reason pts ?
+    return 0
+  available = queued(ctx)?
+  if available >= hop
+    ready ctx ?
+  else
+    need = wanted(ctx)?
+    if need
+      request ctx ?
+  return 0

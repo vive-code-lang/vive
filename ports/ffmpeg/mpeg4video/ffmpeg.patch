@@ -1,0 +1,55 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-mp4v     enable checked MPEG-4 Part 2 video syntax and prediction [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_mp4v
+     libsoxr
+     libspeex
+@@ -7371,4 +7373,6 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_mp4v      && { require libvive_mp4v vive_mp4v.h vive_mp4v_prefix -lvive_mp4v;
++                               avcodec_extralibs="$avcodec_extralibs libvive_mp4v_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavcodec/mpeg4video.c
++++ b/libavcodec/mpeg4video.c
+@@ -26,4 +26,8 @@
+ #include "mpeg4data.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_MP4V
++#include <vive_mp4v_common.h>
++#else
+ int ff_mpeg4_get_video_packet_prefix_length(enum AVPictureType pict_type,
+                                             int f_code, int b_code)
+@@ -184,2 +188,4 @@
+     }
+ }
++#endif
++
+--- a/libavcodec/mpeg4video_parser.c
++++ b/libavcodec/mpeg4video_parser.c
+@@ -36,4 +36,8 @@
+ };
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_MP4V
++#include <vive_mp4v_parser.h>
++#else
+ /**
+  * Find the end of the current frame in the bitstream.
+@@ -157,4 +161,6 @@
+ }
+ 
++#endif
++
+ const FFCodecParser ff_mpeg4video_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_MPEG4),

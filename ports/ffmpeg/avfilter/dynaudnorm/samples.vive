@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Dynamic Audio Normalizer, Copyright (c) 2015 LoRd_MuldeR.
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+namespace dyna
+
+private ambient less f64.lt
+private ambient at_most f64.le
+private ambient add f64.add
+private ambient product f64.mul
+private ambient divide f64.div
+private ambient minimum f64.native_expr fmin(x0, x1)
+private ambient magnitude f64.native_expr fabs(x0)
+private ambient sign_from f64.native_expr copysign(x0, x1)
+private ambient peak_of f64.native_expr fmax(x0, fabs(x1))
+private ambient rms f64.native_expr fmax(sqrt(x0 / from_i32(x1)), bits(0x3cb0000000000000))
+private ambient bound f64.native_expr erf(bits(0x3fec5bf891b4ef6b) * (x1 / x0)) * x0
+private ambient least_gain f64.native_expr fmin(x0, fmin(x1, x2))
+private ambient average_weight f64.native_expr bits(0x3ff0000000000000) / from_i32(x0)
+# Each frame interpolates from a falling weight of one to zero.
+private ambient fade_step f64.native_expr -bits(0x3ff0000000000000) / from_i32(x0)
+private ambient fade_left f64.native_expr bits(0x3ff0000000000000) + (x0 * (from_i32(x1) + bits(0x3ff0000000000000)))
+# FFmpeg folds the two constant complementary weights before processing samples.
+private ambient smooth_dc f64.native_expr bits(0x3fb999999999999a) * x0 + bits(0x3feccccccccccccd) * x1
+private ambient smooth_compress f64.native_expr bits(0x3fd5555555555555) * x0 + bits(0x3fe5555555555556) * x1
+private ambient blend f64.native_expr x0 * x1 + (bits(0x3ff0000000000000) - x0) * x2
+private ambient compression_limit f64.native_expr fmin(bits(0x3ff0000000000000), x0 * x1)
+private ambient scale_i63 f64.native_expr x0 * bits(0x43e0000000000000)
+private ambient halve f64.native_expr x0 / bits(0x4000000000000000)
+extern c libc_llrint raw -> integer = vdyn_llrint
+
+private fn rounded value:f64 -> integer
+  native_f64_rint_i64 value integer else library
+  return
+  library:
+  raw = value.bits
+  libc_llrint raw integer ?
+
+private fn fade previous current step:f64, position -> value:f64
+  let weight:f64
+  invoke fade_left step position weight ?
+  invoke blend weight previous current value ?
+
+private ambient region_product f64.region_expr x0 * x0
+private ambient region_sum f64.region_expr x0 + x1
+private ambient region_weighted f64.region_expr ordered x0 + x1 * x2
+private ambient sample_count f64.from_u32
+private ambient reciprocal f64.region_expr bits(0x3ff0000000000000) / x0
+private ambient position_left f64.region_expr bits(0x3ff0000000000000) - (x0 * (x1 + bits(0x3ff0000000000000)))
+private ambient position_right f64.region_expr bits(0x3ff0000000000000) - x0
+private ambient interpolated f64.region_expr x0 * x1 + x2 * x3
+private ambient remove_bias f64.region_expr x0 - x1
+static for (ord,wire) in [(le,u64le),(be,u64be)]
+  private fn energy_{ord} plane:bytes count seed -> answer
+    let running value squared next:f64
+    fp.from_bits running seed
+    for i in 0..count
+      raw = plane.wire[i * 8]?
+      fp.from_bits value raw
+      # pow_2 returns its rounded result before the caller adds it.
+      invoke region_product value squared ?
+      invoke region_sum running squared next ?
+      running = next
+      drop value, squared, next
+    answer = running.bits
+
+  private fn average_{ord} plane:bytes count:word, weight:f64 -> answer:f64
+    let running value next:f64
+    fp.from_bits running 0
+    for i in 0..count
+      raw = plane.wire[i * 8]?
+      fp.from_bits value raw
+      invoke region_weighted running value weight next ?
+      running = next
+      drop value, next
+    answer = running
+
+  private fn correct_{ord} plane:mutbytes count:word, previous current:f64
+    let length step pos left right gain sample result:f64
+    invoke sample_count count length ?
+    invoke reciprocal length step ?
+    for i in 0..count
+      invoke sample_count i pos ?
+      invoke position_left step pos left ?
+      invoke position_right left right ?
+      invoke interpolated left previous right current gain ?
+      # The compound subtraction reads its destination after evaluating
+      # the fade. That order also preserves the native choice of NaN payload.
+      raw = plane.wire[i * 8]?
+      fp.from_bits sample raw
+      invoke remove_bias sample gain result ?
+      plane.wire[i * 8] = result.bits
+      drop result, gain, sample, left, right, pos
+
+# Carry the accumulators through successive planes to preserve sample order in
+# coupled mode. Bit 0 requests a peak, bit 1 the unnormalized sum of squares.
+fn measure plane:bytes mask peak energy big -> peak_out energy_out
+  let high value:f64
+  fp.from_bits high peak
+  count = plane.len >> 3
+  if mask & 1
+    for i in 0..count
+      raw = plane.u64(big)[i * 8]?
+      fp.from_bits value raw
+      high = peak_of(high, value)?
+  accumulated = energy
+  if mask & 2
+    if big
+      accumulated = energy_be(plane, count, energy)?
+    else
+      accumulated = energy_le(plane, count, energy)?
+  return high.bits, accumulated
+
+fn dc plane:mutbytes old first bypass big -> next
+  let average previous corrected weight:f64
+  n = plane.len >> 3
+  invoke average_weight n weight ?
+  if big
+    invoke average_be plane n weight average ?
+  else
+    invoke average_le plane n weight average ?
+  previous = average
+  corrected = average
+  if !first
+    fp.from_bits previous old
+    corrected = smooth_dc(average, previous)?
+  if !bypass
+    if big
+      invoke correct_be plane n previous corrected ?
+    else
+      invoke correct_le plane n previous corrected ?
+  return corrected.bits
+
+private fn actual_threshold threshold:f64 -> actual:f64
+  let epsilon limit step one current trial scaled limited:f64
+  fp.from_bits epsilon 0x3cb0000000000000
+  fp.from_bits limit 0x3feffffffffffffe
+  above = less(epsilon, threshold)?
+  below = less(threshold, limit)?
+  if !(above & below)
+    actual = threshold
+    return
+  fp.from_bits step 0x3ff0000000000000
+  one = step
+  current = threshold
+  refine:
+  more = less(epsilon, step)?
+  if !more
+    actual = current
+    return
+  trial = add(current, step)?
+  scaled = scale_i63(trial)?
+  new_int = rounded(scaled)?
+  scaled = scale_i63(current)?
+  old_int = rounded(scaled)?
+  # llrint results are signed, including the target's overflow result.
+  if (old_int ^ 0x8000000000000000) < (new_int ^ 0x8000000000000000)
+    limited = bound(trial, one)?
+    fits = at_most(limited, threshold)?
+    if fits
+      current = trial
+      goto refine
+  step = halve(step)?
+  goto refine
+
+fn compression_setup energy samples factor previous first coupled -> next previous_actual current_actual
+  let sum k deviation threshold prior level a b:f64
+  fp.from_bits sum energy
+  fp.from_bits k factor
+  divisor = samples - 1
+  invoke rms sum divisor deviation ?
+  threshold = compression_limit(k, deviation)?
+  if !coupled
+    threshold = actual_threshold(threshold)?
+  prior = threshold
+  level = threshold
+  if !first
+    fp.from_bits prior previous
+    level = smooth_compress(threshold, prior)?
+  a = actual_threshold(prior)?
+  b = actual_threshold(level)?
+  return level.bits, a.bits, b.bits
+
+fn compress plane:mutbytes previous_actual current_actual big
+  let previous current step threshold sample mag limited:f64
+  fp.from_bits previous previous_actual
+  fp.from_bits current current_actual
+  n = plane.len >> 3
+  invoke fade_step n step ?
+  for i in 0..n
+    at = i * 8
+    raw = plane.u64(big)[at]?
+    fp.from_bits sample raw
+    invoke fade previous current step i threshold ?
+    mag = magnitude(sample)?
+    limited = bound(threshold, mag)?
+    sample = sign_from(limited, sample)?
+    plane.u64(big)[at] = sample.bits
+    drop threshold
+
+fn local_gain peak energy samples target_peak target_rms max_amplification threshold expr_value has_expr -> gain threshold_bits
+  let high sum target target_level limit floor top ceiling rms_gain curve_gain local level epsilon:f64
+  fp.from_bits high peak
+  fp.from_bits target target_peak
+  fp.from_bits target_level target_rms
+  fp.from_bits limit max_amplification
+  fp.from_bits floor threshold
+  fp.from_bits epsilon 0x3cb0000000000000
+  fp.from_bits top 0x7fefffffffffffff
+  ceiling = divide(target, high)?
+  rms_gain = top
+  curve_gain = top
+  use_rms = less(epsilon, target_level)?
+  if use_rms
+    fp.from_bits sum energy
+    level = rms(sum, samples)?
+    rms_gain = divide(target_level, level)?
+  if has_expr
+    fp.from_bits level expr_value
+    curve_gain = divide(level, high)?
+  local = least_gain(curve_gain, ceiling, rms_gain)?
+  local = bound(limit, local)?
+  above = less(floor, high)?
+  if above return local.bits, 0x3ff0000000000000
+  return local.bits, 0
+
+fn amplify src:bytes dst:mutbytes previous next big
+  let prior current step gain value:f64
+  fp.from_bits prior previous
+  fp.from_bits current next
+  n = dst.len >> 3
+  invoke fade_step n step ?
+  for i in 0..n
+    at = i * 8
+    raw = 0
+    if src.len
+      raw = src.u64(big)[at]?
+    else
+      raw = dst.u64(big)[at]?
+    fp.from_bits value raw
+    invoke fade prior current step i gain ?
+    value = product(value, gain)?
+    dst.u64(big)[at] = value.bits
+    drop gain
+
+fn pad dst:mutbytes alternate apply_dc bias peak target_rms big
+  let value correction target target_level epsilon sample:f64
+  fp.from_bits epsilon 0x3cb0000000000000
+  value = epsilon
+  if !alternate
+    fp.from_bits target peak
+    fp.from_bits target_level target_rms
+    value = target
+    valid = less(epsilon, target_level)?
+    if valid
+      value = minimum(target, target_level)?
+  fp.from_bits correction bias
+  for i in 0..(dst.len >> 3)
+    sample = value
+    if apply_dc
+      if i & 1
+        sample = -value
+      sample = add(sample, correction)?
+    dst.u64(big)[i * 8] = sample.bits

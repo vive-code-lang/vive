@@ -1,0 +1,115 @@
+--- a/configure
++++ b/configure
+@@ -271,2 +271,3 @@
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
++  --enable-libvive-mxf-inspect enable Surface MXF elementary packet inspection [no]
+   --enable-librist         enable RIST via librist [no]
+@@ -2079,2 +2080,3 @@
+     librav1e
++    libvive_mxf_inspect
+     librist
+@@ -7363,2 +7365,6 @@
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
++enabled libvive_mxf_inspect && { require_headers mxf_inspect.h;
++    test_ldflags -lvive_mxf_inspect || die "ERROR: libvive_mxf_inspect not found";
++    libvive_mxf_inspect_extralibs="-lvive_mxf_inspect"
++    avformat_extralibs="$avformat_extralibs libvive_mxf_inspect_extralibs"; }
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+--- a/libavformat/mxfenc.c
++++ b/libavformat/mxfenc.c
+@@ -2295,2 +2295,6 @@
+ 
++#if CONFIG_LIBVIVE_MXF_INSPECT
++#include <mxf_inspect_entries.h>
++#endif
++
+ static const struct {
+@@ -2309,2 +2313,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_prores(s, st, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+@@ -2329,2 +2336,3 @@
+     return 1;
++#endif
+ }
+@@ -2360,2 +2368,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_dnxhd(s, st, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+@@ -2395,2 +2406,3 @@
+     return 1;
++#endif
+ }
+@@ -2425,2 +2437,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_dv(s, st, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+@@ -2482,2 +2497,3 @@
+     return 1;
++#endif
+ }
+@@ -2519,2 +2535,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_h264(s, st, pkt, e);
++#else
+     MXFContext *mxf = s->priv_data;
+@@ -2633,4 +2652,6 @@
+     return 1;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_INSPECT
+ static inline int get_ffv1_unsigned_symbol(RangeCoder *c, uint8_t *state) {
+@@ -2656,2 +2677,3 @@
+ }
++#endif
+ #define FFV1_CONTEXT_SIZE 32
+@@ -2659,2 +2681,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_ffv1(s, st, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+@@ -2706,2 +2731,3 @@
+     return 1;
++#endif
+ }
+@@ -2710,2 +2736,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_jpeg2000(s, st, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+@@ -2755,2 +2784,3 @@
+     return 1;
++#endif
+ }
+@@ -2770,2 +2800,5 @@
+ 
++#if CONFIG_LIBVIVE_MXF_INSPECT
++#include <mxf_inspect_adapter.h>
++#else
+ static const UID *mxf_get_mpeg2_codec_ul(AVCodecParameters *par)
+@@ -2789,2 +2822,3 @@
+ }
++#endif
+ 
+@@ -2793,2 +2827,5 @@
+ {
++#if CONFIG_LIBVIVE_MXF_INSPECT
++    return mxfi_mpeg2(s, st, pkt, e);
++#else
+     MXFStreamContext *sc = st->priv_data;
+@@ -2857,2 +2894,3 @@
+     return 1;
++#endif
+ }

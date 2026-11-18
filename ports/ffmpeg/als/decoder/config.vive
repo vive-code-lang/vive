@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 ALS decoder, adapted from FFmpeg, copyright 2009 Thilo Borgmann.
+import ../../../../core/std/bit_reader.vive
+places: word
+arithmetic wrapping
+
+# AVCodec owns the channel map for the rest of the decoder's lifetime.
+extern c noescape allocate_map ctx, src:bytes, pos channels width big -> next success = ff_vive_als_channel_map
+
+fn als_map src:bytes, positions:mutbytes, start channels width big -> next sorted
+  for i in 0..channels
+    positions.u32(big)[4*i] = 0xffffffff
+  pos = start
+  for i in 0..channels
+    target = bits_read(src, edit pos, width)?
+    if target >= channels || positions.u32(big)[target * 4] != 0xffffffff return pos, 0
+    positions.u32(big)[target * 4] = i
+  return pos, 1
+
+# Effects independently publish the fixed profile, current frame size, optional
+# loudspeaker configuration and CRC. Failed admission retains earlier writes.
+fn als_config ctx, src:bytes, fields:mutbytes, start channels max_order sane_channels big verify -> effects reason
+  limit = src.len << 3
+  if start + 240 > limit return 0, 1
+  pos = start
+  magic = bits_read(src, edit pos, 32)?
+  pos += 32
+  samples = bits_read(src, edit pos, 32)?
+  pos += 19
+  resolution = bits_read(src, edit pos, 3)?
+  floating = bits_read(src, edit pos, 1)?
+  msb = bits_read(src, edit pos, 1)?
+  frame_minus1 = bits_read(src, edit pos, 16)?
+  distance = bits_read(src, edit pos, 8)?
+  ra = bits_read(src, edit pos, 2)?
+  adaptive = bits_read(src, edit pos, 1)?
+  table_id = bits_read(src, edit pos, 2)?
+  ltp = bits_read(src, edit pos, 1)?
+  order = bits_read(src, edit pos, 10)?
+  block = bits_read(src, edit pos, 2)?
+  bgmc = bits_read(src, edit pos, 1)?
+  sb = bits_read(src, edit pos, 1)?
+  joint = bits_read(src, edit pos, 1)?
+  multi = bits_read(src, edit pos, 1)?
+  layout = bits_read(src, edit pos, 1)?
+  sort = bits_read(src, edit pos, 1)?
+  crc = bits_read(src, edit pos, 1)?
+  rls = bits_read(src, edit pos, 1)?
+  pos += 6
+  write fields[0] u32le(samples, resolution, floating, msb, frame_minus1 + 1, distance, ra, adaptive, table_id, ltp)
+  write fields[40] u32le(order, block, bgmc, sb, joint, multi, layout, sort, crc, rls)
+  if order > max_order return 1, 2
+  if magic != 0x414c5300 return 1, 1
+  if channels > sane_channels return 1, 3
+  if channels == 0 return 1, 1
+  mask = 3
+  if layout
+    info = bits_read(src, edit pos, 16)?
+    fields.u32le[80] = info
+    mask |= 4
+  if sort && channels > 1
+    width = 0
+    capacity = 1
+    while capacity < channels
+      capacity <<= 1
+      width += 1
+    if pos + channels * width + 7 > limit return mask, 1
+    end, allocated = allocate_map(ctx, src, pos, channels, width, big)?
+    if !allocated return mask, 4
+    pos = (end + 7) & (0 - 8)
+  if pos + 64 > limit return mask, 1
+  header = bits_read(src, edit pos, 32)?
+  trailer = bits_read(src, edit pos, 32)?
+  if header == 0xffffffff
+    header = 0
+  if trailer == 0xffffffff
+    trailer = 0
+  skip = (header + trailer) << 3
+  if pos + skip > limit return mask, 1
+  if skip > 0x7fffffff return mask, 5
+  pos += skip
+  if crc
+    if pos + 32 > limit return mask, 1
+    if verify
+      value = bits_read(src, edit pos, 32)?
+      fields.u32le[84] = value ^ 0xffffffff
+      mask |= 8
+  return mask, 0
+
+fn als_profile floating resolution rate multi channels -> bits storage rice lag buffers status
+  width = (resolution + 1) * 8
+  native = 16
+  if resolution > 1
+    native = 32
+  if floating
+    width = native = 32
+  select.lt limit 1 resolution 31 15
+  delay = 8
+  if rate >= 96000
+    delay += 1
+  if rate >= 192000
+    delay += 1
+  select.eq count multi 0 1 channels
+  if !floating && width > 32 return width, native, 0, 0, 0, 1
+  if count * count > 0x7fffffff return width, native, limit, delay, count, 2
+  return width, native, limit, delay, count, 0

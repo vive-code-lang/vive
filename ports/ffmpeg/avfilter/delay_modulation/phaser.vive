@@ -1,0 +1,146 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Audio phaser, FFmpeg 8.1.1 (Paul B Mahol, 2013).
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+
+private ambient delay_length f64.expr x0 * x1 * x2 + x3
+private ambient period f64.expr x0 / x1 + x2
+private ambient feedback_sample f64.expr x0 * x1 + x2 * x3
+private ambient gain_limit f64.expr x0 - x1 * x1
+private ambient dry_ratio f64.expr x0 / (x1 - x2)
+private ambient reciprocal f64.expr x0 / x1
+private ambient below f64.lt
+
+extern c allocate_phaser link delays waves channels = vde_phaser_allocate
+extern c generate_phaser link low high phase = vde_phaser_wave
+
+fn phaser_setup link rate channels delay speed invalid oom -> status
+  let sr ms half d f span wave:f64, delays waves
+  fp.from_bits d delay
+  fp.from_bits f speed
+  fp.from_bits ms 0x3f50624dd2f1a9fc
+  fp.from_bits half 0x3fe0000000000000
+  invoke ambient_f64_from_u32 rate sr ?
+  invoke delay_length d ms sr half span ?
+  invoke ambient_f64_trunc_i32 span delays else bad
+  guard delays != 0 else bad
+  invoke period sr f half wave ?
+  invoke ambient_f64_trunc_i32 wave waves else bad
+  invoke allocate_phaser link delays waves channels else no_mem
+  let ceiling:f64
+  invoke ambient_f64_from_u32 delays ceiling ?
+  upper = ceiling.bits
+  invoke generate_phaser link 0x3ff0000000000000 upper 0x3ff921fb54442d18 ?
+  return 0
+  no_mem:
+  return oom
+  bad:
+  return invalid
+
+fn phaser_warnings input_gain output_gain decay -> flags
+  let gain out feedback one limit ratio reciprocal_value:f64
+  fp.from_bits gain input_gain
+  fp.from_bits out output_gain
+  fp.from_bits feedback decay
+  fp.from_bits one 0x3ff0000000000000
+  invoke gain_limit one feedback limit ?
+  let input_warning output_warning
+  invoke below limit gain input_warning ?
+  invoke dry_ratio gain one feedback ratio ?
+  invoke reciprocal one out reciprocal_value ?
+  invoke below reciprocal_value ratio output_warning ?
+  flags = input_warning | (output_warning << 1)
+
+private fn read_sample data:bytes at big kind -> sample:f64
+  if kind == 3
+    raw = data.u64(big)[at]?
+    fp.from_bits sample raw
+    return
+  if kind == 2
+    let value:f32
+    raw = data.u32(big)[at]?
+    fp.from_bits value raw ?
+    invoke ambient_f64_from_f32 value sample ?
+    return
+  if kind == 1
+    bits = data.u32(big)[at]?
+    sext signed bits 32
+    goto integer
+  bits = data.u16(big)[at]?
+  sext signed bits 16
+  integer:
+  invoke ambient_f64_from_i32 signed sample ?
+
+private fn write_sample edit dst:mutbytes at big kind:word, sample:f64
+  if kind == 3
+    bits = sample.bits
+    dst.u64(big)[at] = bits
+    return
+  if kind == 2
+    let value:f32
+    invoke ambient_f32_from_f64 sample value ?
+    bits = value.bits
+    dst.u32(big)[at] = bits
+    return
+  let value
+  invoke native_f64_trunc_i32 sample value ?
+  if kind == 1
+    value &= 4294967295
+    dst.u32(big)[at] = value
+    return
+  value &= 65535
+  dst.u16(big)[at] = value
+
+# Packed samples use one interleaved ring. Planar samples supply one channel's
+# ring per call. Delay is advanced before the current input is stored.
+fn phaser_row src:bytes edit dst ring:mutbytes wave:bytes lanes kind input_gain output_gain strength start head big -> next_phase next_cursor
+  let input output feedback current delayed value result:f64
+  fp.from_bits input input_gain
+  fp.from_bits output output_gain
+  fp.from_bits feedback strength
+  guard lanes != 0, kind <= 3
+  size = 4
+  if kind == 0
+    size = 2
+  if kind == 3
+    size = 8
+  block = lanes << 3
+  frames = ring.len / block
+  phases = wave.len >> 2
+  phase, cursor = start, head
+  at = 0
+  while at < dst.len
+    lookup = phase << 2
+    lag = wave.u32(big)[lookup]?
+    previous = cursor +% lag
+    if previous >= frames
+      previous -%= frames
+    cursor +%= 1
+    if cursor == frames
+      cursor = 0
+    read = previous *% block
+    write = cursor *% block
+    for c in 0..lanes
+      if src.len == 0
+        invoke read_sample dst at big kind current ?
+        goto mix
+      invoke read_sample src at big kind current ?
+      mix:
+      stored = ring.u64(big)[read]?
+      fp.from_bits delayed stored
+      invoke feedback_sample current input delayed feedback value ?
+      bits = value.bits
+      ring.u64(big)[write] = bits
+      invoke ambient_f64_mul value output result ?
+      invoke write_sample dst at big kind result ?
+      drop current, value, result
+      read +%= 8
+      write +%= 8
+      at +%= size
+    phase +%= 1
+    if phase == phases
+      phase = 0
+  next_phase, next_cursor = phase, cursor

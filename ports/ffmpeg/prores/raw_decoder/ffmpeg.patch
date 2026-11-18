@@ -1,0 +1,61 @@
+--- a/configure
++++ b/configure
+@@ -246,4 +246,5 @@
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
++  --enable-libvive-prores-raw-decoder use the checked ProRes RAW decoder [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+@@ -2058,4 +2059,5 @@
+     libjxl
+     libklvanc
++    libvive_prores_raw_decoder
+     libkvazaar
+     liblc3
+@@ -7284,4 +7286,6 @@
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
++enabled libvive_prores_raw_decoder && { require libvive_prores_raw_decoder raw_decoder_vive.h vive_prores_raw_coefficients -lvive_prores_raw_decoder;
++                                avcodec_extralibs="$avcodec_extralibs libvive_prores_raw_decoder_extralibs"; }
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+--- a/libavcodec/prores_raw.c
++++ b/libavcodec/prores_raw.c
+@@ -59,6 +59,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_PRORES_RAW_DECODER
++#include "ff_tile.h"
++#else
+ static uint16_t get_value(GetBitContext *gb, int16_t codebook)
+ {
+     const int16_t switch_bits = codebook >> 8;
+@@ -295,6 +298,8 @@
+     return ret;
+ }
+ 
++#endif
++
+ static int decode_tiles(AVCodecContext *avctx, void *arg,
+                         int n, int thread_nb)
+ {
+@@ -319,6 +324,9 @@
+     return ff_get_format(avctx, pix_fmts);
+ }
+ 
++#if CONFIG_LIBVIVE_PRORES_RAW_DECODER
++#include "ff_frame.h"
++#else
+ static int decode_frame(AVCodecContext *avctx,
+                         AVFrame *frame, int *got_frame_ptr,
+                         AVPacket *avpkt)
+@@ -509,6 +517,8 @@
+ 
+     return avpkt->size;
+ }
++
++#endif
+ 
+ static av_cold int decode_end(AVCodecContext *avctx)
+ {

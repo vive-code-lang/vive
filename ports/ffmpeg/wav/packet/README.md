@@ -1,0 +1,5 @@
+# Shared WAV and Wave64 packets
+
+The registered callbacks choose audio packets, IEC61937 bursts or the interleaved video of an SMV stream. RIFF chunk sizes exclude the eight-byte header and use even alignment. Wave64 sizes include a 24-byte GUID header and use eight-byte alignment. The checked reader advances across empty or exhausted data as FFmpeg does, rounds packet sizes to complete audio blocks, publishes the packet, and restores the audio cursor after a video read. [Packet reader](read.vive) · [SMV cursor](smv.vive)
+
+The seek callback clears EOF state, chooses the correct audio or video time base, updates the SMV block, and either delegates to an audio index or calls the shared PCM seek implementation. Enable `--enable-libvive-wav-packet` and `--enable-libvive-wav-input` in the combined build. The Wave64 public checker also covers the original WAV, RIFX, IEC61937 and SMV recordings. [Seek calculation](seek.vive) · [SPDIF and stream setup](../input/spdif.vive) · [Run checks](../../w64/README.md)

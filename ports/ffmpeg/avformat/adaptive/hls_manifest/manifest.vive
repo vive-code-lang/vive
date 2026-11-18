@@ -1,0 +1,269 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/hls.c, Martin Storsjo and the FFmpeg authors.
+import ../../../../../core/std/ascii_prefix.vive
+import ../../../../../core/std/ascii_signed.vive
+import ../../../../../core/std/ascii_unsigned.vive
+import ../../../../../core/std/byte_search.vive
+places: word
+arithmetic wrapping
+
+extern c noescape read_line job edit line:mutbytes -> length = ff_vive_hlm_line
+extern c eof job -> end = ff_vive_hlm_eof
+extern c begin job = ff_vive_hlm_begin
+extern c attrs_clear job kind = ff_vive_hlm_clear
+extern c noescape attr job id, value:bytes = ff_vive_hlm_attr
+extern c rendition job = ff_vive_hlm_rendition
+extern c variant job -> ok = ff_vive_hlm_variant
+extern c ensure job -> rc = ff_vive_hlm_ensure
+extern c property job field value = ff_vive_hlm_property
+extern c alloc_segment job init -> seg = ff_vive_hlm_alloc
+extern c free_segment job seg init = ff_vive_hlm_free
+extern c set_iv job seg explicit = ff_vive_hlm_iv
+extern c resolve job seg field -> rc = ff_vive_hlm_resolve
+extern c validate job seg -> rc = ff_vive_hlm_validate
+extern c commit_segment job seg duration method size offset = ff_vive_hlm_commit
+extern c install_init job seg = ff_vive_hlm_init
+extern c parse_float job at single -> bits = ff_vive_hlm_float
+extern c notice job kind arg = ff_vive_hlm_notice
+extern c read_iv job = ff_vive_hlm_read_iv
+extern c history job -> previous count start first timestamp = ff_vive_hlm_history
+extern c history_time job at -> duration = ff_vive_hlm_history_time
+extern c history_update job time = ff_vive_hlm_history_update
+extern c finish job = ff_vive_hlm_finish
+private ambient mul64 f64.mul
+private ambient mul32 f32.mul
+private ambient widen f64.from_f32
+private ambient trunc64 f64.trunc_i64
+private ambient lt f64.lt
+private ambient gt f64.gt
+
+private fn prefix src:bytes at, name:bytes -> ok
+  yes = 0
+  ascii_prefix(src, at, name, 0, edit yes)?
+  return yes
+
+private fn equal src key:bytes -> ok
+  if src.len != key.len return 0
+  return prefix(src, 0, key)?
+
+private fn space c -> yes
+  return c == 32 || (c >= 9 && c <= 13)
+
+private fn kind line:bytes -> tag offset
+  static for (name, id, n) in [("#EXT-X-STREAM-INF:",1,18),("#EXT-X-KEY:",2,11),("#EXT-X-MEDIA:",3,13),("#EXT-X-TARGETDURATION:",4,22),("#EXT-X-MEDIA-SEQUENCE:",5,22),("#EXT-X-PLAYLIST-TYPE:",6,21),("#EXT-X-MAP:",7,11),("#EXT-X-START:",8,13),("#EXT-X-ENDLIST",9,14),("#EXTINF:",10,8),("#EXT-X-BYTERANGE:",11,17)]
+    if prefix(line, 0, name)? return id, n
+  return 0, 0
+
+# Identify one field of the variant, key, map or rendition records. FFmpeg's
+# key callback receives a span including the trailing equals sign.
+private fn field tag, key:bytes -> index
+  static for (group, name, id) in [(1,"BANDWIDTH=",1),(1,"AUDIO=",2),(1,"VIDEO=",3),(1,"SUBTITLES=",4),(2,"METHOD=",5),(2,"URI=",6),(2,"IV=",7),(3,"TYPE=",8),(3,"URI=",9),(3,"GROUP-ID=",10),(3,"LANGUAGE=",11),(3,"ASSOC-LANGUAGE=",12),(3,"NAME=",13),(3,"DEFAULT=",14),(3,"FORCED=",15),(3,"CHARACTERISTICS=",16),(7,"URI=",17),(7,"BYTERANGE=",18)]
+    if tag == group && equal(key, name)? return id
+  return 0
+
+private fn attributes job tag, line:bytes begin edit value:mutbytes -> method explicit
+  at, encryption, has_iv = begin, 0, 0
+  attrs_clear(job, tag)?
+  while at < line.len
+    c = line[at]
+    if space(c)? || c == 44
+      at += 1
+      continue
+    sep = byte_find(line, at, 61)?
+    if sep == line.len
+      break
+    n = sep + 1 - at
+    invoke field tag line[at,n] id ?
+    at = sep + 1
+    used = 0
+    if at < line.len && line[at] == 34
+      at += 1
+      while at < line.len && line[at] != 34
+        if line[at] == 92
+          if at + 1 == line.len
+            break
+          at += 1
+        write value[edit used] u8(line[at])
+        at += 1
+      if at < line.len && line[at] == 34
+        at += 1
+    else
+      while at < line.len && !space(line[at])? && line[at] != 44
+        write value[edit used] u8(line[at])
+        at += 1
+    if id
+      invoke attr job id value[0,used] ?
+      if id == 5
+        # The upstream method array holds 10 bytes plus its terminator.
+        length = min(10, used)
+        encryption = 0
+        invoke equal value[0,length] "AES-128" aes ?
+        invoke equal value[0,length] "SAMPLE-AES" sample ?
+        if aes
+          encryption = 1
+        else if sample
+          encryption = 2
+        drop aes
+        drop sample
+      else if id == 7
+        has_iv = used >= 2 && value[0] == 48 && (value[1] | 32) == 120
+    drop id
+  if has_iv
+    read_iv(job)?
+  return encryption, has_iv
+
+private fn integer src:bytes at -> n
+  end, value, overflow = ascii_signed(src, at, 10)?
+  return value
+
+private fn time_offset job at -> micros
+  let f factor product:f32, wide:f64
+  bits = parse_float(job, at, 1)?
+  fp.from_bits f bits ?
+  fp.from_bits factor 0x49742400 ?
+  invoke mul32 f factor product ?
+  invoke widen product wide ?
+  return trunc64(wide)?
+
+private fn duration job at -> micros
+  let f factor product high zero:f64
+  bits = parse_float(job, at, 0)?
+  fp.from_bits f bits
+  fp.from_bits factor 0x412e848000000000
+  fp.from_bits high 0x43e0000000000000
+  fp.from_bits zero 0
+  invoke mul64 f factor product ?
+  if lt(product, zero)? || gt(product, high)? || (product.bits & 0x7fffffffffffffff) > 0x7ff0000000000000
+    notice(job, 3, product.bits)?
+    return 0
+  return trunc64(product)?
+
+private fn segment job init explicit method time size offset nomem invalid -> rc
+  seg = alloc_segment(job, init)?
+  if !seg return nomem
+  set_iv(job, seg, explicit)?
+  if method
+    status = resolve(job, seg, 1)?
+    if status
+      free_segment(job, seg, init)?
+      return status
+  if init
+    install_init(job, seg)?
+    property(job, 5, method)?
+    return 0
+  status = resolve(job, seg, 0)?
+  if !status
+    status = validate(job, seg)?
+  if status
+    free_segment(job, seg, init)?
+    return status
+  us = time
+  if time < 1000 || time >> 63
+    notice(job, 4, seg)?
+    us = 1000
+  commit_segment(job, seg, us, method, size, if size >> 63 then 0 else offset)?
+  return 0
+
+fn hls_manifest_parse job edit line:mutbytes edit value:mutbytes, invalid nomem -> status
+  n = read_line(job, edit line)?
+  invoke equal line[0,n] "#EXTM3U" valid ?
+  if !valid return invalid
+  begin(job)?
+  variant_pending, segment_pending, method, explicit, usec, offset, size = 0, 0, 0, 0, 0, 0, 0xffffffffffffffff
+  while !eof(job)?
+    n = read_line(job, edit line)?
+    invoke kind line[0,n] tag at ?
+    if tag == 1 || tag == 2 || tag == 3 || tag == 7
+      if tag == 7
+        rc = ensure(job)?
+        if rc return rc
+      invoke attributes job tag line[0,n] at value m iv ?
+      if tag == 1
+        variant_pending = 1
+      else if tag == 2
+        method, explicit = m, iv
+      else if tag == 3
+        rendition(job)?
+      else
+        rc = segment(job, 1, explicit, method, usec, size, offset, nomem, invalid)?
+        if rc return rc
+      drop m
+      drop iv
+    else if tag >= 4 && tag <= 8
+      rc = ensure(job)?
+      if rc return rc
+      if tag == 4
+        invoke integer line[0,n] at seconds ?
+        if seconds >= 9223372036854 return invalid
+        property(job, 0, seconds * 1000000)?
+        drop seconds
+      else if tag == 5
+        invoke ascii_unsigned_decimal line[0,n] at 0xffffffffffffffff end seq over ?
+        if seq > 0x3fffffffffffffff
+          notice(job, 0, 0)?
+        property(job, 1, seq & 0x3fffffffffffffff)?
+        drop end
+        drop seq
+        drop over
+      else if tag == 6
+        len = n - at
+        invoke equal line[at,len] "EVENT" event ?
+        invoke equal line[at,len] "VOD" vod ?
+        if event || vod
+          property(job, 2, if event then 1 else 2)?
+        drop event
+        drop vod
+      else
+        invoke prefix line[0,n] at "TIME-OFFSET=" okay ?
+        if okay
+          property(job, 3, time_offset(job, at + 12)?)?
+        else
+          notice(job, 1, 0)?
+        drop okay
+    else if tag == 9
+      property(job, 4, 1)?
+    else if tag == 10
+      usec = duration(job, at)?
+      segment_pending = 1
+    else if tag == 11
+      invoke integer line[0,n] at s ?
+      size = s
+      invoke byte_find line[0,n] at 64 separator ?
+      if separator < n
+        after = separator + 1
+        invoke integer line[0,n] after absolute ?
+        offset = absolute
+        drop absolute
+      if size >> 63 || (offset ^ 0x8000000000000000) > ((0x7fffffffffffffff - size) ^ 0x8000000000000000) return invalid
+      drop s
+      drop separator
+    else if n && line[0] == 35
+      notice(job, 2, 0)?
+    else if n
+      if variant_pending
+        if !variant(job)? return nomem
+        variant_pending = 0
+      if segment_pending
+        rc = ensure(job)?
+        if rc return rc
+        rc = segment(job, 0, explicit, method, usec, size, offset, nomem, invalid)?
+        if rc return rc
+        segment_pending = 0
+        if size >> 63
+          offset = 0
+        else
+          offset += size
+        size = 0xffffffffffffffff
+    drop tag
+    drop at
+  previous, count, start, first, timestamp = history(job)?
+  if previous
+    if (start ^ 0x8000000000000000) > (first ^ 0x8000000000000000) && timestamp != 0x8000000000000000
+      updated = timestamp
+      for i in 0..min(count, start - first)
+        updated += history_time(job, i)?
+      history_update(job, updated)?
+    else if (start ^ 0x8000000000000000) < (first ^ 0x8000000000000000)
+      notice(job, 5, 0)?
+  finish(job)?
+  return 0

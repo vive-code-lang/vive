@@ -26,8 +26,9 @@ def check(build, library, clips, cc):
         subprocess.run(["git", "apply", "--include=" + str(relative), HERE / "ffmpeg.patch"],
                        cwd=tmp, env=env | {"GIT_CEILING_DIRECTORIES": str(tmp.parent)}, check=True)
         common = [cc, "-std=c11", "-O2", "-I", build, "-I", stock, "-I", stock / "libavcodec",
-                  "-I", HERE]
+                  "-I", HERE, "-I", library.parent]
         observations = []
+        traces = []
         for candidate in (False, True):
             command = ([*common[:1], "-DCONFIG_LIBVIVE_NAL_HEADERS=1", "-I", tmp, *common[1:]]
                        if candidate else common)
@@ -36,6 +37,10 @@ def check(build, library, clips, cc):
                             build / "libavutil/libavutil.a", "-lm", "-lpthread", "-o", probe],
                            check=True)
             observations.append(subprocess.check_output([probe]))
+            traces.append(subprocess.check_output([probe, "names"]))
+        if traces[0] != traces[1] or len(traces[1].splitlines()) != 160:
+            raise ValueError("AVC, HEVC, VVC or LCEVC debug labels differ from the registered readers")
+        print("160 complete decoder log messages match", flush=True)
         if observations[0] != observations[1]:
             first = next(i for i, (a, b) in enumerate(zip(*observations)) if a != b)
             index = first // 24

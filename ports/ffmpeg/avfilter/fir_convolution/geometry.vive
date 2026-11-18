@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+# FFmpeg's minp and maxp options round down to powers of two.
+fn afir_floor_power size -> samples
+  clz leading size
+  return 1 << (63 - leading)

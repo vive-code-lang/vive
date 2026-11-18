@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_order.vive
+places: word
+arithmetic wrapping
+namespace creg
+
+extern c extent -> base stride count = ff_vive_creg_extent
+extern c row_data position -> id address = ff_vive_creg_record
+extern c alias sorted_position -> position length = ff_vive_creg_alias
+extern c compare_key descriptor length needle bytes -> ordering = ff_vive_creg_compare
+extern c media descriptor -> kind = ff_vive_creg_media
+
+fn compare left right:bytes -> order
+  order = byte_compare(left, right)?
+
+private fn search key bytes by_name -> descriptor
+  base, stride, n = extent()?
+  lo = 0
+  hi = n
+  next:
+  if lo >= hi return 0
+  mid = lo + ((hi - lo) >> 1)
+  position = mid
+  length = 0
+  if by_name != 0
+    position, length = alias(mid)?
+  id, address = row_data(position)?
+  if by_name != 0
+    order = compare_key(address, length, key, bytes)?
+  else
+    order = 1
+    if id < key
+      order = 0
+    if id > key
+      order = 2
+  if order == 1 return address
+  if order == 0
+    lo = mid + 1
+  else
+    hi = mid
+  goto next
+
+fn find id -> descriptor
+  descriptor = search(id, 0, 0)?
+
+fn named key bytes -> descriptor
+  descriptor = search(key, bytes, 1)?
+
+fn next previous -> descriptor
+  base, stride, count = extent()?
+  if previous == 0 return base
+  if previous < base return 0
+  offset = previous - base
+  if offset % stride != 0 return 0
+  next_row = (offset / stride) + 1
+  if next_row >= count return 0
+  return previous + stride
+
+fn type id -> kind
+  descriptor = find(id)?
+  if descriptor == 0 return 0xffffffffffffffff
+  kind = media(descriptor)?

@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: Zlib
+# Portable reimplementation of the 8-bit transform in FFmpeg's
+# aarch64/fdctdsp_neon.S, derived from libjpeg-turbo. See NEON-LICENSE.txt.
+import ../../../core/std/byte_io.vive
+
+places: word
+arithmetic wrapping
+
+private fn lane value -> signed = ((value & 65535) ^ 32768) - 32768
+
+# The original butterflies add packed halfwords before widening to 32-bit
+# products. Their rounding and overflow are visible to the encoder.
+private fn neon_axis edit block:mutbytes, base step column big
+  let a b c d e f g h
+  static for (i, value) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
+    at = base + i * step
+    read_i16_order block at big value?
+  s0 = lane(a + h)?
+  s1 = lane(b + g)?
+  s2 = lane(c + f)?
+  s3 = lane(d + e)?
+  d0 = lane(a - h)?
+  d1 = lane(b - g)?
+  d2 = lane(c - f)?
+  d3 = lane(d - e)?
+
+  p = lane(s0 + s3)?
+  q = lane(s1 + s2)?
+  lo = lane(p + q)?
+  hi = lane(p - q)?
+  shift = 12
+  if column
+    lo += 1
+    hi += 1
+    sar lo lo 1 64
+    sar hi hi 1 64
+    shift = 14
+  else
+    lo <<= 1
+    hi <<= 1
+  block.u16(big)[base] = lo & 65535
+  block.u16(big)[base + 4 * step] = hi & 65535
+
+  u = lane(s0 - s3)?
+  v = lane(s1 - s2)?
+  shared = lane(u + v)?
+  shared *= 4433
+  f2 = shared + 6270 * u
+  f6 = shared - 15137 * v
+
+  t0 = lane(d3 + d0)?
+  t1 = lane(d2 + d1)?
+  t2 = lane(d3 + d1)?
+  t3 = lane(d2 + d0)?
+  common = 9633 * (t2 + t3)
+  t0 *= 0 - 7373
+  t1 *= 0 - 20995
+  t2 = common - 16069 * t2
+  t3 = common - 3196 * t3
+  f1 = 12299 * d0 + t3 + t0
+  f3 = 25172 * d1 + t2 + t1
+  f5 = 16819 * d2 + t1 + t3
+  f7 = 2446 * d3 + t0 + t2
+  bias = 1 << (shift - 1)
+  static for (i, value) in [(1, f1), (2, f2), (3, f3), (5, f5), (6, f6), (7, f7)]
+    rounded = value + bias
+    sar rounded rounded shift 32
+    block.u16(big)[base + i * step] = rounded & 65535
+
+fn fdct_neon edit block:mutbytes, big
+  for row in 0..8
+    neon_axis(edit block, row << 4, 2, 0, big)?
+  for column in 0..8
+    neon_axis(edit block, column << 1, 16, 1, big)?

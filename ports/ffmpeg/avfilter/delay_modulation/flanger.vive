@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SoX flanger, Rob Sykes (2006); FFmpeg 8.1.1.
+import ../../../../core/std/ambient_f64.vive
+places: word
+
+private ambient value_plus_product f64.expr x0 + x1 * x2
+private ambient output_mix f64.expr x0 * x1 + x2 * x3
+private ambient ring_length f64.expr (x0 + x1) * x2 + x3
+private ambient input_weight f64.expr x0 / (x0 + x1)
+private ambient delay_weight f64.expr x0 / (x1 + x0)
+private ambient amplitude f64.expr x0 * (x1 - x2)
+private ambient linear f64.expr x0 + (x1 - x0) * x2
+private ambient curve_a f64.expr x0 * x1 - x2
+private ambient curve_b f64.expr x0 * x1 - x2 * x3
+private ambient quadratic f64.expr x0 + (x1 * x2 + x3) * x2
+
+extern c allocate_flanger link frames waves channels = vde_flanger_allocate
+extern c generate_flanger link lower upper phase = vde_flanger_wave
+extern c allocate_flanger_ring link -> status = vde_flanger_ring
+
+fn flanger_gains regen width percent delay depth -> feedback wet phase minimum sweep dry
+  let raw f g a d value one hundred thousand:f64
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits hundred 0x4059000000000000
+  fp.from_bits thousand 0x408f400000000000
+  fp.from_bits raw regen
+  invoke ambient_f64_div raw hundred f ?
+  fp.from_bits raw width
+  invoke ambient_f64_div raw hundred g ?
+  fp.from_bits raw percent
+  invoke ambient_f64_div raw hundred value ?
+  phase_bits = value.bits
+  drop value
+  fp.from_bits raw delay
+  invoke ambient_f64_div raw thousand value ?
+  minimum_bits = value.bits
+  drop value
+  fp.from_bits raw depth
+  invoke ambient_f64_div raw thousand value ?
+  sweep_bits = value.bits
+  drop value
+  invoke input_weight one g d ?
+  invoke delay_weight g one value ?
+  feedback_bits = f.bits
+  magnitude = feedback_bits & 0x7fffffffffffffff
+  fp.from_bits raw magnitude
+  invoke amplitude value one raw a ?
+  phase, minimum, sweep, feedback = phase_bits, minimum_bits, sweep_bits, feedback_bits
+  wet = a.bits
+  dry = d.bits
+
+fn flanger_setup link rate channels minimum sweep speed oom -> status
+  let sr low depth freq count waves_value fractional rounded last twohalf two:f64, frames waves
+  fp.from_bits low minimum
+  fp.from_bits depth sweep
+  fp.from_bits freq speed
+  fp.from_bits twohalf 0x4004000000000000
+  fp.from_bits two 0x4000000000000000
+  invoke ambient_f64_from_u32 rate sr ?
+  invoke ring_length low depth sr twohalf count ?
+  invoke ambient_f64_trunc_i32 count frames ?
+  invoke ambient_f64_div sr freq waves_value ?
+  invoke ambient_f64_trunc_i32 waves_value waves ?
+  invoke allocate_flanger link frames waves channels else no_mem
+  invoke ambient_f64_mul low sr fractional ?
+  invoke ambient_f64_rint fractional rounded ?
+  lower = rounded.bits
+  drop count
+  invoke ambient_f64_from_u32 frames count ?
+  invoke ambient_f64_sub count two last ?
+  upper = last.bits
+  invoke generate_flanger link lower upper 0x4012d97c7f3321d2 ?
+  invoke allocate_flanger_ring link status ?
+  return
+  no_mem:
+  return oom
+
+private fn read_f64 data:bytes sample big -> value:f64
+  at = sample << 3
+  raw = data.u64(big)[at]?
+  fp.from_bits value raw
+
+private fn store_f64 edit data:mutbytes sample big:word, value:f64
+  at = sample << 3
+  bits = value.bits
+  data.u64(big)[at] = bits
+
+private fn next_index value limit -> next
+  next = value +% 1
+  if next == limit
+    next = 0
+
+# Each channel reads the same LFO with a phase offset, and keeps independent
+# delayed samples. The write precedes the interpolation, including at delay 0.
+fn flanger_row src:bytes edit dst ring:mutbytes wave:bytes channel percent interpolation input_gain delay_gain regen start head history big -> next_phase next_cursor next_history
+  let rate fraction phase_offset half two lag whole frac sample last in_gain wet feedback stored left right delayed output:f64
+  let delay_value:f32, offset whole_delay
+  frames = ring.len >> 3
+  phases = wave.len >> 2
+  guard frames != 0, phases != 0
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits two 0x4000000000000000
+  fp.from_bits fraction percent
+  fp.from_bits in_gain input_gain
+  fp.from_bits wet delay_gain
+  fp.from_bits feedback regen
+  fp.from_bits last history
+  product = channel *% phases
+  invoke ambient_f64_from_u64 product rate ?
+  invoke value_plus_product half rate fraction phase_offset ?
+  invoke ambient_f64_trunc_i32 phase_offset offset ?
+  phase, cursor = start, head
+  count = dst.len >> 3
+  for n in 0..count
+    if cursor == 0
+      cursor = frames
+    cursor -%= 1
+    index = phase +% offset
+    index = index % phases
+    at = index << 2
+    bits = wave.u32(big)[at]?
+    fp.from_bits delay_value bits ?
+    invoke ambient_f64_from_f32 delay_value lag ?
+    invoke ambient_f64_trunc_i32 lag whole_delay ?
+    invoke ambient_f64_from_u32 whole_delay whole ?
+    invoke ambient_f64_sub lag whole frac ?
+    if src.len == 0
+      invoke read_f64 dst n big sample ?
+      goto buffered
+    invoke read_f64 src n big sample ?
+    buffered:
+    invoke value_plus_product sample last feedback stored ?
+    invoke store_f64 ring cursor big stored ?
+    first = cursor +% whole_delay
+    if first >= frames
+      first -%= frames
+    second = next_index(first, frames)?
+    invoke read_f64 ring first big left ?
+    invoke read_f64 ring second big right ?
+    if interpolation == 0
+      invoke linear left right frac delayed ?
+      goto mix
+    let far d1 d2 a b:f64
+    third = next_index(second, frames)?
+    invoke read_f64 ring third big far ?
+    invoke ambient_f64_sub far left d2 ?
+    invoke ambient_f64_sub right left d1 ?
+    invoke curve_a d2 half d1 a ?
+    invoke curve_b d1 two d2 half b ?
+    invoke quadratic left a frac b delayed ?
+    drop far, d1, d2, a, b
+    mix:
+    last = delayed
+    invoke output_mix sample in_gain delayed wet output ?
+    invoke store_f64 dst n big output ?
+    phase +%= 1
+    if phase == phases
+      phase = 0
+    drop whole_delay, whole, frac, lag, sample, stored, left, right, delayed, output
+  next_phase, next_cursor, next_history = phase, cursor, last.bits

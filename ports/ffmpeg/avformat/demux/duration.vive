@@ -1,0 +1,385 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/demux.c, Copyright (c) 2000–2002 Fabrice Bellard.
+import ../../avutil/time/time.vive
+import ../../../../core/std/native/float_to_int.vive
+import ../../../../core/std/signed_divmod.vive
+import ../../../../core/std/signed_arithmetic.vive
+places: word
+places label:bytes
+arithmetic wrapping
+
+extern c du_count ctx -> count = ff_vive_dopen_stream_count
+extern c du_stream ctx index -> stream = ff_vive_dopen_stream_at
+extern c noescape du_named fmt label -> match = ff_vive_dopen_named
+private ambient to_double f64.from_i64
+private ambient measured_rate f64.native_expr ((x0 * bits(0x4020000000000000)) * bits(0x412e848000000000)) / x1
+
+
+extern c du_format ctx -> fmt io flags = ff_vive_du_format
+extern c du_seekable io -> flags = ff_vive_du_seekable
+extern c du_size io -> size = ff_vive_du_size
+extern c du_global_times ctx -> start duration rate = ff_vive_du_global_times
+extern c du_global_start ctx start = ff_vive_du_global_start
+extern c du_global_duration ctx duration = ff_vive_du_global_duration
+extern c du_global_rate ctx rate = ff_vive_du_global_rate
+extern c du_stream_times stream -> start duration num den kind = ff_vive_du_stream_times
+extern c du_stream_start stream start = ff_vive_du_stream_start
+extern c du_stream_duration stream duration = ff_vive_du_stream_duration
+extern c du_next_program ctx prev index -> program = ff_vive_du_next_program
+extern c du_program_count ctx -> count = ff_vive_du_program_count
+extern c du_program_at ctx index -> program = ff_vive_du_program_at
+extern c du_program_times program -> start end = ff_vive_du_program_times
+extern c du_program_start program start = ff_vive_du_program_start
+extern c du_program_end program end = ff_vive_du_program_end
+extern c du_rates stream -> rate decoder frames = ff_vive_du_rates
+extern c du_stream_rate stream rate = ff_vive_du_stream_rate
+extern c du_data_offset ctx -> offset = ff_vive_du_data_offset
+extern c du_pts_options ctx -> size skip again packet = ff_vive_du_pts_options
+extern c du_flush ctx = ff_vive_du_flush
+extern c du_parse_state stream -> first parser = ff_vive_du_parse_state
+extern c du_close_parser stream parser = ff_vive_du_close_parser
+extern c du_skip_changes ctx skip = ff_vive_du_skip_changes
+extern c du_seek ctx pos = ff_vive_du_seek
+extern c du_read ctx packet -> status = ff_vive_du_read
+extern c du_packet_times packet -> index pts duration size = ff_vive_du_packet_times
+extern c du_frame_time ctx stream packet -> num den = ff_vive_du_frame_time
+extern c du_packet_duration packet duration = ff_vive_du_packet_duration
+extern c du_unref packet = ff_vive_du_unref
+extern c du_last_duration stream -> duration = ff_vive_du_last_duration
+extern c du_set_last stream duration = ff_vive_du_set_last
+extern c du_reset_timestamps stream missing -> count = ff_vive_du_reset_timestamps
+extern c du_reorder_time stream index stamp = ff_vive_du_reorder_time
+extern c du_set_method ctx method = ff_vive_du_set_method
+extern c du_method ctx -> method = ff_vive_du_method
+extern c du_outlier ctx field stamp = ff_vive_du_outlier
+extern c du_no_start ctx index = ff_vive_du_no_start
+extern c du_skipped ctx = ff_vive_du_skipped
+extern c du_no_pts ctx index = ff_vive_du_no_pts
+extern c du_no_ts ctx index = ff_vive_du_no_ts
+extern c du_rate_warning ctx = ff_vive_du_rate_warning
+extern c du_log_stream ctx stream index = ff_vive_du_log_stream
+extern c noescape du_log_format ctx label = ff_vive_du_log_format
+
+namespace demux_duration
+
+private fn before a b -> yes
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+private fn smaller a b -> result
+  if before(a, b)? return a
+  return b
+
+private fn larger a b -> result
+  if before(a, b)? return b
+  return a
+
+private fn has_duration ctx -> known
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    start, duration, num, den, kind = du_stream_times(stream)?
+    if duration != 0x8000000000000000 return 1
+  start, duration, rate = du_global_times(ctx)?
+  return duration != 0x8000000000000000
+
+# Programs also retain the unshifted duration when start + duration overflows.
+private fn program_span ctx index start end
+  program = du_next_program(ctx, 0, index)?
+  while program
+    previous, latest = du_program_times(program)?
+    if previous == 0x8000000000000000 || before(start, previous)?
+      du_program_start(program, start)?
+    if before(latest, end)?
+      du_program_end(program, end)?
+    program = du_next_program(ctx, program, index)?
+
+# A subtitle or data stream can move a boundary by less than one second.
+# Once primary media supplies a boundary, larger deviations are logged.
+private fn boundary ctx field primary text -> result
+  if !field
+    if primary == 0x7fffffffffffffff return text
+    if before(text, primary)?
+      if primary - text < 1000000 return text
+      du_outlier(ctx, field, text)?
+  else
+    if primary == 0x8000000000000000 return text
+    if before(primary, text)?
+      if text - primary < 1000000 return text
+      du_outlier(ctx, field, text)?
+  return primary
+
+private fn rate_from_size ctx size length
+  let bytes duration rate:f64
+  invoke to_double size bytes ?
+  invoke to_double length duration ?
+  invoke measured_rate bytes duration rate ?
+  # The upstream limit compares against INT64_MAX rounded to binary64.
+  if rate.bits <= 0x43e0000000000000
+    amount = native_f64_trunc_i64(rate)?
+    du_global_rate(ctx, amount)?
+
+private fn update ctx
+  high, missing = 0x7fffffffffffffff, 0x8000000000000000
+  start, text_start = high, high
+  end, text_end, duration, text_duration = missing, missing, missing, missing
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    beginning, span, num, den, kind = du_stream_times(stream)?
+    text = kind == 2 || kind == 3
+    if beginning != missing && den
+      first = av_rescale_q_rnd(beginning, num, den, 1, 1000000, 5)?
+      if text
+        text_start = smaller(text_start, first)?
+      else
+        start = smaller(start, first)?
+      last = av_rescale_q_rnd(span, num, den, 1, 1000000, 8197)?
+      if last != missing
+        sum = first + last
+        if !(((first ^ sum) & (last ^ sum)) >> 63)
+          last = sum
+          if text
+            text_end = larger(text_end, last)?
+          else
+            end = larger(end, last)?
+      program_span(ctx, i, first, last)?
+    if span != missing
+      elapsed = av_rescale_q_rnd(span, num, den, 1, 1000000, 5)?
+      if text
+        text_duration = larger(text_duration, elapsed)?
+      else
+        duration = larger(duration, elapsed)?
+  start = boundary(ctx, 0, start, text_start)?
+  end = boundary(ctx, 1, end, text_end)?
+  duration = boundary(ctx, 2, duration, text_duration)?
+  if start != high
+    du_global_start(ctx, start)?
+    if end != missing
+      n = du_program_count(ctx)?
+      if n > 1
+        for i in 0..n
+          program = du_program_at(ctx, i)?
+          first, last = du_program_times(program)?
+          diff = last - first
+          if first != missing && before(first, last)? && diff <= high
+            duration = larger(duration, diff)?
+      else if !before(end, start)? && end - start <= high
+        duration = larger(duration, end - start)?
+  first, old, rate = du_global_times(ctx)?
+  if duration && !(duration >> 63) && old == missing
+    du_global_duration(ctx, duration)?
+  fmt, io, flags = du_format(ctx)?
+  if io
+    size = du_size(io)?
+    first, length, rate = du_global_times(ctx)?
+    if size && !(size >> 63) && length && !(length >> 63)
+      rate_from_size(ctx, size, length)?
+
+private fn fill ctx
+  update(ctx)?
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    start, duration, num, den, kind = du_stream_times(stream)?
+    if start == 0x8000000000000000
+      first, span, rate = du_global_times(ctx)?
+      if first != 0x8000000000000000
+        stamp = av_rescale_q_rnd(first, 1, 1000000, num, den, 5)?
+        du_stream_start(stream, stamp)?
+      if span != 0x8000000000000000
+        ticks = av_rescale_q_rnd(span, 1, 1000000, num, den, 5)?
+        du_stream_duration(stream, ticks)?
+
+private fn sum_rates ctx -> total
+  rate = 0
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    current, codec, frames = du_rates(stream)?
+    if (!current || current >> 63) && codec && !(codec >> 63)
+      current = codec
+      du_stream_rate(stream, current)?
+    if current && !(current >> 63)
+      if rate > 0x7fffffffffffffff - current return 0
+      rate += current
+    else
+      start, duration, num, den, kind = du_stream_times(stream)?
+      if !kind && !(frames >> 63) && frames > 1 return 0
+  return rate
+
+private fn from_rate ctx
+  start, duration, rate = du_global_times(ctx)?
+  if !rate || rate >> 63
+    rate = sum_rates(ctx)?
+    du_global_rate(ctx, rate)?
+  if duration != 0x8000000000000000 || !rate return
+  fmt, io, flags = du_format(ctx)?
+  size = 0
+  if io
+    size = du_size(io)?
+  offset = du_data_offset(ctx)?
+  if !before(offset, size)? return
+  size -= offset
+  count = du_count(ctx)?
+  warning = 0
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    first, elapsed, num, den, kind = du_stream_times(stream)?
+    if elapsed == 0x8000000000000000 && !before(0x7fffffffffffffff / rate, num)?
+      ticks = av_rescale_rnd(size, den * 8, rate * num, 5)?
+      du_stream_duration(stream, ticks)?
+      warning = 1
+  if warning
+    du_rate_warning(ctx)?
+
+private fn observe ctx packet stream pts length -> found
+  missing = 0x8000000000000000
+  start, old, num, den, kind = du_stream_times(stream)?
+  first, parser = du_parse_state(stream)?
+  if pts == missing || (start == missing && first == missing) return 0
+  span = length
+  if !span
+    n, d = du_frame_time(ctx, stream, packet)?
+    if n && d
+      span = av_rescale_rnd(1, n * den, d * num, 2)?
+      du_packet_duration(packet, span)?
+  origin = if start == missing then first else start
+  elapsed = pts + span - origin
+  if elapsed && !(elapsed >> 63)
+    last = du_last_duration(stream)?
+    accept = old == missing || !last || last >> 63
+    if !accept && before(old, elapsed)?
+      delta = elapsed - last
+      if delta >> 63
+        delta = 0 - delta
+      window, remainder = signed_divmod(60 * den, num)?
+      accept = before(delta, window)?
+    if accept
+      du_stream_duration(stream, elapsed)?
+    du_set_last(stream, elapsed)?
+  return 1
+
+private fn scan_window ctx packet budget again -> outcome
+  found, taken = 0, 0
+  while before(taken, budget)?
+    ret = du_read(ctx, packet)?
+    while ret == again
+      ret = du_read(ctx, packet)?
+    if ret return found
+    index, pts, length, size = du_packet_times(packet)?
+    taken = word_sign_extend(taken + size, 32)?
+    stream = du_stream(ctx, index)?
+    usable = observe(ctx, packet, stream, pts, length)?
+    found |= usable
+    du_unref(packet)?
+  return found
+
+private fn spans_known ctx -> complete
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    start, duration, num, den, kind = du_stream_times(stream)?
+    if kind <= 1 && duration == 0x8000000000000000 return 0
+  return 1
+
+private fn probe_ends ctx packet span retries again
+  du_skip_changes(ctx, 1)?
+  fmt, io, flags = du_format(ctx)?
+  size = 0
+  if io
+    size = du_size(io)?
+  attempt, found = 0, 0
+  window:
+  complete = found
+  offset = size - (span << attempt)
+  if offset >> 63
+    offset = 0
+  du_seek(ctx, offset)?
+  budget = if attempt then span << (attempt - 1) else span
+  hit = scan_window(ctx, packet, budget, again)?
+  found |= hit
+  if !complete
+    complete = spans_known(ctx)?
+  if !complete && offset && attempt < retries
+    attempt += 1
+    goto window
+  du_skip_changes(ctx, 0)?
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    start, elapsed, num, den, kind = du_stream_times(stream)?
+    if kind <= 1 && elapsed == 0x8000000000000000
+      first, parser = du_parse_state(stream)?
+      if start != 0x8000000000000000 || first != 0x8000000000000000
+        du_no_pts(ctx, i)?
+      else
+        du_no_ts(ctx, i)?
+
+private fn from_pts ctx old_offset
+  missing = 0x8000000000000000
+  size, skip, again, packet = du_pts_options(ctx)?
+  span, retries = 250000, 6
+  if size
+    sar span size 1 64
+    retries = 1
+  du_flush(ctx)?
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    start, elapsed, num, den, kind = du_stream_times(stream)?
+    first, parser = du_parse_state(stream)?
+    if start == missing && first == missing && kind != 0xffffffffffffffff
+      du_no_start(ctx, i)?
+    if parser
+      du_close_parser(stream, parser)?
+  ignored_size, skip, ignored_again, ignored_packet = du_pts_options(ctx)?
+  if skip
+    du_skipped(ctx)?
+  else
+    probe_ends(ctx, packet, span, retries, again)?
+  fill(ctx)?
+  du_seek(ctx, old_offset)?
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    slots = du_reset_timestamps(stream, missing)?
+    for j in 0..slots
+      du_reorder_time(stream, j, missing)?
+
+fn estimate ctx old_offset
+  fmt, io, flags = du_format(ctx)?
+  size = 0
+  if !(flags & 1)
+    size = du_size(io)?
+    if size >> 63
+      size = 0
+  pts = 0
+  if du_named(fmt, "mpeg")? || du_named(fmt, "mpegts")?
+    if size
+      seekable = du_seekable(io)?
+      pts = seekable & 1
+  if pts
+    from_pts(ctx, old_offset)?
+    du_set_method(ctx, 0)?
+  else if has_duration(ctx)?
+    fill(ctx)?
+    fmt, io, flags = du_format(ctx)?
+    nut = du_named(fmt, "nut")?
+    du_set_method(ctx, if nut then 0 else 1)?
+  else
+    from_rate(ctx)?
+    du_set_method(ctx, 2)?
+  update(ctx)?
+  count = du_count(ctx)?
+  for i in 0..count
+    stream = du_stream(ctx, i)?
+    start, elapsed, num, den, kind = du_stream_times(stream)?
+    if den
+      du_log_stream(ctx, stream, i)?
+  method = du_method(ctx)?
+  if !method
+    du_log_format(ctx, "pts")?
+  else if method == 1
+    du_log_format(ctx, "stream")?
+  else
+    du_log_format(ctx, "bit rate")?

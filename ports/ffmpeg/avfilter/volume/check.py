@@ -168,6 +168,37 @@ def compare_s32(programs):
     return graphs, paths
 
 
+
+def compare_gain_controls(programs):
+    # The first gain crosses the native int32 boundary after the Q8 bias.
+    # ReplayGain exercises the expression under the same caller rounding mode.
+    cases = (("s16", "precision=fixed:volume=8388607.998046875", "plain"),
+             ("s16", "precision=fixed:volume=-8388608.00390625", "plain"),
+             ("s16", "precision=fixed:volume=1.501953125", "plain"),
+             ("dbl", "precision=double:replaygain=track:replaygain_preamp=3.138:replaygain_noclip=0", "replay"),
+             ("flt", "precision=float:replaygain=album:replaygain_preamp=-.33:replaygain_noclip=1", "replay"))
+    for fmt, options, scenario in cases:
+        data = signal(fmt, 2, order=sys.byteorder)
+        for mode in range(4):
+            paired(programs, [fmt, "2", options, scenario, "native", str(mode)], data,
+                   f"{fmt} {options}, rounding mode {mode}")
+    return 4 * len(cases)
+
+
+def compare_gain_reports(builds):
+    import re
+    records = re.compile(rb"volume:([^ ]+) volume_dB:([^\s]+)")
+    for factor in ("0", ".67", "-.25"):
+        args = ["-nostdin", "-v", "verbose", "-f", "s16le", "-ar", "8000", "-ac", "1", "-i", "pipe:0",
+                "-af", f"volume={factor}:precision=fixed", "-c:a", "pcm_s16le", "-f", "s16le", "pipe:1"]
+        results = [subprocess.run([builds / mode / "ffmpeg", *args], input=b"\0\0" * 5, capture_output=True)
+                   for mode in ("stock", "vive")]
+        observed = [records.findall(result.stderr) for result in results]
+        if any(r.returncode for r in results) or not observed[0] or observed[0] != observed[1]:
+            raise ValueError(f"gain {factor}: different volume and dB reports {observed}")
+    return 3
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("builds", type=Path, help="directory containing stock, vive and both source trees")
@@ -183,5 +214,9 @@ if __name__ == "__main__":
             print(f"{pairs} matching CLI PCM/FRAMECRC results, {refusals} matched invalid expressions, "
                   f"{graphs} matching registered graphs ({frames} frames), {format_errors} matched format refusals",
                   flush=True)
+        if not args.s32_only:
+            controls = compare_gain_controls(programs)
+            logs = compare_gain_reports(builds)
+            print(f"{controls} gain/ReplayGain rounding comparisons, {logs} matching gain reports")
         numeric, paths = compare_s32(programs)
     print(f"{numeric} S32 rounding/saturation comparisons ({', '.join(paths)})")

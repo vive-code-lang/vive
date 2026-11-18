@@ -1,0 +1,245 @@
+--- a/configure
++++ b/configure
+@@ -300,6 +300,7 @@
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++  --enable-libvive-sws-layout use checked high-depth pixel layouts [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2102,6 +2103,7 @@
+     libvorbis
+     libvpx
+     libvvenc
++    libvive_sws_layout
+     libwebp
+     libxevd
+     libxevdb
+@@ -7433,6 +7435,8 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_sws_layout && { require libvive_sws_layout vive_sws_layout.h vive_sws_repack_rows -lvive_sws_layout;
++                                swscale_extralibs="$swscale_extralibs libvive_sws_layout_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libswscale/swscale_unscaled.c
++++ b/libswscale/swscale_unscaled.c
+@@ -26,6 +26,9 @@
+ #include "swscale.h"
+ #include "swscale_internal.h"
+ #include "rgb2rgb.h"
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++#include <swscale_layout.h>
++#endif
+ #include "libavutil/intreadwrite.h"
+ #include "libavutil/avutil.h"
+ #include "libavutil/mathematics.h"
+@@ -225,6 +228,7 @@
+     return srcSliceH;
+ }
+ 
++#if !CONFIG_LIBVIVE_SWS_LAYOUT
+ static void nv24_to_yuv420p_chroma(uint8_t *dst1, int dstStride1,
+                                    uint8_t *dst2, int dstStride2,
+                                    const uint8_t *src, int srcStride,
+@@ -248,16 +252,20 @@
+         dst2 += dstStride2;
+     }
+ }
++#endif
+ 
+ static int nv24ToYuv420Wrapper(SwsInternal *c, const uint8_t *const src[],
+                                const int srcStride[], int srcSliceY, int srcSliceH,
+                                uint8_t *const dstParam[], const int dstStride[])
+ {
++    ff_copyPlane(src[0], srcStride[0], srcSliceY, srcSliceH, c->opts.src_w,
++                 dstParam[0], dstStride[0]);
++
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    sws_halve_chroma(c, src[1], srcStride[1], dstParam, dstStride, srcSliceY, srcSliceH, false);
++#else
+     uint8_t *dst1 = dstParam[1] + dstStride[1] * srcSliceY / 2;
+     uint8_t *dst2 = dstParam[2] + dstStride[2] * srcSliceY / 2;
+-
+-    ff_copyPlane(src[0], srcStride[0], srcSliceY, srcSliceH, c->opts.src_w,
+-                 dstParam[0], dstStride[0]);
+ 
+     if (c->opts.src_format == AV_PIX_FMT_NV24)
+         nv24_to_yuv420p_chroma(dst1, dstStride[1], dst2, dstStride[2],
+@@ -266,6 +274,7 @@
+         nv24_to_yuv420p_chroma(dst2, dstStride[2], dst1, dstStride[1],
+                                src[1], srcStride[1], c->opts.src_w / 2, srcSliceH);
+ 
++#endif
+     return srcSliceH;
+ }
+ 
+@@ -274,6 +283,9 @@
+                                int srcSliceH, uint8_t *const dstParam8[],
+                                const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    return sws_repack_image(c, src8, srcStride, srcSliceY, srcSliceH, dstParam8, dstStride);
++#else
+     const AVPixFmtDescriptor *src_format = av_pix_fmt_desc_get(c->opts.src_format);
+     const AVPixFmtDescriptor *dst_format = av_pix_fmt_desc_get(c->opts.dst_format);
+     const uint16_t **src = (const uint16_t**)src8;
+@@ -318,6 +330,7 @@
+     }
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+ #if AV_HAVE_BIGENDIAN
+@@ -334,6 +347,9 @@
+                                   int srcSliceH, uint8_t *const dstParam8[],
+                                   const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    return sws_repack_image(c, src, srcStride, srcSliceY, srcSliceH, dstParam8, dstStride);
++#else
+     const uint8_t *src0 = src[0], *src1 = src[1], *src2 = src[2];
+     uint16_t *dstY = (uint16_t*)(dstParam8[0] + dstStride[0] * srcSliceY);
+     uint16_t *dstUV = (uint16_t*)(dstParam8[1] + dstStride[1] * srcSliceY / 2);
+@@ -368,6 +384,7 @@
+     }
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+ #undef output_pixel
+@@ -545,6 +562,9 @@
+                               const int srcStride[], int srcSliceY, int srcSliceH,
+                               uint8_t *const dst[], const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    return sws_swap_planes(c, src, srcStride, srcSliceY, srcSliceH, dst, dstStride, 2);
++#else
+     int i, j, p;
+ 
+     for (p = 0; p < 4; p++) {
+@@ -566,12 +586,16 @@
+     }
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+ static int bswap_32bpc(SwsInternal *c, const uint8_t *const src[],
+                               const int srcStride[], int srcSliceY, int srcSliceH,
+                               uint8_t *const dst[], const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    return sws_swap_planes(c, src, srcStride, srcSliceY, srcSliceH, dst, dstStride, 4);
++#else
+     int i, j, p;
+ 
+     for (p = 0; p < 4; p++) {
+@@ -593,6 +617,7 @@
+     }
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+ 
+@@ -891,6 +916,9 @@
+                                      const int srcStride[], int srcSliceY, int srcSliceH,
+                                      uint8_t *const dst[], const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    return sws_repack_image(c, src, srcStride, srcSliceY, srcSliceH, dst, dstStride);
++#else
+     uint16_t *dst2013[] = { (uint16_t *)dst[2], (uint16_t *)dst[0], (uint16_t *)dst[1], (uint16_t *)dst[3] };
+     uint16_t *dst1023[] = { (uint16_t *)dst[1], (uint16_t *)dst[0], (uint16_t *)dst[2], (uint16_t *)dst[3] };
+     int stride2013[] = { dstStride[2], dstStride[0], dstStride[1], dstStride[3] };
+@@ -957,6 +985,7 @@
+     }
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+ static void gbr16ptopacked16(const uint16_t *src[], const int srcStride[],
+@@ -1117,6 +1146,9 @@
+                                      const int srcStride[], int srcSliceY, int srcSliceH,
+                                      uint8_t *const dst[], const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    return sws_repack_image(c, src, srcStride, srcSliceY, srcSliceH, dst, dstStride);
++#else
+     const uint16_t *src102[] = { (uint16_t *)src[1], (uint16_t *)src[0], (uint16_t *)src[2], (uint16_t *)src[3] };
+     const uint16_t *src201[] = { (uint16_t *)src[2], (uint16_t *)src[0], (uint16_t *)src[1], (uint16_t *)src[3] };
+     int stride102[] = { srcStride[1], srcStride[0], srcStride[2], srcStride[3] };
+@@ -1181,6 +1213,7 @@
+     }
+ 
+     return srcSliceH;
++#endif
+ }
+ 
+ static void gbr24ptopacked24(const uint8_t *src[], const int srcStride[],
+@@ -2130,6 +2163,11 @@
+                              const int srcStride[], int srcSliceY, int srcSliceH,
+                              uint8_t *const dst[], const int dstStride[])
+ {
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    int length = FFMIN(FFABS(srcStride[0]), FFABS(dstStride[0]));
++    ff_copyPlane(src[0], srcStride[0], srcSliceY, srcSliceH, length, dst[0], dstStride[0]);
++    return srcSliceH;
++#else
+     if (dstStride[0] == srcStride[0] && srcStride[0] > 0)
+         memcpy(dst[0] + dstStride[0] * srcSliceY, src[0], srcSliceH * dstStride[0]);
+     else {
+@@ -2145,6 +2183,7 @@
+         }
+     }
+     return srcSliceH;
++#endif
+ }
+ 
+ #define DITHER_COPY(dst, dstStride, src, srcStride, bswap, dbswap)\
+--- a/libswscale/aarch64/swscale_unscaled.c
++++ b/libswscale/aarch64/swscale_unscaled.c
+@@ -178,6 +178,10 @@
+                                         dst[2] + srcSliceY * dstStride[2], dstStride[2]);   \
+ }                                                                                           \
+ 
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++#include <swscale_half_chroma.h>
++#endif
++
+ void ff_nv24_to_yuv420p_chroma_neon(uint8_t *dst1, int dstStride1,
+                                     uint8_t *dst2, int dstStride2,
+                                     const uint8_t *src, int srcStride,
+@@ -187,11 +191,14 @@
+                                         const int srcStride[], int srcSliceY, int srcSliceH,
+                                         uint8_t *const dst[], const int dstStride[])
+ {
++    ff_copyPlane(src[0], srcStride[0], srcSliceY, srcSliceH, c->opts.src_w,
++                 dst[0], dstStride[0]);
++
++#if CONFIG_LIBVIVE_SWS_LAYOUT
++    sws_halve_chroma(c, src[1], srcStride[1], dst, dstStride, srcSliceY, srcSliceH, true);
++#else
+     uint8_t *dst1 = dst[1] + dstStride[1] * srcSliceY / 2;
+     uint8_t *dst2 = dst[2] + dstStride[2] * srcSliceY / 2;
+-
+-    ff_copyPlane(src[0], srcStride[0], srcSliceY, srcSliceH, c->opts.src_w,
+-                 dst[0], dstStride[0]);
+ 
+     if (c->opts.src_format == AV_PIX_FMT_NV24)
+         ff_nv24_to_yuv420p_chroma_neon(dst1, dstStride[1], dst2, dstStride[2],
+@@ -201,6 +208,7 @@
+         ff_nv24_to_yuv420p_chroma_neon(dst2, dstStride[2], dst1, dstStride[1],
+                                        src[1], srcStride[1], c->opts.src_w / 2,
+                                        srcSliceH);
++#endif
+ 
+     return srcSliceH;
+ }

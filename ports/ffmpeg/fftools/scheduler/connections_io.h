@@ -124,22 +124,16 @@ bool vsch_mux_closed(uint64_t sch, uint64_t idx, uint64_t port)
 bool vsch_finished_mux(uint64_t sch)
 {
     Scheduler *s = vsch_scheduler(sch);
-    pthread_mutex_lock(&s->finish_lock);
     av_assert0(s->nb_mux_done < s->nb_mux);
     s->nb_mux_done++;
-    pthread_cond_signal(&s->finish_cond);
-    pthread_mutex_unlock(&s->finish_lock);
     return true;
 }
 
 bool vsch_task_exited(uint64_t sch, uint64_t kind, uint64_t idx)
 {
     Scheduler *s = vsch_scheduler(sch);
-    pthread_mutex_lock(&s->schedule_lock);
     if (kind == SCH_NODE_TYPE_DEMUX) s->demux[idx].task_exited = 1;
     else                             s->filters[idx].task_exited = 1;
-    schedule_update_locked(s);
-    pthread_mutex_unlock(&s->schedule_lock);
     return true;
 }
 

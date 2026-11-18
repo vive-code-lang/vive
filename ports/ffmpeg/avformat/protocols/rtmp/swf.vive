@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c noescape proof_digest job, secret:bytes edit dst:mutbytes -> status = ff_vive_rtmp_swf_digest
+extern c swf_note job event = ff_vive_rtmp_swf_note
+fn rtmp_swf_verification job, secret:bytes edit dst:mutbytes, hash_size size invalid -> result
+  if hash_size != 32
+    swf_note job 0 ?
+    return invalid
+  dst.u16be[0] = 0x0101
+  dst.u32be[2] = size
+  dst.u32be[6] = size
+  invoke proof_digest(job, secret, dst[10,32], status) ?
+  return status
+
+extern c swf_open job -> status = ff_vive_rtmp_swf_open
+extern c swf_size job -> size = ff_vive_rtmp_swf_size
+extern c swf_read job size -> status compressed = ff_vive_rtmp_swf_read
+extern c swf_begin job size -> status = ff_vive_rtmp_swf_begin
+extern c swf_inflate job -> status room = ff_vive_rtmp_swf_inflate
+extern c swf_append job n -> status = ff_vive_rtmp_swf_append
+extern c noescape swf_save job compressed, key:bytes -> status = ff_vive_rtmp_swf_save
+fn rtmp_swf_file job zlib io_error invalid arg_error unknown -> result
+  ret = swf_open(job)?
+  if ret >> 63 != 0 return ret
+  size = swf_size(job)?
+  if size >> 63 != 0 return io_error
+  swf_read job size got compressed ?
+  if got >> 63 != 0 return got
+  if size < 3 return invalid
+  if compressed != 0
+    if zlib == 0
+      swf_note job 1 ?
+      return arg_error
+    if size < 8 return invalid
+    ret = swf_begin(job, size)?
+    if ret >> 63 != 0 return ret
+    room = 0
+    while room == 0
+      swf_inflate job code left ?
+      if code != 0 && code != 1 return unknown
+      room = left
+      ret = swf_append(job, 16384 - room)?
+      if ret >> 63 != 0 return ret
+      drop code, left
+  return swf_save(job, compressed, "Genuine Adobe Flash Player 001")?
+
+fn rtmp_duration_tag src:bytes edit dst:mutbytes, bits
+  invoke byte_copy_into(src[0,13], dst[0,13]) ?
+  remaining = src.len - 13
+  invoke byte_copy_into(src[13,remaining], dst[68,remaining]) ?
+  dst[13] = 18
+  dst.u24be[14] = 40
+  dst.u24be[17] = 0
+  dst.u32be[20] = 0
+  dst[24] = 2
+  dst.u16be[25] = 10
+  invoke byte_copy_into("onMetaData", dst[27,10]) ?
+  dst[37] = 8
+  dst.u32be[38] = 1
+  dst.u16be[42] = 8
+  invoke byte_copy_into("duration", dst[44,8]) ?
+  dst[52] = 0
+  dst.u64be[53] = bits
+  dst.u24be[61] = 9
+  dst.u32be[64] = 51

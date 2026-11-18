@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC 8.5.3.1 merge candidates, from FFmpeg hevc/mvs.c.
+import context.vive
+import temporal.vive
+places: word
+places scratch:mutbytes
+arithmetic wrapping
+
+private fn same_field scratch prior a b tag
+  pa, pb, pt = mvs_get(scratch, 0, prior)?
+  flag = tag >> 16
+  guard flag != 0, flag == (pt >> 16)
+  if (flag & 1) != 0
+    guard a == pa, (tag & 255) == (pt & 255)
+  if (flag & 2) != 0
+    guard b == pb, ((tag >> 8) & 255) == ((pt >> 8) & 255)
+
+private fn distinct_spatial scratch pos count a b tag
+  if pos == 1 || pos == 3 || pos == 4
+    same_field scratch 0 a b tag else above
+    fail
+  above:
+  if pos == 2 || pos == 4
+    same_field scratch 1 a b tag else limit
+    fail
+  limit:
+  guard pos != 4 || count != 4
+
+private fn merge_field edit scratch, job x y width height log_cb part_idx target -> v0 v1 meta
+  plevel, cx, cy, _ = mvs_merge_inputs(job)?
+  xx, yy, ww, hh, part, single = x, y, width, height, part_idx, 0
+  if plevel > 2 && log_cb == 3
+    xx, yy, ww, hh, part, single = cx, cy, 8, 8, 0, 1
+  hevc_mvs_refresh job xx yy ww hh ?
+  pos = count = 0
+  scan:
+  guard pos < 5 else temporal
+  present, a, b, tag = hevc_neighbour_at(job, pos, xx, yy, ww, hh, 1, part, single)?
+  mvs_put(edit scratch, 0, pos, a, b, tag)?
+  guard present != 0 else next
+  distinct_spatial scratch pos count a b tag else next
+  if count == target
+    return a, b, tag
+  mvs_put(edit scratch, 1, count, a, b, tag)?
+  count += 1
+  next:
+  pos += 1
+  goto scan
+  temporal:
+  _, is_b, enabled, limit, n0, n1 = mvs_slice(job)?
+  if enabled != 0 && count < limit
+    ok0, mv0 = hevc_mvs_temporal(job, xx, yy, ww, hh, 0, 0)?
+    ok1 = mv1 = 0
+    if is_b != 0
+      ok1, mv1 = hevc_mvs_temporal(job, xx, yy, ww, hh, 0, 1)?
+    flag = (ok0 | (ok1 << 1)) << 16
+    if flag != 0
+      if count == target
+        return mv0, mv1, flag
+      mvs_put(edit scratch, 1, count, mv0, mv1, flag)?
+      count += 1
+  originals = count
+  # Pair successive original candidates in both list directions. The order
+  # is (0,1),(1,0), then (0,2),(2,0),(1,2),(2,1), and so on.
+  if is_b != 0
+    pivot = 1
+    while pivot < originals && count < limit
+      lower = 0
+      while lower < pivot && count < limit
+        swap = 0
+        while swap < 2 && count < limit
+          if swap == 0
+            left, right = lower, pivot
+          else
+            left, right = pivot, lower
+          first, _, ltag = mvs_get(scratch, 1, left)?
+          _, second, rtag = mvs_get(scratch, 1, right)?
+          if (ltag & 0x10000) != 0 && (rtag & 0x20000) != 0
+            ri0 = ltag & 255
+            ri1 = (rtag >> 8) & 255
+            p0, _ = mvs_ref(job, 0, ri0)?
+            p1, _ = mvs_ref(job, 1, ri1)?
+            if p0 != p1 || first != second
+              if count == target
+                return first, second, (0x30000 | (ri1 << 8) | ri0)
+              count += 1
+          swap += 1
+        lower += 1
+      pivot += 1
+  references = if is_b != 0 then min(n0, n1) else n0
+  zero_index = target - count
+  index = if zero_index < references then zero_index else 0
+  return 0, 0, (((1 | (is_b << 1)) << 16) | (index << 8) | index)
+
+fn hevc_merge edit scratch, job x y width height log_cb part_idx target -> v0 v1 meta
+  a, b, tag = merge_field(edit scratch, job, x, y, width, height, log_cb, part_idx, target)?
+  if (tag >> 16) == 3 && (width + height) == 12
+    tag = (tag & 65535) | 65536
+  return a, b, tag

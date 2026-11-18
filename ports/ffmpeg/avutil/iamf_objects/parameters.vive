@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import objects.vive
+places: word
+arithmetic wrapping
+extern c block_layout kind -> offset stride cls = ff_vive_iamf_block_layout
+extern c define_block object kind count offset stride = ff_vive_iamf_define
+extern c write_size field size = ff_vive_iamf_set_size
+
+fn ff_iamf_parameter kind classes count limit cls size_out -> result
+  if kind >= classes return 0
+  offset, stride, block_cls = block_layout(kind)?
+  room = limit - offset
+  divmod available rest room stride ?
+  if count > available return 0
+  size = offset + count * stride
+  object = ff_iamf_new_root(size, cls)?
+  if !object return 0
+  define_block object kind count offset stride ?
+  at = object + offset
+  for index in 0..count
+    ff_iamf_set_pointer at 0 block_cls ?
+    at += stride
+  if size_out
+    write_size size_out size ?
+  return object

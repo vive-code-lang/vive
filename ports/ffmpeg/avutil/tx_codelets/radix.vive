@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) 2018-2026 Lynne.
+import numeric.vive
+
+places: word
+places dst:mutbytes
+places source cosine:bytes
+arithmetic wrapping
+
+# Combine one positive and one conjugate rotation as native complex
+# expressions. This leaves their products and signs visible to the target.
+static for kind in [f32, f64]
+  private ambient rotations_{kind} kind.native_expr [x0 * x4 - x1 * -x5, x0 * -x5 + x1 * x4, x2 * x4 - x3 * x5, x2 * x5 + x3 * x4]
+
+  private fn rotate_{kind} a b c d e f -> lr li rr ri
+    let x y z w wr wi r0 i0 r1 i1:kind
+    static for (word, value) in [(a,x), (b,y), (c,z), (d,w), (e,wr), (f,wi)]
+      invoke tx_from_bits_{kind} word value ?
+    invoke rotations_{kind} x y z w wr wi r0 i0 r1 i1 ?
+    return r0.bits, i0.bits, r1.bits, i1.bits
+
+private fn rotate_q31 lr li rr ri wr wi -> ar ai br bi
+  minus = tx_neg_q31(wi)?
+  a, b = tx_cmul_q31(lr, li, wr, minus)?
+  c, d = tx_cmul_q31(rr, ri, wr, wi)?
+  return a, b, c, d
+
+static for kind in [f32, f64, q31]
+  # In-place calls supply the one writable view. Distinct input and output
+  # buffers stay disjoint, and each leaf reads its input exactly once.
+  private fn initial_{kind} source dst index big -> real imag
+    if source.len == 0
+      r, i = tx_read_{kind}(dst, index, big)?
+      return r, i
+    a, b = tx_read_{kind}(source, index, big)?
+    return a, b
+
+  private fn two_{kind} source dst base big
+    ar, ai = initial_{kind}(source, dst, base, big)?
+    br, bi = initial_{kind}(source, dst, base + 1, big)?
+    dr, sr = tx_butterfly_{kind}(ar, br)?
+    di, si = tx_butterfly_{kind}(ai, bi)?
+    tx_write_{kind}(dst, base, big, sr, si)?
+    tx_write_{kind}(dst, base + 1, big, dr, di)?
+
+private fn four_q31 source dst base big
+  ar, ai = initial_q31(source, dst, base, big)?
+  br, bi = initial_q31(source, dst, base + 1, big)?
+  cr, ci = initial_q31(source, dst, base + 2, big)?
+  dr, di = initial_q31(source, dst, base + 3, big)?
+  t3, t1 = tx_butterfly_q31(ar, br)?
+  t8, t6 = tx_butterfly_q31(dr, cr)?
+  r2, r0 = tx_butterfly_q31(t1, t6)?
+  t4, t2 = tx_butterfly_q31(ai, bi)?
+  t7, t5 = tx_butterfly_q31(ci, di)?
+  i3, i1 = tx_butterfly_q31(t4, t8)?
+  r3, r1 = tx_butterfly_q31(t3, t7)?
+  i2, i0 = tx_butterfly_q31(t2, t5)?
+  tx_write_q31(dst, base, big, r0, i0)?
+  tx_write_q31(dst, base + 1, big, r1, i1)?
+  tx_write_q31(dst, base + 2, big, r2, i2)?
+  tx_write_q31(dst, base + 3, big, r3, i3)?
+
+
+static for kind in [f32, f64]
+  private ambient four_bins_{kind} kind.native_expr [(x0+x2)-(x6+x4),(x0+x2)+(x6+x4),(x1-x3)-(x6-x4),(x1-x3)+(x6-x4),(x0-x2)-(x5-x7),(x0-x2)+(x5-x7),(x1+x3)-(x5+x7),(x1+x3)+(x5+x7)]
+
+  private fn four_{kind} source dst base big
+    ar, ai = initial_{kind}(source, dst, base, big)?
+    br, bi = initial_{kind}(source, dst, base + 1, big)?
+    cr, ci = initial_{kind}(source, dst, base + 2, big)?
+    dr, di = initial_{kind}(source, dst, base + 3, big)?
+    let a b c d e f g h r0 i0 r1 i1 r2 i2 r3 i3:kind
+    static for (word,value) in [(ar,a),(ai,b),(br,c),(bi,d),(cr,e),(ci,f),(dr,g),(di,h)]
+      invoke tx_from_bits_{kind} word value ?
+    invoke four_bins_{kind} a b c d e f g h r2 r0 i3 i1 r3 r1 i2 i0 ?
+    tx_write_{kind}(dst, base, big, r0.bits, i0.bits)?
+    tx_write_{kind}(dst, base + 1, big, r1.bits, i1.bits)?
+    tx_write_{kind}(dst, base + 2, big, r2.bits, i2.bits)?
+    tx_write_{kind}(dst, base + 3, big, r3.bits, i3.bits)?
+
+static for kind in [f32, f64, q31]
+  private fn combine_pair_{kind} dst base quarter big left_re left_im right_re right_im
+    a, b = tx_read_{kind}(dst, base, big)?
+    c, d = tx_read_{kind}(dst, base + quarter, big)?
+    skew_x, sum_x = tx_butterfly_{kind}(right_re, left_re)?
+    r2, r0 = tx_butterfly_{kind}(a, sum_x)?
+    i3, i1 = tx_butterfly_{kind}(d, skew_x)?
+    skew_y, sum_y = tx_butterfly_{kind}(left_im, right_im)?
+    r3, r1 = tx_butterfly_{kind}(c, skew_y)?
+    i2, i0 = tx_butterfly_{kind}(b, sum_y)?
+    tx_write_{kind}(dst, base, big, r0, i0)?
+    tx_write_{kind}(dst, base + quarter, big, r1, i1)?
+    tx_write_{kind}(dst, base + quarter * 2, big, r2, i2)?
+    tx_write_{kind}(dst, base + quarter * 3, big, r3, i3)?
+
+static for (kind, width, unit) in [(f32, 4, u32), (f64, 8, u64), (q31, 4, u32)]
+  private fn combine_{kind} dst cosine base length total big
+    quarter = length >> 2
+    ratio = total / length
+    index = 0
+    while index < quarter
+      pos = base + index
+      lr, li = tx_read_{kind}(dst, pos + quarter * 2, big)?
+      rr, ri = tx_read_{kind}(dst, pos + quarter * 3, big)?
+      if index == 0 && length <= 16
+        combine_pair_{kind}(dst, pos, quarter, big, lr, li, rr, ri)?
+      else
+        wr = cosine.unit(big)[index * ratio * width]?
+        wi = cosine.unit(big)[(quarter - index) * ratio * width]?
+        a, b, c, d = rotate_{kind}(lr, li, rr, ri, wr, wi)?
+        combine_pair_{kind}(dst, pos, quarter, big, a, b, c, d)?
+      index += 1
+
+  # A split-radix node has children of length N/2, N/4, N/4. Each pair of
+  # path bits records which one is active. All levels reuse the outer cosine
+  # table at a power-of-two stride, including its exactly-zero endpoint.
+  fn tx_fft_pow2_{kind} source cosine dst count big
+    path = 1
+    base = 0
+    length = count
+    visit:
+    if length > 4
+      path = path << 2
+      length = length >> 1
+      goto visit
+    if length == 4
+      four_{kind}(source, dst, base, big)?
+    else
+      two_{kind}(source, dst, base, big)?
+    ascend:
+    if path == 1 return
+    child = path & 3
+    path = path >> 2
+    if child == 0
+      base += length
+      length = length >> 1
+      path = (path << 2) + 1
+      drop child
+      goto visit
+    if child == 1
+      base += length
+      path = (path << 2) + 2
+      drop child
+      goto visit
+    base -= length * 3
+    length = length << 2
+    combine_{kind}(dst, cosine, base, length, count, big)?
+    drop child
+    goto ascend

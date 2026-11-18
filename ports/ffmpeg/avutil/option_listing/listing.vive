@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg libavutil/opt.c, Copyright (c) 2005 Michael Niedermayer.
+import format.vive
+places: word
+arithmetic wrapping
+
+extern c next object previous -> option = ff_vive_list_next
+extern c fields option -> kind attrs name unit help = ff_vive_list_fields
+extern c bits option -> value = ff_vive_list_bits
+extern c default_text option -> text = ff_vive_list_default_text
+extern c array_text option -> text = ff_vive_list_array_text
+extern c same a b -> yes = ff_vive_list_same
+extern c typename kind -> text = ff_vive_list_typename
+extern c classname object -> text = ff_vive_list_classname
+extern c append buf at name -> end = ff_vive_list_append
+extern c duplicate buf -> text = ff_vive_list_duplicate
+extern c release value = ff_vive_list_release
+extern c query object name -> status ranges = ff_vive_list_query
+extern c range_count ranges -> count = ff_vive_list_count
+static for property in [kind, attrs, name, unit, help]
+  extern c read_{property} option -> value = ff_vive_list_read_{property}
+extern c endpoint ranges index high -> value = ff_vive_list_endpoint
+extern c free_ranges ranges = ff_vive_list_free_ranges
+extern c literal logger id = ff_vive_list_literal
+extern c string logger form text = ff_vive_list_string
+extern c row_name logger name filter = ff_vive_list_name
+extern c attr_letters logger e d f v a s x r b t p = ff_vive_list_letters
+static for operation in [signed, decimal, hex, aligned, rational, bool, duration, pixel, sample]
+  extern c log_{operation} logger value = ff_vive_list_{operation}
+
+private fn number logger value floating
+  label = ff_list_number_label(value, floating)?
+  if label < 13
+    literal logger label ?
+  else if floating
+    log_decimal logger value ?
+  else
+    log_signed logger value ?
+
+# A constant can belong to any unit, even if it appears before the parent or
+# if its own flag mask would keep it out of the visible list.
+private fn named_default object wanted value flags buf -> result
+  if !wanted return 0
+  at = 0
+  previous = 0
+  loop:
+  option = next(object, previous)?
+  if !option
+    if flags && at return duplicate(buf)?
+    return 0
+  previous = option
+  kind, attrs, name, unit, help = fields(option)?
+  if kind != 11
+    goto loop
+  matches = same(unit, wanted)?
+  if !matches
+    goto loop
+  candidate = bits(option)?
+  if flags
+    if candidate & value
+      at = append(buf, at, name)?
+  else if candidate == value
+    return name
+  goto loop
+
+private fn log_default object logger option buf
+  initial = read_kind(option)?
+  if initial == 8 || initial == 11 return
+  if initial & 65536
+    text = array_text(option)?
+    if text
+      string logger 5 text ?
+    return
+  if initial == 6 || initial == 9 || initial == 12 || initial == 15 || initial == 17 || initial == 19
+    text = default_text(option)?
+    if !text return
+  literal logger 13 ?
+  # av_log calls user code. The field's type and value can change before the
+  # next fragment, even when the AVClass itself remains the same.
+  kind = read_kind(option)?
+  if kind == 6 || kind == 9 || kind == 12 || kind == 15 || kind == 17 || kind == 19
+    text = default_text(option)?
+    string logger 6 text ?
+  else
+    raw = bits(option)?
+    match kind
+      1 =>
+        unit = read_unit(option)?
+        text = named_default(object, unit, raw, 1, buf)?
+        if text
+          string logger 0 text ?
+          release text ?
+        else
+          log_hex logger raw ?
+      2 | 3 | 10 | 20 =>
+        unit = read_unit(option)?
+        text = named_default(object, unit, raw, 0, buf)?
+        if text
+          string logger 0 text ?
+        else
+          number logger raw 0 ?
+      4 | 5 =>
+        number logger raw 1 ?
+      7 =>
+        log_rational(logger, raw)?
+      13 =>
+        log_pixel(logger, raw)?
+      14 =>
+        log_sample(logger, raw)?
+      16 =>
+        log_duration(logger, raw)?
+      18 =>
+        log_bool(logger, raw)?
+      _ =>
+        goto closing
+  closing:
+  literal logger 14 ?
+
+private fn log_type logger option kind parent
+  base = kind & 0xfffeffff
+  parent_base = parent & 0xfffeffff
+  if kind == 11 && (parent_base == 2 || parent_base == 3)
+    value = bits(option)?
+    log_aligned logger value ?
+    return
+  name = 0
+  if base > 0 && base <= 20 && base != 11
+    name = typename(base)?
+  if name && (kind & 65536)
+    string logger 3 name ?
+  else
+    string logger 2 name ?
+
+private fn log_attrs logger attrs
+  static for (field, mask, letter) in [
+    (e, 1, 69), (d, 2, 68), (f, 65536, 70), (v, 16, 86), (a, 8, 65), (s, 32, 83),
+    (x, 64, 88), (r, 128, 82), (b, 256, 66), (t, 32768, 84), (p, 131072, 80)]
+    field = if attrs & mask then letter else 46
+  attr_letters logger e d f v a s x r b t p ?
+
+private fn log_ranges object logger option
+  name = read_name(option)?
+  status, ranges = query(object, name)?
+  if status >> 63 return
+  kind = read_kind(option)?
+  match kind
+    2 | 3 | 4 | 5 | 7 | 10 | 20 =>
+      i = 0
+      next_range:
+      count = range_count(ranges)?
+      if count >> 63 || i >= count
+        goto done
+      literal logger 15 ?
+      low = endpoint(ranges, i, 0)?
+      number logger low 1 ?
+      literal logger 16 ?
+      high = endpoint(ranges, i, 1)?
+      number logger high 1 ?
+      literal logger 14 ?
+      i += 1
+      goto next_range
+    _ =>
+      goto done
+  done:
+  free_ranges ranges ?
+
+private fn walk object logger wanted required rejected parent buf
+  previous = 0
+  loop:
+  option = next(object, previous)?
+  if !option return
+  previous = option
+  kind, attrs, name, unit, help = fields(option)?
+  if !(attrs & required) || (attrs & rejected)
+    goto loop
+  if wanted
+    if kind != 11
+      goto loop
+    matches = same(wanted, unit)?
+    if !matches
+      goto loop
+    string logger 1 name ?
+  else
+    if kind == 11
+      goto loop
+    row_name(logger, name, attrs & 65536)?
+  kind = read_kind(option)?
+  log_type logger option kind parent ?
+  attrs = read_attrs(option)?
+  log_attrs logger attrs ?
+  help = read_help(option)?
+  if help
+    string logger 4 help ?
+  log_ranges object logger option ?
+  log_default object logger option buf ?
+  literal logger 17 ?
+  unit = read_unit(option)?
+  if unit
+    kind = read_kind(option)?
+    if kind != 11
+      walk object logger unit required rejected kind buf ?
+  goto loop
+
+fn ff_list_show object logger required rejected buf -> status
+  if !object return 0xffffffffffffffff
+  heading = classname(object)?
+  string logger 7 heading ?
+  walk object logger 0 required rejected 0xffffffff buf ?
+  return 0

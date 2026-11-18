@@ -1,0 +1,66 @@
+--- a/configure
++++ b/configure
+@@ -273,4 +273,5 @@
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
++  --enable-libvive-psychoacoustic-clip use checked psychoacoustic clipping [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
+@@ -2080,4 +2081,5 @@
+     librist
+     librsvg
++    libvive_psychoacoustic_clip
+     librtmp
+     libshaderc
+@@ -7364,4 +7366,5 @@
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
++enabled libvive_psychoacoustic_clip && require_headers "vive_psychoacoustic_clip/psychoacoustic_clip.h"
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+--- a/libavfilter/af_apsyclip.c
++++ b/libavfilter/af_apsyclip.c
+@@ -51,5 +51,9 @@
+ 
+     AVFrame *in;
++#if CONFIG_LIBVIVE_PSYCHOACOUSTIC_CLIP
++    AVFrame *out;
++#else
+     AVFrame *in_buffer;
++#endif
+     AVFrame *in_frame;
+     AVFrame *out_dist_frame;
+@@ -81,4 +85,7 @@
+ AVFILTER_DEFINE_CLASS(apsyclip);
+ 
++#if CONFIG_LIBVIVE_PSYCHOACOUSTIC_CLIP
++#include <vive_psychoacoustic_clip/clip_adapter.h>
++#else
+ static void generate_hann_window(float *window, float *inv_window, int size)
+ {
+@@ -630,4 +637,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad inputs[] = {
+     {
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -88,4 +88,10 @@
+ OBJS-$(CONFIG_APHASESHIFT_FILTER)            += af_afreqshift.o
+ OBJS-$(CONFIG_APSNR_FILTER)                  += af_asdr.o
++ifeq ($(CONFIG_LIBVIVE_PSYCHOACOUSTIC_CLIP),yes)
++OBJS-$(CONFIG_APSYCLIP_FILTER) += vive_psy_window.o vive_psy_margins.o vive_psy_spread.o vive_psy_prepare.o vive_psy_real_to_complex.o vive_psy_complex_to_real.o vive_psy_mask.o vive_psy_limit.o vive_psy_clip.o vive_psy_peak.o vive_psy_mask_shift.o vive_psy_finish.o vive_psy_setup.o vive_psy_destroy.o vive_psy_slice.o vive_psy_activate.o
++$(SUBDIR)vive_psy_%.o: CPPFLAGS += -DVIVE_PSY_WORKER='"vive_psychoacoustic_clip/psy_$*.c"'
++$(SUBDIR)vive_psy_%.o: $(SRC_PATH)/libavfilter/vive_psy_worker.c
++	$(COMPILE_C)
++endif
+ OBJS-$(CONFIG_APSYCLIP_FILTER)               += af_apsyclip.o
+ OBJS-$(CONFIG_APULSATOR_FILTER)              += af_apulsator.o
+--- /dev/null
++++ b/libavfilter/vive_psy_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vive_psychoacoustic_clip/psychoacoustic_clip.h>
++#include VIVE_PSY_WORKER

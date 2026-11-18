@@ -7,6 +7,14 @@ extern c choked waiter -> value = vsch_choked
 extern c waiter_mutex waiter acquire = vsch_waiter_mutex
 extern c waiter_sleep waiter = vsch_waiter_sleep
 extern c terminating sch -> flag = vsch_terminating
+extern c store_choke waiter choked = vsch_store_choke
+extern c wake_waiter waiter = vsch_wake_waiter
+
+fn ffmpeg_sched_set_waiter waiter choked
+  waiter_mutex(waiter, 1)?
+  store_choke(waiter, choked)?
+  wake_waiter(waiter)?
+  waiter_mutex(waiter, 0)?
 
 fn ffmpeg_sched_waiter sch waiter -> result
   flag = choked(waiter)?
@@ -97,7 +105,7 @@ extern c mark_filter fg port direction = vsch_mark_filter
 extern c filter_finish fg port direction = vsch_filter_finish
 extern c count_filter_done fg direction -> done total = vsch_count_filter_done
 extern c push_filter fg port frame -> code = vsch_push_filter
-extern c choose_input sch idx port = vsch_choose_input
+extern c write_filter_input sch idx port = vsch_write_filter_input
 extern c filter_best sch idx -> port = vsch_best_input
 extern c inputs sch kind idx -> n = vsch_inputs
 extern c get_frame sch idx frame -> code index = vsch_get_frame
@@ -122,10 +130,22 @@ fn ffmpeg_sched_filter_push sch fg port frame -> result
   ffmpeg_sched_filter_finish(sch, fg, port, 0)?
   return 0
 
+private fn select_input sch idx port choke
+  lock_schedule(sch, 1)?
+  selected = port
+  if choke
+    selected = inputs(sch, 5, idx)?
+  write_filter_input(sch, idx, selected)?
+  schedule_locked(sch)?
+  lock_schedule(sch, 0)?
+
+fn ffmpeg_sched_choke_filter sch idx
+  select_input(sch, idx, 0, 1)?
+
 fn ffmpeg_sched_filter_receive sch idx port target frame eof again -> result
   best = filter_best(sch, idx)?
   if best != port
-    choose_input(sch, idx, port)?
+    select_input(sch, idx, port, 0)?
   n = inputs(sch, 5, idx)?
   if port == n
     stop = observe_waiter(sch, 5, idx)?

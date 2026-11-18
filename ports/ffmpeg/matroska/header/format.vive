@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 Matroska header and document setup.
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+places: word
+arithmetic wrapping
+private ambient different f64.ne
+extern c read_ebml host -> status type version width id_width docs explode = ff_vive_mkv_h_ebml
+extern c release_ebml host = ff_vive_mkv_h_release
+extern c diagnose host event = ff_vive_mkv_h_log
+extern c start host webm = ff_vive_mkv_h_start
+extern c position host -> pos = ff_vive_mkv_h_tell
+extern c parse_segment host top -> status = ff_vive_mkv_h_segment
+extern c resync host pos -> status = ff_vive_mkv_h_resync
+extern c carried host -> id = ff_vive_mkv_h_id
+extern c data_offset host pos = ff_vive_mkv_h_offset
+extern c seekhead host = ff_vive_mkv_h_seekhead
+extern c scale_field host -> scale bits = ff_vive_mkv_h_times
+extern c save_scale host scale = ff_vive_mkv_h_scale
+extern c erase_duration host = ff_vive_mkv_h_erase_duration
+extern c save_duration host amount = ff_vive_mkv_h_duration
+extern c metadata host -> date_size = ff_vive_mkv_h_metadata
+extern c recorded_date host -> date = ff_vive_mkv_h_recorded_date
+extern c creation_time host stamp = ff_vive_mkv_h_creation
+extern c parse_tracks host -> status = ff_vive_mkv_h_tracks
+extern c attachments host -> status = ff_vive_mkv_h_attachments
+extern c chapters host = ff_vive_mkv_h_chapters
+extern c indices host = ff_vive_mkv_h_indices
+extern c tags host = ff_vive_mkv_h_tags
+namespace mkv_header
+
+fn doc_type text:bytes -> kind
+  if text.len == 4 && text.u32be[0] == 0x7765626d return 2
+  if text.len == 8 && text.u64be[0] == 0x6d6174726f736b61 return 1
+  return 3
+
+private fn identify host maximum invalid unsupported -> status
+  let read kind version width id_width docs explode
+  read_ebml host read kind version width id_width docs explode ?
+  if read != 0 || kind == 0
+    diagnose host 0 ?
+    release_ebml host ?
+    return invalid
+  if version > maximum || width > 8 || id_width > 4 || docs > 3
+    diagnose host 1 ?
+    release_ebml host ?
+    return unsupported
+  if docs == 3
+    diagnose host 2 ?
+  if kind == 3
+    diagnose host 3 ?
+    if explode != 0
+      release_ebml host ?
+      return invalid
+  mode = if kind == 2 then 1 else 0
+  start host mode ?
+  release_ebml host ?
+  return 0
+
+private fn segment host eio -> status
+  let pos rc
+  position host pos ?
+  parse_segment host 1 rc ?
+  while rc != 1
+    let synced
+    resync host pos synced ?
+    if synced >= 0x8000000000000000 return synced
+    drop pos, rc, synced
+    position host pos ?
+    parse_segment host 0 rc ?
+    if rc == eio return rc
+  let id
+  carried host id ?
+  if id == 0x1f43b675
+    let after
+    position host after ?
+    offset = after - 4
+    data_offset host offset ?
+  seekhead host ?
+  return 0
+
+private fn timing host units
+  let scale bits
+  scale_field host scale bits ?
+  if scale == 0
+    scale = 1000000
+    save_scale host scale ?
+  let duration:f64
+  let unordered
+  fp.from_bits duration bits
+  invoke different duration duration unordered ?
+  if unordered != 0
+    erase_duration host ?
+    return
+  if (bits & 0x7fffffffffffffff) == 0 return
+  let clock:f64
+  let thousand:f64
+  let time_base:f64
+  let ticks:f64
+  let millis:f64
+  let scaled:f64
+  let integer
+  invoke ambient_f64_from_u64 scale clock ?
+  invoke ambient_f64_from_u64 1000 thousand ?
+  invoke ambient_f64_from_u64 units time_base ?
+  invoke ambient_f64_mul duration clock ticks ?
+  invoke ambient_f64_mul ticks thousand millis ?
+  invoke ambient_f64_div millis time_base scaled ?
+  invoke native_f64_trunc_i64 scaled integer ?
+  save_duration host integer ?
+
+fn read host maximum invalid unsupported eio time_base -> status
+  header = identify(host, maximum, invalid, unsupported)?
+  if header != 0 return header
+  body = segment(host, eio)?
+  if body != 0 return body
+  timing host time_base ?
+  let date
+  metadata host date ?
+  if date == 8
+    let raw
+    recorded_date host raw ?
+    micros = raw / 1000
+    if raw >= 0x8000000000000000
+      micros = 0 - ((0 - raw) / 1000)
+    stamp = micros + 978307200000000
+    creation_time host stamp ?
+  let tracks
+  parse_tracks host tracks ?
+  if tracks >= 0x8000000000000000 return tracks
+  let attached
+  attachments host attached ?
+  if attached >= 0x8000000000000000 return attached
+  chapters host ?
+  indices host ?
+  tags host ?
+  return 0

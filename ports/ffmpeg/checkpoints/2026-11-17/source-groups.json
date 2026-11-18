@@ -1860,5 +1860,113 @@
       "revision": "4869faf33c89b7ffbbc15716b9a50b1e5a4a2edf",
       "paths": 7
     }
+  ],
+  "final_source_revision": "bdc4104d9e05081c3bed69815405da604251ab40",
+  "final_handoffs": [
+    {
+      "area": "audio_codebooks/coding",
+      "revision": "1d652dbf4fc2b59f4c46d5579383e044b901a4ac",
+      "paths": 5
+    },
+    {
+      "area": "avfilter/graph_driver",
+      "revision": "7b485cf9dba9403e31ad594c586ec7c16d66ad37",
+      "paths": 1
+    },
+    {
+      "area": "avfilter/v360",
+      "revision": "26e6b53ab704d0f7ad6d7398325a7ea414f58e10",
+      "paths": 2
+    },
+    {
+      "area": "avfilter/video_waveform",
+      "revision": "0c6f4beef2ad6ff204219f4e186bddfc1f955da7",
+      "paths": 1
+    },
+    {
+      "area": "avformat/adaptive",
+      "revision": "a2764b033a32267e3f88a216122c9f8152444cb4",
+      "paths": 4
+    },
+    {
+      "area": "jpeg2000/encoder",
+      "revision": "dcf1537b28f8642893ca453d7a8cef72f355e71a",
+      "paths": 5
+    },
+    {
+      "area": "jpeg2000/geometry",
+      "revision": "a263d804f53157a9c8534ef7708b065996eb1fa9",
+      "paths": 3
+    },
+    {
+      "area": "jpeg2000/ht",
+      "revision": "205c1f5cc22810d9c47482967d6e5e20779bc7a9",
+      "paths": 3
+    },
+    {
+      "area": "jpeg2000/markers",
+      "revision": "b1fe2a2545c4f653cfaf39282a786f046cf30091",
+      "paths": 3
+    },
+    {
+      "area": "jpeg2000/packets",
+      "revision": "dabf2d6ebcb7ed1d802144ad25e86cfe73e3d8ea",
+      "paths": 9
+    },
+    {
+      "area": "jpeg2000/tier1",
+      "revision": "e3b185a084f05753b20b0b5c0e7430db1e763d37",
+      "paths": 3
+    },
+    {
+      "area": "jpeg2000/wavelet",
+      "revision": "481c7a812ab6295bced41b1382f9aba103de3f85",
+      "paths": 2
+    },
+    {
+      "area": "mpegvideo/frame_search",
+      "revision": "ca9608984b0a7df902d498ca2385f386dfcecf60",
+      "paths": 2
+    },
+    {
+      "area": "mpegvideo/partition_search",
+      "revision": "ea04085a86f0b88b82fe3e8a801bdd81a5a26907",
+      "paths": 1
+    },
+    {
+      "area": "ports",
+      "revision": "fb4082dd99a40772bc9cd8bab2f2266a0feedb73",
+      "paths": 7
+    },
+    {
+      "area": "twinvq/codebooks",
+      "revision": "a393b6d0cac86226610fd3fae0ac4431d796268e",
+      "paths": 7
+    },
+    {
+      "area": "upstream/packages",
+      "revision": "0765c7f0bbed2a3d01d57d50a4eee586aeade73f",
+      "paths": 5
+    },
+    {
+      "area": "avfilter/negotiation",
+      "revision": "8f898fe2e9b72b31c841a0e4eb53cf67b8d95ae7",
+      "paths": 2
+    },
+    {
+      "area": "avformat/context",
+      "revision": "b54406a9e3f1899dbff0f7ec7c269af007e70afc",
+      "paths": 1
+    },
+    {
+      "area": "avformat/registry",
+      "revision": "35315ccdc1c869b9c50d6ba015859b9291a2e2d3",
+      "paths": 1
+    },
+    {
+      "area": "checkpoints/2026-11-17",
+      "revision": "bdc4104d9e05081c3bed69815405da604251ab40",
+      "paths": 2
+    }
   ]
 }

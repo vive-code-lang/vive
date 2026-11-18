@@ -1,0 +1,313 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg x86 swscale operation chains, copyright 2024 Niklas Haas.
+places: word
+arithmetic wrapping
+
+extern c vector_load host stage plane block row = ff_vive_sws_vector_load
+extern c vector_store host stage plane block row = ff_vive_sws_vector_store
+extern c vector_kernel host stage block row = ff_vive_sws_vector_kernel
+
+# The native dispatch context binds each AVFrame plane and the selected
+# stage's prepared coefficients. Block and row coordinates remain global
+# for ordered dither, including when dispatch supplies a private tail block.
+fn sws_graph_vector_execute stages:bytes host step count first top last bottom
+  for row in top..bottom
+    for block in first..last
+      for i in 0..count
+        at = i * step
+        tag = stages.u32le[at]
+        if tag == 1 || tag == 2
+          planes = stages.u32le[at + 4]
+          for plane in 0..planes
+            if tag == 1
+              invoke vector_load host i plane block row ?
+            else
+              invoke vector_store host i plane block row ?
+        else
+          invoke vector_kernel host i block row ?
+
+private fn vector_size kind -> bytes
+  if kind == 1 return 1
+  if kind == 2 return 2
+  return 4
+
+private fn vector_value src:bytes at size -> value
+  if size == 1 return src[at]
+  if size == 2 return src.u16le[at]
+  return src.u32le[at]
+
+private fn vector_put edit dst:mutbytes, at size value
+  if size == 1
+    dst[at] = value & 255
+    return
+  if size == 2
+    dst.u16le[at] = value & 65535
+    return
+  dst.u32le[at] = value & 0xffffffff
+
+# A lane stores the exact low bits of the current integer or binary32 sample.
+# Each channel occupies one contiguous block, including between conversions.
+fn sws_graph_vector_input src:bytes edit cells:mutbytes, block size elems packed frac plane
+  if frac != 0
+    group = 1 << frac
+    bits = 8 / group
+    mask = (1 << bits) - 1
+    for x in 0..block
+      shift = (group - 1 - (x & (group - 1))) * bits
+      cells.u32le[x << 2] = (src[x >> frac] >> shift) & mask
+    return
+  if packed != 0
+    for x in 0..block
+      for channel in 0..elems
+        at = (x * elems + channel) * size
+        cells.u32le[(channel * block + x) << 2] = vector_value(src, at, size)?
+    return
+  for x in 0..block
+    cells.u32le[(plane * block + x) << 2] = vector_value(src, x * size, size)?
+
+fn sws_graph_vector_output cells:bytes edit dst:mutbytes, block size elems packed frac plane
+  if frac != 0
+    group = 1 << frac
+    bits = 8 / group
+    mask = (1 << bits) - 1
+    for byte in 0..(block >> frac)
+      value = 0
+      for k in 0..group
+        sample = cells.u32le[((byte * group + k) << 2)]
+        value = (value << bits) | (sample & mask)
+      dst[byte] = value & 255
+    return
+  if packed != 0
+    at = 0
+    for x in 0..block
+      for channel in 0..elems
+        val = cells.u32le[(channel * block + x) << 2]
+        vector_put(edit dst, at, size, val)?
+        at += size
+    if elems == 3
+      # The three-component shuffle writes a fourth, discarded dword.
+      extra = 0
+      if size == 4
+        extra = cells.u32le[((4 * block - 1) << 2)]
+      dst.u32le[at] = extra
+    return
+  for x in 0..block
+    v = cells.u32le[(plane * block + x) << 2]
+    vector_put(edit dst, x * size, size, v)?
+
+private ambient vec_float f32.from_u32
+private ambient vec_trunc f32.trunc_i32
+private ambient vec_add f32.add
+private ambient vec_mul f32.mul
+private ambient vec_smaller f32.lt
+private ambient vec_larger f32.gt
+
+static for op in [add, mul]
+  private fn vector_{op} left right -> bits
+    let a b result:f32
+    fp.from_bits a left ?
+    fp.from_bits b right ?
+    invoke vec_{op} a b result ?
+    # Binary SIMD arithmetic propagates its first NaN payload if both
+    # operands are NaNs. Native C may commute the two input registers.
+    if (left & 0x7fffffff) > 0x7f800000 && (right & 0x7fffffff) > 0x7f800000
+      return left | 0x00400000
+    return result.bits
+
+private fn vector_extreme x arg minimum -> result
+  let win, a b:f32
+  fp.from_bits a x ?
+  fp.from_bits b arg ?
+  if minimum != 0
+    invoke vec_smaller b a win ?
+  else
+    invoke vec_larger b a win ?
+  if win != 0 return arg
+  # x86inc places the pixel in the r/m operand. VMINPS and VMAXPS return
+  # that operand verbatim for equal inputs (including signed zero) and NaNs.
+  return x
+
+private fn vector_convert x kind to expand -> value
+  if to == 4
+    let f:f32
+    invoke vec_float x f ?
+    return f.bits
+  data = x
+  if kind == 4
+    # CVTTPS2DQ produces the signed-indefinite word for an invalid conversion.
+    if (x & 0x7fffffff) >= 0x4f000000
+      data = 0x80000000
+    else
+      let f:f32
+      fp.from_bits f x ?
+      invoke vec_trunc f raw ?
+      data = raw & 0xffffffff
+  if to > kind
+    if expand != 0
+      if to == 2 return x * 257
+      return x * 0x01010101
+    return x
+  if kind >= 3
+    if (data & 0x80000000) != 0 return 0
+    data = min(data, 65535)
+  if to == 1
+    # PACKUSDW followed by PACKUSWB treats the intermediate as a signed word.
+    if (data & 32768) != 0 return 0
+    return min(data, 255)
+  return data
+
+private fn vector_select x y z w channel -> value
+  if channel == 0 return x
+  if channel == 1 return y
+  if channel == 2 return z
+  return w
+
+private fn vector_linear matrix:bytes mask row x y z w -> bits
+  flag = (mask >> (5 * row)) & 31
+  if flag == 0 return vector_select(x, y, z, w, row)?
+  off = 20 * row
+  if mask == 7
+    a = vector_mul(matrix.u32le[0], x)?
+    b = vector_mul(matrix.u32le[4], y)?
+    c = vector_mul(matrix.u32le[8], z)?
+    # Unlike a general affine row, the dedicated dot product writes its
+    # accumulator in a low register. Its VEX additions put each new term first.
+    ab = vector_add(b, a)?
+    return vector_add(c, ab)?
+  sum = 0
+  if (flag & 16) != 0
+    sum = matrix.u32le[off + 16]
+  else
+    if row == 0 && (flag & 1) == 0
+      sum = x
+  for col in 0..4
+    sample = vector_select(x, y, z, w, col)?
+    if (flag & (1 << col)) != 0
+      coefficient = matrix.u32le[off + (col << 2)]
+      component = vector_mul(coefficient, sample)?
+      sum = vector_add(sum, component)?
+    else
+      if row == col
+        if col == 0
+          if (flag & 16) != 0
+            sum = vector_add(sum, y)?
+        else
+          sum = vector_add(sum, sample)?
+  return sum
+
+# PSLLD packs a group of byte or halfword samples with one dword shift.
+# The pixel format defines each component's width. Keeping that grouping
+# also preserves spill bits from inputs above the nominal field range.
+private fn vector_pack edit lanes:mutbytes, block size pattern
+  group = 4 / size
+  bits = size << 3
+  mask = (1 << bits) - 1
+  x = 0
+  while x < block
+    combined = shift = 0
+    k = 4
+    while k != 0
+      k -= 1
+      width = (pattern >> (k << 3)) & 255
+      if width != 0
+        part = 0
+        for j in 0..group
+          sample = lanes.u32le[((k * block + x + j) << 2)]
+          part |= (sample & mask) << (bits * j)
+        shifted = part << shift
+        combined |= shifted
+        if k != 0 && shift != 0
+          for j in 0..group
+            lanes.u32le[((k * block + x + j) << 2)] = (shifted >> (bits * j)) & mask
+        shift += width
+    for j in 0..group
+      lanes.u32le[(x + j) << 2] = (combined >> (bits * j)) & mask
+    x += group
+
+private fn vector_unpack edit lanes:mutbytes, block size pattern
+  for x in 0..block
+    raw = lanes.u32le[x << 2]
+    shift = 0
+    k = 4
+    while k != 0
+      k -= 1
+      width = (pattern >> (k << 3)) & 255
+      if width != 0
+        value = raw >> shift
+        if size == 1 || k != 0
+          value &= (1 << width) - 1
+        lanes.u32le[(k * block + x) << 2] = value
+        shift += width
+
+fn sws_graph_vector_operation coeff constants:bytes edit lanes:mutbytes, block tag kind active arg aux bx row
+  size = vector_size(kind)?
+  bits = size << 3
+  mask = (1 << bits) - 1
+  if tag == 5
+    invoke vector_unpack lanes block size arg ?
+    return
+  if tag == 6
+    invoke vector_pack lanes block size arg ?
+    return
+  if tag == 4 || tag == 14
+    for x in 0..block
+      a = lanes.u32le[x << 2]
+      b = lanes.u32le[(block + x) << 2]
+      c = lanes.u32le[(2 * block + x) << 2]
+      d = lanes.u32le[(3 * block + x) << 2]
+      for k in 0..4
+        if tag == 4
+          ix = (arg >> (k << 3)) & 255
+          value = vector_select(a, b, c, d, ix)?
+        else
+          value = vector_linear(coeff, arg, k, a, b, c, d)?
+        lanes.u32le[(k * block + x) << 2] = value
+    return
+  for k in 0..4
+    if (active & (1 << k)) != 0
+      scalar = constants.u32le[k << 2]
+      for x in 0..block
+        at = (k * block + x) << 2
+        value = lanes.u32le[at]
+        if tag == 3
+          flipped = ((value & 0x00ff00ff) << 8) | ((value >> 8) & 0x00ff00ff)
+          if size == 4
+            value = ((flipped << 16) | (flipped >> 16)) & 0xffffffff
+          else
+            value = flipped & mask
+        if tag == 7 || tag == 8
+          if arg >= bits
+            value = 0
+          else
+            if tag == 7
+              value = (value << arg) & mask
+            else
+              value >>= arg
+        if tag == 9
+          value = scalar & mask
+        if tag == 10
+          value = vector_convert(value, kind, arg, aux)?
+        if tag == 11 || tag == 12
+          keep_min = 0
+          if tag == 11
+            keep_min = 1
+          value = vector_extreme(value, scalar, keep_min)?
+        if tag == 13
+          if kind == 4
+            value = vector_mul(value, constants.u32le[0])?
+          else
+            if value == 1
+              value = mask
+            else
+              value = 0
+        if tag == 15
+          if arg == 0
+            value = vector_add(value, constants.u32le[0])?
+          else
+            if scalar != 0xffffffff
+              side = 1 << arg
+              r = (row + scalar) & (side - 1)
+              col = (bx * block + x) & (side - 1)
+              noise = coeff.u32le[(r * side + col) << 2]
+              value = vector_add(value, noise)?
+        lanes.u32le[at] = value & 0xffffffff

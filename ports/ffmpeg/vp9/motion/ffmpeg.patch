@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp9-motion use checked VP9 motion predictors and residuals [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp9_motion"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_vp9_motion && { require libvive_vp9_motion vp9_motion.h vive_vp9_motion_adjust -lvive_vp9_motion;
++                            avcodec_extralibs="$avcodec_extralibs libvive_vp9_motion_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/vp9mvs.c
++++ b/libavcodec/vp9mvs.c
+@@ -28,4 +28,7 @@
+ #include "vpx_rac.h"
+ 
++#if CONFIG_LIBVIVE_VP9_MOTION
++#include <vp9_motion_host.h>
++#else
+ static av_always_inline void clamp_mv(VP9mv *dst, const VP9mv *src,
+                                       VP9TileData *td)
+@@ -364,2 +367,3 @@
+     }
+ }
++#endif

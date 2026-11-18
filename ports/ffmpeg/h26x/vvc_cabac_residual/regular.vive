@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Portions based on FFmpeg VVC CABAC, copyright (C) 2021 Nuo Mi.
+import state.vive
+import coding.vive
+import ../vvc_cabac/bins.vive
+places: word
+arithmetic wrapping
+
+private fn thresholds lc:word work:mutbytes x y n last -> magnitude consumed
+  inc = vcr_gtx_inc(work, x, y, last)?
+  gt1 = bin_greater(lc, inc)?
+  parity = gt2 = 0
+  if gt1
+    parity = bin_parity(lc, inc)?
+    gt2 = bin_greater(lc, inc + 32)?
+  set_gt(work, n, gt2)?
+  return 1 + parity + gt1 + 2 * gt2, 1 + 2 * gt1
+
+# count and stop are one-past positions in the original descending scan.
+private fn regular_first lc:word work:mutbytes xs ys count infer dep -> stop low high
+  last_x = rc_last_x(work)?
+  last_y = rc_last_y(work)?
+  min_pos = rc_group_size(work)?
+  max_pos = 0
+  bins = rc_bins(work)?
+  n = count
+  need = infer
+  while n && bins >= 4
+    n -= 1
+    x, y, off = position(work, xs, ys, n)?
+    last = x == last_x && y == last_y
+    if (n || need == 0) && last == 0
+      sig = vcr_sig(lc, work, x, y, 0)?
+      bins -= 1
+      if sig
+        need = 0
+    else
+      sig = last || (n == 0 && need)
+    set_sig(work, off, sig)?
+    if sig
+      value, spent = thresholds(lc, work, x, y, n, last)?
+      bins -= spent
+      min_pos = n
+      max_pos = max(max_pos, n)
+    else
+      set_gt(work, n, 0)?
+      value = 0
+    set_pass1(work, off, value)?
+    if dep
+      q = rc_qstate(work)?
+      newq = vcr_next(q, value)?
+      put_qstate(work, newq)?
+  put_bins(work, bins)?
+  return n, min_pos, max_pos
+
+private fn regular_remainders lc:word work:mutbytes xs ys count stop
+  base = rc_base(work)?
+  n = count
+  while n > stop
+    n -= 1
+    x, y, off = position(work, xs, ys, n)?
+    value = get_pass1(work, off)?
+    gt = get_gt(work, n)?
+    if gt
+      remainder = vcr_magnitude(lc, work, x, y, base)?
+      vcr_hist(work, remainder, 2)?
+      value += 2 * remainder
+    set_level(work, off, value)?
+
+private fn regular_bypass lc:word work:mutbytes xs ys count first last dep -> low high
+  min_pos = first
+  max_pos = last
+  n = count
+  while n
+    n -= 1
+    x, y, off = position(work, xs, ys, n)?
+    raw, value = vcr_level(lc, work, x, y)?
+    set_level(work, off, value)?
+    vcr_hist(work, raw, 0)?
+    if value
+      min_pos = n
+      max_pos = max(max_pos, n)
+    if dep
+      q = rc_qstate(work)?
+      newq = vcr_next(q, value)?
+      put_qstate(work, newq)?
+  return min_pos, max_pos
+
+private fn regular_signs lc:word work out:mutbytes xs ys count first hidden dep start_state
+  big = rc_big(work)?
+  state = start_state
+  n = count
+  total = 0
+  while n
+    n -= 1
+    x, y, off = position(work, xs, ys, n)?
+    magnitude = get_level(work, off)?
+    if magnitude
+      neg = 0
+      if hidden == 0 || n != first
+        neg = vcb_bypass(lc)?
+      if dep
+        value = 2 * magnitude - (state > 1)
+      else
+        value = magnitude
+        if hidden
+          total += magnitude
+          if n == first && (total & 1)
+            neg = 1 - neg
+      if neg
+        value = 0 - value
+      put_coefficient(out, off, value, big)?
+      extend_scan(work, x, y, 0)?
+    if dep
+      state = vcr_next(state, magnitude)?
+  if dep
+    put_qstate(work, state)?
+
+fn vcr_regular_group lc:word work out:mutbytes i
+  xs, ys = group_xy(work, i)?
+  width = rc_groups_w(work)?
+  last = rc_last_group(work)?
+  infer = i < last && i != 0
+  if infer
+    coded = vcr_coded(lc, work, xs, ys, 0)?
+  else
+    coded = 1
+  set_coded(work, ys * width + xs, coded)?
+  if coded == 0
+    return
+  component = rc_component(work)?
+  if component == 0 && (xs > 3 || ys > 3)
+    clear_parse(work, 8)?
+  if i == last
+    count = rc_last_scan(work)? + 1
+  else
+    count = rc_group_size(work)?
+  dep = rc_dep_quant(work)?
+  q = rc_qstate(work)?
+  stop, lo, hi = regular_first(lc, work, xs, ys, count, infer, dep)?
+  regular_remainders(lc, work, xs, ys, count, stop)?
+  first, final = regular_bypass(lc, work, xs, ys, stop, lo, hi, dep)?
+  use_hide = rc_hide(work)?
+  hidden = use_hide && final > first + 3
+  regular_signs(lc, work, out, xs, ys, count, first, hidden, dep, q)?

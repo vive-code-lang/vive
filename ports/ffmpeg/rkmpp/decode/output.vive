@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/rkmppdec.c, Copyright (c) 2017 Lionel CHAZALLON.
+places: word
+arithmetic wrapping
+extern c pull job -> result have = ff_vive_rkd_pull
+extern c events job -> changed end discard error = ff_vive_rkd_events
+extern c discard_frame job = ff_vive_rkd_drop
+extern c eos job -> draining = ff_vive_rkd_eos
+extern c mark_eos job = ff_vive_rkd_mark_eos
+extern c describe_change job = ff_vive_rkd_changed
+extern c allocate_pool job -> ok = ff_vive_rkd_pool
+extern c init_pool job -> result = ff_vive_rkd_init_pool
+extern c properties job -> buffer order pitch rows = ff_vive_rkd_properties
+extern c fields job interlaced top = ff_vive_rkd_fields
+extern c publish job pitch uv_offset -> result = ff_vive_rkd_publish
+
+fn rkd_drm_format format yuv8 yuv10 drm8 drm10 -> fourcc
+  if format == yuv8 return drm8
+  if format == yuv10 return drm10
+  return 0
+
+fn rkd_picture job timeout again eof unknown nomem field_mask deinterlaced top_first -> result
+  code, have = pull(job)?
+  if code != 0 && code != timeout
+    discard_frame job?
+    return code
+  if !have
+    draining = eos(job)?
+    return if draining then eof else again
+  changed, end, discard, error = events(job)?
+  if changed
+    describe_change job?
+    ok = allocate_pool(job)?
+    code = nomem
+    if ok
+      code = init_pool(job)?
+      if (code >> 63) == 0
+        code = again
+  else
+    if end
+      mark_eos job?
+      code = eof
+    else
+      if discard
+        code = again
+      else
+        if error
+          code = unknown
+        else
+          buffer, order, pitch, rows = properties(job)?
+          field = order & field_mask
+          interlaced, top = field == deinterlaced, field == top_first
+          fields job interlaced top?
+          code = again
+          if buffer
+            code = publish(job, pitch, pitch * rows)?
+  discard_frame job?
+  return code

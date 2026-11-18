@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# libavutil/avstring.c uses SP, HT, LF and CR. VT and FF remain token bytes.
+fn ff_token_whitespace byte:word -> found:word
+  if byte in [9, 10, 13, 32] return 1
+  return 0

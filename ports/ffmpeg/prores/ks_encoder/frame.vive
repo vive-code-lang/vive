@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2012 Konstantin Shishkov.
+places: word
+namespace prores_ks
+
+extern c allocate_packet job capacity -> status = ff_vive_ks_allocate_packet
+extern c start_frame job -> offset = ff_vive_ks_start_frame
+extern c start_picture job picture offset -> index = ff_vive_ks_start_picture
+extern c quantize job -> status = ff_vive_ks_quantize
+extern c read_quant job index -> q = ff_vive_ks_read_quant
+extern c start_slice job offset planes = ff_vive_ks_start_slice
+extern c use_quant job q = ff_vive_ks_use_quant
+extern c grow_packet job capacity delta maximum -> status = ff_vive_ks_grow_packet
+extern c send_color job plane x y mbs offset room -> size = ff_vive_ks_send_color
+extern c send_alpha job x y mbs offset room -> size = ff_vive_ks_send_alpha
+extern c end_slice job offset index planes q y u v size = ff_vive_ks_end_slice
+extern c backfill job offset size = ff_vive_ks_backfill
+extern c publish job size pictures = ff_vive_ks_publish
+
+private fn write_slice job offset index planes x y mbs q maximum edit capacity -> size
+  header = planes <<% 1
+  pos = offset +% header
+  use_quant(job, q)?
+  ys = us = vs = plane = 0
+  while plane < planes
+    retry:
+    room = capacity -% (pos -% 8)
+    if plane == 3
+      n = send_alpha(job, x, y, mbs, pos, room)?
+      goto written
+    n = send_color(job, plane, x, y, mbs, pos, room)?
+    written:
+    if n >= 0x8000000000000000
+      return n
+    # A previously unseen slice can exceed the running size estimate. The
+    # plane gives the exact size on a short destination. Its bytes become
+    # visible only after it has been written in full to the rebound packet.
+    if n > room
+      delta = max(n -% room, maximum <<% 1)
+      rc = grow_packet(job, capacity, delta, maximum)?
+      if rc != 0
+        return rc
+      capacity +%= delta
+      goto retry
+    if plane == 0
+      ys = n
+    if plane == 1
+      us = n
+    if plane == 2
+      vs = n
+    pos +%= n
+    plane +%= 1
+  total = pos -% offset
+  end_slice(job, offset, index, planes, q, ys, us, vs, total)?
+  return total
+
+private fn write_picture job picture begin pictures slices across down max_mbs planes force edit capacity maximum -> end
+  table_at = start_picture(job, picture, begin)?
+  pos = table_at +% (slices <<% 1)
+  if force == 0
+    rc = quantize(job)?
+    if rc != 0
+      return rc
+  row = index = 0
+  while row < down
+    x, mbs = 0, max_mbs
+    while x < across
+      while mbs > (across -% x)
+        mbs >>= 1
+      q = force
+      if q == 0
+        q = read_quant(job, index)?
+      start_slice(job, pos, planes)?
+      data = pos +% (planes <<% 1)
+      floor = maximum <<% 1
+      if capacity <= ((data -% 8) +% floor)
+        target = 200 +% ((pictures *% slices +% 1) *% maximum)
+        delta = floor
+        if target > capacity
+          delta = max(floor, target -% capacity)
+        rc = grow_packet(job, capacity, delta, maximum)?
+        if rc != 0
+          return rc
+        capacity +%= delta
+      entry = table_at +% (index <<% 1)
+      n = write_slice(job, pos, entry, planes, x, row, mbs, q, maximum, edit capacity)?
+      if n >= 0x8000000000000000
+        return n
+      maximum = max(maximum, n)
+      pos +%= n
+      index +%= 1
+      x +%= mbs
+    row +%= 1
+  backfill(job, begin +% 1, pos -% begin)?
+  return pos
+
+fn encode_frame job pictures slices across down max_mbs planes force bound -> status
+  per_frame = pictures *% slices +% 1
+  maximum = (bound -% 200) / per_frame
+  rc = allocate_packet(job, bound)?
+  if rc != 0
+    return rc
+  pos = start_frame(job)?
+  capacity, picture = bound, 0
+  while picture < pictures
+    pos = write_picture(job, picture, pos, pictures, slices, across, down, max_mbs, planes, force, edit capacity, edit maximum)?
+    if pos >= 0x8000000000000000
+      return pos
+    picture +%= 1
+  backfill(job, 0, pos)?
+  publish(job, pos, pictures)?
+  return 0

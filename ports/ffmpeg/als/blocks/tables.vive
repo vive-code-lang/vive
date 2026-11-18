@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 ALS coefficient and BGMC codebooks, FFmpeg, copyright 2009–2010 Thilo Borgmann.
+
+# Low three bits hold the Rice parameter. The upper bits hold its signed offset plus 64.
+table als_parcor_model u16
+  100 285 268 668 388 611 459 587 475 563 483 539 490 538 498 538 506 530 506 530
+  51 180 148 813 228 748 284 716 332 676 380 644 420 611 436 571 484 539 507 523
+  43 157 116 820 204 772 276 715 331 675 355 643 411 595 459 539 515 507 531 506
+end
+
+table als_ltp_gain u8
+  0 8 16 24
+  32 40 48 56
+  64 70 76 82
+  88 92 96 100
+end
+
+table als_tail_code u8
+  74 44 25 13 7 3
+  68 42 24 13 7 3
+  58 39 23 13 7 3
+  126 70 37 19 10 5
+  132 70 37 20 10 5
+  124 70 38 20 10 5
+  120 69 37 20 11 5
+  116 67 37 20 11 5
+  108 66 36 20 10 5
+  102 62 36 20 10 5
+  88 58 34 19 10 5
+  162 89 49 25 13 7
+  156 87 49 26 14 7
+  150 86 47 26 14 7
+  142 84 47 26 14 7
+  131 79 46 26 14 7
+end

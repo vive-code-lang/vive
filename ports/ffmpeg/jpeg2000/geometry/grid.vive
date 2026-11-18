@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Tile-component, subband, precinct and codeblock grids, Rec. T.800 B.5-B.7.
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+fn j2k_ceil_shift value shift -> result
+  sext x value 32
+  x = 0-x
+  sar x x shift 64
+  return 0-x
+
+fn j2k_ceil_div value divisor -> result
+  sext x value 32
+  q, _ = signed_divmod(x+divisor-1,divisor)?
+  return q
+
+private fn signed_min a b -> v
+  if (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000) return a
+  return b
+
+private fn signed_max a b -> v
+  if (a ^ 0x8000000000000000) > (b ^ 0x8000000000000000) return a
+  return b
+
+fn j2k_level_axis lo hi depth precinct_log -> start end count
+  a = j2k_ceil_shift(lo,depth)?
+  b = j2k_ceil_shift(hi,depth)?
+  if a == b return a,b,0
+  sar cell a precinct_log 64
+  return a,b,j2k_ceil_shift(b,precinct_log)?-cell
+
+fn j2k_band_axis lo hi depth high_band high_axis precinct_log code_log -> start end band_log block_log
+  shift = depth
+  offset = 0
+  if high_band
+    offset = high_axis << depth
+    shift += 1
+  a = j2k_ceil_shift(lo-offset,shift)?
+  b = j2k_ceil_shift(hi-offset,shift)?
+  log = precinct_log-high_band
+  return a,b,log,signed_min(log,code_log)?
+
+fn j2k_precinct_axis start log precinct_log number band_lo band_hi block_log -> lo hi count
+  sar base start log 64
+  base = (base+number) << precinct_log
+  a = signed_max(base,band_lo)?
+  b = signed_min(base+(1 << precinct_log),band_hi)?
+  sar low a block_log 64
+  return a,b,j2k_ceil_shift(b,block_log)?-low
+
+fn j2k_block_axis lo hi block_log number offset -> first last
+  sar low lo block_log 64
+  a = (low+number) << block_log
+  return signed_max(a,lo)?+offset,signed_min(a+(1 << block_log),hi)?+offset

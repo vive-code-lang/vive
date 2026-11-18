@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Horizontal and vertical traverse scans and palette sample reconstruction.
+places: word
+arithmetic wrapping
+
+extern c copy_run job previous last pos -> flag = ff_vive_vpl_copy_run
+extern c above job -> flag = ff_vive_vpl_above
+extern c code_index job maximum adjust -> value = ff_vive_vpl_code_index
+extern c escape_value job maximum -> value = ff_vive_vpl_escape
+
+# Successive scan rows alternate direction. A transposed scan exchanges axes.
+fn vvc_palette_position i lw lh transpose -> px py
+  log = if transpose then lh else lw
+  mask = (1 << log) - 1
+  row = i >> log
+  col = (i & mask) ^ ((0 - (row & 1)) & mask)
+  px = if transpose then row else col
+  py = if transpose then col else row
+
+fn vvc_palette_indices job:word work:mutbytes width lw lh first last max_index transpose previous adjusted span -> new_previous new_adjust
+  copies = 0
+  prev = previous
+  adjust = adjusted
+  for i in first..last
+    x, y = vvc_palette_position(i, lw, lh, transpose)?
+    copy = 0
+    current = 0
+    if i != 0 && max_index != 0
+      copy = copy_run(job, Word(work[i - 1]), prev, i)?
+      copies |= copy << (i - first)
+    if max_index != 0 && copy == 0
+      if i != 0 && ((transpose == 0 && y != 0) || (transpose && x != 0))
+        if Word(work[i - 1]) == 0
+          current = above(job)?
+      prev = i
+    else if i != 0
+      current = Word(work[i - 1])
+    work[i] = current
+  for i in first..last
+    x, y = vvc_palette_position(i, lw, lh, transpose)?
+    before = if i != 0 then i - 1 else 0
+    prev_x, prev_y = vvc_palette_position(before, lw, lh, transpose)?
+    preceding = span + prev_y * width + prev_x
+    upper = span + (y - (1 - transpose)) * width + x - transpose
+    value = 0
+    if max_index != 0 && (copies & (1 << (i - first))) == 0 && Word(work[i]) == 0
+      if max_index > adjust
+        value = code_index(job, max_index, adjust)?
+      if i != 0
+        ref = if Word(work[i - 1]) != 0 then upper else preceding
+        if value >= Word(work[ref])
+          value += 1
+      adjust = 1
+    else
+      value = Word(work[preceding])
+    if Word(work[i]) != 0
+      value = Word(work[upper])
+    work[span + y * width + x] = value
+  return prev, adjust
+
+fn vvc_palette_paint job:word entries index:bytes dst:mutbytes first last lw lh transpose width hs vs dest_width depth escape scale big invalid -> status
+  max_pixel = (1 << depth) - 1
+  for i in first..last
+    x, y = vvc_palette_position(i, lw, lh, transpose)?
+    if (x & hs) == 0 && (y & vs) == 0
+      v = Word(index[y * width + x])
+      sample = 0
+      if v == escape
+        coeff = escape_value(job, max_pixel)?
+        if (coeff >> 63) != 0 return invalid
+        product = coeff * scale
+        sext signed product 32
+        bias = if (signed >> 63) == 0 && signed != 0 then 32 else 31
+        sum = signed + bias
+        sar rounded sum 6 32
+        if rounded >> 63
+          neg = min(0 - rounded, 1 << depth)
+          sample = 0 - neg
+        else
+          sample = min(rounded, max_pixel)
+      else
+        sample = Word(entries.u16(big)[2 * v])
+      at = (x >> hs) + (y >> vs) * dest_width
+      if depth == 8
+        dst[at] = sample & 255
+      else
+        dst.u16(big)[at << 1] = sample & 65535
+  return 0

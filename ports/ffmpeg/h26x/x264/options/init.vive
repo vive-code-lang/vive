@@ -1,0 +1,342 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libx264 initialization. Options apply to the current parameter set,
+# including changes made by presets, profiles and user overrides.
+import values.vive
+places: word
+arithmetic wrapping
+
+static for name in [
+  level, cqp, chroma_offset, gop_size, max_b_frames, scenechange_threshold, qmin,
+  qmax, max_qdiff, refs, trellis, me_range, noise_reduction, me_subpel_quality,
+  keyint_min, me_cmp, aq_mode, psy, rc_lookahead, weightp, weightb,
+  ssim, intra_refresh, bluray_compat, avcintra_class, b_bias, b_pyramid, mixed_refs,
+  dct8x8, fast_pskip, aud, mbtree, direct_pred, slice_max_size, nal_hrd,
+  motion_est, coder, b_frame_strategy, crf, crf_max, i_quant_factor, b_quant_factor,
+  qblur, qcompress, aq_strength, cplxblur
+]
+  extern c get_{name} job -> value = ff_vive_xo_get_{name}
+  extern c put_{name} job value = ff_vive_xo_put_{name}
+
+
+extern c initial job -> quality mpeg preset tune flags = ff_vive_xo_initial
+extern c qscale_warning job = ff_vive_xo_qscale_warning
+extern c defaults job = ff_vive_xo_defaults
+extern c mpeg_defaults job = ff_vive_xo_mpeg_defaults
+extern c deblocking job mask = ff_vive_xo_deblocking
+extern c apply_preset job -> rc = ff_vive_xo_apply_preset
+extern c diagnostic job kind = ff_vive_xo_diagnostic
+extern c name_list_header job kind = ff_vive_xo_catalog_header
+extern c name_list_entry job kind i -> entry = ff_vive_xo_catalog_entry
+extern c log_name job entry = ff_vive_xo_log_name
+extern c list_end job = ff_vive_xo_catalog_end
+extern c install_format job -> legacy_full = ff_vive_xo_install_format
+extern c direct_option job i -> present = ff_vive_xo_direct_present
+extern c apply_direct job i -> rc = ff_vive_xo_apply_direct
+extern c direct_error job i = ff_vive_xo_direct_error
+extern c rates job -> rate ceiling size fullness = ff_vive_xo_rates
+extern c rate_mode job which = ff_vive_xo_rate_mode
+extern c bitrate job kilos = ff_vive_xo_bitrate
+extern c vbv job size ceiling write = ff_vive_xo_vbv
+extern c pass_two job = ff_vive_xo_pass_two
+extern c initial_fill job value = ff_vive_xo_initial_fill
+extern c level_state job -> level w h bound = ff_vive_xo_level_state
+extern c level_entry job i -> idc dpb = ff_vive_xo_level_entry
+extern c constant_rate job = ff_vive_xo_constant_rate
+extern c sony job = ff_vive_xo_sony
+extern c mode_flags job -> fastfirst profile_requested profile_number = ff_vive_xo_mode_flags
+extern c fast_pass job = ff_vive_xo_fast_pass
+extern c profile_name job id -> present = ff_vive_xo_profile_name
+extern c apply_profile job -> rc = ff_vive_xo_apply_profile
+extern c video job -> fnumer fden time_num time_den thread_type color_range matrix primary transfer location = ff_vive_xo_video
+extern c set_video job fnumer fden psnr interlaced open_gop = ff_vive_xo_set_video
+extern c slice_threads job sliced = ff_vive_xo_slice_threads
+extern c fullrange job full = ff_vive_xo_fullrange
+extern c color_matrix job value = ff_vive_xo_matrix
+extern c color_primary job value = ff_vive_xo_primary
+extern c color_transfer job value = ff_vive_xo_transfer
+extern c chroma_location job value = ff_vive_xo_location
+extern c hdr_metadata job = ff_vive_xo_hdr
+extern c repeat_headers job repeat = ff_vive_xo_headers
+extern c reconstruct job = ff_vive_xo_recon
+extern c custom_text job -> present = ff_vive_xo_custom_text
+extern c apply_string job -> rc = ff_vive_xo_string
+extern c dictionary_next job cursor -> next = ff_vive_xo_dict_next
+extern c dictionary_apply job entry -> rc = ff_vive_xo_dict_apply
+extern c dictionary_warning job entry = ff_vive_xo_dict_warning
+extern c set_mb_info job = ff_vive_xo_mb_info
+extern c final_state job -> bframes pyramid max_b rate = ff_vive_xo_final_state
+extern c report_state job levels rate = ff_vive_xo_report
+extern c max_b_zero job = ff_vive_xo_max_b_zero
+extern c open_encoder job -> opened = ff_vive_xo_open
+extern c headers job -> rc = ff_vive_xo_extradata
+extern c cpb job -> ok size maximum average = ff_vive_xo_cpb
+extern c publish_cpb job size maximum average = ff_vive_xo_set_cpb
+extern c maximum_delay job -> count = ff_vive_xo_delay
+extern c opaque_slots job count -> ok = ff_vive_xo_opaque
+extern c reset_slots job = ff_vive_xo_reset_opaque
+
+private fn list_names job kind
+  name_list_header(job,kind)?
+  i = 0
+  while true
+    entry = name_list_entry(job,kind,i)?
+    if entry == 0
+      list_end(job)?
+      return
+    log_name(job,entry)?
+    i += 1
+
+private fn option job i invalid -> status
+  present = direct_option(job,i)?
+  if present
+    result = apply_direct(job,i)?
+    if (result >> 31) != 0
+      direct_error(job,i)?
+      return invalid
+  return 0
+
+private fn reference_frames job
+  value = get_refs(job)?
+  if (value >> 63) == 0
+    put_refs(job,value)?
+    return
+  level,w,h,limit = level_state(job)?
+  if (level >> 63) != 0 || level == 0 return
+  count = ((w+15)>>4) * ((h+15)>>4)
+  i = 0
+  while true
+    idc,dpb = level_entry(job,i)?
+    if i >= idc return
+    if idc == level
+      n = min(max(dpb/count,1),limit)
+      put_refs(job,n)?
+    i += 1
+
+private fn rate_control job flags invalid -> status
+  rate,ceiling,size,fullness = rates(job)?
+  kbps = x264_kilo(rate)?
+  cap = x264_kilo(ceiling)?
+  buffer = x264_kilo(size)?
+  if rate
+    if ((kbps >> 63) == 0 && kbps > 0x7fffffff) || ((cap >> 63) == 0 && cap > 0x7fffffff)
+      diagnostic(job,1)?
+      return invalid
+    bitrate(job,kbps)?
+    rate_mode(job,2)?
+  vbv(job,buffer,cap,flags & 512)?
+  if (flags & 1024) != 0
+    pass_two(job)?
+  else
+    crf = get_crf(job)?
+    crf_present = x264_nonnegative_float(crf)?
+    if crf_present
+      rate_mode(job,1)?
+      put_crf(job,crf)?
+    else
+      qp = get_cqp(job)?
+      if (qp >> 63) == 0
+        rate_mode(job,0)?
+        put_cqp(job,qp)?
+    v = get_crf_max(job)?
+    has = x264_nonnegative_float(v)?
+    if has
+      put_crf_max(job,v)?
+  if size != 0 && fullness != 0 && (fullness >> 63) == 0 && (size >> 63) == 0 && fullness <= size
+    ratio = x264_buffer_ratio(fullness,size)?
+    initial_fill(job,ratio)?
+  return 0
+
+private fn analysis_options job invalid build -> status
+  ip = get_i_quant_factor(job)?
+  if ip != 0 && ip <= 0x7f800000
+    factor = x264_ip_factor(ip)?
+    put_i_quant_factor(job,factor)?
+  pb = get_b_quant_factor(job)?
+  if pb != 0 && pb <= 0x7f800000
+    put_b_quant_factor(job,pb)?
+  chroma = get_chroma_offset(job)?
+  if chroma
+    put_chroma_offset(job,chroma)?
+  static for (read, write) in [(get_gop_size, put_gop_size), (get_max_b_frames, put_max_b_frames), (get_scenechange_threshold, put_scenechange_threshold), (get_qmin, put_qmin), (get_qmax, put_qmax), (get_max_qdiff, put_max_qdiff)]
+    value = read(job)?
+    if (value >> 63) == 0
+      write(job,value)?
+  static for (read, write) in [(get_qblur, put_qblur), (get_qcompress, put_qcompress)]
+    value = read(job)?
+    active = x264_nonnegative_float(value)?
+    if active
+      write(job,value)?
+  reference_frames(job)?
+  static for (read, write) in [(get_trellis, put_trellis), (get_me_range, put_me_range), (get_noise_reduction, put_noise_reduction), (get_me_subpel_quality, put_me_subpel_quality), (get_keyint_min, put_keyint_min)]
+    value = read(job)?
+    if (value >> 63) == 0
+      write(job,value)?
+  metric = get_me_cmp(job)?
+  if (metric >> 63) == 0
+    put_me_cmp(job,metric & 256)?
+  aq = get_aq_mode(job)?
+  if (aq >> 63) == 0
+    put_aq_mode(job,aq)?
+  strength = get_aq_strength(job)?
+  active_strength = x264_nonnegative_float(strength)?
+  if active_strength
+    put_aq_strength(job,strength)?
+  for i in 2..6
+    rc = option(job,i,invalid)?
+    if rc != 0 return rc
+  static for (read, write) in [(get_psy, put_psy), (get_rc_lookahead, put_rc_lookahead), (get_weightp, put_weightp), (get_weightb, put_weightb)]
+    value = read(job)?
+    if (value >> 63) == 0
+      write(job,value)?
+  blur = get_cplxblur(job)?
+  active_blur = x264_nonnegative_float(blur)?
+  if active_blur
+    put_cplxblur(job,blur)?
+  static for (read, write) in [(get_ssim, put_ssim), (get_intra_refresh, put_intra_refresh)]
+    value = read(job)?
+    if (value >> 63) == 0
+      write(job,value)?
+  bluray = get_bluray_compat(job)?
+  if (bluray >> 63) == 0
+    put_bluray_compat(job,bluray)?
+    constant_rate(job)?
+  avci = get_avcintra_class(job)?
+  if (avci >> 63) == 0
+    put_avcintra_class(job,avci)?
+    if avci > 200
+      if build < 164
+        diagnostic(job,2)?
+        return invalid
+      sony(job)?
+  bias = get_b_bias(job)?
+  if (bias & 0xffffffff) != 0x80000000
+    put_b_bias(job,bias)?
+  static for (read, write) in [(get_b_pyramid, put_b_pyramid), (get_mixed_refs, put_mixed_refs), (get_dct8x8, put_dct8x8), (get_fast_pskip, put_fast_pskip), (get_aud, put_aud), (get_mbtree, put_mbtree), (get_direct_pred, put_direct_pred), (get_slice_max_size, put_slice_max_size)]
+    value = read(job)?
+    if (value >> 63) == 0
+      write(job,value)?
+  return 0
+
+private fn profiles job invalid -> status
+  fast,explicit,profile = mode_flags(job)?
+  if fast
+    fast_pass(job)?
+  id = 0
+  if explicit == 0
+    id = x264_default_profile(profile)?
+  present = profile_name(job,id)?
+  static for (read, write) in [(get_nal_hrd, put_nal_hrd), (get_motion_est, put_motion_est), (get_coder, put_coder), (get_b_frame_strategy, put_b_frame_strategy)]
+    value = read(job)?
+    if (value >> 63) == 0
+      write(job,value)?
+  if present
+    rc = apply_profile(job)?
+    if (rc >> 31) != 0
+      diagnostic(job,3)?
+      list_names(job,2)?
+      return invalid
+  return 0
+
+private fn picture_parameters job flags legacy
+  fnumer,fden,tn,td,threads,range,matrix,pri,trc,loc = video(job)?
+  n = fnumer
+  d = fden
+  if n == 0 || d == 0 || ((n | d) >> 63) != 0
+    n = td
+    d = tn
+  set_video(job,n,d,flags & 32768,flags & 262144,(flags & 0x80000000) == 0)?
+  if threads
+    slice_threads(job,threads == 2)?
+  if range != 0
+    fullrange(job,range == 2)?
+  else if legacy
+    fullrange(job,1)?
+  if matrix != 2
+    color_matrix(job,matrix)?
+  if pri != 2
+    color_primary(job,pri)?
+  if trc != 2
+    color_transfer(job,trc)?
+  if loc
+    chroma_location(job,loc-1)?
+  hdr_metadata(job)?
+  if (flags & 0x400000) != 0
+    repeat_headers(job,0)?
+  if (flags & 64) != 0
+    reconstruct(job)?
+
+private fn overrides job build bad_alloc oom -> status
+  present = custom_text(job)?
+  if present
+    rc = apply_string(job)?
+    if (rc >> 31) != 0 return rc
+  avci = get_avcintra_class(job)?
+  if (avci >> 63) == 0
+    repeat_headers(job,1)?
+  cursor = 0
+  while true
+    entry = dictionary_next(job,cursor)?
+    if entry == 0 return 0
+    rc = dictionary_apply(job,entry)?
+    if (rc >> 31) != 0
+      dictionary_warning(job,entry)?
+      if build >= 161 && rc == bad_alloc return oom
+    cursor = entry
+  return 0
+
+fn x264_configure job invalid oom external build bad_alloc -> status
+  quality,mpeg,preset,tune,flags = initial(job)?
+  if quality != 0 && (quality >> 63) == 0
+    qscale_warning(job)?
+  if mpeg
+    mpeg_defaults(job)?
+  else
+    defaults(job)?
+  deblocking(job,flags & 2048)?
+  if preset != 0 || tune != 0
+    pr = apply_preset(job)?
+    if (pr >> 31) != 0
+      diagnostic(job,0)?
+      list_names(job,0)?
+      list_names(job,1)?
+      return invalid
+  level = get_level(job)?
+  if level != 0 && (level >> 63) == 0
+    put_level(job,level)?
+  legacy = install_format(job)?
+  rc = option(job,0,invalid)?
+  if rc != 0 return rc
+  rc = rate_control(job,flags,invalid)?
+  if rc != 0 return rc
+  rc = option(job,1,invalid)?
+  if rc != 0 return rc
+  rc = analysis_options(job,invalid,build)?
+  if rc != 0 return rc
+  rc = profiles(job,invalid)?
+  if rc != 0 return rc
+  picture_parameters(job,flags,legacy)?
+  rc = overrides(job,build,bad_alloc,oom)?
+  if rc != 0 return rc
+  set_mb_info(job)?
+  b,pyramid,maximum,rate = final_state(job)?
+  delay = if b == 0 then 0 else (if pyramid then 2 else 1)
+  report_state(job,delay,rate * 1000)?
+  if maximum >> 63
+    max_b_zero(job)?
+  opened = open_encoder(job)?
+  if opened == 0 return external
+  if (flags & 0x400000) != 0
+    result = headers(job)?
+    if (result >> 31) != 0 return result
+  ok,buffer,maxrate,average = cpb(job)?
+  if ok == 0 return oom
+  size32 = (buffer*1000) & 0xffffffff
+  sext size size32 32
+  publish_cpb(ok,size,maxrate*1000,average*1000)?
+  wait = maximum_delay(job)?
+  count = wait+17
+  good = opaque_slots(job,count)?
+  if good == 0
+    reset_slots(job)?
+    return oom
+  return 0

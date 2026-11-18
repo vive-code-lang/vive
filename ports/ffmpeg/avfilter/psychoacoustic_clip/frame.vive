@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../spectral_dynamics/dynamics.vive
+places: word
+arithmetic wrapping
+resource AudioFrame handle:word
+places frame:AudioFrame
+
+extern c allocate_storage ctx size hop psy_bins rows channels = vpc_storage
+extern c configure_tables ctx = vpc_tables
+extern c plan ctx ch inverse -> code = vpc_plan
+extern c free_plan ctx ch = vpc_free_plan
+extern c free_storage ctx = vpc_free_storage
+extern c prepare ctx ch = vpc_prepare
+extern c complex_layout ctx ch bank contract normalize = vpc_layout
+extern c fourier ctx ch bank inverse = vpc_transform
+extern c masking ctx ch = vpc_mask
+extern c peak ctx ch initial -> current = vpc_peak
+extern c clear_delta ctx ch = vpc_clear
+extern c clip_signal ctx ch boost = vpc_clip
+extern c limit_spectrum ctx ch = vpc_limit
+extern c shift_mask ctx ch original peak early = vpc_shift
+extern c finish_plane ctx ch = vpc_finish_plane
+extern c allocate_frame ctx input hop -> handle = vpc_allocate
+extern c execute ctx input output jobs = vpc_execute
+extern c release handle = vpc_release
+extern c send ctx handle -> status = vpc_send
+extern c downstream ctx -> code = vpc_downstream
+extern c stop ctx code = vpc_stop
+extern c consume ctx hop -> input count = vpc_consume
+extern c acknowledge ctx -> present code pts = vpc_ack
+extern c finish ctx code pts = vpc_finish
+extern c queued ctx -> count = vpc_queued
+extern c ready ctx = vpc_ready
+extern c wanted ctx -> yes = vpc_wanted
+extern c request ctx = vpc_request
+
+fn psy_setup ctx channels rate oom -> status
+  # Base-rate analysis is 256 samples. Higher rates double the transform
+  # while retaining the first 128 frequency bins for psychoacoustic masking.
+  size, hop, _, _ = adrc_plan(rate)?
+  psy_bins = 128
+  rows = 14
+  allocate_storage .. else nomem
+  configure_tables ctx ?
+  for ch in 0..channels
+    code = plan(ctx, ch, 0)?
+    if code >> 63 return code
+    code = plan(ctx, ch, 1)?
+    if code >> 63 return code
+  return 0
+  nomem:
+  return oom
+
+fn psy_destroy ctx channels
+  for ch in 0..channels
+    free_plan .. ?
+  free_storage ctx ?
+
+private fn channel ctx ch iterations
+  prepare .. ?
+  complex_layout ctx ch 0 0 0 ?
+  fourier ctx ch 0 0 ?
+  complex_layout ctx ch 0 1 0 ?
+  masking ctx ch ?
+  original = peak(ctx, ch, 1)?
+  recent = original
+  clear_delta ctx ch ?
+  last_third = iterations - iterations / 3
+  for i in 0..iterations
+    boost = 0x3f800000
+    if i >= last_third && recent < 0x40000000
+      boost = 0x40000000
+    clip_signal ctx ch boost ?
+    complex_layout ctx ch 1 0 0 ?
+    fourier ctx ch 1 0 ?
+    limit_spectrum ctx ch ?
+    fourier ctx ch 1 1 ?
+    complex_layout ctx ch 1 1 1 ?
+    recent = peak(ctx, ch, 0)?
+    early = (i + 1) < last_third
+    shift_mask ctx ch original recent early ?
+  finish_plane ctx ch ?
+
+fn psy_slice ctx channels slice slices iterations
+  first = channels * slice / slices
+  end = channels * (slice + 1) / slices
+  for ch in first..end
+    channel ctx ch iterations ?
+
+private fn drop_frame take frame
+  unpack frame handle
+  release handle either
+
+private fn forward ctx take frame -> code
+  unpack frame handle
+  send ctx handle code ?
+
+private fn render ctx input channels threads hop oom -> status
+  let orig dest:AudioFrame, handle
+  handle = input
+  pack orig handle
+  allocate_frame ctx input hop handle else nomem
+  output = handle
+  pack dest handle
+  jobs = if channels < threads then channels else threads
+  execute ctx input output jobs else failed
+  let code
+  invoke forward ctx dest code else lost
+  drop_frame orig either
+  if code >> 63 return code
+  return 0
+  failed:
+  drop_frame dest either
+  lost:
+  drop_frame orig either
+  fail
+  nomem:
+  drop_frame orig either
+  return oom
+
+fn psy_activate ctx channels threads hop oom -> status
+  code = downstream(ctx)?
+  if code
+    stop ctx code ?
+    return 0
+  let input count
+  consume ctx hop input count ?
+  if count >> 63 return count
+  if count
+    render ctx input channels threads hop oom status ?
+    return
+  let present reason pts
+  acknowledge ctx present reason pts ?
+  if present
+    finish ctx reason pts ?
+    return 0
+  samples = queued(ctx)?
+  if samples >= hop
+    ready ctx ?
+  else
+    need = wanted(ctx)?
+    if need
+      request ctx ?
+  return 0

@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg aacsbr_template.c, copyright Robert Swain, Alex Converse and MIPS Technologies.
+places: word
+arithmetic wrapping
+
+static for mode in [float, fixed]
+  extern c initial_{mode} job -> element downsample = ff_vive_sbr_{mode}_apply_initial
+  extern c state_{mode} job -> start ready = ff_vive_sbr_{mode}_apply_state
+  extern c mismatch_{mode} job expected actual = ff_vive_sbr_{mode}_apply_mismatch
+  extern c unready_{mode} job = ff_vive_sbr_{mode}_apply_unready
+  extern c disable_{mode} job = ff_vive_sbr_{mode}_apply_disable
+  extern c pushed_{mode} job -> pushed = ff_vive_sbr_{mode}_apply_pushed
+  extern c restore_geometry_{mode} job = ff_vive_sbr_{mode}_apply_geometry
+  extern c consume_geometry_{mode} job = ff_vive_sbr_{mode}_apply_consume
+  extern c dequantize_{mode} job id = ff_vive_sbr_{mode}_apply_dequant
+  extern c analysis_{mode} job ch = ff_vive_sbr_{mode}_apply_analysis
+  extern c low_{mode} job ch = ff_vive_sbr_{mode}_apply_low
+  extern c flip_bank_{mode} job ch = ff_vive_sbr_{mode}_apply_flip
+  extern c inverse_filter_{mode} job = ff_vive_sbr_{mode}_apply_inverse
+  extern c chirp_{mode} job ch = ff_vive_sbr_{mode}_apply_chirp
+  extern c high_{mode} job ch = ff_vive_sbr_{mode}_apply_high
+  extern c map_{mode} job ch = ff_vive_sbr_{mode}_apply_map
+  extern c estimate_{mode} job ch = ff_vive_sbr_{mode}_apply_estimate
+  extern c gain_{mode} job ch = ff_vive_sbr_{mode}_apply_gain
+  extern c assemble_{mode} job ch = ff_vive_sbr_{mode}_apply_assemble
+  extern c mix_{mode} job ch = ff_vive_sbr_{mode}_apply_mix
+  extern c stereo_state_{mode} job -> ps start = ff_vive_sbr_{mode}_apply_stereo
+  extern c process_ps_{mode} job = ff_vive_sbr_{mode}_apply_process_ps
+  extern c mirror_left_{mode} job = ff_vive_sbr_{mode}_apply_mirror
+  extern c synthesize_{mode} job ch downsample = ff_vive_sbr_{mode}_apply_synthesize
+
+  fn aac_sbr_apply_{mode} job element
+    configured, downsample = initial_{mode}(job)?
+    if element != configured
+      mismatch_{mode} job element configured ?
+      disable_{mode} job ?
+    start, ready = state_{mode}(job)?
+    if start != 0 && ready == 0
+      unready_{mode} job ?
+      disable_{mode} job ?
+    saved = pushed_{mode}(job)?
+    if saved
+      consume_geometry_{mode} job ?
+    else
+      restore_geometry_{mode} job ?
+    start, ready = state_{mode}(job)?
+    if start
+      dequantize_{mode} job element ?
+    channels = 1
+    if element == 1
+      channels = 2
+    ch = 0
+    while ch < channels
+      analysis_{mode} job ch ?
+      low_{mode} job ch ?
+      flip_bank_{mode} job ch ?
+      start, ready = state_{mode}(job)?
+      if start
+        inverse_filter_{mode} job ?
+        chirp_{mode} job ch ?
+        high_{mode} job ch ?
+        map_{mode} job ch else mix_channel
+        estimate_{mode} job ch ?
+        gain_{mode} job ch ?
+        assemble_{mode} job ch ?
+      mix_channel:
+      mix_{mode} job ch ?
+      ch += 1
+    ps, started = stereo_state_{mode}(job)?
+    if ps == 1
+      if started
+        process_ps_{mode} job ?
+      else
+        mirror_left_{mode} job ?
+      channels = 2
+    ch = 0
+    while ch < channels
+      synthesize_{mode} job ch downsample ?
+      ch += 1

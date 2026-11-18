@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -250,4 +250,5 @@
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+   --enable-liblensfun      enable lensfun lens correction [no]
++  --enable-libvive-prores-raw-parser parse ProRes RAW frame headers in checked Vive [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_prores_raw_parser
+     libsnappy
+     libsoxr
+@@ -7325,4 +7327,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_prores_raw_parser && { require libvive_prores_raw_parser prores_raw_parser_vive.h vive_prores_raw_frame_fields -lvive_prores_raw_parser;
++                                       avcodec_extralibs="$avcodec_extralibs libvive_prores_raw_parser_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavcodec/prores_raw_parser.c
++++ b/libavcodec/prores_raw_parser.c
+@@ -19,8 +19,12 @@
+  */
+ 
++#include "config.h"
+ #include "parser.h"
+ #include "bytestream.h"
+ #include "parser_internal.h"
+ 
++#if CONFIG_LIBVIVE_PRORES_RAW_PARSER
++#include "prores_raw_parser_adapter.h"
++#else
+ static int prores_raw_parse(AVCodecParserContext *s, AVCodecContext *avctx,
+                             const uint8_t **poutbuf, int *poutbuf_size,
+@@ -98,4 +102,6 @@
+ }
+ 
++#endif
++
+ const FFCodecParser ff_prores_raw_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_PRORES_RAW),

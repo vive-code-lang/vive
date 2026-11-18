@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import arithmetic.vive
+
+# For hardware schedules that specify an operand order, retain the NaN that
+# the instruction would quiet. Clang may otherwise commute an addition, or
+# turn a sign-bit inversion and addition into a subtraction. The operation
+# itself still raises the caller's native exceptions.
+static for operation in [add, sub, mul]
+  fn mp3_ordered_{operation} a b:f32 ordered:word -> value:f32
+    let native:f32
+    native = mp3_math_{operation}(a, b)?
+    if ordered
+      first, second = a.bits, b.bits
+      x, y = first & 0x7fffffff, second & 0x7fffffff
+      if x > 0x7f800000 || y > 0x7f800000
+        if ordered == 2
+          # On AArch64 ordinary arithmetic and subtraction select the same
+          # NaN given the same operands. Subtraction fixes their order even
+          # when FPCR's default-NaN or alternate-handling mode is enabled.
+          return mp3_math_sub(a, b)?
+        raw = if x > 0x7f800000 then first else second
+        raw |= 0x00400000
+        fp.from_bits value raw ?
+        return
+    value = native

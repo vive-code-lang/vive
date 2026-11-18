@@ -1,0 +1,50 @@
+--- a/configure
++++ b/configure
+@@ -300,6 +300,7 @@
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++  --enable-libvive-sws-matrix use checked primary and matrix transforms [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2102,6 +2103,7 @@
+     libvorbis
+     libvpx
+     libvvenc
++    libvive_sws_matrix
+     libwebp
+     libxevd
+     libxevdb
+@@ -7433,6 +7435,10 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_sws_matrix && { require_headers vive_sws_matrix.h;
++    test_ldflags -lvive_sws_matrix || die "ERROR: libvive_sws_matrix not found";
++    libvive_sws_matrix_extralibs="-lvive_sws_matrix";
++    swscale_extralibs="$swscale_extralibs libvive_sws_matrix_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libswscale/csputils.c
++++ b/libswscale/csputils.c
+@@ -23,6 +23,9 @@
+ #include "csputils.h"
+ #include "format.h"
+ 
++#if CONFIG_LIBVIVE_SWS_MATRIX
++#include <swscale_matrix.h>
++#else
+ void ff_sws_matrix3x3_mul(SwsMatrix3x3 *a, const SwsMatrix3x3 *b)
+ {
+     float a00 = a->m[0][0], a01 = a->m[0][1], a02 = a->m[0][2],
+@@ -271,6 +274,8 @@
+            test_point_gamut(b->g, a) &&
+            test_point_gamut(b->b, a);
+ }
++
++#endif
+ 
+ const float ff_pq_eotf_lut[PQ_LUT_SIZE+1] = {
+     0.0000000e+00f, 4.0422718e-05f, 1.3111372e-04f, 2.6236826e-04f, 4.3151495e-04f, 6.3746885e-04f, 8.7982383e-04f, 1.1585362e-03f,

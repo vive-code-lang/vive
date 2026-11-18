@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c take_cascade state i -> status = ff_vive_sws_graph_take_cascade
+extern c free_parent state = ff_vive_sws_graph_free_parent
+extern c prepare_alpha state -> status = ff_vive_sws_graph_prepare_alpha
+extern c decode_xyz state -> status = ff_vive_sws_graph_decode_xyz
+extern c set_resampler state align -> status slices = ff_vive_sws_graph_set_resampler
+extern c allocate_slices state slices -> got = ff_vive_sws_graph_allocate_slices
+extern c new_slice state i -> got = ff_vive_sws_graph_new_slice
+extern c clone_options state i -> status = ff_vive_sws_graph_clone_options
+extern c initialize_slice state i -> status = ff_vive_sws_graph_initialize_slice
+extern c bind_colorspace state i = ff_vive_sws_graph_bind_colorspace
+extern c encode_xyz state -> status = ff_vive_sws_graph_encode_xyz
+
+private fn graph_cascade state count -> status
+  for i in 0..count
+    rc = take_cascade(state, i)?
+    if rc != 0 return rc
+  return 0
+
+private fn graph_slices state slices nomem -> status
+  if slices <= 1 return 0
+  got = allocate_slices(state, slices)?
+  if got == 0 return nomem
+  for i in 0..slices
+    created = new_slice(state, i)?
+    if created == 0 return nomem
+    rc = clone_options(state, i)?
+    if rc != 0 return rc
+    rc = initialize_slice(state, i)?
+    if rc != 0 return rc
+    invoke bind_colorspace state i ?
+  return 0
+
+# The resampler owns its context after it joins the graph. Earlier failures
+# free the context here; later failures unwind with the rest of the graph.
+fn sws_graph_legacy_subpass state cascades align ed direct alpha dst_zero has_alpha src_xyz dst_xyz same_size nomem -> status
+  if cascades != 0
+    rc = graph_cascade(state, cascades)?
+    invoke free_parent state ?
+    return rc
+  grain = align
+  if ed != 0
+    if direct == 0
+      grain = 0
+  rc = 0
+  if alpha != 0
+    if dst_zero == 0
+      if has_alpha != 0
+        rc = prepare_alpha(state)?
+  both_xyz = src_xyz & dst_xyz & same_size
+  if rc == 0
+    if src_xyz != 0
+      if both_xyz == 0
+        rc = decode_xyz(state)?
+  if rc != 0
+    invoke free_parent state ?
+    return rc
+  invoke set_resampler state grain added slices ?
+  if added != 0
+    invoke free_parent state ?
+    return added
+  rc = graph_slices(state, slices, nomem)?
+  if rc != 0 return rc
+  if dst_xyz != 0
+    if both_xyz == 0 return encode_xyz(state)?
+  return 0
+
+extern c new_resampler state src_full dst_full -> got = ff_vive_sws_graph_new_resampler
+extern c mark_incomplete state = ff_vive_sws_graph_mark_incomplete
+extern c chroma_options state index -> current override = ff_vive_sws_graph_chroma_options
+extern c assign_chroma state index value = ff_vive_sws_graph_assign_chroma
+extern c warn_chroma state = ff_vive_sws_graph_warn_chroma
+extern c initialize_resampler state -> status = ff_vive_sws_graph_initialize_resampler
+extern c close_resampler state = ff_vive_sws_graph_close_resampler
+extern c set_colorspace state = ff_vive_sws_graph_set_colorspace
+extern c own_resampler state -> status = ff_vive_sws_graph_own_resampler
+
+fn sws_graph_legacy state hw src_range dst_range full src_space dst_space missing nomem unsupported -> status
+  if hw != 0 return unsupported
+  got = new_resampler(state, src_range == full, dst_range == full)?
+  if got == 0 return nomem
+  if src_range == 0
+    invoke mark_incomplete state ?
+  else
+    if dst_range == 0
+      invoke mark_incomplete state ?
+  warned = 0
+  for i in 0..4
+    invoke chroma_options state i current override ?
+    if override != 0xfffffffffffffdff
+      if override != current
+        if warned == 0
+          invoke warn_chroma state ?
+          warned = 1
+        invoke assign_chroma state i override ?
+    drop(current)
+    drop(override)
+  rc = initialize_resampler(state)?
+  if rc != 0
+    invoke close_resampler state ?
+    return rc
+  if src_space != dst_space
+    if src_space == missing
+      invoke mark_incomplete state ?
+    else
+      if dst_space == missing
+        invoke mark_incomplete state ?
+  invoke set_colorspace state ?
+  return own_resampler(state)?

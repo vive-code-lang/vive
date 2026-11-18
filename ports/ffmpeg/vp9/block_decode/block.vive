@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c begin_block job row col minx miny maxx maxy = ff_vive_vp9_begin_block
+extern c entropy job shape level partition = ff_vive_vp9_block_entropy
+extern c fields job replay -> transform uv_transform skip intra segment reference mode = ff_vive_vp9_block_fields
+extern c describe job uv_transform log_width log_height = ff_vive_vp9_describe_block
+extern c coefficients job deep -> any = ff_vive_vp9_block_coefficients
+extern c skipped job became_skipped width height sx sy = ff_vive_vp9_block_skipped
+extern c advance job coefficients uv_coefficients ends uv_ends = ff_vive_vp9_block_advance
+extern c destination job chroma scratch = ff_vive_vp9_block_destination
+extern c reconstruct job intra deep = ff_vive_vp9_reconstruct_block
+extern c copy_visible job plane width rows = ff_vive_vp9_copy_visible
+extern c filters job width height visible_width visible_height col_end row_end tx uvtx skip filter = ff_vive_vp9_block_filters
+
+private fn size_log n -> lg
+  return (n >= 2) + (n >= 4) + (n >= 8)
+
+# Entropy-only and reconstruction-only passes advance through exactly the
+# same coefficient and EOB areas as the single combined pass.
+fn vp9_decode_leaf dims filter_levels:bytes, job row col level partition cols rows pass bpp bytes sx sy y_pitch uv_pitch filter_enabled segment_stride level_at
+  shape = 3 * level + partition
+  w, h = dims[2 * shape], dims[2 * shape + 1]
+  minx, miny = 0 - 128 - col * 64, 0 - 128 - row * 64
+  maxx, maxy = 128 + (cols - col - w) * 64, 128 + (rows - row - h) * 64
+  begin_block job row col minx miny maxx maxy?
+  if pass < 2
+    entropy job shape level partition?
+  tx, uvtx, skip, intra, segment, ref, mode = fields(job, pass == 2)?
+  co, eo = 64 * w * h * bytes, 4 * w * h
+  uvco, uveo = co >> (sx + sy), eo >> (sx + sy)
+  if pass < 2
+    dim = 1 << tx
+    uvtx = tx - ((sx != 0 && 2 * w == dim) || (sy != 0 && 2 * h == dim))
+    lgx, lgy = size_log(w)?, size_log(h)?
+    describe job uvtx lgx lgy?
+    if skip == 0
+      any = coefficients(job, bytes == 2)?
+      if any == 0 && shape <= 9 && intra == 0
+        skip = 1
+        skipped job 1 w h sx sy?
+    else
+      skipped job 0 w h sx sy?
+    if pass == 1
+      advance job co uvco eo uveo?
+      return
+  wclip, hclip = min(w, cols - col), min(h, rows - row)
+  emu_y = ((y_pitch >> 63) != 0 || 8 * (col + w) * bytes > y_pitch || row + h > rows)
+  emu_uv = ((uv_pitch >> 63) != 0 || ((8 * (col + w)) >> sx) * bytes > uv_pitch || row + h > rows)
+  destination job 0 emu_y?
+  destination job 1 emu_uv?
+  deep = bpp > 8
+  reconstruct job intra deep?
+  if emu_y != 0
+    width, height = 8 * wclip * bytes, 8 * hclip
+    copy_visible job 0 width height?
+  if emu_uv != 0
+    width, height = ((8 * wclip) >> sx) * bytes, (8 * hclip) >> sy
+    copy_visible job 1 width height?
+    copy_visible job 2 width height?
+  if filter_enabled != 0
+    group = if intra != 0 then 0 else ref + 1
+    strength = filter_levels[segment * segment_stride + level_at + group * 2 + (mode != 12)]
+    if strength != 0
+      col_end = if (cols & 1) != 0 && col + w >= cols then cols & 7 else 0
+      row_end = if (rows & 1) != 0 && row + h >= rows then rows & 7 else 0
+      skip_inter = intra == 0 && skip != 0
+      filters job w h wclip hclip col_end row_end tx uvtx skip_inter strength?
+  if pass == 2
+    advance job co uvco eo uveo?

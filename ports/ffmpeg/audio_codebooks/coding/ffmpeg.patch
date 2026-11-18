@@ -1,0 +1,667 @@
+--- a/configure
++++ b/configure
+@@ -235,6 +235,7 @@
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-audio-coding-tables use checked speech and audio codebooks [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+@@ -2047,6 +2048,7 @@
+     libflite
+     libfontconfig
+     libfreetype
++    libvive_audio_coding_tables
+     libfribidi
+     libharfbuzz
+     libglslang
+@@ -7262,6 +7264,7 @@
+ enabled fontconfig        && enable libfontconfig
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_audio_coding_tables && require_headers audio_coding_tables/dcahuff_0.h
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+ enabled libharfbuzz       && require_pkg_config libharfbuzz harfbuzz hb.h hb_buffer_create
+ if enabled libglslang; then
+--- a/libavcodec/dcahuff.c
++++ b/libavcodec/dcahuff.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <stddef.h>
+ 
+ #include "libavutil/macros.h"
+@@ -27,11 +28,18 @@
+ #include "dcadata.h"
+ #include "dcahuff.h"
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/dcahuff_0.h>
++#else
+ static const uint8_t bitalloc_12_vlc_bits[DCA_BITALLOC_12_COUNT] = {
+     9, 7, 7, 9, 9
+ };
++#endif
+ 
+ #define SCALES_VLC_BITS 9
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/dcahuff_1.h>
++#else
+ static const uint8_t tnl_grp_sizes[] = { 37, 34, 31, 28, 23 };
+ 
+ const uint8_t ff_dca_bitalloc_sizes[DCA_CODE_BOOKS] = {
+@@ -767,6 +775,7 @@
+     {   1,   3 }, {   5,   4 }, {   6,   5 }, {   7,   6 }, {   4,   6 },
+     {   4,   3 }, {   0,   3 }, {   2,   2 }, {   3,   2 },
+ };
++#endif
+ 
+ VLC     ff_dca_vlc_bit_allocation[5];
+ VLC     ff_dca_vlc_transition_mode[4];
+--- a/libavcodec/vorbis_enc_data.h
++++ b/libavcodec/vorbis_enc_data.h
+@@ -21,8 +21,12 @@
+ #ifndef AVCODEC_VORBIS_ENC_DATA_H
+ #define AVCODEC_VORBIS_ENC_DATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/vorbis_enc_data_0.h>
++#else
+ static const uint8_t codebooks[] = {
+     /* Codebook  0 -  16 elements */
+     2, 10,  8, 14,  7, 12, 11, 14,  1,  5,  3,  7,  4,  9,  7, 13,
+@@ -420,6 +424,7 @@
+     /* Codebook 28 */
+     8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15, 0, 16,
+ };
++#endif
+ 
+ static const struct {
+     int dim;
+--- a/libavcodec/wmavoice_data.h
++++ b/libavcodec/wmavoice_data.h
+@@ -28,8 +28,12 @@
+ #ifndef AVCODEC_WMAVOICE_DATA_H
+ #define AVCODEC_WMAVOICE_DATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmavoice_data_0.h>
++#else
+ static const uint8_t wmavoice_dq_lsp10i[0xf00] = {
+     125, 109,  84,  55,  34,  51, 109, 112, 118, 132,
+     122, 102,  78,  80, 132, 119, 132, 132, 125, 131,
+@@ -3255,5 +3259,6 @@
+       0.9948124263, 0.9995309934, 1.0041981497, 1.0088152348,
+       1.0133835335, 1.0179042791, 1.0223786564, 1.0268078035 },
+ };
++#endif
+ 
+ #endif /* AVCODEC_WMAVOICE_DATA_H */
+--- a/libavcodec/wmadata.h
++++ b/libavcodec/wmadata.h
+@@ -27,11 +27,15 @@
+ #ifndef AVCODEC_WMADATA_H
+ #define AVCODEC_WMADATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+ #include "wma.h"
+ 
+ /* first value is number of bands */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmadata_0.h>
++#else
+ static const uint8_t exponent_band_22050[3][25] = {
+     { 10,  4,  8,  4,  8,  8, 12, 20, 24, 24, 16, },
+     { 14,  4,  8,  8,  4, 12, 12, 16, 24, 16, 20, 24, 32, 40, 36, },
+@@ -1367,6 +1371,7 @@
+       1,  1,  1,  1,  1, 1, 1, 1,
+       1,  1,  1,  1,  1, 1, 1, 1,
+ };
++#endif
+ 
+ static const CoefVLCTable coef_vlcs[6] = {
+     { sizeof(coef0_huffbits), sizeof(levels0) / 2, coef0_huffcodes, coef0_huffbits, levels0, },
+--- a/libavcodec/wmaprodata.h
++++ b/libavcodec/wmaprodata.h
+@@ -28,18 +28,23 @@
+ #ifndef AVCODEC_WMAPRODATA_H
+ #define AVCODEC_WMAPRODATA_H
+ 
++#include "config.h"
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+ /**
+  * @brief frequencies to divide the frequency spectrum into scale factor bands
+  */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_0.h>
++#else
+ static const uint16_t critical_freq[] = {
+      100,   200,    300,    400,    510,    630,    770,
+      920,  1080,   1270,   1480,   1720,   2000,   2320,
+     2700,  3150,   3700,   4400,   5300,   6400,   7700,
+     9500, 12000,  15500,  20675,  28575,  41375,  63875,
+ };
++#endif
+ 
+ 
+ /**
+@@ -48,6 +53,9 @@
+  */
+ #define HUFF_SCALE_SIZE    121
+ #define HUFF_SCALE_MAXBITS  19
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_1.h>
++#else
+ static const uint8_t scale_table[HUFF_SCALE_SIZE][2] = {
+     {  58,  5 }, {  64,  6 }, {  66,  7 }, {  65,  7 }, {  62,  5 },
+     {  63,  6 }, {  68,  9 }, {  69, 10 }, {  54, 15 }, {  19, 19 },
+@@ -75,6 +83,7 @@
+     {  56, 11 }, {  57,  8 }, {  67,  7 }, {  61,  3 }, {  59,  2 },
+     {  60,  1 },
+ };
++#endif
+ /** @} */
+ 
+ 
+@@ -84,6 +93,9 @@
+  */
+ #define HUFF_SCALE_RL_SIZE    120
+ #define HUFF_SCALE_RL_MAXBITS  21
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_2.h>
++#else
+ static const uint8_t scale_rl_table[HUFF_SCALE_RL_SIZE][2] = {
+     { 103,  7 }, {  80, 11 }, {  60, 11 }, {  18, 10 }, {  56, 10 },
+     {  21, 12 }, {  90, 12 }, {  58, 11 }, {  27, 11 }, {  69, 12 },
+@@ -131,6 +143,7 @@
+      5,  5,  5,  5,  5,  5,  5,  5,  6,  6,  6,  6,  6,  6,  6,  6,  6,  6,  6,
+      7,  7,  8,  8,  9,  9,
+ };
++#endif
+ /** @} */
+ 
+ 
+@@ -140,6 +153,9 @@
+  */
+ #define HUFF_COEF0_SIZE    272
+ #define HUFF_COEF0_MAXBITS  21
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_3.h>
++#else
+ static const uint8_t coef0_lens[HUFF_COEF0_SIZE] = {
+      2,  9, 14, 14, 13, 12, 13, 14, 15, 15, 12, 10, 10, 10, 13, 14, 15, 15, 12,
+     11, 13, 14, 14, 13, 15, 15, 14, 12, 12,  8, 10, 10, 15, 15, 14, 13, 14, 14,
+@@ -179,10 +195,14 @@
+      98,  71, 201, 122, 206,  72,  90,  95,  84, 167, 245, 229,  17,  12,   4,
+     152,   6,
+ };
++#endif
+ 
+ 
+ #define HUFF_COEF1_SIZE    244
+ #define HUFF_COEF1_MAXBITS  22
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_4.h>
++#else
+ static const uint8_t coef1_table[HUFF_COEF1_SIZE][2] = {
+     {   2,  2 }, {   3,  3 }, { 102,  3 }, {   4,  4 }, { 148,  6 },
+     { 134,  9 }, { 171, 10 }, {  18, 10 }, {  11,  8 }, { 159,  8 },
+@@ -316,6 +336,7 @@
+     37, 38, 38, 39, 39, 40, 40, 41, 41, 42, 42, 43, 43, 44, 44, 45, 45, 46,
+     46, 47, 47, 48, 48, 49, 49, 50, 51, 52,
+ };
++#endif
+ /** @} */
+ 
+ 
+@@ -325,6 +346,9 @@
+  */
+ #define HUFF_VEC4_SIZE    127
+ #define HUFF_VEC4_MAXBITS  14
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_5.h>
++#else
+ static const uint8_t vec4_lens[HUFF_VEC4_SIZE] = {
+      1,  6,  8, 10, 10, 10, 10,  8,  8, 10, 10,  9,  8,  8,  9, 12, 12, 11,
+     12, 12, 11,  9,  9,  8,  8,  9,  9,  8,  8,  9,  9, 12, 12, 12, 14, 14,
+@@ -355,6 +379,7 @@
+         3,   514,  4129,   545,   306,    36,  4101,    65, 20481,   786,
+      4401,  4866,  8721,   291,  8450,  8465,  4115,
+ };
++#endif
+ 
+ 
+ #define HUFF_VEC2_SIZE    137
+@@ -363,6 +388,9 @@
+  * that two further entries are coded explicitly; all other
+  * entries encode two numbers in the 0..15 range via
+  * (symbol - 1) & 0xF and (symbol - 1) >> 4. */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_6.h>
++#else
+ static const uint8_t vec2_table[HUFF_VEC2_SIZE][2] = {
+     {  19,  5 }, { 165, 10 }, { 211, 11 }, {  46, 11 }, {  75, 10 },
+     { 177, 11 }, {  12, 11 }, {  86,  8 }, {  83,  7 }, {  38,  7 },
+@@ -393,10 +421,14 @@
+     {  82,  6 }, {  22,  6 }, { 100,  7 }, { 132,  8 }, {  57,  8 },
+     {  18,  4 }, {  34,  4 },
+ };
++#endif
+ 
+ 
+ #define HUFF_VEC1_SIZE    101
+ #define HUFF_VEC1_MAXBITS  11
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/wmaprodata_7.h>
++#else
+ static const uint8_t vec1_table[HUFF_VEC1_SIZE][2] = {
+     {   7,  5 }, {  32,  8 }, {  59, 10 }, {  60, 10 }, {  83, 11 },
+     {  82, 11 }, {  62, 10 }, {  33,  8 }, {  45,  9 }, {  61, 10 },
+@@ -441,6 +473,7 @@
+     0.289062, -0.558594,  0.410156, -0.410156,  0.000000,  0.410156, -0.578125,
+     0.410156,  0.410156, -0.558594,  0.500000, -0.410156,  0.289062, -0.148438,
+ };
++#endif
+ 
+ /**
+  * @brief default decorrelation matrix offsets
+--- a/libavcodec/atrac1data.h
++++ b/libavcodec/atrac1data.h
+@@ -28,8 +28,12 @@
+ #ifndef AVCODEC_ATRAC1DATA_H
+ #define AVCODEC_ATRAC1DATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/atrac1data_0.h>
++#else
+ static const uint8_t bfu_amount_tab1[8] = {20,  28,  32,  36, 40, 44, 48, 52};
+ static const uint8_t bfu_amount_tab2[4] = { 0, 112, 176, 208};
+ static const uint8_t bfu_amount_tab3[8] = { 0,  24,  36,  48, 72, 108, 132, 156};
+@@ -60,5 +64,6 @@
+     128, 160, 192, 224, 134, 166, 198, 230, 141, 173, 205, 237, 150, 182, 214, 246,
+     256, 288, 320, 352, 384, 416, 448, 480, 268, 300, 332, 364, 396, 428, 460, 492
+ };
++#endif
+ 
+ #endif /* AVCODEC_ATRAC1DATA_H */
+--- a/libavcodec/atrac3data.h
++++ b/libavcodec/atrac3data.h
+@@ -28,10 +28,14 @@
+ #ifndef AVCODEC_ATRAC3DATA_H
+ #define AVCODEC_ATRAC3DATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+ /* VLC tables */
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/atrac3data_0.h>
++#else
+ static const uint8_t atrac3_hufftabs[][2] = {
+     /* Spectral coefficient 1 - 9 entries */
+     { 31, 1 }, { 32, 3 }, { 33, 3 }, { 34, 4 }, { 35, 4 },
+@@ -103,5 +107,6 @@
+ static const float matrix_coeffs[8] = {
+     0.0, 2.0, 2.0, 2.0, 0.0, 0.0, 1.0, 1.0
+ };
++#endif
+ 
+ #endif /* AVCODEC_ATRAC3DATA_H */
+--- a/libavcodec/atrac3plus_data.h
++++ b/libavcodec/atrac3plus_data.h
+@@ -23,10 +23,14 @@
+ #ifndef AVCODEC_ATRAC3PLUS_DATA_H
+ #define AVCODEC_ATRAC3PLUS_DATA_H
+ 
++#include "config.h"
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+ /** VLC tables for wordlen */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/atrac3plus_data_0.h>
++#else
+ static const uint8_t atrac3p_wl_cbs[][12] = {
+     {  1,  2,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0 },
+     {  1,  0,  4,  0,  0,  0,  0,  0,  0,  0,  0,  0 },
+@@ -1402,6 +1406,7 @@
+     0xB2, 0xB3, 0xB4, 0xB5, 0xB6, 0xB7, 0xB8, 0xB9, 0xBA, 0xBB, 0xBC, 0xBD,
+     0xBE, 0xBF, 0xC0, 0xC1,
+ };
++#endif
+ 
+ /** Tables for spectrum coding. */
+ typedef struct Atrac3pSpecCodeTab {
+@@ -1560,6 +1565,9 @@
+ };
+ 
+ /* Huffman tables for gain control data. */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/atrac3plus_data_1.h>
++#else
+ static const uint8_t atrac3p_gain_cbs[][12] = {
+     {  1,  1,  1,  1,  1,  1,  2,  0,  0,  0,  0,  0 },
+     {  1,  1,  1,  1,  1,  1,  2,  0,  0,  0,  0,  0 },
+@@ -1655,5 +1663,6 @@
+     178, 179, 180, 181, 182, 183, 184, 185, 186, 187, 188, 189, 190, 191, 192,
+     193,
+ };
++#endif
+ 
+ #endif /* AVCODEC_ATRAC3PLUS_DATA_H */
+--- a/libavcodec/amrnbdata.h
++++ b/libavcodec/amrnbdata.h
+@@ -29,6 +29,7 @@
+ #ifndef AVCODEC_AMRNBDATA_H
+ #define AVCODEC_AMRNBDATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+ #include "libavutil/common.h"      /* offsetof */
+@@ -354,9 +355,13 @@
+ };
+ 
+ /** number of bytes for each mode */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_0.h>
++#else
+ static const uint8_t frame_sizes_nb[N_MODES] = {
+     12, 13, 15, 17, 19, 20, 26, 31, 5
+ };
++#endif
+ 
+ /**
+  * Base-5 representation for values 0-124
+@@ -392,6 +397,9 @@
+  *
+  * @note: Taken from Decoder_amr_reset in Q15 using val/1000
+  */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_1.h>
++#else
+ static const int8_t lsp_sub4_init[LP_FILTER_ORDER] = {
+     30, 26, 21, 15, 8, 0, -8, -15, -21, -26
+ };
+@@ -1421,6 +1429,7 @@
+     0.291626, 0.328644, 0.383636, 0.405640, 0.438873,
+     0.355560, 0.323120, 0.298065, 0.262238, 0.197876,
+ };
++#endif
+ 
+ // fixed tables
+ 
+@@ -1430,7 +1439,11 @@
+ };
+ 
+ /** 3-bit Gray code to binary lookup table */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_2.h>
++#else
+ static const uint8_t gray_decode[8] = { 0, 5, 15, 10, 25, 30, 20, 35 };
++#endif
+ 
+ 
+ // gain tables
+@@ -1450,12 +1463,16 @@
+ };
+ 
+ /** desired mean innovation energy, indexed by active mode */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_3.h>
++#else
+ static const float energy_mean[8] = {
+     33.0, 33.0, 33.0, 28.75, 30.0, 36.0, 33.0, 36.0
+ };
+ 
+ /** 4-tap moving average prediction coefficients in reverse order */
+ static const float energy_pred_fac[4] = { 0.19, 0.34, 0.58, 0.68 };
++#endif
+ 
+ /** gain table for 4.75 kbps mode
+  *
+@@ -1623,6 +1640,9 @@
+ 
+ /** impulse response filter tables converted to float from Q15 int32_t
+  * used for anti-sparseness processing */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_4.h>
++#else
+ static const float ir_filter_strong_MODE_7k95[AMR_SUBFRAME_SIZE] = {
+  0.817169,  0.024445,  0.076447, -0.020844, -0.042175,  0.017761,  0.018433,
+ -0.038879,  0.107147, -0.179871,  0.138367, -0.015228, -0.059204,  0.091888,
+@@ -1649,6 +1669,7 @@
+ -0.050568,  0.051910, -0.062958,  0.080688, -0.093384,  0.088409, -0.060364,
+  0.016998,  0.023804, -0.041779,  0.025696,  0.019989,
+ };
++#endif
+ 
+ static const float * const ir_filters_lookup[2]           = {
+     ir_filter_strong,           ir_filter_medium
+@@ -1659,8 +1680,12 @@
+ 
+ // High-pass coefficients
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_5.h>
++#else
+ static const float highpass_zeros[2] = { -2.0, 1.0 };
+ static const float highpass_poles[2] = { -1.933105469, 0.935913085 };
++#endif
+ static const float highpass_gain     = 0.939819335;
+ 
+ #endif /* AVCODEC_AMRNBDATA_H */
+--- a/libavcodec/amrwbdata.h
++++ b/libavcodec/amrwbdata.h
+@@ -27,6 +27,7 @@
+ #ifndef AVCODEC_AMRWBDATA_H
+ #define AVCODEC_AMRWBDATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ #include <stddef.h>
+ 
+@@ -689,6 +690,9 @@
+ // The *_36b tables are used in 6k60 mode
+ // Stored in fixed-point to save some space
+ /** Indexed tables for retrieval of quantized ISF vectors in Q15 */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrwbdata_0.h>
++#else
+ static const int16_t dico1_isf[256][9] = {
+  {  579,  1081,  1035,   390,     3,  -263,  -198,   -82,    38},
+  {   18,   -68,   -12,   313,   761,   405,   249,   111,   -76},
+@@ -1804,21 +1808,33 @@
+      4.769897e-02,  3.295898e-03, -1.770020e-02,  5.010986e-02,
+     -7.501221e-02,  2.920532e-02,  1.660156e-02,  7.751465e-02
+ };
++#endif
+ 
+ static const float * const ir_filters_lookup[2] = {
+     ir_filter_str, ir_filter_mid
+ };
+ 
+ /** High-pass filters coefficients for 31 Hz and 400 Hz cutoff */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrwbdata_1.h>
++#else
+ static const float hpf_zeros[2]     = { -2.0, 1.0 };
+ static const float hpf_31_poles[2]  = { -1.978881836, 0.979125977 };
++#endif
+ static const float hpf_31_gain      = 0.989501953;
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrwbdata_2.h>
++#else
+ static const float hpf_400_poles[2] = { -1.787109375, 0.864257812 };
++#endif
+ static const float hpf_400_gain     = 0.893554687;
+ 
+ /** Interpolation coefficients for 5/4 signal upsampling
+  * Table from the reference source was reordered for efficiency */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrwbdata_3.h>
++#else
+ static const float upsample_fir[4][24] = {
+     { -6.103516e-05,  7.324219e-04, -2.014160e-03,  4.150391e-03,
+       -7.263184e-03,  1.165771e-02, -1.776123e-02,  2.624512e-02,
+@@ -1886,5 +1902,6 @@
+     132, 177, 253, 285, 317, 365, 397, 461, 477,
+     40, 0, 0, 0, 0, 0, 0
+ };
++#endif
+ 
+ #endif /* AVCODEC_AMRWBDATA_H */
+--- a/libavcodec/evrcdata.h
++++ b/libavcodec/evrcdata.h
+@@ -28,6 +28,7 @@
+  * @author Paul B Mahol
+  */
+ 
++#include "config.h"
+ #include "libavutil/common.h"
+ 
+ /**
+@@ -35,6 +36,9 @@
+  *
+  * TIA/IS-127 table 8-18
+  */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/evrcdata_0.h>
++#else
+ static const float evrc_energy_quant[][3] = {
+ {-0.2464E-01,-0.4005E-02,-0.1107E+00 }, { 0.8734E+00, 0.1004E+01, 0.9930E+00 },
+ { 0.4222E+00, 0.3894E+00, 0.5020E+00 }, { 0.1450E+01, 0.1328E+01, 0.1278E+01 },
+@@ -1436,6 +1440,7 @@
+ {0.25164026, 0.31225079, 0.33847794, 0.39554194, 0.42396802},
+ {0.22787990, 0.31779197, 0.33831909, 0.40044111, 0.41185561},
+ {0.27896860, 0.32261974, 0.35658112, 0.40206763, 0.42370448}};
++#endif
+ 
+ static const float * const evrc_lspq_full_codebooks[] = {
+     evrc_lspq_full_codebook1[0], evrc_lspq_full_codebook2[0],
+@@ -1459,6 +1464,9 @@
+     evrc_lspq_full_codebooks,
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/evrcdata_1.h>
++#else
+ static const uint8_t evrc_lspq_nb_codebooks[] = {
+     0,
+     FF_ARRAY_ELEMS(evrc_lspq_quant_codebooks),
+@@ -1484,6 +1492,7 @@
+     FF_ARRAY_ELEMS(evrc_lspq_quant_codebook1[0]),
+     FF_ARRAY_ELEMS(evrc_lspq_quant_codebook2[0]),
+ };
++#endif
+ 
+ static const uint8_t* const evrc_lspq_codebooks_row_sizes[] = {
+     NULL,
+@@ -1493,7 +1502,11 @@
+     evrc_lspq_full_codebooks_row_sizes,
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/evrcdata_2.h>
++#else
+ static const float pitch_gain_vq[] = { 0, 0.3, 0.55, 0.7, 0.8, 0.9, 1, 1.2 };
+ static const float estimation_delay[] = { 55.0, 80.0, 39.0, 71.0, 33.0 }; // 5.2.3.4
+ static const uint8_t subframe_sizes[] = { 53, 53, 54 };
++#endif
+ #endif /* AVCODEC_EVRCDATA_H */
+--- a/libavcodec/cookdata.h
++++ b/libavcodec/cookdata.h
+@@ -28,10 +28,14 @@
+ #ifndef AVCODEC_COOKDATA_H
+ #define AVCODEC_COOKDATA_H
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+ /* various data tables */
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/cookdata_0.h>
++#else
+ static const int expbits_tab[8] = {
+     52,47,43,37,29,22,16,0,
+ };
+@@ -65,6 +69,7 @@
+ static const int vpr_tab[7] = {
+     10, 10, 10, 5, 5, 4, 4,
+ };
++#endif
+ 
+ 
+ 
+@@ -72,6 +77,9 @@
+ 
+ #define MAX_COOK_VLC_ENTRIES 520
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/cookdata_1.h>
++#else
+ static const int vhvlcsize_tab[7] = {
+     8, 7, 7, 10, 9, 9, 6,
+ };
+@@ -237,12 +245,16 @@
+      0,  1,  2,  4,  8, 16,  3,  5,  6,  9, 10, 12, 17, 20, 24, 18,  7, 11, 14,
+     19, 22, 26, 28, 13, 21, 25, 30, 15, 27, 29, 23, 31,
+ };
++#endif
+ 
+ static const void* const cvh_huffsyms[7] = {
+     cvh_huffsyms0, cvh_huffsyms1, cvh_huffsyms2, cvh_huffsyms3,
+     cvh_huffsyms4, cvh_huffsyms5, cvh_huffsyms6,
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/cookdata_2.h>
++#else
+ static const uint8_t ccpl_huffsyms2[3] = {
+      1,  0,  2,
+ };
+@@ -274,6 +286,7 @@
+     {  1,  0,  2,  0,  4,  4,  4,  4,  4,  8,  0,  0,  0,  0,  0,  0  },
+     {  1,  0,  1,  1,  4,  4,  8,  8,  9,  9,  8,  2,  2,  3,  1,  2  },
+ };
++#endif
+ 
+ static const uint8_t *const ccpl_huffsyms[5] = {
+     ccpl_huffsyms2, ccpl_huffsyms3,
+@@ -282,6 +295,9 @@
+ 
+ //Coupling tables
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/cookdata_3.h>
++#else
+ static const int cplband[51] = {
+     0,1,2,3,4,5,6,7,8,9,
+     10,11,11,12,12,13,13,14,14,14,
+@@ -353,6 +369,7 @@
+ 0.142307326197624,0.109772264957428,0.0631198287010193,
+ 0,
+ };
++#endif
+ 
+ static const float* const cplscales[5] = {
+     cplscale2, cplscale3, cplscale4, cplscale5, cplscale6,

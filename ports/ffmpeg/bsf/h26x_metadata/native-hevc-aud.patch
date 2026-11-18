@@ -1,0 +1,99 @@
+--- a/libavcodec/bsf/h265_metadata.c
++++ b/libavcodec/bsf/h265_metadata.c
+@@ -412,51 +412,65 @@
+     return 0;
+ }
+ 
++/* H.265 7.4.2.4.4 and F.7.4.2.4.4. A packet can carry the previous
++ * picture's suffix NAL units before the new picture's first prefix or slice. */
++static int h265_metadata_au_start(const CodedBitstreamFragment *frag)
++{
++    for (int i = 0; i < frag->nb_units; i++) {
++        unsigned type = frag->units[i].type;
++        if (type <= HEVC_NAL_AUD || type == HEVC_NAL_SEI_PREFIX ||
++            (type >= HEVC_NAL_RSV_NVCL41 && type <= HEVC_NAL_RSV_NVCL44) ||
++            (type >= HEVC_NAL_UNSPEC48 && type <= HEVC_NAL_UNSPEC55))
++            return i;
++    }
++    return frag->nb_units;
++}
++
+ static int h265_metadata_update_fragment(AVBSFContext *bsf, AVPacket *pkt,
+                                          CodedBitstreamFragment *au)
+ {
+     H265MetadataContext *ctx = bsf->priv_data;
+     int err, i;
+ 
+-    // If an AUD is present, it must be the first NAL unit.
+-    if (au->nb_units && au->units[0].type == HEVC_NAL_AUD) {
++    int start = ctx->aud == BSF_ELEMENT_PASS ? 0 : h265_metadata_au_start(au);
++
++    if (start < au->nb_units && au->units[start].type == HEVC_NAL_AUD) {
+         if (ctx->aud == BSF_ELEMENT_REMOVE)
+-            ff_cbs_delete_unit(au, 0);
++            ff_cbs_delete_unit(au, start);
+     } else {
+         if (pkt && ctx->aud == BSF_ELEMENT_INSERT) {
+             H265RawAUD *aud = &ctx->aud_nal;
+-            int pic_type = 0, temporal_id = 8, layer_id = 0;
+-
+-            for (i = 0; i < au->nb_units; i++) {
+-                const H265RawNALUnitHeader *nal = au->units[i].content;
+-                if (!nal)
++            const H265RawNALUnitHeader *picture = NULL;
++            int pic_type = 0;
++
++            for (i = start; i < au->nb_units; i++) {
++                const H265RawSlice *slice = au->units[i].content;
++                if (!slice || au->units[i].type > HEVC_NAL_RSV_VCL31)
+                     continue;
+-                if (nal->nuh_temporal_id_plus1 < temporal_id + 1)
+-                    temporal_id = nal->nuh_temporal_id_plus1 - 1;
+-
+-                if (au->units[i].type <= HEVC_NAL_RSV_VCL31) {
+-                    const H265RawSlice *slice = au->units[i].content;
+-                    layer_id = nal->nuh_layer_id;
+-                    if (slice->header.slice_type == HEVC_SLICE_B &&
+-                        pic_type < 2)
+-                        pic_type = 2;
+-                    if (slice->header.slice_type == HEVC_SLICE_P &&
+-                        pic_type < 1)
+-                        pic_type = 1;
++                if (!picture) {
++                    if (!slice->header.first_slice_segment_in_pic_flag)
++                        break;
++                    picture = &slice->header.nal_unit_header;
+                 }
++                if (slice->header.slice_type == HEVC_SLICE_B)
++                    pic_type = 2;
++                if (slice->header.slice_type == HEVC_SLICE_P)
++                    pic_type = FFMAX(pic_type, 1);
+             }
+ 
+-            aud->nal_unit_header = (H265RawNALUnitHeader) {
+-                .nal_unit_type         = HEVC_NAL_AUD,
+-                .nuh_layer_id          = layer_id,
+-                .nuh_temporal_id_plus1 = temporal_id + 1,
+-            };
+-            aud->pic_type = pic_type;
+-
+-            err = ff_cbs_insert_unit_content(au, 0, HEVC_NAL_AUD, aud, NULL);
+-            if (err < 0) {
+-                av_log(bsf, AV_LOG_ERROR, "Failed to insert AUD.\n");
+-                return err;
++            if (picture) {
++                aud->nal_unit_header = (H265RawNALUnitHeader) {
++                    .nal_unit_type         = HEVC_NAL_AUD,
++                    .nuh_layer_id          = picture->nuh_layer_id,
++                    .nuh_temporal_id_plus1 = picture->nuh_temporal_id_plus1,
++                };
++                aud->pic_type = pic_type;
++
++                err = ff_cbs_insert_unit_content(au, start, HEVC_NAL_AUD, aud, NULL);
++                if (err < 0) {
++                    av_log(bsf, AV_LOG_ERROR, "Failed to insert AUD.\n");
++                    return err;
++                }
+             }
+         }
+     }

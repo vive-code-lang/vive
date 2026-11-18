@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/pixblockdsp.c: an 8x8 plane block in native coefficient order.
+import ../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+fn pixblock_wide depth -> wide
+  return depth > 8 && depth <= 16
+
+fn pixblock_get src:bytes edit block:mutbytes origin pitch wide big
+  if wide
+    for y in 0..8
+      at = origin + y*pitch
+      to = y*16
+      byte_copy(src[at,16], block[to,16], _)?
+    return
+  for y in 0..8
+    for x in 0..8
+      block.u16(big)[(y*8+x)*2] = src[origin + y*pitch + x]
+
+fn pixblock_diff left:bytes right:bytes edit block:mutbytes origin pitch big
+  for y in 0..8
+    for x in 0..8
+      at = origin + y*pitch + x
+      residual = left[at] - right[at]
+      block.u16(big)[(y*8+x)*2] = residual & 65535

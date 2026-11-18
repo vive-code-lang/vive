@@ -42,11 +42,28 @@ def compare_traces(stock, vive, work, unchecked):
     return dict(zip(OPS, ({"calls": n, "at_or_past_end": e} for n, e in counters), strict=True))
 
 
+def transform_contexts(stock, vive, work):
+    traces = []
+    for name, build in (("stock", stock), ("surface", vive)):
+        client = work / ("transform-" + name)
+        compile_client(HERE / "transform_context.c", build, client,
+                       [vive.parent / "link/libvive_hevc_cabac.a"])
+        traces.append(subprocess.run([client], check=True, capture_output=True))
+    expected, actual = traces
+    rows = int(expected.stderr)
+    if expected.stdout != actual.stdout or expected.stderr != actual.stderr:
+        width = len(expected.stdout) // rows
+        offset = next((i for i, (a, b) in enumerate(zip(expected.stdout, actual.stdout)) if a != b),
+                      min(len(expected.stdout), len(actual.stdout)))
+        raise AssertionError(("HEVC transform CABAC state", offset // width, offset % width))
+    return rows
+
+
 def check(stock, vive, work):
     original = work / "arithmetic"
     compile_client(HERE.parent / "check.c", stock, original, [vive.parent / "link/libvive_hevc_cabac.a"])
     arithmetic = subprocess.check_output([original], text=True).strip()
-    return {"arithmetic": arithmetic,
+    return {"arithmetic": arithmetic, "transform_contexts": transform_contexts(stock, vive, work),
             "configured": compare_traces(stock, vive, work, unchecked=False),
             "unchecked": compare_traces(stock, vive, work, unchecked=True)}
 
@@ -62,6 +79,7 @@ if __name__ == "__main__":
     if args.report:
         args.report.write_text(json.dumps(result, indent=2) + "\n")
     print(result["arithmetic"])
+    print(result["transform_contexts"], "HEVC transform-context states matched")
     for mode in ("configured", "unchecked"):
         totals = result[mode].values()
         print(f"{mode}: {sum(x['calls'] for x in totals)} operations, "

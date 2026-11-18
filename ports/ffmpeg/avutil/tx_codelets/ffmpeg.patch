@@ -1,0 +1,745 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-tx-codelets use checked scalar AVTX transforms [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2023,6 +2024,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_LIST="
++    libvive_tx_codelets
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_tx_codelets && { require libvive_tx_codelets vive_tx_codelets.h vive_tx_fft_pow2_f32 -lvive_tx_codelets;
++                                avutil_extralibs="$avutil_extralibs libvive_tx_codelets_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/tx_template.c
++++ b/libavutil/tx_template.c
+@@ -26,6 +26,10 @@
+ 
+ #include "mem.h"
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "tx_codelets_adapter.h"
++#endif
++
+ #define TABLE_DEF(name, size) \
+     DECLARE_ALIGNED(32, TXSample, TX_TAB(ff_tx_tab_ ##name))[size]
+ 
+@@ -62,6 +66,14 @@
+     int factors[TX_MAX_SUB]; /* Must be sorted high -> low */
+ } FFTabInitData;
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#define SR_TABLE(len) \
++static av_cold void TX_TAB(ff_tx_init_tab_##len)(void) \
++{ \
++    av_assert0(VIVE_TX_ROOT(vive_tx_fft_table)((uint8_t *)TX_TAB(ff_tx_tab_##len), \
++               sizeof(TX_TAB(ff_tx_tab_##len)), len, 0, HAVE_BIGENDIAN)); \
++}
++#else
+ #define SR_TABLE(len)                                              \
+ static av_cold void TX_TAB(ff_tx_init_tab_ ##len)(void)            \
+ {                                                                  \
+@@ -73,6 +85,7 @@
+                                                                    \
+     *tab = 0;                                                      \
+ }
++#endif
+ SR_POW2_TABLES
+ #undef SR_TABLE
+ 
+@@ -90,6 +103,10 @@
+ 
+ static av_cold void TX_TAB(ff_tx_init_tab_53)(void)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(VIVE_TX_ROOT(vive_tx_fft_table)((uint8_t *)TX_TAB(ff_tx_tab_53), sizeof(TX_TAB(ff_tx_tab_53)),
++                                              0, 1, HAVE_BIGENDIAN));
++#else
+     /* 5pt, doubled to eliminate AVX lane shuffles */
+     TX_TAB(ff_tx_tab_53)[0] = RESCALE(cos(2 * M_PI /  5));
+     TX_TAB(ff_tx_tab_53)[1] = RESCALE(cos(2 * M_PI /  5));
+@@ -105,20 +122,30 @@
+     TX_TAB(ff_tx_tab_53)[ 9] = RESCALE(cos(2 * M_PI / 12));
+     TX_TAB(ff_tx_tab_53)[10] = RESCALE(cos(2 * M_PI /  6));
+     TX_TAB(ff_tx_tab_53)[11] = RESCALE(cos(8 * M_PI /  6));
++#endif
+ }
+ 
+ static av_cold void TX_TAB(ff_tx_init_tab_7)(void)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(VIVE_TX_ROOT(vive_tx_fft_table)((uint8_t *)TX_TAB(ff_tx_tab_7), sizeof(TX_TAB(ff_tx_tab_7)),
++                                              0, 3, HAVE_BIGENDIAN));
++#else
+     TX_TAB(ff_tx_tab_7)[0] = RESCALE(cos(2 * M_PI /  7));
+     TX_TAB(ff_tx_tab_7)[1] = RESCALE(sin(2 * M_PI /  7));
+     TX_TAB(ff_tx_tab_7)[2] = RESCALE(sin(2 * M_PI / 28));
+     TX_TAB(ff_tx_tab_7)[3] = RESCALE(cos(2 * M_PI / 28));
+     TX_TAB(ff_tx_tab_7)[4] = RESCALE(cos(2 * M_PI / 14));
+     TX_TAB(ff_tx_tab_7)[5] = RESCALE(sin(2 * M_PI / 14));
++#endif
+ }
+ 
+ static av_cold void TX_TAB(ff_tx_init_tab_9)(void)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(VIVE_TX_ROOT(vive_tx_fft_table)((uint8_t *)TX_TAB(ff_tx_tab_9), sizeof(TX_TAB(ff_tx_tab_9)),
++                                              0, 2, HAVE_BIGENDIAN));
++#else
+     TX_TAB(ff_tx_tab_9)[0] = RESCALE(cos(2 * M_PI /  3));
+     TX_TAB(ff_tx_tab_9)[1] = RESCALE(sin(2 * M_PI /  3));
+     TX_TAB(ff_tx_tab_9)[2] = RESCALE(cos(2 * M_PI /  9));
+@@ -127,6 +154,7 @@
+     TX_TAB(ff_tx_tab_9)[5] = RESCALE(sin(2 * M_PI / 36));
+     TX_TAB(ff_tx_tab_9)[6] = TX_TAB(ff_tx_tab_9)[2] + TX_TAB(ff_tx_tab_9)[5];
+     TX_TAB(ff_tx_tab_9)[7] = TX_TAB(ff_tx_tab_9)[3] - TX_TAB(ff_tx_tab_9)[4];
++#endif
+ }
+ 
+ static const FFTabInitData nptwo_tabs_init_data[] = {
+@@ -141,8 +169,15 @@
+     AV_ONCE_INIT,
+ };
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "tx_tables_adapter.h"
++#endif
++
+ av_cold void TX_TAB(ff_tx_init_tabs)(int len)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(VIVE_TX_ROOT(vive_tx_fft_tables)(len));
++#else
+     int factor_2 = ff_ctz(len);
+     if (factor_2) {
+         int idx = factor_2 - 3;
+@@ -168,11 +203,15 @@
+             break;
+         }
+     }
++#endif
+ }
+ 
+ static av_always_inline void fft3(TXComplex *out, TXComplex *in,
+                                   ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(ff_vive_fft_factor(out, in, stride, 3, 0, TX_TAB(ff_tx_tab_53)));
++#else
+     TXComplex tmp[3];
+     const TXSample *tab = TX_TAB(ff_tx_tab_53);
+ #ifdef TX_INT32
+@@ -206,8 +245,15 @@
+     out[2*stride].re = tmp[0].re - tmp[2].re - tmp[1].re;
+     out[2*stride].im = tmp[0].im - tmp[2].im + tmp[1].im;
+ #endif
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_TX_CODELETS
++static av_always_inline void fft5(TXComplex *out, TXComplex *in, ptrdiff_t stride)
++{
++    av_assert0(ff_vive_fft_factor(out, in, stride, 5, 0, TX_TAB(ff_tx_tab_53)));
++}
++#else
+ #define DECL_FFT5(NAME, D0, D1, D2, D3, D4)                         \
+ static av_always_inline void NAME(TXComplex *out, TXComplex *in,    \
+                                   ptrdiff_t stride)                 \
+@@ -249,9 +295,14 @@
+ DECL_FFT5(fft5_m2, 10,  1,  7, 13,  4)
+ DECL_FFT5(fft5_m3,  5, 11,  2,  8, 14)
+ 
++#endif
++
+ static av_always_inline void fft7(TXComplex *out, TXComplex *in,
+                                   ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(ff_vive_fft_factor(out, in, stride, 7, 0, TX_TAB(ff_tx_tab_7)));
++#else
+     TXComplex dc, t[6], z[3];
+     const TXComplex *tab = (const TXComplex *)TX_TAB(ff_tx_tab_7);
+ #ifdef TX_INT32
+@@ -335,11 +386,15 @@
+     out[5*stride].im = dc.im + t[3].im;
+     out[6*stride].re = dc.re + t[1].re;
+     out[6*stride].im = dc.im + z[0].im;
++#endif
+ }
+ 
+ static av_always_inline void fft9(TXComplex *out, TXComplex *in,
+                                   ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(ff_vive_fft_factor(out, in, stride, 9, 0, TX_TAB(ff_tx_tab_9)));
++#else
+     const TXComplex *tab = (const TXComplex *)TX_TAB(ff_tx_tab_9);
+     TXComplex dc, t[16], w[4], x[5], y[5], z[2];
+ #ifdef TX_INT32
+@@ -460,11 +515,15 @@
+     out[6*stride] = (TXComplex){ x[3].re - y[3].im, x[3].im + y[3].re };
+     out[7*stride] = (TXComplex){ x[2].re - y[2].im, x[2].im + y[2].re };
+     out[8*stride] = (TXComplex){ x[1].re - y[1].im, x[1].im + y[1].re };
++#endif
+ }
+ 
+ static av_always_inline void fft15(TXComplex *out, TXComplex *in,
+                                    ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    av_assert0(ff_vive_fft_factor(out, in, stride, 15, 0, TX_TAB(ff_tx_tab_53)));
++#else
+     TXComplex tmp[15];
+ 
+     for (int i = 0; i < 5; i++)
+@@ -473,6 +532,7 @@
+     fft5_m1(out, tmp +  0, stride);
+     fft5_m2(out, tmp +  5, stride);
+     fft5_m3(out, tmp + 10, stride);
++#endif
+ }
+ 
+ static av_cold int TX_NAME(ff_tx_fft_factor_init)(AVTXContext *s,
+@@ -482,6 +542,9 @@
+                                                   int len, int inv,
+                                                   const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    return vive_tx_plan_init(s, opts, scale, 0, len, inv, flags);
++#else
+     int ret = 0;
+     TX_TAB(ff_tx_init_tabs)(len);
+ 
+@@ -491,6 +554,7 @@
+         ret = ff_tx_gen_default_map(s, opts);
+ 
+     return ret;
++#endif
+ }
+ 
+ #define DECL_FACTOR_S(n)                                                       \
+@@ -537,6 +601,7 @@
+ DECL_FACTOR_F(9)
+ DECL_FACTOR_S(15)
+ 
++#if !CONFIG_LIBVIVE_TX_CODELETS
+ #define BUTTERFLIES(a0, a1, a2, a3)            \
+     do {                                       \
+         r0=a0.re;                              \
+@@ -585,6 +650,8 @@
+     }
+ }
+ 
++#endif
++
+ static av_cold int TX_NAME(ff_tx_fft_sr_codelet_init)(AVTXContext *s,
+                                                       const FFTXCodelet *cd,
+                                                       uint64_t flags,
+@@ -592,8 +659,12 @@
+                                                       int len, int inv,
+                                                       const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    return vive_tx_plan_init(s, opts, scale, 1, len, inv, flags);
++#else
+     TX_TAB(ff_tx_init_tabs)(len);
+     return ff_tx_gen_ptwo_revtab(s, opts);
++#endif
+ }
+ 
+ #define DECL_SR_CODELET_DEF(n)                              \
+@@ -612,6 +683,19 @@
+     .prio       = FF_TX_PRIO_BASE,                          \
+ };
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#define VIVE_SR(n, cosine, entries) \
++static void TX_NAME(ff_tx_fft##n##_ns)(AVTXContext *s, void *dst, void *src, ptrdiff_t stride) \
++{ \
++    vive_tx_radix(dst, src, n, cosine, entries); \
++} \
++DECL_SR_CODELET_DEF(n)
++#define DECL_SR_CODELET(n, n2, n4) VIVE_SR(n, TX_TAB(ff_tx_tab_##n), (n)/4 + 1)
++VIVE_SR(2, NULL, 0)
++VIVE_SR(4, NULL, 0)
++DECL_SR_CODELET(8, 4, 2)
++DECL_SR_CODELET(16, 8, 4)
++#else
+ #define DECL_SR_CODELET(n, n2, n4)                                    \
+ static void TX_NAME(ff_tx_fft##n##_ns)(AVTXContext *s, void *_dst,    \
+                                         void *_src, ptrdiff_t stride) \
+@@ -707,6 +791,7 @@
+ DECL_SR_CODELET_DEF(4)
+ DECL_SR_CODELET_DEF(8)
+ DECL_SR_CODELET_DEF(16)
++#endif
+ DECL_SR_CODELET(32,16,8)
+ DECL_SR_CODELET(64,32,16)
+ DECL_SR_CODELET(128,64,32)
+@@ -728,6 +813,9 @@
+                                            int len, int inv,
+                                            const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    return vive_tx_plan_init(s, opts, scale, 2, len, inv, flags);
++#else
+     int ret;
+     int is_inplace = !!(flags & AV_TX_INPLACE);
+     FFTXCodeletOptions sub_opts = {
+@@ -745,6 +833,7 @@
+         return ret;
+ 
+     return 0;
++#endif
+ }
+ 
+ static av_cold int TX_NAME(ff_tx_fft_inplace_small_init)(AVTXContext *s,
+@@ -754,15 +843,22 @@
+                                                          int len, int inv,
+                                                          const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    return vive_tx_plan_init(s, opts, scale, 3, len, inv, flags);
++#else
+     if (!(s->tmp = av_malloc(len*sizeof(*s->tmp))))
+         return AVERROR(ENOMEM);
+     flags &= ~AV_TX_INPLACE;
+     return TX_NAME(ff_tx_fft_init)(s, cd, flags, opts, len, inv, scale);
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_fft)(AVTXContext *s, void *_dst,
+                                void *_src, ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_permute(s, _dst, _src, stride, 0);
++#else
+     TXComplex *src = _src;
+     TXComplex *dst1 = s->flags & AV_TX_INPLACE ? s->tmp : _dst;
+     TXComplex *dst2 = _dst;
+@@ -775,11 +871,15 @@
+         dst1[i] = src[map[i]];
+ 
+     s->fn[0](&s->sub[0], dst2, dst1, stride);
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_fft_inplace)(AVTXContext *s, void *_dst,
+                                        void *_src, ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_permute(s, _dst, _src, stride, 1);
++#else
+     TXComplex *src = _src;
+     TXComplex *dst = _dst;
+     TXComplex tmp;
+@@ -799,6 +899,7 @@
+     } while ((src_idx = *inplace_idx++));
+ 
+     s->fn[0](&s->sub[0], dst, src, stride);
++#endif
+ }
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_fft_def) = {
+@@ -850,6 +951,13 @@
+                                                        int len, int inv,
+                                                        const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    if (!(s->exp = av_malloc(len * len * sizeof(*s->exp))))
++        return AVERROR(ENOMEM);
++    av_assert0(VIVE_TX_ROOT(vive_tx_fft_exp)((uint8_t *)s->exp, (size_t)len * len * sizeof(*s->exp),
++                                            len, s->inv, HAVE_BIGENDIAN));
++    return 0;
++#else
+     const double phase = s->inv ? 2.0*M_PI/len : -2.0*M_PI/len;
+ 
+     if (!(s->exp = av_malloc(len*len*sizeof(*s->exp))))
+@@ -866,11 +974,15 @@
+     }
+ 
+     return 0;
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_fft_naive)(AVTXContext *s, void *_dst, void *_src,
+                                      ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_direct(s, _dst, _src, stride, NULL);
++#else
+     TXComplex *src = _src;
+     TXComplex *dst = _dst;
+     const int n = s->len;
+@@ -893,11 +1005,15 @@
+         }
+         dst[i*stride] = tmp;
+     }
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_fft_naive_small)(AVTXContext *s, void *_dst, void *_src,
+                                            ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_direct(s, _dst, _src, stride, s->exp);
++#else
+     TXComplex *src = _src;
+     TXComplex *dst = _dst;
+     const int n = s->len;
+@@ -915,6 +1031,7 @@
+         }
+         dst[i*stride] = tmp;
+     }
++#endif
+ }
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_fft_naive_small_def) = {
+@@ -952,6 +1069,9 @@
+                                                int len, int inv,
+                                                const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    return vive_tx_plan_init(s, opts, scale, 4, len, inv, flags);
++#else
+     int ret, *tmp, ps = flags & FF_TX_PRESHUFFLE;
+     FFTXCodeletOptions sub_opts = { .map_dir = FF_TX_MAP_GATHER };
+     size_t extra_tmp_len = 0;
+@@ -1053,11 +1173,15 @@
+         return AVERROR(ENOMEM);
+ 
+     return 0;
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_fft_pfa)(AVTXContext *s, void *_out,
+                                    void *_in, ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_pfa(s, _out, _in, stride, 0);
++#else
+     const int n = s->sub[0].len, m = s->sub[1].len, l = s->len;
+     const int *in_map = s->map, *out_map = in_map + l;
+     const int *sub_map = s->sub[1].map;
+@@ -1077,11 +1201,15 @@
+ 
+     for (int i = 0; i < l; i++)
+         out[i*stride] = tmp1[out_map[i]];
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_fft_pfa_ns)(AVTXContext *s, void *_out,
+                                       void *_in, ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_pfa(s, _out, _in, stride, 1);
++#else
+     const int n = s->sub[0].len, m = s->sub[1].len, l = s->len;
+     const int *in_map = s->map, *out_map = in_map + l;
+     const int *sub_map = s->sub[1].map;
+@@ -1098,6 +1226,7 @@
+ 
+     for (int i = 0; i < l; i++)
+         out[i*stride] = tmp1[out_map[i]];
++#endif
+ }
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_fft_pfa_def) = {
+@@ -1129,6 +1258,9 @@
+     .prio       = FF_TX_PRIO_BASE,
+ };
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "mdct_naive_adapter.h"
++#else
+ static av_cold int TX_NAME(ff_tx_mdct_naive_init)(AVTXContext *s,
+                                                   const FFTXCodelet *cd,
+                                                   uint64_t flags,
+@@ -1192,6 +1324,8 @@
+     }
+ }
+ 
++#endif
++
+ static const FFTXCodelet TX_NAME(ff_tx_mdct_naive_fwd_def) = {
+     .name       = TX_NAME_STR("mdct_naive_fwd"),
+     .function   = TX_NAME(ff_tx_mdct_naive_fwd),
+@@ -1227,6 +1361,10 @@
+                                             int len, int inv,
+                                             const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_mdct_scale(s, scale);
++    return vive_tx_mdct_setup(s, flags, len, inv, scale);
++#else
+     int ret;
+     FFTXCodeletOptions sub_opts = {
+         .map_dir = !inv ? FF_TX_MAP_SCATTER : FF_TX_MAP_GATHER,
+@@ -1268,11 +1406,15 @@
+             s->map[i] <<= 1;
+ 
+     return 0;
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_mdct_fwd)(AVTXContext *s, void *_dst, void *_src,
+                                     ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_mdct_run(s, _dst, _src, stride, 0);
++#else
+     TXSample *src = _src, *dst = _dst;
+     TXComplex *exp = s->exp, tmp, *z = _dst;
+     const int len2 = s->len >> 1;
+@@ -1307,11 +1449,15 @@
+         CMUL(dst[2*i0*stride + stride], dst[2*i1*stride], src1.re, src1.im,
+              exp[i1].im, exp[i1].re);
+     }
++#endif
+ }
+ 
+ static void TX_NAME(ff_tx_mdct_inv)(AVTXContext *s, void *_dst, void *_src,
+                                     ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_mdct_run(s, _dst, _src, stride, 1);
++#else
+     TXComplex *z = _dst, *exp = s->exp;
+     const TXSample *src = _src, *in1, *in2;
+     const int len2 = s->len >> 1;
+@@ -1339,6 +1485,7 @@
+         CMUL(z[i1].re, z[i0].im, src1.re, src1.im, exp[i1].im, exp[i1].re);
+         CMUL(z[i0].re, z[i1].im, src0.re, src0.im, exp[i0].im, exp[i0].re);
+     }
++#endif
+ }
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_mdct_fwd_def) = {
+@@ -1392,6 +1539,9 @@
+ static void TX_NAME(ff_tx_mdct_inv_full)(AVTXContext *s, void *_dst,
+                                          void *_src, ptrdiff_t stride)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    vive_tx_full_inverse(s, _dst, _src, stride);
++#else
+     int len  = s->len << 1;
+     int len2 = len >> 1;
+     int len4 = len >> 2;
+@@ -1405,6 +1555,7 @@
+         dst[            i*stride] = -dst[(len2 - i - 1)*stride];
+         dst[(len - i - 1)*stride] =  dst[(len2 + i + 0)*stride];
+     }
++#endif
+ }
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_mdct_inv_full_def) = {
+@@ -1422,6 +1573,10 @@
+     .prio       = FF_TX_PRIO_BASE,
+ };
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "mdct_pfa_adapter.h"
++#endif
++
+ static av_cold int TX_NAME(ff_tx_mdct_pfa_init)(AVTXContext *s,
+                                                 const FFTXCodelet *cd,
+                                                 uint64_t flags,
+@@ -1429,6 +1584,9 @@
+                                                 int len, int inv,
+                                                 const void *scale)
+ {
++#if CONFIG_LIBVIVE_TX_CODELETS
++    return vive_tx_mdct_pfa_setup(s, cd, flags, opts, len, inv, scale);
++#else
+     int ret, sub_len;
+     FFTXCodeletOptions sub_opts = { .map_dir = FF_TX_MAP_SCATTER };
+ 
+@@ -1466,9 +1624,18 @@
+     TX_TAB(ff_tx_init_tabs)(len / sub_len);
+ 
+     return 0;
+-}
+-
+-#define DECL_COMP_IMDCT(N)                                                     \
++#endif
++}
++
++#if CONFIG_LIBVIVE_TX_CODELETS
++#define DECL_COMP_IMDCT_WORKER(N)                                                     \
++static void TX_NAME(ff_tx_mdct_pfa_##N##xM_inv)(AVTXContext *s, void *_dst,    \
++                                                void *_src, ptrdiff_t stride)  \
++{ \
++    vive_tx_mdct_pfa_run(s, _dst, _src, stride, N, 1); \
++}
++#else
++#define DECL_COMP_IMDCT_WORKER(N)                                                     \
+ static void TX_NAME(ff_tx_mdct_pfa_##N##xM_inv)(AVTXContext *s, void *_dst,    \
+                                                 void *_src, ptrdiff_t stride)  \
+ {                                                                              \
+@@ -1508,8 +1675,11 @@
+         CMUL(z[i1].re, z[i0].im, src1.re, src1.im, exp[i1].im, exp[i1].re);    \
+         CMUL(z[i0].re, z[i1].im, src0.re, src0.im, exp[i0].im, exp[i0].re);    \
+     }                                                                          \
+-}                                                                              \
+-                                                                               \
++}
++#endif
++
++#define DECL_COMP_IMDCT(N) \
++    DECL_COMP_IMDCT_WORKER(N) \
+ static const FFTXCodelet TX_NAME(ff_tx_mdct_pfa_##N##xM_inv_def) = {           \
+     .name       = TX_NAME_STR("mdct_pfa_" #N "xM_inv"),                        \
+     .function   = TX_NAME(ff_tx_mdct_pfa_##N##xM_inv),                         \
+@@ -1530,7 +1700,15 @@
+ DECL_COMP_IMDCT(9)
+ DECL_COMP_IMDCT(15)
+ 
+-#define DECL_COMP_MDCT(N)                                                      \
++#if CONFIG_LIBVIVE_TX_CODELETS
++#define DECL_COMP_MDCT_WORKER(N)                                                      \
++static void TX_NAME(ff_tx_mdct_pfa_##N##xM_fwd)(AVTXContext *s, void *_dst,    \
++                                                void *_src, ptrdiff_t stride)  \
++{ \
++    vive_tx_mdct_pfa_run(s, _dst, _src, stride, N, 0); \
++}
++#else
++#define DECL_COMP_MDCT_WORKER(N)                                                      \
+ static void TX_NAME(ff_tx_mdct_pfa_##N##xM_fwd)(AVTXContext *s, void *_dst,    \
+                                                 void *_src, ptrdiff_t stride)  \
+ {                                                                              \
+@@ -1576,8 +1754,11 @@
+         CMUL(dst[2*i0*stride + stride], dst[2*i1*stride], src1.re, src1.im,    \
+              exp[i1].im, exp[i1].re);                                          \
+     }                                                                          \
+-}                                                                              \
+-                                                                               \
++}
++#endif
++
++#define DECL_COMP_MDCT(N) \
++    DECL_COMP_MDCT_WORKER(N) \
+ static const FFTXCodelet TX_NAME(ff_tx_mdct_pfa_##N##xM_fwd_def) = {           \
+     .name       = TX_NAME_STR("mdct_pfa_" #N "xM_fwd"),                        \
+     .function   = TX_NAME(ff_tx_mdct_pfa_##N##xM_fwd),                         \
+@@ -1598,6 +1779,49 @@
+ DECL_COMP_MDCT(9)
+ DECL_COMP_MDCT(15)
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "rdft.h"
++#define DECL_RDFT(n, inv) \
++static const FFTXCodelet TX_NAME(ff_tx_rdft_ ##n## _def) = {                   \
++    .name       = TX_NAME_STR("rdft_" #n),                                     \
++    .function   = TX_NAME(ff_tx_rdft_ ##n),                                    \
++    .type       = TX_TYPE(RDFT),                                               \
++    .flags      = AV_TX_UNALIGNED | AV_TX_INPLACE | FF_TX_OUT_OF_PLACE |       \
++                  (inv ? FF_TX_INVERSE_ONLY : FF_TX_FORWARD_ONLY),             \
++    .factors    = { 4, TX_FACTOR_ANY },                                        \
++    .nb_factors = 2,                                                           \
++    .min_len    = 4,                                                           \
++    .max_len    = TX_LEN_UNLIMITED,                                            \
++    .init       = TX_NAME(ff_tx_rdft_init),                                    \
++    .cpu_flags  = FF_TX_CPU_FLAGS_ALL,                                         \
++    .prio       = FF_TX_PRIO_BASE,                                             \
++};
++
++DECL_RDFT(r2c,  0)
++DECL_RDFT(c2r,  1)
++
++#define DECL_RDFT_HALF(n, mode, mod2) \
++static const FFTXCodelet TX_NAME(ff_tx_rdft_ ##n## _def) = {                   \
++    .name       = TX_NAME_STR("rdft_" #n),                                     \
++    .function   = TX_NAME(ff_tx_rdft_ ##n),                                    \
++    .type       = TX_TYPE(RDFT),                                               \
++    .flags      = AV_TX_UNALIGNED | AV_TX_INPLACE | mode |                     \
++                  FF_TX_OUT_OF_PLACE | FF_TX_FORWARD_ONLY,                     \
++    .factors    = { 2 + 2*(!mod2), TX_FACTOR_ANY },                            \
++    .nb_factors = 2,                                                           \
++    .min_len    = 2 + 2*(!mod2),                                               \
++    .max_len    = TX_LEN_UNLIMITED,                                            \
++    .init       = TX_NAME(ff_tx_rdft_init),                                    \
++    .cpu_flags  = FF_TX_CPU_FLAGS_ALL,                                         \
++    .prio       = FF_TX_PRIO_BASE,                                             \
++};
++
++DECL_RDFT_HALF(r2r,      AV_TX_REAL_TO_REAL,      0)
++DECL_RDFT_HALF(r2r_mod2, AV_TX_REAL_TO_REAL,      1)
++DECL_RDFT_HALF(r2i,      AV_TX_REAL_TO_IMAGINARY, 0)
++DECL_RDFT_HALF(r2i_mod2, AV_TX_REAL_TO_IMAGINARY, 1)
++
++#else
+ static av_cold int TX_NAME(ff_tx_rdft_init)(AVTXContext *s,
+                                             const FFTXCodelet *cd,
+                                             uint64_t flags,
+@@ -1829,6 +2053,11 @@
+ DECL_RDFT_HALF(r2i,      AV_TX_REAL_TO_IMAGINARY, 0)
+ DECL_RDFT_HALF(r2i_mod2, AV_TX_REAL_TO_IMAGINARY, 1)
+ 
++#endif
++
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "dct23.h"
++#else
+ static av_cold int TX_NAME(ff_tx_dct_init)(AVTXContext *s,
+                                            const FFTXCodelet *cd,
+                                            uint64_t flags,
+@@ -1974,6 +2203,8 @@
+         dst[len - i - 1]  = tmp1 - tmp2;
+     }
+ }
++
++#endif
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_dctII_def) = {
+     .name       = TX_NAME_STR("dctII"),
+@@ -2003,6 +2234,9 @@
+     .prio       = FF_TX_PRIO_BASE,
+ };
+ 
++#if CONFIG_LIBVIVE_TX_CODELETS
++#include "dcst1.h"
++#else
+ static av_cold int TX_NAME(ff_tx_dcstI_init)(AVTXContext *s,
+                                              const FFTXCodelet *cd,
+                                              uint64_t flags,
+@@ -2075,6 +2309,8 @@
+ 
+     s->fn[0](&s->sub[0], dst, tmp, sizeof(float));
+ }
++
++#endif
+ 
+ static const FFTXCodelet TX_NAME(ff_tx_dctI_def) = {
+     .name       = TX_NAME_STR("dctI"),
+@@ -2104,6 +2340,7 @@
+     .prio       = FF_TX_PRIO_BASE,
+ };
+ 
++#if !CONFIG_LIBVIVE_TX_CODELETS
+ int TX_TAB(ff_tx_mdct_gen_exp)(AVTXContext *s, int *pre_tab)
+ {
+     int off = 0;
+@@ -2132,6 +2369,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ const FFTXCodelet * const TX_NAME(ff_tx_codelet_list)[] = {
+     /* Split-Radix codelets */

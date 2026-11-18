@@ -1,0 +1,86 @@
+--- a/configure
++++ b/configure
+@@ -318,6 +318,7 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
++  --enable-libvive-sndio-device use checked sndio playback and capture [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+   --enable-libzvbi         enable teletext support via libzvbi [no]
+   --enable-lv2             enable LV2 audio filtering [no]
+@@ -2109,6 +2110,7 @@
+     libxeveb
+     libxml2
+     libzimg
++    libvive_sndio_device
+     libzmq
+     libzvbi
+     lv2
+@@ -7439,6 +7441,8 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++enabled libvive_sndio_device && { require libvive_sndio_device vive_sndio.h vive_sndio_block -lvive_sndio;
++                                  avdevice_extralibs="$avdevice_extralibs libvive_sndio_device_extralibs"; }
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
+--- a/libavdevice/sndio.c
++++ b/libavdevice/sndio.c
+@@ -26,6 +26,9 @@
+ 
+ #include "libavdevice/sndio.h"
+ 
++#if CONFIG_LIBVIVE_SNDIO_DEVICE
++#include <sndio_driver.h>
++#else
+ static inline void movecb(void *addr, int delta)
+ {
+     SndioData *s = addr;
+@@ -118,3 +121,4 @@
+ 
+     return 0;
+ }
++#endif
+--- a/libavdevice/sndio_dec.c
++++ b/libavdevice/sndio_dec.c
+@@ -32,6 +32,9 @@
+ 
+ #include "libavdevice/sndio.h"
+ 
++#if CONFIG_LIBVIVE_SNDIO_DEVICE
++#include <sndio_capture.h>
++#else
+ static av_cold int audio_read_header(AVFormatContext *s1)
+ {
+     SndioData *s = s1->priv_data;
+@@ -96,6 +99,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static const AVOption options[] = {
+     { "sample_rate", "", offsetof(SndioData, sample_rate), AV_OPT_TYPE_INT, {.i64 = 48000}, 1, INT_MAX, AV_OPT_FLAG_DECODING_PARAM },
+     { "channels",    "", offsetof(SndioData, channels),    AV_OPT_TYPE_INT, {.i64 = 2},     1, INT_MAX, AV_OPT_FLAG_DECODING_PARAM },
+--- a/libavdevice/sndio_enc.c
++++ b/libavdevice/sndio_enc.c
+@@ -29,6 +29,9 @@
+ #include "libavdevice/avdevice.h"
+ #include "libavdevice/sndio.h"
+ 
++#if CONFIG_LIBVIVE_SNDIO_DEVICE
++#include <sndio_playback.h>
++#else
+ static av_cold int audio_write_header(AVFormatContext *s1)
+ {
+     SndioData *s = s1->priv_data;
+@@ -80,6 +83,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static const AVClass sndio_muxer_class = {
+     .class_name     = "sndio outdev",
+     .item_name      = av_default_item_name,

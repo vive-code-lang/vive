@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Standard frame-rate estimation from FFmpeg 8.1.1 libavformat/demux.c.
+import ../../avutil/rational/rational.vive
+import ../../avutil/rational/reduce.vive
+import ../../../../core/std/signed_arithmetic.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c rr_timebase st -> n d = ff_vive_rate_timebase
+extern c rr_codec ctx st -> fields n d noheader audio tag mpeg2 gif hevc h264 = ff_vive_rate_codec
+extern c rr_counters st -> last count sum gcd = ff_vive_rate_counters
+extern c rr_put_counters st count sum gcd = ff_vive_rate_put_counters
+extern c rr_put_last st ts = ff_vive_rate_put_last
+extern c rr_storage st -> allocated = ff_vive_rate_storage
+extern c rr_alloc st -> status = ff_vive_rate_alloc
+extern c rr_accumulate st ts tn td count = ff_vive_rate_accumulate
+extern c rr_best ctx st tn td count sum duration -> numerator = ff_vive_rate_best
+extern c rr_count ctx -> streams = ff_vive_rate_count
+extern c rr_stream ctx i -> st video = ff_vive_rate_stream
+extern c rr_rate st -> n d an duration = ff_vive_rate_rate
+extern c rr_set_rate st n d = ff_vive_rate_set_rate
+extern c rr_use_average ctx st = ff_vive_rate_use_average
+extern c rr_log ctx rate error = ff_vive_rate_log
+extern c rr_release st = ff_vive_rate_release
+
+# Contraction and llrint follow the C compiler and the caller's floating environment.
+private ambient fp_wide f64.from_i64
+private ambient fp_plus f64.add
+private ambient fp_times f64.mul
+private ambient fp_divide f64.div
+private ambient fp_below f64.lt
+private ambient fp_at_most f64.le
+private ambient fp_round f64.llrint
+private ambient error_at f64.native_expr x0 - x1 + x2
+private ambient square_sum f64.native_expr x0 + x1 * x1
+private ambient variance_at f64.native_expr x0 / x1 - x2 * x2
+private ambient scaled_time f64.native_expr x0 * x1 / bits(0x40c7760000000000)
+private ambient short_span f64.native_expr bits(0x40c67bc000000000) / x0
+private ambient low_rate_span f64.native_expr bits(0x40c2c4cccccccccd) / x0
+private ambient rate_limit f64.native_expr bits(0x3ff028f5c28f5c29) * x0
+private ambient logged_rate f64.native_expr x0 / bits(0x4028000000000000) / bits(0x408f480000000000)
+private ambient mean_delta f64.native_expr x0 * x1 / x2
+private ambient average_error f64.native_expr fabs(bits(0x3ff0000000000000) / (x0 * x1) - x2 / x3)
+
+namespace demux_rates
+
+fn standard index -> rate
+  if index < 360 return (index + 1) * 1001
+  if index < 390 return (index - 329) * 12012
+  match index
+    390 => return 80 * 12012
+    391 => return 120 * 12012
+    392 => return 240 * 12012
+    393 => return 24 * 12000
+    394 => return 30 * 12000
+    395 => return 60 * 12000
+    396 => return 12 * 12000
+    397 => return 15 * 12000
+    _ => return 48 * 12000
+
+private fn before a b -> yes
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+fn unreliable ctx st -> yes
+  fields, cn, cd, noheader, audio, tag, mpeg2, gif, hevc, h264 = rr_codec(ctx, st)?
+  n, d = rr_timebase(st)?
+  if cn
+    d, n = av_mul_q(cn, cd, fields + 1, 1)?
+  else
+    if noheader || audio
+      n, d = 0, 1
+  if !before(d, n * 101)? || before(d, n * 5)? return 1
+  # mp4v and the four codec IDs retain their standard-rate search on coarse clocks.
+  return (tag == 0x7634706d) | (mpeg2 | gif | hevc | h264)
+
+private fn ratio n d -> value:f64
+  let a b:f64
+  a = fp_wide(n)?
+  b = fp_wide(d)?
+  return fp_divide(a, b)?
+
+private fn cell grid:bytes, row col big -> value:f64
+  raw = grid.u64(big)[(row * 399 + col) * 8]
+  fp.from_bits value raw
+
+private fn variance grid:bytes, row col big, count:f64 -> value:f64
+  let sum square mean:f64
+  sum = cell(grid, row, col, big)?
+  square = cell(grid, row + 1, col, big)?
+  mean = fp_divide(sum, count)?
+  return variance_at(square, count, mean)?
+
+fn accumulate grid:mutbytes, stamp tn td count big
+  let time units dts rate scaled skip half zero offset adjusted rounded error sum square:f64
+  time = fp_wide(stamp)?
+  units = ratio(tn, td)?
+  dts = fp_times(time, units)?
+  fp.from_bits zero 0
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits skip 0x4202a05f20000000
+  for i in 0..399
+    square = cell(grid, 1, i, big)?
+    if fp_below(square, skip)?
+      numerator = standard(i)?
+      rate = fp_wide(numerator)?
+      scaled = scaled_time(dts, rate)?
+      for phase in 0..2
+        offset = zero
+        if phase
+          offset = half
+        adjusted = fp_plus(scaled, offset)?
+        ticks = fp_round(adjusted)?
+        rounded = fp_wide(ticks)?
+        error = error_at(scaled, rounded, offset)?
+        sum = cell(grid, 2 * phase, i, big)?
+        square = cell(grid, 2 * phase + 1, i, big)?
+        sum = fp_plus(sum, error)?
+        square = square_sum(square, error)?
+        grid.u64(big)[(2 * phase * 399 + i) * 8] = sum.bits
+        grid.u64(big)[((2 * phase + 1) * 399 + i) * 8] = square.bits
+  magnitude = if count >> 63 then 0 - count else count
+  if magnitude % 10 return
+  let n var0 var1 cutoff:f64
+  n = fp_wide(count)?
+  fp.from_bits cutoff 0x3fa47ae147ae147b
+  for i in 0..399
+    square = cell(grid, 1, i, big)?
+    if fp_below(square, skip)?
+      var0 = variance(grid, 0, i, big, n)?
+      var1 = variance(grid, 2, i, big, n)?
+      if fp_below(cutoff, var0)? && fp_below(cutoff, var1)?
+        grid.u64(big)[(399 + i) * 8] = 0x4212a05f20000000
+        grid.u64(big)[(1197 + i) * 8] = 0x4212a05f20000000
+
+fn add ctx st ts -> status
+  none = 0x8000000000000000
+  last, count, sum, gcd = rr_counters(st)?
+  if ts == none return 0
+  duration = ts - last
+  if (last != none && before(last, ts)?) && duration < 0x7fffffffffffffff
+    if !rr_storage(st)?
+      error = rr_alloc(st)?
+      if error return error
+    relative = before(0x7ffdffffffffffff, ts)?
+    stamp = if relative then ts - 0x7ffeffffffffffff else ts
+    tn, td = rr_timebase(st)?
+    if !before(0x7fffffffffffffff - duration, sum)?
+      count = word_sign_extend(count + 1, 32)?
+      sum += duration
+    rr_accumulate(st, stamp, tn, td, count)?
+    if before(3, count)? && relative == before(0x7ffdffffffffffff, last)?
+      gcd = av_gcd(gcd, duration)?
+    rr_put_counters(st, count, sum, gcd)?
+  rr_put_last(st, ts)?
+  return 0
+
+fn best grid:bytes, ctx tn td count sum duration big -> numerator
+  let time sum_f num_f span duration_f rate threshold mean variance best_error floor log_cutoff logged:f64
+  time = ratio(tn, td)?
+  sum_f = fp_wide(sum)?
+  num_f = fp_wide(count)?
+  mean = mean_delta(time, sum_f, num_f)?
+  duration_f = fp_wide(duration)?
+  span = fp_times(duration_f, time)?
+  fp.from_bits best_error 0x3f847ae147ae147b
+  fp.from_bits floor 0x3e112e0be826d695
+  fp.from_bits log_cutoff 0x3f947ae147ae147b
+  winner = 0
+  for i in 0..399
+    n = standard(i)?
+    rate = fp_wide(n)?
+    if duration
+      threshold = short_span(rate)?
+      if fp_below(span, threshold)?
+        continue
+    else
+      if n < 12012
+        continue
+    threshold = low_rate_span(rate)?
+    if fp_below(mean, threshold)?
+      continue
+    for phase in 0..2
+      variance = demux_rates_variance(grid, 2 * phase, i, big, num_f)?
+      if fp_below(variance, best_error)? && fp_below(floor, best_error)?
+        best_error = variance
+        winner = n
+      if fp_below(variance, log_cutoff)?
+        logged = logged_rate(rate)?
+        rr_log(ctx, logged.bits, variance.bits)?
+  return winner
+
+private fn choose ctx st
+  n, d, avg, duration = rr_rate(st)?
+  last, count, sum, gcd = rr_counters(st)?
+  tn, td = rr_timebase(st)?
+  search = unreliable(ctx, st)?
+  if search && before(15, count)?
+    threshold, remainder = signed_divmod(td, 500 * tn)?
+    if before(threshold, 1)?
+      threshold = 1
+    if before(threshold, gcd)? && !n
+      maximum, remainder = signed_divmod(0x7fffffffffffffff, tn)?
+      if before(gcd, maximum)?
+        n, d, exact = av_reduce(td, tn * gcd, 2147483647)?
+        rr_set_rate(st, n, d)?
+  if (before(1, count)? && !n) && search
+    candidate = rr_best(ctx, st, tn, td, count, sum, duration)?
+    if candidate
+      let proposed limit ref:f64
+      proposed = ratio(candidate, 12012)?
+      ref = ratio(td, tn)?
+      limit = rate_limit(ref)?
+      if !td || fp_below(proposed, limit)?
+        n, d, exact = av_reduce(candidate, 12012, 2147483647)?
+        rr_set_rate(st, n, d)?
+  if ((!avg && n) && sum) && (!before(0, duration)? && before(2, count)?)
+    let fps time sum_f num_f discrepancy one:f64
+    fps = ratio(n, d)?
+    time = ratio(tn, td)?
+    sum_f = fp_wide(sum)?
+    num_f = fp_wide(count)?
+    discrepancy = average_error(fps, time, sum_f, num_f)?
+    fp.from_bits one 0x3ff0000000000000
+    if fp_at_most(discrepancy, one)?
+      rr_use_average(ctx, st)?
+  rr_release(st)?
+  rr_put_counters(st, 0, 0, gcd)?
+  rr_put_last(st, 0x8000000000000000)?
+
+fn calculate ctx
+  count = rr_count(ctx)?
+  for i in 0..count
+    st, video = rr_stream(ctx, i)?
+    if video
+      choose(ctx, st)?

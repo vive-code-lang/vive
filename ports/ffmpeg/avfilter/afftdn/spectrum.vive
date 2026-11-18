@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFT denoising from FFmpeg, Copyright (c) 2018 Paul B Mahol.
+import dot.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+
+places fft variance minimum clean_in noisy_in fft_gain curve coefficients_a coefficients_b spread band_index window:bytes
+places prior noisy clean gain bands memory mask band_amount amount smoothed output:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient hypot64 f64.native_expr hypot(x0, x1)
+private ambient one_less f64.native_expr bits(0x3ff0000000000000) - x0
+private ambient wiener_input f64.native_expr x0 * x1 + x2 * fmax(x3 - bits(0x3ff0000000000000), bits(0))
+private ambient wiener_gain f64.native_expr x0 / (bits(0x3ff0000000000000) + x0)
+private ambient above f64.gt
+private ambient log_sum f64.native_expr x0 + log(x1)
+private ambient geometric f64.native_expr exp(x0 / x1)
+private ambient largest_delta f64.native_expr fmax(x0, fabs(x1 - x2))
+private ambient track_db f64.native_expr fmin(fmax(bits(0x4024000000000000) * log10(x0) - bits(0x4059000000000000) + x1, bits(0xc056800000000000)), bits(0xc034000000000000))
+private ambient track_filter f64.native_expr bits(0x3fb999999999999a) * x0 + x1 * bits(0x3feccccccccccccd)
+private ambient excitation f64.native_expr fmax(x0, x1 * x0 + x2 * x3)
+private ambient sum_product f64.native_expr x0 + x1 * x2
+private ambient ratio_root f64.native_expr sqrt(x0 / x1)
+private ambient above_one f64.native_expr (x1 * x0 - bits(0x3ff0000000000000)) / (x1 + x0 - bits(0x4000000000000000))
+private ambient below_one f64.native_expr (x1 * x0 - bits(0x4000000000000000) * x0 + bits(0x3ff0000000000000)) / (x1 - x0)
+private ambient closeness f64.native_expr bits(0x3ff0000000000000) - fabs(x0 - x1)
+private ambient overlap f64.native_expr x0 + x1 * x2 / bits(0x4160000000000000)
+
+private fn read64 source:bytes index big -> x:f64
+  raw = source.u64(big)[index * 8]?
+  fp.from_bits x raw
+
+private fn sample source:bytes index wide big -> x:f64
+  if wide
+    x = read64(source, index, big)?
+    return
+  let narrow:f32
+  raw = source.u32(big)[index * 4]?
+  fp.from_bits narrow raw ?
+  ambient_f64_from_f32 narrow x ?
+
+private fn write64 dest:mutbytes, index big:word, value:f64
+  at = index * 8
+  dest.u64(big)[at] = value.bits
+
+# Estimate clean power and gain per bin, carrying the previous frame's
+# estimate. The first output frame uses a prior weight of one.
+fn afftdn_estimate fft variance prior clean noisy gain wide ratio_bits started big
+  let ratio complement:f64
+  if started
+    let option:f32
+    fp.from_bits option ratio_bits ?
+    ambient_f64_from_f32 option ratio ?
+    goto prepared
+  fp.from_bits ratio 0x3ff0000000000000
+  prepared:
+  invoke one_less ratio complement ?
+  for i in 0..prior.len >> 3
+    let re im var old mag power snr estimate g sqr next denoised:f64
+    re = sample(fft, 2 * i, wide, big)?
+    im = sample(fft, 2 * i + 1, wide, big)?
+    var = read64(variance, i, big)?
+    old = read64(prior, i, big)?
+    invoke hypot64 re im mag ?
+    ambient_f64_mul mag mag power ?
+    ambient_f64_div power var snr ?
+    invoke wiener_input ratio old complement snr estimate ?
+    invoke wiener_gain estimate g ?
+    ambient_f64_mul g g sqr ?
+    ambient_f64_mul snr sqr next ?
+    ambient_f64_mul power sqr denoised ?
+    write64 noisy i big mag ?
+    write64 prior i big next ?
+    write64 clean i big denoised ?
+    write64 gain i big g ?
+    drop re, im, var, old, mag, power, snr, estimate, g, sqr, next, denoised
+
+# Estimate a new floor only for a sufficiently flat spectrum. Bin selection
+# uses the noise threshold; the maximum deviation uses the whole spectrum.
+fn afftdn_track noisy_in floor_bits offset_bits old_bits big -> update noise_floor
+  bins = noisy_in.len >> 3
+  count = 0
+  let cutoff sum_log sum mean norm geo flat threshold:f64
+  fp.from_bits cutoff floor_bits
+  fp.from_bits sum_log 0
+  fp.from_bits sum 0
+  for i in 0..bins
+    let x:f64
+    x = read64(noisy_in, i, big)?
+    invoke above x cutoff selected ?
+    if selected
+      let log_n sum_n:f64
+      invoke log_sum sum_log x log_n ?
+      ambient_f64_add sum x sum_n ?
+      sum_log = log_n
+      sum = sum_n
+      count += 1
+      drop log_n, sum_n
+    drop x, selected
+  count = max(1, count)
+  ambient_f64_from_u32 count norm ?
+  invoke geometric sum_log norm geo ?
+  ambient_f64_div sum norm mean ?
+  ambient_f64_div geo mean flat ?
+  fp.from_bits threshold 0x3fe999999999999a
+  invoke above flat threshold white ?
+  if !white return 0, old_bits
+  let largest delta relative weighted offset old floor_new floor_out:f64
+  fp.from_bits largest 0
+  for i in 0..bins
+    let x:f64
+    x = read64(noisy_in, i, big)?
+    invoke largest_delta largest x mean delta ?
+    largest = delta
+    drop delta, x
+  let option:f32
+  fp.from_bits option offset_bits ?
+  ambient_f64_from_f32 option offset ?
+  ambient_f64_div largest mean relative ?
+  ambient_f64_mul offset relative weighted ?
+  invoke track_db mean weighted floor_new ?
+  fp.from_bits old old_bits
+  invoke track_filter floor_new old floor_out ?
+  return 1, floor_out.bits
+
+private fn hard_limit g bound:f64 -> result:f64
+  let one:f64
+  fp.from_bits one 0x3ff0000000000000
+  invoke above g one high ?
+  if high
+    invoke above_one g bound result ?
+    return
+  invoke above one g low ?
+  if low
+    invoke below_one g bound result ?
+    return
+  return one
+
+# Bark-band excitation, temporal masking, spreading, and each bin's gain
+# limit all use the same map from FFT bins to auditory bands.
+fn afftdn_mask clean_in band_index coefficients_a coefficients_b spread variance minimum bands memory band_amount amount gain max_bits big
+  nbands = bands.len >> 3
+  bins = gain.len >> 3
+  for j in 0..nbands
+    bands.u64(big)[j * 8] = 0
+  for i in 0..bins
+    band = band_index.u32(big)[i * 4]?
+    let old power total:f64
+    old = read64(bands, band, big)?
+    power = read64(clean_in, i, big)?
+    ambient_f64_add old power total ?
+    write64 bands band big total ?
+    drop old, power, total
+  for j in 0..nbands
+    let old current a b updated:f64
+    current = read64(bands, j, big)?
+    old = read64(memory, j, big)?
+    a = read64(coefficients_a, j, big)?
+    b = read64(coefficients_b, j, big)?
+    invoke excitation current a b old updated ?
+    write64 bands j big updated ?
+    write64 memory j big updated ?
+    drop old, current, a, b, updated
+  row_size = nbands * 8
+  for j in 0..nbands
+    start = j * row_size
+    let total:f64
+    afftdn_dot spread[start,row_size] bands big total ?
+    write64 band_amount j big total ?
+    drop total
+  let maximum one:f64
+  fp.from_bits maximum max_bits
+  fp.from_bits one 0x3ff0000000000000
+  for i in 0..bins
+    band = band_index.u32(big)[i * 4]?
+    let masking abs_var min_var bound g adjusted:f64
+    masking = read64(band_amount, band, big)?
+    write64 amount i big masking ?
+    abs_var = read64(variance, i, big)?
+    invoke above masking abs_var full ?
+    if full
+      adjusted = one
+    else
+      min_var = read64(minimum, i, big)?
+      invoke above masking min_var limited ?
+      if limited
+        invoke ratio_root abs_var masking bound ?
+      else
+        bound = maximum
+      g = read64(gain, i, big)?
+      adjusted = hard_limit(g, bound)?
+      drop min_var, bound, g, limited
+    write64 gain i big adjusted ?
+    drop masking, abs_var, adjusted, full
+
+fn afftdn_smooth curve smoothed radius big
+  bins = curve.len >> 3
+  for i in 0..bins
+    let center result:f64
+    center = read64(curve, i, big)?
+    if radius && i >= radius && i + radius < bins
+      let num den:f64
+      fp.from_bits num 0
+      fp.from_bits den 0
+      for j in (i - radius)..(i + radius + 1)
+        let g weight next total:f64
+        g = read64(curve, j, big)?
+        invoke closeness g center weight ?
+        invoke sum_product num g weight next ?
+        ambient_f64_add den weight total ?
+        num = next
+        den = total
+        drop g, weight, next, total
+      ambient_f64_div num den result ?
+      drop num, den
+    else
+      result = center
+    write64 smoothed i big result ?
+    drop center, result
+
+fn afftdn_apply_gain fft_gain output wide big
+  for i in 0..fft_gain.len >> 3
+    let factor:f64
+    factor = read64(fft_gain, i, big)?
+    if wide
+      for j in (2 * i)..(2 * i + 2)
+        let x y:f64
+        x = read64(output, j, big)?
+        ambient_f64_mul x factor y ?
+        write64 output j big y ?
+        drop x, y
+    else
+      let g:f32
+      ambient_f32_from_f64 factor g ?
+      for j in (2 * i)..(2 * i + 2)
+        let x y:f32
+        raw = output.u32(big)[j * 4]?
+        fp.from_bits x raw ?
+        ambient_f32_mul x g y ?
+        output.u32(big)[j * 4] = y.bits
+        drop x, y
+      drop g
+    drop factor
+
+fn afftdn_synthesis fft window output wide big
+  for i in 0..window.len >> 3
+    let x w old value:f64
+    x = sample(fft, i, wide, big)?
+    w = read64(window, i, big)?
+    old = read64(output, i, big)?
+    invoke overlap old w x value ?
+    write64 output i big value ?
+    drop x, w, old, value

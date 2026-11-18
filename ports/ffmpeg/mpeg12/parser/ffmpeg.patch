@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -259,6 +259,7 @@
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
+   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
++  --enable-libvive-mpeg12-parser use the Surface MPEG-1/2 video parser [no]
+   --enable-libopencolorio  enable color management via OpenColorIO [no]
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
+@@ -2069,6 +2070,7 @@
+     libopenh264
+     libopenjpeg
+     libopenmpt
++    libvive_mpeg12_parser
+     libopenvino
+     libopus
+     libplacebo
+@@ -7344,6 +7346,8 @@
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
+ enabled libopenmpt        && require_pkg_config libopenmpt "libopenmpt >= 0.2.6557" libopenmpt/libopenmpt.h openmpt_module_create -lstdc++ && append libopenmpt_extralibs "-lstdc++"
++enabled libvive_mpeg12_parser && { require libvive_mpeg12_parser vive_mpeg12_parser.h vive_mpeg12_headers -lvive_mpeg12_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpeg12_parser_extralibs"; }
+ enabled libopenvino       && { { check_pkg_config libopenvino openvino openvino/c/openvino.h ov_core_create && enable openvino2; } ||
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
+--- a/libavcodec/mpegvideo_parser.c
++++ b/libavcodec/mpegvideo_parser.c
+@@ -35,6 +35,9 @@
+     int width, height;
+ };
+ 
++#if CONFIG_LIBVIVE_MPEG12_PARSER
++#include "mpeg12_parser_adapter.h"
++#else
+ /**
+  * Find the end of the current frame in the bitstream.
+  * @return the position of the first byte of the next frame, or -1
+@@ -261,6 +264,8 @@
+     }
+ }
+ 
++#endif
++
+ static int mpegvideo_parse(AVCodecParserContext *s,
+                            AVCodecContext *avctx,
+                            const uint8_t **poutbuf, int *poutbuf_size,

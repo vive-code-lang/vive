@@ -1,0 +1,60 @@
+# Built-in Vorbis I
+
+The registered `--enable-libvive-vorbis` package supplies FFmpeg 8.1.1's built-in encoder, decoder, shared codebook and floor routines, inverse coupling and public packet-duration parser. Clients use the ordinary `vorbis` codec name and `av_vorbis_parse_*` API. The encoder retains FFmpeg's experimental stereo profile. Setup decoding supports floors 0 and 1, all three residue types and chained streams. The duration parser reads modes from the end of a borrowed setup packet without allocating a reversed copy.
+
+The C adapters handle FFmpeg structures, allocation, logging, queues, Xiph header splitting, bit I/O, VLC access and transform/DSP calls. The registered audio codebook packages supply the immutable tables. Ogg framing and the external libvorbis wrapper have their own implementations.
+
+## Build and iterate
+
+The [combined builder](../upstream/media.md) discovers the [package](../upstream/packages/vorbis.py). To isolate the codec, start from the repository root with the pinned FFmpeg codeload archive in `$ARCHIVE`, a fresh absolute scratch directory in `$WORK`, and the official FATE sample tree in `$SAMPLES`. Use Clang and install NASM for x86. Initial setup builds the two commands once.
+
+```sh
+(cd core && lake build nativeC)
+export PYTHONPATH="$PWD/ports/ffmpeg"
+export SAMPLES
+d="$PWD/ports/ffmpeg/vorbis"
+jobs=$(python3 -c 'import os; print(os.cpu_count())')
+mkdir -p "$WORK/src" "$WORK/build"
+tar -xzf "$ARCHIVE" -C "$WORK/src" --strip-components=1
+(cd "$WORK/src" && patch -p1 < "$d/ffmpeg.patch")
+python3 -m vorbis.build "$WORK/link"
+(cd "$WORK/build" && "$WORK/src/configure" --cc=clang --disable-autodetect --disable-doc \
+  --disable-debug --disable-ffplay --enable-version3 --enable-zlib --enable-libvive-vorbis \
+  --extra-cflags="-I$WORK/link" --extra-ldflags="-L$WORK/link")
+make -C "$WORK/build" -j"$jobs" ffmpeg ffprobe
+```
+
+After editing a Surface module or adapter, run this command from the same shell. It rebuilds the Vorbis archive with independent modules in parallel, relinks the commands, checks that all five caller objects reference their declared workers, and runs the decode, encode and chained-copy FATE cases. For a combined build, pass its `link/providers/vorbis` directory as the archive destination.
+
+```sh
+python3 -m vorbis.build "$WORK/link" --smoke "$WORK/build"
+```
+
+## Qualify
+
+Use an independent stock 8.1.1 build at `$STOCK` with the same host and codec options. Capture stock once. The comparison covers complete float PCM, frame timestamps and boundaries, deterministic Ogg bytes, packet metadata, truncated setup, mode parsing, reset and error returns. The import check detects a stale build that compiled the stock files for both sides.
+
+```sh
+python3 -m vorbis.check capture --build "$STOCK" --samples "$SAMPLES" --out "$WORK/ref" --fate
+python3 -m vorbis.check capture --build "$WORK/build" --samples "$SAMPLES" --out "$WORK/candidate" --fate
+python3 -m vorbis.check compare "$WORK/ref" "$WORK/candidate" --out "$WORK/parity.json"
+```
+
+## Results on November 17, 2026
+
+At Vive `596aa968f8764249ea82844578e0cac0650caba7` and FFmpeg `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, fresh FFmpeg configurations selected the `vorbis`, `audio-codebooks` and `audio-coding-tables` packages. All five Vorbis objects imported the expected checked procedures. Each host matched stock on 51,585,168 float PCM bytes from 21 Ogg inputs, their frame records, three Ogg encodes totaling 278,183 bytes and the packet timelines. Four additional encodes using independently generated noisy and silent intervals at 22.05–48 kHz also matched. The public API trace matched on 16,557 observations, including truncated setup and mode counts from 1 to 64.
+
+| Measurement | M5 Max, Apple Clang 21 | Xeon Platinum 8573C, Clang 18 |
+|---|---:|---:|
+| Vorbis FATE | 26/26 | 26/26 |
+| Full configured software FATE | 5,341/5,341 | 5,343/5,343 |
+| Edit, rebuild, relink and smoke, one job | 5.70 s | 6.47 s |
+| Same edit and smoke, parallel | 2.45 s | 2.15 s |
+| Music encode, stock / Surface | 129 / 213 ms | 259 / 446 ms |
+| Music decode, stock / Surface | 54 / 71 ms | 70 / 127 ms |
+
+Both full suites exited 0. Their scope is the three packages above with the rest of FFmpeg built from upstream. The [larger port checkpoint](../checkpoints/2026-11-17/README.md) has separate integration results.
+
+The edit measurement is the median of three runs of the smoke command per job setting, alternating equivalent expressions in the duration parser. It includes rebuilding the whole Vorbis archive with a warm compiler and configured FFmpeg. The parallel runs used 18 jobs on M5 and 96 on Xeon. The runtime measurements are wall-clock medians of seven paired FFmpeg process runs after warmup. Encode reads the FATE stereo `luckynight` WAV once. Decode reads the stock Ogg encode six times. Both write to the null muxer. The codebook distance calculation dominated encoder samples on M5. Making its multiply-subtract expression eligible for inlining reduced the encode time from 261 to 213 ms on M5 and from 506 to 446 ms on Xeon in separate runs. Stock remains faster in both directions.
+
+Restore the per-case results, parser traces, caller imports and timing observations with `python3 scripts/artifacts.py restore vorbis-811-registered-20261117 --from release`. All 21 files were restored and compared with the original records. [Evidence archive](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/vorbis-811-registered-20261117.tar.gz)

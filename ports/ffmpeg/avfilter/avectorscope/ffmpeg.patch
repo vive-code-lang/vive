@@ -1,0 +1,83 @@
+--- a/configure
++++ b/configure
+@@ -241,4 +241,5 @@
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
++  --enable-libvive-avectorscope use checked stereo vectorscope [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+@@ -2053,4 +2054,5 @@
+     libgme
+     libgsm
++    libvive_avectorscope
+     libiec61883
+     libilbc
+@@ -7277,4 +7279,5 @@
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_avectorscope && require_headers vive_avectorscope/avectorscope.h
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -649,4 +649,19 @@
+ OBJS-$(CONFIG_APHASEMETER_FILTER)            += avf_aphasemeter.o
+ OBJS-$(CONFIG_AVECTORSCOPE_FILTER)           += avf_avectorscope.o
++
++ifeq ($(CONFIG_LIBVIVE_AVECTORSCOPE),yes)
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_fade.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_formats.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_hop.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_geometry.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_clear.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_job.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_activate.o
++OBJS-$(CONFIG_AVECTORSCOPE_FILTER)              += vive_vs_vector_project.o
++$(SUBDIR)vive_vs_%.o: CPPFLAGS += -DVIVE_AVECTORSCOPE_WORKER='"vive_avectorscope/$*.c"'
++$(SUBDIR)vive_vs_%.o: $(SRC_PATH)/libavfilter/vive_avectorscope_worker.c
++	$(COMPILE_C)
++endif
++
+ OBJS-$(CONFIG_CONCAT_FILTER)                 += avf_concat.o
+ OBJS-$(CONFIG_SHOWCQT_FILTER)                += avf_showcqt.o lswsutils.o lavfutils.o
+--- /dev/null
++++ b/libavfilter/vive_avectorscope_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_avectorscope/avectorscope.h"
++#include VIVE_AVECTORSCOPE_WORKER
+--- a/libavfilter/avf_avectorscope.c
++++ b/libavfilter/avf_avectorscope.c
+@@ -60,5 +60,9 @@
+     AVFrame *outpicref;
+     int w, h;
++#if CONFIG_LIBVIVE_AVECTORSCOPE
++    uint8_t state[32];
++#else
+     int hw, hh;
++#endif
+     int mode;
+     int draw;
+@@ -69,5 +73,7 @@
+     int swap;
+     int mirror;
++#if !CONFIG_LIBVIVE_AVECTORSCOPE
+     unsigned prev_x, prev_y;
++#endif
+     AVRational frame_rate;
+     int nb_samples;
+@@ -117,4 +123,7 @@
+ AVFILTER_DEFINE_CLASS(avectorscope);
+ 
++#if CONFIG_LIBVIVE_AVECTORSCOPE
++#include "vive_avectorscope/adapter.h"
++#else
+ static void draw_dot(AudioVectorScopeContext *s, unsigned x, unsigned y, int value)
+ {
+@@ -471,4 +480,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad audiovectorscope_inputs[] = {
+     {

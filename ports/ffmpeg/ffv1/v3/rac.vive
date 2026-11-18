@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../range_coder/probability.vive
 
 places: word
 
@@ -29,43 +30,8 @@ fn fill dst at size value
 # Produce the exact default FFV1 n8.1.1 probability transitions. The table
 # is zero_state[256] followed by one_state[256], as in native RangeCoder.
 fn default_table(edit dst)
-  pos, n, delta = 0, 512, 0
-  fill dst pos n delta?
-  p, last, pos = 0x80000000, 0, 0
-  while pos != 128
-    p8 = p <<% 8
-    p8 = p8 +% 0x80000000 >> 32
-    next = last +% 1
-    select.le p8 p8 last next p8
-    guard last != 0, p8 <= 248, last < 256 else step
-    idx = last +% 256
-    dst[idx] = p8
-    step:
-    delta = (0x100000000 -% p) *% 214748364 +% 0x80000000 >> 32
-    p +%= delta
-    last = p8
-    pos +%= 1
-  pos = 8
-  while 248 >= pos
-    idx = pos +% 256
-    if dst[idx] == 0
-      p = pos <<% 32
-      p = p +% 128 >> 8
-      delta = (0x100000000 -% p) *% 214748364 +% 0x80000000 >> 32
-      p +%= delta
-      p8 = p <<% 8
-      p8 = p8 +% 0x80000000 >> 32
-      next = pos +% 1
-      select.le p8 p8 pos next p8
-      select.le p8 p8 248 p8 248
-      dst[idx] = p8
-    pos +%= 1
-  pos = 1
-  while pos != 255
-    n = dst[512 -% pos]
-    n = 256 -% n & 255
-    dst[pos] = n
-    pos +%= 1
+  guard dst.len >= 512
+  rac_probabilities(edit dst, 0, 256, 214748364, 248)?
 
 fn encoder_start dst rc start limit
   guard limit <= dst.len, start <= limit, limit <= 0xffffffff
@@ -122,9 +88,9 @@ private fn emit edit dst, rc edit low range
 fn put_prob(edit dst rc, probability bit)
   guard probability in 1..256, bit <= 1
   read rc[0] u32le(low, range)
-  one = range *% probability >> 8
+  below, one = rac_partition(range, probability)?
   guard 0 < one, one < range
-  range -%= one
+  range = below
   if bit != 0
     low +%= range
     range = one
@@ -135,9 +101,9 @@ fn put_prob(edit dst rc, probability bit)
 fn get_prob src rc probability -> bit
   guard probability in 1..256
   read rc[0] u32le(low, range)
-  one = range *% probability >> 8
+  below, one = rac_partition(range, probability)?
   guard 0 < one, one < range
-  range -%= one
+  range = below
   if low < range
     found = 0
     goto renorm

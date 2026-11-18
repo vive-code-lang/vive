@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import measure.vive
+places: word
+arithmetic wrapping
+
+extern c noescape metadata job, key:bytes channel value = vps_metadata
+extern c noescape text job, field:bytes = vps_text
+extern c character job value = vps_character
+extern c number job value = vps_number
+extern c decimal job value = vps_decimal
+extern c summary_part job label value = vps_summary_part
+extern c summary_log job mean minimum maximum = vps_summary_log
+
+private fn write_metadata job, state:bytes frame_mse
+  count = get_planes(state)?
+  for j in 0..count
+    c = plane_display(state,j)?
+    label = plane_label(state,j)?
+    error = plane_mse(state,c)?
+    maximum = plane_peak(state,c)?
+    mse = psnr_metadata_value(error)?
+    metadata job "lavfi.psnr.mse." label mse ?
+    raw = psnr_decibels(error,1,maximum)?
+    db = psnr_metadata_value(raw)?
+    metadata job "lavfi.psnr.psnr." label db ?
+  mse = psnr_metadata_value(frame_mse)?
+  metadata job "lavfi.psnr.mse_avg" 0 mse ?
+  maximum = get_average_max(state)?
+  raw = psnr_decibels(frame_mse,1,maximum)?
+  db = psnr_metadata_value(raw)?
+  metadata job "lavfi.psnr.psnr_avg" 0 db ?
+
+private fn heading_group job, state:bytes, name:bytes
+  text job "," ?
+  text job name ?
+  text job "_avg" ?
+  count = get_planes(state)?
+  for c in 0..count
+    unit = plane_label(state,c)?
+    text job "," ?
+    text job name ?
+    text job "_" ?
+    character job unit ?
+
+private fn heading job, state:mutbytes add_max
+  done = get_header_written(state)?
+  if done return
+  text job "psnr_log_version:2 fields:n" ?
+  heading_group job state "mse" ?
+  heading_group job state "psnr" ?
+  if add_max
+    heading_group job state "max" ?
+  character job 10 ?
+  put_header_written state 1 ?
+
+private fn write_field job, tag:bytes label value integral
+  text job tag ?
+  if label
+    text job "_" ?
+    character job label ?
+  else
+    text job "_avg" ?
+  text job ":" ?
+  if integral
+    number job value ?
+  else
+    decimal job value ?
+  text job " " ?
+
+fn psnr_report job, state:mutbytes, frame_mse has_file version add_max
+  write_metadata job state frame_mse ?
+  if !has_file return
+  show_max = (version == 2) && add_max
+  if version == 2
+    heading job state add_max ?
+  frames = get_frames(state)?
+  text job "n:" ?
+  number job frames ?
+  text job " " ?
+  n = get_planes(state)?
+  peak = get_average_max(state)?
+  write_field job "mse" 0 frame_mse 0 ?
+  for j in 0..n
+    c = plane_display(state,j)?
+    label = plane_label(state,j)?
+    value = plane_mse(state,c)?
+    write_field job "mse" label value 0 ?
+  overall = psnr_decibels(frame_mse,1,peak)?
+  write_field job "psnr" 0 overall 0 ?
+  for j in 0..n
+    c = plane_display(state,j)?
+    label = plane_label(state,j)?
+    error = plane_mse(state,c)?
+    high = plane_peak(state,c)?
+    value = psnr_decibels(error,1,high)?
+    write_field job "psnr" label value 0 ?
+  if show_max
+    write_field job "max" 0 peak 1 ?
+    for j in 0..n
+      c = plane_display(state,j)?
+      label = plane_label(state,j)?
+      value = plane_peak(state,c)?
+      write_field job "max" label value 1 ?
+  character job 10 ?
+
+fn psnr_summary job, state:bytes
+  frames = get_frames(state)?
+  if !frames return
+  n = get_planes(state)?
+  for j in 0..n
+    c = plane_display(state,j)?
+    label = plane_label(state,j)?
+    total = plane_sum(state,c)?
+    peak = plane_peak(state,c)?
+    db = psnr_decibels(total,frames,peak)?
+    summary_part job label db ?
+  sum = get_total_mse(state)?
+  low = get_min_mse(state)?
+  high = get_max_mse(state)?
+  peak = get_average_max(state)?
+  average = psnr_decibels(sum,frames,peak)?
+  minimum = psnr_decibels(high,1,peak)?
+  maximum = psnr_decibels(low,1,peak)?
+  summary_log job average minimum maximum ?

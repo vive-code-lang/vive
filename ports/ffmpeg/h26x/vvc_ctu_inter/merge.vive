@@ -1,0 +1,159 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 merge-data syntax and motion-vector difference derivation.
+import ../vvc_mv_temporal/vector.vive
+places: word
+arithmetic wrapping
+
+extern c merge_limits job -> count ibc geometric subblocks = ff_vci_merge_limits
+extern c merge_features job -> mmvd fullpel ciip gpm b_slice = ff_vci_merge_features
+extern c merge_initial job -> subblock mmvd = ff_vci_merge_initial
+extern c start_merge job gpm subblocks = ff_vci_start_merge
+extern c read_subblock job -> enabled = ff_vci_subblock_flag
+extern c set_subblock job flag = ff_vci_set_subblock
+extern c read_subblock_idx job limit -> idx = ff_vci_subblock_idx
+extern c subblock_motion job idx = ff_vci_subblock_motion
+extern c read_regular job skip -> flag = ff_vci_regular_flag
+extern c read_ciip job -> flag = ff_vci_ciip_flag
+extern c set_ciip job flag = ff_vci_set_ciip
+extern c read_mmvd job -> flag = ff_vci_mmvd_flag
+extern c set_mmvd job flag = ff_vci_set_mmvd
+extern c read_mmvd_cand job -> idx = ff_vci_mmvd_cand
+extern c read_offset job fullpel -> x y = ff_vci_mmvd_offset
+extern c read_merge_idx job -> idx = ff_vci_merge_idx
+extern c choose_motion job idx ciip = ff_vci_choose_motion
+extern c field_header job -> pred bcw hpel = ff_vci_field_header
+extern c set_field_header job pred bcw = ff_vci_field_header_set
+extern c field_lane job list -> x y ref = ff_vci_field_lane
+extern c set_field_vector job list x y = ff_vci_field_put
+extern c field_reference job list -> current poc longterm = ff_vci_field_ref
+extern c store_field job = ff_vci_store_field
+extern c motion_header job pred bcw hpel = ff_vci_motion_header
+extern c motion_lane job list x y ref = ff_vci_motion_lane
+extern c planar_ciip job = ff_vci_planar
+extern c gpm_partition job -> part = ff_vci_gpm_part
+extern c mark_gpm job value = ff_vci_mark_gpm
+extern c set_partition job part = ff_vci_set_partition
+extern c read_gpm_idx job list -> idx = ff_vci_gpm_idx
+extern c gpm_motion job x y = ff_vci_gpm_motion
+extern c store_gpm job = ff_vci_store_gpm
+extern c merge_ibc job idx -> status = ff_vci_merge_ibc
+extern c set_prediction job pred = ff_vci_set_pred
+extern c store_motion job = ff_vci_store_motion
+
+private fn add_offset job list dx dy
+  x, y, _ = field_lane(job, list)?
+  set_field_vector(job, list, x + dx, y + dy)?
+
+private fn mmvd job pred dx dy
+  if pred != 3
+    add_offset(job, pred - 1, dx, dy)?
+    return
+  poc, r0, lt0 = field_reference(job, 0)?
+  _, r1, lt1 = field_reference(job, 1)?
+  d0 = poc - r0
+  d1 = poc - r1
+  if d0 == d1
+    add_offset(job, 0, dx, dy)?
+    add_offset(job, 1, dx, dy)?
+    return
+  a0 = if d0 >> 63 then 0 - d0 else d0
+  a1 = if d1 >> 63 then 0 - d1 else d1
+  primary = a0 < a1
+  tx = dx
+  ty = dy
+  if lt0 == 0 && lt1 == 0
+    p = if primary == 0 then d0 else d1
+    q = if primary == 0 then d1 else d0
+    tx, ty = vvc_mv_scale(dx, dy, p, q)?
+  else if (d0 != 0 && (d0 >> 63) == 0) != (d1 != 0 && (d1 >> 63) == 0)
+    tx = 0 - dx
+    ty = 0 - dy
+  add_offset(job, primary, dx, dy)?
+  add_offset(job, primary ^ 1, tx, ty)?
+
+private fn apply_field job width height
+  pred, weight, halfpel = field_header(job)?
+  flag = pred
+  bcw = weight
+  if flag == 3 && width + height == 12
+    flag = 1
+    bcw = 0
+    set_field_header(job, flag, bcw)?
+  store_field(job)?
+  motion_header(job, flag, bcw, halfpel)?
+  for list in 0..2
+    if (flag & (1 << list)) != 0
+      x, y, ref = field_lane(job, list)?
+      motion_lane(job, list, x, y, ref)?
+
+fn vci_merge_data job width height mode skip -> status
+  count, ibc_limit, gpm_limit, subblocks = merge_limits(job)?
+  start_merge(job, 0, 1)?
+  if mode == 4
+    set_prediction(job, 5)?
+    idx = 0
+    if ibc_limit > 1
+      idx = read_merge_idx(job)?
+    rc = merge_ibc(job, idx)?
+    if rc != 0 return rc
+    store_motion(job)?
+    return 0
+  previous_sub, previous_mmvd = merge_initial(job)?
+  sub = previous_sub
+  if subblocks != 0 && width >= 8 && height >= 8
+    sub = read_subblock(job)?
+    set_subblock(job, sub)?
+  if sub != 0
+    idx = 0
+    if subblocks > 1
+      idx = read_subblock_idx(job, subblocks)?
+    subblock_motion(job, idx)?
+    return 0
+  allow_mmvd, fullpel, allow_ciip, allow_gpm, b_slice = merge_features(job)?
+  ciip_possible = allow_ciip != 0 && skip == 0 && width * height >= 64
+  gpm_possible = allow_gpm != 0 && b_slice != 0 && width >= 8 && height >= 8 && width < 8 * height && height < 8 * width
+  large = width == 128 || height == 128
+  regular = 1
+  if large == 0 && (ciip_possible != 0 || gpm_possible != 0)
+    regular = read_regular(job, skip)?
+  idx = 0
+  if regular != 0
+    refine = previous_mmvd
+    if allow_mmvd != 0
+      refine = read_mmvd(job)?
+      set_mmvd(job, refine)?
+    dx = 0
+    dy = 0
+    if refine != 0
+      if count > 1
+        idx = read_mmvd_cand(job)?
+      dx, dy = read_offset(job, fullpel)?
+    else if count > 1
+      idx = read_merge_idx(job)?
+    choose_motion(job, idx, 0)?
+    if refine != 0
+      pred, _, _ = field_header(job)?
+      mmvd(job, pred, dx, dy)?
+    apply_field(job, width, height)?
+    return 0
+  ciip = ciip_possible != 0 && large == 0
+  if ciip_possible != 0 && gpm_possible != 0
+    ciip = read_ciip(job)?
+  set_ciip(job, ciip)?
+  if ciip != 0
+    if count > 1
+      idx = read_merge_idx(job)?
+    choose_motion(job, idx, 1)?
+    apply_field(job, width, height)?
+    planar_ciip(job)?
+    return 0
+  mark_gpm(job, 1)?
+  part = gpm_partition(job)?
+  set_partition(job, part)?
+  a = read_gpm_idx(job, 0)?
+  b = 0
+  if gpm_limit > 2
+    b = read_gpm_idx(job, 1)?
+  gpm_motion(job, a, b)?
+  store_gpm(job)?
+  return 0

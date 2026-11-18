@@ -54,8 +54,9 @@ def windows(tool, source, dest, offsets, alternate=False):
     return dest
 
 
-def decode(ffmpeg, stream, mux):
-    return subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-xerror", "-f", "vvc", "-i", stream,
+def decode(ffmpeg, stream, mux, threads=None):
+    options = ["-threads", str(threads)] if threads is not None else []
+    return subprocess.run([ffmpeg, "-nostdin", "-v", "error", "-xerror", *options, "-f", "vvc", "-i", stream,
                            "-map", "0:v:0", "-noautoscale", "-fps_mode", "passthrough",
                            "-c:v", "rawvideo", "-f", mux, "pipe:1"], capture_output=True)
 
@@ -73,7 +74,7 @@ def stock_frames(ffmpeg, stream, pixels):
     return run.returncode, matches, offset
 
 
-def compare(stream, frames, original_matches, *, stock, native, checked, vvdec, vtm, work):
+def compare(stream, frames, original_matches, *, stock, native, checked, vvdec, vtm, work, workers=(None,)):
     raw = work / (stream.stem + ".vvdec.yuv")
     subprocess.run([vvdec, "--simd", "0", "-v", "1", "-b", stream, "-o", raw], check=True)
     model = work / (stream.stem + ".vtm.yuv")
@@ -83,12 +84,13 @@ def compare(stream, frames, original_matches, *, stock, native, checked, vvdec, 
     if not pixels or model.read_bytes() != pixels:
         raise ValueError(f"{stream.name}: VTM and VVdeC differ or returned no frames")
     for build in (native, checked):
-        run = decode(build / "ffmpeg", stream, "rawvideo")
-        run.check_returncode()
-        if run.stdout != pixels:
-            first = next((i for i, pair in enumerate(zip(pixels, run.stdout)) if pair[0] != pair[1]),
-                         min(len(pixels), len(run.stdout)))
-            raise ValueError(f"{stream.name}: {build} differs from VVdeC at byte {first}")
+        for threads in workers:
+            run = decode(build / "ffmpeg", stream, "rawvideo", threads)
+            run.check_returncode()
+            if run.stdout != pixels:
+                first = next((i for i, pair in enumerate(zip(pixels, run.stdout)) if pair[0] != pair[1]),
+                             min(len(pixels), len(run.stdout)))
+                raise ValueError(f"{stream.name}: {build} with {threads} threads differs from VVdeC at byte {first}")
     rc, matches, size = stock_frames(stock / "ffmpeg", stream, pixels)
     stock_ok = rc == 0 and len(matches) == frames and size == len(pixels) and all(matches)
     if stock_ok != original_matches:
@@ -98,27 +100,17 @@ def compare(stream, frames, original_matches, *, stock, native, checked, vvdec, 
     return pixels
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    for name in ("stock", "native", "checked", "link", "samples"):
-        p.add_argument(name, type=Path)
-    p.add_argument("--vvdec", default="vvdecapp")
-    p.add_argument("--vvenc", default="vvencapp")
-    p.add_argument("--vtm", type=Path, required=True, help="built VTM source tree")
-    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
-    args = p.parse_args()
-    stock, native, checked, link, samples = (getattr(args, n).resolve()
-                                             for n in ("stock", "native", "checked", "link", "samples"))
+def run(stock, native, checked, link, samples, vvdec, vvenc, vtm, cc, *, workers=(None,)):
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        check_geometry(link, work, args.cc)
-        tool = compile_client(native, HERE / "window_stream.c", work / "choose-window", cc=args.cc)
+        check_geometry(link, work, cc)
+        tool = compile_client(native, HERE / "window_stream.c", work / "choose-window", cc=cc)
         official = samples / "vvc-conformance/RPR_A_4.bit"
-        encoder = next((args.vtm.resolve() / "bin").rglob("EncoderApp"))
-        config = args.vtm.resolve() / "cfg/encoder_lowdelay_P_vtm.cfg"
-        test = partial(compare, stock=stock, native=native, checked=checked, vvdec=args.vvdec,
-                       vtm=encoder.with_name("DecoderApp"), work=work)
-        wide = wide_seed(args.vvenc, work)
+        encoder = next((vtm / "bin").rglob("EncoderApp"))
+        config = vtm / "cfg/encoder_lowdelay_P_vtm.cfg"
+        test = partial(compare, stock=stock, native=native, checked=checked, vvdec=vvdec,
+                       vtm=encoder.with_name("DecoderApp"), work=work, workers=workers)
+        wide = wide_seed(vvenc, work)
         phases = windows(tool, official, work / "shifted-rpr.bit", {3: (-3, 3, 5, -5)})
         base = test(official, 4, True)
         shifted = test(phases, 4, False)
@@ -147,10 +139,23 @@ def main():
             source = chroma_seed(encoder, config, work, chroma)
             stream = windows(tool, source, work / f"rpr-{chroma}.bit", {1: (-2, 2, 3, -3)}, alternate=True)
             test(stream, 2, False)
-        source = wide_seed(args.vvenc, work, 8192, 12288)
+        source = wide_seed(vvenc, work, 8192, 12288)
         stream = windows(tool, source, work / "rpr-8192.bit", {0: (0, -2048, 0, 0)}, alternate=True)
         test(stream, 2, False)
 
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    for name in ("stock", "native", "checked", "link", "samples"):
+        p.add_argument(name, type=Path)
+    p.add_argument("--vvdec", default="vvdecapp")
+    p.add_argument("--vvenc", default="vvencapp")
+    p.add_argument("--vtm", type=Path, required=True, help="built VTM source tree")
+    p.add_argument("--cc", default=os.environ.get("CC", "cc"))
+    args = p.parse_args()
+    stock, native, checked, link, samples = (getattr(args, n).resolve()
+                                             for n in ("stock", "native", "checked", "link", "samples"))
+    run(stock, native, checked, link, samples, args.vvdec, args.vvenc, args.vtm.resolve(), args.cc)
 
 if __name__ == "__main__":
     main()

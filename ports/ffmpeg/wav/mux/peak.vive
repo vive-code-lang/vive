@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# EBU Tech 3285 peak envelopes. FFmpeg, copyright (c) 2014 Georg Lippitsch.
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c width_set ctx width = ff_vive_wp_width
+extern c increment_set ctx increment = ff_vive_wp_increment
+extern c allocate_extrema ctx plane channels -> success = ff_vive_wp_allocate
+extern c release ctx plane = ff_vive_wp_release
+extern c log_peak ctx reason = ff_vive_wp_log
+extern c disable ctx = ff_vive_wp_disable
+extern c reserve ctx size -> success = ff_vive_wp_reserve
+extern c render ctx -> written = ff_vive_wp_render
+extern c publish_frame ctx bytes frames = ff_vive_wp_publish
+extern c noescape reduce ctx, samples:bytes start stop width channels limit = ff_vive_wp_reduce
+extern c position_set ctx pos = ff_vive_wp_position
+extern c finish_frame ctx -> status = ff_vive_wp_finish
+extern c noescape begin_chunk io, tag:bytes -> start = ff_vive_wp_begin
+extern c pending wav -> count = ff_vive_wp_pending
+extern c flags ctx -> value = ff_vive_wp_flags
+extern c clock_now -> micros = ff_vive_wp_clock
+extern c noescape local_stamp edit dst:mutbytes secs millis -> valid = ff_vive_wp_stamp
+extern c peak_format wav -> value = ff_vive_wp_peak_format
+extern c points_per_value wav -> value = ff_vive_wp_points_per_value
+extern c block_size wav -> value = ff_vive_wp_block_size
+extern c channel_count par -> value = ff_vive_wp_channel_count
+extern c frame_count wav -> value = ff_vive_wp_frame_count
+extern c word_le io value = ff_vive_wp_word
+extern c noescape blob io, data:bytes = ff_vive_wp_blob
+extern c zeros io size = ff_vive_wp_zeros
+extern c envelope io wav = ff_vive_wp_envelope
+extern c end_chunk io bookmark = ff_vive_wp_end
+extern c data_position wav -> current = ff_vive_wp_data
+extern c set_data wav value = ff_vive_wp_set_data
+
+namespace wav_peak
+
+fn init ctx codec format ppv channels invalid range nomem -> status
+  if codec == 0x10000 || codec == 0x10002
+    width = 2
+  else if codec == 0x10004 || codec == 0x10005
+    width = 1
+  else
+    log_peak(ctx, 0)?
+    return 0xffffffffffffffff
+  width_set(ctx, width)?
+  if width == 1 && format == 2
+    log_peak(ctx, 1)?
+    return invalid
+  step = width * ppv
+  divmod limit rem 0x7fffffff step ?
+  if !(channels >> 63) && channels > limit return range
+  increment_set(ctx, channels * step)?
+  high = allocate_extrema(ctx, 0, channels)?
+  low = allocate_extrema(ctx, 1, channels)?
+  if !high || !low
+    log_peak(ctx, 2)?
+    return nomem
+  return 0
+
+fn deinit ctx
+  release(ctx, 0)?
+  release(ctx, 1)?
+  release(ctx, 2)?
+
+private fn read_i16 data:bytes index big -> bits
+  if big return data.u16be[index]
+  return data.u16le[index]
+
+private fn write_i16 edit data:mutbytes index bits big
+  if big
+    data.u16be[index] = bits
+  else
+    data.u16le[index] = bits
+
+# The physical sample is signed even for the U8 and U16LE codec IDs.
+# Reduce each interleaved lane in registers before committing its extrema.
+fn accumulate samples:bytes edit highs lows:mutbytes start stop width channels limit big
+  stride = channels * width
+  c = 0
+  while c < limit
+    slot = c * 2
+    high = read_i16(highs, slot, big)? ^ 0x8000
+    low = read_i16(lows, slot, big)? ^ 0x8000
+    at = start + c * width
+    while at < stop
+      if width == 1
+        bits = samples[at]
+        if bits & 0x80
+          bits |= 0xff00
+      else
+        bits = samples.u16le[at]
+      ordered = bits ^ 0x8000
+      if high < ordered
+        high = ordered
+      if low > ordered
+        low = ordered
+      at += stride
+    write_i16(edit highs, slot, high ^ 0x8000, big)?
+    write_i16(edit lows, slot, low ^ 0x8000, big)?
+    c += 1
+
+private fn div256 bits -> result
+  if bits < 0x8000 return bits >> 8
+  return (0 - ((0x10000 - bits) >> 8)) & 0xffff
+
+private fn point edit dst:mutbytes offset format bits -> next
+  if format == 1
+    dst[offset] = bits & 255
+    return offset + 1
+  dst.u16le[offset] = bits
+  return offset + 2
+
+fn emit edit highs lows dst:mutbytes channels width format ppv big -> written
+  c, at = 0, 0
+  while c < channels
+    slot = c * 2
+    high = read_i16(highs, slot, big)?
+    raw = read_i16(lows, slot, big)?
+    low = (0 - raw) & 0xffff
+    if width == 2 && format == 1
+      high = div256(high)?
+      low = div256(low)?
+    if ppv == 1 && (high ^ 0x8000) < (low ^ 0x8000)
+      high = low
+    at = point(edit dst, at, format, high)?
+    if ppv == 2
+      at = point(edit dst, at, format, low)?
+    write_i16(edit highs, slot, 0, big)?
+    write_i16(edit lows, slot, 0, big)?
+    c += 1
+  return at
+
+fn frame ctx used increment frames range nomem -> status
+  needed = (used + increment) & 0xffffffff
+  if needed > 0x7fffffff
+    disable(ctx)?
+    return range
+  success = reserve(ctx, needed)?
+  if !success
+    disable(ctx)?
+    return nomem
+  written = render(ctx)?
+  publish_frame(ctx, (used + written) & 0xffffffff, (frames + 1) & 0xffffffff)?
+  return 0
+
+fn packet ctx, samples:bytes logical width channels block previous invalid -> status
+  if !logical || logical >> 63 return 0
+  # A trailing halfword can consume a padded byte in the packet's backing buffer.
+  stop = logical
+  if width == 2
+    stop += logical & 1
+  if stop > samples.len return invalid
+  start, position = 0, previous
+  while start < stop
+    remain = stop - start
+    divmod count tail remain width ?
+    divmod complete partial count channels ?
+    gap = (block - position) & 0xffffffff
+    if !gap
+      gap = 0x100000000
+    flush = complete >= gap
+    if flush
+      complete = gap
+      count = complete * channels
+    limit = channels
+    if count < channels
+      limit = count
+    endpos = start + count * width
+    reduce(ctx, samples, start, endpos, width, channels, limit)?
+    position = (position + complete) & 0xffffffff
+    position_set(ctx, position)?
+    if flush
+      result = finish_frame(ctx)?
+      if result >> 63 return result
+      position = 0
+      position_set(ctx, position)?
+    start = endpos
+  return 0
+
+fn chunk ctx wav par io edit stamp:mutbytes -> status
+  bookmark = begin_chunk(io, "levl")?
+  remaining = pending(wav)?
+  if remaining
+    result = finish_frame(ctx)?
+    if result >> 63 return result
+  at = 0
+  while at < stamp.len
+    stamp[at] = 0
+    at += 1
+  mode = flags(ctx)?
+  if !(mode & 0x400)
+    log_peak(ctx, 3)?
+    micros = clock_now()?
+    secs, fraction = signed_divmod(micros, 1000000)?
+    millis, rest = signed_divmod(fraction, 1000)?
+    valid = local_stamp(edit stamp, secs, millis)?
+    if !valid
+      log_peak(ctx, 4)?
+      return 0xffffffffffffffff
+  word_le(io, 1)?
+  # Each AVIO write can reenter the muxer and change the following field.
+  value = peak_format(wav)?
+  word_le(io, value)?
+  value = points_per_value(wav)?
+  word_le(io, value)?
+  value = block_size(wav)?
+  word_le(io, value)?
+  value = channel_count(par)?
+  word_le(io, value)?
+  value = frame_count(wav)?
+  word_le(io, value)?
+  word_le(io, 0xffffffff)?
+  word_le(io, 128)?
+  blob(io, stamp)?
+  zeros(io, 60)?
+  envelope(io, wav)?
+  end_chunk(io, bookmark)?
+  data = data_position(wav)?
+  if !data
+    set_data(wav, bookmark)?
+  return 0

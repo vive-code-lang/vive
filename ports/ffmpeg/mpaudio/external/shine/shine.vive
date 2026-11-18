@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's libshine wrapper. Copyright (c) 2012 Paul B Mahol.
+import ../../header/observe.vive
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c shine_defaults job -> kbps = ff_vive_shine_defaults
+extern c shine_config job rate kbps mode channels -> rc = ff_vive_shine_config
+extern c shine_start job -> started = ff_vive_shine_start
+extern c shine_frame_size job -> size = ff_vive_shine_frame_size
+extern c shine_queue_init job samples = ff_vive_shine_queue_init
+extern c shine_data job -> written = ff_vive_shine_data
+extern c shine_flush job -> written = ff_vive_shine_flush
+extern c shine_copy job offset length end = ff_vive_shine_copy
+extern c shine_queue_add job -> rc = ff_vive_shine_queue_add
+extern c shine_queue_count job -> count = ff_vive_shine_queue_count
+extern c shine_header job -> raw = ff_vive_shine_header
+extern c shine_packet job len -> rc = ff_vive_shine_packet
+extern c shine_move job len remaining = ff_vive_shine_move
+extern c shine_queue_remove job = ff_vive_shine_queue_remove
+extern c shine_log job reason = ff_vive_shine_log
+extern c shine_queue_close job = ff_vive_shine_queue_close
+extern c shine_release job = ff_vive_shine_release
+
+namespace mpa_shine
+
+fn open job bitrate rate channels -> status
+  kbps = shine_defaults(job)?
+  if bitrate
+    invoke signed_divmod bitrate 1000 value _ ?
+    kbps = value
+  mode = if channels == 2 then 0 else 3
+  pcm = if channels == 2 then 2 else 1
+  rc = shine_config(job, rate, kbps, mode, pcm)?
+  if rc >> 63
+    shine_log(job, 0)?
+    return 0 - 22
+  started = shine_start(job)?
+  if !started return 0 - 12
+  samples = shine_frame_size(job)?
+  shine_queue_init(job, samples)?
+  return 0
+
+fn encode writer job frame used capacity bug, fields:mutbytes -> status got
+  if frame
+    produced = shine_data(job)?
+  else
+    produced = shine_flush(job)?
+  if produced >> 63 return 0 - 1, 0
+  end = used + produced
+  if produced
+    if end > capacity
+      shine_log(job, 1)?
+      return bug, 0
+    shine_copy(job, used, produced, end)?
+  if frame
+    rc = shine_queue_add(job)?
+    if rc >> 63 return rc, 0
+  if end < 4 return 0, 0
+  count = shine_queue_count(job)?
+  if !count return 0, 0
+  raw = shine_header(job)?
+  invoke mpa_observed_header raw fields writer len else invalid
+  if !len
+    goto invalid
+  if len > end return 0, 0
+  rc = shine_packet(job, len)?
+  if rc return rc, 0
+  shine_move(job, len, end - len)?
+  shine_queue_remove(job)?
+  return 0, 1
+  invalid:
+  shine_log(job, 2)?
+  return 0 - 1, 0
+
+fn close job
+  shine_queue_close(job)?
+  shine_release(job)?

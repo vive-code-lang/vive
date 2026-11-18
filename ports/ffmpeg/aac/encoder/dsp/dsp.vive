@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AAC encoder DSP callbacks (aacencdsp.h).
+import ../../dsp_words.vive
+import ../quant_state/metrics/scalar.vive
+places: word
+arithmetic wrapping
+private ambient unsigned_float f32.from_u32
+private ambient truncate f32.trunc_i32
+private ambient less f32.lt
+
+fn aacd_power dst:mutbytes, src:bytes, size big
+  let x root:f32
+  for i in 0..size
+    at = i * 4
+    value = aac_dsp_load32(src, at, big)?
+    magnitude = value & 0x7fffffff
+    fp.from_bits x magnitude ?
+    root = aac_qmetric_power(x)?
+    aac_dsp_store32 dst at big root.bits ?
+
+fn aacd_quantize dst:mutbytes, input scaled:bytes, size signed maxval q34 round big
+  let scale rounding limit coeff quant bound zero sample:f32
+  fp.from_bits scale q34 ?
+  fp.from_bits rounding round ?
+  fp.from_bits zero 0 ?
+  limit = unsigned_float(maxval)?
+  for i in 0..size
+    at = i * 4
+    value = aac_dsp_load32(scaled, at, big)?
+    fp.from_bits coeff value ?
+    # The encoder rounds both operations to binary32 before conversion.
+    fp.mul quant coeff scale
+    fp.add quant quant rounding
+    bound = limit
+    if less(quant, limit)?
+      bound = quant
+    n = truncate(bound)?
+    if signed
+      orig = aac_dsp_load32(input, at, big)?
+      fp.from_bits sample orig ?
+      if less(sample, zero)?
+        n = 0 - n
+    n &= 0xffffffff
+    aac_dsp_store32 dst at big n ?

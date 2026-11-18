@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Token probabilities from FFmpeg libavcodec/vp9block.c.
+import ../../vpx_range/cursor.vive
+
+import ../counts.vive
+
+places: word
+arithmetic wrapping
+
+table vp9_extra_probability u8
+  159
+  165 145
+  173 148 140
+  176 155 140 135
+  180 157 141 134 130
+  254 254 254 252 249 243 230 196 177 153 140 133 130 129
+end
+
+private fn category_value src:bytes, state:mutbytes, category depth -> value
+  extra = 0
+  width = category
+  if category == 6
+    width = 14
+    for i in 0..(depth - 8)
+      bit = vpx_cursor_symbol(src, state, 255)?
+      extra = (extra << 1) | bit
+  offset = (category - 1) * category / 2
+  for i in 0..width
+    chance = offset + i
+    invoke vp9_extra_probability(chance) ?
+    bit = vpx_cursor_symbol(src, state, chance)?
+    extra = (extra << 1) | bit
+  return (1 << category) + 3 + extra
+
+private fn nonunit src model:bytes, state:mutbytes, at depth -> magnitude token
+  high = vpx_cursor_symbol(src, state, model[at + 3])?
+  if high == 0
+    more = vpx_cursor_symbol(src, state, model[at + 4])?
+    if more == 0 return 2, 2
+    bit = vpx_cursor_symbol(src, state, model[at + 5])?
+    return 3 + bit, 3
+  large = vpx_cursor_symbol(src, state, model[at + 6])?
+  if large == 0
+    choice = vpx_cursor_symbol(src, state, model[at + 7])?
+    n = category_value(src, state, 1 + choice, depth)?
+    return n, 4
+  group = vpx_cursor_symbol(src, state, model[at + 8])?
+  choice = vpx_cursor_symbol(src, state, model[at + 9 + group])?
+  cat = 3 + 2 * group + choice
+  n = category_value(src, state, cat, depth)?
+  return n, 5
+
+# Dequantization multiplies modulo 32 bits. The 32×32 transform divides the
+# resulting signed int by two, rounding toward zero before storing it.
+private fn coefficient magnitude negative quant large -> bits
+  n = (magnitude * quant) & 0xffffffff
+  if negative != 0
+    n = (0 - n) & 0xffffffff
+  if large == 0 return n
+  if n < 0x80000000 return n >> 1
+  magnitude32 = ((0 - n) & 0xffffffff) >> 1
+  return (0 - magnitude32) & 0xffffffff
+
+private fn band_size band size -> run
+  if band < 4 return band + 1
+  if band == 4 return if size == 16 then 3 else 11
+  if band == 5 return if size == 16 then 3 else size - 21
+  return 0
+
+fn vp9_read_tokens src model scan neighbors:bytes, cache state output counts ends:mutbytes, big depth large initial dc ac origin -> end_index
+  i, band, nnz, eob = 0, 0, initial, 1
+  size = scan.len / 2
+  left = 1
+  while i < size
+    row = band * 6 + nnz
+    at = row * 11
+    if eob != 0
+      more = vpx_cursor_symbol(src, state, model[at])?
+      slot = row * 2 + more
+      vp9_note ends slot big?
+      if more == 0
+        break
+    present = vpx_cursor_symbol(src, state, model[at + 1])?
+    position = scan.u16(big)[2 * i]
+    token = 0
+    if present == 0
+      slot = row * 3
+      vp9_note counts slot big?
+    else
+      non_one = vpx_cursor_symbol(src, state, model[at + 2])?
+      slot = row * 3 + 1 + non_one
+      vp9_note counts slot big?
+      mag, token = 1, 1
+      if non_one != 0
+        mag, token = nonunit(src, model, state, at, depth)?
+      sign = vpx_cursor_symbol(src, state, 128)?
+      scale = if i == 0 then dc else ac
+      value = coefficient(mag, sign, scale, large)?
+      if depth == 8
+        output.u16(big)[origin + 2 * position] = value & 65535
+      else
+        output.u32(big)[origin + 4 * position] = value
+    cache[position] = token
+    left -= 1
+    if left == 0
+      band += 1
+      left = band_size(band, size)?
+    a = neighbors.u16(big)[4 * i]
+    b = neighbors.u16(big)[4 * i + 2]
+    nnz = (1 + cache[a] + cache[b]) >> 1
+    eob = present
+    i += 1
+  return i

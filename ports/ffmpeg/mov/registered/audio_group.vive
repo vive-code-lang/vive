@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Unit-duration audio samples share packets inside one physical MOV chunk.
+fn mov_audio_group remaining per_frame frame_bytes sample_bytes -> count duration size
+  if per_frame >= 160 return remaining / per_frame, per_frame, frame_bytes
+  block = 1024
+  if per_frame > 1
+    block = (1024 / per_frame) * per_frame
+  groups = ((remaining + block - 1) & 0xffffffff) / block
+  frames = min(remaining, block)
+  if per_frame <= 1 return groups, frames, (frames * sample_bytes) & 0xffffffff
+  return groups, frames, ((frames / per_frame) * frame_bytes) & 0xffffffff

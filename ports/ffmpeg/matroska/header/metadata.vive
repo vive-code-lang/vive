@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+extern c attachment host i -> row filename mime data size = ff_vive_mkv_h_attachment
+extern c warn_bad host = ff_vive_mkv_h_bad_attachment
+extern c stream_new host -> stream = ff_vive_mkv_h_stream_new
+extern c stream_meta row stream = ff_vive_mkv_h_stream_meta
+extern c mime_name row image i -> codec matches = ff_vive_mkv_h_mime_name
+extern c associate row stream codec = ff_vive_mkv_h_associate
+extern c attached_picture host row stream -> status = ff_vive_mkv_h_picture
+extern c buffer_attachment row stream -> status = ff_vive_mkv_h_blob
+extern c set_codec stream codec = ff_vive_mkv_h_codec
+extern c chapter host i -> row uid start = ff_vive_mkv_h_chapter
+extern c new_chapter host row = ff_vive_mkv_h_new_chapter
+namespace mkv_header
+
+fn matches text:bytes name:bytes -> yes
+  if name.len > text.len return 0
+  i = 0
+  while i < name.len
+    if name[i] != text[i] return 0
+    i += 1
+  return 1
+
+fn copy_bytes src:bytes dest:mutbytes
+  invoke byte_copy_into src dest ?
+
+private fn mime_kind row image -> codec
+  i = 0
+  scan:
+  let id matched
+  mime_name row image i id matched ?
+  if id == 0 || matched != 0 return id
+  drop id, matched
+  i += 1
+  goto scan
+
+fn attachments host count -> status
+  i = 0
+  while i < count && count < 0x8000000000000000
+    let row filename mime data size
+    attachment host i row filename mime data size ?
+    if filename == 0 || mime == 0 || data == 0 || size == 0 || size >= 0x8000000000000000
+      warn_bad host ?
+    else
+      let stream
+      stream_new host stream ?
+      if stream == 0 return 0
+      stream_meta row stream ?
+      let image
+      mime_kind row 1 image ?
+      associate row stream image ?
+      if image != 0
+        let rc
+        attached_picture host row stream rc ?
+        if rc >= 0x8000000000000000 return rc
+        drop(rc)
+      else
+        let error
+        buffer_attachment row stream error ?
+        if error != 0 return 0
+        let codec
+        mime_kind row 0 codec ?
+        set_codec stream codec ?
+        drop error, codec
+      drop stream, image
+    drop row, filename, mime, data, size
+    i += 1
+  return 0
+
+fn chapters host count
+  i, max_start = 0, 0
+  while i < count && count < 0x8000000000000000
+    let row uid start
+    chapter host i row uid start ?
+    if start != 0x8000000000000000 && uid != 0 && (max_start == 0 || start > max_start)
+      new_chapter host row ?
+      max_start = start
+    drop row, uid, start
+    i += 1

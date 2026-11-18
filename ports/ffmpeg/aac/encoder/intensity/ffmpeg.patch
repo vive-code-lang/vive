@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -232,6 +232,7 @@
+   --enable-libdvdnav       enable libdvdnav, needed for DVD demuxing [no]
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-aac-encoder-intensity encode AAC intensity using checked Surface [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_aac_encoder_intensity
+     gmp
+     libaribb24
+     liblensfun
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_aac_encoder_intensity && { require libvive_aac_encoder_intensity intensity_abi.h vive_aacei_book -lvive_aac_encoder_intensity -lm;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_aac_encoder_intensity_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavcodec/aacenc_is.c
++++ b/libavcodec/aacenc_is.c
+@@ -33,6 +33,10 @@
+ /** Frequency in Hz for lower limit of intensity stereo **/
+ #define INT_STEREO_LOW_LIMIT 6100
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_AAC_ENCODER_INTENSITY
++#include "intensity_adapter.h"
++#else
+ struct AACISError {
+     int pass;    /* 1 if dist2 <= dist1  */
+     int phase;   /* -1 or +1             */
+@@ -167,3 +171,4 @@
+     }
+     cpe->is_mode = !!count;
+ }
++#endif

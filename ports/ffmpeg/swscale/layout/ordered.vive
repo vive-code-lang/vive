@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libswscale/swscale_unscaled.c, copyright 2001–2011 Michael Niedermayer.
+import depth.vive
+places: word
+arithmetic wrapping
+extern c load_wire job component row column -> raw = ff_vive_sws_load_layout
+extern c store_wire job component row column raw = ff_vive_sws_store_layout
+
+namespace sws
+
+# The host exposes native integer storage at the descriptor's actual address.
+# A read after an overlapping store observes its new value.
+fn transfer_sample job component y x from_bits from_shift to_bits to_shift rgb
+  value = load_wire(job, component, y, x)?
+  result = repack_value(value, from_bits, from_shift, to_bits, to_shift, rgb, 0)?
+  store_wire job component y x result ?
+
+fn ordered_layout job width rows kind from_bits from_shift to_bits to_shift source_count dest_count
+  for y in 0..rows
+    if kind == 0
+      # Planar Y, then complete UV pairs on the first row of each chroma pair.
+      for x in 0..width
+        transfer_sample job 0 y x from_bits from_shift to_bits to_shift 0 ?
+      if (y & 1) == 0
+        chroma = y >> 1
+        for x in 0..(width >> 1)
+          transfer_sample job 1 chroma x from_bits from_shift to_bits to_shift 0 ?
+          transfer_sample job 2 chroma x from_bits from_shift to_bits to_shift 0 ?
+    else
+      for x in 0..width
+        if kind == 2
+          # The packed read precedes all component writes, including alpha.
+          raw = load_wire(job, 4, y, x)?
+          for i in 0..3
+            value = (raw >> (20 - 10 * i)) & 1023
+            result = repack_value(value, 10, 0, to_bits, 0, 1, 0)?
+            store_wire job i y x result ?
+          if dest_count == 4
+            opaque = (1 << to_bits) - 1
+            store_wire job 3 y x opaque ?
+        else
+          if kind == 3
+            a = load_wire(job, 0, y, x)?
+            b = load_wire(job, 1, y, x)?
+            c = load_wire(job, 2, y, x)?
+            shift = from_bits - 10
+            value = 0xc0000000 + ((a >> shift) << 20) + ((b >> shift) << 10) + (c >> shift)
+            bits = value & 0xffffffff
+            store_wire job 4 y x bits ?
+          else
+            for i in 0..dest_count
+              if i < source_count
+                transfer_sample job i y x from_bits from_shift to_bits to_shift 1 ?
+              else
+                opaque = (1 << to_bits) - 1
+                store_wire job i y x opaque ?

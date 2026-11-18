@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ordered encoder packets from a bounded set of in-flight frame jobs.
+places: word
+arithmetic wrapping
+
+extern c pool ctx -> state = ff_eq_pool
+extern c locks state -> dispatch ready finished completed = ff_eq_locks
+extern c lock mutex = ff_eq_lock
+extern c unlock mutex = ff_eq_unlock
+extern c wait cond mutex = ff_eq_wait
+extern c signal cond = ff_eq_signal
+extern c broadcast cond = ff_eq_broadcast
+extern c stopping state -> yes = ff_eq_exiting
+extern c ring_size state -> n = ff_eq_size
+extern c write_position state -> index = ff_eq_write
+extern c read_position state -> index = ff_eq_read
+extern c result_position state -> index = ff_eq_result
+extern c claim state index = ff_eq_claim
+extern c submit state index = ff_eq_submit
+extern c retire state index = ff_eq_retire
+extern c task_at state index -> job = ff_eq_task
+extern c encode ctx job -> rc = ff_eq_encode
+extern c publish job rc = ff_eq_publish
+extern c close_ctx ctx = ff_eq_close_ctx
+extern c move_input job frame = ff_eq_move_frame
+extern c completed job -> yes = ff_eq_done
+extern c clear_done job = ff_eq_clear
+extern c take_packet packet job = ff_eq_take
+extern c take_got addr job = ff_eq_got
+extern c result job -> rc = ff_eq_return
+extern c thread_count ctx -> n = ff_eq_threads
+
+fn encoder_worker ctx
+  state = pool(ctx)?
+  dispatch, ready, finished, complete = locks(state)?
+  next:
+  die = stopping(state)?
+  guard !die else end
+  lock dispatch ?
+  pending:
+  die = stopping(state)?
+  if die
+    unlock dispatch ?
+    goto end
+  read = read_position(state)?
+  write = write_position(state)?
+  if read == write
+    wait ready dispatch ?
+    goto pending
+  count = ring_size(state)?
+  claim(state, (read + 1) % count)?
+  unlock dispatch ?
+  job = task_at(state, read)?
+  rc = encode(ctx, job)?
+  lock finished ?
+  publish job rc ?
+  signal complete ?
+  unlock finished ?
+  goto next
+  end:
+  close_ctx ctx ?
+
+fn encoder_submit ctx packet frame got -> status
+  state = pool(ctx)?
+  dispatch, ready, finished, complete = locks(state)?
+  count = ring_size(state)?
+  if frame
+    write = write_position(state)?
+    job = task_at(state, write)?
+    move_input job frame ?
+    lock dispatch ?
+    submit(state, (write + 1) % count)?
+    signal ready ?
+    unlock dispatch ?
+  read = result_position(state)?
+  out = task_at(state, read)?
+  lock finished ?
+  write = write_position(state)?
+  if write == read
+    goto empty
+  if frame
+    done = completed(out)?
+    if !done
+      limit = thread_count(ctx)?
+      if (write - read + count) % count <= limit
+        goto empty
+  pending:
+  done = completed(out)?
+  if !done
+    wait complete finished ?
+    goto pending
+  unlock finished ?
+  clear_done out ?
+  take_packet packet out ?
+  take_got got out ?
+  retire(state, (read + 1) % count)?
+  return result(out)?
+  empty:
+  unlock finished ?
+  return 0

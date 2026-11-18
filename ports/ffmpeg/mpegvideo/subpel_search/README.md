@@ -1,0 +1,7 @@
+# Fractional motion search
+
+The MPEG encoders refine the full-pixel winner at half- or quarter-pixel resolution. The half-pixel search uses four neighboring scores to choose which four fractional vectors to measure. The SAD specialization retains its separate signed predictor convention. The quarter-pixel search fits a polynomial to the cached neighborhood, ranks 48 candidates with their coding penalty, and measures the best candidates up to the chosen subpixel quality. FFmpeg supplies frame storage and CPU-selected pixel operations. [Half-pixel search](half.vive) · [Quarter-pixel ranking](quarter.vive) · [Metric and mode selection](metric.vive)
+
+Configure FFmpeg with `--enable-libvive-mpv-subpel`. The direct comparison runs 2,048 cases through the registered FFmpeg functions. These include all four refinement modes, chroma, the quality range from zero through eight, half blocks, equal scores, boundaries and skipped motion. On M5 and Xeon Platinum 8573C the vectors, refinement scores and macroblock scores matched stock. In combination with checked full-pixel search, 25 encoded streams and 124 upstream vsynth FATE references matched on each host. [Direct oracle](probe.c) · [Direct comparison runner](check.py) · [Encoded stream comparison](../motion_search/check.py)
+
+The Surface algorithm follows FFmpeg 8.1.1 `libavcodec/motion_est_template.c` and `libavcodec/motion_est.c`, under LGPL-2.1-or-later.

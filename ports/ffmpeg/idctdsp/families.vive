@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+table idct_family_simple8 u8
+  0
+end
+table idct_family_simple10 u8
+  1
+end
+table idct_family_simple12 u8
+  2
+end
+table idct_family_studio u8
+  3
+end
+table idct_family_ref8 u8
+  4
+end
+table idct_family_ref4 u8
+  5
+end
+table idct_family_ref2 u8
+  6
+end
+table idct_family_ref1 u8
+  7
+end
+table idct_family_faan u8
+  8
+end
+table idct_family_xvid u8
+  9
+end
+table idct_family_neon8 u8
+  10
+end
+table idct_family_sse8 u8
+  11
+end
+table idct_family_sse10 u8
+  12
+end
+table idct_family_sse12 u8
+  13
+end
+table idct_family_xvid_sse u8
+  14
+end
+table idct_family_altivec u8
+  15
+end
+table idct_family_packed8 u8
+  16
+end
+table idct_family_arm_simple u8
+  17
+end
+table idct_family_arm_ref u8
+  18
+end
+table idct_family_armv6 u8
+  19
+end
+table idct_family_arm_neon u8
+  20
+end
+table idct_family_x86_pair u8
+  21
+end
+table idct_family_xvid_i386 u8
+  22
+end
+table idct_family_msa u8
+  23
+end
+table idct_family_mmi u8
+  24
+end
+table idct_family_xvid_mmi u8
+  25
+end

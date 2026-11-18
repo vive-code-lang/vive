@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The range-coded probability updates in a VP9 frame header.
+import ../../vpx_range/cursor.vive
+
+places: word
+arithmetic wrapping
+
+# The first twenty codes select a coarse update at spacing thirteen. Fine
+# codes enumerate the intervening values; the last code repeats delta 253.
+private fn delta src:bytes, state:mutbytes -> difference
+  code = 0
+  first = vpx_cursor_symbol(src, state, 128)?
+  if first == 0
+    code = vpx_cursor_literal(src, state, 4)?
+  else
+    second = vpx_cursor_symbol(src, state, 128)?
+    if second == 0
+      fine = vpx_cursor_literal(src, state, 4)?
+      code = 16 + fine
+    else
+      third = vpx_cursor_symbol(src, state, 128)?
+      if third == 0
+        fine = vpx_cursor_literal(src, state, 5)?
+        code = 32 + fine
+      else
+        fine = vpx_cursor_literal(src, state, 7)?
+        if fine >= 65
+          last = vpx_cursor_symbol(src, state, 128)?
+          fine = fine * 2 - 65 + last
+        code = 64 + fine
+  if code < 20 return 7 + 13 * code
+  n = code - 19
+  return min(253, n + (n + 5) / 12)
+
+private fn recenter value midpoint -> probability
+  if value > 2 * midpoint return value
+  if (value & 1) != 0 return midpoint - (value + 1) / 2
+  return midpoint + value / 2
+
+private fn update src:bytes, state:mutbytes, prior vector -> probability
+  changed = vpx_cursor_symbol(src, state, 252)?
+  if changed == 0 return prior
+  if vector != 0
+    value = vpx_cursor_literal(src, state, 7)?
+    return (value << 1) | 1
+  diff = delta(src, state)?
+  if prior == 0 return 1 + diff
+  if prior <= 128
+    value = recenter(diff, prior - 1)?
+    return 1 + value
+  value = recenter(diff, 255 - prior)?
+  return 255 - value
+
+private fn span src:bytes, state model:mutbytes, start count vector
+  for i in 0..count
+    value = update(src, state, model[start + i], vector)?
+    model[start + i] = value
+
+# Each native layout descriptor locates a named byte array in ProbContext.
+private fn section src:bytes, state model:mutbytes, layout:bytes, group big
+  start = layout.u32(big)[group * 8]
+  count = layout.u32(big)[group * 8 + 4]
+  span src state model start count 0?
+
+private fn coefficients src prior pareto:bytes, state model:mutbytes, mode
+  transforms = min(mode + 1, 4)
+  for transform in 0..transforms
+    changed = vpx_cursor_symbol(src, state, 128)?
+    for plane in 0..4
+      for band in 0..6
+        contexts = 6
+        if band == 0
+          # The unmodified copy also initializes the fourth DC row.
+          contexts = if changed == 0 then 4 else 3
+        for context in 0..contexts
+          row = ((transform * 4 + plane) * 6 + band) * 6 + context
+          for node in 0..3
+            p = prior[row * 3 + node]
+            if changed != 0
+              p = update(src, state, p, 0)?
+            model[row * 11 + node] = p
+          offset = model[row * 11 + 2] * 8
+          model.u64le[row * 11 + 3] = pareto.u64le[offset]
+
+private fn inter_modes src:bytes, state model:mutbytes, layout:bytes, big switch_filter allow_comp precision -> ref_mode
+  section src state model layout 4 big?  # inter motion modes
+  if switch_filter != 0
+    section src state model layout 5 big?
+  section src state model layout 6 big?  # intra flag
+  reference = 0
+  if allow_comp != 0
+    reference = vpx_cursor_symbol(src, state, 128)?
+    if reference != 0
+      bit = vpx_cursor_symbol(src, state, 128)?
+      reference += bit
+    if reference == 2
+      section src state model layout 7 big?  # switchable compound flag
+  if reference != 1
+    section src state model layout 8 big?  # single reference
+  if reference != 0
+    section src state model layout 9 big?  # compound reference
+  section src state model layout 10 big?  # Y intra modes
+  partition = layout.u32(big)[11 * 8]
+  for i in 0..4
+    start = partition + (3 - i) * 12
+    span src state model start 12 0?
+  joint = layout.u32(big)[12 * 8]
+  span src state model joint 3 1?
+  components = layout.u32(big)[13 * 8]
+  width = layout.u32(big)[13 * 8 + 4] / 2
+  for axis in 0..2
+    start = components + axis * width
+    span src state model start 22 1?  # sign, class, class-zero and magnitude
+  for axis in 0..2
+    start = components + axis * width + 22
+    span src state model start 9 1?  # fractional bits
+  if precision != 0
+    for axis in 0..2
+      start = components + axis * width + 31
+      span src state model start 2 1?
+  return reference
+
+fn vp9_forward_header src prior pareto layout:bytes, state models coeffs:mutbytes, big lossless intra switch_filter allow_comp precision old_ref -> tx ref_mode
+  mode = 0
+  if lossless == 0
+    mode = vpx_cursor_literal(src, state, 2)?
+    if mode == 3
+      bit = vpx_cursor_symbol(src, state, 128)?
+      mode += bit
+    if mode == 4
+      for group in 0..3
+        section src state models layout group big?  # 8/16/32-point transform sizes
+  coefficients src prior pareto state coeffs mode?
+  section src state models layout 3 big?  # skip probabilities
+  reference = old_ref
+  if intra == 0
+    reference = inter_modes(src, state, models, layout, big, switch_filter, allow_comp, precision)?
+  return mode, reference

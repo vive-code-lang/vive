@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2004 The FFmpeg project.
+places: word
+arithmetic wrapping
+
+fn vp3_pixel value -> sample
+  if value >> 63 return 0
+  return min(value, 255)
+
+# Floor-average eight pixels. Both inputs can describe overlapping predictions.
+fn vp3_average edit dst:mutbytes, a b:bytes, origin stride rows
+  pos = origin
+  for y in 0..rows
+    static for x in [0, 4]
+      at = pos + x
+      u, v = a.u32le[at]?, b.u32le[at]?
+      dst.u32le[at] = (u & v) + (((u ^ v) & 0xfefefefe) >> 1)
+    pos += stride

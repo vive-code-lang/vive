@@ -1,0 +1,92 @@
+--- a/configure
++++ b/configure
+@@ -259,4 +259,5 @@
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
++  --enable-libvive-graph-formats use checked common filter format negotiation [no]
+   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
+   --enable-libopencolorio  enable color management via OpenColorIO [no]
+@@ -2069,4 +2070,5 @@
+     libopenh264
+     libopenjpeg
++    libvive_graph_formats
+     libopenmpt
+     libopenvino
+@@ -7344,4 +7346,5 @@
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
++enabled libvive_graph_formats && require_headers "vive_graph_formats/graph_formats.h"
+ enabled libopenmpt        && require_pkg_config libopenmpt "libopenmpt >= 0.2.6557" libopenmpt/libopenmpt.h openmpt_module_create -lstdc++ && append libopenmpt_extralibs "-lstdc++"
+ enabled libopenvino       && { { check_pkg_config libopenvino openvino openvino/c/openvino.h ov_core_create && enable openvino2; } ||
+--- a/libavfilter/formats.c
++++ b/libavfilter/formats.c
+@@ -834,4 +834,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_GRAPH_FORMATS
++#include <vive_graph_formats/graph_formats_adapter.h>
++#define SET_COMMON_FORMATS(ctx, fmts, media_type, ref_fn, unref_fn) \
++    return vgf_connect(ctx, 0, NULL, NULL, offsetof(AVFilterFormatsConfig, fmts), fmts, media_type)
++#else
+ #define SET_COMMON_FORMATS(ctx, fmts, media_type, ref_fn, unref_fn) \
+     int i;                                                          \
+@@ -865,4 +870,5 @@
+                                                                     \
+     return 0;
++#endif
+ 
+ int ff_set_common_channel_layouts(AVFilterContext *ctx,
+@@ -982,4 +988,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_GRAPH_FORMATS
++#define SET_COMMON_FORMATS2(ctx, cfg_in, cfg_out, fmts, media_type, ref_fn, unref_fn) \
++    return vgf_connect(ctx, 1, cfg_in, cfg_out, offsetof(AVFilterFormatsConfig, fmts), fmts, media_type)
++#else
+ #define SET_COMMON_FORMATS2(ctx, cfg_in, cfg_out, fmts, media_type, \
+                             ref_fn, unref_fn)                       \
+@@ -1014,4 +1024,5 @@
+                                                                     \
+     return 0;
++#endif
+ 
+ int ff_set_common_channel_layouts2(const AVFilterContext *ctx,
+@@ -1170,4 +1181,12 @@
+ int ff_default_query_formats(AVFilterContext *ctx)
+ {
++#if CONFIG_LIBVIVE_GRAPH_FORMATS
++    const FFFilter *f = fffilter(ctx->filter);
++    uint64_t status;
++    av_assert2(f->formats_state <= FF_FILTER_FORMATS_SINGLE_SAMPLEFMT);
++    return vive_graph_formats_default((uintptr_t)ctx, f->formats_state,
++                                      ctx->nb_inputs, ctx->nb_outputs, &status)
++           ? (int)status : AVERROR_BUG;
++#else
+     const FFFilter *const f = fffilter(ctx->filter);
+     AVFilterFormats *formats;
+@@ -1229,4 +1248,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -33,4 +33,11 @@
+ # subsystems
+ OBJS-$(CONFIG_QSVVPP)                        += qsvvpp.o
++ifeq ($(CONFIG_LIBVIVE_GRAPH_FORMATS),yes)
++OBJS += vive_graph_formats_connect.o vive_graph_formats_default.o
++$(SUBDIR)vive_graph_formats_%.o: CPPFLAGS += -DVGF_SOURCE='"vive_graph_formats/graph_formats_$*.c"'
++$(SUBDIR)vive_graph_formats_%.o: $(SRC_PATH)/libavfilter/vive_graph_formats_worker.c
++	$(COMPILE_C)
++endif
++
+ OBJS-$(CONFIG_SCENE_SAD)                     += scene_sad.o
+ OBJS-$(CONFIG_DNN)                           += dnn_filter_common.o
+--- /dev/null
++++ b/libavfilter/vive_graph_formats_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vive_graph_formats/graph_formats.h>
++#include VGF_SOURCE

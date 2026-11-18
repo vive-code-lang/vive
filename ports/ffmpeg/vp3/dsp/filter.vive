@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2004 The FFmpeg project.
+import pixels.vive
+
+places: word
+arithmetic wrapping
+
+# The signed gradient table has entries -127..128, followed by the packed
+# limit consumed by existing native callers.
+fn vp3_bounds edit bounds:mutbytes, limit packed lanes big
+  for i in 0..256
+    magnitude = if i < 127 then 127 - i else i - 127
+    value = 0
+    if magnitude <= limit
+      value = magnitude
+    else
+      if magnitude < limit * 2
+        value = limit * 2 - magnitude
+    if i < 127
+      value = 0 - value
+    bounds.u32(big)[i << 2] = value & 0xffffffff
+  for lane in 0..lanes
+    bounds.u32(big)[(256 + lane) << 2] = packed * limit
+
+fn vp3_filter edit plane:mutbytes, bounds:bytes, origin across along count big
+  pos = origin
+  for i in 0..count
+    left, right = plane[pos - across], plane[pos]
+    gradient = plane[pos - 2 * across] - plane[pos + across] + 3 * (right - left)
+    # floor((gradient + 4)/8) ranges from -127 to 128.
+    index = (gradient + 4 + 1016) >> 3
+    value = bounds.u32(big)[index << 2]?
+    sext change value 32
+    plane[pos - across] = vp3_pixel(left + change)?
+    plane[pos] = vp3_pixel(right - change)?
+    pos += along

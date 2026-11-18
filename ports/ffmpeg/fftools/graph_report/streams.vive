@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1, fftools/graph/graphprint.c. Copyright (c) 2018-2025 softworkz.
+places: word
+arithmetic wrapping
+
+extern c file_at files output index -> file count fileIndex = ffgs_file
+extern c file_format file output -> context format url = ffgs_format
+extern c stream_at file output index -> stream = ffgs_stream
+extern c stream_info stream output -> parameters media streamIndex codec actor = ffgs_stream_info
+extern c description parameters -> named longName = ffgs_description
+extern c decoder_name codec -> name = ffgs_decoder_name
+extern c encoder_name actor -> name = ffgs_encoder_name
+extern c source_binding stream -> source filtered = ffgs_source
+extern c source_index source -> file index = ffgs_source_index
+extern c byte_at string index -> value = ffgs_byte
+extern c duplicate string start length -> text = ffgs_duplicate
+extern c release text = ffgs_release
+
+extern c group gpc kind = ffgs_group
+extern c file_header gpc output index = ffgs_file_header
+extern c streams_header gpc output index = ffgs_streams_header
+extern c node_header gpc kind file index media flags = ffgs_node_header
+extern c link_header gpc media = ffgs_link_header
+extern c footer gpc = ffgs_footer
+extern c print_index gpc index = ffgs_index
+extern c print_format gpc output name = ffgs_print_format
+extern c print_url gpc url = ffgs_url
+extern c print_extension gpc extension = ffgs_extension
+extern c print_id gpc key kind file index = ffgs_id
+extern c print_name gpc name = ffgs_name
+extern c default_name gpc kind = ffgs_default_name
+extern c print_media gpc media = ffgs_media
+extern c operation gpc encoded = ffgs_operation
+extern c start_caps gpc = ffgs_start_caps
+extern c append_char gpc value = ffgs_append_char
+extern c finish_caps gpc = ffgs_finish_caps
+
+# A leading dot does not introduce an extension. Query and fragment text are
+# outside the path, and both Unix and Windows separators start a new filename.
+private fn file_url gpc url
+  n, start, dot = 0, 0, 0
+  c = byte_at(url, n)?
+  while c && c != 63 && c != 35
+    if c == 46
+      dot = n
+    if c == 47 || c == 92
+      start = n + 1
+    n += 1
+    c = byte_at(url, n)?
+  if dot > start && dot + 1 < n
+    ext = duplicate(url, dot + 1, n - dot - 1)?
+    if ext
+      print_extension(gpc, ext)?
+      release(ext)?
+  print_url(gpc, url)?
+
+private fn uppercase_name gpc text
+  start_caps(gpc)?
+  i = 0
+  c = byte_at(text, i)?
+  while c && i < 255
+    if c >= 97 && c <= 122
+      c -= 32
+    append_char(gpc, c)?
+    i += 1
+    c = byte_at(text, i)?
+  finish_caps(gpc)?
+
+# Node kinds follow the data path: input (0), output (1), decoder (2),
+# encoder (3). A codec descriptor takes precedence over the decoder's label.
+private fn file_stream gpc stream output file index
+  if !stream return
+  parameters, media, streamIndex, codec, actor = stream_info(stream, output)?
+  if !parameters return
+  node_header(gpc, output, file, index, media, 0)?
+  print_id(gpc, 0, output, file, index)?
+  named, longName = description(parameters)?
+  if named
+    print_name(gpc, longName)?
+  else
+    if output
+      default_name(gpc, 0)?
+    else
+      if codec
+        text = decoder_name(codec)?
+        uppercase_name(gpc, text)?
+      else
+        if media == 4
+          default_name(gpc, 1)?
+        else
+          if media == 2
+            default_name(gpc, 2)?
+          else
+            default_name(gpc, 3)?
+  print_index(gpc, streamIndex)?
+  if output || codec
+    print_media(gpc, media)?
+  footer(gpc)?
+
+private fn file_section gpc files output n
+  file, count, fileIndex = file_at(files, output, n)?
+  context, format, url = file_format(file, output)?
+  if output && !context return
+  file_header(gpc, output, n)?
+  print_index(gpc, fileIndex)?
+  if context
+    print_format(gpc, output, format)?
+    if url
+      file_url(gpc, url)?
+  streams_header(gpc, output, n)?
+  for i in 0..count
+    stream = stream_at(file, output, i)?
+    file_stream(gpc, stream, output, n, i)?
+  footer(gpc)?
+  footer(gpc)?
+
+private fn files_section gpc files output count
+  group(gpc, output)?
+  for step in 0..count
+    file_section(gpc, files, output, count - step - 1)?
+  footer(gpc)?
+
+private fn codec_node gpc stream output n i
+  if !stream return
+  par, media, index, codec, actor = stream_info(stream, output)?
+  if !actor || !par return
+  kind = 2 + output
+  node_header(gpc, kind, n, i, media, 2)?
+  if output
+    print_id(gpc, 0, kind, n, i)?
+    print_id(gpc, 2, 1, n, i)?
+    name = encoder_name(actor)?
+    print_name(gpc, name)?
+  else
+    print_id(gpc, 1, 0, n, i)?
+    print_id(gpc, 0, kind, n, i)?
+    name = decoder_name(codec)?
+    print_name(gpc, name)?
+  print_media(gpc, media)?
+  footer(gpc)?
+
+private fn codecs_section gpc files output count
+  group(gpc, 2 + output)?
+  for n in 0..count
+    file, size, index = file_at(files, output, n)?
+    for i in 0..size
+      stream = stream_at(file, output, i)?
+      codec_node(gpc, stream, output, n, i)?
+  footer(gpc)?
+
+private fn stream_link gpc stream n i
+  source, filtered = source_binding(stream)?
+  if !source || filtered return
+  par, media, index, codec, actor = stream_info(stream, 1)?
+  input, srcIndex = source_index(source)?
+  encoded = actor != 0
+  srcKind = 2 * encoded
+  link_header(gpc, media)?
+  print_id(gpc, 4, srcKind + 1, n, i)?
+  print_id(gpc, 3, srcKind, input, srcIndex)?
+  operation(gpc, encoded)?
+  print_media(gpc, media)?
+  footer(gpc)?
+
+fn ffmpeg_graph_streams gpc inputs inputCount outputs outputCount
+  files_section(gpc, inputs, 0, inputCount)?
+  codecs_section(gpc, inputs, 0, inputCount)?
+  codecs_section(gpc, outputs, 1, outputCount)?
+  files_section(gpc, outputs, 1, outputCount)?
+  group(gpc, 4)?
+  for n in 0..outputCount
+    file, count, index = file_at(outputs, 1, n)?
+    for i in 0..count
+      stream = stream_at(file, 1, i)?
+      stream_link(gpc, stream, n, i)?
+  footer(gpc)?

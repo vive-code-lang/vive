@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_copy.vive
+
+# Size a sequence of C strings, including the NUL after each input.
+fn text_input_add(total length:word) -> next:word
+  let bytes terminated:word
+  bytes = total +% length
+  guard bytes < total -> overflow, terminator
+  terminator:
+  terminated = bytes +% 1
+  guard terminated == 0 -> overflow, done
+  done:
+  next = terminated
+  return
+  overflow:
+  fail
+
+fn text_input_copy(edit src:bytes, dst:mutbytes) -> count:word
+  let size room written:word
+  size = src.len
+  room = dst.len
+  guard size < room
+  invoke byte_copy(src, dst[0,size], written) ?
+  dst.u8[size] = 0
+  count = size +% 1
+  return

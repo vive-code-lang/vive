@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Native QMF buffers use binary32 or FFmpeg SoftFloat mantissa/exponent pairs.
+import ../../main/softfloat.vive
+places: word
+arithmetic wrapping
+
+fn sbr_native_get32 data:bytes offset big -> value
+  if big
+    return data.u32be[offset]
+  return data.u32le[offset]
+
+fn sbr_native_put32 data:mutbytes offset value big
+  if big
+    data.u32be[offset] = value & 0xffffffff
+  else
+    data.u32le[offset] = value & 0xffffffff
+
+fn sbr_put_level dst:mutbytes index value fixed big
+  if fixed
+    if big
+      dst.u32be[index * 8] = value & 0xffffffff
+      dst.u32be[index * 8 + 4] = value >> 32
+    else
+      dst.u64le[index * 8] = value
+  else
+    sbr_native_put32(dst, index * 4, value, big)?
+
+fn sbr_soft_at data:bytes index big -> bits
+  if big
+    lo = data.u32be[8 * index]
+    hi = data.u32be[8 * index + 4]
+    return (hi << 32) | lo
+  return data.u64le[8 * index]
+
+# The FFmpeg SoftFloat operations consume editable temporaries. Arithmetic
+# clients see values, so they can reuse matrix elements in several products.
+static for (name, soft) in [(sbr_soft_add, sf_add), (sbr_soft_sub, sf_sub), (sbr_soft_mul, sf_mul), (sbr_soft_div, sf_div)]
+  fn name x y -> result
+    left = x
+    right = y
+    invoke soft left right result ?
+
+fn sbr_level_at data:bytes index fixed big -> bits
+  if fixed
+    return sbr_soft_at(data, index, big)?
+  return sbr_native_get32(data, index * 4, big)?

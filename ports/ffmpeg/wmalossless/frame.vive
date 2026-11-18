@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../bitstream/msb.vive
+places: word
+arithmetic wrapping
+
+extern c prepare job samples -> status = wmf_prepare
+extern c frame_tiles job at -> next status = wmf_tiles
+extern c update_gain job gain = wmf_gain
+extern c frame_size job count = wmf_size
+extern c drop_frame job = wmf_drop
+extern c packet_lost job = wmf_lost
+extern c begin_tiles job = wmf_begin
+extern c tile_state job -> done decoded = wmf_tile_state
+extern c subframe job at -> next status = wmf_subframe
+extern c keep_prefix job decoded = wmf_prefix
+extern c full_frame job = wmf_full
+extern c commit_frame job = wmf_commit
+
+fn wmall_decode_frame job:word src:bytes start limit samples prefix prefix_bits origin drc invalid -> next result
+  at = start
+  code = prepare(job, samples)?
+  if code
+    packet_lost job ?
+    frame_size job 0 ?
+    return at, code
+  len = 0
+  if prefix
+    len = av_msb_get(src, edit at, limit, prefix_bits)?
+  invoke frame_tiles(job, at, after, status) ?
+  at = after
+  if status
+    packet_lost job ?
+    drop_frame job ?
+    return at, status
+  if drc
+    gain = av_msb_get(src, edit at, limit, 8)?
+    update_gain job gain ?
+  if av_msb_get(src, edit at, limit, 1)?
+    twice = samples << 1
+    clz z twice
+    width = 63 - z
+    if av_msb_get(src, edit at, limit, 1)?
+      _ = av_msb_get(src, edit at, limit, width)?
+    if av_msb_get(src, edit at, limit, 1)?
+      discard = av_msb_get(src, edit at, limit, width)?
+      remaining = samples - discard
+      frame_size job remaining ?
+      if discard >= samples return at, invalid
+  begin_tiles job ?
+  again:
+  invoke tile_state(job, done, old_count) ?
+  if done
+    goto finished
+  invoke subframe(job, at, end, bad) ?
+  at = end
+  if bad
+    packet_lost job ?
+    keep_prefix job old_count ?
+    return at, 0
+  drop done, old_count, end, bad
+  goto again
+  finished:
+  full_frame job ?
+  if prefix
+    if len != at - origin + 2
+      packet_lost job ?
+      return at, 0
+    av_msb_skip(edit at, limit, len - (at - origin) - 1)?
+  more = av_msb_get(src, edit at, limit, 1)?
+  commit_frame job ?
+  return at, more

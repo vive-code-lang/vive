@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RFC 6184 session parameters, including libavformat's shared sprop reader.
+import ../../../../../core/std/ascii_signed.vive
+import ../../../../../core/std/byte_io.vive
+import ../../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c base64_chunk job offset size -> count = ff_vive_ravcs_decode
+extern c grow job previous size -> status = ff_vive_ravcs_grow
+extern c store job previous size padding = ff_vive_ravcs_store
+extern c set_size job size = ff_vive_ravcs_size
+extern c mode job value = ff_vive_ravcs_mode
+extern c unsupported job = ff_vive_ravcs_unsupported
+extern c profile job id flags level = ff_vive_ravcs_profile
+extern c missing job = ff_vive_ravcs_missing
+extern c reset job = ff_vive_ravcs_reset
+extern c parse_sets job -> status = ff_vive_ravcs_sets
+extern c describe_sets job = ff_vive_ravcs_describe_sets
+extern c line_size job offset = ff_vive_ravcs_line_size
+extern c line_fields job offset -> status = ff_vive_ravcs_line_fields
+extern c trailing_height job pos -> value = ff_vive_ravcs_trailing_height
+extern c counter job index -> n = ff_vive_ravcs_counter
+extern c describe_count index count = ff_vive_ravcs_describe_count
+
+private fn equals src:bytes pattern:bytes -> yes
+  if src.len != pattern.len
+    return 0
+  return bytes_at(src, 0, pattern)?
+
+fn rtp_avc_sprop value:bytes job initial padding -> status
+  previous = initial
+  pos = 0
+  end = value.len
+  while pos < end
+    begin = pos
+    while pos < end && (pos - begin) < 1023
+      c = value[pos]
+      if c == 44
+        goto field
+      pos += 1
+    field:
+    n = base64_chunk(job, begin, pos - begin)?
+    if pos < end
+      if value[pos] == 44
+        pos += 1
+    if n > 0 && n < 0x80000000
+      ret = grow(job, previous, n + 4 + padding)?
+      if ret >= 0x80000000
+        return ret
+      store job previous n padding ?
+      previous += 4 + n
+      set_size job previous ?
+  return 0
+
+fn rtp_avc_append_set decoded:bytes edit dst:mutbytes, previous padding
+  dst.u32be[previous] = 1
+  pos = previous + 4
+  n = decoded.len
+  invoke byte_copy_into(decoded, dst[pos,n]) ?
+  pos += n
+  limit = pos + padding
+  while pos < limit
+    dst[pos] = 0
+    pos += 1
+  return
+
+private fn field_num src:bytes radix -> result
+  stop, n, overflow = ascii_signed(src, 0, radix)?
+  return n & 0xffffffff
+
+fn rtp_avc_framesize text:bytes job -> width height
+  end = text.len
+  i = 0
+  while i < end && text[i] == 32
+    i += 1
+  while i < end && text[i] != 32
+    i += 1
+  while i < end && text[i] == 32
+    i += 1
+  begin = i
+  while i < end && (i - begin) < 49 && text[i] != 45
+    i += 1
+  n = i - begin
+  let w
+  invoke field_num(text[begin,n], 10, w) ?
+  if i == end
+    h = trailing_height(job, i + 1)?
+  else
+    next = i + 1
+    stop, h, overflow = ascii_signed(text, next, 10)?
+  return w, h & 0xffffffff
+
+fn rtp_avc_fmtp attr:bytes value:bytes job -> status
+  if equals(attr, "packetization-mode")?
+    n = field_num(value, 10)?
+    mode job n ?
+    if n > 1 && n < 0x80000000
+      unsupported job ?
+  else if equals(attr, "profile-level-id")?
+    if value.len == 6
+      let id flags level
+      invoke field_num(value[0,2], 16, id) ?
+      invoke field_num(value[2,2], 16, flags) ?
+      invoke field_num(value[4,2], 16, level) ?
+      profile(job, id & 255, flags & 255, level & 255)?
+  else if equals(attr, "sprop-parameter-sets")?
+    if value.len == 0 || value[value.len - 1] == 44
+      missing job ?
+      return 0
+    reset job ?
+    r = parse_sets(job)?
+    describe_sets job ?
+    return r
+  return 0
+
+fn rtp_avc_sdp_line line:bytes job stream -> status
+  if stream >= 0x80000000
+    return 0
+  if bytes_at(line, 0, "framesize:")?
+    line_size job 10 ?
+  else if bytes_at(line, 0, "fmtp:")?
+    return line_fields(job, 5)?
+  return 0
+
+fn rtp_avc_sdp_close job count
+  i = 0
+  while i < count
+    n = counter(job, i)?
+    if n != 0
+      describe_count i n ?
+    i += 1
+  return

@@ -1,0 +1,73 @@
+--- a/configure
++++ b/configure
+@@ -301,4 +301,5 @@
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++  --enable-libvive-sws-legacy use checked slice orientation and scale dispatch [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+@@ -2103,4 +2104,5 @@
+     libvpx
+     libvvenc
++    libvive_sws_legacy
+     libwebp
+     libxevd
+@@ -7434,4 +7436,6 @@
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_sws_legacy && { require libvive_sws_legacy vive_sws_legacy.h vive_sws_slice_fits -lvive_sws_legacy;
++                                swscale_extralibs="$swscale_extralibs libvive_sws_legacy_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+--- a/libswscale/swscale.c
++++ b/libswscale/swscale.c
+@@ -715,5 +715,5 @@
+ }
+ 
+-static void reset_ptr(const uint8_t *src[], enum AVPixelFormat format)
++static av_unused void reset_ptr(const uint8_t *src[], enum AVPixelFormat format)
+ {
+     if (!isALPHA(format))
+@@ -727,5 +727,5 @@
+ }
+ 
+-static int check_image_pointers(const uint8_t * const data[4], enum AVPixelFormat pix_fmt,
++static av_unused int check_image_pointers(const uint8_t * const data[4], enum AVPixelFormat pix_fmt,
+                                 const int linesizes[4])
+ {
+@@ -958,4 +958,7 @@
+                           int dstSliceY, int dstSliceH);
+ 
++#if CONFIG_LIBVIVE_SWS_LEGACY
++#include <swscale_legacy.h>
++#else
+ static int scale_gamma(SwsInternal *c,
+                        const uint8_t * const srcSlice[], const int srcStride[],
+@@ -1207,4 +1210,5 @@
+     return ret;
+ }
++#endif
+ 
+ void sws_frame_end(SwsContext *sws)
+@@ -1520,4 +1524,7 @@
+  * Assumes planar YUV to be in YUV order instead of YVU.
+  */
++#if CONFIG_LIBVIVE_SWS_LEGACY
++#include <swscale_legacy_worker.h>
++#else
+ int attribute_align_arg sws_scale(SwsContext *sws,
+                                   const uint8_t * const srcSlice[],
+@@ -1571,2 +1578,3 @@
+     parent->slice_err[threadnr] = err;
+ }
++#endif
+--- a/libswscale/swscale_internal.h
++++ b/libswscale/swscale_internal.h
+@@ -385,4 +385,7 @@
+     uint8_t *cascaded_tmp[2][4];
+     int cascaded_mainindex;
++#if CONFIG_LIBVIVE_SWS_LEGACY
++    int cascade_produced[2]; /* Completed rows in each intermediate image. */
++#endif
+ 
+     double gamma_value;

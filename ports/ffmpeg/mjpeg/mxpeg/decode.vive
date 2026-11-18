@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Based on FFmpeg's MxPEG decoder, Copyright (c) 2011 Anatoly Nenashev.
+import ../mjpeg_tables/scan.vive
+import state.vive
+import event.vive
+places: word
+arithmetic wrapping
+extern c get job field -> value = ff_vive_mxp_get
+extern c put job field value = ff_vive_mxp_put
+extern c dsp job = ff_vive_mxp_dsp
+extern c new_frame job index -> ok = ff_vive_mxp_new_frame
+extern c free_frame job index = ff_vive_mxp_free_frame
+extern c select_frame job index = ff_vive_mxp_select
+extern c open_jpeg job -> status = ff_vive_mxp_open_jpeg
+extern c close_jpeg job = ff_vive_mxp_close_jpeg
+extern c free_mask job which = ff_vive_mxp_free_mask
+extern c new_mask job which bytes -> ok = ff_vive_mxp_new_mask
+extern c update_mask job at length already -> complete = ff_vive_mxp_update_mask
+extern c note job event = ff_vive_mxp_note
+extern c bind job at length = ff_vive_mxp_bind
+extern c skip job length = ff_vive_mxp_skip
+extern c tell job -> used = ff_vive_mxp_tell
+extern c marker job code -> status = ff_vive_mxp_marker
+extern c shape job reference -> width height format has_data = ff_vive_mxp_shape
+extern c plane job reference index -> present pitch = ff_vive_mxp_plane
+extern c buffer job reference -> status = ff_vive_mxp_buffer
+extern c mark_frame job key = ff_vive_mxp_mark_frame
+extern c reference job with_mask = ff_vive_mxp_reference
+extern c frame_ref job -> status = ff_vive_mxp_frame_ref
+extern c output job yes = ff_vive_mxp_output
+
+namespace mxpeg
+
+fn init job nomem -> rc
+  dsp(job)?
+  a = new_frame(job, 0)?
+  b = new_frame(job, 1)?
+  if !a || !b return nomem
+  select_frame(job, 0)?
+  code = open_jpeg(job)?
+  return code
+
+fn close job
+  close_jpeg(job)?
+  free_frame(job, 0)?
+  free_frame(job, 1)?
+  put(job, mxpeg_state_mask_size[0], 0)?
+  free_mask(job, 0)?
+  free_mask(job, 1)?
+
+private fn mask src:bytes job at size einval nomem -> status
+  width, height = src.u16le[at + 4], src.u16le[at + 6]
+  put(job, mxpeg_state_mb_width[0], width)?
+  put(job, mxpeg_state_mb_height[0], height)?
+  n = (width * height + 7) >> 3
+  if n > size - 12
+    note(job, mxpeg_event_short_mask[0])?
+    return einval
+  current = get(job, mxpeg_state_mask_size[0])?
+  if current != n
+    put(job, mxpeg_state_mask_size[0], 0)?
+    free_mask(job, 0)?
+    ok = new_mask(job, 0, n)?
+    if !ok
+      note(job, mxpeg_event_alloc_mask[0])?
+      return nomem
+    free_mask(job, 1)?
+    ok = new_mask(job, 1, n)?
+    if !ok
+      note(job, mxpeg_event_alloc_completion[0])?
+      return nomem
+    put(job, mxpeg_state_mask_size[0], n)?
+  was = get(job, mxpeg_state_complete[0])?
+  now = update_mask(job, at + 12, n, was)?
+  put(job, mxpeg_state_got_mask[0], 1)?
+  if !was
+    put(job, mxpeg_state_complete[0], now)?
+  return 0
+
+private fn metadata src:bytes job at length comment einval nomem -> rc
+  if length < 2 return 0
+  declared = src.u16be[at]
+  code = 0
+  if comment && declared > 14 && declared <= length
+    if src.u16be[at + 2] == 0x4d58 && src[at + 4] == 77
+      code = mask(src, job, at + 2, declared - 2, einval, nomem)?
+  actual = length
+  if declared < actual
+    actual = declared
+  skip(job, actual)?
+  return code
+
+private fn dimensions job -> matches available
+  w = get(job, mxpeg_state_width[0])?
+  h = get(job, mxpeg_state_height[0])?
+  cols = get(job, mxpeg_state_mb_width[0])?
+  rows = get(job, mxpeg_state_mb_height[0])?
+  if (w + 15) >> 4 != cols || (h + 15) >> 4 != rows
+    note(job, mxpeg_event_size_mismatch[0])?
+    return 0, 0
+  rw, rh, rf, ready = shape(job, 1)?
+  if !ready return 1, 0
+  plane_id = 0
+  while plane_id < 4
+    p, pitch = plane(job, 0, plane_id)?
+    r, stride = plane(job, 1, plane_id)?
+    if p != r || pitch != stride
+      note(job, mxpeg_event_plane_mismatch[0])?
+      return 0, 1
+    plane_id += 1
+  cw, ch, cf, current = shape(job, 0)?
+  if rw != cw || rh != ch || rf != cf
+    note(job, mxpeg_event_frame_mismatch[0])?
+    return 0, 1
+  return 1, 1
+
+private fn scan job -> status
+  sof = get(job, mxpeg_state_got_sof[0])?
+  if !sof
+    note(job, mxpeg_event_missing_sof[0])?
+    return 0
+  pic = get(job, mxpeg_state_picture[0])?
+  present = get(job, mxpeg_state_got_mask[0])?
+  if !pic
+    first = get(job, mxpeg_state_first[0])?
+    if first
+      note(job, mxpeg_event_first_no_sof[0])?
+      return 0
+    if !present
+      note(job, mxpeg_event_missing_mask[0])?
+      return 0
+    rc = buffer(job, 0)?
+    if rc >= 0x8000000000000000 return rc
+    mark_frame(job, 0)?
+    put(job, mxpeg_state_picture[0], 1)?
+  else
+    mark_frame(job, 1)?
+  if present
+    fits, ready = dimensions(job)?
+    if !fits return 0
+    if !ready
+      rc = buffer(job, 1)?
+      if rc >= 0x8000000000000000 return rc
+  reference(job, present)?
+  code = marker(job, 218)?
+  if code >= 0x8000000000000000
+    strict = get(job, mxpeg_state_explode[0])?
+    if strict return code
+  return 0
+
+fn frame src:bytes job invalid einval nomem unsupported -> result
+  discard = get(job, mxpeg_state_discard[0])?
+  if discard return unsupported
+  put(job, mxpeg_state_picture[0], 0)?
+  put(job, mxpeg_state_got_mask[0], 0)?
+  sof = get(job, mxpeg_state_got_sof[0])?
+  put(job, mxpeg_state_got_sof[0], sof != 0)?
+  pos = 0
+  while pos < src.len
+    after, code = jpeg_find_marker_from(src, pos)?
+    pos = after
+    if code == 0
+      goto finished
+    left = src.len - pos
+    bind(job, pos, left)?
+    if code >= 224 && code <= 239
+      rc = metadata(src, job, pos, left, 0, einval, nomem)?
+    if code == 216
+      present = get(job, mxpeg_state_picture[0])?
+      if present
+        goto finished
+    if code == 217
+      goto finished
+    if code == 219 || code == 196
+      rc = marker(job, code)?
+      if rc >= 0x8000000000000000
+        event = if code == 219 then mxpeg_event_quant_error[0] else mxpeg_event_huffman_error[0]
+        note(job, event)?
+        return rc
+    if code == 254
+      rc = metadata(src, job, pos, left, 1, einval, nomem)?
+      if rc >= 0x8000000000000000 return rc
+    if code == 192
+      count = get(job, mxpeg_state_got_sof[0])?
+      if count > 1
+        note(job, mxpeg_event_multiple_sof[0])?
+        return invalid
+      rc = marker(job, code)?
+      if rc >= 0x8000000000000000
+        note(job, mxpeg_event_sof_error[0])?
+        put(job, mxpeg_state_got_sof[0], 0)?
+        return rc
+      interlaced = get(job, mxpeg_state_interlaced[0])?
+      if interlaced
+        note(job, mxpeg_event_interlaced[0])?
+        put(job, mxpeg_state_got_sof[0], 0)?
+        return einval
+      put(job, mxpeg_state_got_sof[0], count + 1)?
+    if code == 218
+      rc = scan(job)?
+      if rc >= 0x8000000000000000 return rc
+    used = tell(job)?
+    pos += used
+  finished:
+  got = get(job, mxpeg_state_picture[0])?
+  if got
+    rc = frame_ref(job)?
+    if rc >= 0x8000000000000000 return rc
+    output(job, 1)?
+    index = get(job, mxpeg_state_picture_index[0])?
+    index ^= 1
+    put(job, mxpeg_state_picture_index[0], index)?
+    select_frame(job, index)?
+    complete = get(job, mxpeg_state_complete[0])?
+    if !complete
+      masked = get(job, mxpeg_state_got_mask[0])?
+      if !masked
+        put(job, mxpeg_state_complete[0], 1)?
+      else
+        output(job, 0)?
+  return pos

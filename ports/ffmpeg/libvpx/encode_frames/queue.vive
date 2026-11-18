@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c link_next slot -> following = ff_vive_vpx_link_next
+extern c link_frame slot node -> tail = ff_vive_vpx_link_frame
+extern c queue_front job -> size = ff_vive_vpx_queue_front
+extern c queue_pop job = ff_vive_vpx_queue_pop
+extern c sdk_packet job -> found kind = ff_vive_vpx_sdk_packet
+extern c direct_packet job -> size = ff_vive_vpx_direct_packet
+extern c retain_packet job -> status = ff_vive_vpx_retain_packet
+extern c save_statistics job -> status = ff_vive_vpx_save_statistics
+extern c save_psnr job = ff_vive_vpx_save_psnr
+
+# Each SDK packet is borrowed only until the next call into libvpx. The first
+# visible output can be copied directly. Save further packets and alpha frames.
+fn vpx_drain_packets job alpha head output frame_kind stats_kind psnr_kind -> result
+  size = 0
+  if !alpha && head
+    size = queue_front(job)?
+    if (size >> 63) != 0 return size
+    queue_pop job?
+  found, kind = sdk_packet(job)?
+  while found
+    if kind == frame_kind
+      if !alpha && size == 0
+        size = direct_packet(job)?
+        if (size >> 63) != 0 return size
+      else
+        r = retain_packet(job)?
+        if (r >> 63) != 0 return r
+    if output && kind == stats_kind
+      r = save_statistics(job)?
+      if (r >> 63) != 0 return r
+    if output && kind == psnr_kind
+      save_psnr job?
+    found, kind = sdk_packet(job)?
+  return size
+
+fn vpx_append_frame start node -> tail
+  slot = start
+  following = link_next(slot)?
+  while following
+    slot = following
+    following = link_next(slot)?
+  return link_frame(slot, node)?
+
+extern c allocate_output job -> status = ff_vive_vpx_output_buffer
+extern c write_output job = ff_vive_vpx_output_data
+extern c write_stats job has_error = ff_vive_vpx_output_stats
+extern c write_alpha job -> status = ff_vive_vpx_output_alpha
+extern c finish_output job -> status size = ff_vive_vpx_output_finish
+
+fn vpx_store_frame job has_error alpha -> result
+  r = allocate_output(job)?
+  if (r >> 63) != 0 return r
+  write_output job?
+  write_stats job has_error?
+  if alpha
+    r = write_alpha(job)?
+    if (r >> 63) != 0 return r
+  r, size = finish_output(job)?
+  if (r >> 63) != 0 return r
+  return size

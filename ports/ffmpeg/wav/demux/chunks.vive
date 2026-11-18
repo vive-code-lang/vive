@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SMV video, RIFF chapters and embedded metadata in FFmpeg's WAV reader.
+import io.vive
+places: word
+arithmetic wrapping
+extern c new_video ctx wav -> stream = ff_vive_wd_video_new
+extern c video_type st = ff_vive_wd_video_type
+extern c video_width st size = ff_vive_wd_video_width
+extern c video_height st size = ff_vive_wd_video_height
+extern c video_extra st size -> status = ff_vive_wd_video_extra
+extern c video_start wav offset = ff_vive_wd_video_offset
+extern c video_block wav size = ff_vive_wd_video_block
+extern c video_clock st bits rate = ff_vive_wd_clock
+extern c duration st samples = ff_vive_wd_set_duration
+extern c video_frames wav count = ff_vive_wd_video_frames
+extern c video_config st frames = ff_vive_wd_video_config
+extern c audio_rate st -> rate = ff_vive_wd_rate
+extern c chapter ctx id rate offset -> made = ff_vive_wd_chapter
+extern c chapters ctx -> count = ff_vive_wd_chapters
+extern c chapter_id ctx index -> id = ff_vive_wd_chapter_id
+extern c noescape read_label io amount edit dst:mutbytes = ff_vive_wd_label_read
+extern c noescape title ctx index, text:bytes = ff_vive_wd_label_set
+extern c riff_info ctx size = ff_vive_wd_info
+extern c id3_read ctx -> extra = ff_vive_wd_id3_read
+extern c id3_apic ctx extra = ff_vive_wd_id3_apic
+extern c id3_chapters ctx extra = ff_vive_wd_id3_chapters
+extern c id3_priv ctx extra = ff_vive_wd_id3_priv
+extern c id3_free extra = ff_vive_wd_id3_free
+
+fn wd_smv ctx io wav nomem invalid -> result
+  wd_log(ctx, 8, 0, 0)?
+  st = new_video(ctx, wav)?
+  if !st return nomem
+  ignored = wd_uint(io, 1)?
+  video_type(st)?
+  w = wd_uint(io, 3)?
+  video_width(st, w)?
+  h = wd_uint(io, 3)?
+  video_height(st, h)?
+  rc = video_extra(st, 4)?
+  if rc >> 63
+    wd_log(ctx, 9, 0, 0)?
+    return rc
+  size = wd_uint(io, 3)?
+  here = wd_tell(io)?
+  video_start(wav, here + (size - 5) * 3)?
+  ignored = wd_uint(io, 3)?
+  block = wd_uint(io, 3)?
+  video_block(wav, block)?
+  if !block return invalid
+  rate = wd_uint(io, 3)?
+  video_clock(st, 32, rate)?
+  frames = wd_uint(io, 3)?
+  duration(st, frames)?
+  ignored = wd_uint(io, 3)?
+  ignored = wd_uint(io, 3)?
+  group = wd_uint(io, 3)?
+  video_frames(wav, group)?
+  if group > 65536
+    wd_log(ctx, 10, 0, 0)?
+    return invalid
+  video_config(st, group)?
+  return 0
+
+fn wd_cues ctx io st size got_format invalid nomem -> status
+  if size < 4 || !got_format return 0
+  rate = audio_rate(st)?
+  if !rate || rate >> 63 return 0
+  n = wd_uint(io, 4)?
+  if size < n * 24 + 4 return 0
+  for i in 0..n
+    id = wd_uint(io, 4)?
+    stopped = wd_eof(io)?
+    if stopped return invalid
+    at = wd_move(io, 16, 1)?
+    off = wd_uint(io, 4)?
+    made = chapter(ctx, id, rate, off)?
+    if !made return nomem
+  return 0
+
+fn wd_list ctx io size end invalid edit label:mutbytes -> status
+  if size < 4
+    wd_log(ctx, 11, 0, 0)?
+    return invalid
+  kind = wd_uint(io, 4)?
+  if kind == 0x4f464e49
+    riff_info(ctx, size - 4)?
+  else if kind == 0x6c746461
+    n = chapters(ctx)?
+    if !n return 0
+    label_loop:
+    at = wd_tell(io)?
+    if (at ^ 0x8000000000000000) >= (end ^ 0x8000000000000000) return 0
+    stopped = wd_eof(io)?
+    if stopped return 0
+    tag = wd_uint(io, 4)?
+    if tag != 0x6c62616c return 0
+    width = wd_uint(io, 4)?
+    if width < 5 return 0
+    id = wd_uint(io, 4)?
+    read_label(io, width - 4, edit label)?
+    at = wd_tell(io)?
+    moved = wd_move(io, at & 1, 1)?
+    i = 0
+    while 1
+      n = chapters(ctx)?
+      if i >= n
+        break
+      key = chapter_id(ctx, i)?
+      if key == id
+        title(ctx, i, label)?
+        break
+      i += 1
+    goto label_loop
+  return 0
+
+fn wd_id3 ctx
+  extra = id3_read(ctx)?
+  if extra
+    id3_apic(ctx, extra)?
+    id3_chapters(ctx, extra)?
+    id3_priv(ctx, extra)?
+  id3_free(extra)?

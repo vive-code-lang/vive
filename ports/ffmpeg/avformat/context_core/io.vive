@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/avformat.c, copyright (c) 2000–2002 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+extern c list_at context index -> text = ff_vive_fio_list_at
+extern c store_list context index text = ff_vive_fio_store_list
+extern c duplicate text -> copy = ff_vive_fio_duplicate
+extern c copy_error context = ff_vive_fio_copy_error
+extern c decompose url -> outcome span = ff_vive_fio_decompose
+extern c write_scheme scheme url length = ff_vive_fio_write_scheme
+extern c matches scheme list -> yes = ff_vive_fio_matches
+extern c rejected context scheme field = ff_vive_fio_rejected
+extern c release_url context = ff_vive_fio_release_url
+extern c take_url context url = ff_vive_fio_take_url
+extern c close_io context io -> outcome = ff_vive_fio_close_io
+extern c clear_io slot = ff_vive_fio_clear_io
+
+namespace format_io
+
+# Entries published before an allocation fails remain owned by the destination.
+fn copy_lists dst src nomem -> status
+  for field in 0..4
+    text = list_at(src, field)?
+    if text
+      copy = duplicate(text)?
+      if !copy
+        copy_error(dst)?
+        return nomem
+      store_list(dst, field, copy)?
+  return 0
+
+fn intra_only found media props -> yes
+  if !found return 0
+  if media == 0 || media == 1 return props & 1
+  return 1
+
+fn set_url context url
+  release_url(context)?
+  take_url(context, url)?
+
+fn check_url context url scheme capacity invalid nomem -> status
+  ret, span = decompose(url)?
+  if ret >> 63 return ret
+  # The URL service includes the colon in a scheme's span. A bare path
+  # has an empty span and the matcher must see an empty protocol name.
+  length = 0
+  if span
+    length = min(span - 1, capacity - 1)
+  write_scheme(scheme, url, length)?
+  allow = list_at(context, 2)?
+  if allow
+    accepted = matches(scheme, allow)?
+    if !accepted
+      rejected(context, scheme, 2)?
+      return invalid
+  deny = list_at(context, 3)?
+  if deny
+    if matches(scheme, deny)?
+      rejected(context, scheme, 3)?
+      return invalid
+  copy = duplicate(url)?
+  if !copy return nomem
+  set_url(context, copy)?
+  return 0
+
+fn close context slot io -> status
+  ret = 0
+  if io
+    ret = close_io(context, io)?
+  clear_io(slot)?
+  return ret

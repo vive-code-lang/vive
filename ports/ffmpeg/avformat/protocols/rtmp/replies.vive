@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../http/text.vive
+places: word
+arithmetic wrapping
+
+extern c reply_packet job channel type size -> result = ff_vive_rtmp_reply_packet
+extern c noescape string job, text:bytes = ff_vive_rtmp_reply_string
+extern c noescape field job, text:bytes = ff_vive_rtmp_reply_field
+extern c num job n = ff_vive_rtmp_reply_num
+extern c sequence job = ff_vive_rtmp_reply_sequence
+extern c emit_word job bytes val = ff_vive_rtmp_reply_word
+extern c mark job byte = ff_vive_rtmp_reply_mark
+extern c reply_post job -> status = ff_vive_rtmp_reply_post
+extern c extra job = ff_vive_rtmp_reply_extra
+extern c file_reply job description = ff_vive_rtmp_reply_file
+extern c new_stream job next = ff_vive_rtmp_new_stream
+
+# The response object is serialized through the same AMF ABI as client invokes.
+private fn pair job, key text:bytes
+  field(job, key)?
+  string(job, text)?
+
+fn rtmp_server_reply job kind bandwidth chunk stream -> result
+  if kind < 4
+    type, size = 5, 4
+    if kind == 1
+      type, size = 6, 5
+    else if kind == 2
+      type, size = 4, 6
+    else if kind == 3
+      type = 1
+    opened = reply_packet(job, 2, type, size)?
+    if opened >> 63 != 0 return opened
+    if kind == 2
+      emit_word job 2 0 ?
+      emit_word job 4 stream ?
+    else if kind == 3
+      emit_word job 4 chunk ?
+    else
+      emit_word job 4 bandwidth ?
+      if kind == 1
+        emit_word job 1 2 ?
+    return reply_post(job)?
+  opened = reply_packet(job, 3, 20, 4096)?
+  if opened >> 63 != 0 return opened
+  if kind == 4
+    string(job, "_result")?
+    sequence job ?
+    mark job 3 ?
+    pair(job, "fmsVer", "FMS/3,0,1,123")?
+    field(job, "capabilities")?
+    num job 31 ?
+    mark job 9 ?
+    mark job 3 ?
+    pair(job, "level", "status")?
+    pair(job, "code", "NetConnection.Connect.Success")?
+    pair(job, "description", "Connection succeeded.")?
+    field(job, "objectEncoding")?
+    num job 0 ?
+    mark job 9 ?
+  else if kind == 5
+    string(job, "onBWDone")?
+    num job 0 ?
+    mark job 5 ?
+    num job 8192 ?
+  else if kind == 6
+    string(job, "onFCPublish")?
+  else if kind == 7 || kind == 8
+    extra job ?
+    string(job, "onStatus")?
+    num job 0 ?
+    mark job 5 ?
+    mark job 3 ?
+    pair(job, "level", "status")?
+    if kind == 7
+      pair(job, "code", "NetStream.Play.Start")?
+      pair(job, "description", "playing stream")?
+    else
+      pair(job, "code", "NetStream.Publish.Start")?
+      field(job, "description")?
+      file_reply job 1 ?
+      field(job, "details")?
+      file_reply job 0 ?
+    mark job 9 ?
+  else
+    string(job, "_result")?
+    sequence job ?
+    mark job 5 ?
+    if kind == 10
+      n = (stream + 1) & 0xffffffff
+      if n == 0 || n == 2
+        n += 1
+      new_stream job n ?
+      num job n ?
+  return reply_post(job)?
+
+extern c next_command job -> status kind = ff_vive_rtmp_next_command
+extern c process_control job kind -> result = ff_vive_rtmp_process_control
+extern c drop_incoming job = ff_vive_rtmp_drop_incoming
+extern c server_log job event = ff_vive_rtmp_server_log
+extern c first_cmd job -> result connect = ff_vive_rtmp_first_cmd
+extern c read_seq job -> result = ff_vive_rtmp_read_seq
+extern c read_null job -> result = ff_vive_rtmp_read_null
+extern c check_app job = ff_vive_rtmp_check_app
+extern c read_filename job -> result = ff_vive_rtmp_read_filename
+extern c server_state job state = ff_vive_rtmp_server_state
+
+fn rtmp_server_connect job bw chunk invalid unknown -> result
+  more:
+  next_command job ret kind ?
+  if ret >> 63 != 0 return ret
+  if kind != 20
+    if kind == 1 || kind == 5 || kind == 6
+      ret = process_control(job, kind)?
+    else if kind == 2
+      server_log job 0 ?
+      ret = unknown
+    else if kind == 3
+      server_log job 1 ?
+    else
+      server_log job 2 ?
+    drop_incoming job ?
+    if ret >> 63 != 0 return ret
+    drop ret, kind
+    goto more
+  first_cmd job parsed connect ?
+  if parsed >> 63 != 0 || connect == 0
+    event = if parsed >> 63 != 0 then 3 else 4
+    server_log job event ?
+    drop_incoming job ?
+    return invalid
+  sequence_read = read_seq(job)?
+  if sequence_read != 0
+    server_log job 5 ?
+  check_app job ?
+  drop_incoming job ?
+  status = 0
+  static for id in [0,1,2,3,4,5]
+    status = rtmp_server_reply(job, id, bw, chunk, 0)?
+    if status >> 63 != 0 return status
+  return status
+
+fn rtmp_server_invoke job, method:bytes stream invalid -> result
+  seq = read_seq(job)?
+  if seq != 0 return seq
+  nil = read_null(job)?
+  if nil != 0 return nil
+  fc = http_equal(method, "FCPublish", 0)?
+  pub = http_equal(method, "publish", 0)?
+  if fc != 0 || pub != 0
+    ret = read_filename(job)?
+    if ret != 0 return ret
+    server_state job 6 ?
+  if fc != 0 return rtmp_server_reply(job, 6, 0, 0, stream)?
+  if pub != 0 || http_equal(method, "play", 0)? != 0
+    began = rtmp_server_reply(job, 2, 0, 0, stream)?
+    if began >> 63 != 0 return began
+    if pub != 0 return rtmp_server_reply(job, 8, 0, 0, stream)?
+    server_state job 7 ?
+    return rtmp_server_reply(job, 7, 0, 0, stream)?
+  if http_equal(method, "createStream", 0)? != 0 return rtmp_server_reply(job, 10, 0, 0, stream)?
+  return rtmp_server_reply(job, 9, 0, 0, stream)?

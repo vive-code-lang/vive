@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow picture samples, copyright 2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+fn snow_scale_residual edit data:mutbytes width big
+  for x in 0..width
+    value = data.u16(big)[2 * x]
+    data.u16(big)[2 * x] = (value << 4) & 65535
+
+fn snow_copy_samples src:bytes edit dst:mutbytes source source_pitch target target_pitch width height
+  for y in 0..height
+    for x in 0..width
+      dst[target + y * target_pitch + x] = src[source + y * source_pitch + x]

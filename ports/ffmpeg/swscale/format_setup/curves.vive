@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+private ambient to_wide f64.native_expr pow(x0 / bits(0x40affe0000000000), x1) * bits(0x40efffe000000000)
+private ambient to_narrow f64.native_expr pow(x0 / bits(0x40efffe000000000), x1) * bits(0x40affe0000000000)
+private ambient current_round f64.rint
+private ambient input_coordinate f64.from_u32
+private ambient integer f64.trunc_i32
+
+namespace swt
+
+# Each public transform holds one input table in 12-bit index space and
+# one output table in 16-bit index space. lrint follows the active rounding
+# mode on the initializing thread.
+fn curves edit wide:mutbytes edit narrow:mutbytes, wide_power narrow_power big
+  let a b x y z:f64
+  fp.from_bits a wide_power
+  fp.from_bits b narrow_power
+  for i in 0..(wide.len >> 1)
+    x = input_coordinate(i)?
+    y = to_wide(x,a)?
+    z = current_round(y)?
+    value = integer(z)?
+    wide.u16(big)[2 * i] = value
+    drop x, y, z
+  for i in 0..(narrow.len >> 1)
+    x = input_coordinate(i)?
+    y = to_narrow(x,b)?
+    z = current_round(y)?
+    value = integer(z)?
+    narrow.u16(big)[2 * i] = value
+    drop x, y, z
+
+fn matrix edit output:mutbytes, rgb big
+  if rgb
+    output.u16(big)[0] = 1689
+    output.u16(big)[2] = 1464
+    output.u16(big)[4] = 739
+    output.u16(big)[6] = 871
+    output.u16(big)[8] = 2929
+    output.u16(big)[10] = 296
+    output.u16(big)[12] = 79
+    output.u16(big)[14] = 488
+    output.u16(big)[16] = 3891
+    return
+  output.u16(big)[0] = 13270
+  output.u16(big)[2] = 0xe769
+  output.u16(big)[4] = 0xf807
+  output.u16(big)[6] = 0xf07f
+  output.u16(big)[8] = 7682
+  output.u16(big)[10] = 170
+  output.u16(big)[12] = 228
+  output.u16(big)[14] = 0xfcbd
+  output.u16(big)[16] = 4329

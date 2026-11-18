@@ -1,0 +1,340 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg x265 encoder configuration, Copyright (c) 2013–2014 Derek Buitenhuis.
+import ../../../../core/std/ambient_f32.vive
+private ambient config_less f32.lt
+places: word
+arithmetic wrapping
+
+extern c errors job -> invalid data nomem bug unsupported bad_name bad_value = ff_vx265_errors
+extern c descriptor job -> depth cw ch components rgb alpha fmt j420 j422 j444 = ff_vx265_descriptor
+extern c bind_api job depth -> found = ff_vx265_bind_api
+extern c allocate_params job -> found = ff_vx265_allocate_params
+extern c apply_preset job -> status = ff_vx265_apply_preset
+extern c library_build job -> build = ff_vx265_library_build
+extern c video job -> w h workers flags fn fd tn td = ff_vx265_video
+extern c get_verbosity job -> base offset = ff_vx265_get_verbosity
+extern c set_video job w h workers pn pd psnr open_gop log = ff_vx265_set_video
+extern c set_ctu job size = ff_vx265_set_ctu
+extern c color job -> range pri trc matrix location = ff_vx265_color
+extern c signal_range job full = ff_vx265_signal_range
+extern c color_description job pri trc matrix = ff_vx265_color_description
+extern c preferred_transfer job trc = ff_vx265_preferred_transfer
+extern c location_present job enabled = ff_vx265_location_present
+extern c chroma_location job value = ff_vx265_chroma_location
+extern c sar job -> num den = ff_vx265_sar
+extern c parse_sar job num den limit -> status = ff_vx265_parse_sar
+extern c rgb_matrix job = ff_vx265_rgb_matrix
+extern c color_space job csp = ff_vx265_color_space
+extern c metadata job -> cll display = ff_vx265_metadata
+extern c store_cll job = ff_vx265_store_cll
+extern c display_component job dest source scale = ff_vx265_display_component
+extern c parse_display job -> status = ff_vx265_parse_display
+extern c numbers job index -> value = ff_vx265_numbers
+extern c parse_int job key value -> status = ff_vx265_parse_int
+extern c parse_float job key bits length -> status = ff_vx265_parse_float
+extern c rate_values job -> bitrate buffer maximum = ff_vx265_rate_values
+extern c abr job kbps = ff_vx265_abr
+extern c vbv job buffer maximum -> actual_size actual_max actual_rate = ff_vx265_vbv
+extern c allocate_cpb job -> found = ff_vx265_allocate_cpb
+extern c set_cpb job buffer maximum mean = ff_vx265_set_cpb
+extern c repeat_headers job = ff_vx265_repeat_headers
+extern c next_option job -> found = ff_vx265_next_option
+extern c option_key_byte job at -> value = ff_vx265_option_key_byte
+extern c parse_option job -> status = ff_vx265_parse_option
+extern c controls job -> stats profile = ff_vx265_controls
+extern c parse_stats job -> status = ff_vx265_parse_stats
+extern c occupancy job -> buffer initial fraction = ff_vx265_occupancy
+extern c set_occupancy job bits = ff_vx265_set_occupancy
+extern c profile_apply job -> status = ff_vx265_profile_apply
+extern c capabilities job -> dovi alpha = ff_vx265_capabilities
+extern c configure_dovi job -> status profile compatibility = ff_vx265_configure_dovi
+extern c set_dovi job profile = ff_vx265_set_dovi
+extern c parse_alpha job -> status = ff_vx265_parse_alpha
+extern c open_encoder job -> found = ff_vx265_open_encoder
+extern c encoder_headers job -> size padding = ff_vx265_encoder_headers
+extern c allocate_extra job size -> found = ff_vx265_allocate_extra
+extern c install_extra job size padded = ff_vx265_install_extra
+extern c close_encoder job = ff_vx265_close_encoder
+extern c note job event arg = ff_vx265_config_note
+extern c choices job group index -> entry = ff_vx265_choices
+extern c log_choice job entry = ff_vx265_log_choice
+
+private fn positive value -> yes
+  return value != 0 && (value >> 63) == 0
+
+private fn kilos value -> scaled
+  if value >> 63
+    return 0 - ((0 - value) / 1000)
+  return value / 1000
+
+private fn at_least_zero_f32 bits -> yes
+  if (bits & 0x7fffffff) == 0 return 1
+  let value zero:f32
+  fp.from_bits value bits ?
+  fp.from_bits zero 0 ?
+  return config_less(zero, value)?
+
+private fn verbosity value -> level
+  if value >> 63
+    if value <= 0xfffffffffffffff8 return 0
+    return 1
+  if value <= 16 return 1
+  if value <= 24 return 2
+  if value <= 32 return 3
+  if value <= 48 return 4
+  return 5
+
+# x265 exposes null-terminated lists of accepted presets, tunes and profiles.
+private fn show_choices job group
+  note(job, 2, group)?
+  i = 0
+  while 1
+    item = choices(job, group, i)?
+    if item == 0
+      break
+    log_choice(job, item)?
+    i += 1
+  note(job, 3, 0)?
+
+private fn vui job cw ch components rgb full_fmt bad_value invalid_data bug -> status
+  range, pri, trc, matrix, loc = color(job)?
+  full = if range == 0 then rgb != 0 || full_fmt != 0 else range == 2
+  signal_range(job, full)?
+  if pri != 2 || trc != 2 || matrix != 2
+    color_description(job, pri, trc, matrix)?
+    if trc == 18
+      preferred_transfer(job, trc)?
+  located = loc != 0 && cw == 1 && ch == 1
+  location_present(job, located)?
+  if located
+    chroma_location(job, loc - 1)?
+  n, d = sar(job)?
+  if positive(n)? && positive(d)?
+    rc = parse_sar(job, n, d, 65535)?
+    if rc == bad_value
+      note(job, 5, 0)?
+      return invalid_data
+  if cw == 0
+    if components == 1
+      version = library_build(job)?
+      if version < 85
+        note(job, 6, version)?
+        return invalid_data
+      color_space(job, 0)?
+    else
+      if rgb
+        rgb_matrix(job)?
+      color_space(job, 3)?
+  else if cw == 1
+    csp = if ch == 1 then 1 else 2
+    color_space(job, csp)?
+  else
+    note(job, 7, 0)?
+    return bug
+  return 0
+
+# The mastering-display string orders coordinates G, B, R, W, max and min.
+private table display_order u8
+  2 3 4 5 0 1 6 7 8 9
+end
+
+private fn hdr job bad_value invalid -> status
+  cll, display = metadata(job)?
+  if cll
+    store_cll job ?
+  if display
+    for i in 0..10
+      scale = if i < 8 then 50000 else 10000
+      display_component(job, i, Word(display_order[i]), scale)?
+    rc = parse_display(job)?
+    if rc == bad_value
+      note(job, 8, 0)?
+      note(job, 9, invalid)?
+      return invalid
+  return 0
+
+# QP, qpmin, qpmax, qpstep, qblur, qcomp, ipratio, pbratio,
+# keyint, min-keyint, bframes and ref are in FFmpeg's setter order.
+private fn argument job key bad_value invalid -> status
+  value = numbers(job, key)?
+  rc = 0
+  if key >= 4 && key < 8
+    if !at_least_zero_f32(value)? return 0
+    rc = parse_float(job, key, value, 256)?
+  else
+    if value >> 63 return 0
+    if key == 9 && value == 0 return 0
+    rc = parse_int(job, key, value)?
+  if rc == bad_value
+    note(job, 10, key)?
+    return invalid
+  return 0
+
+private fn rate_control job bad_value invalid nomem -> status
+  rate, buffer, maximum = rate_values(job)?
+  crf = numbers(job, 12)?
+  if at_least_zero_f32(crf)?
+    rc = parse_float(job, 12, crf, 6)?
+    if rc == bad_value
+      note(job, 11, 0)?
+      return invalid
+  else if positive(rate)?
+    abr(job, rate / 1000)?
+  else
+    rc = argument(job, 0, bad_value, invalid)?
+    if rc != 0 return rc
+  for key in 1..8
+    rc = argument(job, key, bad_value, invalid)?
+    if rc != 0 return rc
+  b = kilos(buffer)?
+  m = kilos(maximum)?
+  stored_size, stored_max, stored_rate = vbv(job, b, m)?
+  cpb = allocate_cpb(job)?
+  if cpb == 0 return nomem
+  set_cpb(job, stored_size * 1000, stored_max * 1000, stored_rate * 1000)?
+  return 0
+
+private table alpha_name u8
+  97 108 112 104 97
+end
+
+private fn alpha_option job -> yes
+  for i in 0..5
+    c = option_key_byte(job, i)?
+    if c != Word(alpha_name[i]) return 0
+  return 1
+
+private fn options job components bad_name bad_value invalid -> status
+  while 1
+    found = next_option(job)?
+    if found == 0
+      break
+    if alpha_option(job)?
+      if components != 4
+        note(job, 13, 0)?
+        return invalid
+      note(job, 12, 0)?
+    else
+      rc = parse_option(job)?
+      if rc == bad_name
+        note(job, 14, 0)?
+      else if rc == bad_value
+        note(job, 15, 0)?
+  return 0
+
+private fn passes job flags bad_value invalid -> status
+  pass = 0
+  if flags & 0x200
+    pass = 1
+  else if flags & 0x400
+    pass = 2
+  if pass
+    rc = parse_int(job, 13, pass)?
+    if rc == bad_value
+      note(job, 16, 0)?
+      return invalid
+  stats, requested_profile = controls(job)?
+  if stats
+    rc = parse_stats(job)?
+    if rc == bad_value
+      note(job, 17, 0)?
+      return invalid
+  buf, initial, fraction = occupancy(job)?
+  if buf != 0 && positive(initial)? && initial > 1000 && fraction == 0x3feccccccccccccd
+    let number divisor result:f32
+    number = ambient_f32_from_u32(initial)?
+    divisor = ambient_f32_from_u32(1000)?
+    result = ambient_f32_div(number, divisor)?
+    set_occupancy(job, result.bits)?
+  if requested_profile
+    rc = profile_apply(job)?
+    if rc >> 63
+      note(job, 18, 0)?
+      show_choices(job, 2)?
+      return invalid
+  return 0
+
+fn x265_header_bytes nal:bytes dst:mutbytes
+  for i in 0..nal.len
+    dst[i] = nal[i]
+  for i in nal.len..dst.len
+    dst[i] = 0
+
+fn x265_config_init job -> status
+  invalid, invalid_data, nomem, bug, unsupported, bad_name, bad_value = errors(job)?
+  depth, cw, ch, components, rgb, alpha, fmt, j420, j422, j444 = descriptor(job)?
+  full_fmt = fmt == j420 || fmt == j422 || fmt == j444
+  found = bind_api(job, depth)?
+  if found == 0
+    found = bind_api(job, 0)?
+  allocated = allocate_params(job)?
+  if allocated == 0
+    note(job, 0, 0)?
+    return nomem
+  rc = apply_preset(job)?
+  if rc >> 63
+    note(job, 1, 0)?
+    show_choices(job, 0)?
+    show_choices(job, 1)?
+    return invalid
+  w, h, workers, flags, fnum, fden, tn, td = video(job)?
+  base_level, log_offset = get_verbosity(job)?
+  selected = verbosity(base_level + log_offset)?
+  num = fnum
+  den = fden
+  if !positive(fnum)? || !positive(fden)?
+    num = td
+    den = tn
+  set_video(job, w, h, workers, num, den, (flags >> 15) & 1, (flags & 0x80000000) == 0, selected)?
+  if w >> 63 || h >> 63 || w < 64 || h < 64
+    set_ctu(job, 32)?
+  if w >> 63 || h >> 63 || w < 32 || h < 32
+    set_ctu(job, 16)?
+  if w >> 63 || h >> 63 || w < 16 || h < 16
+    note(job, 4, 0)?
+    return invalid
+  rc = vui(job, cw, ch, components, rgb, full_fmt, bad_value, invalid_data, bug)?
+  if rc != 0 return rc
+  rc = hdr(job, bad_value, invalid)?
+  if rc != 0 return rc
+  rc = rate_control(job, bad_value, invalid, nomem)?
+  if rc != 0 return rc
+  global = flags & 0x400000
+  if global == 0
+    repeat_headers job ?
+  for key in 8..12
+    rc = argument(job, key, bad_value, invalid)?
+    if rc != 0 return rc
+  rc = options(job, components, bad_name, bad_value, invalid)?
+  if rc != 0 return rc
+  rc = passes(job, flags, bad_value, invalid)?
+  if rc != 0 return rc
+  dovi, alpha_build = capabilities(job)?
+  if dovi
+    rc, profile, compatibility = configure_dovi(job)?
+    if rc >> 63 return rc
+    set_dovi(job, profile * 10 + compatibility)?
+  if alpha_build && alpha
+    rc = parse_alpha(job)?
+    if rc >> 63
+      note(job, 19, 0)?
+      return unsupported
+  opened = open_encoder(job)?
+  if opened == 0
+    note(job, 20, 0)?
+    close_encoder job ?
+    return invalid_data
+  if global
+    size, pad = encoder_headers(job)?
+    if !positive(size)?
+      note(job, 21, 0)?
+      close_encoder job ?
+      return invalid_data
+    total = size + pad
+    has_space = allocate_extra(job, total)?
+    if has_space == 0
+      note(job, 22, size)?
+      close_encoder job ?
+      return nomem
+    install_extra(job, size, total)?
+  return 0

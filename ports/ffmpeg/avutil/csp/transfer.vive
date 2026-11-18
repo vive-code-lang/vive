@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/csp.c. The native compiler can contract multiply/adds
+# within a transfer equation using its normal floating-point policy.
+import hlg.vive
+places: word
+arithmetic wrapping
+namespace csp
+
+# Extended Panasonic V-Log uses slot 19 in the native callback table.
+fn transfer_kind trc display -> kind
+  if trc == 256
+    if display == 0 return 19
+    return 0
+  if trc == 6 || trc == 14 || trc == 15 return 1
+  if display != 0
+    if trc == 7 || trc == 11 || trc == 12 return 1
+    if trc == 9 || trc == 10 return 0
+  if trc == 1 return 1
+  if trc >= 4 && trc <= 18 return trc
+  return 0
+
+# BT.709, SMPTE 240M and sRGB have a linear toe followed by a power law.
+static for (name, slope, alpha, knee, encoded_knee, power, inverse_power) in [(bt709, 0x4012000000000000, 0x3ff196b844fbe3dc, 0x3f927cbd51448945, 0x3fb4cc54fb6d1a6e, 0x3fdccccccccccccd, 0x4001c71c71c71c72), (smpte240, 0x4010000000000000, 0x3ff1c8b439581062, 0x3f9758e219652bd4, 0x3fb758e219652bd4, 0x3fdccccccccccccd, 0x4001c71c71c71c72), (srgb, 0x4029d70a3d70a3d7, 0x3ff0e147ae147ae1, 0x3f69a5c37387b719, 0x3fa4b5daa07d970d, 0x3fdaaaaaaaaaaaab, 0x4003333333333333)]
+  private ambient trc_forward_{name} f64.region_expr select(bits(0) > x0, bits(0), select(bits(knee) > x0, bits(slope) * x0, bits(alpha) * pow(x0, bits(power)) - (bits(alpha) - bits(0x3ff0000000000000))))
+  private ambient trc_inverse_{name} f64.region_expr select(bits(0) > x0, bits(0), select(bits(encoded_knee) > x0, x0 / bits(slope), pow((x0 + (bits(alpha) - bits(0x3ff0000000000000))) / bits(alpha), bits(inverse_power))))
+
+# BT.470 power-law gamma.
+static for (name, power, reciprocal) in [(gamma22, 0x400199999999999a, 0x3fdd1745d1745d17), (gamma28, 0x4006666666666666, 0x3fd6db6db6db6db7)]
+  private ambient trc_forward_{name} f64.region_expr select(bits(0) > x0, bits(0), pow(x0, bits(reciprocal)))
+  private ambient trc_inverse_{name} f64.region_expr select(bits(0) > x0, bits(0), pow(x0, bits(power)))
+
+# Logarithmic scene encodings for 100:1 and 100 sqrt(10):1 contrast.
+static for (name, floor_value, denominator) in [(logarithmic, 0x3f847ae147ae147b, 0x4000000000000000), (log_sqrt, 0x3f69e7c6e42da417, 0x4004000000000000)]
+  private ambient trc_forward_{name} f64.region_expr select(bits(floor_value) > x0, bits(0), bits(0x3ff0000000000000) + log10(x0) / bits(denominator))
+  private ambient trc_inverse_{name} f64.region_expr select(bits(0) > x0, bits(floor_value), pow(bits(0x4024000000000000), bits(denominator) * (x0 - bits(0x3ff0000000000000))))
+
+# IEC 61966-2-4 and BT.1361 extend the BT.709 curve below zero.
+static for (alpha, toe, encoded_toe, reciprocal) in [(0x3ff196b844fbe3dc, 0x3f927cbd51448945, 0x3fb4cc54fb6d1a6e, 0x4001c71c71c71c72)]
+  private ambient trc_forward_xvycc f64.native_expr select(-bits(toe) >= x0, -bits(alpha) * pow(-x0, bits(0x3fdccccccccccccd)) + (bits(alpha) - bits(0x3ff0000000000000)), select(bits(toe) > x0, bits(0x4012000000000000) * x0, bits(alpha) * pow(x0, bits(0x3fdccccccccccccd)) - (bits(alpha) - bits(0x3ff0000000000000))))
+  private ambient trc_inverse_xvycc f64.native_expr select(-bits(encoded_toe) >= x0, -pow((-x0 + (bits(alpha) - bits(0x3ff0000000000000))) / bits(alpha), bits(reciprocal)), select(bits(encoded_toe) > x0, x0 / bits(0x4012000000000000), pow((x0 + (bits(alpha) - bits(0x3ff0000000000000))) / bits(alpha), bits(reciprocal))))
+  private ambient trc_forward_bt1361 f64.native_expr select(bits(0xbf726e978d4fdf3b) >= x0, -(bits(alpha) * pow(bits(0xc010000000000000) * x0, bits(0x3fdccccccccccccd)) + (bits(alpha) - bits(0x3ff0000000000000))) / bits(0x4010000000000000), select(bits(toe) > x0, bits(0x4012000000000000) * x0, bits(alpha) * pow(x0, bits(0x3fdccccccccccccd)) - (bits(alpha) - bits(0x3ff0000000000000))))
+  private ambient trc_inverse_bt1361 f64.native_expr select(bits(0xbf94bc6a7ef9db23) >= x0, -pow((bits(0xc010000000000000) * x0 - (bits(alpha) - bits(0x3ff0000000000000))) / bits(alpha), bits(reciprocal)) / bits(0x4010000000000000), select(bits(encoded_toe) > x0, x0 / bits(0x4012000000000000), pow((x0 + (bits(alpha) - bits(0x3ff0000000000000))) / bits(alpha), bits(reciprocal))))
+
+# SMPTE ST 2084 (PQ) encodes absolute luminance with a 10,000 cd/m² peak.
+static for (c_one, c_two, c_three, m, n, inverse_m, inverse_n) in [(0x3feac00000000000, 0x4032da0000000000, 0x4032b00000000000, 0x4053b60000000000, 0x3fc4640000000000, 0x3f89f9b5860989b1, 0x40191c0d56e7162b)]
+  private ambient pq_code_power f64.native_expr pow(x0, bits(inverse_m))
+  private ambient pq_forward f64.native_expr select(bits(0) > x0, bits(0), pow((bits(c_one) + bits(c_two) * pow(x0 / bits(0x40c3880000000000), bits(n))) / (bits(0x3ff0000000000000) + bits(c_three) * pow(x0 / bits(0x40c3880000000000), bits(n))), bits(m)))
+  private ambient pq_inverse f64.native_expr select(bits(c_one) > x0, bits(0), bits(0x40c3880000000000) * pow((x0 - bits(c_one)) / (bits(c_two) - bits(c_three) * x0), bits(inverse_n)))
+
+# SMPTE ST 428 reference DCI projector.
+static for (scale, inverse_scale, reciprocal) in [(0x3fed546bbceebe8c, 0x3ff174e81b4e81b5, 0x3fd89d89d89d89d8)]
+  private ambient trc_forward_dci f64.native_expr select(bits(0) > x0, bits(0), pow(bits(scale) * x0, bits(reciprocal)))
+  private ambient trc_inverse_dci f64.native_expr select(bits(0) > x0, bits(0), bits(inverse_scale) * pow(x0, bits(0x4004cccccccccccd)))
+
+# Panasonic V-Log black level and logarithmic shoulder.
+static for (b, c, d) in [(0x3f81e108c3f3e037, 0x3fcee9ee45c358b0, 0x3fe32480e8c8abd6)]
+  private ambient trc_forward_vlog f64.native_expr select(x0 < bits(0x3f847ae147ae147b), bits(0x4016666666666666) * x0 + bits(0x3fc0000000000000), bits(c) * log10(x0 + bits(b)) + bits(d))
+  private ambient trc_inverse_vlog f64.native_expr select(x0 < bits(0x3fc72b020c49ba5e), (x0 - bits(0x3fc0000000000000)) / bits(0x4016666666666666), pow(bits(0x4024000000000000), (x0 - bits(d)) / bits(c)) - bits(b))
+
+fn scalar kind inverse, x:f64 -> result:f64
+  if kind == 8 return x
+  if kind == 18 return csp_hlg_scalar(inverse, x)?
+  if kind == 16
+    let power:f64
+    if inverse == 0
+      invoke pq_forward x result ?
+    else
+      invoke pq_code_power x power ?
+      invoke pq_inverse power result ?
+    return
+  static for (id, encode, decode) in [(1, trc_forward_bt709, trc_inverse_bt709), (4, trc_forward_gamma22, trc_inverse_gamma22), (5, trc_forward_gamma28, trc_inverse_gamma28), (7, trc_forward_smpte240, trc_inverse_smpte240), (9, trc_forward_logarithmic, trc_inverse_logarithmic), (10, trc_forward_log_sqrt, trc_inverse_log_sqrt), (11, trc_forward_xvycc, trc_inverse_xvycc), (12, trc_forward_bt1361, trc_inverse_bt1361), (13, trc_forward_srgb, trc_inverse_srgb), (17, trc_forward_dci, trc_inverse_dci), (19, trc_forward_vlog, trc_inverse_vlog)]
+    if kind == id
+      if inverse == 0
+        invoke encode x result ?
+      else
+        invoke decode x result ?
+      return
+  fail
+
+# SDR displays decode each channel then scale to the observer's luminance.
+# Keep both loops in one native region: Clang may keep intermediate RGB
+# values in registers or vectorize across the three channels.
+private ambient sdr_light f64.region_expr (x0 - x1) * x2 + x1
+private ambient sdr_signal f64.region_expr (x2 - x1) / (x0 - x1)
+
+fragment SdrCurve(layout, primitive)
+  let x y:f64
+  for i in 0..3
+    raw = rgb.layout[i * 8]?
+    fp.from_bits x raw
+    invoke primitive x y ?
+    rgb.layout[i * 8] = y.bits
+    drop x, y
+
+fragment SdrScale(layout, primitive)
+  let w b input output:f64
+  fp.from_bits w white
+  fp.from_bits b black
+  for k in 0..3
+    bits = rgb.layout[k * 8]?
+    fp.from_bits input bits
+    invoke primitive w b input output ?
+    rgb.layout[k * 8] = output.bits
+    drop input, output
+
+fragment DisplayDecode(layout, primitive)
+  expand SdrCurve(layout, primitive)
+  expand SdrScale(layout, sdr_light)
+
+fragment DisplayEncode(layout, primitive)
+  expand SdrScale(layout, sdr_signal)
+  expand SdrCurve(layout, primitive)
+
+static for (little, network, primitive, transform) in [(display_gamma22_inverse_le, display_gamma22_inverse_be, trc_inverse_gamma22, DisplayDecode), (display_gamma22_forward_le, display_gamma22_forward_be, trc_forward_gamma22, DisplayEncode), (display_gamma28_inverse_le, display_gamma28_inverse_be, trc_inverse_gamma28, DisplayDecode), (display_gamma28_forward_le, display_gamma28_forward_be, trc_forward_gamma28, DisplayEncode), (display_srgb_inverse_le, display_srgb_inverse_be, trc_inverse_srgb, DisplayDecode), (display_srgb_forward_le, display_srgb_forward_be, trc_forward_srgb, DisplayEncode)]
+  private fn little edit rgb:mutbytes, white black
+    expand transform(u64le, primitive)
+  private fn network edit rgb:mutbytes, white black
+    expand transform(u64be, primitive)
+
+fn sdr_display edit rgb:mutbytes, big kind inverse white black
+  static for (family, direction, little, network) in [(4, 0, display_gamma22_inverse_le, display_gamma22_inverse_be), (4, 1, display_gamma22_forward_le, display_gamma22_forward_be), (5, 0, display_gamma28_inverse_le, display_gamma28_inverse_be), (5, 1, display_gamma28_forward_le, display_gamma28_forward_be), (13, 0, display_srgb_inverse_le, display_srgb_inverse_be), (13, 1, display_srgb_forward_le, display_srgb_forward_be)]
+    if kind == family && inverse == direction
+      if big == 0
+        little(edit rgb, white, black)?
+      else
+        network(edit rgb, white, black)?
+      return
+  fail
+
+fn curve kind inverse raw -> bits
+  let x result:f64
+  fp.from_bits x raw
+  result = scalar(kind, inverse, x)?
+  return result.bits

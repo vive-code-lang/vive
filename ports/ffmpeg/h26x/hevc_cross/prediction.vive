@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC range-extension cross-component prediction, FFmpeg hevcdec.c and cabac.c.
 import ../../../../core/std/byte_io.vive
+import ../hevc_cabac/syntax.vive
 places: word
 arithmetic wrapping
 
@@ -15,7 +16,7 @@ fn hevc_cross_begin job plane permitted coded prediction inter_tag chroma_mode -
     return 0
   magnitude, sign = context_offsets()?
   component = plane - 1
-  base = magnitude + 4*component
+  base = hevc_rescale_context(magnitude, component, 0)?
   length = 0
   while length < 4
     bit = context_bit(job,base+length)?
@@ -24,7 +25,8 @@ fn hevc_cross_begin job plane permitted coded prediction inter_tag chroma_mode -
   signed_scale:
   factor = 0
   if length != 0
-    negative = context_bit(job,sign+component)?
+    sign_slot = hevc_rescale_context(sign, component, 1)?
+    negative = context_bit(job,sign_slot)?
     factor = 1 << (length-1)
     if negative != 0
       factor = 0-factor

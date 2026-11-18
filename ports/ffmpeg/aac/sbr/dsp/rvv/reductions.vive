@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RISC-V SBR DSP reductions, copyright 2023 Rémi Denis-Courmont.
+places: word
+arithmetic wrapping
+
+private ambient rvv_fma f32.fma
+private ambient rvv_mul f32.mul
+private ambient rvv_add f32.add
+
+# RVV permits a machine to choose the strip length near VLMAX.
+private asm proc sbr_rvv_strip in wanted:word wide:word count?:word ok = count err =
+  target __riscv
+  clobber t0 t1
+  | .option push
+  | .option arch, +v
+  | csrr t0, vl
+  | csrr t1, vtype
+  | bnez %[wide], 1f
+  | vsetvli %[count], %[wanted], e32, m2, tu, ma
+  | j 2f
+  | 1: vsetvli %[count], %[wanted], e32, m8, tu, ma
+  | 2: vsetvl zero, t0, t1
+  | .option pop
+end
+
+# The unordered floating-point tree is implementation-defined. Correlation
+# includes untouched zero lanes across the full m2 group. Energy reduces the
+# widest m8 strip that accumulated samples. A shorter final strip leaves
+# earlier lanes live.
+private asm proc sbr_rvv_reduce in lanes:bytes wide:word bits?:word ok = bits err =
+  target __riscv
+  clobber t0 t1 t2 t3 v0 v8 v9 v10 v11 v12 v13 v14 v15
+  | .option push
+  | .option arch, +v
+  | csrr t0, vl
+  | csrr t1, vtype
+  | srli t3, %[lanes_len], 2
+  | bnez %[wide], 1f
+  | vsetvli t2, zero, e32, m2, ta, ma
+  | vmv.v.i v8, 0
+  | vmv.s.x v0, zero
+  | bltu t3, t2, 2f
+  | mv t3, t2
+  | 2: vsetvli zero, t3, e32, m2, tu, ma
+  | vle32.v v8, (%[lanes])
+  | vsetvli t2, zero, e32, m2, ta, ma
+  | j 3f
+  | 1: vsetvli t2, zero, e32, m8, ta, ma
+  | vmv.s.x v0, zero
+  | vsetvli zero, t3, e32, m8, tu, ma
+  | vle32.v v8, (%[lanes])
+  | 3: vfredusum.vs v0, v8, v0
+  | vmv.x.s %[bits], v0
+  | vsetvl zero, t0, t1
+  | .option pop
+end
+
+# vsetvli writes one XLEN register. On RV32 that is the low half of a Core word.
+private fn strip wanted wide -> lanes
+  raw = sbr_rvv_strip(wanted, wide)?
+  return raw & 0xffffffff
+
+private fn sample data:bytes at -> value:f32
+  bits = data.u32le[at]
+  fp.from_bits value bits ?
+
+private fn reduce data:bytes start size wide -> result
+  let raw:word
+  invoke sbr_rvv_reduce data[start,size] wide raw ?
+  return raw & 0xffffffff
+
+fn aac_sbrdsp_rvv_sum src:bytes work:mutbytes -> result
+  for lane in 0..(work.len >> 2)
+    work.u32le[lane * 4] = 0
+  terms = src.len >> 2
+  first, widest = 0, 0
+  while first < terms
+    remaining = terms - first
+    count = strip(remaining, 1)?
+    widest = max(widest, count)
+    for lane in 0..count
+      at = lane * 4
+      let x acc next:f32
+      x = sample(src, (first + lane) * 4)?
+      acc = sample(work, at)?
+      invoke rvv_fma x x acc next ?
+      work.u32le[at] = next.bits
+      drop x, acc, next
+    first += count
+  if widest == 0 return 0
+  return reduce(work, 0, widest * 4, 1)?
+
+# At the head and tail the first product rounds before the second FMA.
+# Each interior lane fuses both products into its running sum.
+private fn contribution src:bytes i lag imag first prior -> result
+  at = i * 8
+  other = (i + lag) * 8
+  let x y p q acc step combined:f32
+  x = sample(src, at)?
+  y_bits = src.u32le[at + 4] ^ (imag << 31)
+  fp.from_bits y y_bits ?
+  p = sample(src, other + imag * 4)?
+  q = sample(src, other + (1 - imag) * 4)?
+  if first
+    invoke rvv_mul x p step ?
+  else
+    fp.from_bits acc prior ?
+    invoke rvv_fma x p acc step ?
+  invoke rvv_fma y q step combined ?
+  return combined.bits
+
+private fn combine edge inside -> result
+  let a b out:f32
+  fp.from_bits a edge ?
+  fp.from_bits b inside ?
+  invoke rvv_add a b out ?
+  return out.bits
+
+fn aac_sbrdsp_rvv_corr src:bytes dst work:mutbytes
+  # Lag zero has one real lane. Lags one and two have real and imaginary lanes.
+  for i in 0..185
+    work.u32le[i * 4] = 0
+  stop = 38
+  while stop > 1
+    remaining = stop - 1
+    count = strip(remaining, 0)?
+    stop -= count
+    for lane in 0..count
+      for plane in 0..5
+        lag = (plane + 1) >> 1
+        imag = plane != 0 && (plane & 1) == 0
+        at = (37 * plane + lane) * 4
+        prior = work.u32le[at]
+        work.u32le[at] = contribution(src, stop + lane, lag, imag, 0, prior)?
+  for plane in 0..5
+    lag = (plane + 1) >> 1
+    imag = plane != 0 && (plane & 1) == 0
+    inside = reduce(work, 37 * plane * 4, 37 * 4, 0)?
+    head = contribution(src, 0, lag, imag, 1, 0)?
+    index = (2 - lag) * 4 + 2 + imag
+    dst.u32le[index * 4] = combine(head, inside)?
+    if lag < 2
+      tail = contribution(src, 38, lag, imag, 1, 0)?
+      dst.u32le[(index - 6) * 4] = combine(tail, inside)?

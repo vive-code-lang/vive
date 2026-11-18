@@ -30,6 +30,7 @@ class Package:
 
     # Source-only command components are linked into this program after configure.
     program_library: tuple[str, str] | None = None
+    native_pkgconfig: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
     stock_pkgconfig: tuple[tuple[str, str], ...] = ()
 
     @property

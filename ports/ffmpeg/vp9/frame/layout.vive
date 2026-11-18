@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../geometry.vive
+import ../../bitstream/msb_state.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+# Width is measured in 64-pixel superblocks. A tile is at most 64 of these
+# wide and the maximum column exponent leaves at least four per tile.
+fn vp9_tile_geometry src:bytes, state:mutbytes, width old_cols changed sliced -> col_log row_log cols rows rebuild active coders
+  lo, hi = vp9_column_limits(width)?
+  while lo < hi
+    more = ff_msb_take(src, state, 1)?
+    if more == 0
+      break
+    lo += 1
+  row = ff_msb_take(src, state, 1)?
+  if row != 0
+    bit = ff_msb_take(src, state, 1)?
+    row += bit
+  n = 1 << lo
+  return lo, row, n, 1 << row, (n != old_cols) || (changed != 0), if sliced != 0 then n else 1, if sliced != 0 then 4 else n
+
+fn vp9_reference_scales refs:bytes, scale step:mutbytes, width height format big -> warnings bad valid
+  mask, accepted = 0, 0
+  for i in 0..3
+    fmt = refs.u32(big)[12 * i + 8]
+    if fmt != format return mask, i, accepted
+    w, h = refs.u32(big)[12 * i], refs.u32(big)[12 * i + 4]
+    if w == width && h == height
+      scale.u32le[4 * i] = 0
+      accepted += 1
+    else
+      if w > 2 * width || h > 2 * height || width > 16 * w || height > 16 * h
+        mask |= 1 << i
+        scale.u32le[4 * i] = 0xffffffff
+      else
+        sx, sy = (w << 14) / width, (h << 14) / height
+        scale.u16(big)[4 * i] = sx
+        scale.u16(big)[4 * i + 2] = sy
+        step[2 * i] = (16 * sx) >> 14
+        step[2 * i + 1] = (16 * sy) >> 14
+        accepted += 1
+  return mask, 3, accepted
+
+fn vp9_reset_contexts contexts:mutbytes, defaults coeffs:bytes, coeff_at key intra error reset context
+  all = key != 0 || error != 0 || (intra != 0 && reset == 3)
+  if all == 0 && (intra == 0 || reset != 2) return
+  modes, bytes = defaults.len, coeffs.len
+  stride = contexts.len / 4
+  for i in 0..4
+    if all != 0 || i == context
+      at = i * stride
+      invoke byte_copy_into(defaults, contexts[at,modes]) ?
+      start = at + coeff_at
+      invoke byte_copy_into(coeffs, contexts[start,bytes]) ?
+
+private fn position state:bytes -> pos
+  ptr = state.u32le[8]
+  if (state[20] & 1) == 0 return ptr
+  valid = state.u32le[12]
+  return (8 * ptr - valid) & 0xffffffff
+
+fn vp9_partition_bounds src:bytes, state:mutbytes, logical -> size header start invalid
+  bytes = ff_msb_take(src, state, 16)?
+  before = position(state)?
+  padding = (0 - before) & 7
+  if padding != 0
+    ff_msb_skip src state padding?
+  after = position(state)?
+  offset = after >> 3
+  return bytes, (before + 7) >> 3, offset, offset > logical || bytes > logical - offset
+
+fn vp9_prepare_tiles tile_data:mutbytes, active stride counts coef endcounts structure intra big
+  begin = if intra != 0 then coef else counts
+  for i in 0..active
+    at = i * stride
+    for j in begin..endcounts
+      tile_data[at + j] = 0
+    tile_data.u32(big)[at + structure] = 0

@@ -1,0 +1,12 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/atrac1data.h.
+# Copyright (c) 2009 Maxim Poliakovski
+# Copyright (c) 2009 Benjamin Larsson
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+atrac1data_0	bfu_amount_tab1	uint8_t	8	static	0
+atrac1data_0	bfu_amount_tab2	uint8_t	4	static	0
+atrac1data_0	bfu_amount_tab3	uint8_t	8	static	0
+atrac1data_0	bfu_bands_t	uint8_t	4	static	0
+atrac1data_0	specs_per_bfu	uint8_t	52	static	0
+atrac1data_0	bfu_start_long	uint16_t	52	static	0
+atrac1data_0	bfu_start_short	uint16_t	52	static	0

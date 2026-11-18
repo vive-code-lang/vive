@@ -2,101 +2,14 @@
 # H.264 quarter-pixel interpolation, adapted from FFmpeg's h264qpel_template.c.
 # Copyright (c) 2003-2010 Michael Niedermayer.
 import six_tap_u8.vive
+import six_tap_u16.vive
+import ../../../core/std/strided_copy.vive
 
 places: word
 
 places data src:bytes
 
-# Plane and prediction samples follow the native pixel order. The private sums
-# buffer stores signed, unrounded 32-bit values in little-endian order.
-private fn sample data at unit big -> v
-  if unit == 1 return data[at]
-  if unit == 2 return data.u16(big)[at]
-  v = data.u32le[at]
-  sext v v 32
-
-private fn put data:mutbytes at unit big v
-  if unit == 1
-    data[at] = v
-    return
-  data.u16(big)[at] = v
-
-arithmetic wrapping
-
-# [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
-private fn six data at step unit big -> out
-  j = at + step
-  a = sample(..)?
-  b = sample(data, j, unit, big)?
-  total = (a + b) * 20
-  drop a, b
-  i = at - step
-  j += step
-  a = sample(data, i, unit, big)?
-  b = sample(data, j, unit, big)?
-  a += b
-  a *= 5
-  total -= a
-  drop a, b
-  i -= step
-  j += step
-  a = sample(data, i, unit, big)?
-  b = sample(data, j, unit, big)?
-  total += a
-  out = total + b
-
-private fn clipped edit v, shift maximum -> out
-  bias = shift - 1
-  v += 1 << bias
-  sar v v shift 32
-  cap = min(v, maximum)
-  select.lt out v 0x8000000000000000 cap 0
-
-private fn half data at step unit big maximum -> v
-  shift = 5
-  raw = six(..)?
-  v = clipped(edit raw, ..)?
-
-arithmetic checked
-
-private fn axis data at step unit big maximum phase -> out
-  a = half(..)?
-  if phase == 2 return a
-  near = at +% step
-  select.eq near phase 3 near at
-  b = sample(data, near, unit, big)?
-  a = a +% b +% 1
-  out = a >> 1
-
 private fn diagonal_precision() -> shift = 10
-
-private fn interpolate src sums:bytes at mid stride row unit maximum x y big -> out
-  column = unit
-  if x == 0
-    if y == 0 return sample(src, ..)?
-    return axis(src, at, stride, .., y)?
-  if y == 0 return axis(src, at, column, .., x)?
-  sy = at +% stride
-  select.eq sy y 3 sy at
-  sx = at +% unit
-  select.eq sx x 3 sx at
-  guard x != 2, y != 2 else center
-  a = half(src, sy, column, ..)?
-  b = half(src, sx, stride, ..)?
-  goto mean
-  center:
-  temp_unit = 4
-  shift = diagonal_precision()?
-  total = six(sums, mid, row, temp_unit, big)?
-  a = clipped(edit total, ..)?
-  if x == 2
-    if y == 2 return a
-    b = half(src, sy, column, ..)?
-    goto mean
-  b = half(src, sx, stride, ..)?
-  mean:
-  a = a +% b +% 1
-  out = a >> 1
 
 arithmetic wrapping
 
@@ -123,31 +36,6 @@ private fn format side depth -> unit
   done:
   select.eq unit depth 8 1 2
 
-private fn horizontal_sums src, sums:mutbytes at stride unit side big
-  column = unit
-  rows = side + 5
-  cap = rows * side * 4
-  dst = sums.len
-  if dst >= cap
-    dst = y = 0
-    first = at - stride - stride
-    repeat
-      pos, x = first, 0
-      repeat
-        v = six(src, pos, column, unit, big)?
-        v &= 0xffffffff
-        sums.u32le[dst] = v
-        drop(v)
-        dst += 4
-        pos += unit
-        x += 1
-      until x >= side
-      first += stride
-      y += 1
-    until y >= rows
-    return
-  fail
-
 private fn load_chunk data at chunk big -> v
   if chunk == 2 return Word(data.u16(big)[at])
   if chunk == 4 return Word(data.u32(big)[at])
@@ -167,8 +55,10 @@ arithmetic checked
 # A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
 # within each lane when shifting right, regardless of the neighboring sample.
 private fn transfer src edit dst:mutbytes so doff ss ds side unit big avg
-  let b
   width = side *% unit
+  if avg == 0
+    invoke byte_blit_rows src dst so ss doff ds width side ?
+    return
   chunk = min(width, 8)
   select.eq mask unit 1 0x7f7f7f7f7f7f7f7f 0x7fff7fff7fff7fff
   sr, dr, row = so, doff, 0
@@ -176,15 +66,13 @@ private fn transfer src edit dst:mutbytes so doff ss ds side unit big avg
     col, si, di = 0, sr, dr
     repeat
       load_chunk src si chunk big a?
-      if avg != 0
-        load_chunk dst di chunk big b?
-        mix = a ^ b
-        a &= b
-        a +%= mix
-        mix >>= 1
-        mix &= mask
-        a -%= mix
-        drop(b)
+      load_chunk dst di chunk big b?
+      mix = a ^ b
+      a |= b
+      mix >>= 1
+      mix &= mask
+      a -%= mix
+      drop(b)
       store_chunk dst di chunk big a?
       drop(a)
       si +%= chunk
@@ -198,7 +86,7 @@ private fn transfer src edit dst:mutbytes so doff ss ds side unit big avg
 
 arithmetic wrapping
 
-fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y big -> out
+fn h264_qpel_filter src edit prediction sums:mutbytes stride depth side x y big form -> out
   unit = format(..)?
   guard 3 >= x, 3 >= y
   static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
@@ -216,7 +104,10 @@ fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y big
     dense = side * unit
     transfer(src, edit prediction, at, zero, stride, dense, .., op)?
     goto done
-  if depth == 8 && side >= 4
+  if depth != 8
+    qpel_u16_filter(src, edit prediction, edit sums, at, stride, side, depth, x, y, big, form)?
+    goto done
+  if side >= 4
     if y == 0
       op = 1
       qpel_u8_axis src prediction at stride side x op?
@@ -233,31 +124,13 @@ fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y big
     corners:
     qpel_u8_corners src prediction at stride side x y?
     goto done
-  row = side * 4
-  mid = row * 2
-  guard x != 0, y != 0 else start
-  if x != 2
-    guard y == 2 else start
-  horizontal_sums src sums at stride unit side big?
-  start:
-  maximum = (1 << depth) - 1
-  dst = i = 0
-  repeat
-    pos, j = at, 0
-    repeat
-      v = interpolate(src, sums, pos, ..)?
-      put prediction dst unit big v?
-      drop(v)
-      pos += unit
-      dst += unit
-      mid += 4
-      j += 1
-    until j >= side
-    at += stride
-    i += 1
-  until i >= side
+  qpel_u8_small(src, edit prediction, edit sums, at, stride, x, y)?
   done:
   return side * side
+
+# Standalone callers use the scalar arithmetic of FFmpeg's portable template.
+fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y big -> out
+  return h264_qpel_filter(src, edit prediction, edit sums, stride, depth, side, x, y, big, 0)?
 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.

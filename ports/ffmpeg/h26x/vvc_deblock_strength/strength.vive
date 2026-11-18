@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 deblocking strength and filter extents, from FFmpeg.
+import ../vvc_mvs/field.vive
+places: word
+arithmetic wrapping
+
+extern c picture_order refs list index -> poc = ff_vbs_poc
+
+private fn vectors_close fields:bytes q p qlist plist big -> close
+  ax, ay = vvc_mv_vector(fields, q, qlist, big)?
+  bx, by = vvc_mv_vector(fields, p, plist, big)?
+  return ax - bx + 7 < 15 && ay - by + 7 < 15
+
+# With two references, either correspondence can suppress deblocking. This
+# also covers the case in which all four list entries name the same picture.
+fn vvc_bs_motion fields:bytes q p refs_q refs_p big -> bs
+  a = Word(fields[q + 20])
+  b = Word(fields[p + 20])
+  if a == 8 return 0
+  if a == 5 return vectors_close(fields, q, p, 0, 0, big)? == 0
+  if (a == 3) != (b == 3) return 1
+  if a == 3
+    qa = picture_order(refs_q, 0, Word(fields[q + 16]))?
+    qb = picture_order(refs_q, 1, Word(fields[q + 17]))?
+    pa = picture_order(refs_p, 0, Word(fields[p + 16]))?
+    pb = picture_order(refs_p, 1, Word(fields[p + 17]))?
+    if qa == pa && qb == pb
+      if vectors_close(fields, q, p, 0, 0, big)? != 0 && vectors_close(fields, q, p, 1, 1, big)? != 0 return 0
+    if qa == pb && qb == pa
+      if vectors_close(fields, q, p, 0, 1, big)? != 0 && vectors_close(fields, q, p, 1, 0, big)? != 0 return 0
+    return 1
+  al = (a & 1) == 0
+  bl = (b & 1) == 0
+  qr = picture_order(refs_q, al, Word(fields[q + 16 + al]))?
+  pr = picture_order(refs_p, bl, Word(fields[p + 16 + bl]))?
+  if qr != pr return 1
+  return vectors_close(fields, q, p, al, bl, big)? == 0
+
+fn vvc_bs_lengths p q subdivided_p subdivided_q -> left right
+  if p <= 4 || q <= 4 return 1, 1
+  a = if p >= 32 then 7 else 3
+  b = if q >= 32 then 7 else 3
+  if subdivided_p != 0
+    a = min(a, 5)
+  if subdivided_q != 0
+    b = min(b, 5)
+  return a, b

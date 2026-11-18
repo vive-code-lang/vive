@@ -1,0 +1,28 @@
+--- a/configure
++++ b/configure
+@@ -221,2 +221,3 @@
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-lls     use checked linear least-squares models [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+@@ -2039,2 +2040,3 @@
+     libass
++    libvive_lls
+     libbluray
+@@ -7243,2 +7245,4 @@
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_lls       && { require libvive_lls vive_lls.h vive_lls_setup -lvive_lls;
++                               avutil_extralibs="$avutil_extralibs libvive_lls_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+--- a/libavutil/lls.c
++++ b/libavutil/lls.c
+@@ -34,2 +34,6 @@
+ #include "lls.h"
++
++#if CONFIG_LIBVIVE_LLS
++#include <lls_adapter.h>
++#else
+ 
+@@ -120 +124,3 @@
+ }
++
++#endif

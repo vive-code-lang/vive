@@ -1,0 +1,164 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio vectorscope, Copyright (c) 2013 Paul B Mahol.
+import lines.vive
+import ../../../../core/std/native/float_to_int.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+private ambient normalize f32.native_expr from_i32(x0) / bits(0x46fffe00)
+private ambient square_scale f32.sqrt
+private ambient cube_scale f32.cbrt
+private ambient signed_log f32.native_expr from_i32(x0) * log(bits(0x3f800000) + x1) / log(bits(0x40000000))
+private ambient log_scale f32.native_expr log(bits(0x3f800000) + x0) / log(bits(0x40000000))
+private ambient reciprocal f64.native_expr bits(0x3ff0000000000000) / x0
+private ambient cartesian f64.native_expr (x0 * x1 + bits(0x3ff0000000000000)) * from_i32(x2)
+private ambient turned_x f64.native_expr (x0 * x1 / bits(0x4000000000000000) + bits(0x3ff0000000000000)) * from_i32(x2)
+private ambient turned_y f64.native_expr (bits(0x3ff0000000000000) - x0 * x1 / bits(0x4000000000000000)) * from_i32(x2)
+private ambient root_term f64.native_expr bits(0x3ff0000000000000) - bits(0x3fe0000000000000) * x0 * x0
+private ambient circular f32.native_expr x0 * sqrt(x1)
+private ambient component f32.native_expr from_i32(x0) * x1
+private ambient polar_offset f64.native_expr from_i32(x0) + x1 * bits(0x3fe6666666666666)
+private ambient polar_y f64.native_expr from_i32(x0) - x1 * bits(0x3fe6666666666666)
+private fn float_at src:bytes offset width big -> bits
+  if width == 4 return src.u32(big)[offset]
+  raw = src.u16(big)[offset]
+  shifted = raw << 48
+  sar integer shifted 48 64
+  let value:f32
+  invoke normalize integer value ?
+  return value.bits
+
+private fn scaled magnitude scale -> bits
+  if !scale return magnitude
+  let x result:f32
+  fp.from_bits x magnitude ?
+  if scale == 1
+    invoke square_scale x result ?
+  else if scale == 2
+    invoke cube_scale x result ?
+  else
+    invoke log_scale x result ?
+  return result.bits
+
+private fn signed_scale bits scale -> result
+  if !scale return bits
+  mag = bits & 0x7fffffff
+  # FFABS uses an ordered comparison and preserves negative zero.
+  absolute = mag
+  if !mag
+    absolute = bits
+  else if mag > 0x7f800000
+    absolute = bits ^ 0x80000000
+  negative = !mag || bits >> 31 || mag > 0x7f800000
+  if scale == 3
+    let value logarithm:f32
+    fp.from_bits value absolute ?
+    sign = if negative then 0xffffffffffffffff else 1
+    invoke signed_log sign value logarithm ?
+    return logarithm.bits
+  result = scaled(absolute,scale)?
+  if negative
+    result ^= 0x80000000
+
+private fn magnification src:bytes width big zoom scale -> factor
+  if (zoom & 0x7fffffffffffffff) >= 0x3ff0000000000000 return zoom
+  high = 0
+  for i in 0..(src.len / width)
+    raw = float_at(src,i * width,width,big)?
+    absolute = raw & 0x7fffffff
+    if absolute <= 0x7f800000
+      high = max(high,absolute)
+  top = scaled(high,scale)?
+  if !top || top >> 31 || top > 0x7f800000 return zoom
+  let m:f32, wide result:f64
+  fp.from_bits m top ?
+  ambient_f64_from_f32 m wide ?
+  invoke reciprocal wide result ?
+  return result.bits
+
+private fn polar_scalar a b:f32 -> c:f32
+  let wide term:f64, limited:f32
+  ambient_f64_from_f32 b wide ?
+  invoke root_term wide term ?
+  ambient_f32_from_f64 term limited ?
+  invoke circular a limited c ?
+
+private fn polar left right:f32, zoom:f64, hw height:word -> x y
+  let sx sy cx cy sum diff horizontal vertical absolute:f32
+  let lhs rhs scaled_x scaled_y xd yd raw_x raw_y:f64
+  ambient_f64_from_f32 left lhs ?
+  ambient_f64_from_f32 right rhs ?
+  ambient_f64_mul rhs zoom scaled_x ?
+  ambient_f64_mul lhs zoom scaled_y ?
+  ambient_f32_from_f64 scaled_x sx ?
+  ambient_f32_from_f64 scaled_y sy ?
+  polar_scalar sx sy cx ?
+  polar_scalar sy sx cy ?
+  ambient_f32_add cx cy sum ?
+  ambient_f32_sub cx cy diff ?
+  bits = sum.bits
+  mag = bits & 0x7fffffff
+  signed_width = 0 - hw
+  if mag && mag <= 0x7f800000 && !(bits >> 31)
+    signed_width = hw
+  invoke component signed_width diff horizontal ?
+  fp.from_bits absolute mag ?
+  invoke component height absolute vertical ?
+  ambient_f64_from_f32 horizontal xd ?
+  ambient_f64_from_f32 vertical yd ?
+  invoke polar_offset hw xd raw_x ?
+  invoke polar_y height yd raw_y ?
+  return raw_x.bits, raw_y.bits
+
+private fn project left right factor mode hw hh height -> x y
+  let l r diff sum:f32, zoom a b cx cy:f64
+  fp.from_bits l left ?
+  fp.from_bits r right ?
+  fp.from_bits zoom factor
+  if mode == 2
+    polar l r zoom hw height dx dy ?
+  else
+    if mode
+      ambient_f64_from_f32 r a ?
+      ambient_f64_from_f32 l b ?
+      invoke cartesian a zoom hw cx ?
+      invoke cartesian b zoom hh cy ?
+    else
+      ambient_f32_sub r l diff ?
+      ambient_f32_add l r sum ?
+      ambient_f64_from_f32 diff a ?
+      ambient_f64_from_f32 sum b ?
+      invoke turned_x a zoom hw cx ?
+      invoke turned_y b zoom hh cy ?
+    dx, dy = cx.bits, cy.bits
+  let final_x final_y:f64
+  fp.from_bits final_x dx
+  fp.from_bits final_y dy
+  native_f64x2_trunc_u32 final_x final_y x y ?
+
+fn vector_project src:bytes, pic state:mutbytes, stride width height word_bytes mode scale swap mirror zoom draw contrast big:word
+  hw = state.u64le[0]
+  hh = state.u64le[8]
+  prev_x = state.u64le[16]
+  prev_y = state.u64le[24]
+  local_zoom = magnification(src,word_bytes,big,zoom,scale)?
+  clip = zoom > 0x3ff0000000000000 && zoom <= 0x7ff0000000000000
+  sample_bytes = 2 * word_bytes
+  for i in 0..(src.len / sample_bytes)
+    offset = i * sample_bytes
+    l = signed_scale(float_at(src,offset,word_bytes,big)?,scale)?
+    r = signed_scale(float_at(src,offset + word_bytes,word_bytes,big)?,scale)?
+    if mirror & 1
+      l ^= 0x80000000
+    if mirror & 2
+      r ^= 0x80000000
+    x_b = if swap then r else l
+    y_b = if swap then l else r
+    project x_b y_b local_zoom mode hw hh height x y ?
+    vector_mark pic stride width height x y prev_x prev_y contrast clip draw ?
+    prev_x, prev_y = x, y
+    drop x, y
+  state.u64le[16] = prev_x
+  state.u64le[24] = prev_y

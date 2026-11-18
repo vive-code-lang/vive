@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import windows.vive
+import profile.vive
+instantiate AACDecoderStartup(float)
+places: word
+
+extern c sine index count = ff_aac_float_boot_sine
+extern c shared_sine index = ff_aac_float_boot_shared_sine
+extern c common_windows() = ff_aac_float_boot_common
+
+private fn before_sbr()
+  sine 0 960 ?
+  sine 1 120 ?
+  shared_sine 9 ?
+
+private fn after_sbr()
+  invoke common_windows() ?

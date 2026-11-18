@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 slice-header derivation. Adapted from FFmpeg, copyright 2023 Nuo Mi.
+places: word
+arithmetic wrapping
+
+fn vvc_sh_entries addresses rows cols:bytes edit starts:mutbytes count width wpp big
+  if count < 2 return
+  previous = Word(addresses.u32(big)[0])
+  pre_y = previous / width
+  pre_row = Word(rows.u16(big)[pre_y * 2])
+  pre_col = Word(cols.u16(big)[(previous % width) * 2])
+  n = 0
+  for i in 1..count
+    addr = Word(addresses.u32(big)[i * 4])
+    y = addr / width
+    row = Word(rows.u16(big)[y * 2])
+    col = Word(cols.u16(big)[(addr % width) * 2])
+    if row != pre_row || col != pre_col || (wpp != 0 && y != pre_y)
+      starts.u32(big)[n * 4] = i
+      n += 1
+    pre_y = y
+    pre_row = row
+    pre_col = col
+
+extern c retain_header job = ff_vive_vsh_retain
+extern c map_parameters job -> rect address subpic tiles columns width = ff_vive_vsh_map_parameters
+extern c subpicture_slices job i -> count = ff_vive_vsh_subpicture
+extern c rect_slice job i -> offset count = ff_vive_vsh_rect
+extern c tile job tx ty -> x y w h = ff_vive_vsh_tile
+extern c set_addresses job offset count = ff_vive_vsh_addresses
+extern c alf_flags job -> active luma cb cr cross cc_cb cc_cr = ff_vive_vsh_alf_flags
+extern c luma_aps_id job i -> id = ff_vive_vsh_luma_id
+extern c chroma_aps_id job kind -> id = ff_vive_vsh_chroma_id
+extern c has_alf job id -> yes = ff_vive_vsh_alf_available
+extern c coding job -> type wp_ph pweighted bweighted init_qp qp_ph ph_delta sh_delta deblock min_cb = ff_vive_vsh_coding
+extern c weights job = ff_vive_vsh_weights
+extern c publish_qp job qp = ff_vive_vsh_qp
+extern c offsets job c -> beta tc = ff_vive_vsh_offsets
+extern c publish_offsets job c beta tc = ff_vive_vsh_publish_offsets
+extern c partitions job choice -> qt bt tt mtt = ff_vive_vsh_partitions
+extern c publish_partition job channel minimum bt tt mtt = ff_vive_vsh_publish_partition
+extern c subdivisions job intra -> qp offset = ff_vive_vsh_subdivisions
+extern c publish_subdivisions job qp offset = ff_vive_vsh_publish_subdivisions
+extern c entry_flags job -> active = ff_vive_vsh_entry_flag
+extern c entry_offsets job = ff_vive_vsh_entries
+
+private fn slice_map job -> count
+  rect, address, subpic, more, cols, width = map_parameters(job)?
+  n = start = 0
+  if rect
+    index = address
+    for i in 0..subpic
+      previous = subpicture_slices(job,i)?
+      index += previous
+    start, n = rect_slice(job, index)?
+  else
+    x, y, _, height = tile(job, address % cols, address / cols)?
+    start = y * width + x * height
+    for i in address..(address + more + 1)
+      _, _, w, h = tile(job,i % cols, i / cols)?
+      n += w * h
+  set_addresses(job, start, n)?
+  return n
+
+private fn validate_alf job -> valid
+  active, luma, cb, cr, cross, cc_cb, cc_cr = alf_flags(job)?
+  if active == 0 return 1
+  for i in 0..luma
+    id = luma_aps_id(job, i)?
+    ok = has_alf(job, id)?
+    if ok == 0 return 0
+  for k in 0..3
+    want = cb != 0 || cr != 0
+    if k == 1
+      want = cross != 0 && cc_cb != 0
+    else if k == 2
+      want = cross != 0 && cc_cr != 0
+    if want
+      id = chroma_aps_id(job,k)?
+      ok = has_alf(job,id)?
+      if ok == 0 return 0
+  return 1
+
+fn vvc_sh_derive job sps pps invalid -> status
+  if sps == 0 || pps == 0 return invalid
+  retain_header(job)?
+  count = slice_map(job)?
+  if count == 0 return invalid
+  ok = validate_alf(job)?
+  if ok == 0 return invalid
+  type, wp_ph, pw, bw, init_qp, qp_ph, ph_delta, sh_delta, disabled, min_cb = coding(job)?
+  if wp_ph == 0 && ((pw != 0 && type == 1) || (bw != 0 && type == 0))
+    weights(job)?
+  delta = if qp_ph != 0 then ph_delta else sh_delta
+  publish_qp(job, 26 + init_qp + delta)?
+  if disabled == 0
+    for c in 0..3
+      beta, tc = offsets(job,c)?
+      publish_offsets(job,c,beta*2,tc*2)?
+  for c in 0..2
+    choice = if type == 2 then c else 2
+    qt, bt, tt, mtt = partitions(job,choice)?
+    q = min_cb + 2 + qt
+    publish_partition(job,c,1 << q,1 << (q+bt),1 << (q+tt),mtt)?
+  qp_div, offset_div = subdivisions(job,type == 2)?
+  publish_subdivisions(job,qp_div,offset_div)?
+  active = entry_flags(job)?
+  if active
+    entry_offsets(job)?
+  return 0

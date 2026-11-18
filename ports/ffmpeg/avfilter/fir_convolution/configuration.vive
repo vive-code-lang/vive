@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg afir, Copyright (c) 2017 Paul B Mahol.
+import geometry.vive
+places: word
+
+extern c current host selected = vafir_current
+extern c previous host id = vafir_previous
+extern c main_pad host -> result = vafir_main_pad
+extern c impulse_pad host index -> result = vafir_impulse_pad
+extern c block_sizes host first last = vafir_block_sizes
+extern c primary_layout host = vafir_primary_layout
+extern c attach_primary host out -> result = vafir_attach_primary
+extern c mono_layout host -> result = vafir_mono_layout
+extern c attach_impulse host index -> result = vafir_attach_impulse
+extern c sample_formats host single double -> result = vafir_sample_formats
+extern c output_clock host one_to_many -> result = vafir_output_clock
+extern c channel_arrays host count = vafir_channel_arrays
+extern c fade_buffer host group side count = vafir_fade_buffer
+extern c fill_ramp host ch part = vafir_fill_ramp
+extern c segments host ir -> count = vafir_segments
+extern c release_segment host ir segment = vafir_release_segment
+extern c release_impulse host ir = vafir_release_impulse
+extern c release_channel_arrays host = vafir_release_channels
+extern c release_fade host group side = vafir_release_fade
+extern c option command -> result selected = vafir_option
+extern c set_loading host channel value = vafir_set_loading
+
+private fn selected_ir count requested -> id
+  if requested < count return requested
+  return count - 1
+
+fn afir_init host count requested minp maxp -> status
+  id = selected_ir(count, requested)?
+  invoke current host id ?
+  invoke previous host id ?
+  invoke main_pad host rc ?
+  if rc >> 63 return rc
+  for i in 0..count
+    invoke impulse_pad host i made ?
+    if made >> 63 return made
+    drop made
+  first = afir_floor_power(minp)?
+  last = afir_floor_power(maxp)?
+  invoke block_sizes host first last ?
+  return 0
+
+fn afir_formats host per_channel links precision -> status
+  if !per_channel
+    invoke primary_layout host ?
+    invoke attach_primary host 0 input ?
+    if input >> 63 return input
+    invoke attach_primary host 1 out ?
+    if out >> 63 return out
+    invoke mono_layout host rc ?
+    if rc return rc
+    at = 1
+    while at < links
+      invoke attach_impulse host at wired ?
+      if wired >> 63 return wired
+      drop wired
+      at += 1
+  single = precision != 2
+  double = precision != 1
+  invoke sample_formats host single double status ?
+
+private fn release_channel_setup host
+  invoke release_channel_arrays host ?
+  for group in 0..2
+    for side in 0..2
+      invoke release_fade host group side ?
+
+fn afir_config host channels impulse_channels part oom -> status
+  mono = impulse_channels == 1
+  invoke output_clock host mono rc ?
+  if rc >> 63 return rc
+  invoke channel_arrays host channels else exhausted
+  for group in 0..2
+    for side in 0..2
+      invoke fade_buffer host group side part else exhausted
+  for ch in 0..channels
+    invoke fill_ramp host ch part else refused
+  return 0
+  exhausted:
+  invoke release_channel_setup host either
+  return oom
+  refused:
+  invoke release_channel_setup host either
+  fail
+
+# The two ramps crossfade the old and new impulses. Each begins one sample
+# inside the endpoint, so the last sample has gain one on its new stream.
+static for (p, lane, width) in [(f32, 32, 4), (f64, 64, 8)]
+  fn afir_ramp_{p} rising falling:mutbytes part big
+    let limit n one up down:{p}
+    fp.of_word limit part
+    fp.of_word one 1
+    for i in 0..part
+      fp.of_word n i
+      n += one
+      up = n / limit
+      down = one - up
+      rising.u{lane}(big)[i * width] = up.bits
+      falling.u{lane}(big)[i * width] = down.bits
+      drop up, down, n
+
+fn afir_close host count
+  for ir in 0..count
+    invoke segments host ir n ?
+    for segment in 0..n
+      invoke release_segment host ir segment ?
+    invoke release_impulse host ir ?
+    drop n
+  invoke release_channel_setup host ?
+
+fn afir_command host command count before channels -> status
+  invoke option command rc requested ?
+  if rc >> 63 return rc
+  id = selected_ir(count, requested)?
+  invoke current host id ?
+  if id != before
+    invoke previous host before ?
+    for ch in 0..channels
+      invoke set_loading host ch 1 ?
+  return 0

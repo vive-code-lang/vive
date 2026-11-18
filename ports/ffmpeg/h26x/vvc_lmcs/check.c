@@ -16,6 +16,24 @@ static unsigned next(void)
     return state >> 12;
 }
 
+static int invalid_sample(int depth, int reverse, unsigned bad)
+{
+    uint16_t lut[4096], actual[2][4], expected[2][4];
+    for (int i = 0; i < 1 << depth; ++i)
+        lut[i] = i ^ 15;
+    for (int y = 0; y < 2; ++y)
+        for (int x = 0; x < 4; ++x)
+            actual[y ^ reverse][x] = y * 4 + x;
+    actual[1 ^ reverse][1] = bad;
+    memcpy(expected, actual, sizeof(actual));
+    for (int x = 0; x < 3; ++x)
+        expected[reverse][x] ^= 15;
+    expected[1 ^ reverse][0] ^= 15;
+    const ptrdiff_t stride = reverse ? -(ptrdiff_t)sizeof(*actual) : (ptrdiff_t)sizeof(*actual);
+    int ret = ff_vive_lmcs_pixels((uint8_t *)actual[reverse], stride, 3, 2, lut, depth);
+    return ret == AVERROR_INVALIDDATA && !memcmp(actual, expected, sizeof(actual));
+}
+
 int main(void)
 {
     H266RawSPS sps;
@@ -23,6 +41,13 @@ int main(void)
     VVCLMCS ref,out;
     int valid=0,refused=0;
     av_force_cpu_flags(0);
+    for (int depth = 10; depth <= 12; depth += 2)
+        for (int reverse = 0; reverse <= 1; ++reverse)
+            if (!invalid_sample(depth, reverse, 1U << depth) ||
+                !invalid_sample(depth, reverse, UINT16_MAX)) {
+                fprintf(stderr, "invalid LMCS ordinal did not stop at its source pixel\n");
+                return 1;
+            }
     for (int k=0;k<1024;k++) {
         memset(&a,0,sizeof(a));
         memset(&sps,0,sizeof(sps));

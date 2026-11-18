@@ -1,0 +1,28 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-codec-selection  use checked codec registration and selection [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_codec_selection
+     libfribidi
+@@ -7264,2 +7266,6 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_codec_selection && { require_headers vive_codec_selection.h;
++    test_ldflags -lvive_codec_selection || die "ERROR: libvive_codec_selection not found";
++    libvive_codec_selection_extralibs="-lvive_codec_selection";
++    avcodec_extralibs="$avcodec_extralibs libvive_codec_selection_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavcodec/allcodecs.c
++++ b/libavcodec/allcodecs.c
+@@ -956,2 +956,5 @@
+ 
++#if CONFIG_LIBVIVE_CODEC_SELECTION
++#include <codec_selection_api.h>
++#else
+ static AVOnce av_codec_static_init = AV_ONCE_INIT;
+@@ -1079 +1082,2 @@
+ }
++#endif

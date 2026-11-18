@@ -1,0 +1,90 @@
+--- a/configure
++++ b/configure
+@@ -233,6 +233,7 @@
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
++  --enable-libvive-camellia use Surface Camellia in libavutil [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2045,6 +2046,7 @@
+     libdav1d
+     libdc1394
+     libflite
++    libvive_camellia
+     libfontconfig
+     libfreetype
+     libfribidi
+@@ -7260,6 +7262,8 @@
+ flite_extralibs="-lflite_cmu_time_awb -lflite_cmu_us_awb -lflite_cmu_us_kal -lflite_cmu_us_kal16 -lflite_cmu_us_rms -lflite_cmu_us_slt -lflite_usenglish -lflite_cmulex -lflite"
+ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
+ enabled fontconfig        && enable libfontconfig
++enabled libvive_camellia  && { require libvive_camellia vive_camellia.h vive_av_camellia_blocks -lvive_camellia;
++    avutil_extralibs="$avutil_extralibs libvive_camellia_extralibs"; }
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavutil/camellia.c
++++ b/libavutil/camellia.c
+@@ -21,6 +21,7 @@
+ 
+ #include <string.h>
+ 
++#include "config.h"
+ #include "camellia.h"
+ #include "error.h"
+ #include "intreadwrite.h"
+@@ -41,14 +42,24 @@
+ #define Sigma5  0x10E527FADE682D1D
+ #define Sigma6  0xB05688C2B3E6C1FD
+ 
+-static uint64_t SP[8][256];
+-
+ typedef struct AVCAMELLIA {
+     uint64_t Kw[4];
+     uint64_t Ke[6];
+     uint64_t K[24];
+     int key_bits;
+ } AVCAMELLIA;
++
++const int av_camellia_size = sizeof(AVCAMELLIA);
++
++struct AVCAMELLIA *av_camellia_alloc(void)
++{
++    return av_mallocz(sizeof(struct AVCAMELLIA));
++}
++
++#if CONFIG_LIBVIVE_CAMELLIA
++#include "camellia_adapter.h"
++#else
++static uint64_t SP[8][256];
+ 
+ static const uint8_t SBOX1[256] = {
+ 112, 130,  44, 236, 179,  39, 192, 229, 228, 133,  87,  53, 234,  12, 174,  65,
+@@ -125,8 +136,6 @@
+ 121, 140, 110, 142, 245, 182, 253,  89, 152, 106,  70, 186,  37,  66, 162, 250,
+   7,  85, 238,  10,  73, 104,  56, 164,  40, 123, 201, 193, 227, 244, 199, 158
+ };
+-
+-const int av_camellia_size = sizeof(AVCAMELLIA);
+ 
+ static void LR128(uint64_t d[2], const uint64_t K[2], int x)
+ {
+@@ -348,11 +357,6 @@
+     }
+ }
+ 
+-struct AVCAMELLIA *av_camellia_alloc(void)
+-{
+-    return av_mallocz(sizeof(struct AVCAMELLIA));
+-}
+-
+ av_cold int av_camellia_init(AVCAMELLIA *cs, const uint8_t *key, int key_bits)
+ {
+     uint64_t Kl[2], Kr[2], Ka[2], Kb[2];
+@@ -414,3 +418,4 @@
+         dst = dst + 16;
+     }
+ }
++#endif

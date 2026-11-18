@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-mc enable Surface VVC inter prediction and motion compensation [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_vvc_mc
+     libgme
+@@ -7276,2 +7278,4 @@
+ fi
++enabled libvive_vvc_mc && { require libvive_vvc_mc vvc_mc.h vive_vvc_mc_window -lvive_vvc_mc;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_mc_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+--- a/libavcodec/vvc/inter.c
++++ b/libavcodec/vvc/inter.c
+@@ -198,4 +198,5 @@
+ 
+ // part of 8.5.6.6 Weighted sample prediction process
++#if !CONFIG_LIBVIVE_VVC_MC
+ static int derive_weight_uni(int *denom, int *wx, int *ox,
+     const VVCLocalContext *lc, const MvField *mvf, const int c_idx)
+@@ -376,4 +377,5 @@
+ }
+ #define INTER_FILTER_SCALED(scale) inter_filter_scaled(scale, is_chroma, is_affine)
++#endif
+ 
+ #define SCALED_CHROMA_ADDIN(scale, collocated_flag) (is_chroma ? (collocated_flag ? 0 : 8 * (scale - (1 << 14))) : 0)
+@@ -403,4 +405,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_MC
++#include <vvc_mc_adapter.h>
++#else
+ static void emulated_edge_scaled(VVCLocalContext *lc, const uint8_t **src, ptrdiff_t *src_stride, int *src_height,
+     const VVCFrame *ref, const int x, const int y, const int dx, const int dy, const int w, const int h, const int is_chroma)
+@@ -572,4 +577,5 @@
+     apply_averaging(dst, dst_stride, tmp[L0], tmp[L1], block_w, block_h, lc, mvf, LUMA, 0);
+ }
++#endif
+ 
+ static int pred_get_refs(const VVCLocalContext *lc, VVCRefPic *refp[2], const MvField *mv)

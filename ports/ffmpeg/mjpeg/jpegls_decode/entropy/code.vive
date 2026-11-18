@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A limited Golomb code has a unary prefix and a Rice suffix, or an escape
+# suffix on its last allowed prefix. FFmpeg lends the zero-padded bit buffer.
+places: word
+arithmetic wrapping
+
+extern c cached_peek reader -> value = ff_vive_jls_peek32
+extern c cached_bit reader -> bit position = ff_vive_jls_cached_bit
+extern c cached_read reader width -> bits position = ff_vive_jls_cached_read
+extern c cached_skip reader width -> position = ff_vive_jls_cached_skip
+
+namespace jls_entropy
+
+private fn window src:bytes pos -> value
+  value = src.u32be[pos >> 3]
+  value = (value << (pos & 7)) & 0xffffffff
+
+private fn peek src:bytes pos width -> value
+  if width == 0 return 0
+  value = window(..)?
+  value >>= (32 - width)
+
+private fn zeros value -> count
+  clz leading value
+  count = leading - 32
+
+# The optional cached FFmpeg cursor can exhaust its final refill before a
+# requested skip. Use its primitive bit operations so it retains that state.
+private fn cached reader pos end k limit escape -> next raw
+  w = cached_peek(reader)?
+  leading = zeros(w)?
+  guard leading + k < 31, leading + 1 < limit else unary
+  width = leading + 1 + k
+  next_pos = cached_skip(reader, width)?
+  mask = (1 << k) - 1
+  value = (leading << k) | ((w >> (32 - width)) & mask)
+  return next_pos, value
+  unary:
+  at, q = pos, 0
+  while q < limit
+    invoke cached_bit reader bit after ?
+    at = after
+    guard bit == 0, at < end else suffix
+    drop bit, after
+    q += 1
+  suffix:
+  guard q < limit else invalid
+  width, base = k, q << k
+  if q + 1 == limit
+    guard escape != 0 else invalid
+    width, base = escape, 1
+  invoke cached_read reader width tail tail_pos ?
+  return tail_pos, (base + tail) & 0xffffffff
+  invalid:
+  return at, 0xffffffff
+
+# FFmpeg's MSB-first byte reader guarantees 25 bits on every refill. It can
+# consume eight padding bits after the declared end. Match its cursor there
+# as well, even when an invalid prefix produces the -1 marker.
+fn code src:bytes pos end cap k limit escape reader -> next raw
+  if reader != 0
+    invoke cached reader pos end k limit escape next raw ?
+    return
+  let w leading
+  at, mapped = pos, 0xffffffff
+  w = window(src, at)?
+  leading = zeros(w)?
+  guard leading + k < 25, leading + 1 < limit else unary
+  skip = leading + k + 1
+  mask = (1 << k) - 1
+  mapped = (leading << k) | ((w >> (32 - skip)) & mask)
+  at = min(cap, at + skip)
+  return at, mapped
+  unary:
+  q = 0
+  while q + 25 <= limit
+    guard leading >= 25 else termination
+    guard at < end else done
+    q += 25
+    at = min(cap, at + 25)
+    w = window(src, at)?
+    leading = zeros(w)?
+  termination:
+  skip = min(leading, limit - q)
+  q += skip
+  at = min(cap, at + skip + 1)
+  guard q < limit else done
+  width = k
+  base = q << k
+  if q + 1 == limit
+    guard escape != 0 else done
+    width, base = escape, 1
+  suffix = 0
+  if width > 24
+    suffix = peek(src, at, 16)?
+    width -= 16
+    suffix <<= width
+    at = min(cap, at + 16)
+  bits = peek(src, at, width)?
+  mapped = (base + (suffix | bits)) & 0xffffffff
+  at = min(cap, at + width)
+  done:
+  return at, mapped

@@ -1,0 +1,63 @@
+--- a/configure
++++ b/configure
+@@ -300,6 +300,7 @@
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++  --enable-libvive-sws-rows use checked horizontal and vertical row descriptors [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2102,6 +2103,7 @@
+     libvorbis
+     libvpx
+     libvvenc
++    libvive_sws_rows
+     libwebp
+     libxevd
+     libxevdb
+@@ -7433,6 +7435,10 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_sws_rows && { require_headers vive_sws_rows.h;
++    test_ldflags -lvive_sws_rows || die "ERROR: libvive_sws_rows not found";
++    libvive_sws_rows_extralibs="-lvive_sws_rows";
++    swscale_extralibs="$swscale_extralibs libvive_sws_rows_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libswscale/hscale.c
++++ b/libswscale/hscale.c
+@@ -36,6 +36,9 @@
+     uint32_t *pal;
+ } ColorContext;
+ 
++#if CONFIG_LIBVIVE_SWS_ROWS
++#include <swscale_h_rows.h>
++#else
+ static int lum_h_scale(SwsInternal *c, SwsFilterDescriptor *desc, int sliceY, int sliceH)
+ {
+     FilterContext *instance = desc->instance;
+@@ -290,3 +293,4 @@
+     desc->process = &no_chr_scale;
+     return 0;
+ }
++#endif
+--- a/libswscale/vscale.c
++++ b/libswscale/vscale.c
+@@ -38,6 +38,9 @@
+ } VScalerContext;
+ 
+ 
++#if CONFIG_LIBVIVE_SWS_ROWS
++#include <swscale_v_rows.h>
++#else
+ static int lum_planar_vscale(SwsInternal *c, SwsFilterDescriptor *desc, int sliceY, int sliceH)
+ {
+     VScalerContext *inst = desc->instance;
+@@ -319,3 +322,4 @@
+             lumCtx->pfn.yuv2anyX = yuv2anyX;
+     }
+ }
++#endif

@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later AND BSD-3-Clause
+# See NOTICE for FFmpeg and OpenHTJ2K attribution.
+import streams.vive
+places: word
+arithmetic wrapping
+
+private fn active_neighbors states:bytes at stride causal -> active
+  north = Word(states[at-stride-1]) | Word(states[at-stride]) | Word(states[at-stride+1])
+  side = Word(states[at-1]) | Word(states[at+1])
+  south = Word(states[at+stride-1]) | Word(states[at+stride]) | Word(states[at+stride+1])
+  north |= (north >> 3) & (north >> 4)
+  side |= (side >> 3) & (side >> 4)
+  south |= (south >> 3) & (south >> 4)
+  return (north | side | (south & causal)) & 1
+
+fn j2k_ht_refine src:bytes edit cursors samples states:mutbytes width height base length plane causal passes
+  stride = width+4
+  for sy in 0..(height+3) >> 2
+    first_y = 4*sy
+    end_y = min(first_y+4,height)
+    for sx in 0..(width+3) >> 2
+      first_x = 4*sx
+      end_x = min(first_x+4,width)
+      for x in first_x..end_x
+        for y in first_y..end_y
+          at = (y+1)*stride+x+1
+          state = Word(states[at])
+          if (state & 1) == 0
+            south = causal == 0 || y+1 != end_y
+            active = active_neighbors(states, at, stride, south)?
+            if active
+              bit = ht_serial(src, edit cursors, base, length, 0, 0)?
+              state |= 4 | (bit << 3)
+              pos = 4*(y*stride+x)
+              raw = Word(samples.u32le[pos])
+              samples.u32le[pos] = raw | (bit << plane) | (bit << (plane-1))
+          states[at] = state | 16
+      for x in first_x..end_x
+        for y in first_y..end_y
+          if Word(states[(y+1)*stride+x+1]) & 8
+            bit = ht_serial(src, edit cursors, base, length, 0, 0)?
+            pos = 4*(y*stride+x)
+            samples.u32le[pos] = Word(samples.u32le[pos]) | (bit << 31)
+  if passes < 3 return
+  cursors.u64le[24] = length-1
+  for sy in 0..(height+3) >> 2
+    first_y = 4*sy
+    end_y = min(first_y+4,height)
+    for x in 0..width
+      for y in first_y..end_y
+        at = (y+1)*stride+x+1
+        state = Word(states[at])
+        if state & 1
+          states[at] = state | 4
+          bit = ht_reverse_bits(src, edit cursors, base, 24, 1)?
+          pos = 4*(y*stride+x)
+          raw = Word(samples.u32le[pos])
+          samples.u32le[pos] = (raw & ((0xfffffffe | bit) << plane)) | (1 << (plane-1))
+
+fn j2k_ht_reconstruct samples:bytes edit dst:mutbytes width height stride bits roi big
+  mask = 0xffffffff >> (bits+1)
+  for y in 0..height
+    for x in 0..width
+      raw = Word(samples.u32le[(y*(width+4)+x)*4])
+      mag = raw & 0x7fffffff
+      if roi && (mag & (0xffffffff ^ mask)) == 0
+        mag = (mag << roi) & 0xffffffff
+      dst.u32(big)[(y*stride+x)*4] = mag | (raw & 0x80000000)

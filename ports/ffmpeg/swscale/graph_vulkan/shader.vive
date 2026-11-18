@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswscale/vulkan/ops.c, Copyright (C) 2026 Lynne.
+import ../../avutil/decimal.vive
+places: word
+arithmetic wrapping
+
+extern c noescape vk_text state, text:bytes = ff_vive_sws_vk_text
+extern c noescape vk_chunk state, text:mutbytes, n = ff_vive_sws_vk_chunk
+extern c vk_operation state index -> tag kind elems packed fractional swizzle = ff_vive_sws_vk_operation
+extern c vk_constant state index lane -> n den = ff_vive_sws_vk_constant
+extern c vk_descriptor state output kind planes components = ff_vive_sws_vk_descriptor
+extern c vk_shader_step state step = ff_vive_sws_vk_shader_step
+
+private fn variable state kind
+  match kind
+    1 =>
+      vk_text(state, "u8")?
+    2 =>
+      vk_text(state, "u16")?
+    3 =>
+      vk_text(state, "u32")?
+    4 =>
+      vk_text(state, "f32")?
+    _ =>
+      vk_text(state, "none")?
+
+private fn vector state kind
+  variable(state, kind)?
+  vk_text(state, "vec4")?
+
+private fn scalar state kind
+  match kind
+    4 =>
+      vk_text(state, "float")?
+    3 =>
+      vk_text(state, "uint32_t")?
+    2 =>
+      vk_text(state, "uint16_t")?
+    _ =>
+      vk_text(state, "uint8_t")?
+
+private fn lane_name state lane
+  match lane
+    0 =>
+      vk_text(state, "x")?
+    1 =>
+      vk_text(state, "y")?
+    2 =>
+      vk_text(state, "z")?
+    3 =>
+      vk_text(state, "w")?
+    _ => fail
+
+private fn number state, digits:mutbytes, raw
+  sext value raw 32
+  neg = value >> 63
+  if neg != 0
+    value = 0 - value
+  length = ff_decimal(digits, 0, value, neg)?
+  vk_chunk(state, digits, length)?
+
+private fn declare_image state index
+  invoke vk_operation state index tag kind elems packed frac swizzle ?
+  if tag == 9
+    guard frac == 0
+  if tag != 1
+    if tag != 2 return
+  guard frac == 0
+  planes, components = elems, 1
+  if packed != 0
+    planes, components = 1, elems
+  vk_descriptor(state, tag == 2, kind, planes, components)?
+
+private fn read_image state, digits:mutbytes, current kind elems packed
+  if packed != 0
+    vk_text(state, "    ")?
+    variable(state, current)?
+    vk_text(state, " = ")?
+    vector(state, kind)?
+    vk_text(state, "(imageLoad(src_img[0], pos));\n")?
+    return
+  for c in 0..elems
+    vk_text(state, "    ")?
+    variable(state, current)?
+    vk_text(state, ".")?
+    lane_name(state, c)?
+    vk_text(state, " = ")?
+    scalar(state, kind)?
+    vk_text(state, "(imageLoad(src_img[")?
+    number(state, digits, c)?
+    vk_text(state, "], pos)[0]);\n")?
+
+private fn write_image state, digits:mutbytes, current kind elems packed
+  if packed != 0
+    vk_text(state, "    imageStore(dst_img[0], pos, ")?
+    vector(state, kind)?
+    vk_text(state, "(")?
+    variable(state, current)?
+    vk_text(state, "));\n")?
+    return
+  for c in 0..elems
+    vk_text(state, "    imageStore(dst_img[")?
+    number(state, digits, c)?
+    vk_text(state, "], pos, ")?
+    vector(state, kind)?
+    vk_text(state, "(")?
+    variable(state, current)?
+    vk_text(state, "[")?
+    number(state, digits, c)?
+    vk_text(state, "]));\n")?
+
+private fn emit_op state, digits:mutbytes, current index
+  invoke vk_operation state index tag kind elems packed frac swizzle ?
+  match tag
+    1 =>
+      read_image(state, digits, current, kind, elems, packed)?
+    2 =>
+      write_image(state, digits, current, kind, elems, packed)?
+    4 =>
+      vk_text(state, "    ")?
+      variable(state, current)?
+      vk_text(state, " = ")?
+      variable(state, current)?
+      vk_text(state, ".")?
+      for c in 0..4
+        lane_name(state, (swizzle >> (c << 3)) & 255)?
+      vk_text(state, ";\n")?
+    9 =>
+      for c in 0..4
+        invoke vk_constant state index c n den ?
+        if den != 0
+          vk_text(state, "    ")?
+          variable(state, current)?
+          vk_text(state, ".")?
+          lane_name(state, c)?
+          vk_text(state, " = ")?
+          scalar(state, kind)?
+          vk_text(state, "(")?
+          number(state, digits, n)?
+          vk_text(state, "/")?
+          number(state, digits, den)?
+          if kind == 4
+            vk_text(state, ".0f")?
+          vk_text(state, ");\n")?
+        drop(n)
+        drop(den)
+    _ => fail
+
+# Descriptor declaration precedes the shader body. GLSL-to-SPIR-V, linking
+# and registering the completed compute shader use libavutil's Vulkan ABI.
+fn sws_vk_shader state, digits:mutbytes, count interlaced first_type
+  guard interlaced == 0
+  vk_shader_step(state, 0)?
+  for i in 0..count
+    declare_image(state, i)?
+  vk_shader_step(state, 1)?
+  vk_text(state, "void main()\n{\n    ivec2 pos = ivec2(gl_GlobalInvocationID.xy);\n    ivec2 size = imageSize(src_img[0]);\n    if (any(greaterThanEqual(pos, size)))\n        return;\n\n    u8vec4 u8;\n    u16vec4 u16;\n    u32vec4 u32;\n    f32vec4 f32;\n\n")?
+  for i in 0..count
+    emit_op(state, digits, first_type, i)?
+  vk_text(state, "}\n")?
+  vk_shader_step(state, 2)?
+  vk_shader_step state 3 else release
+  vk_shader_step(state, 4)?
+  vk_shader_step(state, 5)?
+  vk_shader_step(state, 6)?
+  return
+  release:
+  vk_shader_step(state, 4)?
+  fail

@@ -1,0 +1,342 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/demux.c, Copyright (c) 2000–2002 Fabrice Bellard.
+import open.vive
+import ../../avutil/time/time.vive
+places: word
+arithmetic wrapping
+
+# Startup and packet intake share the same stream-context projections.
+extern c rd_dirty stream -> dirty = ff_vive_dopen_needs_update
+extern c rd_publish_parameters stream = ff_vive_dopen_publish_parameters
+extern c rd_count ctx -> count = ff_vive_dopen_stream_count
+extern c rd_stream ctx index -> stream = ff_vive_dopen_stream_at
+
+
+extern c rd_errors -> nomem again eof nooption = ff_vive_rd_errors
+extern c rd_codec_state stream -> old codec current wanted = ff_vive_rd_codec_state
+extern c rd_decoder id -> codec = ff_vive_rd_decoder
+extern c rd_alloc_codec codec -> fresh = ff_vive_rd_alloc_codec
+extern c rd_alloc_par -> par = ff_vive_rd_alloc_par
+extern c rd_from_codec par old -> status = ff_vive_rd_from_codec
+extern c rd_to_codec fresh par -> status = ff_vive_rd_to_codec
+extern c rd_copy_timebase fresh old = ff_vive_rd_copy_timebase
+extern c rd_replace_codec stream fresh = ff_vive_rd_replace_codec
+extern c rd_free_codec fresh = ff_vive_rd_free_codec
+extern c rd_free_par par = ff_vive_rd_free_par
+extern c rd_flags ctx -> flags debug format = ff_vive_rd_flags
+extern c rd_parse_head ctx -> head = ff_vive_rd_parse_head
+extern c rd_read ctx packet -> status = ff_vive_rd_read
+extern c rd_parse_state stream -> parser need discard index = ff_vive_rd_parse_state
+extern c rd_parse ctx packet index flush -> status = ff_vive_rd_parse
+extern c rd_packet_fields packet -> index pts dts flags = ff_vive_rd_packet_fields
+extern c rd_duration packet -> ticks = ff_vive_rd_duration
+extern c rd_mark_packet stream = ff_vive_rd_mark_packet
+extern c rd_new_extra packet -> present = ff_vive_rd_new_extra
+extern c rd_mark_update stream = ff_vive_rd_mark_update
+extern c rd_codec_extra stream -> present = ff_vive_rd_codec_extra
+extern c rd_reset_extract stream = ff_vive_rd_reset_extract
+extern c rd_extract ctx stream packet -> status = ff_vive_rd_extract
+extern c rd_unref packet = ff_vive_rd_unref
+extern c rd_log_invalid ctx packet = ff_vive_rd_log_invalid
+extern c rd_log_frame ctx packet done = ff_vive_rd_log_frame
+extern c rd_new_parser stream -> parser = ff_vive_rd_new_parser
+extern c rd_no_parser ctx stream = ff_vive_rd_no_parser
+extern c rd_disable_parser stream = ff_vive_rd_disable_parser
+extern c rd_parser_flag parser flag = ff_vive_rd_parser_flag
+extern c rd_compute_fields ctx stream packet missing = ff_vive_rd_compute_fields
+extern c rd_reduce ctx stream = ff_vive_rd_reduce
+extern c rd_index_key stream packet = ff_vive_rd_index_key
+extern c rd_copy_rates stream = ff_vive_rd_copy_rates
+extern c rd_copy_layout stream -> status = ff_vive_rd_copy_layout
+extern c rd_copy_id stream = ff_vive_rd_copy_id
+extern c rd_found_key stream = ff_vive_rd_found_key
+extern c rd_await_key stream -> skip = ff_vive_rd_await_key
+extern c rd_dequeue_parsed ctx packet -> status = ff_vive_rd_dequeue_parsed
+extern c rd_padding stream -> first last start skip = ff_vive_rd_padding
+extern c rd_samples stream ticks -> count = ff_vive_rd_samples
+extern c rd_set_skip stream count = ff_vive_rd_set_skip
+extern c rd_skip_side packet -> data = ff_vive_rd_skip_side
+extern c rd_little32 data offset value = ff_vive_rd_little32
+extern c rd_log_skip ctx skip discard = ff_vive_rd_log_skip
+extern c rd_metafree ctx -> value = ff_vive_rd_metafree
+extern c rd_query_tags ctx -> status tags = ff_vive_rd_query_tags
+extern c rd_updated_tags ctx = ff_vive_rd_updated_tags
+extern c rd_copy_tags ctx tags = ff_vive_rd_copy_tags
+extern c rd_free_tags tags = ff_vive_rd_free_tags
+extern c rd_clear_tags ctx = ff_vive_rd_clear_tags
+extern c rd_set_metafree ctx value = ff_vive_rd_set_metafree
+extern c rd_io_status ctx -> error = ff_vive_rd_io_status
+extern c rd_buffered ctx -> head = ff_vive_rd_buffered
+extern c rd_entry node -> packet next = ff_vive_rd_entry
+extern c rd_drain ctx packet -> status = ff_vive_rd_drain
+extern c rd_buffer ctx packet -> status = ff_vive_rd_buffer
+extern c rd_timestamp_bits stream -> bits = ff_vive_rd_timestamp_bits
+extern c rd_set_pts packet value = ff_vive_rd_set_pts
+extern c rd_set_times packet pts dts = ff_vive_rd_set_times
+
+namespace demux_read
+
+fn close_codec stream -> status
+  nomem, again, eof, nooption = rd_errors()?
+  old, codec, current, requested = rd_codec_state(stream)?
+  if current != requested
+    codec = rd_decoder(requested)?
+  fresh = rd_alloc_codec(codec)?
+  par, ret = 0, nomem
+  if fresh
+    par = rd_alloc_par()?
+    if par
+      ret = rd_from_codec(par, old)?
+      if !(ret >> 63)
+        ret = rd_to_codec(fresh, par)?
+        if !(ret >> 63)
+          rd_copy_timebase(fresh, old)?
+          rd_replace_codec(stream, fresh)?
+          fresh, ret = 0, 0
+  rd_free_codec(fresh)?
+  rd_free_par(par)?
+  return ret
+
+private fn refresh ctx stream packet -> status
+  changed = rd_new_extra(packet)?
+  if changed
+    rd_mark_update(stream)?
+  dirty = rd_dirty(stream)?
+  if !dirty return 0
+  ret, drop = demux_open_refresh_parameters(ctx, stream, changed)?
+  if ret >> 63
+    if drop
+      rd_unref(packet)?
+    return ret
+  present = rd_codec_extra(stream)?
+  if !present
+    rd_reset_extract(stream)?
+    ret = rd_extract(ctx, stream, packet)?
+    if ret >> 63
+      rd_unref(packet)?
+      return ret
+  rd_publish_parameters(stream)?
+  return 0
+
+private fn flush_parsers ctx packet
+  i = 0
+  next:
+  count = rd_count(ctx)?
+  if i < count
+    stream = rd_stream(ctx, i)?
+    parser, need, discard, index = rd_parse_state(stream)?
+    if parser && need
+      ignored = rd_parse(ctx, packet, index, 1)?
+    i += 1
+    goto next
+
+private fn ensure_parser ctx stream parser need flags -> available
+  if !need || parser || (flags & 0x20) return parser
+  handle = rd_new_parser(stream)?
+  if !handle
+    rd_no_parser(ctx, stream)?
+    rd_disable_parser(stream)?
+  else if need == 2
+    rd_parser_flag(handle, 1)?
+  else if need == 4
+    rd_parser_flag(handle, 2)?
+  else if need == 5
+    rd_parser_flag(handle, 0x1000)?
+  return handle
+
+private fn index_packet ctx stream packet require_time
+  format_flags, debug, properties = rd_flags(ctx)?
+  if properties & 0x100
+    index, pts, dts, flags = rd_packet_fields(packet)?
+    if flags & 1
+      if !require_time || dts != 0x8000000000000000
+        rd_reduce(ctx, stream)?
+        rd_index_key(stream, packet)?
+
+private fn handle_packet ctx packet -> status output
+  index, pts, dts, flags = rd_packet_fields(packet)?
+  stream = rd_stream(ctx, index)?
+  rd_mark_packet(stream)?
+  ret = refresh(ctx, stream, packet)?
+  if ret >> 63 return ret, 0
+  index, pts, dts, flags = rd_packet_fields(packet)?
+  sign = 0x8000000000000000
+  if pts != sign && dts != sign && (pts ^ sign) < (dts ^ sign)
+    rd_log_invalid(ctx, packet)?
+  options, debug, format = rd_flags(ctx)?
+  if debug & 1
+    rd_log_frame(ctx, packet, 0)?
+  parser, need, discard, index = rd_parse_state(stream)?
+  parser = ensure_parser(ctx, stream, parser, need, options)?
+  got = 0
+  if !need || !parser
+    rd_compute_fields(ctx, stream, packet, sign)?
+    index_packet(ctx, stream, packet, 1)?
+    got = 1
+  else if (discard ^ sign) < (48 ^ sign)
+    # A parser can consume the packet and produce several queued frames.
+    index, pts, dts, flags = rd_packet_fields(packet)?
+    ret = rd_parse(ctx, packet, index, 0)?
+    if ret >> 63 return ret, 0
+    rd_copy_rates(stream)?
+    ret = rd_copy_layout(stream)?
+    if ret >> 63 return ret, 0
+    rd_copy_id(stream)?
+  else
+    rd_unref(packet)?
+  index, pts, dts, flags = rd_packet_fields(packet)?
+  if flags & 1
+    rd_found_key(stream)?
+  skip = rd_await_key(stream)?
+  if skip
+    rd_unref(packet)?
+    got = 0
+  return ret, got
+
+private fn relative ticks -> yes
+  # Relative stamps occupy the top two 2^48 intervals of signed time.
+  return (ticks ^ 0x8000000000000000) > 0xfffdffffffffffff
+
+private fn trim_samples ctx packet
+  sign = 0x8000000000000000
+  base = 0x7ffeffffffffffff
+  index, pts, dts, flags = rd_packet_fields(packet)?
+  stream = rd_stream(ctx, index)?
+  first, last, start, skip = rd_padding(stream)?
+  padding = 0
+  if first && pts != sign
+    origin = pts
+    if relative(pts)?
+      origin -= base
+    sample = rd_samples(stream, origin)?
+    ticks = rd_duration(packet)?
+    length = rd_samples(stream, ticks)?
+    end_sample = sample + length
+    if length && !(length >> 63) && (end_sample ^ sign) >= (first ^ sign) && (sample ^ sign) < (last ^ sign)
+      padding = end_sample - first
+      if (length ^ sign) < (padding ^ sign)
+        padding = length
+      padding &= 0xffffffff
+  if start && (!pts || pts == base)
+    skip = start & 0xffffffff
+  if skip & 0x80000000
+    skip = 0
+  rd_set_skip(stream, skip)?
+  if skip || padding
+    data = rd_skip_side(packet)?
+    if data
+      rd_little32(data, 0, skip)?
+      rd_little32(data, 4, padding)?
+      rd_log_skip(ctx, skip, padding)?
+    rd_set_skip(stream, 0)?
+
+private fn update_metadata ctx nooption
+  absent = rd_metafree(ctx)?
+  if !absent
+    ret, tags = rd_query_tags(ctx)?
+    if tags
+      rd_updated_tags(ctx)?
+      rd_copy_tags(ctx, tags)?
+      rd_free_tags(tags)?
+      rd_clear_tags(ctx)?
+    rd_set_metafree(ctx, ret == nooption)?
+
+fn internal ctx packet -> status
+  nomem, again, eof, nooption = rd_errors()?
+  got, ret = 0, 0
+  acquire:
+  if !got
+    head = rd_parse_head(ctx)?
+    if !head
+      ret = rd_read(ctx, packet)?
+      if ret >> 63
+        if ret == again return ret
+        flush_parsers(ctx, packet)?
+      else
+        ret, got = handle_packet(ctx, packet)?
+        if ret >> 63 return ret
+        goto acquire
+    head = rd_parse_head(ctx)?
+    if head
+      ret = rd_dequeue_parsed(ctx, packet)?
+  if !(ret >> 63)
+    trim_samples(ctx, packet)?
+  update_metadata(ctx, nooption)?
+  opts, debug, format = rd_flags(ctx)?
+  if debug & 1
+    rd_log_frame(ctx, packet, 1)?
+  if ret == eof
+    error = rd_io_status(ctx)?
+    if error >> 63 && error != again return error
+  return ret
+
+# Resolve the front packet from later packets in its own stream's timestamp
+# domain. Other streams can be interleaved in the same demuxer queue.
+private fn ready ctx head eof -> available
+  first, node = rd_entry(head)?
+  index, pts, dts, flags = rd_packet_fields(first)?
+  stream = rd_stream(ctx, index)?
+  missing = 0x8000000000000000
+  if dts == missing || pts != missing return 1
+  bits = rd_timestamp_bits(stream)?
+  period = 2 << (bits - 1)
+  last = dts
+  node = head
+  while node && pts == missing
+    packet, node = rd_entry(node)?
+    other, presentation, decode, flags = rd_packet_fields(packet)?
+    if other == index
+      distance = av_compare_mod(dts, decode, period)?
+      if distance >> 63
+        different = av_compare_mod(presentation, decode, period)?
+        if different
+          pts = decode
+          rd_set_pts(first, pts)?
+        if last != missing
+          last = decode
+  if eof && pts == missing && last != missing
+    ticks = rd_duration(first)?
+    pts = last + ticks
+    rd_set_pts(first, pts)?
+  if pts != missing || eof return 1
+  parser, need, discard, ordinal = rd_parse_state(stream)?
+  return (discard ^ missing) >= (48 ^ missing)
+
+fn frame ctx packet -> status
+  options, debug, format = rd_flags(ctx)?
+  head = rd_buffered(ctx)?
+  if !(options & 1)
+    if head
+      ret = rd_drain(ctx, packet)?
+    else
+      ret = internal(ctx, packet)?
+    if ret >> 63 return ret
+  else
+    nomem, again, eof_status, nooption = rd_errors()?
+    eof = 0
+    scan:
+    if head
+      if ready(ctx, head, eof)?
+        ret = rd_drain(ctx, packet)?
+        goto publish
+    ret = internal(ctx, packet)?
+    if ret >> 63
+      if !head || ret == again return ret
+      eof = 1
+    else
+      ret = rd_buffer(ctx, packet)?
+      if ret >> 63
+        rd_unref(packet)?
+        return ret
+    head = rd_buffered(ctx)?
+    goto scan
+  publish:
+  index, pts, dts, flags = rd_packet_fields(packet)?
+  stream = rd_stream(ctx, index)?
+  index_packet(ctx, stream, packet, 0)?
+  if relative(dts)?
+    dts -= 0x7ffeffffffffffff
+  if relative(pts)?
+    pts -= 0x7ffeffffffffffff
+  rd_set_times(packet, pts, dts)?
+  return ret

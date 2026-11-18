@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-mpv-me-compare use Surface motion-compensated distortion [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2088,4 +2089,5 @@
+     libspeex
+     libsrt
++    libvive_mpv_me_compare
+     libssh
+     libsvtav1
+@@ -7372,4 +7374,6 @@
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
++enabled libvive_mpv_me_compare && { require libvive_mpv_me_compare vive_mpv_me_compare.h vive_mpv_me_flags -lvive_mpv_me_compare;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpv_me_compare_extralibs"; }
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/libavcodec/motion_est.c
++++ b/libavcodec/motion_est.c
+@@ -102,4 +102,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MPV_ME_COMPARE
++#include <mpv_me_compare_adapter.h>
++#else
+ static int get_flags(MotionEstContext *c, int direct, int chroma){
+     return   ((c->avctx->flags&AV_CODEC_FLAG_QPEL) ? FLAG_QPEL : 0)
+@@ -231,4 +234,6 @@
+     return d;
+ }
++
++#endif
+ 
+ static int cmp_simple(MPVEncContext *const s, const int x, const int y,

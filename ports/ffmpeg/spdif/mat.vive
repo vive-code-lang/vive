@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# IEC 61937 TrueHD/MLP MAT frames in FFmpeg.
+# Copyright (c) 2009 Bartlomiej Wolowiec, 2010 and 2020 Anssi Hannula, and 2010 Carl Eugen Hoyos.
+import ../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c major job samples = ff_vive_mat_major
+extern c clock job -> samples previous_time previous_size = ff_vive_mat_clock
+extern c timing job samples bytes = ff_vive_mat_timing
+extern c unusual job input_time = ff_vive_mat_unusual
+extern c position job -> filled = ff_vive_mat_position
+extern c rollover job which = ff_vive_mat_rollover
+extern c inserted job size time filled = ff_vive_mat_inserted
+extern c waiting job = ff_vive_mat_waiting
+extern c burst job type period length = ff_vive_mat_burst
+
+private fn mat_marker index edit frame:mutbytes -> width
+  if index == 0
+    frame.u64be[0] = 0x079e000384010101
+    frame.u64be[8] = 0x800056a53bf48183
+    frame.u32be[16] = 0x498077e0
+    return 20
+  if index == 1
+    frame.u64be[30708] = 0xc3c142493bfa8283
+    frame.u32be[30716] = 0x498077e0
+    return 12
+  frame.u64be[61408] = 0xc3c2c0c400000000
+  frame.u64be[61416] = 0x0000000000009711
+  return 16
+
+# Fill the active MAT buffer up through its end marker or the end of this
+# packet. Marker bytes first pay down timing padding. The 16-byte inter-burst
+# gap counts in the same way, though it is outside the MAT payload.
+private fn mat_write packet:bytes edit frame:mutbytes, initial remaining at -> filled pending consumed extra sealed
+  used = initial
+  pad = remaining
+  src = at
+  count = 0
+  next = if !used then 0 else if used <= 30708 then 1 else 2
+  while 1
+    stop = if next == 0 then 0 else if next == 1 then 30708 else 61408
+    if used == stop
+      width = mat_marker(next, edit frame)?
+      used += width
+      charged = if next == 2 then width + 16 else width
+      covered = min(charged, pad)
+      pad -= covered
+      count += charged - covered
+      if next == 2 return 0, pad, src, count, 1
+      next += 1
+    else if pad
+      n = min(stop - used, pad)
+      for i in 0..n
+        frame[used + i] = 0
+      used += n
+      pad -= n
+    else if src < packet.len
+      n = min(stop - used, packet.len - src)
+      invoke byte_copy packet[src,n] frame[used,n] _ ?
+      used += n
+      src += n
+    else
+      break
+  return used, pad, src, count, 0
+
+fn spdif_mat_packet job, packet:bytes edit first:mutbytes edit second:mutbytes, invalid bug -> status
+  if packet.len < 10 return invalid
+  if (packet.u32be[4] >> 8) == 0xf8726f
+    variant = packet[7]
+    if variant != 0xba && variant != 0xbb return invalid
+    ratebyte = if variant == 0xba then packet[8] else packet[9]
+    major(job, 40 << ((ratebyte >> 4) & 3))?
+  samples, previous, last_size = clock(job)?
+  if !samples return invalid
+  stamp = packet.u16be[2]
+  pad = 0
+  if last_size
+    delta = (stamp - previous) & 0xffff
+    bytes = delta * 2560 / samples
+    pad = (bytes - last_size) & 0xffffffff
+    timing(job, delta, bytes)?
+    if pad >= 30712
+      unusual(job, stamp)?
+      pad = 0
+  filled = position(job)?
+  if filled > 61408 return bug
+  at = 0
+  total = packet.len
+  active = 0
+  ready = 0
+  let added closed
+  while 1
+    if !active
+      filled, pad, at, added, closed = mat_write(packet, edit first, filled, pad, at)?
+    else
+      filled, pad, at, added, closed = mat_write(packet, edit second, filled, pad, at)?
+    total += added
+    if !closed
+      break
+    rollover(job, active)?
+    ready = 1
+    active ^= 1
+  inserted(job, total, stamp, filled)?
+  if ready
+    burst(job, 0x16, 61440, 61424)?
+  else
+    waiting(job)?
+  return 0

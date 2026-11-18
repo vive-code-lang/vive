@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Each channel owns its detector delays and the sliding peak queue.
+places src cfg:bytes
+places dst state queue dqueue:mutbytes
+places: word
+arithmetic wrapping
+
+fn de_unpack_f32 bits -> value:f32
+  fp.from_bits value bits ?
+
+fn de_unpack_f64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn previous index size -> result
+  if index return index - 1
+  return size - 1
+
+private fn following index size -> result
+  next = index + 1
+  if next == size return 0
+  return next
+
+fragment F32(value, bits)
+  fp.from_bits value bits ?
+
+fragment F64(value, bits)
+  fp.from_bits value bits
+
+static for (p, two, twenty, eps, cutoff, width, field, slot, decode) in [
+  (f32,0x40000000,0x41a00000,0x34000000,0xc0600000,4,u32,u32le,F32),
+  (f64,0x4000000000000000,0x4034000000000000,0x3ca0000000000000,0xc00c000000000000,8,u64,u64le,F64)
+]
+  private ambient sub_{p} p.sub
+  private ambient add_{p} p.add
+  private ambient difference_{p} p.region_expr x0 - x1
+  private ambient term_{p} p.region_expr x0 * x1 + x2 * x3
+  private ambient carried_{p} p.region_expr x0 + x1 * x2 + x3 * x4
+  private ambient twice_diff_{p} p.region_expr bits(two) * x0 - x1
+  private ambient mix_{p} p.region_expr x0 * x1 + x2 * x3 + x4 * x5
+  private ambient detect_abs_{p} p.native_expr fabs(x0)
+  private ambient max_level_{p} p.native_expr fmax(x0,x1)
+  private ambient absolute_floor_{p} p.native_expr fmax(fabs(x0),bits(eps))
+  private ambient initial_level_{p} p.native_expr bits(twenty) * log10(bits(eps))
+  private ambient log_level_{p} p.native_expr bits(twenty) * log10(x0)
+  private ambient log_sample_{p} p.log2
+  private ambient peak_score_{p} p.native_expr exp2(x0 / from_u32(x2)) / (x1 / from_u32(x2))
+  private ambient equal_{p} p.eq
+  private ambient less_{p} p.lt
+  private ambient at_most_{p} p.le
+
+  fn de_svf_{p} sample a0 a1 a2 m0 m1 m2 state pair -> output
+    # Six channel delays follow the coefficient bank in sample precision.
+    offset = 48 + (pair * 2) * width
+    let x ca cb cc ma mb mc s0 s1 delta v1 v2 n0 n1 y:p
+    static for (target, source) in [(x,sample),(ca,a0),(cb,a1),(cc,a2),(ma,m0),(mb,m1),(mc,m2)]
+      expand decode(target, source)
+    old0 = state.slot[offset]?
+    old1 = state.slot[offset + width]?
+    expand decode(s0, old0)
+    expand decode(s1, old1)
+    invoke difference_{p} x s1 delta ?
+    invoke term_{p} ca s0 cb delta v1 ?
+    invoke carried_{p} s1 cb s0 cc delta v2 ?
+    invoke twice_diff_{p} v1 s0 n0 ?
+    invoke twice_diff_{p} v2 s1 n1 ?
+    invoke mix_{p} ma x mb v1 mc v2 y ?
+    state.slot[offset] = n0.bits
+    state.slot[offset + width] = n1.bits
+    output = y.bits
+
+  private fn queue_{p} state queue dqueue rate, x:p
+    pos = state.u64le[144]?
+    size = state.u64le[152]?
+    front = state.u64le[160]?
+    back = state.u64le[168]?
+    let prior sum logs lx lpx plus plus_log total total_log a b zero:p
+    prior = de_unpack_{p}(queue.u64le[pos << 3])?
+    sum = de_unpack_{p}(state.u64le[136])?
+    logs = de_unpack_{p}(state.u64le[128])?
+    invoke log_sample_{p} x lx ?
+    invoke add_{p} sum x plus ?
+    invoke add_{p} logs lx plus_log ?
+    if size >= rate
+      invoke log_sample_{p} prior lpx ?
+      invoke sub_{p} plus prior total ?
+      invoke sub_{p} plus_log lpx total_log ?
+    else
+      total,total_log = plus,plus_log
+      size += 1
+    state.u64le[128] = total_log.bits
+    state.u64le[136] = total.bits
+    next = following(pos,rate)?
+    state.u64le[144] = next
+    state.u64le[152] = size
+    queue.u64le[pos << 3] = x.bits
+    zero = de_unpack_{p}(0)?
+    a = de_unpack_{p}(dqueue.u64le[front << 3])?
+    invoke equal_{p} a zero was_zero ?
+    empty = (front == back) && was_zero
+    if !empty
+      invoke equal_{p} prior a expired ?
+      if expired
+        dqueue.u64le[front << 3] = 0
+        if back != front
+          front = previous(front,size)?
+        empty = front == back
+    if !empty
+      drop a
+      a = de_unpack_{p}(dqueue.u64le[front << 3])?
+      invoke less_{p} a x new_max ?
+      if new_max
+        while !empty
+          dqueue.u64le[front << 3] = 0
+          empty = back == front
+          if !empty
+            front = previous(front,size)?
+    while !empty
+      b = de_unpack_{p}(dqueue.u64le[back << 3])?
+      invoke less_{p} b x discard ?
+      drop b
+      if !discard
+        goto keep_back
+      drop discard
+      dqueue.u64le[back << 3] = 0
+      empty = back == front
+      if !empty
+        back = following(back,size)?
+    keep_back:
+    if !empty
+      back = previous(back,size)?
+    dqueue.u64le[back << 3] = x.bits
+    state.u64le[160] = front
+    state.u64le[168] = back
+
+  fn de_detector_{p} src dst cfg state queue dqueue rate count detection big
+    old = state.u64le[176]?
+    if detection == 1
+      state.u64le[112] = cfg.u64le[48]?
+      state.u64le[176] = detection
+      return
+    if detection == 2
+      if old == 3
+        state.u64le[112] = state.u64le[120]?
+      else if old == 0
+        state.u64le[112] = cfg.u64le[48]?
+      state.u64le[176] = detection
+      return
+    if detection != 3 && detection != 4
+      return
+    let peak mx driven mag acc level current score threshold sum logs ratio:p
+    peak = de_unpack_{p}(0)?
+    if detection == 3 && old != detection
+      invoke initial_level_{p} level ?
+      state.u64le[120] = level.bits
+      drop level
+    a0,a1,a2 = cfg.u64le[0]?, cfg.u64le[8]?, cfg.u64le[16]?
+    m0,m1,m2 = cfg.u64le[24]?, cfg.u64le[32]?, cfg.u64le[40]?
+    for i in 0..count
+      pos = i * width
+      raw = 0
+      if src.len
+        raw = src.field(big)[pos]?
+      else
+        raw = dst.field(big)[pos]?
+      result = de_svf_{p}(raw,a0,a1,a2,m0,m1,m2,state,2)?
+      driven = de_unpack_{p}(result)?
+      if detection == 3
+        invoke detect_abs_{p} driven mag ?
+        invoke max_level_{p} peak mag mx ?
+        peak = mx
+        drop mx
+      else
+        invoke absolute_floor_{p} driven mag ?
+        queue_{p} state queue dqueue rate mag ?
+      drop driven,mag
+    if detection == 3
+      current = de_unpack_{p}(state.u64le[120])?
+      invoke log_level_{p} peak level ?
+      invoke max_level_{p} current level acc ?
+      state.u64le[120] = acc.bits
+    else
+      size = state.u64le[152]?
+      sum = de_unpack_{p}(state.u64le[136])?
+      logs = de_unpack_{p}(state.u64le[128])?
+      invoke peak_score_{p} logs sum size ratio ?
+      invoke log_level_{p} ratio score ?
+      threshold = de_unpack_{p}(cutoff)?
+      invoke at_most_{p} threshold score confident ?
+      if confident
+        front = state.u64le[160]?
+        current = de_unpack_{p}(dqueue.u64le[front << 3])?
+        invoke log_level_{p} current level ?
+        state.u64le[112] = level.bits
+      else if old == 0
+        state.u64le[112] = cfg.u64le[48]?
+    state.u64le[176] = detection

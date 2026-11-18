@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import text.vive
+import ../../../../../core/std/byte_search.vive
+import ../../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+# HTTP dates retain the first eighteen alphanumerics and omit a weekday prefix.
+fn url_http_date text:bytes edit dst:mutbytes -> offset
+  pos, out = 0, 0
+  while pos < text.len && out < dst.len - 1
+    c = text[pos]
+    upper = c & 0xdf
+    if (48 <= c && c <= 57) || (65 <= upper && upper <= 90)
+      write dst[edit out] u8(c)
+    pos += 1
+  dst[out] = 0
+  at = 0
+  while at < out
+    if dst[at] >= 48 && dst[at] <= 57 return at
+    at += 1
+  return at
+
+extern c numeric job field value = ff_vive_http_numeric
+extern c method_info job event start = ff_vive_http_method_info
+extern c save_method job start = ff_vive_http_save_method
+extern c save_resource job start = ff_vive_http_save_resource
+extern c save_status job version_at code = ff_vive_http_save_status
+extern c status_warning job at code = ff_vive_http_status_warning
+extern c text_field job action start -> status = ff_vive_http_text_field
+extern c date_field job start -> valid epoch = ff_vive_http_date_field
+extern c now_seconds -> current = ff_vive_http_now_seconds
+extern c wall_seconds -> current = ff_vive_http_wall_seconds
+
+private fn first_server job edit line:mutbytes, expected:bytes preset reading invalid no_mem -> status
+  size = line.len
+  end = http_word_end(line, 0)?
+  if end < size
+    line[end] = 0
+  method_info job 0 0 ?
+  if preset != 0
+    invoke http_equal(line[0,end], expected, 1, equal) ?
+    if equal == 0
+      method_info job 1 0 ?
+      return invalid
+  else
+    method_info job 2 0 ?
+    same = 0
+    if reading != 0
+      invoke http_equal(line[0,end], "POST", 1, post) ?
+      same = post
+    else
+      invoke http_equal(line[0,end], "GET", 1, get) ?
+      same = get
+    if same == 0
+      method_info job 3 0 ?
+      return invalid
+    save_method job 0 else allocation
+  start = http_skip(line, min(size, end + 1))?
+  stop = http_word_end(line, start)?
+  if stop < size
+    line[stop] = 0
+  method_info job 4 start ?
+  save_resource job start else allocation
+  version = http_skip(line, min(size, stop + 1))?
+  end = http_word_end(line, version)?
+  if end < size
+    line[end] = 0
+  if http_prefix(line, version, "HTTP/", 1)? == 0
+    method_info job 5 version ?
+    return invalid
+  method_info job 6 version ?
+  return 1
+  allocation:
+  return no_mem
+
+private fn field_number tag:bytes -> id
+  static for (i, name) in [(1,"Location"), (2,"Content-Length"), (3,"Content-Range"), (4,"Accept-Ranges"), (5,"Transfer-Encoding"), (6,"WWW-Authenticate"), (7,"Authentication-Info"), (8,"Proxy-Authenticate"), (9,"Connection"), (10,"Server"), (11,"Content-Type"), (12,"Set-Cookie"), (13,"Icy-MetaInt"), (15,"Content-Encoding"), (16,"Expires"), (17,"Cache-Control"), (18,"Retry-After")]
+    if http_equal(tag, name, 1)? != 0 return i
+  if http_prefix(tag, 0, "Icy-", 1)? != 0 return 14
+  return 0
+
+private fn value_field job, value:bytes start id size seekable akamai expiry long_max -> status
+  unknown = 0xffffffffffffffff
+  if id == 2
+    if size == unknown
+      v = http_unsigned(value, 0, unknown)?
+      numeric job 2 v ?
+  else if id == 3
+    if http_prefix(value, 0, "bytes ", 0)? != 0
+      off = http_unsigned(value, 6, unknown)?
+      numeric job 4 off ?
+      end = byte_find(value, 6, 45)?
+      if end < value.len
+        limit = http_unsigned(value, end + 1, unknown)?
+        numeric(job, 5, limit + 1)?
+      slash = byte_find(value, 6, 47)?
+      if slash < value.len
+        content = http_unsigned(value, slash + 1, unknown)?
+        numeric job 6 content ?
+    if seekable == unknown && (akamai == 0 || size != 2147483647)
+      numeric job 7 0 ?
+  else if id == 4
+    if seekable == unknown && http_prefix(value, 0, "bytes", 0)? != 0
+      numeric job 7 0 ?
+  else if id == 5
+    if http_prefix(value, 0, "chunked", 1)? != 0
+      numeric job 2 unknown ?
+      numeric job 3 0 ?
+  else if id == 9
+    if http_equal(value, "close", 0)? != 0
+      numeric job 1 1 ?
+  else if id == 10
+    if http_equal(value, "AkamaiGHost", 1)? != 0
+      numeric job 8 1 ?
+    else if http_prefix(value, 0, "MediaGateway", 1)? != 0
+      numeric job 9 1 ?
+  else if id == 13
+    interval = http_unsigned(value, 0, unknown)?
+    numeric job 10 interval ?
+  else if id == 15
+    if http_prefix(value, 0, "gzip", 1)? != 0 || http_prefix(value, 0, "deflate", 1)? != 0
+      return text_field(job, 15, start)?
+    if http_prefix(value, 0, "identity", 1)? == 0
+      return text_field(job, 19, start)?
+  else if id == 16 || id == 18
+    date_field job start valid epoch ?
+    if id == 16
+      if valid != 0
+        numeric job 11 epoch ?
+    else
+      v = 0
+      if valid != 0
+        current = now_seconds()?
+        delta = epoch - current
+        v = if delta >> 63 == 0 then delta else 0
+      else
+        v = http_unsigned(value, 0, long_max)?
+      numeric job 12 v ?
+  else if id == 17
+    if expiry != 0 return 0
+    if http_find(value, 0, "no-cache", 1)? < value.len || http_find(value, 0, "no-store", 1)? < value.len
+      numeric job 11 unknown ?
+      return 0
+    age = http_find(value, 0, "s-maxage=", 1)?
+    width = 9
+    if age == value.len
+      age = http_find(value, 0, "max-age=", 1)?
+      width = 8
+    if age < value.len
+      consumed, n = http_integer(value, age + width)?
+      seconds = word_sign_extend(n, 32)?
+      clock = wall_seconds()?
+      numeric(job, 11, clock + seconds)?
+  else if id != 0
+    return text_field(job, id, start)?
+  return 0
+
+fn url_http_process_line job edit line:mutbytes, expected:bytes preset count server reading auth proxy_auth filesize seekable akamai expires long_max no_mem io_error -> status parsed
+  if line.len == 0
+    numeric job 0 1 ?
+    return 0, 0
+  if count == 0
+    if server != 0
+      bad_request = url_http_error(400, io_error)?
+      result = first_server(job, edit line, expected, preset, reading, bad_request, no_mem)?
+      return result, 0
+    if http_prefix(line, 0, "HTTP/1.0", 1)? != 0
+      numeric job 1 1 ?
+    version = byte_find(line, 0, 47)?
+    while version < line.len
+      guard line[version] == 47 else client_code
+      version += 1
+    client_code:
+    stop = http_word_end(line, version)?
+    at = http_skip(line, stop)?
+    end, raw = http_integer(line, at)?
+    code = word_sign_extend(raw, 32)?
+    save_status job version code ?
+    if code >= 400 && code < 600 && (code != 401 || auth != 0) && (code != 407 || proxy_auth != 0)
+      while end < line.len
+        c = line[end]
+        guard c == 32 || c == 9 || c == 13 || c == 10 else warn
+        end += 1
+      warn:
+      status_warning job end code ?
+      err = url_http_error(code, io_error)?
+      return err, 1
+    return 1, 1
+  colon = byte_find(line, 0, 58)?
+  if colon >= line.len return 1, 0
+  start = http_skip(line, colon + 1)?
+  n = line.len - start
+  line[colon] = 0
+  invoke field_number(line[0,colon], id) ?
+  invoke value_field(job, line[start,n], start, id, filesize, seekable, akamai, expires, long_max, ret) ?
+  if ret >> 63 != 0 return ret, 0
+  return 1, 0
+
+extern c reset_headers job = ff_vive_http_reset_headers
+extern c header_line job -> status = ff_vive_http_header_line
+extern c process_header job count -> status parsed = ff_vive_http_process_header
+extern c final_headers job -> ranged filesize seekable gateway streamed = ff_vive_http_final_headers
+extern c merge_cookies job = ff_vive_http_merge_cookies
+
+fn url_http_headers job initial -> status line_count
+  reset_headers job ?
+  count, saved = initial, 0
+  more:
+  got = header_line(job)?
+  if got >> 63 != 0 return got, count
+  process_header job count result parsed ?
+  if result >> 63 != 0
+    if parsed != 0
+      saved = result
+    else
+      if saved != 0 return saved, count
+      return result, count
+  if result != 0
+    count += 1
+    drop result, parsed
+    goto more
+  if saved != 0 return saved, count
+  final_headers job ranged size seekable gateway streamed ?
+  final_size, is_streamed = size, streamed
+  if ranged != 0xffffffffffffffff
+    final_size = ranged
+    numeric job 2 ranged ?
+  if seekable == 0xffffffffffffffff && gateway != 0 && final_size == 2000000000
+    numeric job 7 1 ?
+    is_streamed = 1
+  if is_streamed != 0
+    numeric job 13 0 ?
+  merge_cookies job ?
+  return 0, count
+
+fn url_http_icy_line tag value:bytes edit dst:mutbytes at -> end
+  cursor = http_append(edit dst, at, tag)?
+  cursor = http_append(edit dst, cursor, ": ")?
+  cursor = http_append(edit dst, cursor, value)?
+  return http_append(edit dst, cursor, "\x0a")?

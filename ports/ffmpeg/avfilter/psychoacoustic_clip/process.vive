@@ -1,0 +1,252 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+private ambient wide f64.from_f32
+private ambient narrow f32.from_f64
+private ambient gain64 f64.native_expr x0 * x1
+private ambient inverse64 f64.native_expr bits(0x3ff0000000000000) / x0
+private ambient product f32.region_expr x0 * x1
+private ambient ordered_abs f32.native_expr select(x0 >= bits(0), x0, -x0)
+private ambient magnitude f32.native_expr hypot(x0, x1) * bits(0x40000000)
+private ambient mask_add f32.region_expr x0 + x1 * x2
+private ambient ratio f32.native_expr x0 / x1
+private ambient next_clip f32.native_expr select(x0 > x1, x2 + (x1 - x0) * x3, select(x0 < -x1, x2 + (-x1 - x0) * x3, x2))
+private ambient add f32.native_expr x0 + x1
+private ambient peak_above f32.lt
+private ambient max f32.native_expr select(x0 > x1, x0, x1)
+private ambient min f32.native_expr select(x0 > x1, x1, x0)
+private ambient sub f32.native_expr x0 - x1
+private ambient adaptive64 f64.native_expr x0 * x1 + bits(0x3ff0000000000000)
+private ambient normalized f32.native_expr x0 / bits(0x3fc00000)
+private ambient divide_size f32.native_expr x0 / from_i32(x1)
+
+fn psy_prepare input window:bytes, history overlap windowed:mutbytes, hop level big
+  used = window.len
+  step = hop * 4
+  keep = used - step
+  byte_move(edit history, step, 0, keep)?
+  byte_move(edit overlap, step, 0, keep)?
+  byte_fill(edit overlap, keep, step, 0)?
+  let volume:f64
+  fp.from_bits volume level
+  for i in 0..hop
+    out = 0
+    if i < input.len / 4
+      let x narrow_out:f32, d scaled:f64
+      raw = input.u32(big)[4 * i]?
+      fp.from_bits x raw ?
+      d = wide(x)?
+      scaled = gain64(d, volume)?
+      narrow_out = narrow(scaled)?
+      out = narrow_out.bits
+    history.u32(big)[keep + 4 * i] = out
+  for i in 0..(used / 4)
+    let a w result:f32
+    raw = history.u32(big)[4 * i]?
+    weight = window.u32(big)[4 * i]?
+    fp.from_bits a raw ?
+    fp.from_bits w weight ?
+    result = product(a, w)?
+    windowed.u32(big)[4 * i] = result.bits
+
+fn psy_real_to_complex data:mutbytes big
+  i = data.len / 8
+  while i
+    i -= 1
+    original = data.u32(big)[4 * i]?
+    data.u32(big)[8 * i] = original
+    data.u32(big)[8 * i + 4] = 0
+
+fn psy_complex_to_real data:mutbytes normalize big
+  size = data.len / 8
+  for i in 0..size
+    raw = data.u32(big)[8 * i]?
+    if normalize
+      let value result:f32
+      fp.from_bits value raw ?
+      result = divide_size(value, size)?
+      raw = result.bits
+    data.u32(big)[4 * i] = raw
+  byte_fill(edit data, size * 4, size * 4, 0)?
+
+private fn bin_magnitude spectrum:bytes bin half big -> level:f32
+  let re im:f32
+  raw = spectrum.u32(big)[8 * bin]?
+  fp.from_bits re raw ?
+  if bin == 0 || bin == half
+    level = ordered_abs(re)?
+    return
+  raw = spectrum.u32(big)[8 * bin + 4]?
+  fp.from_bits im raw ?
+  level = magnitude(re, im)?
+
+fn psy_mask spectrum table ranges indices margins:bytes, edit mask:mutbytes, bins big
+  half = spectrum.len / 16
+  byte_fill(edit mask, 0, mask.len, 0)?
+  for i in 0..(half + 1)
+    let level:f32
+    level = bin_magnitude(spectrum, i, half, big)?
+    if i >= bins
+      mask.u32(big)[4 * i] = level.bits
+    else
+      row = indices.u32(big)[4 * i]?
+      below = ranges.u32(big)[8 * row]?
+      above = ranges.u32(big)[8 * row + 4]?
+      start = if i >= below then i - below else 0
+      end = if i + above <= bins then i + above else bins
+      base = row * bins + bins / 2
+      for j in start..end
+        let before weight after:f32
+        v = mask.u32(big)[4 * j]?
+        w = table.u32(big)[4 * (base + j - i)]?
+        fp.from_bits before v ?
+        fp.from_bits weight w ?
+        after = mask_add(before, weight, level)?
+        mask.u32(big)[4 * j] = after.bits
+  for i in 0..(half + 1)
+    let v m out:f32
+    raw = mask.u32(big)[4 * i]?
+    margin = margins.u32(big)[4 * i]?
+    fp.from_bits v raw ?
+    fp.from_bits m margin ?
+    out = ratio(v, m)?
+    mask.u32(big)[4 * i] = out.bits
+
+fn psy_limit spectrum:mutbytes mask:bytes big
+  half = spectrum.len / 16
+  let one:f32
+  fp.from_bits one 0x3f800000 ?
+  for i in 0..(half + 1)
+    let mag cap level:f32
+    raw = mask.u32(big)[4 * i]?
+    fp.from_bits cap raw ?
+    mag = bin_magnitude(spectrum, i, half, big)?
+    level = ratio(mag, cap)?
+    above = peak_above(one, level)?
+    if above
+      base = i * 8
+      if i == 0 || i == half
+        let real clipped:f32
+        re = spectrum.u32(big)[base]?
+        fp.from_bits real re ?
+        clipped = ratio(real, level)?
+        spectrum.u32(big)[base] = clipped.bits
+      else
+        for pair in 0..2
+          at = if pair == 0 then base else spectrum.len - base
+          static for lane in [0, 4]
+            let v out:f32
+            bits = spectrum.u32(big)[at + lane]?
+            fp.from_bits v bits ?
+            out = ratio(v, level)?
+            spectrum.u32(big)[at + lane] = out.bits
+
+fn psy_clip window windowed:bytes delta:mutbytes clip boost big
+  let clip_value:f64, gain:f32
+  fp.from_bits clip_value clip
+  fp.from_bits gain boost ?
+  for i in 0..(window.len / 4)
+    let w signal old limit effective next:f32, weight limit64:f64
+    tap = window.u32(big)[4 * i]?
+    x = windowed.u32(big)[4 * i]?
+    d = delta.u32(big)[4 * i]?
+    fp.from_bits w tap ?
+    fp.from_bits signal x ?
+    fp.from_bits old d ?
+    weight = wide(w)?
+    limit64 = gain64(clip_value, weight)?
+    limit = narrow(limit64)?
+    effective = add(signal, old)?
+    next = next_clip(effective, limit, old, gain)?
+    delta.u32(big)[4 * i] = next.bits
+
+fn psy_peak windowed inverse delta:bytes clip initial big -> bits
+  let highest scaled reciprocal:f32, clip_value inv64:f64
+  fp.from_bits highest 0 ?
+  fp.from_bits clip_value clip
+  inv64 = inverse64(clip_value)?
+  reciprocal = narrow(inv64)?
+  for i in 0..(inverse.len / 4)
+    let val wt change next absolute weight maximum:f32
+    x = windowed.u32(big)[4 * i]?
+    w = inverse.u32(big)[4 * i]?
+    fp.from_bits val x ?
+    fp.from_bits wt w ?
+    next = val
+    if !initial
+      d = delta.u32(big)[4 * i]?
+      fp.from_bits change d ?
+      next = add(val, change)?
+      drop change
+    weight = product(next, wt)?
+    absolute = ordered_abs(weight)?
+    maximum = max(highest, absolute)?
+    highest = maximum
+  scaled = product(highest, reciprocal)?
+  return scaled.bits
+
+fn psy_mask_shift mask:mutbytes original recent early adaptive big
+  let first peak shift one achieved needed change rate:f32
+  let sensitivity difference64 blended:f64
+  fp.from_bits first original ?
+  fp.from_bits peak recent ?
+  fp.from_bits shift 0x3f8f9db2 ?
+  fp.from_bits one 0x3f800000 ?
+  high = peak_above(one, first)?
+  still_high = peak_above(one, peak)?
+  if high && still_high
+    achieved = sub(first, peak)?
+    if early && !(achieved.bits >> 31) && achieved.bits != 0 && achieved.bits <= 0x7f800000
+      let ratio_value applied:f32
+      needed = sub(first, one)?
+      ratio_value = ratio(needed, achieved)?
+      applied = min(ratio_value, peak)?
+      shift = max(shift, applied)?
+    else
+      shift = max(shift, peak)?
+  change = sub(shift, one)?
+  difference64 = wide(change)?
+  fp.from_bits sensitivity adaptive
+  blended = adaptive64(difference64, sensitivity)?
+  rate = narrow(blended)?
+  for i in 0..(mask.len / 4)
+    let x out:f32
+    raw = mask.u32(big)[4 * i]?
+    fp.from_bits x raw ?
+    out = product(x, rate)?
+    mask.u32(big)[4 * i] = out.bits
+
+fn psy_finish delta window input:bytes, overlap output:mutbytes, clip vol_amount diff auto_level disabled big
+  let clip_value level inv64:f64, inv out_level:f32
+  fp.from_bits clip_value clip
+  fp.from_bits level vol_amount
+  inv64 = inverse64(clip_value)?
+  inv = narrow(inv64)?
+  out_level = narrow(level)?
+  for i in 0..(window.len / 4)
+    let old d w total:f32
+    at = 4 * i
+    v = delta.u32(big)[at]?
+    coeff = window.u32(big)[at]?
+    prior = overlap.u32(big)[at]?
+    fp.from_bits d v ?
+    fp.from_bits w coeff ?
+    fp.from_bits old prior ?
+    total = mask_add(old, d, w)?
+    overlap.u32(big)[at] = total.bits
+    if at < output.len
+      raw = input.u32(big)[at]?
+      if disabled
+        output.u32(big)[at] = raw
+      else
+        let sample x y:f32
+        sample = normalized(total)?
+        if !diff
+          fp.from_bits x raw ?
+          sample = add(sample, x)?
+        if auto_level
+          sample = product(sample, inv)?
+        y = product(sample, out_level)?
+        output.u32(big)[at] = y.bits

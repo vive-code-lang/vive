@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow encoder lifetime, adapted from FFmpeg by Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c resize frame width height = vsel_resize
+extern c allocate_buffer ctx frame -> status = vsel_alloc_buffer
+extern c frame_plane frame i -> present stride = vsel_frame_plane
+extern c move_origin frame i offset = vsel_move_origin
+extern c incompatible ctx = vsel_incompatible
+extern c set_codec ctx transform scale depth = vsel_set_codec
+extern c set_filter ctx p diag taps c0 c1 c2 fast = vsel_filter
+extern c halfpel ctx = vsel_halfpel
+extern c common_init ctx -> status = vsel_common_init
+extern c install_qpel ctx size slot = vsel_qpel
+extern c start_me ctx -> status = vsel_start_me
+extern c mpeg_dsp ctx = vsel_mpeg_dsp
+extern c block_storage ctx -> width height = vsel_blocks
+extern c rate_fields ctx mb_count = vsel_rate_fields
+extern c alloc_scratch ctx rows row_bytes -> ok = vsel_scratch
+extern c motion_penalty ctx = vsel_mv_penalty
+extern c refs_count ctx count = vsel_refs
+extern c stats_buffer ctx size -> ok = vsel_stats
+extern c start_rate ctx -> status = vsel_rate_init
+extern c pass1_rate ctx value = vsel_pass1
+extern c channels ctx count gray = vsel_channels
+extern c subsampling ctx -> status = vsel_subsampling
+extern c new_input ctx -> ok = vsel_new_input
+extern c input_buffer ctx -> status = vsel_input_buffer
+extern c alloc_edges ctx rows row_bytes -> ok = vsel_edge_buffer
+extern c ref_arrays ctx ref blocks -> ok = vsel_ref_arrays
+extern c stop_common ctx = vsel_common_end
+extern c stop_rate ctx = vsel_rate_end
+extern c drop_input ctx = vsel_drop_input
+extern c drop_reference ctx ref = vsel_drop_ref
+extern c drop_scratch ctx = vsel_drop_scratch
+extern c drop_edges ctx = vsel_drop_edges
+extern c drop_stats ctx = vsel_drop_stats
+
+fn snow_enc_buffer ctx frame w h hs vs edge -> status
+  resize(frame,w+2*edge,h+2*edge)?
+  ret = allocate_buffer(ctx,frame)?
+  if ret >> 63 return ret
+  i = 0
+  next_plane:
+  present,stride = frame_plane(frame,i)?
+  if present
+    x = if i then edge >> hs else edge
+    y = if i then edge >> vs else edge
+    move_origin(frame,i,x+y*stride)?
+    i += 1
+    goto next_plane
+  resize(frame,w,h)?
+  return 0
+
+fn snow_enc_init ctx width height pred quality fixed qpel mv4 pass1 pass2 stats refs gray yuv iterative nomem invalid -> status
+  if !pred && fixed && !quality
+    incompatible(ctx)?
+    return invalid
+  scale = if qpel then 2 else 4
+  depth = mv4 != 0
+  set_codec(ctx,pred,scale,depth)?
+  for p in 0..3
+    set_filter(ctx,p,1,6,40,0-10,2,1)?
+  halfpel(ctx)?
+  ret = common_init(ctx)?
+  if ret >> 63 return ret
+  for slot in 0..16
+    for size in 0..2
+      install_qpel(ctx,size,slot)?
+  ret = start_me(ctx)?
+  if ret >> 63 return ret
+  mpeg_dsp(ctx)?
+  cols,rows = block_storage(ctx)?
+  rate_fields(ctx,(width*height+255)/256)?
+  if !alloc_scratch(ctx,width+64,64)? return nomem
+  motion_penalty(ctx)?
+  count = min(refs,8)
+  if !refs || refs >> 63
+    count = 1
+  refs_count(ctx,count)?
+  if pass1 && !stats
+    if !stats_buffer(ctx,256)? return nomem
+  if pass2 || !fixed
+    ret = start_rate(ctx)?
+    if ret >> 63 return ret
+  pass1_rate(ctx,!fixed && !pass2)?
+  if gray
+    channels(ctx,1,1)?
+  else if yuv
+    channels(ctx,3,0)?
+  ret = subsampling(ctx)?
+  if ret return ret
+  if !new_input(ctx)? return nomem
+  ret = input_buffer(ctx)?
+  if ret >> 63 return ret
+  if !alloc_edges(ctx,width+128,78)? return nomem
+  if iterative
+    size = cols*rows << (2*depth)
+    for i in 0..count
+      if !ref_arrays(ctx,i,size)? return nomem
+  return 0
+
+fn snow_enc_close ctx
+  stop_common(ctx)?
+  stop_rate(ctx)?
+  drop_input(ctx)?
+  for ref in 0..8
+    drop_reference(ctx,ref)?
+  drop_scratch(ctx)?
+  drop_edges(ctx)?
+  drop_stats(ctx)?

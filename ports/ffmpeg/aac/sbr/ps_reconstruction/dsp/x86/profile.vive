@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg parametric stereo x86 DSP, copyright 2015 James Almer.
+import arithmetic.vive
+places: word
+arithmetic wrapping
+
+# Each CPU feature can be independently disabled by the decoder's caller.
+# The SSE4 scatter and the two energy kernels have identical sample arithmetic.
+fn aac_psdsp_x86_select sse sse3 sse4 fma -> energy pairs scatter filter stereo
+  energy = sse || sse3
+  pairs = sse
+  scatter = sse || sse4
+  filter = sse
+  if fma
+    filter = 2
+  stereo = sse3
+
+# The pre-SSE3 implementation adds odd lanes by flipping the right sign bit
+# and subtracting. FMA3 has the packed add/sub instruction.
+private fn pair_sum a b fused -> result
+  if fused
+    return ps_x86_add(a, b)?
+  return ps_x86_sub(a, b ^ 0x80000000)?
+
+private fn lane_product coefficient folded fused -> result
+  if fused
+    return ps_x86_mul31(coefficient, folded)?
+  return ps_x86_mul31(folded, coefficient)?
+
+private fn lane_mac coefficient folded prior fused -> result
+  if fused
+    return ps_x86_mac(coefficient, folded, prior, 1)?
+  return ps_x86_mac(folded, coefficient, prior, 0)?
+
+# The SSE/FMA filter reduces even and odd taps in separate lanes. Each lane
+# accumulates three products before the two complex partial sums are joined.
+fn aac_psdsp_x86_filter dst work:mutbytes, src coeff:bytes, start stride count fusion
+  for j in 0..6
+    a = src.u32le[j * 8]
+    b = src.u32le[j * 8 + 4]
+    c = src.u32le[(12 - j) * 8]
+    d = src.u32le[(12 - j) * 8 + 4]
+    work.u32le[j * 16] = pair_sum(a, c, fusion)?
+    work.u32le[j * 16 + 4] = ps_x86_sub(b, d)?
+    work.u32le[j * 16 + 8] = pair_sum(b, d, fusion)?
+    work.u32le[j * 16 + 12] = ps_x86_sub(a, c)?
+  centre_re = src.u32le[48]
+  centre_im = src.u32le[52]
+  for i in 0..count
+    base = i * 64
+    for parity in 0..2
+      for lane in 0..4
+        at = parity * 16 + lane * 4
+        tap = base + parity * 8 + (lane & 1) * 4
+        value = lane_product(coeff.u32le[tap], work.u32le[at], fusion)?
+        value = lane_mac(coeff.u32le[tap + 16], work.u32le[at + 32], value, fusion)?
+        value = lane_mac(coeff.u32le[tap + 32], work.u32le[at + 64], value, fusion)?
+        work.u32le[96 + at] = value
+    even_re = ps_x86_sub(work.u32le[96], work.u32le[100])?
+    odd_re = ps_x86_sub(work.u32le[112], work.u32le[116])?
+    even_im = ps_x86_add(work.u32le[104], work.u32le[108])?
+    odd_im = ps_x86_add(work.u32le[120], work.u32le[124])?
+    re = ps_x86_add(odd_re, even_re)?
+    im = ps_x86_add(odd_im, even_im)?
+    mid = coeff.u32le[base + 48]
+    into = (start + i * stride) * 8
+    dst.u32le[into] = ps_x86_mac(centre_re, mid, re, fusion)?
+    dst.u32le[into + 4] = ps_x86_mac(centre_im, mid, im, fusion)?

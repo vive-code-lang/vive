@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Local JPEG-LS context, median-edge prediction and the run-index schedule.
+places: word
+arithmetic wrapping
+namespace jls
+
+private fn gradient a b near negative_near t1 t2 t3 -> value
+  if a < b
+    distance = b - a
+    limit = negative_near
+    negative = 1
+    goto quantize
+  distance = a - b
+  limit = near
+  negative = 0
+  quantize:
+  if distance > limit
+    select.lt level distance t1 1 2
+    select.lt level distance t2 level 3
+    select.lt level distance t3 level 4
+    return (if !negative then level else 0 - level)
+  value = 0
+
+fn pixel_context a b c d near negative_near t1 t2 t3 -> ctx pred
+  let q0 q1 q2
+  static for (source, target, value) in [(q0, d, b), (q1, b, c), (q2, c, a)]
+    source = gradient(target, value, ..)?
+  value = q0 * 81 + (q1 * 9)
+  ctx = value + q2
+  lo = min(a, b)
+  hi = max(a, b)
+  if hi > c
+    guard c <= lo -> upper, middle
+  pred = lo
+  return
+  upper:
+  pred = hi
+  return
+  middle:
+  pred = a + b - c
+
+fn clip value maxval -> out
+  if value >= 0x8000000000000000 return 0
+  if value > maxval return maxval
+  return value
+
+fn within a b near -> yes
+  if a <= b return (b - a <= near)
+  return (a - b <= near)
+
+fn flat a b c d near -> yes
+  close = within(d, b, near)?
+  if close == 0 return 0
+  close = within(b, c, near)?
+  if close == 0 return 0
+  yes = within(c, a, near)?
+
+arithmetic checked
+
+fn run_exponent index -> exponent
+  if index < 16 return index >> 2
+  if index < 24 return ((index - 16) >> 1) + 4
+  return index - 16

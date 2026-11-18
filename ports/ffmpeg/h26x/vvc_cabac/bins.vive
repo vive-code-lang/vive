@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c native_stream lc -> c = ff_vcb_stream
+extern c native_decision lc index -> bit = ff_vcb_decision
+extern c native_bypass c -> bit = ff_vcb_bypass
+extern c native_terminate c -> consumed = ff_vcb_terminate
+
+fn vcb_decision job index -> bit
+  return native_decision(job, index)?
+
+fn vcb_bypass job -> bit
+  return native_bypass(native_stream(job)?)?
+
+fn vcb_terminate job -> consumed
+  return native_terminate(native_stream(job)?)?
+
+fn vcb_stream_bits c n -> value
+  acc = i = 0
+  while (n >> 63) == 0 && i < n
+    acc = (acc << 1) | native_bypass(c)?
+    i += 1
+  return acc
+
+fn vcb_bits job n -> value
+  return vcb_stream_bits(native_stream(job)?, n)?
+
+fn vcb_truncated job maximum -> value
+  symbols = maximum + 1
+  k = 0
+  if symbols
+    clz zeros symbols
+    k = 63 - zeros
+  unpaired = (2 << k) - symbols
+  c = native_stream(job)?
+  acc = vcb_stream_bits(c, k)?
+  if acc >= unpaired
+    acc = ((acc << 1) | native_bypass(c)?) - unpaired
+  return acc
+
+fn vcb_stream_egk c order maximum -> value
+  k = order
+  acc = 0
+  while 1
+    bit = native_bypass(c)?
+    n = bit << k
+    if maximum >> 63 || maximum - acc < n
+      return 0 - 1094995529
+    if bit == 0
+      break
+    acc += n
+    k += 1
+  acc += vcb_stream_bits(c, k)?
+  if maximum < acc
+    return 0 - 1094995529
+  return acc
+
+fn vcb_egk job order maximum -> value
+  return vcb_stream_egk(native_stream(job)?, order, maximum)?
+
+fn vcb_stream_limited c order limit suffix -> value
+  prefix = 0
+  while prefix < limit
+    if native_bypass(c)? == 0
+      break
+    prefix += 1
+  bits = if prefix == limit then suffix else prefix + order
+  acc = vcb_stream_bits(c, bits)?
+  acc += ((1 << prefix) - 1) << order
+  return acc
+
+fn vcb_limited_egk job order limit suffix -> value
+  return vcb_stream_limited(native_stream(job)?, order, limit, suffix)?

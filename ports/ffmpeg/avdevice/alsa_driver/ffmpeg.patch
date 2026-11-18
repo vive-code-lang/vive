@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -318,6 +318,7 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
++  --enable-libvive-alsa-driver use checked ALSA hardware negotiation and channel layouts [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+   --enable-libzvbi         enable teletext support via libzvbi [no]
+   --enable-lv2             enable LV2 audio filtering [no]
+@@ -2109,6 +2110,7 @@
+     libxeveb
+     libxml2
+     libzimg
++    libvive_alsa_driver
+     libzmq
+     libzvbi
+     lv2
+@@ -7439,6 +7441,8 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++enabled libvive_alsa_driver && { require libvive_alsa_driver vive_ald.h vive_ald_frame_size -lvive_ald;
++                                  avdevice_extralibs="$avdevice_extralibs libvive_alsa_driver_extralibs"; }
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
+--- a/libavdevice/alsa.c
++++ b/libavdevice/alsa.c
+@@ -65,6 +65,10 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_ALSA_DRIVER
++#include <alsa_driver.h>
++#include <alsa_hints.h>
++#else
+ #define MAKE_REORDER_FUNC(NAME, TYPE, CHANNELS, LAYOUT, MAP)                \
+ static void alsa_reorder_ ## NAME ## _ ## LAYOUT(const void *in_v,          \
+                                                  void *out_v,               \
+@@ -412,3 +416,4 @@
+     snd_device_name_free_hint(hints);
+     return ret;
+ }
++#endif

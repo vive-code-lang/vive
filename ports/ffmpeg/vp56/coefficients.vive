@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# FFmpeg's six coefficient blocks are contiguous signed 16-bit values.
+# The DC predictor consumes the coded value; AC coefficients use the AC scale.
+fn vp56_store_coefficient blocks:mutbytes, block index position level dequant big
+  scale = if index == 0 then 1 else dequant
+  blocks.u16(big)[2 * (64 * block + position)] = (level * scale) & 65535

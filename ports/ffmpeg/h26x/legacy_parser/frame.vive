@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg H.261/H.263 parsers, Michael Niedermayer (2002–2004) and Maarten Daniels (2004).
+places: word
+arithmetic wrapping
+
+extern c save call rolling active = ff_vive_short_parser_save
+extern c combine call boundary -> status length = ff_vive_short_parser_combine
+extern c publish call present = ff_vive_short_parser_publish
+
+# H.261 permits its 20-bit picture start code at any bit offset. H.263
+# uses a byte-aligned 22-bit start code at the high end of the rolling word.
+private fn picture_mark state h263 -> matched
+  if h263 != 0
+    return if (state >> 10) == 32 then 1 else 0
+  shift = 0
+  while shift < 8
+    if ((state >> shift) & 0xfffff0) == 256
+      return 1
+    shift += 1
+  return 0
+
+fn short_picture_end data:bytes history incoming h263 -> rolling active boundary
+  state = history
+  seen = incoming
+  i = 0
+  while i < data.len
+    byte = data[i]
+    state = ((state << 8) | byte) & 0xffffffff
+    mark = picture_mark(state, h263)?
+    if mark != 0
+      if seen != 0
+        if h263 != 0
+          return 0xffffffff, 0, (i - 3) & 0xffffffff
+        return (state >> 24) + 0xff00, 0, (i - 2) & 0xffffffff
+      seen = 1
+    i += 1
+  return state, seen, 0xffffff9c
+
+# The frame combiner owns buffered input, overreads and EOF. It may change
+# the input length on failure, which is the callback's returned consumption.
+fn short_picture_parse data:bytes call history active h263 complete -> consumed
+  next = data.len
+  if complete == 0
+    state, found, next = short_picture_end(data, history, active, h263)?
+    save call state found ?
+    ret, length = combine(call, next)?
+    if ret >= 0x80000000
+      publish call 0 ?
+      return length
+  publish call 1 ?
+  return next

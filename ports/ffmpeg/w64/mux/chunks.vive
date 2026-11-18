@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import wire.vive
+
+# The open chunk belongs either to this header call, or to the native mux
+# context until the trailer. A size patch owns the return to the output tail.
+places: word
+arithmetic wrapping
+
+resource OutputChunk context:word start:word
+resource OutputReturn context:word tail:word
+
+extern c codec_tag context -> tag = ff_vive_w64_codec_tag
+extern c fact_seekable context -> flags = ff_vive_w64_fact_seekable
+extern c sample_state context -> fact minimum maximum last rate num den = ff_vive_w64_sample_state
+extern c prefix context = ff_vive_w64_prefix
+extern c begin context type -> start = ff_vive_w64_begin
+extern c descriptor context -> status = ff_vive_w64_descriptor
+extern c tell context -> pos = ff_vive_w64_tell
+extern c pad context count = ff_vive_w64_pad
+extern c seek context target = ff_vive_w64_output_seek
+extern c put64 context value = ff_vive_w64_put64
+extern c remember context kind start = ff_vive_w64_remember
+
+private fn open_chunk edit context kind -> chunk:OutputChunk
+  let handle at
+  invoke begin context kind at ?
+  handle = context
+  pack chunk handle at
+  return
+
+private fn abandon_chunk take chunk:OutputChunk
+  let context start
+  unpack chunk context start
+  return
+
+private fn restore take back:OutputReturn
+  let context tail
+  unpack back context tail
+  invoke seek context tail -> done, done
+  done:
+  return
+
+private fn patch edit context field value, tail
+  let back:OutputReturn, handle saved
+  invoke seek context field ?
+  handle = context
+  saved = tail
+  pack back handle saved
+  invoke put64 context value -> complete, failed
+  complete:
+  invoke restore back -> done, done
+  done:
+  return
+  failed:
+  invoke restore back -> error, error
+  error:
+  fail
+
+private fn close_chunk take chunk:OutputChunk
+  let context start pos fill field size end
+  unpack chunk context start
+  invoke tell context pos ?
+  invoke w64_mux_extent start pos fill field size end ?
+  invoke pad context fill ?
+  invoke patch context field size end ?
+  return
+
+private fn handoff take chunk:OutputChunk, edit kind
+  let context start
+  unpack chunk context start
+  invoke remember context kind start ?
+  return
+
+fn w64_mux_header edit context -> result
+  let chunk:OutputChunk, status tag seekable needs handle start kind zero
+  invoke prefix context ?
+  kind = 3
+  invoke open_chunk context kind chunk ?
+  invoke descriptor context status -> ret, lost
+  ret:
+  guard status < 0x80000000 -> fmt, failed
+  failed:
+  invoke abandon_chunk chunk -> refused, refused
+  refused:
+  result = status
+  return
+  lost:
+  invoke abandon_chunk chunk -> error, error
+  error:
+  fail
+  fmt:
+  invoke close_chunk chunk ?
+  invoke codec_tag context tag ?
+  guard tag == 1 -> data, fact_option
+  fact_option:
+  invoke fact_seekable context seekable ?
+  invoke w64_mux_fact tag seekable needs ?
+  guard needs == 0 -> data, fact
+  fact:
+  kind = 4
+  invoke open_chunk context kind chunk ?
+  #The native context holds the location of the fact payload after close.
+  unpack chunk handle start
+  invoke remember handle kind start ?
+  pack chunk handle start
+  zero = 0
+  invoke put64 context zero -> finish_fact, lost
+  finish_fact:
+  invoke close_chunk chunk ?
+  data:
+  kind = 5
+  invoke open_chunk context kind chunk ?
+  invoke handoff chunk kind ?
+  result = 0
+  return
+
+fn w64_mux_trailer edit context, data seekable
+  let chunk:OutputChunk, back:OutputReturn, handle at end length field samples tag fact minimum maximum last rate num den
+  guard seekable == 0 -> done, sized
+  sized:
+  handle = context
+  at = data
+  pack chunk handle at
+  invoke close_chunk chunk ?
+  invoke tell context end ?
+  field = 16
+  invoke seek context field ?
+  handle = context
+  length = end
+  pack back handle end
+  invoke put64 context length -> root, failed
+  root:
+  invoke codec_tag context tag -> choose, failed
+  choose:
+  guard tag == 1 -> complete, counted
+  counted:
+  invoke sample_state context fact minimum maximum last rate num den -> samples_at, failed
+  samples_at:
+  invoke w64_mux_samples minimum maximum last rate num den samples -> fact_field, failed
+  fact_field:
+  guard fact <= 0x7fffffffffffffe7 -> write_fact, failed
+  write_fact:
+  field = fact + 24
+  invoke seek context field -> store, failed
+  store:
+  invoke put64 context samples -> complete, failed
+  complete:
+  invoke restore back -> done, done
+  done:
+  return
+  failed:
+  invoke restore back -> error, error
+  error:
+  fail

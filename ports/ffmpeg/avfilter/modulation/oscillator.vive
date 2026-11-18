@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg tremolo and vibrato by Kyle Swanson.
+private ambient round_current f64.rint
+private ambient wide_truncate f64.trunc_i64
+private ambient truncate f64.trunc_i32
+private ambient multiply_add f64.expr x0 * x1 + x2
+
+places: word
+private ambient sine f64.native_expr sin(x0)
+extern c allocate_tables link channels waves ring = vmod_allocate_tables
+extern c fill_table link rate frequency depth ring = vmod_fill_table
+
+private fn table_length edit value:f64 -> length
+  let rounded:f64, wide:word
+  invoke round_current value rounded ?
+  invoke wide_truncate rounded wide ?
+  sext length wide 32
+
+private fn modulation_sizes rate frequency delay -> waves ring
+  let sr freq half size period:f64, count frames:word
+  fp.of_word sr rate
+  fp.from_bits freq frequency
+  fp.from_bits half 0x3fe0000000000000
+  size = sr / freq
+  size += half
+  invoke table_length size count ?
+  if !delay return count, 0
+  fp.from_bits period 0x3f747ae147ae147b
+  drop size
+  invoke multiply_add sr period half size ?
+  invoke table_length size frames ?
+  return count, frames
+
+fn modulation_config link channels rate frequency depth delay oom -> status
+  let waves ring
+  modulation_sizes .. ?
+  allocate_tables .. else no_storage
+  fill_table .. ?
+  return 0
+  no_storage:
+  return oom
+
+fn modulation_wave edit table:mutbytes rate frequency depth ring big
+  let sr freq amount one two pi quarter offset scale angle point phase env wave limit:f64
+  count = table.len >> 3
+  fp.of_word sr rate
+  fp.from_bits freq frequency
+  fp.from_bits amount depth
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
+  fp.from_bits pi 0x400921fb54442d18
+  fp.from_bits quarter 0x3fd0000000000000
+  at = 0
+  if ring != 0
+    high = ring -% 1
+    fp.of_word limit high
+    ceiling = limit.bits
+    invoke modulation_table table 0 3 0 ceiling 0x4012d97c7f3321d2 big ?
+    return
+  offset = amount / two
+  offset = one - offset
+  scale = one - offset
+  pi *= two
+  while at < count
+    fp.of_word point at
+    phase = freq * point
+    phase /= sr
+    phase += quarter
+    # The last table entry precedes one full cycle. fmod(phase, 1)
+    # therefore removes at most one positive period.
+    bits = phase.bits
+    if bits >= 0x3ff0000000000000
+      phase -= one
+    angle = pi * phase
+    env = sine(angle)?
+    invoke multiply_add env scale offset wave ?
+    sample = wave.bits
+    pos = at << 3
+    table.u64(big)[pos] = sample
+    drop wave
+    at +%= 1
+
+# FFmpeg's shared oscillator table used by chorus, flanger, aphaser and vibrato.
+# Shape is sine or triangle. Storage is signed 16/32-bit or binary32/binary64.
+fn modulation_table edit data:mutbytes shape kind low high initial big
+  let lower upper span phase pi half one two size position angle unit value bias:f64
+  let single:f32, phase_index sample:word
+  guard shape <= 1, kind <= 3
+  shift = 2
+  if kind == 0
+    shift = 1
+  if kind == 3
+    shift = 3
+  count = data.len >> shift
+  if !count return
+  fp.from_bits lower low
+  fp.from_bits upper high
+  fp.from_bits phase initial
+  fp.from_bits pi 0x400921fb54442d18
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits two 0x4000000000000000
+  fp.from_bits bias 0x3ff8000000000000
+  fp.of_word size count
+  span = upper - lower
+  phase /= pi
+  phase /= two
+  invoke multiply_add phase size half position ?
+  invoke wide_truncate position phase_index ?
+  at = 0
+  while at < count
+    wrapped = at +% phase_index & 0xffffffff
+    index = wrapped % count
+    fp.of_word position index
+    if shape == 0
+      angle = position / size
+      angle *= two
+      angle *= pi
+      unit = sine(angle)?
+      unit += one
+      unit /= two
+      goto scale
+    unit = position * two
+    unit /= size
+    quarter = (index << 2 & 0xffffffff) / count
+    if !quarter
+      unit += half
+      goto scale
+    if quarter == 3
+      unit -= bias
+      goto scale
+    unit = bias - unit
+    scale:
+    invoke multiply_add unit span lower value ?
+    pos = at << shift
+    if kind == 3
+      bits = value.bits
+      data.u64(big)[pos] = bits
+      goto step
+    if kind == 2
+      fp.convert single value
+      bits = single.bits
+      data.u32(big)[pos] = bits
+      goto step
+    bits = value.bits
+    if bits >> 63
+      value -= half
+      goto store_integer
+    value += half
+    store_integer:
+    invoke truncate value sample ?
+    if kind == 0
+      sample &= 65535
+      data.u16(big)[pos] = sample
+      drop sample
+      goto step
+    sample &= 0xffffffff
+    data.u32(big)[pos] = sample
+    drop sample
+    step:
+    drop value
+    at +%= 1

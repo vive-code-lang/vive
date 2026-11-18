@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+private fn fill dest:mutbytes, value
+  for i in 0..dest.len
+    dest[i] = value
+
+# Left edges are reset at each tile on each superblock row. Above edges
+# persist across those rows. Their luma/chroma spans reflect subsampling.
+fn vp9_tile_contexts partition skip mode y u v seg:mutbytes, intra
+  fill partition 0?
+  fill skip 0?
+  n = if intra != 0 then mode.len else mode.len / 2
+  value = if intra != 0 then 2 else 10
+  for i in 0..n
+    mode[i] = value
+  fill y 0?
+  fill u 0?
+  fill v 0?
+  fill seg 0?
+
+fn vp9_prediction_border pixels:bytes, border:mutbytes
+  invoke byte_copy_into(pixels, border) ?
+
+fn vp9_clear_filter_mask mask:mutbytes
+  fill mask 0?
+
+# Coefficient probabilities have eleven entries per live context. Frame
+# threading copies the three coded entries into the persistent context.
+fn vp9_parallel_probabilities current:bytes, saved:mutbytes, tx_mode
+  groups = min(4, tx_mode + 1) * 2 * 2 * 6 * 6
+  for i in 0..groups
+    for j in 0..3
+      saved[3 * i + j] = current[11 * i + j]
+
+fn vp9_accumulate_tile counts:bytes, total:mutbytes, big
+  for i in 0..total.len / 4
+    p = i * 4
+    total.u32(big)[p] = (total.u32(big)[p] + counts.u32(big)[p]) & 0xffffffff

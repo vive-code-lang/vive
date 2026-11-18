@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -263,4 +263,5 @@
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-iir     use checked infinite impulse response filtering [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+@@ -2071,4 +2072,5 @@
+     libopenmpt
+     libopenvino
++    libvive_iir
+     libopus
+     libplacebo
+@@ -7348,4 +7350,6 @@
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_iir && { require libvive_iir vive_iir/iir.h vive_iir_coordinates -lvive_iir $libm_extralibs;
++                         avfilter_extralibs="$avfilter_extralibs libvive_iir_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+--- a/libavfilter/af_aiir.c
++++ b/libavfilter/af_aiir.c
+@@ -109,4 +109,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_IIR
++#include "vive_iir/iir_adapter.h"
++#else
+ #define IIR_CH(name, type, min, max, need_clipping)                     \
+ static int iir_ch_## name(AVFilterContext *ctx, void *arg, int ch, int nb_jobs)  \
+@@ -1428,4 +1431,6 @@
+     return ff_filter_frame(outlink, out);
+ }
++
++#endif
+ 
+ static int config_video(AVFilterLink *outlink)

@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c select_driver job -> code = ff_vctrl_driver
+extern c open_path job path -> fd = ff_vctrl_open
+extern c capabilities job fd -> code capture single multi stream = ff_vctrl_caps
+extern c queue_type job multi = ff_vctrl_queue_type
+extern c close_fd job fd = ff_vctrl_close_fd
+
+fn v4ctrl_device job path nodev unsupported -> status
+  code = select_driver(job)?
+  if code != 0 return code
+  fd = open_path(job, path)?
+  if 0x8000000000000000 <= fd return fd
+  code, caps, single, multi, stream = capabilities(job, fd)?
+  if code != 0
+    goto failed
+  if (caps & single) != 0
+    queue_type job 0 ?
+  else
+    if (caps & multi) == 0
+      code = nodev
+      goto failed
+    queue_type job 1 ?
+  if (caps & stream) != 0 return fd
+  code = unsupported
+  failed:
+  close_fd job fd ?
+  return code
+
+extern c preferred job pixel -> desired codec = ff_vctrl_preferred
+extern c try_format job desired -> code = ff_vctrl_try_format
+extern c next_format idx -> kind wire = ff_vctrl_format
+extern c identified wire -> kind = ff_vctrl_identified
+
+fn v4ctrl_negotiate job pixel invalid -> status desired codec
+  stage(results)
+  status, desired, codec = 0, 0, 0
+  desired, requested = preferred(job, pixel)?
+  if desired != 0
+    status = try_format(job, desired)?
+    if status == 0
+      goto found
+    if status != invalid return
+  idx = 0
+  while 1 == 1
+    kind, desired = next_format(idx)?
+    if kind == 0
+      desired, status = 0, invalid
+      return
+    idx +%= 1
+    if requested == 0 || requested == kind
+      status = try_format(job, desired)?
+      if status == 0
+        goto found
+      if status != invalid return
+  found:
+  codec = identified(desired)?
+
+fn v4ctrl_probe path:bytes -> score
+  if path.len < 10 return 0
+  if path.u64be[0] != 0x2f6465762f766964 || path.u16be[8] != 0x656f return 0
+  return 99
+
+fn v4ctrl_dev_name name:bytes -> match
+  if name.len < 3 return 0
+  if name.u24be[0] == 0x766269 return 1
+  if name.len < 5 return 0
+  first = name.u32be[0]
+  if (first == 0x76696465 || first == 0x72616469) && name[4] == 0x6f return 1
+  if name.len < 10 return 0
+  if name.u64be[0] == 0x76346c2d73756264 && name.u16be[8] == 0x6576 return 1
+  return 0
+
+extern c next_name job -> available eligible = ff_vctrl_next_name
+extern c device_path job -> code = ff_vctrl_device_path
+extern c opendir job -> code = ff_vctrl_opendir
+extern c closedir job = ff_vctrl_closedir
+extern c list_device job -> fd = ff_vctrl_list_device
+extern c query_info job fd -> code = ff_vctrl_card
+extern c alloc_info job -> ok = ff_vctrl_alloc
+extern c fill_info job -> ok = ff_vctrl_describe
+extern c append_info job -> code = ff_vctrl_append
+extern c free_info job = ff_vctrl_free
+extern c list_close job fd = ff_vctrl_list_close
+
+fn v4ctrl_list job nomem -> result
+  stage(results)
+  result = opendir(job)?
+  if result != 0 return
+  while 1 == 1
+    present, eligible = next_name(job)?
+    if present == 0
+      goto done
+    if eligible == 0
+      goto next
+    result = device_path(job)?
+    if result != 0
+      goto done
+    fd = list_device(job)?
+    if 0x8000000000000000 <= fd
+      goto next
+    result = query_info(job, fd)?
+    if result != 0
+      goto close
+    ok = alloc_info(job)?
+    if ok == 0
+      result = nomem
+      goto close
+    ok = fill_info(job)?
+    if ok == 0
+      result = nomem
+      goto discard
+    result = append_info(job)?
+    if result == 0
+      goto close
+    discard:
+    free_info job ?
+    close:
+    list_close job fd ?
+    if result != 0
+      goto done
+    next:
+  done:
+  closedir job ?

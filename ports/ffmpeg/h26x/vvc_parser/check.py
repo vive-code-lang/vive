@@ -31,8 +31,16 @@ def packets(output):
 
 
 def compare(programs, mode, records):
-    tape = b"".join(struct.pack(">I", len(value)) + value for value in records)
-    a, b = [subprocess.check_output([p, mode], input=tape) for p in programs]
+    # The parser emits packets while it reads the next input.
+    with tempfile.TemporaryFile() as tape:
+        for value in records:
+            tape.write(struct.pack(">I", len(value)))
+            tape.write(value)
+        results = []
+        for program in programs:
+            tape.seek(0)
+            results.append(subprocess.check_output([program, mode], stdin=tape))
+    a, b = results
     if a != b:
         at = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
         raise ValueError(f"{mode} output differs at byte {at} for {len(records)} submitted buffers")

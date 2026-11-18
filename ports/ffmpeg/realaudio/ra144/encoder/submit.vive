@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RealAudio 14.4 encoding, copyright 2010 Francesco Lavra.
+places: word
+extern c allocate job bytes -> status = ff_vive_ra144_encoder_allocate
+extern c analyze job -> status = ff_vive_ra144_encoder_analyze
+extern c append_time job -> status = ff_vive_ra144_encoder_append
+extern c remove_time job count = ff_vive_ra144_encoder_remove
+namespace ra144
+
+# Encode the previous frame using this frame's lookahead. A null submission
+# emits the last saved frame once. A short final frame keeps its own duration.
+fn submit job drained supplied -> status got last
+  if drained return 0, 0, 1
+  first = allocate(job, 20)?
+  if first return first, 0, 0
+  encoded = analyze(job)?
+  if encoded return encoded, 0, 0
+  if supplied
+    queued = append_time(job)?
+    if queued return queued, 0, 0
+  remove_time(job, 160)?
+  return 0, 1, 1 - supplied

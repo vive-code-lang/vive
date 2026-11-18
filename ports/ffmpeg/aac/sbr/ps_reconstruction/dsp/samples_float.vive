@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+private ambient ps_sum f32.native_expr x0 + x1
+private ambient ps_diff f32.native_expr x0 - x1
+private ambient ps_product f32.native_expr x0 * x1
+private ambient ps_symmetric_mac f32.native_expr x0 + x1 * (x2 + x3)
+
+fn ps_float_add a b -> result
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  invoke ps_sum x y z ?
+  return z.bits
+
+fn ps_float_sub a b -> result
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  invoke ps_diff x y z ?
+  return z.bits
+
+fn ps_float_mul31 a b -> result
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  invoke ps_product x y z ?
+  return z.bits
+
+fn ps_float_accumulate total coeff a b -> result
+  let acc c x y z:f32
+  fp.from_bits acc total ?
+  fp.from_bits c coeff ?
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  invoke ps_symmetric_mac acc c x y z ?
+  return z.bits
+
+fn ps_float_round value -> result
+  return value

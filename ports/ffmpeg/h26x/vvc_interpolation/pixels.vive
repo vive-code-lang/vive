@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC's caller selects the current filter rows. Their bytes are signed taps
+# in display order, independent of host pixel endianness.
+import ../interpolation.vive
+places: word
+arithmetic wrapping
+
+private fn coefficients row:bytes taps active -> packed
+  if active == 0
+    return 0
+  if taps == 4
+    return row.u32le[0]
+  return row.u64le[0]
+
+fn vvc_fir_windows stride dststride w h depth taps mx my mode -> back src_size first dest dst_size
+  b, n, start, d, size, ref = h26x_motion_windows(stride, dststride, w, h, depth, taps, mx, my, 128, mode)?
+  return b, n, start, d, size
+
+fn vvc_fir_compose pred:bytes edit dst:mutbytes origin stride w h depth big mode denom weight offset
+  h26x_compose(pred, pred, edit dst, origin, stride, w, h, depth, big, 128, mode, denom, 0, weight, 0, offset)?
+
+extern c noescape finish job:word prediction:bytes = ff_vvc_fir_finish
+
+fn vvc_fir_block job:word src hf vf:bytes edit tmp pred:mutbytes first stride w h depth big taps mx my
+  horizontal = coefficients(hf, taps, mx)?
+  vertical = coefficients(vf, taps, my)?
+  h26x_predict(src, edit tmp, edit pred, first, stride, w, h, depth, big, taps, mx, my, horizontal, vertical)?
+  n = w * h * 4
+  invoke finish(job, pred[0,n]) ?

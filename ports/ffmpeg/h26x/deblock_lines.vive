@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared H.265/H.266 deblocking samples, adapted from FFmpeg,
+# copyright 2012–2013 Guillaume Martres and 2024 Nuo Mi.
+places: word
+arithmetic wrapping
+
+fn h26x_edge_sample plane:bytes at depth big -> value
+  if depth == 8
+    return plane[at]
+  return plane.u16(big)[at]
+
+fn h26x_edge_put edit plane:mutbytes at depth big value
+  if depth == 8
+    plane[at] = value
+  else
+    plane.u16(big)[at] = value
+
+fn h26x_edge_abs value -> magnitude
+  if value >= 0x8000000000000000
+    return 0 - value
+  return value
+
+fn h26x_clip_delta value tc -> delta
+  if value >= 0x8000000000000000
+    return 0 - min(0 - value, tc)
+  return min(value, tc)
+
+private fn clipped_pixel value depth -> pixel
+  if value >= 0x8000000000000000
+    return 0
+  return min(value, (1 << depth) - 1)
+
+# Sum of the second differences on each side of the segment endpoint.
+fn h26x_edge_curves plane:bytes at across depth big -> p q
+  p2 = h26x_edge_sample(plane, at - 3 * across, depth, big)?
+  p1 = h26x_edge_sample(plane, at - 2 * across, depth, big)?
+  p0 = h26x_edge_sample(plane, at - across, depth, big)?
+  q0 = h26x_edge_sample(plane, at, depth, big)?
+  q1 = h26x_edge_sample(plane, at + across, depth, big)?
+  q2 = h26x_edge_sample(plane, at + 2 * across, depth, big)?
+  pd = h26x_edge_abs(p2 - 2 * p1 + p0)?
+  qd = h26x_edge_abs(q2 - 2 * q1 + q0)?
+  return pd, qd
+
+fn h26x_strong_end plane:bytes at across depth big beta tc
+  p3 = h26x_edge_sample(plane, at - 4 * across, depth, big)?
+  p0 = h26x_edge_sample(plane, at - across, depth, big)?
+  q0 = h26x_edge_sample(plane, at, depth, big)?
+  q3 = h26x_edge_sample(plane, at + 3 * across, depth, big)?
+  p = h26x_edge_abs(p3 - p0)?
+  q = h26x_edge_abs(q3 - q0)?
+  jump = h26x_edge_abs(p0 - q0)?
+  guard p + q < (beta >> 3), jump < ((5 * tc + 1) >> 1)
+
+# Evaluate both sides from the same pre-filter samples. The weights for the
+# other side follow simply by reflecting the h26x_edge_sample positions around the edge.
+private fn strong_side edit plane:mutbytes at step depth big tc0 tc1 tc2 a3 a2 a1 a0 b0 b1
+  avg0 = (a2 + 2 * a1 + 2 * a0 + 2 * b0 + b1 + 4) >> 3
+  avg1 = (a2 + a1 + a0 + b0 + 2) >> 2
+  avg2 = (2 * a3 + 3 * a2 + a1 + a0 + b0 + 4) >> 3
+  d0 = h26x_clip_delta(avg0 - a0, tc0)?
+  d1 = h26x_clip_delta(avg1 - a1, tc1)?
+  d2 = h26x_clip_delta(avg2 - a2, tc2)?
+  h26x_edge_put(edit plane, at, depth, big, a0 + d0)?
+  h26x_edge_put(edit plane, at + step, depth, big, a1 + d1)?
+  h26x_edge_put(edit plane, at + 2 * step, depth, big, a2 + d2)?
+
+fn h26x_luma_strong_line edit plane:mutbytes at across depth big tc0 tc1 tc2 no_p no_q
+  p3 = h26x_edge_sample(plane, at - 4 * across, depth, big)?
+  p2 = h26x_edge_sample(plane, at - 3 * across, depth, big)?
+  p1 = h26x_edge_sample(plane, at - 2 * across, depth, big)?
+  p0 = h26x_edge_sample(plane, at - across, depth, big)?
+  q0 = h26x_edge_sample(plane, at, depth, big)?
+  q1 = h26x_edge_sample(plane, at + across, depth, big)?
+  q2 = h26x_edge_sample(plane, at + 2 * across, depth, big)?
+  q3 = h26x_edge_sample(plane, at + 3 * across, depth, big)?
+  if no_p == 0
+    strong_side(edit plane, at - across, 0 - across, depth, big, tc0, tc1, tc2, p3, p2, p1, p0, q0, q1)?
+  if no_q == 0
+    strong_side(edit plane, at, across, depth, big, tc0, tc1, tc2, q3, q2, q1, q0, p0, p1)?
+
+private fn weak_side edit plane:mutbytes at step depth big tc adjust extend a2 a1 a0
+  value = clipped_pixel(a0 + adjust, depth)?
+  h26x_edge_put(edit plane, at, depth, big, value)?
+  if extend != 0
+    correction = ((a2 + a0 + 1) >> 1) - a1 + adjust
+    sar correction correction 1 64
+    correction = h26x_clip_delta(correction, tc >> 1)?
+    value = clipped_pixel(a1 + correction, depth)?
+    h26x_edge_put(edit plane, at + step, depth, big, value)?
+
+fn h26x_luma_weak_line edit plane:mutbytes at across depth big tc no_p no_q extend_p extend_q
+  p2 = h26x_edge_sample(plane, at - 3 * across, depth, big)?
+  p1 = h26x_edge_sample(plane, at - 2 * across, depth, big)?
+  p0 = h26x_edge_sample(plane, at - across, depth, big)?
+  q0 = h26x_edge_sample(plane, at, depth, big)?
+  q1 = h26x_edge_sample(plane, at + across, depth, big)?
+  q2 = h26x_edge_sample(plane, at + 2 * across, depth, big)?
+  change = 9 * (q0 - p0) - 3 * (q1 - p1) + 8
+  sar change change 4 64
+  magnitude = h26x_edge_abs(change)?
+  if magnitude < 10 * tc
+    change = h26x_clip_delta(change, tc)?
+    if no_p == 0
+      weak_side(edit plane, at - across, 0 - across, depth, big, tc, change, extend_p, p2, p1, p0)?
+    if no_q == 0
+      weak_side(edit plane, at, across, depth, big, tc, 0 - change, extend_q, q2, q1, q0)?
+
+fn h26x_chroma_weak_line edit plane:mutbytes at across depth big tc no_p no_q
+  p1 = h26x_edge_sample(plane, at - 2 * across, depth, big)?
+  p0 = h26x_edge_sample(plane, at - across, depth, big)?
+  q0 = h26x_edge_sample(plane, at, depth, big)?
+  q1 = h26x_edge_sample(plane, at + across, depth, big)?
+  change = (q0 - p0) * 4 + p1 - q1 + 4
+  sar change change 3 64
+  delta = h26x_clip_delta(change, tc)?
+  if no_p == 0
+    value = clipped_pixel(p0 + delta, depth)?
+    h26x_edge_put(edit plane, at - across, depth, big, value)?
+  if no_q == 0
+    value = clipped_pixel(q0 - delta, depth)?
+    h26x_edge_put(edit plane, at, depth, big, value)?

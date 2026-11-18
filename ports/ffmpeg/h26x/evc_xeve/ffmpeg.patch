@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-evc-xeve    enable Surface XEVE encoder adapter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_evc_xeve
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_evc_xeve && { require libvive_evc_xeve vive_evc_xeve.h vive_evc_xeve_copy -lvive_evc_xeve;
++    avcodec_extralibs="$avcodec_extralibs libvive_evc_xeve_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/libxeve.c
++++ b/libavcodec/libxeve.c
+@@ -22,4 +22,5 @@
+  */
+ 
++#include "config.h"
+ #include <float.h>
+ 
+@@ -89,4 +90,7 @@
+ } XeveContext;
+ 
++#if CONFIG_LIBVIVE_EVC_XEVE
++#include <xeve_frame_adapter.h>
++#else
+ /**
+  * Convert FFmpeg pixel format (AVPixelFormat) to XEVE pre-defined color format
+@@ -537,4 +541,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(XeveContext, x)

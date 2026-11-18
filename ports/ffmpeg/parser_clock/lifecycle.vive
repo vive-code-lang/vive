@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Public AVCodecParser context and callback lifetime. FFmpeg libavcodec/parser.c.
+# Copyright (c) 2003 Fabrice Bellard and Michael Niedermayer.
+import clock.vive
+places: word
+arithmetic wrapping
+
+extern c next_parser cursor codec -> next descriptor accepted = vpcl_next
+extern c allocate descriptor -> context = vpcl_context
+extern c allocate_private context descriptor -> ok = vpcl_private
+extern c seed context fetch picture = vpcl_seed
+extern c initialize context descriptor -> status = vpcl_init
+extern c defaults context missing time_unknown = vpcl_defaults
+extern c finish context = vpcl_close
+extern c release context = vpcl_release
+extern c set_stamp context slot relative = vpcl_set_stamp
+extern c clear_stamp context unknown position = vpcl_clear_stamp
+extern c begin_offsets job current following = vpcl_begin
+extern c packet job at start limit pts dts pos = vpcl_packet
+extern c remember_stamp job = vpcl_remember
+extern c read_frame job eof -> index output video current frame following fetch = vpcl_parse
+extern c video_state job -> field cw ch width height fmt old_field old_cw old_ch old_width old_height old_fmt = vpcl_video
+extern c set_video job field cw ch width height fmt = vpcl_set_video
+extern c end_offsets job current frame following fetch clear_output = vpcl_end
+
+fn parser_open codec -> result
+  if !codec return 0
+  cursor = 0
+  while 1
+    next, descriptor, accepted = next_parser(cursor, codec)?
+    if !descriptor return 0
+    if accepted
+      context = allocate(descriptor)?
+      if !context return 0
+      ok = allocate_private(context, descriptor)?
+      if ok
+        # The initializer sees timestamp fetching enabled and a provisional I-picture.
+        seed context 1 1 ?
+        status = initialize(context, descriptor)?
+        if !status
+          defaults context 0xffffffff 0x80000000 ?
+          return context
+      release context ?
+      return 0
+    cursor = next
+  return 0
+
+fn parser_close context
+  if !context return
+  finish context ?
+  release context ?
+
+fn parser_fetch edit offsets:mutbytes ends:bytes stamps:bytes context current off frame following remove fuzzy big
+  slot, rel = parser_timestamp(offsets, ends, stamps, current, off, frame, following, remove, fuzzy, big)?
+  if slot < (offsets.len >> 3)
+    set_stamp context slot rel ?
+  else
+    if !fuzzy
+      clear_stamp context 0x8000000000000000 0xffffffffffffffff ?
+
+private fn publish_video job enhancement
+  field, cw, ch, w, h, fmt, old_field, old_cw, old_ch, old_w, old_h, old_fmt = video_state(job)?
+  f, cwidth, cheight, width, height, format = parser_video_fields(enhancement, field, cw, ch, w, h, fmt, old_field, old_cw, old_ch, old_w, old_h, old_fmt)?
+  set_video job f cwidth cheight width height format ?
+
+fn parser_process job size pts dts pos fetched old_current old_next slot ring ending fetch enhancement -> consumed
+  current, following, append, at, limit = parser_packet_offsets(fetched, old_current, old_next, pos, size, slot, ring, ending)?
+  begin_offsets job current following ?
+  if append
+    packet job at current limit pts dts pos ?
+  if fetch
+    remember_stamp job ?
+  # The codec can change parser offsets, frame metadata and the media type.
+  # Observe those writes before applying the generic output policy.
+  index, output, video, now, frame, next, pending = read_frame(job, size == 0)?
+  if video
+    publish_video job enhancement ?
+  new, completed, after, stamp, used = parser_next_offsets(now, frame, next, pending, index, output)?
+  end_offsets(job, new, completed, after, stamp, output == 0)?
+  return used

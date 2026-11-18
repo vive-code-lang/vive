@@ -1,0 +1,40 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp9-residual use checked VP9 transform coefficient decoding [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp9_residual"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_vp9_residual && { require libvive_vp9_residual vp9_residual.h vive_vp9_residual_plane -lvive_vp9_residual;
++                            avcodec_extralibs="$avcodec_extralibs libvive_vp9_residual_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/vp9block.c
++++ b/libavcodec/vp9block.c
+@@ -803,4 +803,7 @@
+ 
+ // FIXME merge cnt/eob arguments?
++#if CONFIG_LIBVIVE_VP9_RESIDUAL
++#include <vp9_residual_host.h>
++#else
+ static av_always_inline int
+ decode_coeffs_b_generic(VPXRangeCoder *c, int16_t *coef, int n_coeffs,
+@@ -1139,4 +1142,5 @@
+     return decode_coeffs(td, 0);
+ }
++#endif
+ 
+ static av_always_inline void mask_edges(uint8_t (*mask)[8][4], int ss_h, int ss_v,

@@ -1,0 +1,6 @@
+The block and motion-vector algorithms derive from FFmpeg libavcodec/mpeg12.c
+and libavcodec/mpeg12dec.c, copyright Fabrice Bellard and Michael Niedermayer.
+The port retains LGPL-2.1-or-later. See ../../upstream/licenses/COPYING.LGPLv2.1.
+
+The IPU container and parser derive from FFmpeg libavformat/ipudec.c and
+libavcodec/ipu_parser.c, copyright 2020 Paul B Mahol, under the same license.

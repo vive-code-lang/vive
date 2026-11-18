@@ -3,7 +3,7 @@
 #include "h264_mc_luma.h"
 #include <stdio.h>
 #include <stdlib.h>
-ViveH264QpelPredict observe_predict;
+ViveH264QpelFilter observe_filter;
 ViveH264QpelWrite observe_write;
 static _Thread_local uint8_t record[10];
 static _Thread_local int pending;
@@ -19,11 +19,11 @@ void qpel_reference(int plane, int list, int emulated, int field, int current, i
     record[9] = long_ref;
 }
 
-bool vive_h264_qpel_predict(const uint8_t *src, size_t sn, uint8_t *pred, size_t pn,
+bool vive_h264_qpel_filter(const uint8_t *src, size_t sn, uint8_t *pred, size_t pn,
                             uint8_t *sums, size_t wn, uint64_t stride, uint64_t depth,
-                            uint64_t side, uint64_t x, uint64_t y, uint64_t big, uint64_t *pixels)
+                            uint64_t side, uint64_t x, uint64_t y, uint64_t big, uint64_t form, uint64_t *pixels)
 {
-    bool ok = observe_predict(src, sn, pred, pn, sums, wn, stride, depth, side, x, y, big, pixels);
+    bool ok = observe_filter(src, sn, pred, pn, sums, wn, stride, depth, side, x, y, big, form, pixels);
     if (pending || !ok || *pixels != side * side)
         abort();
     pending = 1;

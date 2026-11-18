@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -295,4 +295,5 @@
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
++  --enable-libvive-av1-vaapi use checked AV1 VAAPI picture and tile submission [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+@@ -2022,4 +2023,6 @@
+     libsmbclient
+ "
++
++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_av1_vaapi"
+ 
+ EXTERNAL_LIBRARY_LIST="
+@@ -7389,4 +7392,6 @@
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++enabled libvive_av1_vaapi && { require libvive_av1_vaapi av1_va_api.h vive_av1_va_cdef -lvive_av1_vaapi &&
++                                 avcodec_extralibs="$avcodec_extralibs libvive_av1_vaapi_extralibs"; }
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+--- a/libavcodec/vaapi_av1.c
++++ b/libavcodec/vaapi_av1.c
+@@ -19,4 +19,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/frame.h"
+ #include "libavutil/mem.h"
+@@ -49,4 +50,7 @@
+ } VAAPIAV1DecContext;
+ 
++#if CONFIG_LIBVIVE_AV1_VAAPI
++#include "av1_va_host.h"
++#else
+ static VASurfaceID vaapi_av1_surface_id(AV1Frame *vf)
+ {
+@@ -444,4 +448,6 @@
+ }
+ 
++#endif
++
+ const FFHWAccel ff_av1_vaapi_hwaccel = {
+     .p.name               = "av1_vaapi",

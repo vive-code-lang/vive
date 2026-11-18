@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# IDs select the native layout and trace label in members.inc.
+extern c field job member op width low high a b -> result = ff_vive_vp9_cbs_member
+extern c wire_event job kind -> result = ff_vive_vp9_cbs_event
+
+fn event job kind -> result
+  return wire_event(job, kind)?
+
+static for (name, id, width) in [
+  (frame_marker, 0, 2),
+  (profile_low_bit, 1, 1),
+  (profile_high_bit, 2, 1),
+  (show_existing_frame, 3, 1),
+  (frame_to_show_map_idx, 4, 3),
+  (frame_type, 5, 1),
+  (show_frame, 6, 1),
+  (error_resilient_mode, 7, 1),
+  (ten_or_twelve_bit, 8, 1),
+  (color_space, 9, 3),
+  (color_range, 10, 1),
+  (subsampling_x, 11, 1),
+  (subsampling_y, 12, 1),
+  (refresh_frame_flags, 13, 8),
+  (intra_only, 14, 1),
+  (reset_frame_context, 15, 2),
+  (allow_high_precision_mv, 18, 1),
+  (refresh_frame_context, 19, 1),
+  (frame_parallel_decoding_mode, 20, 1),
+  (frame_context_idx, 21, 2),
+  (frame_width_minus_1, 23, 16),
+  (frame_height_minus_1, 24, 16),
+  (render_and_frame_size_different, 25, 1),
+  (render_width_minus_1, 26, 16),
+  (render_height_minus_1, 27, 16),
+  (is_filter_switchable, 28, 1),
+  (raw_interpolation_filter_type, 29, 2),
+  (loop_filter_level, 30, 6),
+  (loop_filter_sharpness, 31, 3),
+  (loop_filter_delta_enabled, 32, 1),
+  (loop_filter_delta_update, 33, 1),
+  (base_q_idx, 38, 8),
+  (segmentation_enabled, 42, 1),
+  (segmentation_update_map, 43, 1),
+  (segmentation_temporal_update, 45, 1),
+  (segmentation_update_data, 47, 1),
+  (segmentation_abs_or_delta_update, 48, 1),
+  (header_size_in_bytes, 54, 16),
+  (superframe_marker, 55, 3),
+  (bytes_per_framesize_minus_1, 56, 2),
+  (frames_in_superframe_minus_1, 57, 3)
+]
+  fn syntax_{name} job -> result
+    return field(job, id, 0, width, 0, (1 << width) - 1, 0, 0)?
+
+static for (name, id, width) in [
+  (ref_frame_idx, 16, 3),
+  (ref_frame_sign_bias, 17, 1),
+  (found_ref, 22, 1),
+  (update_ref_delta, 34, 1),
+  (update_mode_delta, 36, 1)
+]
+  fn syntax_{name} job a -> result
+    return field(job, id, 0, width, 0, (1 << width) - 1, a, 0)?
+
+static for (name, id, width) in [
+  (loop_filter_ref_deltas, 35, 6),
+  (loop_filter_mode_deltas, 37, 6)
+]
+  fn syntax_{name} job a -> result
+    return field(job, id, 1, width, 0, (1 << width) - 1, a, 0)?
+
+static for (name, id, width) in [
+  (delta_q_y_dc, 39, 4),
+  (delta_q_uv_dc, 40, 4),
+  (delta_q_uv_ac, 41, 4)
+]
+  fn syntax_{name} job -> result
+    coded = field(job, id, 7, 1, 0, 1, 0, 0)?
+    if coded == 0 return field(job, id, 4, 0, 0, 0, 0, 0)?
+    return field(job, id, 8, width, 0, (1 << width) - 1, 0, 0)?
+
+static for (name, id, width) in [
+  (segmentation_tree_probs, 44, 8),
+  (segmentation_pred_prob, 46, 8)
+]
+  fn syntax_{name} job a -> result
+    coded = field(job, id, 9, 1, 0, 1, a, 0)?
+    if coded == 0 return field(job, id, 4, 0, 255, 0, a, 0)?
+    return field(job, id, 10, width, 0, (1 << width) - 1, a, 0)?
+
+static for (name, id, width) in [
+  (feature_enabled, 49, 1),
+  (feature_sign, 51, 1)
+]
+  fn syntax_{name} job a b -> result
+    return field(job, id, 0, width, 0, (1 << width) - 1, a, b)?
+
+static for (name, id) in [
+  (frame_type, 5),
+  (intra_only, 14),
+  (error_resilient_mode, 7),
+  (refresh_frame_flags, 13),
+  (loop_filter_delta_update, 33),
+  (update_ref_delta, 34),
+  (update_mode_delta, 36),
+  (loop_filter_ref_deltas, 35),
+  (loop_filter_mode_deltas, 37),
+  (segmentation_update_map, 43),
+  (segmentation_update_data, 47),
+  (segmentation_tree_probs, 44),
+  (segmentation_pred_prob, 46),
+  (feature_enabled, 49),
+  (feature_value, 50),
+  (feature_sign, 51),
+  (subsampling_x, 11),
+  (subsampling_y, 12),
+  (ref_frame_idx, 16)
+]
+  fn get_{name} job a b -> result
+    return field(job, id, 5, 0, 0, 0, a, b)?
+
+static for (name, id) in [
+  (header_size_in_bytes, 54),
+  (refresh_frame_flags, 13),
+  (loop_filter_level, 30),
+  (color_range, 10),
+  (subsampling_x, 11),
+  (subsampling_y, 12),
+  (intra_only, 14),
+  (reset_frame_context, 15),
+  (color_space, 9),
+  (refresh_frame_context, 19),
+  (frame_parallel_decoding_mode, 20),
+  (loop_filter_delta_update, 33),
+  (segmentation_pred_prob, 46),
+  (feature_value, 50),
+  (feature_sign, 51),
+  (segmentation_update_data, 47)
+]
+  fn infer_{name} job a b value -> result
+    return field(job, id, 4, 0, value, 0, a, b)?
+
+static for (name, id) in [
+  (ctx_profile, 64),
+  (ctx_mi_cols, 65),
+  (ctx_mi_rows, 66),
+  (ctx_sb64_cols, 67),
+  (ctx_sb64_rows, 68),
+  (ctx_frame_width, 69),
+  (ctx_frame_height, 70),
+  (ctx_subsampling_x, 71),
+  (ctx_subsampling_y, 72),
+  (ctx_bit_depth, 73),
+  (ctx_loop_filter_ref_deltas, 74),
+  (ctx_loop_filter_mode_deltas, 75),
+  (ctx_segmentation_tree_probs, 76),
+  (ctx_segmentation_pred_prob, 77),
+  (ctx_feature_enabled, 78),
+  (ctx_feature_value, 79),
+  (ctx_feature_sign, 80),
+  (ref_frame_width, 81),
+  (ref_frame_height, 82),
+  (ref_subsampling_x, 83),
+  (ref_subsampling_y, 84),
+  (ref_bit_depth, 85)
+]
+  fn load_{name} job a b -> result
+    return field(job, id, 5, 0, 0, 0, a, b)?
+  fn store_{name} job a b v
+    ignored = field(job, id, 6, 0, v, 0, a, b)?
+
+fn fixed_frame_sync_byte_0 job
+  ignored = field(job, 59, 11, 8, 73, 73, 0, 0)?
+
+fn fixed_frame_sync_byte_1 job
+  ignored = field(job, 60, 11, 8, 131, 131, 0, 0)?
+
+fn fixed_frame_sync_byte_2 job
+  ignored = field(job, 61, 11, 8, 66, 66, 0, 0)?
+
+fn fixed_reserved_zero job
+  ignored = field(job, 62, 11, 1, 0, 0, 0, 0)?
+
+fn fixed_zero_bit job
+  ignored = field(job, 63, 11, 1, 0, 0, 0, 0)?
+
+fn syntax_tile_cols_log2 job low high -> value
+  return field(job, 52, 2, 0, low, high, 0, 0)?
+
+fn syntax_tile_rows_log2 job low high -> value
+  return field(job, 53, 2, 0, low, high, 0, 0)?
+
+fn syntax_feature_value job i j width
+  ignored = field(job, 50, 0, width, 0, (1 << width) - 1, i, j)?
+
+fn syntax_frame_size_le job i width
+  ignored = field(job, 58, 3, width, 0, 0, i, 0)?

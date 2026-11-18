@@ -25,13 +25,26 @@ _Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
                FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
                DBL_MAX_EXP == 1024 && (FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 16), "Vive binary32/64 target");
 
-#if defined(__GNUC__) || defined(__clang__)
+/* A native expression and its caller can have different FP evaluation modes.
+   Keep representation changes in the caller: even an always_inline function
+   can become a real call across that boundary in Clang. */
+#if defined(__has_builtin)
+#if __has_builtin(__builtin_bit_cast)
+#define VV_IEEE_HAS_BIT_CAST 1
+#endif
+#endif
+#ifdef VV_IEEE_HAS_BIT_CAST
+#define vv_ieee_f32(bits) __builtin_bit_cast(float, (uint32_t)(bits))
+#define vv_ieee_f64(bits) __builtin_bit_cast(double, (uint64_t)(bits))
+#define vv_ieee_bits32(value) __builtin_bit_cast(uint32_t, (float)(value))
+#define vv_ieee_bits64(value) __builtin_bit_cast(uint64_t, (double)(value))
+#undef VV_IEEE_HAS_BIT_CAST
+#else
+#if defined(__GNUC__)
 #define VV_IEEE_BITCAST static inline __attribute__((always_inline))
 #else
 #define VV_IEEE_BITCAST static inline
 #endif
-/* Byte transport has no FP effects. Inline it across a change of evaluation
-   policy so an exact literal is visible to the optimizer in either domain. */
 VV_IEEE_BITCAST float vv_ieee_f32(uint32_t bits) {
     float value; memcpy(&value,&bits,sizeof(value)); return value;
 }
@@ -44,6 +57,8 @@ VV_IEEE_BITCAST uint32_t vv_ieee_bits32(float value) {
 VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
     uint64_t bits; memcpy(&bits,&value,sizeof(bits)); return bits;
 }
+#undef VV_IEEE_BITCAST
+#endif
 
 /* Scope contraction to a single authored ambient expression. */
 #if defined(__clang__)

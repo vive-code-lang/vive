@@ -1,0 +1,71 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-wma-pro    enable checked WMA Pro and XMA frame processing [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_wma_pro
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_wma_pro      && { require libvive_wma_pro wmapro.h vive_wmapro_tiles -lvive_wma_pro;
++    avcodec_extralibs="$avcodec_extralibs libvive_wma_pro_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/wmaprodec.c
++++ b/libavcodec/wmaprodec.c
+@@ -188,5 +188,10 @@
+     uint8_t          frame_data[MAX_FRAMESIZE +
+                       AV_INPUT_BUFFER_PADDING_SIZE];///< compressed frame data
+-    PutBitContext    pb;                            ///< context for filling the frame_data buffer
++#if CONFIG_LIBVIVE_WMA_PRO
++    int              vive_written;
++#else
++    PutBitContext    pb;
++#endif
++    /* Frame reservoir. */                            ///< context for filling the frame_data buffer
+     AVTXContext *tx[WMAPRO_BLOCK_SIZES];            ///< MDCT context per block size
+     av_tx_fn tx_fn[WMAPRO_BLOCK_SIZES];
+@@ -374,5 +379,9 @@
+     s->avctx = avctx;
+ 
++#if CONFIG_LIBVIVE_WMA_PRO
++    s->vive_written = 0;
++#else
+     init_put_bits(&s->pb, s->frame_data, MAX_FRAMESIZE);
++#endif
+ 
+     avctx->sample_fmt = AV_SAMPLE_FMT_FLTP;
+@@ -611,4 +620,7 @@
+  *@return decoded subframe length on success, < 0 in case of an error
+  */
++#if CONFIG_LIBVIVE_WMA_PRO
++#include <wmapro_frames.h>
++#else
+ static int decode_subframe_length(WMAProDecodeCtx *s, int offset)
+ {
+@@ -747,4 +759,5 @@
+     return 0;
+ }
++#endif
+ 
+ /**
+@@ -1567,4 +1580,5 @@
+  *@param append decides whether to reset the buffer or not
+  */
++#if !CONFIG_LIBVIVE_WMA_PRO
+ static void save_bits(WMAProDecodeCtx *s, GetBitContext* gb, int len,
+                       int append)
+@@ -1613,4 +1627,5 @@
+     skip_bits(&s->gb, s->frame_offset);
+ }
++#endif
+ 
+ static int decode_packet(AVCodecContext *avctx, WMAProDecodeCtx *s,

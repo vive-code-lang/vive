@@ -5,12 +5,14 @@
 #include "libavutil/frame.h"
 #include "libavcodec/videodsp.h"
 #include "libavcodec/vvc/inter.h"
+#include "libavcodec/vvc/intra.h"
+#include "libavcodec/vvc/filter.h"
 typedef int Refs(const VVCLocalContext *, VVCRefPic *[2], const MvField *);
 typedef void Regular(VVCLocalContext *, const MvField *, const MvField *, int, int, int, int, int, int);
 Refs stock_refs, checked_refs;
 Regular stock_regular, checked_regular;
 __typeof__(ff_vvc_predict_inter) stock_inter;
-__typeof__(ff_vvc_predict_ciip) stock_ciip;
+void stock_ciip(VVCLocalContext *lc);
 
 enum { SIDE = 96, STRIDE = SIDE * 2 + 32, SIZE = STRIDE * SIDE, GRID = SIDE / MIN_PU_SIZE };
 static VVCFrameContext fc;
@@ -107,11 +109,47 @@ static void observe(State *state, int i, int checked)
     }
     state->status = (checked ? ff_vvc_predict_inter : stock_inter)(&lc, 0);
     lc.cu = &cu[0];
-    if (cu[0].ciip_flag) (checked ? ff_vvc_predict_ciip : stock_ciip)(&lc);
+    if (cu[0].ciip_flag) {
+        if (checked) ff_vvc_predict_ciip(&lc);
+        else stock_ciip(&lc);
+    }
     const MvField *mv = &motion[(cu[0].y0 >> 2)*GRID + (cu[0].x0 >> 2)];
     (checked ? checked_regular : stock_regular)(&lc, mv, mv, cu[0].x0, cu[0].y0, 8, 8, 0, 1);
     memcpy(state->grid, refined, sizeof(refined));
 }
+
+#ifdef FF_VVC_LMCS_FILTER_STATUS
+static int refusals;
+
+static int reject_luma(uint8_t *dst, ptrdiff_t stride, int width, int height, const void *lut)
+{
+    refusals++;
+    return AVERROR_INVALIDDATA;
+}
+
+static int check_mapping_status(void)
+{
+    static State pixels;
+    uint16_t boundaries[2] = { 0, 0 };
+    result = &pixels;
+    configure(10, 8);
+    ff_videodsp_init(&fc.vdsp, 10);
+    ff_vvc_dsp_init(&fc.vvcdsp, 10);
+    fc.vvcdsp.intra.intra_pred = intra;
+    fc.vvcdsp.lmcs.filter = reject_luma;
+    for (int c = 0; c < 3; ++c) {
+        target.linesize[c] = STRIDE;
+        target.data[c] = pixels.plane[c];
+    }
+    if (ff_vvc_predict_inter(&lc, 0) != AVERROR_INVALIDDATA || refusals != 1)
+        return 0;
+    cu[0].ciip_flag = 1;
+    pps.ctb_to_col_bd = pps.ctb_to_row_bd = boundaries;
+    if (ff_vvc_reconstruct(&lc, 0, 0, 0) != AVERROR_INVALIDDATA || refusals != 2)
+        return 0;
+    return ff_vvc_lmcs_filter(&lc, 0, 0) == AVERROR_INVALIDDATA && refusals == 3;
+}
+#endif
 
 int main(void)
 {
@@ -152,6 +190,12 @@ int main(void)
             }
         }
     }
+#ifdef FF_VVC_LMCS_FILTER_STATUS
+    if (!check_mapping_status()) {
+        fprintf(stderr, "VVC reconstruction discarded the LMCS failure\n");
+        return 1;
+    }
+#endif
     printf("%u complete inter CTU/CIIP picture pairs and %u reference binding traces matched\n",pictures,references);
     return 0;
 }

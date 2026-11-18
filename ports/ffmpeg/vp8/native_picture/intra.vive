@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../control.vive
+import intra_stencil.vive
+
+# Each row gives the replacement modes for no neighbors, left only, or top
+# only. The columns follow FFmpeg's H264PredContext callback numbering.
+private table vp8_wide_boundary u8
+  6 8 7 8
+  4 1 7 1
+  5 8 2 2
+end
+
+private table vp8_small_boundary u8
+  12  1  2 12  4  5  6 12 13 13
+  12  1  2 12  4  5  6 12  8 14
+   0 13  2  3  4  5  6  7 13 10
+end
+
+# Low nibble maps FFmpeg callback indices to VP8 prediction modes. Bit four
+# requests the four samples beyond the top of the block.
+private table vp8_intra_bitstream_mode u8
+  18 3 0 22 4 5 8 23 9 1 10 11 12 13 14
+end
+
+places: word
+arithmetic wrapping
+
+private fn vp8_wide_mode mode neighbors -> chosen
+  if neighbors == 3 return mode
+  return vp8_wide_boundary[(neighbors << 2) + mode]
+
+# The low nibble of each block is its predictor, followed by missing-edge
+# flags and a top-right source (unused, adjacent, missing top, or next column).
+fn vp8_native_intra_edges modes:bytes blocks:mutbytes luma chroma mx my cols -> fields
+  left = if mx == 0 then 0 else 1
+  top = if my == 0 then 0 else 2
+  neighbors = left | top
+  chroma_pred = vp8_wide_mode(chroma, neighbors)?
+  summary = chroma_pred << 4
+  if top != 0
+    if mx + 1 == cols
+      summary |= 512
+  if luma < 4
+    chosen = vp8_wide_mode(luma, neighbors)?
+    return summary | 256 | chosen
+  for n in 0..16
+    x, y = n & 3, n >> 2
+    have_left = if mx + x == 0 then 0 else 1
+    have_top = if my + y == 0 then 0 else 2
+    available = have_left | have_top
+    mode = modes[n]
+    if available != 3
+      mode = vp8_small_boundary[available * 10 + mode]
+    # Only the smooth vertical and the two left-diagonal callbacks consume
+    # pixels beyond the block. Other modes can skip even reading the source.
+    source = 1
+    if x == 3
+      source = if top == 0 then 2 else 3
+    if top == 0
+      if y == 0
+        source = 2
+    prediction = vp8_intra_bitstream_mode[mode]
+    if (prediction & 16) == 0
+      source = 0
+    blocks.u16le[n << 1] = (prediction & 15) | ((available ^ 3) << 4) | (source << 6)
+  return summary
+
+# start addresses the top-left output pixel; stride is signed in the host
+# frame. Only physically present rows and columns belong to the plane span.
+fn vp8_native_intra_wide plane:mutbytes mode dim start stride
+  if dim != 8
+    guard dim == 16
+  dc = 0
+  sides = if mode == 0 then 1 else 0
+  if mode == 4
+    sides = 1
+  if mode == 5
+    sides = 1
+  if sides != 0
+    count = 0
+    for n in 0..dim
+      if mode != 5
+        dc += Word(plane[start + n * stride - 1])
+        count += 1
+      if mode != 4
+        dc += Word(plane[start - stride + n])
+        count += 1
+    dc = (dc + (count >> 1)) / count
+  if mode >= 6
+    guard mode <= 8
+    dc = 128
+    if mode == 7
+      dc = 127
+    if mode == 8
+      dc = 129
+  for y in 0..dim
+    row = start + y * stride
+    for x in 0..dim
+      value = dc
+      if mode == 1
+        value = plane[row - 1]
+      if mode == 2
+        value = plane[start - stride + x]
+      if mode == 3
+        value = Word(plane[row - 1]) + Word(plane[start - stride + x]) - Word(plane[start - stride - 1])
+        vp8_clip(edit value, 255)?
+      plane[row + x] = value
+
+# VP8 defines the missing top row as 127 and the missing left column as 129.
+# The corner follows the top when both neighbors are absent. Gather before
+# writing because the following 4x4 block can read the reconstruction.
+fn vp8_native_intra_small edge plane:mutbytes mode start stride missing right
+  for n in 0..4
+    left = 129
+    if (missing & 1) == 0
+      left = plane[start + n * stride - 1]
+    edge[3 - n] = left
+    top = 127
+    if (missing & 2) == 0
+      top = plane[start - stride + n]
+    edge[5 + n] = top
+  corner = 127
+  if (missing & 2) == 0
+    corner = 129
+    if (missing & 1) == 0
+      corner = plane[start - stride - 1]
+  edge[4] = corner
+  edge.u32le[9] = right
+  dc = 0
+  if mode == 0
+    for n in 0..4
+      dc += Word(edge[n]) + Word(edge[5 + n])
+    dc = (dc + 4) >> 3
+  for y in 0..4
+    row = start + y * stride
+    left = edge[3 - y]
+    for x in 0..4
+      top = edge[5 + x]
+      value = dc
+      if mode == 1
+        value = Word(left) + Word(top) - corner
+        vp8_clip(edit value, 255)?
+      if mode >= 2
+        if mode < 10
+          value = vp8_intra_stencil(edge, 0, mode, y, x)?
+        else
+          guard mode <= 14
+          if mode == 10
+            value = top
+          if mode == 11
+            value = 128
+          if mode == 12
+            value = 127
+          if mode == 13
+            value = 129
+          if mode == 14
+            value = left
+      plane[row + x] = value

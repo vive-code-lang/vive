@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Parametric Stereo NEON DSP, derived from FFmpeg (c) 2012 Mans Rullgard.
+import ../float.vive
+import ../layout.vive
+import arithmetic.vive
+places: word
+arithmetic wrapping
+
+fn aac_psneon_select flags feature compiled arm32 -> common planar complex
+  if compiled && (flags & feature)
+    return 1, arm32, arm32 == 0
+  return 0, 0, 0
+
+# NEON energy and scaling update four samples per vector. ARMv7's pipelined
+# kernels always execute a prologue and epilogue. The caller supplies padding.
+fn aac_psneon_count requested operation arm32 -> count
+  n = requested
+  if n >> 63
+    n = 0
+  if operation == 0
+    return max((n + 3) & 0xfffffffffffffffc, 4 + 4 * arm32)
+  if operation == 1
+    return max(n, 1 + arm32)
+  if n == 0
+    return 1 + arm32
+  return n
+
+fn aac_psneon_energy dst:mutbytes, src:bytes, n arm32 big
+  for i in 0..n
+    re = src.u32(big)[i * 8]
+    im = src.u32(big)[i * 8 + 4]
+    re = ps_arm_mul(re, re, arm32)?
+    im = ps_arm_mul(im, im, arm32)?
+    sum = ps_arm_add(re, im, arm32)?
+    old = dst.u32(big)[i * 4]
+    dst.u32(big)[i * 4] = ps_arm_add(old, sum, arm32)?
+
+fn aac_psneon_scale dst:mutbytes, src gain:bytes, n arm32 big
+  if arm32 == 0
+    aac_psdsp_scale_float(dst, src, gain, n, big)?
+    return
+  for i in 0..n
+    g = gain.u32(big)[i * 4]
+    for c in 0..2
+      at = i * 8 + c * 4
+      x = src.u32(big)[at]
+      dst.u32(big)[at] = ps_arm_mul(x, g, arm32)?
+
+# Both registered synthesis layouts use all 32 time slots and start at band
+# 3 or 5. ARMv7 and the portable kernel perform the same word permutation.
+fn aac_psneon_deinterleave qmf:mutbytes, bands:bytes, start slots
+  aac_psdsp_deinterleave(qmf, bands, start, slots)?
+
+# Each folded tap carries a complex sum, the two differences, and the
+# reverse imaginary difference used by the last AArch64 lanes.
+private fn ps_arm_fold pairs:mutbytes, src:bytes, arm32 big
+  for j in 0..6
+    a = src.u32(big)[j * 8]
+    b = src.u32(big)[j * 8 + 4]
+    c = src.u32(big)[(12 - j) * 8]
+    d = src.u32(big)[(12 - j) * 8 + 4]
+    at = j * 20
+    pairs.u32(big)[at] = ps_arm_add(a, c, arm32)?
+    pairs.u32(big)[at + 4] = ps_arm_add(b, d, arm32)?
+    pairs.u32(big)[at + 8] = ps_arm_sub(a, c, arm32)?
+    pairs.u32(big)[at + 12] = ps_arm_sub(b, d, arm32)?
+    pairs.u32(big)[at + 16] = ps_arm_sub(d, b, arm32)?
+
+private fn ps_arm64_lane pairs filter:bytes, row lane part big -> value
+  at = lane * 20
+  f = filter.u32(big)[row + lane * 8]
+  g = filter.u32(big)[row + lane * 8 + 4]
+  sum = pairs.u32(big)[at + part * 4]
+  diff = pairs.u32(big)[at + (3 - part) * 4]
+  first = ps_arm_mul(f, sum, 0)?
+  if part == 0
+    g = g ^ 0x80000000
+  first = ps_arm_madd(first, g, diff, 0)?
+  if lane < 2
+    tap = 4 + lane
+    h = filter.u32(big)[row + tap * 8]
+    tail = pairs.u32(big)[tap * 20 + part * 4]
+  else
+    tap = 2 + lane
+    h = filter.u32(big)[row + tap * 8 + 4]
+    tail = pairs.u32(big)[tap * 20 + (4 - 2 * part) * 4]
+  return ps_arm_madd(first, h, tail, 0)?
+
+private fn ps_arm32_lane pairs filter:bytes, row lane part big -> value
+  sum = 0
+  imag = lane & 1
+  for group in 0..3
+    tap = group * 2 + (lane >> 1)
+    f = filter.u32(big)[row + tap * 8 + imag * 4]
+    if imag
+      x = pairs.u32(big)[tap * 20 + (3 - part) * 4]
+      if part == 0
+        x = x ^ 0x80000000
+    else
+      x = pairs.u32(big)[tap * 20 + part * 4]
+    sum = ps_arm_madd(sum, x, f, 1)?
+  return sum
+
+private fn ps_arm_lane pairs filter:bytes, row lane part arm32 big -> value
+  if arm32
+    return ps_arm32_lane(pairs, filter, row, lane, part, big)?
+  return ps_arm64_lane(pairs, filter, row, lane, part, big)?
+
+fn aac_psneon_filter dst pairs:mutbytes, src filter:bytes, origin stride count arm32 big
+  ps_arm_fold(pairs, src, arm32, big)?
+  for i in 0..count
+    row = i * 64
+    for part in 0..2
+      static for (lane, target) in [(0, a), (1, b), (2, c), (3, d)]
+        target = ps_arm_lane(pairs, filter, row, lane, part, arm32, big)?
+      if arm32
+        low = ps_arm_add(a, c, arm32)?
+        high = ps_arm_add(b, d, arm32)?
+      else
+        low = ps_arm_add(a, b, arm32)?
+        high = ps_arm_add(c, d, arm32)?
+      sum = ps_arm_add(low, high, arm32)?
+      center = src.u32(big)[48 + part * 4]
+      f = filter.u32(big)[row + 48]
+      product = ps_arm_mul(f, center, arm32)?
+      dst.u32(big)[(origin + stride * i) * 8 + part * 4] = ps_arm_add(sum, product, arm32)?
+
+# Keep both signs of the imaginary coefficients. Their step updates round
+# independently, including the sign of an exact cancellation.
+fn aac_psneon_interpolate left right work:mutbytes, h step:bytes, phase count arm32 big
+  words = 4 + phase * 8
+  for k in 0..words
+    src = k
+    if k >= 8
+      src -= 4
+    val = h.u32(big)[src * 4]
+    if k >= 8
+      val = val ^ 0x80000000
+    work.u32(big)[k * 4] = val
+  for n in 0..count
+    for k in 0..words
+      src = k
+      if k >= 8
+        src -= 4
+      s = step.u32(big)[src * 4]
+      if k >= 8
+        s = s ^ 0x80000000
+      old = work.u32(big)[k * 4]
+      work.u32(big)[k * 4] = ps_arm_add(old, s, arm32)?
+    at = n * 8
+    lr = left.u32(big)[at]
+    li = left.u32(big)[at + 4]
+    rr = right.u32(big)[at]
+    ri = right.u32(big)[at + 4]
+    for ch in 0..2
+      a = work.u32(big)[ch * 4]
+      b = work.u32(big)[(ch + 2) * 4]
+      re = ps_arm_mul(lr, a, arm32)?
+      im = ps_arm_mul(li, a, arm32)?
+      re = ps_arm_madd(re, rr, b, arm32)?
+      im = ps_arm_madd(im, ri, b, arm32)?
+      if phase
+        plus = work.u32(big)[(ch + 4) * 4]
+        minus = work.u32(big)[(ch + 8) * 4]
+        re = ps_arm_madd(re, li, minus, arm32)?
+        im = ps_arm_madd(im, lr, plus, arm32)?
+        plus = work.u32(big)[(ch + 6) * 4]
+        minus = work.u32(big)[(ch + 10) * 4]
+        re = ps_arm_madd(re, ri, minus, arm32)?
+        im = ps_arm_madd(im, rr, plus, arm32)?
+      if ch
+        right.u32(big)[at] = re
+        right.u32(big)[at + 4] = im
+      else
+        left.u32(big)[at] = re
+        left.u32(big)[at + 4] = im

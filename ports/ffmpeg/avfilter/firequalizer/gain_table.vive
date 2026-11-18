@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 Firequalizer gain curves, Copyright (c) 2016 Muhammad Faiz.
+places: word
+arithmetic wrapping
+
+private ambient below f64.lt
+private ambient at_most f64.le
+private ambient weighted f64.native_expr (x0 * x1 + x2 * x3) / x4
+private ambient cubic_b f64.native_expr bits(0x4008000000000000) * x0 - x1 - bits(0x4000000000000000) * x2 - bits(0x4008000000000000) * x3
+private ambient polynomial f64.native_expr x0 * x1 + x2 * x3 + x4 * x5 + x6
+
+private fn frequency entries:bytes row big -> value:f64
+  raw = entries.u64(big)[row << 4]
+  fp.from_bits value raw
+
+private fn gain entries:bytes row big -> value:f64
+  raw = entries.u64(big)[(row << 4) + 8]
+  fp.from_bits value raw
+
+# AVExpr may continue calling entry() after an error. The first valid
+# entry after a refusal still appends, and the recorded error stays set.
+fn fireq_entry edit entries:mutbytes count saved invalid freq value big -> next error issue
+  if count >= (entries.len >> 4) return count, invalid, 1
+  if (freq & 0x7fffffffffffffff) > 0x7ff0000000000000 return count, invalid, 2
+  if count
+    let last x:f64
+    raw = entries.u64(big)[(count - 1) << 4]
+    fp.from_bits last raw
+    fp.from_bits x freq
+    unsorted = at_most(x, last)?
+    if unsorted return count, invalid, 3
+  at = count << 4
+  entries.u64(big)[at] = freq
+  entries.u64(big)[at + 8] = value
+  return count + 1, saved, 0
+
+# FFmpeg bsearch examines intervals with both endpoints included. At a
+# knot, keep its midpoint probe order since cubic arithmetic rounds at
+# either end of an interval.
+private fn locate entries:bytes x:f64 big -> row clamped
+  count = entries.len >> 4
+  last = count - 1
+  let left right:f64
+  left = frequency(entries, 0, big)?
+  low = at_most(x, left)?
+  if low return 0, 1
+  right = frequency(entries, last, big)?
+  high = at_most(right, x)?
+  if high return last, 1
+  first = 0
+  remaining = last
+  while remaining
+    half = remaining >> 1
+    middle = first + half
+    left = frequency(entries, middle, big)?
+    before = below(x, left)?
+    if before
+      remaining = half
+    else
+      right = frequency(entries, middle + 1, big)?
+      after = below(right, x)?
+      if !after return middle, 0
+      first = middle + 1
+      remaining = remaining - half - 1
+    drop left, before
+  fail
+
+fn fireq_linear entries:bytes freq big -> result
+  if (freq & 0x7fffffffffffffff) > 0x7ff0000000000000 return freq
+  if !entries.len return 0
+  let x f0 f1 g0 g1 width d0 d1 y:f64
+  fp.from_bits x freq
+  row, clamped = locate(entries, x, big)?
+  g0 = gain(entries, row, big)?
+  if clamped return g0.bits
+  f0 = frequency(entries, row, big)?
+  f1 = frequency(entries, row + 1, big)?
+  d0 = x - f0
+  if !(d0.bits & 0x7fffffffffffffff) return g0.bits
+  g1 = gain(entries, row + 1, big)?
+  d1 = f1 - x
+  if !(d1.bits & 0x7fffffffffffffff) return g1.bits
+  width = f1 - f0
+  invoke weighted d0 g1 d1 g0 width y ?
+  return y.bits
+
+# Adjacent secants receive weights proportional to each other's magnitude.
+# An unordered or zero sum of magnitudes gives a zero tangent.
+private fn tangent left right:f64 -> slope:f64
+  let a b total zero:f64
+  ab = left.bits & 0x7fffffffffffffff
+  bb = right.bits & 0x7fffffffffffffff
+  fp.from_bits a ab
+  fp.from_bits b bb
+  total = a + b
+  fp.from_bits zero 0
+  positive = below(zero, total)?
+  if positive
+    invoke weighted a right b left total slope ?
+    return
+  slope = zero
+
+fn fireq_cubic entries:bytes freq big -> result
+  count = entries.len >> 4
+  if !count return 0
+  # A NaN has no interval in a singleton table. Return its payload to AVExpr.
+  if count == 1 && (freq & 0x7fffffffffffffff) > 0x7ff0000000000000 return freq
+  let x f0 f1 g0 g1 far_freq far_gain unit m0 m1 m2 a b c slope x2 x3 y:f64
+  fp.from_bits x freq
+  row, clamped = locate(entries, x, big)?
+  g0 = gain(entries, row, big)?
+  if clamped return g0.bits
+  f0 = frequency(entries, row, big)?
+  f1 = frequency(entries, row + 1, big)?
+  g1 = gain(entries, row + 1, big)?
+  unit = f1 - f0
+  fp.from_bits m0 0
+  if row
+    far_freq = frequency(entries, row - 1, big)?
+    far_gain = gain(entries, row - 1, big)?
+    m0 = unit * (g0 - far_gain) / (f0 - far_freq)
+  m1 = g1 - g0
+  fp.from_bits m2 0
+  if row + 2 < count
+    far_freq = frequency(entries, row + 2, big)?
+    far_gain = gain(entries, row + 2, big)?
+    m2 = unit * (far_gain - g1) / (far_freq - f1)
+  invoke tangent m0 m1 c ?
+  invoke tangent m1 m2 slope ?
+  invoke cubic_b g1 slope c g0 b ?
+  a = g1 - b - c - g0
+  x = (x - f0) / unit
+  x2 = x * x
+  x3 = x2 * x
+  invoke polynomial a x3 b x2 c x g0 y ?
+  return y.bits

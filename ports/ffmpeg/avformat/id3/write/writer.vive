@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 ID3v2 writer, Anton Khirnov and the FFmpeg contributors.
+places: word
+arithmetic wrapping
+
+extern c number io width value = ff_vive_idw_number
+extern c noescape put io, data:bytes = ff_vive_idw_put
+extern c string io text wide -> size = ff_vive_idw_string
+extern c tell io -> pos = ff_vive_idw_tell
+extern c seek io pos = ff_vive_idw_seek
+extern c fill io count = ff_vive_idw_fill
+extern c buffer -> rc io = ff_vive_idw_buffer
+extern c buffer_size io -> size = ff_vive_idw_size
+extern c copy_buffer dst src = ff_vive_idw_copy
+extern c release io = ff_vive_idw_release
+extern c has_text text -> yes = ff_vive_idw_high
+extern c text_value job field -> handle = ff_vive_idw_value
+extern c table id row -> tag = ff_vive_idw_table
+extern c invalid_escape job at = ff_vive_idw_escape
+extern c next_entry job -> found = ff_vive_idw_next
+extern c reset_entries job = ff_vive_idw_reset
+extern c convert job kind = ff_vive_idw_convert
+extern c split_date job = ff_vive_idw_split
+extern c run_entry job io version enc -> length = ff_vive_idw_entry
+extern c length job delta = ff_vive_idw_length
+extern c standardize job = ff_vive_idw_standardize
+extern c dictionary job chapter = ff_vive_idw_dictionary
+extern c chapter_name io index -> size = ff_vive_idw_name
+extern c chapter_time job index -> start end = ff_vive_idw_time
+extern c picture_mime job row -> found text = ff_vive_idw_mime
+extern c picture_type job row -> found = ff_vive_idw_type
+extern c picture_title job -> text = ff_vive_idw_title
+extern c picture_data job io = ff_vive_idw_image
+extern c unknown_picture job = ff_vive_idw_unknown
+
+namespace id3_write
+
+private fn syncsafe size -> packed
+  return ((size & 0xfe00000) << 3) | ((size & 0x1fc000) << 2) | ((size & 0x3f80) << 1) | (size & 127)
+
+fn start io magic version -> placeholder
+  number(io, 4, (magic << 8) | version)?
+  number(io, 2, 0)?
+  p = tell(io)?
+  number(io, 4, 0)?
+  return p
+
+fn finish io pos old requested -> total
+  pad = requested
+  if pad >> 31
+    pad = 10
+  # av_clip prioritizes the lower bound when a malformed pre-existing
+  # length makes the upper limit smaller than ten.
+  if pad < 10
+    pad = 10
+  else
+    cap = 0xfffffff - old
+    if (pad ^ 0x8000000000000000) > (cap ^ 0x8000000000000000)
+      pad = cap
+  fill(io, pad)?
+  size = (old + pad) & 0xffffffff
+  was = tell(io)?
+  seek(io, pos)?
+  number(io, 4, syncsafe(size)?)?
+  seek(io, was)?
+  return size
+
+private fn encode io text enc -> written
+  if enc == 1
+    number(io, 2, 0xfffe)?
+    n = string(io, text, 1)?
+    return n + 2
+  return string(io, text, 0)?
+
+private fn frame io dyn tag version -> length
+  n = buffer_size(dyn)?
+  number(io, 4, tag)?
+  wire = if version == 3 then n else syncsafe(n)?
+  number(io, 4, wire)?
+  number(io, 2, 0)?
+  copy_buffer(io, dyn)?
+  release(dyn)?
+  return n + 10
+
+private fn text io version enc tag a b has_second -> length
+  invoke buffer rc dyn ?
+  if rc >> 63 return rc
+  encoding = enc
+  if enc == 1
+    h = has_text(a)?
+    if !h
+      second = 0
+      if has_second
+        second = has_text(b)?
+      if !second
+        encoding = 0
+  number(dyn, 1, encoding)?
+  invoke encode dyn a encoding _ ?
+  if has_second
+    invoke encode dyn b encoding _ ?
+  return frame(io, dyn, tag, version)?
+
+private fn hex value -> digit
+  if value >= 48 && value <= 57 return value - 48
+  lower = value | 32
+  guard lower >= 97, lower <= 102
+  return lower - 87
+
+private fn priv job io version, key data:bytes -> length
+  if key.len < 11 return 0
+  if key.u64be[0] != 0x69643376325f7072 || key.u24be[8] != 0x69762e return 0
+  invoke buffer rc dyn ?
+  if rc >> 63 return rc
+  n = key.len - 11
+  invoke put dyn key[11,n] ?
+  number(dyn,1,0)?
+  i = 0
+  while i < data.len
+    if i + 1 < data.len
+      if data.u16be[i] == 0x5c78
+        i += 2
+        if i + 2 > data.len
+          goto bad
+        a = data[i]
+        b = data[i+1]
+        invoke hex a high else bad
+        invoke hex b low else bad
+        number(dyn,1,(high << 4) | low)?
+        drop high, low
+        i += 2
+        continue
+    number(dyn,1,data[i])?
+    i += 1
+  return frame(io,dyn,0x50524956,version)?
+  bad:
+  release(dyn)?
+  invalid_escape(job,i)?
+  return 0 - 22
+
+private fn known tag id -> match
+  i = 0
+  loop:
+  test = table(id,i)?
+  if !test return 0
+  if tag == test return 1
+  i += 1
+  goto loop
+
+fn entry job io version enc, key data:bytes -> length
+  a = text_value(job,0)?
+  b = text_value(job,1)?
+  if key.len == 4
+    if key[0] == 84
+      tag = key.u32be[0]
+      ok = known(tag,0)?
+      if ok
+        rc = text(io,version,enc,tag,b,0,0)?
+        if !(rc >> 63) && rc return rc
+      kind = if version == 3 then 1 else 2
+      ok = known(tag,kind)?
+      if ok
+        rc = text(io,version,enc,tag,b,0,0)?
+        if !(rc >> 63) && rc return rc
+  n = priv(job,io,version,key,data)?
+  if n return n
+  return text(io,version,enc,0x54585858,a,b,1)?
+
+# The v2.3 conversion rebuilds the dictionary in its original order. Return
+# year width and encoded DDMM; a malformed date stays under its original key.
+fn date src:bytes -> split year daymonth
+  i = 0
+  while i < src.len
+    v = src[i]
+    if v < 48 || v > 57
+      goto end_digits
+    i += 1
+  end_digits:
+  if i < src.len
+    if src[i] != 45 return 0, 0, 0
+  year_len = min(src.len,4)
+  if i + 6 > src.len return 1, year_len, 0
+  if src[i+1] < 48 || src[i+1] > 49 return 1, year_len, 0
+  if src[i+2] < 48 || src[i+2] > 57 return 1, year_len, 0
+  if src[i+3] != 45 return 1, year_len, 0
+  if src[i+4] < 48 || src[i+4] > 51 return 1, year_len, 0
+  if src[i+5] < 48 || src[i+5] > 57 return 1, year_len, 0
+  if i + 6 < src.len
+    if src[i+6] != 32 return 1, year_len, 0
+  return 1, year_len, (src.u16be[i+4] << 16) | src.u16be[i+1]
+
+private fn entries job io version enc -> status
+  convert(job,0)?
+  if version == 3
+    split_date(job)?
+  if version == 4
+    convert(job,1)?
+  reset_entries(job)?
+  loop:
+  found = next_entry(job)?
+  if !found return 0
+  n = run_entry(job,io,version,enc)?
+  if n >> 63 return n
+  length(job,n)?
+  goto loop
+
+fn metadata job io version chapters -> status
+  enc = if version == 3 then 1 else 3
+  standardize(job)?
+  dictionary(job,0xffffffffffffffff)?
+  rc = entries(job,io,version,enc)?
+  if rc >> 63 return rc
+  if !chapters return 0
+  invoke buffer opened toc ?
+  if opened >> 63 return opened
+  number(toc,4,0x746f6300)?
+  number(toc,1,3)?
+  number(toc,1,chapters)?
+  i = 0
+  while i < chapters
+    invoke chapter_name toc i _ ?
+    i += 1
+  n = frame(io,toc,0x43544f43,3)?
+  length(job,n)?
+  i = 0
+  while i < chapters
+    invoke buffer opened_ch ch ?
+    if opened_ch >> 63 return opened_ch
+    invoke chapter_time job i first last ?
+    name = chapter_name(ch,i)?
+    length(job,name)?
+    number(ch,4,first)?
+    number(ch,4,last)?
+    number(ch,4,0xffffffff)?
+    number(ch,4,0xffffffff)?
+    dictionary(job,i)?
+    status_ch = entries(job,ch,version,enc)?
+    if status_ch >> 63
+      release(ch)?
+      return status_ch
+    invoke frame io ch 0x43484150 3 _ ?
+    length(job,26)?
+    drop opened_ch, ch, first, last
+    i += 1
+  return 0
+
+fn picture job io version -> status
+  i = 0
+  match_mime:
+  invoke picture_mime job i found mime ?
+  if !found
+    unknown_picture(job)?
+    return 0 - 22
+  if !mime
+    drop found, mime
+    i += 1
+    goto match_mime
+  kind, i = 0, 0
+  while i < 21
+    m = picture_type(job,i)?
+    if m
+      kind = i
+      goto description
+    i += 1
+  description:
+  desc = picture_title(job)?
+  enc = 3
+  if version == 3
+    high = has_text(desc)?
+    enc = if high then 1 else 0
+  invoke buffer rc dyn ?
+  if rc >> 63 return rc
+  number(dyn,1,enc)?
+  invoke string dyn mime 0 _ ?
+  number(dyn,1,kind)?
+  invoke encode dyn desc enc _ ?
+  picture_data(job,dyn)?
+  n = frame(io,dyn,0x41504943,version)?
+  length(job,n)?
+  return 0

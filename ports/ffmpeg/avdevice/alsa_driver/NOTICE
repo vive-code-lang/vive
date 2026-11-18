@@ -1,0 +1,2 @@
+Adapted from FFmpeg 8.1.1 libavdevice/alsa.c, including the PCM device-hint
+implementation credited there to alsa-utils/aplay.c. Licensed under LGPL-2.1-or-later.

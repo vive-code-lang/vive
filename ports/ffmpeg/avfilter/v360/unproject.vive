@@ -1,0 +1,273 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360 projection equations, Copyright (c) 2019 Eugene Lyapustin.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+places: word
+arithmetic wrapping
+
+# Normalized coordinates and interpolation fractions.
+private ambient pixel_coordinate f32.native_expr (bits(0x3f000000) * x0 + bits(0x3f000000)) * (from_i32(x1) - bits(0x3f800000))
+private ambient pixel_extent f32.native_expr (x0 + bits(0x3f800000)) * from_i32(x1) / bits(0x40000000)
+private ambient pixel_fraction f32.native_expr x0 - from_i32(x1)
+private ambient floor_pixel f32.native_expr floor(x0)
+private ambient longitude f32.native_expr atan2(x0,x1)
+private ambient latitude f32.native_expr asin(x0)
+private ambient inclination f32.native_expr acos(x0)
+private ambient radial_length f32.native_expr hypot(x0,x1)
+private ambient ratio f32.native_expr x0 / x1
+private ambient twice f32.native_expr x0 * bits(0x40000000)
+private ambient positive_depth f32.native_expr x0 >= bits(0x00000000)
+private ambient half_pi_fraction f64.native_expr from_f32(x0) / bits(0x3ff921fb54442d18)
+private ambient pi_fraction f64.native_expr from_f32(x0) / bits(0x400921fb54442d18)
+private ambient half_visible f64.native_expr from_f32(x0) >= -bits(0x3ff921fb54442d18) && from_f32(x0) <= bits(0x3ff921fb54442d18)
+
+# Stereographic, equisolid, orthographic and flat lens radii.
+private ambient stereo_radius f32.native_expr tan(x0 * bits(0x3f000000))
+private ambient solid_radius f32.native_expr sin(x0 * bits(0x3f000000))
+private ambient ortho_radius f32.native_expr sin(x0)
+private ambient lens_position f32.native_expr x0 * x1 / x2
+private ambient flat_radius f32.native_expr select(fabs(x0) < bits(0x49742400),x0,hypot(from_i32(x1),from_i32(x2)))
+private ambient flat_tangent f32.native_expr tan(x0)
+private ambient flat_coefficient f32.native_expr select(x0 <= bits(0x358637bd),bits(0x3f800000),x1 / x0)
+
+# Mercator, ball, Hammer, sinusoidal and fisheye input projections.
+private ambient mercator_log f32.native_expr log((bits(0x3f800000) + x0) / (bits(0x3f800000) - x0))
+private ambient mercator_lat f64.native_expr from_f32(x0) / (bits(0x4000000000000000) * bits(0x400921fb54442d18))
+private ambient mercator_clip f32.native_expr select(x0 < -bits(0x3f800000),-bits(0x3f800000),select(x0 > bits(0x3f800000),bits(0x3f800000),x0))
+private ambient ball_radial f32.native_expr sqrt(bits(0x3f800000) - x0)
+private ambient ball_factor f64.native_expr from_f32(x0) / bits(0x3ff6a09e667f3bcd)
+private ambient ball_position f32.native_expr x0 * x1 / select(x2 > bits(0x00000000),x2,bits(0x3f800000))
+private ambient hammer_scale f32.native_expr sqrt(bits(0x3f800000) + sqrt(bits(0x3f800000) - x0 * x0) * cos(x1 * bits(0x3f000000)))
+private ambient hammer_horizontal f32.native_expr sqrt(bits(0x3f800000) - x0 * x0) * sin(x1 * bits(0x3f000000)) / x2
+private ambient sinusoidal_phi f32.native_expr atan2(x0,x1) * cos(x2)
+private ambient fisheye_lon f32.native_expr atan2(x0,x1)
+private ambient nonzero_radius f32.native_expr select(x0 > bits(0x00000000),x0,bits(0x3f800000))
+private ambient fisheye_position f32.native_expr x0 / x1 * x2 / x3
+private ambient fisheye_visible f32.native_expr -bits(0x3f000000) < x0 && x0 < bits(0x3f000000) && -bits(0x3f000000) < x1 && x1 < bits(0x3f000000)
+
+# Pannini, cylindrical, tetrahedral and octahedral input projections.
+private ambient pannini_scale f32.native_expr (x0 + bits(0x3f800000)) / (x0 + cos(x1))
+private ambient pannini_horizontal f32.native_expr x0 * sin(x1)
+private ambient pannini_vertical f32.native_expr x0 * tan(x1)
+private ambient cylinder_height f32.native_expr tan(x0) / x1
+private ambient equal_area_height f32.native_expr sin(x0) / x1
+private ambient cylinder_visible f64.native_expr from_f32(x0) <= bits(0x400921fb54442d18) * from_f32(x1) / bits(0x4066800000000000) && from_f32(x0) >= -bits(0x400921fb54442d18) * from_f32(x1) / bits(0x4066800000000000)
+private ambient octa_length f32.native_expr fabs(x0) + fabs(x1) + fabs(x2)
+private ambient octa_fold f32.native_expr (bits(0x3f800000) - fabs(x1)) * select(x0 > bits(0x00000000),bits(0x3f800000),-bits(0x3f800000))
+private ambient negative_z f32.native_expr x0 < bits(0x00000000)
+private ambient tetra_d0 f32.native_expr x0 * bits(0x3f800000) + x1 * bits(0x3f800000) + x2 * -bits(0x3f800000)
+private ambient tetra_d1 f32.native_expr x0 * -bits(0x3f800000) + x1 * -bits(0x3f800000) + x2 * -bits(0x3f800000)
+private ambient tetra_d2 f32.native_expr x0 * bits(0x3f800000) + x1 * -bits(0x3f800000) + x2 * bits(0x3f800000)
+private ambient tetra_d3 f32.native_expr x0 * -bits(0x3f800000) + x1 * bits(0x3f800000) + x2 * bits(0x3f800000)
+private ambient tetra_extent f32.native_expr fmax(x0,fmax(x1,fmax(x2,x3)))
+private ambient minus_ratio f32.native_expr -x0 / x1
+private ambient tetra_vertical f32.native_expr bits(0x3f000000) - x0 * bits(0x3f000000)
+private ambient tetra_left f32.native_expr (x0 + x1 >= bits(0x00000000) && x1 + x2 >= bits(0x00000000) && -x2 - x0 <= bits(0x00000000)) || (x0 + x1 <= bits(0x00000000) && -x1 + x2 >= bits(0x00000000) && x2 - x0 >= bits(0x00000000))
+private ambient tetra_lx f32.native_expr bits(0x3e800000) * x0 + bits(0x3e800000)
+private ambient tetra_rx f32.native_expr bits(0x3f400000) - bits(0x3e800000) * x0
+private ambient scaled f32.native_expr x0 * from_i32(x1)
+
+private fn clip value limit -> clipped
+  if value >> 63 return 0
+  if value >= limit return limit - 1
+  return value
+
+private fn wrap value limit -> wrapped
+  if value >> 63
+    residual = (0 - value) % limit
+    if residual return limit - residual
+    return 0
+  return value % limit
+
+private fn reflect_y initial height -> result
+  value = initial
+  if value >> 63
+    value = 0 - value
+  else if value >= height
+    value = height * 2 - 1 - value
+  return clip(value,height)?
+
+# mode 1 wraps equirectangular longitudes and rotates over a pole.
+# Mode 2 mirrors tetrahedral faces across their vertical edge.
+fn v360_grid u v:mutbytes, ux vy width height mode masked offset_x offset_y big
+  for row in 0..4
+    y = vy + row - 1
+    for col in 0..4
+      x = ux + col - 1
+      if masked
+        cx,cy = 0,0
+      else if !mode
+        cx = clip(x,width)?
+        cy = clip(y,height)?
+      else
+        cy = reflect_y(y,height)?
+        if y >= height
+          if mode == 2
+            cx = width - 1 - x
+          else
+            cx = wrap(x + width / 2,width)?
+        else
+          cx = wrap(x,width)?
+      offset = (row * 4 + col) * 2
+      u.u16(big)[offset] = (offset_x + cx) & 65535
+      v.u16(big)[offset] = (offset_y + cy) & 65535
+
+fn v360_unproject u v:mutbytes, kind x_bits y_bits z_bits width height range_h range_v fov_h fov_v big -> du dv visible
+  let x y z rh rv field xx yy d r c a b phi theta uf vf xf yf fx fy fz:f32
+  let wide:f64
+  let zero:f32
+  fp.from_bits zero 0 ?
+  uf,vf = zero,zero
+  fp.from_bits x x_bits ?
+  fp.from_bits y y_bits ?
+  fp.from_bits z z_bits ?
+  fp.from_bits rh range_h ?
+  fp.from_bits rv range_v ?
+  boundary,seen,limit,zero_fraction,zero_grid,already_scaled = 0,1,0,0,0,0
+  if kind == 0 || kind == 20 || kind == 12 || kind == 9
+    phi = longitude(x,z)?
+    if kind == 0
+      theta = latitude(y)?
+      xx = ratio(phi,rh)?
+      yy = ratio(theta,rv)?
+      boundary,limit = 1,1
+    else if kind == 20
+      theta = latitude(y)?
+      wide = half_pi_fraction(phi)?
+      xx = ambient_f32_from_f64(wide)?
+      wide = half_pi_fraction(theta)?
+      yy = ambient_f32_from_f64(wide)?
+      seen = half_visible(xx)?
+    else if kind == 12
+      theta = latitude(y)?
+      phi = sinusoidal_phi(x,z,theta)?
+      wide = pi_fraction(phi)?
+      xx = ambient_f32_from_f64(wide)?
+      wide = half_pi_fraction(theta)?
+      yy = ambient_f32_from_f64(wide)?
+    else
+      wide = pi_fraction(phi)?
+      xx = ambient_f32_from_f64(wide)?
+      theta = mercator_log(y)?
+      wide = mercator_lat(theta)?
+      a = ambient_f32_from_f64(wide)?
+      yy = mercator_clip(a)?
+  else if kind == 8 || kind == 21 || kind == 22 || kind == 4
+    theta = inclination(z)?
+    d = radial_length(x,y)?
+    if kind == 4
+      a = flat_tangent(theta)?
+      r = flat_radius(a,width,height)?
+      c = flat_coefficient(d,r)?
+    else
+      if kind == 8
+        r = stereo_radius(theta)?
+      else if kind == 21
+        r = solid_radius(theta)?
+      else
+        r = ortho_radius(theta)?
+      c = ratio(r,d)?
+    xx = lens_position(x,c,rh)?
+    yy = lens_position(y,c,rv)?
+    if kind == 4 || kind == 22
+      seen = positive_depth(z)?
+    limit,zero_fraction,zero_grid = 1,1,1
+    if kind == 4
+      zero_fraction = 0
+      if !seen
+        uf,vf = zero,zero
+        already_scaled = 1
+    else
+      seen &= ((xx.bits & 0x7fffffff) < 0x7f800000) && ((yy.bits & 0x7fffffff) < 0x7f800000)
+  else if kind == 10
+    d = radial_length(x,y)?
+    a = ball_radial(z)?
+    wide = ball_factor(a)?
+    r = ambient_f32_from_f64(wide)?
+    xx = ball_position(r,x,d)?
+    yy = ball_position(r,y,d)?
+  else if kind == 11
+    theta = longitude(x,z)?
+    d = hammer_scale(y,theta)?
+    xx = hammer_horizontal(y,theta,d)?
+    yy = ratio(y,d)?
+    uf = pixel_extent(xx,width)?
+    vf = pixel_extent(yy,height)?
+    already_scaled = 1
+  else if kind == 13
+    d = radial_length(x,y)?
+    c = nonzero_radius(d)?
+    a = fisheye_lon(d,z)?
+    wide = pi_fraction(a)?
+    phi = ambient_f32_from_f64(wide)?
+    a = fisheye_position(x,c,phi,rh)?
+    b = fisheye_position(y,c,phi,rv)?
+    seen = fisheye_visible(a,b)?
+    xx = twice(a)?
+    yy = twice(b)?
+    zero_fraction,zero_grid = 1,1
+  else if kind == 14
+    fp.from_bits field fov_h ?
+    phi = longitude(x,z)?
+    theta = latitude(y)?
+    d = pannini_scale(field,phi)?
+    xx = pannini_horizontal(d,phi)?
+    yy = pannini_vertical(d,theta)?
+    seen = positive_depth(z)?
+    limit,zero_fraction,zero_grid = 1,1,1
+  else if kind == 15 || kind == 24
+    fp.from_bits field fov_v ?
+    phi = longitude(x,z)?
+    theta = latitude(y)?
+    xx = ratio(phi,rh)?
+    if kind == 15
+      yy = cylinder_height(theta,rv)?
+    else
+      yy = equal_area_height(theta,rv)?
+    seen = cylinder_visible(theta,field)?
+    limit,zero_grid = 1,1
+  else if kind == 17
+    a = tetra_d0(x,y,z)?
+    b = tetra_d1(x,y,z)?
+    c = tetra_d2(x,y,z)?
+    r = tetra_d3(x,y,z)?
+    d = tetra_extent(a,b,c,r)?
+    fx = ratio(x,d)?
+    fy = ratio(y,d)?
+    fz = minus_ratio(z,d)?
+    yy = tetra_vertical(fy)?
+    if tetra_left(fx,fy,fz)?
+      xx = tetra_lx(fx)?
+    else
+      xx = tetra_rx(fx)?
+    uf = scaled(xx,width)?
+    vf = scaled(yy,height)?
+    boundary,already_scaled = 2,1
+  else
+    d = octa_length(x,y,z)?
+    a = ratio(x,d)?
+    b = ratio(y,d)?
+    if negative_z(z)?
+      xx = octa_fold(a,b)?
+      yy = octa_fold(b,a)?
+    else
+      xx,yy = a,b
+  if !already_scaled
+    uf = pixel_coordinate(xx,width)?
+    vf = pixel_coordinate(yy,height)?
+  xf = floor_pixel(uf)?
+  yf = floor_pixel(vf)?
+  ux = native_f32_trunc_i32(xf)?
+  vy = native_f32_trunc_i32(yf)?
+  if limit
+    seen &= ux < width && vy < height
+  if zero_fraction && !seen
+    fu,fv = 0,0
+  else
+    fx = pixel_fraction(uf,ux)?
+    fy = pixel_fraction(vf,vy)?
+    fu,fv = fx.bits,fy.bits
+  masked = zero_grid && !seen
+  invoke v360_grid u v ux vy width height boundary masked 0 0 big ?
+  return fu,fv,seen

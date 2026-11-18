@@ -9,8 +9,10 @@ private def canonicalHeader (words : List String) : List String := Id.run do
   unless words.contains "proc" do return words
   let (preamble, frame) := words.span (· != "in")
   let .ok sig := Source.Signature.parse frame | return words
-  return preamble ++ frame.takeWhile (· != "ok") ++ ["ok"] ++ sig.exitFields sig.ok ++
-    ["err"] ++ sig.exitFields sig.err
+  -- Exit clauses describe the occupied entry positions. The ABI keeps their
+  -- order in the entry frame, even when an exit spells those names differently.
+  return preamble ++ frame.takeWhile (· != "ok") ++ ["ok"] ++ (sig.exitFields sig.ok).mergeSort ++
+    ["err"] ++ (sig.exitFields sig.err).mergeSort
 
 private def checkLift (path : System.FilePath) (changes : Std.HashMap String String) : IO (List String) := do
   let files ← Source.load path

@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The two energy lanes and the endpoints of the 38-slot covariance windows
+# are accumulated in the order used by FFmpeg's ARMv7 register reduction.
+import neon.vive
+places: word
+arithmetic wrapping
+
+private fn sbr_arm_component src:bytes, part big -> e0 e1 d0 d1 h0 h1 d2 h2
+  other = 1 - part
+  x0 = src.u32(big)[part * 4]
+  x1 = src.u32(big)[8 + part * 4]
+  y1 = src.u32(big)[8 + other * 4]
+  even = 0
+  odd = sbr_arm_mul(x1, x1)?
+  diag1, cross1, diag2, cross2 = 0, 0, 0, 0
+  prev2, prev = x0, x1
+  i = 2
+  while i < 38
+    a = src.u32(big)[i * 8 + part * 4]
+    b = src.u32(big)[(i + 1) * 8 + part * 4]
+    ax = src.u32(big)[i * 8 + other * 4]
+    bx = src.u32(big)[(i + 1) * 8 + other * 4]
+    even = sbr_arm_madd(even, a, a)?
+    odd = sbr_arm_madd(odd, b, b)?
+    diag1 = sbr_arm_madd(diag1, prev, a)?
+    cross1 = sbr_arm_madd(cross1, prev, ax)?
+    diag2 = sbr_arm_madd(diag2, prev2, a)?
+    cross2 = sbr_arm_madd(cross2, prev2, ax)?
+    diag1 = sbr_arm_madd(diag1, a, b)?
+    cross1 = sbr_arm_madd(cross1, a, bx)?
+    diag2 = sbr_arm_madd(diag2, prev, b)?
+    cross2 = sbr_arm_madd(cross2, prev, bx)?
+    prev2, prev = a, b
+    i += 2
+  x = src.u32(big)[38 * 8 + part * 4]
+  y = src.u32(big)[39 * 8 + part * 4]
+  xx = src.u32(big)[38 * 8 + other * 4]
+  yx = src.u32(big)[39 * 8 + other * 4]
+  diag1 = sbr_arm_madd(diag1, prev, x)?
+  cross1 = sbr_arm_madd(cross1, prev, xx)?
+  diag2 = sbr_arm_madd(diag2, prev2, x)?
+  cross2 = sbr_arm_madd(cross2, prev2, xx)?
+  energy = sbr_arm_add(even, odd)?
+  head_e = sbr_arm_madd(energy, x0, x0)?
+  tail_e = sbr_arm_madd(energy, x, x)?
+  head_d = sbr_arm_madd(diag1, x0, x1)?
+  tail_d = sbr_arm_madd(diag1, x, y)?
+  head_h = sbr_arm_madd(cross1, x0, y1)?
+  tail_h = sbr_arm_madd(cross1, x, yx)?
+  diag2 = sbr_arm_madd(diag2, prev, y)?
+  cross2 = sbr_arm_madd(cross2, prev, yx)?
+  return head_e, tail_e, head_d, tail_d, head_h, tail_h, diag2, cross2
+
+fn aac_sbrdsp_arm_corr src:bytes dst:mutbytes big
+  er0, er1, dr0, dr1, hr0, hr1, dr2, hr2 = sbr_arm_component(src, 0, big)?
+  ei0, ei1, di0, di1, hi0, hi1, di2, hi2 = sbr_arm_component(src, 1, big)?
+  dst.u32(big)[0] = sbr_arm_add(dr1, di1)?
+  dst.u32(big)[4] = sbr_arm_sub(hr1, hi1)?
+  dst.u32(big)[8] = sbr_arm_add(dr2, di2)?
+  dst.u32(big)[12] = sbr_arm_add(hr2, hi2 ^ 0x80000000)?
+  dst.u32(big)[16] = sbr_arm_add(er1, ei1)?
+  dst.u32(big)[24] = sbr_arm_add(dr0, di0)?
+  dst.u32(big)[28] = sbr_arm_sub(hr0, hi0)?
+  dst.u32(big)[40] = sbr_arm_add(er0, ei0)?

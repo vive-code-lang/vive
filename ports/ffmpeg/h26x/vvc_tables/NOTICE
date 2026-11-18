@@ -1,0 +1,15 @@
+VVC table values and table layouts in this directory are derived from
+FFmpeg n8.1.1, libavcodec/vvc/data.c and data.h, under LGPL-2.1-or-later.
+The diagonal scan reuses the checked traversal from ../vvc_cabac_residual.
+
+FFmpeg is free software. You can redistribute it and/or modify it under
+the terms of the GNU Lesser General Public License as published by the
+Free Software Foundation, either version 2.1 of the License, or (at your
+option) any later version.
+
+FFmpeg is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY, without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE. See the GNU Lesser General Public
+License for more details.
+
+FFmpeg n8.1.1 includes the license in COPYING.LGPLv2.1.

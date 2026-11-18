@@ -1,0 +1,416 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVOption storage from FFmpeg libavutil/opt.c, Copyright (c) 2005 Michael Niedermayer.
+import numbers.vive
+
+places: word
+arithmetic wrapping
+
+extern c pointer field -> value = ff_vive_arr_pointer
+extern c put_pointer field value = ff_vive_arr_put_pointer
+extern c array_field field -> data count = ff_vive_arr_field
+extern c put_array field data count = ff_vive_arr_put_array
+extern c binary field -> data size = ff_vive_arr_binary
+extern c put_binary field data size = ff_vive_arr_put_binary
+extern c stride kind -> size = ff_vive_arr_stride
+extern c limits descriptor -> low high separator = ff_vive_arr_limits
+extern c properties descriptor -> kind offset = ff_vive_arr_properties
+extern c next_option object previous -> descriptor = ff_vive_arr_next
+extern c allocate count size -> data = ff_vive_arr_allocate
+extern c resize data count size -> grown = ff_vive_arr_resize
+extern c release data = ff_vive_arr_release
+extern c move dst src size = ff_vive_arr_move
+extern c zero dst size = ff_vive_arr_zero
+extern c duplicate text -> copy = ff_vive_arr_strdup
+extern c memdup data size -> copy = ff_vive_arr_memdup
+extern c dict_free field = ff_vive_arr_dict_free
+extern c dict_copy field dictionary -> status = ff_vive_arr_dict_copy
+extern c layout_free field = ff_vive_arr_layout_free
+extern c layout_map field -> map = ff_vive_arr_layout_map
+extern c layout_copy dst src -> status = ff_vive_arr_layout_copy
+extern c unhandled object kind = ff_vive_arr_unhandled
+
+fn ff_arr_pod kind -> yes
+  match kind
+    1 | 2 | 3 | 4 | 5 | 7 | 10 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | 20 => return 1
+    _ => return 0
+
+fn arr_drop kind field
+  match kind
+    6 | 8 =>
+      data = pointer(field)?
+      release data ?
+      put_pointer field 0 ?
+    9 =>
+      dict_free field ?
+    19 =>
+      layout_free field ?
+    _ => return
+
+fn arr_drop_run kind data count size
+  plain = ff_arr_pod(kind)?
+  if plain return
+  i = 0
+  while i < count
+    arr_drop(kind, data + i * size)?
+    i += 1
+
+fn arr_discard kind data count size
+  arr_drop_run kind data count size ?
+  release data ?
+
+fn arr_copy_elem object kind dst src size -> status
+  match kind
+    6 | 8 | 9 =>
+      incoming = pointer(src)?
+      previous = pointer(dst)?
+      if incoming != previous
+        arr_drop kind dst ?
+      # Detach shallow aliases before allocating. The source keeps its allocation.
+      put_pointer dst 0 ?
+      if kind == 6
+        if !incoming return 0
+        copy = duplicate(incoming)?
+        put_pointer dst copy ?
+        if !copy return 0 - 12
+      else if kind == 8
+        data, count = binary(src)?
+        copy = memdup(data, count)?
+        if count && !copy
+          put_binary dst 0 0 ?
+          return 0 - 12
+        put_binary dst copy count ?
+      else
+        return dict_copy(dst, incoming)?
+    19 =>
+      srcmap = layout_map(src)?
+      if srcmap
+        dstmap = layout_map(dst)?
+        if dstmap == srcmap
+          zero dst size ?
+      return layout_copy(dst, src)?
+    11 => return 0
+    _ =>
+      plain = ff_arr_pod(kind)?
+      if !plain
+        unhandled object kind ?
+        return 0 - 22
+      move dst src size ?
+  return 0
+
+private fn arr_copy_array object kind dst src size -> status
+  old, old_count = array_field(dst)?
+  input, count = array_field(src)?
+  if old != input
+    arr_discard kind old old_count size ?
+  put_array dst 0 0 ?
+  data = allocate(count, size)?
+  if !data return 0 - 12
+  plain = ff_arr_pod(kind)?
+  if plain
+    move(data, input, count * size)?
+    put_array dst data count ?
+    return 0
+  i = 0
+  while i < count
+    code = arr_copy_elem(object, kind, data + i * size, input + i * size, size)?
+    if code
+      arr_discard kind data count size ?
+      return code
+    i += 1
+  put_array dst data count ?
+  return 0
+
+fn ff_arr_object_copy dst src -> status
+  if !src return 0 - 22
+  source_class = pointer(src)?
+  if !source_class return 0 - 22
+  target_class = pointer(dst)?
+  if source_class != target_class return 0 - 22
+  if src == dst return 0
+  ret = 0
+  descriptor = next_option(src, 0)?
+  while descriptor
+    flags, offset = properties(descriptor)?
+    kind = flags & 65535
+    size = stride(kind)?
+    if flags & 65536
+      code = arr_copy_array(dst, kind, dst + offset, src + offset, size)?
+    else
+      code = arr_copy_elem(dst, kind, dst + offset, src + offset, size)?
+    if code
+      ret = code
+    descriptor = next_option(src, descriptor)?
+  return ret
+
+fn ff_arr_object_free object
+  descriptor = next_option(object, 0)?
+  while descriptor
+    flags, offset = properties(descriptor)?
+    field = object + offset
+    kind = flags & 65535
+    if flags & 65536
+      data, count = array_field(field)?
+      size = stride(kind)?
+      arr_discard kind data count size ?
+      put_array field 0 0 ?
+    else
+      arr_drop kind field ?
+    descriptor = next_option(object, descriptor)?
+
+extern c length data -> size = ff_vive_arr_length
+extern c octet data -> byte = ff_vive_arr_octet
+extern c put_octet data byte = ff_vive_arr_put_octet
+extern c set_elem object target descriptor text field -> code = ff_vive_arr_set_elem
+extern c get_elem descriptor field flags buf -> code text owns = ff_vive_arr_get_elem
+extern c report_count object descriptor limit large = ff_vive_arr_report_count
+
+# A terminal separator closes the preceding element. A trailing backslash is literal.
+private fn unescape source destination sep -> next
+  p = source
+  w = destination
+  byte = octet(p)?
+  while byte
+    p += 1
+    if byte == 92
+      following = octet(p)?
+      if following
+        byte = following
+        p += 1
+    else if byte == sep
+      break
+    put_octet w byte ?
+    w += 1
+    byte = octet(p)?
+  put_octet w 0 ?
+  return p
+
+fn ff_arr_from_text object target descriptor input field -> status
+  flags, offset = properties(descriptor)?
+  kind = flags & 65535
+  width = stride(kind)?
+  low, high, sep = limits(descriptor)?
+  let code
+  data, count, buffer, pos = 0, 0, 0, input
+  if input
+    bytes = length(input)?
+    if bytes
+      buffer = resize(0, bytes + 1, 1)?
+      if !buffer return 0 - 12
+      byte = octet(pos)?
+      while byte
+        if high && count >= high
+          report_count object descriptor high 1 ?
+          code = 0 - 22
+          goto failed
+        pos = unescape(pos, buffer, sep)?
+        new = resize(data, count + 1, width)?
+        if !new
+          code = 0 - 12
+          goto failed
+        data = new
+        field_value = data + count * width
+        zero field_value width ?
+        count += 1
+        code = set_elem(object, target, descriptor, buffer, field_value)?
+        if code >> 63
+          goto failed
+        byte = octet(pos)?
+  # The stock text setter clears the old option before checking its minimum.
+  old, used = array_field(field)?
+  arr_discard kind old used width ?
+  put_array field 0 0 ?
+  if count < low
+    report_count object descriptor low 0 ?
+    code = 0 - 22
+    goto failed
+  put_array field data count ?
+  release buffer ?
+  return 0
+  failed:
+  release buffer ?
+  arr_discard kind data count width ?
+  return code
+
+private fn escape input count sep output -> written
+  i, w = 0, 0
+  while i < count
+    byte = octet(input + i)?
+    if byte == sep || byte == 92
+      put_octet(output + w, 92)?
+      w += 1
+    put_octet(output + w, byte)?
+    w += 1
+    i += 1
+  return w
+
+fn ff_arr_to_text descriptor field buf limit -> status result
+  flags, offset = properties(descriptor)?
+  kind = flags & 65535
+  width = stride(kind)?
+  low, high, sep = limits(descriptor)?
+  data, count = array_field(field)?
+  let part owns code
+  text, used, i = 0, 0, 0
+  while i < count
+    code, part, owns = get_elem(descriptor, data + i * width, 0, buf)?
+    if code >> 63
+      goto failed
+    n = length(part)?
+    delimiter = if i then 1 else 0
+    if n > (limit >> 1) - delimiter || delimiter + n * 2 > limit - used - 1
+      code = 0 - 34
+      goto failed
+    new = resize(text, used + 1 + n * 2 + delimiter, 1)?
+    if !new
+      code = 0 - 12
+      goto failed
+    text = new
+    if i
+      put_octet(text + used, sep)?
+      used += 1
+    wrote = escape(part, n, sep, text + used)?
+    used += wrote
+    put_octet(text + used, 0)?
+    if owns
+      release part ?
+    i += 1
+  return 0, text
+  failed:
+  if owns
+    release part ?
+  release text ?
+  return code, 0
+
+extern c lookup object name flags -> option target = ff_vive_arr_lookup
+extern c prepare object name flags -> code option target field = ff_vive_arr_prepare
+
+private fn find_array object name flags missing -> status descriptor field
+  item, target = lookup(object, name, flags)?
+  if !item || !target return missing, 0, 0
+  type, offset = properties(item)?
+  if !(type & 65536) return 0 - 22, 0, 0
+  return 0, item, target + offset
+
+fn ff_arr_size object name flags missing -> status result
+  code, option, field = find_array(object, name, flags, missing)?
+  if code return code, 0
+  data, n = array_field(field)?
+  return 0, n
+
+fn ff_arr_get object name flags start count out_type out buf missing unsupported -> status
+  code, option, field = find_array(object, name, flags, missing)?
+  if code return code
+  if out_type & 65536 return 0 - 22
+  data, n = array_field(field)?
+  if start >= n || n - start < count return 0 - 22
+  type, offset = properties(option)?
+  kind = type & 65535
+  width = stride(kind)?
+  out_width = stride(out_type)?
+  i = 0
+  while i < count
+    src = data + (start + i) * width
+    dst = out + i * out_width
+    if out_type == kind
+      code = arr_copy_elem(object, kind, dst, src, width)?
+    else if out_type == 6
+      code, part, owns = get_elem(option, src, flags, buf)?
+      if !(code >> 63)
+        if !owns
+          part = duplicate(part)?
+          if !part
+            code = 0 - 12
+        put_pointer dst part ?
+      else if owns
+        release part ?
+    else if out_type == 3 || out_type == 4 || out_type == 7
+      code = arr_read_number(option, src, out_type, dst)?
+    else
+      return unsupported
+    if code >> 63
+      arr_drop_run out_type out count out_width ?
+      return code
+    i += 1
+  return 0
+
+private fn converted object target option kind width dst in_type src index unsupported -> code
+  if in_type == kind
+    ret = arr_copy_elem(object, kind, dst, src, width)?
+    if ret >> 63 return ret
+    return arr_check_range(object, option, dst, kind, index)?
+  match in_type
+    6 =>
+      text = pointer(src)?
+      return set_elem(object, target, option, text, dst)?
+    2 | 3 | 4 | 5 | 7 =>
+      return arr_write_number(object, option, dst, in_type, src)?
+    _ => return unsupported
+
+# Build the retained array before transferring ownership. A refused allocation
+# leaves every old element, including the removed range, owned by the old array.
+private fn erase kind field data old start count width -> status
+  remain = old - count
+  next = 0
+  if remain
+    next = resize(0, remain, width)?
+    if !next return 0 - 12
+    move(next, data, start * width)?
+    move(next + start * width, data + (start + count) * width, (remain - start) * width)?
+  arr_drop_run(kind, data + start * width, count, width)?
+  release data ?
+  put_array field next remain ?
+  return 0
+
+fn ff_arr_set object name flags start count in_type input unsupported -> status
+  ret, option, target, field = prepare(object, name, flags)?
+  if ret >> 63 return ret
+  type, offset = properties(option)?
+  if !(type & 65536) || (in_type & 65536) return 0 - 22
+  kind = type & 65535
+  width = stride(kind)?
+  data, old = array_field(field)?
+  if start > old return 0 - 22
+  replace = flags & 8
+  if !input
+    if old - start < count return 0 - 22
+    total = old - count
+  else if replace
+    if start >= 0xffffffff - count return 0 - 22
+    end = start + count
+    total = if old > end then old else end
+  else
+    if count >= 0xffffffff - old return 0 - 22
+    total = old + count
+  low, high, sep = limits(option)?
+  if total < low || (high && total > high) return 0 - 22
+  if !input return erase(kind, field, data, old, start, count, width)?
+
+  pending = allocate(count, width)?
+  if !pending return 0 - 12
+  in_width = stride(in_type)?
+  i = 0
+  while i < count
+    ret = converted(object, target, option, kind, width, pending + i * width, in_type, input + i * in_width, start + i, unsupported)?
+    if ret >> 63
+      goto failed
+    i += 1
+  if !start && count == total
+    arr_discard kind data old width ?
+    put_array field pending count ?
+    return 0
+  next = resize(data, total, width)?
+  if !next
+    ret = 0 - 12
+    goto failed
+  if replace
+    overwritten = if count < old - start then count else old - start
+    arr_drop_run(kind, next + start * width, overwritten, width)?
+  else
+    move(next + (start + count) * width, next + start * width, (old - start) * width)?
+  move(next + start * width, pending, count * width)?
+  release pending ?
+  put_array field next total ?
+  return 0
+  failed:
+  arr_discard kind pending count width ?
+  return ret

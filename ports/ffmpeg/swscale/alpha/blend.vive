@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libswscale/alphablend.c, copyright 2015 Michael Niedermayer.
+import ../../avutil/overlap_view.vive
+
+places: word
+places src src_tail alpha alpha_tail next next_tail:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# Bind each row cut from FFmpeg's independently pitched planes.
+extern c noescape bind_row job plane source_y alpha_y y width pair below = ff_vive_sws_alpha_bind
+
+namespace sws_alpha
+
+fn blend job width height start rows chroma_w hshift vshift planar planes
+  count = 1
+  if planar != 0
+    count = planes
+  for plane in 0..count
+    w, hs, vs = width, 0, 0
+    if plane != 0
+      w, hs, vs = chroma_w, hshift, vshift
+    n = (rows + (1 << vs) - 1) >> vs
+    for source_y in 0..n
+      y = (start >> vs) + source_y
+      below = 0
+      if vs != 0
+        if ((y << vs) + 1) < height
+          below = 1
+      pair = hs | below
+      alpha_y = source_y
+      if pair != 0
+        alpha_y <<= vs
+      bind_row job plane source_y alpha_y y w pair below ?
+
+private fn sample prefix suffix:bytes dst middle shared at unit big -> value
+  if shared == 0
+    if unit == 1
+      return prefix[at]?
+    return prefix.u16(big)[at]?
+  first = ff_overlap_byte(prefix, suffix, dst, middle, shared, at)?
+  if unit == 1
+    return first
+  second = ff_overlap_byte(prefix, suffix, dst, middle, shared, at + 1)?
+  if big == 1
+    return (first << 8) | second
+  return first | (second << 8)
+
+private fn compose color opacity background depth -> value
+  mid = 1 << (depth - 1)
+  limit = (1 << depth) - 1
+  # The native working accumulator is unsigned 32-bit at every sample depth.
+  v = (color * opacity + background * (limit - opacity) + mid) & 0xffffffff
+  v = ((v + (v >> depth)) & 0xffffffff) >> depth
+  return min(v, limit)
+
+fn row src src_tail alpha alpha_tail next next_tail edit dst, sm ss am az nm nz width lum_w phase depth big native_big components packed first neutral checker pair below
+  unit = 1
+  if depth > 8
+    unit = 2
+  step = unit
+  if packed != 0
+    step *= components + 1
+  center = 1 << (depth - 1)
+  to = color_pos = 0
+  for x in 0..width
+    a = x * step
+    b = a
+    if pair != 0
+      a = (x << 1) * unit
+      b = min((x << 1) + 1, lum_w - 1) * unit
+    bg = 0
+    if checker != 0
+      bg = center >> 1
+      if ((x ^ phase) & 32) != 0
+        bg *= 3
+    for lane in 0..components
+      opacity = sample(alpha, alpha_tail, dst, am, az, a, unit, big)?
+      if pair != 0
+        second = sample(alpha, alpha_tail, dst, am, az, b, unit, big)?
+        opacity += second
+        if below != 0
+          lower = sample(next, next_tail, dst, nm, nz, a, unit, big)?
+          right = sample(next, next_tail, dst, nm, nz, b, unit, big)?
+          opacity = (opacity + lower + right + 2) >> 2
+        else
+          opacity >>= 1
+      background = bg
+      if neutral != 0
+        if (first + lane) != 0
+          background = center
+      value = sample(src, src_tail, dst, sm, ss, color_pos + lane * unit, unit, big)?
+      value = compose(value, opacity, background, depth)?
+      if unit == 1
+        dst[to] = value
+      else
+        dst.u16(native_big)[to] = value
+      to += unit
+    color_pos += step

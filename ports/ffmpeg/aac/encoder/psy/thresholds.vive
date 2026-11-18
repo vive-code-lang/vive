@@ -1,0 +1,133 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Audibility and reservoir model from FFmpeg's TS 26.403-inspired AAC encoder.
+import math.vive
+places: word
+arithmetic wrapping
+
+extern c threshold_stats band -> energy threshold lines avoidance = ff_vive_apsyt_stats
+extern c set_entropy band pe constant active = ff_vive_apsyt_entropy
+extern c set_avoidance band value = ff_vive_apsyt_avoidance
+extern c frame_state job -> frame fill min_pe max_pe = ff_vive_apsyt_frame_state
+extern c update_demand job fill min_pe max_pe = ff_vive_apsyt_update
+extern c set_threshold job offset energy thr lines = ff_vive_apsyt_set_thr
+
+fn aac_psy_threshold job:word, samples sizes:bytes cutoff windows bands big
+  index = 0
+  for window in 0..windows
+    pos = 0
+    for g in 0..bands
+      energy = form = 0
+      width = sizes[g]
+      if pos < cutoff
+        for i in 0..width
+          x = samples.u32le[(index+i)*4]
+          if big
+            x = samples.u32be[(index+i)*4]
+          energy = psy_mac(energy,x,x)?
+          mag = x & 0x7fffffff
+          term = psy_root(mag)?
+          form = psy_add(form,term)?
+      temp = 0
+      positive = psy_lt(0,energy)?
+      if positive
+        n = psy_number(width)?
+        q = psy_div(n,energy)?
+        temp = psy_root(q)?
+      thr = psy_energy_thr(energy)?
+      factor = psy_root(temp)?
+      lines = psy_mul(form,factor)?
+      set_threshold(job,16*window+g,energy,thr,lines)?
+      pos += width
+      index += width
+
+fn psy_band_pe band -> result
+  energy, thr, lines, avoid = threshold_stats(band)?
+  pe = constant = active = 0
+  audible = psy_lt(thr,energy)?
+  if audible
+    a = psy_log(energy)?
+    ht = psy_log(thr)?
+    x = psy_minus(a,ht)?
+    active = lines
+    small = psy_lt(x,0x40400000)?
+    if small
+      x = psy_short_pe(x)?
+      a = psy_short_pe(a)?
+      active = psy_mul(lines,0x3f0f320a)?
+    pe = psy_mul(x,lines)?
+    constant = psy_mul(a,lines)?
+  set_entropy band pe constant active ?
+  return pe
+
+fn aac_psy_reduction a desired pe active -> reduction
+  if (active & 0x7fffffff) == 0 return 0
+  previous = psy_reduce(a,pe,active)?
+  next = psy_reduce(a,desired,active)?
+  delta = psy_minus(next,previous)?
+  return psy_max(delta,0)?
+
+fn psy_reduced band min_snr reduction -> threshold
+  energy, thr, lines, avoid = threshold_stats(band)?
+  audible = psy_lt(thr,energy)?
+  if audible
+    root = psy_root(thr)?
+    root = psy_root(root)?
+    new = psy_add(root,reduction)?
+    new = psy_quartic(new)?
+    new = psy_quartic(new)?
+    limit = psy_mul(energy,min_snr)?
+    above = psy_lt(limit,new)?
+    if above && avoid
+      new = psy_max(thr,limit)?
+      set_avoidance band 2 ?
+    return new
+  return thr
+
+fn psy_demand job pe bits size short_window -> wanted
+  frame, previous, low, high = frame_state(job)?
+  fill = (previous+frame-bits) & 0xffffffff
+  if (fill >> 31) != 0
+    fill = 0
+  fill = min(fill,size)
+  ff = psy_number(fill)?
+  capacity = psy_number(size)?
+  fraction = psy_div(ff,capacity)?
+  if short_window
+    lower = 0x3e4ccccd
+    upper = 0x3f400000
+    save_slope = 0xbeba2e8c
+    save_bias = 0xbf400000
+    spend_slope = 0x3f51745d
+    spend_bias = 0xbe85b05b
+  else
+    lower = 0x3e4ccccd
+    upper = 0x3f733333
+    save_slope = 0xbeeeeeef
+    save_bias = 0xbf57c57c
+    spend_slope = 0x3f2aaaab
+    spend_bias = 0xbeb33333
+  fraction = psy_max(lower,fraction)?
+  fraction = psy_min(upper,fraction)?
+  clipped = psy_max(low,pe)?
+  clipped = psy_min(high,clipped)?
+  bias = psy_add(fraction,save_bias)?
+  save = psy_mul(bias,save_slope)?
+  bias = psy_add(fraction,spend_bias)?
+  spend = psy_mul(bias,spend_slope)?
+  factor = psy_demand_factor(save,spend,high,low,clipped)?
+  high = psy_max(pe,high)?
+  ratio = psy_div(pe,high)?
+  scaled = psy_mul(pe,ratio)?
+  floor = psy_max(low,scaled)?
+  forgotten = psy_forget(low,floor)?
+  low = psy_min(pe,forgotten)?
+  update_demand job fill low high ?
+  available = frame+size-bits
+  if (available >> 63) != 0
+    available = 0
+  available = max(available,frame/8)
+  free_bits = psy_number(available)?
+  frames = psy_number(frame)?
+  target = psy_mul(frames,factor)?
+  target = psy_min(target,free_bits)?
+  return psy_int(target)?

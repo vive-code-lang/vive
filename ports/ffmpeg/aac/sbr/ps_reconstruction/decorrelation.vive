@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../../core/std/byte_ranges.vive
+
+family PSDecorrelation(kind)
+  places: word
+  arithmetic wrapping
+  extern c noescape squares job, power:mutbytes, input:bytes = ff_psr_{kind}_squares
+  extern c noescape allpass_filter job, output:mutbytes, history:bytes, stages:mutbytes, gain:bytes, wide band slope = ff_psr_{kind}_allpass
+  extern c noescape delay_filter job, output:mutbytes, history gain:bytes = ff_psr_{kind}_delay_filter
+
+  # All hybrid bands in a perceptual band share smoothed peak, power and gain.
+  fn aac_ps_decorrelation_{kind} job, input mapping:bytes, output delay stages peak smooth diff power gain:mutbytes, wide changed big
+    bands = 71
+    params = 20
+    cutoff = 10
+    allpass = 30
+    short_delay = 42
+    if wide
+      bands = 91
+      params = 34
+      cutoff = 32
+      allpass = 50
+      short_delay = 62
+    n = power.len
+    invoke byte_fill power 0 n 0 ?
+    if changed
+      static for state in [peak, smooth, diff, delay, stages]
+        n = state.len
+        invoke byte_fill state 0 n 0 ?
+    for k in 0..bands
+      b = mapping[k]
+      i = b * 128
+      s = k * 256
+      invoke squares job power[i,128] input[s,256] ?
+    for band in 0..params
+      state_at = band * 4
+      pk = peak.u32(big)[state_at]
+      avg = smooth.u32(big)[state_at]
+      delta = diff.u32(big)[state_at]
+      for t in 0..32
+        at = (band * 32 + t) * 4
+        p = power.u32(big)[at]
+        pk, avg, delta, g = ps_{kind}_transient(pk, avg, delta, p)?
+        gain.u32(big)[at] = g
+      peak.u32(big)[state_at] = pk
+      smooth.u32(big)[state_at] = avg
+      diff.u32(big)[state_at] = delta
+
+    # Each row retains fourteen complex samples from the preceding frame.
+    # Low bands also retain the five delayed samples of each all-pass link.
+    for k in 0..bands
+      b = mapping[k]
+      g = b * 128
+      s = k * 256
+      row = k * 46 * 8
+      src = row + 256
+      invoke byte_move delay src row 112 ?
+      begin = row + 14 * 8
+      invoke byte_copy_into input[s,256] delay[begin,256] ?
+      if k < allpass
+        first = k * 3 * 37 * 8
+        for m in 0..3
+          at = first + m * 37 * 8
+          src = at + 256
+          invoke byte_move stages src at 40 ?
+        slope = ps_{kind}_slope(k, cutoff)?
+        at = row + 12 * 8
+        invoke allpass_filter job output[s,256] delay[at,272] stages[first,888] gain[g,128] wide k slope ?
+      else
+        at = row
+        if short_delay <= k
+          at += 13 * 8
+        invoke delay_filter job output[s,256] delay[at,256] gain[g,128] ?

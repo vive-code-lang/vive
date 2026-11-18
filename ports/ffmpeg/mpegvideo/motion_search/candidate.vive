@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Full-pixel candidate cache and signal/rate cost from FFmpeg motion_est_template.c.
+places: word
+places cfg penalty:bytes
+places map scores state:mutbytes
+arithmetic wrapping
+
+extern c distortion job x y -> raw = ff_vive_me_distortion
+
+# Coordinates and scores are ordered as signed 32-bit values by flipping their
+# sign bit. This also permits ordinary min/max when clipping a search pattern.
+fn me_bounds cfg -> xmin xmax ymin ymax
+  sign = 0x80000000
+  left,right = cfg.u32le[0] ^ sign,cfg.u32le[4] ^ sign
+  top,bottom = cfg.u32le[8] ^ sign,cfg.u32le[12] ^ sign
+  return left,right,top,bottom
+
+fn me_best state -> x y
+  return state.u32le[0],state.u32le[4]
+
+fn me_rate cfg penalty x y -> rate
+  shift = cfg.u32le[28]
+  ix = ((x << shift) - cfg.u32le[20] + penalty.len/2) & 0xffffffff
+  iy = ((y << shift) - cfg.u32le[24] + penalty.len/2) & 0xffffffff
+  return (Word(penalty[ix])+Word(penalty[iy]))*cfg.u32le[32]
+
+fn me_sample job cfg map scores x y -> fresh raw
+  big = cfg.u32le[36]
+  key = ((y<<11) + x + cfg.u32le[16] - 0x80000000) & 0xffffffff
+  at = 4*((y*8+x) & 63)
+  if map.u32(big)[at] == key return 0,0
+  value = distortion(job,x ^ 0x80000000,y ^ 0x80000000)?
+  map.u32(big)[at] = key
+  scores.u32(big)[at] = value
+  return 1,value
+
+fn me_visit job cfg penalty map scores state x y -> changed
+  fresh,raw = me_sample(job,cfg,map,scores,x,y)?
+  if fresh == 0 return 0
+  cost = ((raw + me_rate(cfg,penalty,x,y)?) & 0xffffffff) ^ 0x80000000
+  if cost >= state.u32le[8] return 0
+  write state[0] u32le(x,y,cost)
+  return 1
+
+fn me_clip job cfg penalty map scores state x y
+  xmin,xmax,ymin,ymax = me_bounds(cfg)?
+  _ = me_visit(job,cfg,penalty,map,scores,state,min(max(x,xmin),xmax),min(max(y,ymin),ymax))?
+
+fn me_zero job -> score
+  return distortion(job,0,0)?

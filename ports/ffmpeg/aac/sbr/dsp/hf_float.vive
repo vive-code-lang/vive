@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../ps_reconstruction/dsp/samples_float.vive
+places: word
+arithmetic wrapping
+
+# FFmpeg uses the caller's floating-point environment. Keep each rounded
+# instruction explicit, including multiply-add where the DSP fuses it.
+private ambient sample_add f32.add
+private ambient sample_sub f32.sub
+private ambient sample_mul f32.mul
+private ambient sample_fma f32.fma
+
+private ambient predict_re f32.native_expr x0*x1 - x2*x3 + x4*x5 - x6*x7 + x8
+private ambient predict_im f32.native_expr x0*x1 + x2*x3 + x4*x5 + x6*x7 + x8
+private ambient noise_add f32.native_expr x0 + x1*x2
+
+private fn predict ar ai br bi a0 a1 a2 a3 curr mode imag -> result
+  let x y u v p q r s n f:f32
+  fp.from_bits x ar ?
+  fp.from_bits y ai ?
+  fp.from_bits u br ?
+  fp.from_bits v bi ?
+  fp.from_bits p a0 ?
+  fp.from_bits q a1 ?
+  fp.from_bits r a2 ?
+  fp.from_bits s a3 ?
+  fp.from_bits n curr ?
+  if mode == 0
+    if imag == 0
+      invoke predict_re x p y q u r v s n f ?
+    else
+      invoke predict_im y p x q v r u s n f ?
+  else
+    # Both SIMD profiles round the four products before reducing them.
+    let t0 t1 t2 t3 first second pair:f32
+    if imag == 0
+      t0 = sample_mul(x, p)?
+      t1 = sample_mul(y, q)?
+      t2 = sample_mul(u, r)?
+      t3 = sample_mul(v, s)?
+    else
+      t0 = sample_mul(y, p)?
+      t1 = sample_mul(x, q)?
+      t2 = sample_mul(v, r)?
+      t3 = sample_mul(u, s)?
+    if mode == 1
+      if imag == 0
+        first = sample_sub(t0, t1)?
+        second = sample_sub(t2, t3)?
+      else
+        first = sample_add(t0, t1)?
+        second = sample_add(t2, t3)?
+      pair = sample_add(first, second)?
+      f = sample_add(pair, n)?
+    else
+      first = sample_add(t1, t3)?
+      if imag == 0
+        pair = sample_sub(n, first)?
+      else
+        pair = sample_add(n, first)?
+      second = sample_add(t0, t2)?
+      f = sample_add(pair, second)?
+  return f.bits
+
+fn aac_sbrdsp_hf_gen_float dst:mutbytes src:bytes alpha0 alpha1:bytes bw start end mode big
+  a = alpha1.u32(big)[0]
+  b = alpha1.u32(big)[4]
+  c = alpha0.u32(big)[0]
+  d = alpha0.u32(big)[4]
+  if mode == 1
+    bw2 = ps_float_mul31(bw, bw)?
+    a0 = ps_float_mul31(a, bw2)?
+    a1 = ps_float_mul31(b, bw2)?
+  else
+    w0 = ps_float_mul31(a, bw)?
+    w1 = ps_float_mul31(b, bw)?
+    a0 = ps_float_mul31(w0, bw)?
+    a1 = ps_float_mul31(w1, bw)?
+  a2 = ps_float_mul31(c, bw)?
+  a3 = ps_float_mul31(d, bw)?
+  for i in start..end
+    at = (i - start) * 8
+    ar = src.u32(big)[at]
+    ai = src.u32(big)[at + 4]
+    br = src.u32(big)[at + 8]
+    bi = src.u32(big)[at + 12]
+    cur = src.u32(big)[at + 16]
+    cui = src.u32(big)[at + 20]
+    dst.u32(big)[at] = predict(ar, ai, br, bi, a0, a1, a2, a3, cur, mode, 0)?
+    dst.u32(big)[at + 4] = predict(ar, ai, br, bi, a0, a1, a2, a3, cui, mode, 1)?
+
+fn aac_sbrdsp_hf_gain_float dst:mutbytes src gains:bytes count t big
+  for i in 0..count
+    g = gains.u32(big)[i * 4]
+    for lane in 0..2
+      x = src.u32(big)[(i * 40 + t) * 8 + lane * 4]
+      dst.u32(big)[i * 8 + lane * 4] = ps_float_mul31(x, g)?
+
+private fn mix value factor sample mode -> result
+  let v k x out:f32
+  fp.from_bits v value ?
+  fp.from_bits k factor ?
+  fp.from_bits x sample ?
+  if mode == 1
+    out = sample_fma(k, x, v)?
+  else
+    invoke noise_add v k x out ?
+  return out.bits
+
+fn aac_sbrdsp_hf_noise_float dst:mutbytes tone gains table_data:bytes noise kx count phase mode big
+  for i in 0..count
+    noise_index = (noise + i + 1) & 511
+    s = tone.u32(big)[i * 4]
+    g = gains.u32(big)[i * 4]
+    for lane in 0..2
+      at = (2 * i + lane) * 4
+      y = dst.u32(big)[at]
+      factor = 0
+      if lane == (phase & 1)
+        negative = phase >> 1
+        if lane != 0
+          negative ^= (kx + i) & 1
+        factor = 0x3f800000 | (negative << 31)
+      coefficient = table_data.u32(big)[(2 * noise_index + lane) * 4]
+      if mode == 2
+        # SSE2 uses a bitwise zero mask and adds the harmonic term in all lanes.
+        contribution = ps_float_mul31(s, factor)?
+        noise_term = 0
+        if s == 0
+          noise_term = ps_float_mul31(g, coefficient)?
+        merged = ps_float_add(contribution, noise_term)?
+        y = ps_float_add(y, merged)?
+      else if (s & 0x7fffffff) != 0
+        y = mix(y, factor, s, mode)?
+      else
+        y = mix(y, g, coefficient, mode)?
+      dst.u32(big)[at] = y

@@ -1,0 +1,29 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/amrnbdata.h.
+# Copyright (c) 2006-2007 Robert Swain
+# Copyright (c) 2009 Colin McQuillan
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+amrnbdata_0	frame_sizes_nb	uint8_t	9	static	0
+amrnbdata_1	lsp_sub4_init	int8_t	10	static	0
+amrnbdata_1	lsp_avg_init	int16_t	10	static	0
+amrnbdata_1	lsf_3_3_MODE_5k15	int16_t	128x4	static	0
+amrnbdata_1	lsf_3_1_MODE_7k95	int16_t	512x3	static	0
+amrnbdata_1	lsf_3_1	int16_t	256x3	static	0
+amrnbdata_1	lsf_3_2	int16_t	512x3	static	0
+amrnbdata_1	lsf_3_3	int16_t	512x4	static	0
+amrnbdata_1	lsf_5_1	int16_t	128x4	static	0
+amrnbdata_1	lsf_5_2	int16_t	256x4	static	0
+amrnbdata_1	lsf_5_3	int16_t	256x4	static	0
+amrnbdata_1	lsf_5_4	int16_t	256x4	static	0
+amrnbdata_1	lsf_5_5	int16_t	64x4	static	0
+amrnbdata_1	lsf_3_mean	float	10	static	0
+amrnbdata_1	lsf_5_mean	float	10	static	0
+amrnbdata_1	pred_fac	float	10	static	0
+amrnbdata_2	gray_decode	uint8_t	8	static	0
+amrnbdata_3	energy_mean	float	8	static	0
+amrnbdata_3	energy_pred_fac	float	4	static	0
+amrnbdata_4	ir_filter_strong_MODE_7k95	float	40	static	0
+amrnbdata_4	ir_filter_strong	float	40	static	0
+amrnbdata_4	ir_filter_medium	float	40	static	0
+amrnbdata_5	highpass_zeros	float	2	static	0
+amrnbdata_5	highpass_poles	float	2	static	0

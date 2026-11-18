@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The opaque state belongs to the concrete libavutil digest selected by the caller.
+places: word
+
+static for algorithm in [md5, murmur3, ripemd, sha, sha512]
+  extern c leaf_{algorithm}_new -> handle = ff_vive_digest_{algorithm}_new
+  extern c leaf_{algorithm}_start handle bits = ff_vive_digest_{algorithm}_start
+  extern c noescape leaf_{algorithm}_update handle, src:bytes = ff_vive_digest_{algorithm}_update
+  extern c noescape leaf_{algorithm}_finish handle, dst:mutbytes = ff_vive_digest_{algorithm}_finish
+
+extern c crc_table -> table = ff_vive_digest_crc_table
+extern c noescape crc_update table old, src:bytes -> next = ff_vive_digest_crc_update
+extern c noescape adler_update old, src:bytes -> next = ff_vive_digest_adler_update
+extern c digest_release handle = ff_vive_digest_release
+
+namespace digest
+
+fn state_new family -> handle
+  static for (number, allocate) in [
+    (0, leaf_md5_new), (1, leaf_murmur3_new), (2, leaf_ripemd_new),
+    (3, leaf_sha_new), (4, leaf_sha512_new)
+  ]
+    if family == number return allocate()?
+  if family == 5 return crc_table()?
+  return 0
+
+fn release_handle handle
+  digest_release handle ?
+
+fn state_drop family handle
+  if family < 5
+    digest_release handle ?
+
+fn start family handle size -> checksum
+  bits = size <<% 3
+  static for (number, initialize) in [
+    (0, leaf_md5_start), (1, leaf_murmur3_start), (2, leaf_ripemd_start),
+    (3, leaf_sha_start), (4, leaf_sha512_start)
+  ]
+    if family == number
+      initialize handle bits ?
+      return 0
+  if family == 5 return 0xffffffff
+  return 1
+
+fn feed family handle checksum, src:bytes -> next
+  static for (number, update) in [
+    (0, leaf_md5_update), (1, leaf_murmur3_update), (2, leaf_ripemd_update),
+    (3, leaf_sha_update), (4, leaf_sha512_update)
+  ]
+    if family == number
+      update handle src ?
+      return checksum
+  if family == 5 return crc_update(handle, checksum, src)?
+  return adler_update(checksum, src)?
+
+fn finish family handle size checksum, dst:mutbytes
+  static for (number, seal) in [
+    (0, leaf_md5_finish), (1, leaf_murmur3_finish), (2, leaf_ripemd_finish),
+    (3, leaf_sha_finish), (4, leaf_sha512_finish)
+  ]
+    if family == number
+      invoke seal handle dst[0,size] ?
+      return
+  if family == 5
+    sum = checksum ^ 0xffffffff
+  else
+    sum = checksum
+  dst.u32be[0] = sum

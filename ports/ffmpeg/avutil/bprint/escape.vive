@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# libavutil/bprint.c, Copyright (c) 2012 Nicolas George.
+import storage.vive
+import ../../../../core/std/byte_search.vive
+
+places: word
+arithmetic wrapping
+
+# A source or special-character string may live in the writable AVBPrint.
+# Such a C string observes the writes and its terminator can move.
+extern c bp_cbyte string at -> c = ff_vive_bp_cbyte
+
+private fn bp_input src:bytes live at -> c
+  if live != 0
+    octet = bp_cbyte(live, at)?
+    return octet
+  if at == src.len return 0
+  return src[at]
+
+private fn bp_special chars:bytes live c -> yes
+  if live == 0
+    pos = byte_find(chars, 0, c)?
+    if pos < chars.len return 1
+    return 0
+  pos = 0
+  while 1
+    octet = bp_cbyte(live, pos)?
+    if octet == 0 return 0
+    if octet == c return 1
+    pos += 1
+  return 0
+
+private table bp_entities u8
+  "'\\''" "&amp;" "&lt;" "&gt;" "&apos;" "&quot;"
+end
+
+private fn bp_entity job first width
+  # FFmpeg formats each entity with snprintf. It writes the fitting prefix
+  # and its NUL before attempting growth, visible through an inline alias.
+  retry:
+  room = bp_room(job)?
+  if room != 0
+    at = bp_length(job)?
+    n = min(width, room - 1)
+    i = 0
+    while i < n
+      octet = bp_entities[first + i]
+      bp_store_byte(job, at + i, octet)?
+      i += 1
+    bp_store_byte(job, at + n, 0)?
+  if width >= room
+    bp_alloc job width else commit
+    goto retry
+  commit:
+  bp_grow(job, width)?
+
+fn bp_escape job, src specials:bytes live special_live mode flags
+  if mode == 2
+    bp_chars(job, 39, 1)?
+  pos = 0
+  scan:
+  c = bp_input(src, live, pos)?
+  guard c != 0 else finish
+  if mode == 2
+    if c == 39
+      bp_entity(job, 0, 4)?
+      goto advance
+  else
+    if mode == 3
+      if c == 38
+        bp_entity(job, 4, 5)?
+        goto advance
+      if c == 60
+        bp_entity(job, 9, 4)?
+        goto advance
+      if c == 62
+        bp_entity(job, 13, 4)?
+        goto advance
+      if c == 39 && (flags & 4) != 0
+        bp_entity(job, 17, 6)?
+        goto advance
+      if c == 34 && (flags & 8) != 0
+        bp_entity(job, 23, 6)?
+        goto advance
+    else
+      mark = bp_special(specials, special_live, c)?
+      if (flags & 2) == 0
+        if c in [39, 92]
+          mark = 1
+        if c in [9, 10, 13, 32]
+          if (flags & 1) != 0 || pos == 0
+            mark = 1
+          else
+            following = bp_input(src, live, pos + 1)?
+            if following == 0
+              mark = 1
+      if mark != 0
+        bp_chars(job, 92, 1)?
+        # The backslash itself can change an aliased input byte.
+        c = bp_input(src, live, pos)?
+  bp_chars(job, c, 1)?
+  advance:
+  pos += 1
+  goto scan
+  finish:
+  if mode == 2
+    bp_chars(job, 39, 1)?
+
+fn bp_escape_string job internal extent, src specials:bytes mode flags nomem -> storage status publish
+  bp_init(job, internal, extent, 0, 1, 0x7fffffff)?
+  bp_escape(job, src, specials, 0, 0, mode, flags)?
+  length = bp_length(job)?
+  room = bp_room(job)?
+  if room == 0
+    skipped, ignored = bp_finish(job, 0, nomem)?
+    return 0, nomem, 0
+  ptr, error = bp_finish(job, 1, nomem)?
+  if error != 0 return ptr, error, 1
+  return ptr, length, 1

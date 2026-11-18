@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import tables.vive
+places: word
+places counts values message ident limited_tag profile:bytes
+arithmetic wrapping
+
+extern c put job width value = ff_vive_jpeg_writer_put
+extern c flush job = ff_vive_jpeg_writer_flush
+extern c noescape write_bytes job, src:bytes = ff_vive_jpeg_writer_bytes
+extern c noescape chunk job index count, src:bytes = ff_vive_jpeg_writer_chunk
+extern c reduced job -> numerator denominator = ff_vive_jpeg_writer_reduced
+extern c matrices_differ job -> different = ff_vive_jpeg_writer_matrices_differ
+extern c quantized job index = ff_vive_jpeg_writer_quantized
+extern c huffman job slot optimal -> size = ff_vive_jpeg_writer_huffman
+extern c reserve_length job -> anchor = ff_vive_jpeg_writer_reserve_length
+extern c seal_length job anchor length = ff_vive_jpeg_writer_seal_length
+
+namespace mjpeg_writer
+
+private fn marker job tag
+  value = 0xff00 | tag
+  invoke put job 16 value ?
+
+fn wire_table job slot counts values -> written
+  class_id = ((slot >> 1) << 4) | (slot & 1)
+  invoke put job 8 class_id ?
+  invoke write_bytes job counts[1,16] ?
+  invoke write_bytes job values ?
+  return 17 + values.len
+
+private fn comment job message
+  marker(job, 254)?
+  invoke flush job ?
+  length = message.len + 2
+  invoke put job 16 length ?
+  invoke write_bytes job message ?
+
+private fn comments job ident limited_tag profile, valid_sar num den exact limited_range
+  if valid_sar
+    n, d = num, den
+    if max(num, den) > 65535
+      n, d = reduced(job)?
+    marker(job, 224)?
+    invoke put job 16 16 ?
+    invoke put job 16 0x4a46 ?  # JF
+    invoke put job 16 0x4946 ?  # IF
+    invoke put job 8 0 ?
+    invoke put job 16 0x0102 ?
+    invoke put job 8 0 ?
+    invoke put job 16 n ?
+    invoke put job 16 d ?
+    invoke put job 16 0 ?
+  if profile.len != 0
+    invoke flush job ?
+    count = (profile.len + 65518) / 65519
+    i = at = 0
+    while i < count
+      size = min(profile.len - at, 65519)
+      invoke chunk job i count profile[at,size] ?
+      at += size
+      i += 1
+  if exact == 0
+    comment(job, ident)?
+  if limited_range
+    comment(job, limited_tag)?
+
+private fn tables job use_quant duplicated different slices width first optimal
+  if use_quant
+    n = if duplicated then 2 else 1 + different
+    marker(job, 219)?
+    size = 2 + 65 * n
+    invoke put job 16 size ?
+    i = 0
+    while i < n
+      invoke put job 8 i ?
+      invoke quantized job i ?
+      i += 1
+  if slices
+    marker(job, 221)?
+    invoke put job 16 4 ?
+    interval = (width - 1) / (8 * (first >> 4)) + 1
+    invoke put job 16 interval ?
+  marker(job, 196)?
+  at = reserve_length(job)?
+  size = 2
+  for slot in 0..4
+    amount = huffman(job, slot, optimal)?
+    size += amount
+  invoke seal_length job at size ?
+
+# SOF and SOS use the same component order. Chroma selects table one;
+# the reversible-color transform's optional alpha uses the luma tables.
+fn header job ident limited_tag profile, width height amv lossless packed alpha first chroma pred slices duplicated optimal valid_sar num den exact plain_yuv range
+  marker(job, 216)?
+  if amv return
+  limited_range = limited(plain_yuv, range)?
+  comments(job, ident, limited_tag, profile, valid_sar, num, den, exact, limited_range)?
+  different = 0
+  if lossless == 0
+    different = matrices_differ(job)?
+  use_quant = if lossless then 0 else 1
+  tables(job, use_quant, duplicated, different, slices, width, first, optimal)?
+  sof = if lossless then 195 else 192
+  marker(job, sof)?
+  components = 3 + alpha
+  length = 8 + 3 * components
+  invoke put job 16 length ?
+  depth = 8
+  if lossless
+    if packed
+      depth = 9
+  invoke put job 8 depth ?
+  invoke put job 16 height ?
+  invoke put job 16 width ?
+  invoke put job 8 components ?
+  for p in 0..components
+    id = p + 1
+    invoke put job 8 id ?
+    sampling = first
+    matrix = 0
+    if p == 1 || p == 2
+      sampling, matrix = chroma, different
+    invoke put job 8 sampling ?
+    invoke put job 8 matrix ?
+  marker(job, 218)?
+  length = 6 + 2 * components
+  invoke put job 16 length ?
+  invoke put job 8 components ?
+  for p in 0..components
+    id = p + 1
+    invoke put job 8 id ?
+    selectors = 0
+    if p == 1 || p == 2
+      selectors = if lossless then 0x10 else 0x11
+    invoke put job 8 selectors ?
+  invoke put job 8 pred ?
+  last = if lossless then 0 else 63
+  invoke put job 8 last ?
+  invoke put job 8 0 ?
+
+fn trailer job
+  marker(job, 217)?

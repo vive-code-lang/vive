@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP3/Theora, Copyright (C) 2003-2004 the FFmpeg project, 2019 Peter Ross.
+import ../../bitstream/msb.vive
+
+places: word
+arithmetic wrapping
+
+extern c setup_error ctx reason detail = ff_theora_setup_error
+extern c set_tables ctx = ff_theora_tables_ready
+
+private fn bits_for maximum -> width
+  if maximum == 0 return 1
+  clz leading maximum
+  return 64 - leading
+
+private fn quant_ranges ctx:word data:bytes edit pos:word, limit matrices edit counts:mutbytes edit sizes:mutbytes edit bases:mutbytes, big -> status
+  width = bits_for(matrices - 1)?
+  for table in 0..6
+    fresh = 1
+    if table
+      fresh = av_msb_get(data, edit pos, limit, 1)?
+    if fresh == 0
+      source = table - 1
+      if 3 <= table
+        parallel = av_msb_get(data, edit pos, limit, 1)?
+        if parallel
+          source = table - 3
+      counts[table] = counts[source]
+      for i in 0..64
+        sizes[table * 64 + i] = sizes[source * 64 + i]
+        base = bases.u16(big)[(source * 64 + i) * 2]
+        bases.u16(big)[(table * 64 + i) * 2] = base
+    else
+      at, qi = 0, 0
+      repeat:
+      base = av_msb_get(data, edit pos, limit, width)?
+      if matrices <= base
+        invoke setup_error ctx 1 base ?
+        return 0 - 1
+      bases.u16(big)[(table * 64 + at) * 2] = base
+      if qi < 63
+        need = bits_for(63 - qi)?
+        extra = av_msb_get(data, edit pos, limit, need)?
+        sizes[table * 64 + at] = extra + 1
+        at += 1
+        qi += extra + 1
+        goto repeat
+      if 63 < qi
+        invoke setup_error ctx 2 qi ?
+        return 0 - 1
+      counts[table] = at
+  return 0
+
+# Pending right children fit one bit per level. The nearest unvisited sibling
+# is the highest set bit after a leaf; there are at most 32 entries per table.
+private fn huffman ctx:word data:bytes edit pos:word, limit edit entries:mutbytes, start count_at -> status
+  depth, pending, count = 0, 0, 0
+  entries[start + count_at] = 0
+  repeat:
+  leaf = av_msb_get(data, edit pos, limit, 1)?
+  if leaf
+    if count == 32
+      invoke setup_error ctx 3 0 ?
+      return 0 - 1
+    token = av_msb_get(data, edit pos, limit, 5)?
+    entries[start + count * 2] = depth
+    entries[start + count * 2 + 1] = token
+    count += 1
+    entries[start + count_at] = count
+    if pending == 0 return 0
+    width = bits_for(pending)?
+    pending ^= 1 << (width - 1)
+    depth = width
+  else
+    if depth == 31
+      invoke setup_error ctx 3 0 ?
+      return 0 - 1
+    pending |= 1 << depth
+    depth += 1
+  goto repeat
+
+private fn parse_setup ctx:word data:bytes edit pos:word, limit version admitted edit filters:mutbytes edit ac:mutbytes edit dc:mutbytes edit base:mutbytes edit counts:mutbytes edit sizes:mutbytes edit bases:mutbytes edit trees:mutbytes, tree_stride count_at big invalid -> status
+  if !admitted return invalid
+  modern = version >= 0x030200
+  if modern
+    width = av_msb_get(data, edit pos, limit, 3)?
+    if width
+      for i in 0..64
+        filters[i] = av_msb_get(data, edit pos, limit, width)?
+  width = 16
+  if modern
+    width = 1 + av_msb_get(data, edit pos, limit, 4)?
+  for i in 0..64
+    ac.u32(big)[i * 4] = av_msb_get(data, edit pos, limit, width)?
+  width = 16
+  if modern
+    width = 1 + av_msb_get(data, edit pos, limit, 4)?
+  for i in 0..64
+    value = av_msb_get(data, edit pos, limit, width)?
+    dc.u16(big)[i * 2] = value
+    dc.u16(big)[(64 + i) * 2] = value
+  matrices = 3
+  if modern
+    matrices = 1 + av_msb_get(data, edit pos, limit, 9)?
+  if 384 < matrices
+    invoke setup_error ctx 0 matrices ?
+    return 0 - 1
+  for i in 0..matrices * 64
+    base[i] = av_msb_get(data, edit pos, limit, 8)?
+  rc = quant_ranges(ctx, data, edit pos, limit, matrices, edit counts, edit sizes, edit bases, big)?
+  if rc >> 63 return rc
+  for i in 0..80
+    rc = huffman(ctx, data, edit pos, limit, edit trees, i * tree_stride, count_at)?
+    if rc >> 63 return rc
+  set_tables ctx ?
+  return 0
+
+fn theora_setup ctx:word data:bytes origin:word, limit version admitted edit filters:mutbytes edit ac:mutbytes edit dc:mutbytes edit base:mutbytes edit counts:mutbytes edit sizes:mutbytes edit bases:mutbytes edit trees:mutbytes, tree_stride count_at big invalid -> status next
+  pos = origin
+  rc = parse_setup(ctx, data, edit pos, limit, version, admitted, edit filters, edit ac, edit dc, edit base, edit counts, edit sizes, edit bases, edit trees, tree_stride, count_at, big, invalid)?
+  return rc, pos

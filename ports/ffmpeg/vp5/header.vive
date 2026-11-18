@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP5, Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+import reader.vive
+
+places: word
+arithmetic wrapping
+
+extern c begin job -> status = ff_vp5_begin
+extern c set_key ctx key = ff_vp5_key
+extern c quantize ctx quant = ff_vp5_quantize
+extern c set_field ctx field = ff_vp5_interlaced
+extern c wrong_size ctx width height = ff_vp5_wrong_size
+extern c resize ctx width height -> status = ff_vp5_resize
+
+fn vp5_header job ctx coder has_blocks coded_w coded_h invalid -> status
+  rc = begin(job)?
+  if rc >> 63 return rc
+  inter = vp5_bit(coder, 128)?
+  set_key(ctx, inter == 0)?
+  ignored = vp5_bit(coder, 128)?
+  q = vp5_bits(coder, 6)?
+  quantize ctx q ?
+  if inter
+    if has_blocks == 0 return invalid
+    return 0
+  ignored = vp5_bits(coder, 8)?
+  version = vp5_bits(coder, 5)?
+  if 5 < version return invalid
+  ignored = vp5_bits(coder, 2)?
+  field = vp5_bit(coder, 128)?
+  set_field ctx field ?
+  rows, cols = vp5_bits(coder, 8)?, vp5_bits(coder, 8)?
+  width, height = cols << 4, rows << 4
+  if (cols == 0) || (rows == 0)
+    wrong_size ctx width height ?
+    return invalid
+  shown_y, shown_x = vp5_bits(coder, 8)?, vp5_bits(coder, 8)?
+  if (shown_x == 0) || (cols < shown_x) || (shown_y == 0) || (rows < shown_y) return invalid
+  ignored = vp5_bits(coder, 2)?
+  if (has_blocks == 0) || (coded_w != width) || (coded_h != height)
+    rc = resize(ctx, width, height)?
+    if rc >> 63 return rc
+    return 1
+  return 0

@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A band has a 16-wide window-group index. The working set carries
+# nonzero counts, scaler bounds, rate/distortion estimates and masking limits.
+import ../psy/math.vive
+places: word
+arithmetic wrapping
+
+extern c group_value job w -> n = ff_vive_aactl_group
+extern c band_size job g -> size = ff_vive_aactl_width
+extern c band_offset job g -> at = ff_vive_aactl_offset
+extern c zero_flag job id -> zero = ff_vive_aactl_zero
+extern c put_zero job id value = ff_vive_aactl_set_zero
+extern c scale_value job id -> scale = ff_vive_aactl_scale
+extern c put_scale job id value = ff_vive_aactl_set_scale
+extern c noise_allowed job id -> flag = ff_vive_aactl_can_pns
+extern c band_book job id -> book = ff_vive_aactl_get_book
+extern c put_book job id book = ff_vive_aactl_set_book
+extern c psycho_band job id -> energy threshold spread = ff_vive_aactl_psy
+extern c lookup_book peak scale -> book = ff_vive_aactl_book
+extern c scalefactor_cost delta -> bits = ff_vive_aactl_delta
+extern c window_cost job w g start size scale book -> bits cost energy = ff_vive_aactl_cost
+private ambient from_count f32.from_u32
+
+fn tl_group job w -> count
+  return group_value(job,w)?
+fn tl_width job g -> size
+  return band_size(job,g)?
+fn tl_offset job g -> at
+  return band_offset(job,g)?
+fn tl_zero job id -> zero
+  return zero_flag(job,id)?
+fn tl_set_zero job id value
+  put_zero job id value ?
+fn tl_scale job id -> scale
+  return scale_value(job,id)?
+fn tl_set_scale job id value
+  put_scale job id value ?
+fn tl_can_pns job id -> allowed
+  return noise_allowed(job,id)?
+fn tl_get_book job id -> book
+  return band_book(job,id)?
+fn tl_set_book job id value
+  put_book job id value ?
+fn tl_psy job id -> energy threshold spread
+  e,t,s = psycho_band(job,id)?
+  return e,t,s
+fn tl_book peak scale -> book
+  return lookup_book(peak,scale)?
+fn tl_delta_bits delta -> bits
+  return scalefactor_cost(delta)?
+
+fn tl_load work:bytes plane id big -> value
+  return work.u32(big)[(plane*128+id)*4]
+
+fn tl_store work:mutbytes plane id big value
+  work.u32(big)[(plane*128+id)*4] = value
+
+fn tl_clip value low high -> clipped
+  sign = 0x8000000000000000
+  if (value ^ sign) < (low ^ sign) return low
+  if (value ^ sign) > (high ^ sign) return high
+  return value
+
+# Each cached estimate includes its bit cost. Remove the total after summing
+# the windows, in the same precision as the native quantizer.
+fn tl_group_cost job w g start size group scale book -> bits_out dist_out energy_out
+  let as_float:f32
+  dist, energy, bits = 0, 0, 0
+  for lane in 0..group
+    n, d, e = window_cost(job,w+lane,g,start+lane*128,size,scale,book)?
+    dist = psy_add(dist,d)?
+    energy = psy_add(energy,e)?
+    bits += n
+  as_float = from_count(bits)?
+  error = psy_minus(dist,as_float.bits)?
+  return bits, error, energy

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+# The adapter lends the selected slice's native planes for one call. Each
+# access observes the original storage, including preceding writes through
+# another plane. Values are transported in little-endian byte order.
+extern c row_load job plane row at bytes -> value = ff_vive_yuv_read
+extern c row_store job plane row at bytes value = ff_vive_yuv_write
+
+fn sws_yuv_read job plane row at bytes -> value
+  row_load .. ?
+
+fn sws_yuv_write job plane row at bytes value
+  row_store .. ?
+
+# Capture a vector load before its associated stores. Pack up to 32 source
+# bytes into value words, so the copy needs no allocation.
+fn sws_yuv_words job plane row at count -> a b c d
+  static for (slot, offset) in [(w0, 0), (w1, 8), (w2, 16), (w3, 24)]
+    slot = 0
+    if count > offset
+      size = min(8, count -% offset)
+      slot = sws_yuv_read(job, plane, row, at +% offset, size)?
+  return w0, w1, w2, w3
+
+fn sws_yuv_lane a b c d x -> byte
+  from = if x < 16 then a else c
+  if x & 8
+    from = if x < 16 then b else d
+  return (from >> ((x & 7) <<% 3)) & 255

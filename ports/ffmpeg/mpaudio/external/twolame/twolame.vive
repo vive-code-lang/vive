@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's TwoLAME encoder wrapper. Copyright (c) 2012 Paul B Mahol.
+import ../../../../../core/std/signed_divmod.vive
+import ../quality.vive
+places: word
+arithmetic wrapping
+
+extern c frame_shape job size padding = ff_vive_tw_frame_shape
+extern c create job -> exists = ff_vive_tw_create
+extern c mode job value = ff_vive_tw_mode
+extern c verbosity job value = ff_vive_tw_verbosity
+extern c psymodel job value = ff_vive_tw_psymodel
+extern c energy_levels job value = ff_vive_tw_energy_levels
+extern c error_protection job value = ff_vive_tw_error_protection
+extern c copyright job value = ff_vive_tw_copyright
+extern c original job value = ff_vive_tw_original
+extern c num_channels job value = ff_vive_tw_num_channels
+extern c in_samplerate job value = ff_vive_tw_in_samplerate
+extern c out_samplerate job value = ff_vive_tw_out_samplerate
+extern c bitrate job value = ff_vive_tw_bitrate
+extern c vbr job value = ff_vive_tw_vbr
+extern c vbr_level job bits = ff_vive_tw_vbr_level
+extern c remember_rate job value = ff_vive_tw_remember_rate
+extern c configure job -> rc = ff_vive_tw_configure
+extern c release job = ff_vive_tw_release
+extern c log_warning job = ff_vive_tw_log_warning
+extern c allocate job size -> rc = ff_vive_tw_allocate
+extern c float_stereo job -> rc = ff_vive_tw_float_stereo
+extern c float_planes job -> rc = ff_vive_tw_float_planes
+extern c short_stereo job -> rc = ff_vive_tw_short_stereo
+extern c short_planes job -> rc = ff_vive_tw_short_planes
+extern c flush job -> rc = ff_vive_tw_flush
+extern c bad_format job format = ff_vive_tw_bad_format
+extern c sample_time job samples -> stamp = ff_vive_tw_sample_time
+extern c packet_duration job duration = ff_vive_tw_packet_duration
+extern c packet_pts job stamp = ff_vive_tw_packet_pts
+extern c packet_time job -> pts duration = ff_vive_tw_packet_time
+extern c next_pts job stamp = ff_vive_tw_next_pts
+extern c shrink job bytes = ff_vive_tw_shrink
+
+namespace mpa_twolame
+
+fn open job samples channels rate initial selected psycho energy protection copy orig verbose qscale quality unknown -> status
+  let fraction:f32
+  frame_shape(job, samples, 481)?
+  created = create(job)?
+  if !created return 0 - 12
+  verbosity(job, verbose)?
+  mode(job, selected)?
+  psymodel(job, psycho)?
+  energy_levels(job, energy)?
+  error_protection(job, protection)?
+  copyright(job, copy)?
+  original(job, orig)?
+  num_channels(job, channels)?
+  in_samplerate(job, rate)?
+  out_samplerate(job, rate)?
+  bps = initial
+  if !bps
+    if (selected == (0 - 1) && channels == 1) || selected == 3
+      bps = if rate < 28000 then 80000 else 192000
+    else
+      bps = if rate < 28000 then 160000 else 384000
+    remember_rate(job, bps)?
+  if qscale || !bps
+    vbr(job, 1)?
+    mpa_encoder_quality quality fraction ?
+    vbr_level(job, fraction.bits)?
+    log_warning(job)?
+  else
+    invoke signed_divmod bps 1000 kbps _ ?
+    bitrate(job, kbps)?
+  rc = configure(job)?
+  if rc
+    release(job)?
+    return unknown
+  return 0
+
+fn encode job frame format flt fltp s16 s16p samples padding inputPts next nop cap unknown bug -> status got
+  rc = allocate(job, cap)?
+  if rc >> 63 return rc, 0
+  if !frame
+    bytes = flush(job)?
+    goto encoded
+  if format == flt
+    bytes = float_stereo(job)?
+  else if format == fltp
+    bytes = float_planes(job)?
+  else if format == s16
+    bytes = short_stereo(job)?
+  else if format == s16p
+    bytes = short_planes(job)?
+  else
+    bad_format(job, format)?
+    return bug, 0
+  encoded:
+  if !bytes return 0, 0
+  if bytes >> 63 return unknown, 0
+  if frame
+    duration = sample_time(job, samples)?
+    packet_duration(job, duration)?
+    if inputPts != nop
+      delay = sample_time(job, padding)?
+      packet_pts(job, inputPts - delay)?
+  else
+    packet_pts(job, next)?
+  pts, span = packet_time(job)?
+  if pts != nop
+    next_pts(job, pts + span)?
+  shrink(job, bytes)?
+  return 0, 1
+
+fn close job
+  release(job)?

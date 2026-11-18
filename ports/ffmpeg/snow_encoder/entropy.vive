@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow symbol syntax, copyright 2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c write_bit coder model index bit = vse_write_bit
+
+fn snow_write_code coder model value kind arg
+  if kind == 1
+    write_bit(coder,model,0,value == 0)?
+    if value == 0 return
+    negative = value >> 63
+    magnitude = if negative then 0 - value else value
+    n, exponent = magnitude, 0
+    while n > 1
+      n >>= 1
+      exponent += 1
+    for i in 0..exponent
+      write_bit(coder,model,1 + min(i,9),1)?
+    write_bit(coder,model,1 + min(exponent,9),0)?
+    i = exponent
+    while i
+      i -= 1
+      write_bit(coder,model,22 + min(i,9),(magnitude >> i) & 1)?
+    if arg
+      write_bit(coder,model,11 + min(exponent,10),negative)?
+  else
+    e, rest, weight = arg, value, 1
+    if !(e >> 63)
+      weight <<= e
+    while rest >= weight
+      write_bit(coder,model,4 + e,1)?
+      rest -= weight
+      e += 1
+      if !(e >> 63) && e != 0
+        weight += weight
+    write_bit(coder,model,4 + e,0)?
+    if !(e >> 63)
+      while e
+        e -= 1
+        write_bit(coder,model,31 - e,(rest >> e) & 1)?

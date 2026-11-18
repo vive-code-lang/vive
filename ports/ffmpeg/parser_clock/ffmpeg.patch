@@ -1,0 +1,35 @@
+--- a/configure
++++ b/configure
+@@ -245,2 +245,3 @@
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-parser-clock use the checked public parser and packet clock [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+@@ -2057,2 +2058,3 @@
+     libjack
++    libvive_parser_clock
+     libjxl
+@@ -7282,2 +7284,4 @@
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_parser_clock && { require libvive_parser_clock parser_clock.h vive_parser_accept -lvive_parser_clock;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_parser_clock_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+--- a/libavcodec/parser.c
++++ b/libavcodec/parser.c
+@@ -34,2 +34,6 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_PARSER_CLOCK
++#include <parser_clock_adapter.h>
++#else
+ #if FF_API_PARSER_CODECID
+@@ -205,2 +209,3 @@
+ }
++#endif
+ 
+@@ -208,2 +213,6 @@
+ {
++#if CONFIG_LIBVIVE_PARSER_CLOCK
++    vive_parser_close((uintptr_t)s);
++    return;
++#endif
+     if (s) {

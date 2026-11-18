@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg firequalizer, Copyright (c) 2016 Muhammad Faiz.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c reset_entries host = fqd_reset_entries
+extern c eval_entries host -> status entry_error = fqd_eval_entries
+extern c parse_gain host -> status = fqd_parse_gain
+extern c open_dump host -> opened = fqd_open_dump
+extern c report host event = fqd_report
+extern c response host channel -> invalid = fqd_response
+extern c dump host channel = fqd_dump
+extern c publish host channels = fqd_publish
+
+fn fireq_publish src:bytes edit dst:mutbytes
+  invoke byte_copy_into src dst ?
+
+# Only a completely generated bank replaces the active response.
+fn fireq_generate host channels multi entries requested ready -> status
+  invoke reset_entries host ?
+  if entries
+    invoke eval_entries host entry_rc error ?
+    if entry_rc >> 63 return entry_rc
+    if error >> 63 return error
+  invoke report host 0 ?
+  invoke parse_gain host rc ?
+  if rc >> 63 return rc
+  if requested && ready
+    invoke open_dump host opened ?
+  else
+    opened = 0
+  if requested
+    if !opened
+      invoke report host 1 ?
+  count = if multi then channels else 1
+  for ch in 0..count
+    invalid = response(host, ch)?
+    if invalid
+      invoke report host 2 ?
+      return 0 - 22
+    if opened
+      invoke dump host ch ?
+  invoke publish host count ?
+  return 0

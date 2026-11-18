@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/hmac.c, Copyright 2012 Martin Storsjo.
+import catalog.vive
+import engine.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+
+# AVHMACType enumerates six entries from the public digest registry.
+private table hmac_digests u8
+  0 6 7 8 11 12
+end
+
+extern c hmac_record_new -> record = ff_vive_hmac_record_new
+extern c hmac_record_bind record family width state = ff_vive_hmac_record_bind
+
+fn hmac_open algorithm -> record
+  guard algorithm < 6
+  id = hmac_digests[algorithm]
+  family, width, _ = hash_shape(id)?
+  hmac_record_new owned ?
+  digest_state_new family state else rollback
+  hmac_record_bind owned family width state ?
+  return owned
+  rollback:
+  digest_release_handle owned ?
+  fail
+
+private fn hmac_block family -> width
+  if family == 4 return 128
+  return 64
+
+# Retain the outer pad. Repeated finalization then uses the same key, while
+# each init replaces all bytes of the prior pad, even for a shorter new key.
+fn hmac_init family state width, key:bytes, outer scratch:mutbytes
+  block = hmac_block(family)?
+  length = key.len
+  if block < length
+    checksum = digest_start(family, state, width)?
+    checksum = digest_feed(family, state, checksum, key)?
+    invoke digest_finish family state width checksum outer[0,width] ?
+    length = width
+  else
+    invoke byte_copy_into key outer[0,length] ?
+  i = 0
+  while i < block
+    value = 0
+    if i < length
+      value = outer[i]
+    scratch[i] = value ^ 54
+    outer[i] = value ^ 92
+    i +%= 1
+  checksum = digest_start(family, state, width)?
+  invoke digest_feed family state checksum scratch[0,block] ignored ?
+
+fn hmac_final family state width, outer:bytes, dst:mutbytes -> written
+  # A short output must leave the accumulated inner hash available for retry.
+  guard width <= dst.len
+  block = hmac_block(family)?
+  invoke digest_finish family state width 0 dst[0,width] ?
+  checksum = digest_start(family, state, width)?
+  invoke digest_feed family state checksum outer[0,block] next ?
+  invoke digest_feed family state next dst[0,width] last ?
+  invoke digest_finish family state width last dst[0,width] ?
+  return width

@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RISC-V SBR DSP. Copyright 2023 Rémi Denis-Courmont.
+places: word
+arithmetic wrapping
+
+fn aac_sbrdsp_rvv_select vector_float bitmanip vlenb -> correlation common noise
+  correlation = vector_float
+  common = vector_float && bitmanip
+  noise = common && vlenb <= 32
+
+private ambient add f32.add
+private ambient fused f32.fma
+
+private fn rvv_sum a b -> result
+  let x y z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  invoke add x y z ?
+  return z.bits
+
+private fn rvv_mac a b c -> result
+  let x y prior z:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.from_bits prior c ?
+  invoke fused x y prior z ?
+  return z.bits
+
+# The instruction's exceptions remain observable when a prediction interval
+# is empty or a harmonic replaces a noise product.
+private asm proc sbr_rvv_mul in a:word b:word bits?:word ok = bits err =
+  target __riscv
+  clobber ft0 ft1
+  | .option push
+  | .option arch, +f
+  | fmv.w.x ft0, %[a]
+  | fmv.w.x ft1, %[b]
+  | fmul.s ft0, ft0, ft1
+  | fmv.x.w %[bits], ft0
+  | .option pop
+end
+
+private fn rvv_product a b -> result
+  value = sbr_rvv_mul(a, b)?
+  return value & 0xffffffff
+
+# X-low contains the two predecessor samples before the first output slot.
+# The RVV kernel squares bandwidth once, then accumulates lag two and lag one
+# into the current sample with four fused instructions per component.
+fn aac_sbrdsp_rvv_gen dst:mutbytes src alpha0 alpha1:bytes, bw count big
+  bw2 = rvv_product(bw, bw)?
+  lag1_re = rvv_product(alpha0.u32(big)[0], bw)?
+  lag1_im = rvv_product(alpha0.u32(big)[4], bw)?
+  lag2_re = rvv_product(alpha1.u32(big)[0], bw2)?
+  lag2_im = rvv_product(alpha1.u32(big)[4], bw2)?
+  i = count
+  while i
+    i -= 1
+    at = i * 8
+    x2 = src.u32(big)[at]
+    y2 = src.u32(big)[at + 4]
+    x1 = src.u32(big)[at + 8]
+    y1 = src.u32(big)[at + 12]
+    re = rvv_mac(lag2_re, x2, src.u32(big)[at + 16])?
+    im = rvv_mac(lag2_re, y2, src.u32(big)[at + 20])?
+    re = rvv_mac(lag2_im ^ 0x80000000, y2, re)?
+    im = rvv_mac(lag2_im, x2, im)?
+    re = rvv_mac(lag1_re, x1, re)?
+    im = rvv_mac(lag1_re, y1, im)?
+    dst.u32(big)[at] = rvv_mac(lag1_im ^ 0x80000000, y1, re)?
+    dst.u32(big)[at + 4] = rvv_mac(lag1_im, x1, im)?
+
+# The phase lane adds a rounded product. The opposite lane uses a fused
+# multiply-add only when no harmonic is present, preserving its bits otherwise.
+fn aac_sbrdsp_rvv_noise dst:mutbytes, tone gains table_data:bytes, noise kx count phase big
+  phase_lane = phase & 1
+  for i in 0..count
+    s = tone.u32(big)[i * 4]
+    g = gains.u32(big)[i * 4]
+    index = (noise + i + 1) & 511
+    coeff = (index * 2 + phase_lane) * 4
+    # RVV multiplies all active lanes before merging harmonics into them.
+    # Even a replaced product can set a floating-point exception flag.
+    term = rvv_product(g, table_data.u32(big)[coeff])?
+    sign = phase >> 1
+    if phase_lane
+      sign ^= (kx + i) & 1
+    use_noise = (s & 0x7fffffff) == 0
+    if !use_noise
+      term = s ^ (sign << 31)
+    at = (2 * i + phase_lane) * 4
+    y = dst.u32(big)[at]
+    dst.u32(big)[at] = rvv_sum(y, term)?
+    if use_noise
+      other = at ^ 4
+      z = dst.u32(big)[other]
+      dst.u32(big)[other] = rvv_mac(g, table_data.u32(big)[coeff ^ 4], z)?

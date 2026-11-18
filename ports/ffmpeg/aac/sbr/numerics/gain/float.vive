@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import envelope.vive
+instantiate SBRGain(float, 0, 0)
+places: word
+arithmetic wrapping
+
+table sbr_limiter_f32 u32
+  0x3f353c36 0x3f800000 0x3fb4ce1c 0x501502f9
+end
+
+private ambient gain_sources f32.native_expr x0 / (bits(0x3f800000) + x1)
+private ambient gain_magnitudes f32.native_expr [sqrt(x0*x1), sqrt(x0*from_u32(x2))]
+private ambient gain_tonal f32.native_expr sqrt(x0*x2/((bits(0x3f800000)+x1)*(bits(0x3f800000)+x2))) + bits(0x00800000)
+private ambient gain_noise f32.native_expr sqrt(x0/((bits(0x3f800000)+x1)*(bits(0x3f800000)+x2*from_u32(x3)))) + bits(0x00800000)
+private ambient gain_add f32.add
+private ambient gain_mul f32.mul
+private ambient gain_min f32.native_expr select(x0>x1, x1, x0)
+private ambient gain_ratio f32.native_expr sqrt((bits(0x34000000)+x0)/(bits(0x34000000)+x1))
+private ambient apply_limit f32.native_expr x0*x1/x2
+private ambient sum_energy f32.native_expr x0 + ((x1*x2*x2 + x3*x3) + from_u32(x5)*x4*x4)
+
+static for (name, operation) in [(sbr_gain_add_float, gain_add), (sbr_gain_mul_float, gain_mul)]
+  fn name a b -> value
+    let x y z:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    invoke operation x y z ?
+    return z.bits
+
+fn sbr_gain_start_float target current noise marked sinus delta:word, roots:bytes, big -> q sine gain
+  let e c n level qv sv g:f32
+  fp.from_bits e target ?
+  fp.from_bits c current ?
+  fp.from_bits n noise ?
+  invoke gain_sources e n level ?
+  invoke gain_magnitudes level n sinus qv sv ?
+  if marked
+    invoke gain_tonal e c n g ?
+  else
+    invoke gain_noise e c n delta g ?
+  q, sine, gain = qv.bits, sv.bits, g.bits
+
+fn sbr_gain_ceiling_float target measured limiter:word, roots:bytes, big -> result
+  let e m factor ratio capped maximum scaled:f32
+  fp.from_bits e target ?
+  fp.from_bits m measured ?
+  raw = sbr_limiter_f32[limiter]
+  fp.from_bits factor raw ?
+  fp.from_bits maximum 0x47c35000 ?
+  invoke gain_ratio e m ratio ?
+  invoke gain_mul factor ratio scaled ?
+  invoke gain_min maximum scaled capped ?
+  return capped.bits
+
+fn sbr_gain_limit_float gain noise cap -> g q
+  let x n lim upper n2 g2:f32
+  fp.from_bits x gain ?
+  fp.from_bits n noise ?
+  fp.from_bits lim cap ?
+  invoke apply_limit n lim x upper ?
+  invoke gain_min n upper n2 ?
+  invoke gain_min x lim g2 ?
+  return g2.bits, n2.bits
+
+fn sbr_gain_energy_float total current gain sine noise delta -> result
+  let t c g s n z:f32
+  fp.from_bits t total ?
+  fp.from_bits c current ?
+  fp.from_bits g gain ?
+  fp.from_bits s sine ?
+  fp.from_bits n noise ?
+  active = delta != 0 && (sine & 0x7fffffff) == 0
+  invoke sum_energy t c g s n active z ?
+  return z.bits
+
+fn sbr_gain_boost_float target measured:word, roots:bytes, big -> result
+  let e m ratio capped maximum:f32
+  fp.from_bits e target ?
+  fp.from_bits m measured ?
+  fp.from_bits maximum 0x3fcaddc8 ?
+  invoke gain_ratio e m ratio ?
+  invoke gain_min maximum ratio capped ?
+  return capped.bits

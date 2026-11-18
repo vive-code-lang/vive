@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+places plane p0 p1 p2 p3:mutbytes
+arithmetic wrapping
+namespace mjpeg_output
+
+private fn sample edit plane, at wide big -> value
+  if wide == 0 return Word(plane[at])
+  if big == 0 return Word(plane.u16le[at << 1])
+  return Word(plane.u16be[at << 1])
+
+private fn store edit plane, at wide big value
+  if wide == 0
+    plane[at] = value & 255
+  else
+    if big == 0
+      plane.u16le[at << 1] = value & 65535
+    else
+      plane.u16be[at << 1] = value & 65535
+
+# Work backwards in the same row. FFmpeg's three- and four-way expansions
+# interpolate the interior as bytes even when the final samples are 16-bit.
+fn horizontal edit plane, width scale wide big
+  guard width != 0, width <= (plane.len >> wide)
+  last = width - 1
+  if scale == 1
+    tail = sample(edit plane, last / 2, wide, big)?
+    store(edit plane, last, wide, big, tail)?
+    i = last
+    while i > 1
+      i -= 1
+      left = sample(edit plane, i / 2, wide, big)?
+      right = sample(edit plane, (i + 1) / 2, wide, big)?
+      value = (left + right) >> 1
+      store(edit plane, i, wide, big, value)?
+    return
+  if scale == 2
+    tail = sample(edit plane, last / 3, wide, big)?
+    store(edit plane, last, wide, big, tail)?
+    guard width > 1 else done
+    store(edit plane, last - 1, wide, big, tail)?
+    i = last - 1
+    while i > 1
+      i -= 1
+      a = plane[i / 3]
+      b = plane[(i + 1) / 3]
+      c = plane[(i + 2) / 3]
+      plane[i] = (a + b + c + 1) / 3
+    return
+  guard scale == 4 else done
+  tail = sample(edit plane, last >> 2, wide, big)?
+  store(edit plane, last, wide, big, tail)?
+  guard width > 1 else done
+  near = sample(edit plane, (last - 1) >> 2, wide, big)?
+  value = (tail * 3 + near) >> 2
+  store(edit plane, last - 1, wide, big, value)?
+  guard width > 2 else done
+  tail = sample(edit plane, last >> 2, wide, big)?
+  near = sample(edit plane, (last - 1) >> 2, wide, big)?
+  value = (tail + near) >> 1
+  store(edit plane, last - 2, wide, big, value)?
+  i = last - 2
+  while i > 1
+    i -= 1
+    a = plane[(i + 3) >> 2]
+    b = plane[(i + 2) >> 2]
+    c = plane[(i + 1) >> 2]
+    d = plane[i >> 2]
+    plane[i] = (a + b + c + d) >> 2
+  done:
+
+private fn row_index y height pitch reverse -> at
+  if reverse != 0 return (height - y - 1) * pitch
+  return y * pitch
+
+fn vertical edit plane, width height pitch reverse scale
+  guard height != 0 else done
+  y = height - 1
+  while y != 0
+    src1 = (y * scale) / (scale + 1)
+    src2 = ((y + 1) * scale) / (scale + 1)
+    copy = 0
+    if scale != 2
+      if src1 == src2
+        copy = 1
+      if y == height - 1
+        copy = 1
+    first = row_index(src1, height, pitch, reverse)?
+    second = row_index(src2, height, pitch, reverse)?
+    target = row_index(y, height, pitch, reverse)?
+    x = 0
+    while x < width
+      a = plane[first + x]
+      if copy == 0
+        b = plane[second + x]
+        a = (a + b) >> 1
+      plane[target + x] = a
+      x += 1
+    y -= 1
+  done:
+
+# CMYK writes G, B, R. YCCK folds black into inverted luma and signed chroma.
+fn ink a b c k ycck -> x y z
+  if ycck == 0
+    return (b * k * 257) >> 16, (c * k * 257) >> 16, (a * k * 257) >> 16
+  x = ((255 - a) * k * 257) >> 16
+  y = (128 - b) * k * 257
+  z = (128 - c) * k * 257
+  sar y y 16 64
+  sar z z 16 64
+  y += 128
+  z += 128
+
+fn color_row edit p0 p1 p2 p3, width ycck
+  i = 0
+  while i < width
+    a = p0[i]
+    b = p1[i]
+    c = p2[i]
+    k = p3[i]
+    x, y, z = ink(a, b, c, k, ycck)?
+    p0[i] = x
+    p1[i] = y
+    p2[i] = z
+    i += 1
+  i = 0
+  while i < width
+    p3[i] = 255
+    i += 1

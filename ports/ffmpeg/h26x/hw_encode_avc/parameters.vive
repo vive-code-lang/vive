@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/hw_base_encode_h264.c
+import ../hw_encode.vive
+places: word
+arithmetic wrapping
+
+extern c chroma job -> components hs vs depth = ff_hwa_chroma
+extern c profile job -> id known level gop bdepth b_per_p = ff_hwa_profile
+extern c dimensions job -> cols rows width height = ff_hwa_dimensions
+extern c rates job -> fnumer fden tnumer tden = ff_hwa_rates
+extern c aspect job -> numerator denominator = ff_hwa_aspect
+extern c colour job -> range primaries transfer matrix location = ff_hwa_colour
+extern c encoding job -> flags rate buffer fullness cabac qp = ff_hwa_encoding
+extern c guess_level profile bitrate fps width height dpb -> descriptor idc constraint3 = ff_hwa_guess_level
+extern c found_level job descriptor = ff_hwa_found_level
+extern c level_overflow job = ff_hwa_level_overflow
+
+extern c write_profile job profile level c1 c3 c4 c5 dpb = ff_hwa_write_profile
+extern c write_sequence job reference nal chroma depth frame_bits poc_type poc_bits cols rows progressive direct = ff_hwa_write_sequence
+extern c write_crop job present right bottom = ff_hwa_write_crop
+extern c write_aspect job present idc width height = ff_hwa_write_aspect
+extern c write_colour job present format full description signal primaries transfer matrix = ff_hwa_write_colour
+extern c write_location job present location = ff_hwa_write_location
+extern c write_clock job present units scale explicit = ff_hwa_write_clock
+extern c write_hrd job present rate_scale rate_value size_scale size_value initial_length removal_length output_length = ff_hwa_write_hrd
+extern c write_period job sps delay offset = ff_hwa_write_period
+extern c write_low_delay job low_delay = ff_hwa_write_low_delay
+extern c write_restrictions job present mv horizontal vertical reorder buffering = ff_hwa_write_restrictions
+extern c write_picture job reference nal entropy qp_delta extension transform = ff_hwa_write_picture
+
+# FFmpeg's av_log2 argument is unsigned int. The subsequent syntax value
+# uses the full rate or buffer size, including values above UINT32_MAX.
+fn hwa_hrd_quantize value base -> scale encoded
+  bits = (value & 4294967295) >> (base + 15)
+  scale = 0
+  while bits > 1 && scale < 15
+    bits = bits >> 1
+    scale += 1
+  return scale, (value >> (scale + base)) - 1
+
+private fn crop_offset coded visible -> units
+  delta = coded - visible
+  if delta >> 63 return 0 - ((0 - delta) / 2)
+  return delta / 2
+
+fn hwa_parameters job -> status
+  components, hs, vs, depth = chroma(job)?
+  if components == 1 || hs != 1 || vs != 1 return 1
+
+  profile_id, known, level, gop, bdepth, b_per_p = profile(job)?
+  idc = profile_id & 255
+  main = profile_id == 77
+  high = profile_id == 100 || profile_id == 110
+  c1 = profile_id == 578 || main
+  c3 = high && gop == 1
+  c4 = main || high
+  c5 = c4 && b_per_p == 0
+  dpb = 0
+  if gop != 1
+    dpb = bdepth + 1
+  cols, rows, width, height = dimensions(job)?
+  coded_width, coded_height = cols * 16, rows * 16
+  fnumer, fden, tnumer, tden = rates(job)?
+  ticks, scale, explicit = hw_h26x_clock(fnumer, fden, tnumer, tden)?
+  flags, bitrate, buffer_size, fullness, cabac, qp = encoding(job)?
+  if known == 0
+    fps = 0
+    if explicit
+      fps = fnumer / fden
+    desc, level, force_c3 = guess_level(idc, bitrate, fps, coded_width, coded_height, dpb)?
+    if desc
+      c3 = c3 || force_c3
+      found_level(job, desc)?
+    else
+      level = 62
+      level_overflow(job)?
+  write_profile(job, idc, level, c1, c3, c4, c5, dpb)?
+  reordered = bdepth != 0
+  write_sequence(job, 3, 7, 1, depth - 8, 4, 2 * (reordered == 0), 4 * reordered, cols - 1, rows - 1, 1, 1)?
+  right = crop_offset(coded_width, width)?
+  bottom = crop_offset(coded_height, height)?
+  write_crop(job, coded_width != width || coded_height != height, right, bottom)?
+
+  n, d = aspect(job)?
+  present, sar, sar_width, sar_height = hw_h26x_sar(n, d)?
+  write_aspect(job, present, sar, sar_width, sar_height)?
+  range, primaries, transfer, matrix, loc = colour(job)?
+  full, description, signal = hw_h26x_colour(range, primaries, transfer, matrix)?
+  write_colour(job, 1, 5, full, description, signal, primaries, transfer, matrix)?
+  if loc != 0
+    write_location(job, 1, loc - 1)?
+  write_clock(job, 1, ticks, 2 * scale, explicit)?
+  if flags & 1
+    rate_scale, rate_value = hwa_hrd_quantize(bitrate, 6)?
+    size_scale, size_value = hwa_hrd_quantize(buffer_size, 4)?
+    write_hrd(job, 1, rate_scale, rate_value, size_scale, size_value, 23, 23, 7)?
+    write_period(job, 0, (90000 * fullness) / buffer_size, 0)?
+  else
+    write_low_delay(job, 1 - explicit)?
+  write_restrictions(job, 1, 1, 15, 15, bdepth, bdepth + 1)?
+
+  # Profile constraints use the full FFmpeg profile. PPS syntax uses its wire IDC.
+  entropy = cabac != 0 && idc != 66 && idc != 88 && idc != 44
+  extended_pps = idc != 66 && idc != 88 && idc != 77
+  write_picture(job, 3, 8, entropy, qp - 26, extended_pps, extended_pps)?
+  return 0

@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg a3dscope, Copyright (c) 2022 Paul B Mahol.
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+private ambient radians f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / bits(0x4066800000000000)
+private ambient narrow f32.from_f64
+private ambient rotation f32.native_expr [cos(x0), sin(x0)]
+private ambient cotangent f32.native_expr bits(0x3f800000) / tan(x0)
+private ambient half_angle f32.native_expr x0 * bits(0x3f000000)
+private ambient projection_near f32.native_expr -(bits(0x49742400) + bits(0x3dcccccd)) / (bits(0x49742400) - bits(0x3dcccccd))
+private ambient projection_offset f32.native_expr -(bits(0x3dcccccd) * bits(0x49742400)) / (bits(0x49742400) - bits(0x3dcccccd))
+private ambient dot4 f32.native_expr x0*x4 + x1*x5 + x2*x6 + x3*x7
+private ambient translation f32.native_expr -(x0*x3 + x1*x4 + x2*x5)
+
+private fn angle degrees:f32 -> result:f32
+  let wide:f64
+  invoke radians degrees wide ?
+  invoke narrow wide result ?
+
+private fn from_cell src:bytes i big -> result:f32
+  bits = src.u32(big)[i << 2]?
+  fp.from_bits result bits ?
+
+private fn cell edit src:mutbytes i big -> result:f32
+  bits = src.u32(big)[i << 2]?
+  fp.from_bits result bits ?
+
+private fn put edit dst:mutbytes, i big, value:f32
+  dst.u32(big)[i << 2] = value.bits
+
+private fn multiply edit matrices:mutbytes a b out big
+  let x y z w m n p q result:f32
+  for row in 0..4
+    base = a + (row << 2)
+    invoke cell matrices base big x ?
+    i = base + 1
+    invoke cell matrices i big y ?
+    i += 1
+    invoke cell matrices i big z ?
+    i += 1
+    invoke cell matrices i big w ?
+    for col in 0..4
+      j = b + col
+      invoke cell matrices j big m ?
+      j += 4
+      invoke cell matrices j big n ?
+      j += 4
+      invoke cell matrices j big p ?
+      j += 4
+      invoke cell matrices j big q ?
+      invoke dot4 x y z w m n p q result ?
+      at = out + (row << 2) + col
+      invoke put matrices at big result ?
+      drop m, n, p, q, result
+    drop x, y, z, w
+
+# The work buffer holds seven row-major 4x4 binary32 matrices: the three
+# rotations, their intermediate and final product, projection and camera.
+fn a3dscope_camera options:bytes edit matrices:mutbytes width height big
+  let fov roll pitch yaw zx zy zz ex ey ez cr sr cp sp cy sy rad half hw hh f aspect pa pb x y z t:f32
+  byte_fill(edit matrices, 0, 448, 0)?
+  invoke from_cell options 0 big fov ?
+  invoke from_cell options 1 big roll ?
+  invoke from_cell options 2 big pitch ?
+  invoke from_cell options 3 big yaw ?
+  invoke from_cell options 4 big zx ?
+  invoke from_cell options 5 big zy ?
+  invoke from_cell options 6 big zz ?
+  invoke from_cell options 7 big ex ?
+  invoke from_cell options 8 big ey ?
+  invoke from_cell options 9 big ez ?
+  invoke angle roll rad ?
+  invoke rotation rad cr sr ?
+  drop rad
+  invoke angle pitch rad ?
+  invoke rotation rad cp sp ?
+  drop rad
+  invoke angle yaw rad ?
+  invoke rotation rad cy sy ?
+  drop rad
+  invoke put matrices 0 big zx ?
+  invoke put matrices 5 big cy ?
+  matrices.u32(big)[24] = sy.bits ^ 0x80000000
+  invoke put matrices 9 big sy ?
+  invoke put matrices 10 big cy ?
+  matrices.u32(big)[60] = 0x3f800000
+  invoke put matrices 16 big cp ?
+  invoke put matrices 18 big sp ?
+  invoke put matrices 21 big zy ?
+  matrices.u32(big)[96] = sp.bits ^ 0x80000000
+  invoke put matrices 26 big cp ?
+  matrices.u32(big)[124] = 0x3f800000
+  invoke put matrices 32 big cr ?
+  matrices.u32(big)[132] = sr.bits ^ 0x80000000
+  invoke put matrices 36 big sr ?
+  invoke put matrices 37 big cr ?
+  invoke put matrices 42 big zz ?
+  matrices.u32(big)[188] = 0x3f800000
+  invoke multiply matrices 0 16 48 big ?
+  invoke multiply matrices 32 48 64 big ?
+  for i in 0..3
+    r = 64 + (i << 2)
+    invoke cell matrices r big x ?
+    r += 1
+    invoke cell matrices r big y ?
+    r += 1
+    invoke cell matrices r big z ?
+    invoke translation x y z ex ey ez t ?
+    at = 76 + i
+    invoke put matrices at big t ?
+    drop x, y, z, t
+  invoke half_angle fov half ?
+  invoke angle half rad ?
+  invoke cotangent rad f ?
+  w = width - 1
+  h = height - 1
+  fp.of_word hw w
+  fp.of_word hh h
+  drop half
+  fp.from_bits half 0x3f000000 ?
+  hw *= half
+  hh *= half
+  aspect = hw / hh
+  x = f * aspect
+  invoke put matrices 80 big x ?
+  invoke put matrices 85 big f ?
+  invoke projection_near pa ?
+  invoke put matrices 90 big pa ?
+  matrices.u32(big)[364] = 0xbf800000
+  invoke projection_offset pb ?
+  invoke put matrices 94 big pb ?
+  invoke multiply matrices 80 64 96 big ?

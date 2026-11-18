@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -286,4 +286,5 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
++  --enable-libvive-ra288   enable checked RealAudio 28.8 decoding [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+@@ -2092,4 +2093,5 @@
+     libsvtjpegxs
+     libtensorflow
++    libvive_ra288
+     libtesseract
+     libtheora
+@@ -7378,4 +7380,6 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
++enabled libvive_ra288     && { require libvive_ra288 ra288_exports.h vive_ra288_packet -lvive_ra288 $libm_extralibs;
++                              avcodec_extralibs="$avcodec_extralibs libvive_ra288_extralibs"; enable vive_celp_profile; }
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+--- a/libavcodec/ra288.c
++++ b/libavcodec/ra288.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/channel_layout.h"
+ #include "libavutil/float_dsp.h"
+@@ -33,4 +34,7 @@
+ #include "get_bits.h"
+ #include "lpc_functions.h"
++#if CONFIG_LIBVIVE_RA288
++#include <ra288_adapter.h>
++#else
+ #include "ra288.h"
+ 
+@@ -195,4 +199,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_ra_288_decoder = {
+     .p.name         = "real_288",
+@@ -202,4 +208,7 @@
+     .priv_data_size = sizeof(RA288Context),
+     .init           = ra288_decode_init,
++#if CONFIG_LIBVIVE_RA288
++    .close          = ra288_close,
++#endif
+     FF_CODEC_DECODE_CB(ra288_decode_frame),
+     .p.capabilities = AV_CODEC_CAP_DR1 | AV_CODEC_CAP_CHANNEL_CONF,

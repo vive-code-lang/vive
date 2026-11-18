@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fast AAC quantizer and special-band scalefactors, FFmpeg aaccoder.c.
+places: word
+arithmetic wrapping
+private ambient uint_float f32.from_u32
+private ambient truncate f32.trunc_i32
+extern c stats job index -> energy threshold = ff_vive_aacqf_stats
+extern c band_items job index -> book scale noise_energy intensity_energy = ff_vive_aacqf_band
+extern c set_scale job index scale = ff_vive_aacqf_scale
+extern c set_book job index book = ff_vive_aacqf_book
+extern c get_scale job index -> scale = ff_vive_aacqf_get_scale
+extern c log2_bits bits -> result = ff_vive_aacqf_log
+extern c rounded bits upward -> result = ff_vive_aacqf_round
+extern c prepare_search job = ff_vive_aacqf_prepare
+extern c max_value job start group size -> value = ff_vive_aacqf_peak
+extern c lookup_book value scale -> book = ff_vive_aacqf_lookup
+extern c assess job win g start size scale book -> bits distortion = ff_vive_aacqf_assess
+extern c delta_bits job index -> size = ff_vive_aacqf_delta
+
+fn aacqf_bound value low high -> clipped
+  v = value ^ 0x8000000000000000
+  if v < (low ^ 0x8000000000000000) return low
+  if v > (high ^ 0x8000000000000000) return high
+  return value
+
+fn aacqf_special job windows bands, groups zero:bytes
+  last_noise, last_is, any, w = 0xffffffffffffffff, 0, 0, 0
+  first = 1
+  while w < windows
+    g = 0
+    while g < bands
+      index = w * 16 + g
+      if !zero[index]
+        book, current, en, ei = band_items(job, index)?
+        if 13 <= book && book <= 15
+          raw = ei
+          if book == 13
+            raw = en
+          lg = log2_bits(raw)?
+          let v doubled two:f32
+          fp.from_bits v lg ?
+          fp.from_bits two 0x40000000 ?
+          fp.mul doubled v two
+          if book == 13
+            round = rounded(doubled.bits, 1)?
+            val = aacqf_bound(round + 3, 0xffffffffffffff9c, 155)?
+            if first
+              last_noise, first = val, 0
+          else
+            round = rounded(doubled.bits, 0)?
+            val = aacqf_bound(round, 0xffffffffffffff65, 100)?
+          set_scale job index val ?
+          any = 1
+      g += 1
+    w += groups[w]
+  if !any return
+  w = 0
+  while w < windows
+    g = 0
+    while g < bands
+      index = w * 16 + g
+      if !zero[index]
+        book, current, _, _ = band_items(job, index)?
+        if book == 13
+          last_noise = aacqf_bound(current, last_noise - 60, last_noise + 60)?
+          set_scale job index last_noise ?
+        else
+          if 14 <= book && book <= 15
+            last_is = aacqf_bound(current, last_is - 60, last_is + 60)?
+            set_scale job index last_is ?
+      g += 1
+    w += groups[w]
+
+fn aacqf_fast job windows bands budget, groups widths:bytes, zero work:mutbytes
+  any = w = 0
+  smallest = 0x7f800000
+  while w < windows
+    group = groups[w]
+    g = 0
+    while g < bands
+      index = w * 16 + g
+      nz = lane = 0
+      let total threshold large scaled:f32
+      fp.from_bits total 0 ?
+      while lane < group
+        band = (w + lane) * 16 + g
+        en, thr = stats(job, band)?
+        fp.from_bits threshold thr ?
+        fp.add total total threshold
+        if !thr || en <= thr
+          zero[band] = 1
+        else
+          nz = 1
+        lane += 1
+      fp.from_bits large 0x44000000 ?
+      fp.mul scaled total large
+      work.u32le[index * 4] = scaled.bits
+      set_book job index 0 ?
+      zero[index] = nz ^ 1
+      if nz
+        smallest = min(smallest, total.bits)
+        any = 1
+      g += 1
+    w += group
+  w = 0
+  while w < windows
+    g = 0
+    while g < bands
+      index = w * 16 + g
+      gain = 140
+      if !zero[index]
+        upper = work.u32le[index * 4]
+        let v n ratio log four adjustment baseline combined:f32
+        fp.from_bits v upper ?
+        fp.from_bits n smallest ?
+        fp.div ratio v n
+        raw = log2_bits(ratio.bits)?
+        fp.from_bits log raw ?
+        fp.from_bits four 0x40800000 ?
+        fp.mul adjustment log four
+        raw = min(adjustment.bits, 0x426c0000)
+        fp.from_bits adjustment raw ?
+        fp.from_bits baseline 0x430c0000 ?
+        fp.add combined baseline adjustment
+        gain = truncate(combined)?
+      set_scale job index gain ?
+      g += 1
+    w += groups[w]
+  if !any return
+  prepare_search job ?
+  w = 0
+  while w < windows
+    start = w * 128
+    group = groups[w]
+    g = 0
+    while g < bands
+      size = widths[g]
+      peak = max_value(job, start, group, size)?
+      index = w * 16 + g
+      work.u32le[512 + index * 4] = peak
+      start += size
+      g += 1
+    w += group
+  outer = 0
+  repeat
+    min_gain = get_scale(job, 0)?
+    step = 1
+    if !outer
+      step = 32
+    while step
+      total_bits = w = 0
+      previous = 0xffffffffffffffff
+      while w < windows
+        group = groups[w]
+        start = w * 128
+        g = 0
+        while g < bands
+          size = widths[g]
+          index = w * 16 + g
+          scale = get_scale(job, index)?
+          if !zero[index] && scale < 218
+            min_gain = min(min_gain, scale)
+            peak = work.u32le[512 + index * 4]
+            cb = lookup_book(peak, scale)?
+            let total d bval quality:f32
+            fp.from_bits total 0 ?
+            bits = lane = 0
+            while lane < group
+              pos = start + lane * 128
+              window = w + lane
+              b, cost = assess(job, window, g, pos, size, scale, cb)?
+              bits += b
+              fp.from_bits d cost ?
+              fp.add total total d
+              lane += 1
+            bval = uint_float(bits)?
+            fp.sub quality total bval
+            work.u32le[1024 + index * 4] = quality.bits
+            if previous != 0xffffffffffffffff
+              delta = scale - previous + 60
+              art = delta_bits(job, delta)?
+              bits += art
+            previous = scale
+            total_bits += bits
+          start += size
+          g += 1
+        w += group
+      index = 0
+      while index < 128
+        scale = get_scale(job, index)?
+        if total_bits > budget
+          if scale < (218 - step)
+            next_scale = scale + step
+            set_scale job index next_scale ?
+        else
+          if (60 - step) < scale
+            next_scale = scale - step
+            set_scale job index next_scale ?
+        index += 1
+      step >>= 1
+      if !step && (total_bits * 100) > (budget * 102)
+        first = get_scale(job, 0)?
+        if first < 217
+          step = 1
+    changed = w = 0
+    min_gain = max(60, min(min_gain, 195))
+    while w < windows
+      g = 0
+      while g < bands
+        index = w * 16 + g
+        before = get_scale(job, index)?
+        scale = before
+        dist = work.u32le[1024 + index * 4]
+        upper = work.u32le[index * 4]
+        peak = work.u32le[512 + index * 4]
+        if dist < 0x80000000 && dist > upper && scale > 60
+          cb = lookup_book(peak, scale - 1)?
+          scale -= 1
+          if !cb
+            scale -= 1
+        scale = max(min_gain, min(scale, min_gain + 60))
+        scale = min(scale, 219)
+        if before != scale
+          changed = 1
+        newbook = lookup_book(peak, scale)?
+        set_scale job index scale ?
+        set_book job index newbook ?
+        g += 1
+      w += groups[w]
+    outer += 1
+  until !changed || outer >= 10

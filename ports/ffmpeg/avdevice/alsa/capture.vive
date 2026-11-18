@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c stream job -> st = ff_alsa_vstream
+extern c connect job -> code codec = ff_alsa_vconnect
+extern c metadata job st codec -> code = ff_alsa_vmeta
+extern c clock job -> ok = ff_alsa_vclock
+extern c release job = ff_alsa_vrelease
+extern c shape job -> exists bytes frame period = ff_alsa_vshape
+extern c allocate job bytes -> code = ff_alsa_vallocate
+extern c length job bytes = ff_alsa_vlength
+extern c read job at frames -> code = ff_alsa_vread
+extern c recover job code -> status = ff_alsa_vrecover
+extern c reset job = ff_alsa_vreset
+extern c publish job pkt frames = ff_alsa_vpublish
+
+fn alsa_capture_open job nomem ioerr -> code
+  st = stream(job)?
+  if st == 0 return nomem
+  res, codec = connect(job)?
+  if 0x8000000000000000 <= res return ioerr
+  res = metadata(job,st,codec)?
+  if res != 0
+    release job ?
+    return res
+  ok = clock(job)?
+  if ok == 0
+    release job ?
+    return ioerr
+  return 0
+
+fn alsa_period frame period -> bytes
+  if frame == 0 || period == 0 || 2147483647 / frame < period return 0
+  return frame * period
+
+fn alsa_capture_packet job pkt again ioerr -> code
+  exists, bytes, frame, period = shape(job)?
+  total = alsa_period(frame,period)?
+  if total == 0 return ioerr
+  if exists == 0
+    res = allocate(job,total)?
+    if res != 0 return res
+    bytes = 0
+  while bytes < total
+    frames = (total - bytes) / frame
+    got = read(job,bytes,frames)?
+    if got == again return again
+    if 0x8000000000000000 <= got
+      bytes = 0
+      length job bytes ?
+      res = recover(job,got)?
+      if 0x8000000000000000 <= res return ioerr
+      reset job ?
+    else
+      if got == 0 return again
+      if frames < got return ioerr
+      bytes += got * frame
+      length job bytes ?
+  publish job pkt period ?
+  return 0

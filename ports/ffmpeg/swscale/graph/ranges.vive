@@ -1,0 +1,165 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/rational/rational.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+# An internal word carries the exact two signed AVRational fields, including
+# undefined 0/0 and unreduced constants. Only arithmetic reduces the pair.
+static for (name, offset_name, storage) in [
+  (sws_graph_ratio_in, sws_graph_read_q, bytes), (sws_graph_ratio_at, sws_graph_current_q, mutbytes)
+]
+  fn offset_name data:storage at big -> q
+    n = data.u32(big)[at]
+    d = data.u32(big)[at + 4]
+    return n | (d << 32)
+
+  fn name data:storage i big -> q
+    return offset_name(data, i << 3, big)?
+
+fn sws_graph_store_q dst:mutbytes at q big
+  dst.u32(big)[at] = q & 0xffffffff
+  dst.u32(big)[at + 4] = q >> 32
+
+fn sws_graph_store_ratio dst:mutbytes i q big
+  sws_graph_store_q(dst, i << 3, q, big)?
+
+static for (name, leaf) in [(sws_graph_add_ratio, av_add_q), (sws_graph_mul_ratio, av_mul_q)]
+  fn name left right -> q
+    sext a left 32
+    raw = left >> 32
+    sext b raw 32
+    sext c right 32
+    raw = right >> 32
+    sext d raw 32
+    n, den = leaf(a, b, c, d)?
+    return (n & 0xffffffff) | ((den & 0xffffffff) << 32)
+
+fn sws_graph_compare_ratio left right -> result
+  sext a left 32
+  raw = left >> 32
+  sext b raw 32
+  sext c right 32
+  raw = right >> 32
+  sext d raw 32
+  cross = (a * d) - (b * c)
+  if cross != 0
+    if ((cross ^ b ^ d) >> 63) != 0 return 0xffffffffffffffff
+    return 1
+  if b != 0
+    if d != 0 return 0
+  if a != 0
+    if c != 0 return (c >> 63) - (a >> 63)
+  return 0xffffffff80000000
+
+fn sws_graph_lane lane a b c d -> value
+  if lane == 0 return a
+  if lane == 1 return b
+  if lane == 2 return c
+  return d
+
+private fn graph_quantize q -> integer
+  sext n q 32
+  raw = q >> 32
+  sext den raw 32
+  quotient, rem = signed_divmod(n, den)?
+  return quotient
+
+private fn graph_expand_ratio source target -> factor
+  if source > target return 0x100000000
+  shift = source << 3
+  value = 1
+  width = source
+  while width < target
+    value = (value << shift) | 1
+    width += source
+  return (value & 0xffffffff) | 0x100000000
+
+private fn graph_component_q operands:bytes lane tag kind arg option big a b c d -> q
+  v = sws_graph_lane(lane, a, b, c, d)?
+  den = v >> 32
+  if tag == 3
+    if kind == 1 return v
+    n = v & 0xffffffff
+    swapped = ((n & 0x00ff00ff) << 8) | ((n >> 8) & 0x00ff00ff)
+    if kind == 2
+      swapped &= 65535
+    else
+      swapped = (swapped << 16) | (swapped >> 16)
+    return (den << 32) | (swapped & 0xffffffff)
+  if tag == 4
+    source = (arg >> (lane << 3)) & 255
+    return sws_graph_lane(source, a, b, c, d)?
+  if tag == 5
+    shift = 0
+    for step in (lane + 1)..4
+      shift += (arg >> (step << 3)) & 255
+    bits = (arg >> (lane << 3)) & 255
+    return 0x100000000 | (((a & 0xffffffff) >> shift) & ((1 << bits) - 1))
+  if tag == 7
+    if den == 0 return v
+    factor = 0x100000000 | ((1 << arg) & 0xffffffff)
+    return sws_graph_mul_ratio(v, factor)?
+  if tag == 8
+    if den == 0 return v
+    n = graph_quantize(v)?
+    sar shifted n arg 32
+    return 0x100000000 | (shifted & 0xffffffff)
+  if tag == 10
+    if arg == 4 return v
+    if den != 0
+      n = graph_quantize(v)?
+      v = 0x100000000 | (n & 0xffffffff)
+    if option == 0 return v
+    source = 1 << (kind - 1)
+    if kind == 4
+      source = 4
+    target = 1 << (arg - 1)
+    factor = graph_expand_ratio(source, target)?
+    return sws_graph_mul_ratio(v, factor)?
+  if tag == 15
+    if den == 0 return v
+    if ((arg >> (lane << 3)) & 128) != 0 return v
+    return sws_graph_add_ratio(v, 0x200000001)?
+  if tag == 13
+    if den == 0 return v
+    factor = sws_graph_ratio_in(operands, 0, big)?
+    return sws_graph_mul_ratio(v, factor)?
+  if tag == 14
+    base = lane * 5
+    sum = sws_graph_ratio_in(operands, base + 4, big)?
+    for k in 0..4
+      src = sws_graph_lane(k, a, b, c, d)?
+      coeff = sws_graph_ratio_in(operands, base + k, big)?
+      product = sws_graph_mul_ratio(src, coeff)?
+      sum = sws_graph_add_ratio(sum, product)?
+    return sum
+  literal = sws_graph_ratio_in(operands, lane, big)?
+  if tag == 9
+    if (literal >> 32) != 0 return literal
+    return v
+  side = sws_graph_compare_ratio(v, literal)?
+  if tag == 11
+    if side == 1 return literal
+  else
+    if side == 0xffffffffffffffff return literal
+  return v
+
+fn sws_graph_apply operands:bytes edit values:mutbytes, tag kind arg option big
+  if tag < 3 return
+  a = sws_graph_ratio_at(values, 0, big)?
+  b = sws_graph_ratio_at(values, 1, big)?
+  c = sws_graph_ratio_at(values, 2, big)?
+  d = sws_graph_ratio_at(values, 3, big)?
+  if tag == 6
+    packed = 0
+    for i in 0..4
+      bits = (arg >> (i << 3)) & 255
+      value = sws_graph_lane(i, a, b, c, d)?
+      packed = (packed << bits) | (value & ((1 << bits) - 1))
+    q = 0x100000000 | (packed & 0xffffffff)
+    sws_graph_store_ratio(values, 0, q, big)?
+    return
+  for lane in 0..4
+    q = graph_component_q(operands, lane, tag, kind, arg, option, big, a, b, c, d)?
+    sws_graph_store_ratio(values, lane, q, big)?

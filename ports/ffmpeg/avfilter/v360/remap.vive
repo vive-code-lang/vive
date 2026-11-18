@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360, Copyright (c) 2019 Eugene Lyapustin.
+places: word
+arithmetic wrapping
+
+# FFmpeg's remap_line ABI supplies a pointer to the first logical row and a
+# signed byte stride. A negative offset remains within the originating frame.
+extern c source_pixel src offset bytes -> pixel = ff_v360_source_pixel
+
+private fn signed_half raw -> value = (raw ^ 32768) - 32768
+
+fn v360_remap_row dst:mutbytes, u v weights:bytes, src width stride taps bytes big
+  for x in 0..width
+    accum = 0
+    for tap in 0..taps
+      index = (x * taps + tap) * 2
+      col = signed_half(u.u16(big)[index])?
+      row = signed_half(v.u16(big)[index])?
+      offset = row * stride + col * bytes
+      pixel = source_pixel(src,offset,bytes)?
+      if taps == 1
+        accum = pixel
+      else
+        coefficient = signed_half(weights.u16(big)[index])?
+        accum += coefficient * pixel
+    if taps > 1
+      if accum & 0x80000000
+        accum = 0
+      else
+        accum = (accum & 0x7fffffff) >> 14
+        ceiling = (1 << (bytes * 8)) - 1
+        if accum > ceiling
+          accum = ceiling
+    if bytes == 1
+      dst[x] = accum
+    else
+      dst.u16(big)[x * 2] = accum
+
+# A worker is invoked once per slice, with an independent remap table for
+# each plane geometry. The host binds the AVFrame and per-slice table views.
+extern c plane_view job eye plane -> height mask = ff_v360_plane_view
+extern c map_line job y table_row = ff_v360_map_line
+extern c mask_line job y table_row = ff_v360_mask_line
+
+fn v360_remap_slice job index workers eyes planes
+  for eye in 0..eyes
+    for plane in 0..planes
+      height,mask = plane_view(job,eye,plane)?
+      first = height * index / workers
+      last = height * (index + 1) / workers
+      for y in first..last
+        row = y - first
+        if mask
+          invoke mask_line job y row ?
+        else
+          invoke map_line job y row ?

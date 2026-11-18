@@ -1,0 +1,702 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-mxf-mux use Surface MXF packet writing [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2063,4 +2064,5 @@
+     libmodplug
+     libmp3lame
++    libvive_mxf_mux
+     libmysofa
+     liboapv
+@@ -7325,4 +7327,8 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_mxf_mux && { require_headers mxf_mux.h;
++    test_ldflags -lvive_mxf_mux || die "ERROR: libvive_mxf_mux not found";
++    libvive_mxf_mux_extralibs="-lvive_mxf_mux"
++    avformat_extralibs="$avformat_extralibs libvive_mxf_mux_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavformat/mxfenc.c
++++ b/libavformat/mxfenc.c
+@@ -494,13 +494,24 @@
+ } MXFContext;
+ 
++#if CONFIG_LIBVIVE_MXF_MUX
++#include <mxf_mux_entries.h>
++#endif
++
+ static void mxf_write_uuid(AVIOContext *pb, enum MXFMetadataSetType type, int value)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_set_id(pb, type, value);
++#else
+     avio_write(pb, uuid_base, 10);
+     avio_wb16(pb, type);
+     avio_wb32(pb, value);
++#endif
+ }
+ 
+ static void mxf_write_umid(AVFormatContext *s, int type)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_material_id(s, type);
++#else
+     MXFContext *mxf = s->priv_data;
+     avio_write(s->pb, umid_ul, 13);
+@@ -508,12 +519,18 @@
+     avio_write(s->pb, mxf->umid, 15);
+     avio_w8(s->pb, type);
++#endif
+ }
+ 
+ static void mxf_write_refs_count(AVIOContext *pb, int ref_count)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_refs(pb, ref_count);
++#else
+     avio_wb32(pb, ref_count);
+     avio_wb32(pb, 16);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int klv_ber_length(uint64_t len)
+ {
+@@ -523,7 +540,11 @@
+         return (av_log2(len) >> 3) + 2;
+ }
++#endif
+ 
+ static int klv_encode_ber_length(AVIOContext *pb, uint64_t len)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_write_short_ber(pb, len);
++#else
+     // Determine the best BER size
+     int size = klv_ber_length(len);
+@@ -542,16 +563,25 @@
+     }
+     return 0;
++#endif
+ }
+ 
+ static void klv_encode_ber4_length(AVIOContext *pb, int len)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_write_ber4(pb, len);
++#else
+     avio_w8(pb, 0x80 + 3);
+     avio_wb24(pb, len);
++#endif
+ }
+ 
+ static void klv_encode_ber9_length(AVIOContext *pb, uint64_t len)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_write_ber9(pb, len);
++#else
+     avio_w8(pb, 0x80 + 8);
+     avio_wb64(pb, len);
++#endif
+ }
+ 
+@@ -561,4 +591,7 @@
+ static int mxf_get_essence_container_ul_index(enum AVCodecID id)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_essence_index(id);
++#else
+     int i;
+     for (i = 0; mxf_essence_mappings[i].id; i++)
+@@ -566,6 +599,8 @@
+             return mxf_essence_mappings[i].index;
+     return -1;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static const MXFLocalTagPair* mxf_lookup_local_tag(int tag)
+ {
+@@ -580,5 +615,7 @@
+     return NULL;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_mark_tag_unused(MXFContext *mxf, int tag)
+ {
+@@ -586,7 +623,11 @@
+     mxf->unused_tags[pair - mxf_local_tag_batch] = 1;
+ }
++#endif
+ 
+ static void mxf_write_primer_pack(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_primer(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -688,8 +729,12 @@
+         }
+     }
++#endif
+ }
+ 
+ static void mxf_write_local_tag(AVFormatContext *s, int size, int tag)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_local_tag(s, size, tag);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -701,6 +746,8 @@
+     avio_wb16(pb, tag);
+     avio_wb16(pb, size);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_metadata_key(AVIOContext *pb, unsigned int value)
+ {
+@@ -708,7 +755,11 @@
+     avio_wb24(pb, value);
+ }
++#endif
+ 
+ static const MXFCodecUL *mxf_get_codec_ul_by_id(const MXFCodecUL *uls, int id)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_codec_ul(uls, id);
++#else
+     while (uls->uid[0]) {
+         if (id == uls->id)
+@@ -717,4 +768,5 @@
+     }
+     return uls;
++#endif
+ }
+ 
+@@ -725,4 +777,7 @@
+ static void mxf_write_essence_container_refs(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_containers(s);
++#else
+     MXFContext *c = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -743,6 +798,8 @@
+     if (c->essence_container_count > 1)
+         avio_write(pb, multiple_desc_ul, 16);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_preface(AVFormatContext *s)
+ {
+@@ -795,4 +852,5 @@
+     avio_wb64(pb, 0);
+ }
++#endif
+ 
+ /*
+@@ -800,4 +858,5 @@
+  * from decoding the utf-8 string.
+  */
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static uint64_t mxf_utf16len(const char *utf8_str)
+ {
+@@ -818,8 +877,10 @@
+     return size;
+ }
++#endif
+ 
+ /*
+  * Returns the calculated length a local tag containing an utf-8 string as utf-16
+  */
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_utf16_local_tag_length(const char *utf8_str)
+ {
+@@ -837,8 +898,10 @@
+     return 4 + size * 2;
+ }
++#endif
+ 
+ /*
+  * Write a local tag containing an utf-8 string as utf-16
+  */
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_local_tag_utf16(AVFormatContext *s, int tag, const char *value)
+ {
+@@ -854,5 +917,7 @@
+     avio_put_str16be(pb, value);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void store_version(AVFormatContext *s){
+     AVIOContext *pb = s->pb;
+@@ -870,6 +935,8 @@
+     avio_wb16(pb, 0); // release
+ }
++#endif
+ 
+ #define PLATFORM_IDENT "Lavf " AV_STRINGIFY((OS_NAME))
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_identification(AVFormatContext *s)
+ {
+@@ -924,5 +991,7 @@
+     store_version(s);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_content_storage(AVFormatContext *s, MXFPackage *packages, int package_count)
+ {
+@@ -951,5 +1020,7 @@
+     mxf_write_uuid(pb, EssenceContainerData, 0);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_track(AVFormatContext *s, AVStream *st, MXFPackage *package)
+ {
+@@ -997,7 +1068,9 @@
+     mxf_write_uuid(pb, Sequence, mxf->track_instance_count);
+ }
++#endif
+ 
+ static const uint8_t smpte_12m_timecode_track_data_ul[] = { 0x06,0x0E,0x2B,0x34,0x04,0x01,0x01,0x01,0x01,0x03,0x02,0x01,0x01,0x00,0x00,0x00 };
+ 
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_common_fields(AVFormatContext *s, AVStream *st)
+ {
+@@ -1025,5 +1098,7 @@
+     }
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_sequence(AVFormatContext *s, AVStream *st, MXFPackage *package)
+ {
+@@ -1052,5 +1127,7 @@
+     mxf_write_uuid(pb, component, mxf->track_instance_count);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_timecode_component(AVFormatContext *s, AVStream *st, MXFPackage *package)
+ {
+@@ -1079,5 +1156,7 @@
+     avio_w8(pb, !!(mxf->tc.flags & AV_TIMECODE_FLAG_DROPFRAME));
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_structural_component(AVFormatContext *s, AVStream *st, MXFPackage *package)
+ {
+@@ -1114,5 +1193,7 @@
+         avio_wb32(pb, st->index+2);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_tape_descriptor(AVFormatContext *s)
+ {
+@@ -1126,6 +1207,8 @@
+     PRINT_KEY(s, "tape_desc uid", pb->buf_ptr - 16);
+ }
+-
+-
++#endif
++
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_multi_descriptor(AVFormatContext *s)
+ {
+@@ -1164,3 +1247,4 @@
+         mxf_write_uuid(pb, SubDescriptor, i);
+ }
++#endif
+ 
+@@ -1509,4 +1593,7 @@
+ static void mxf_update_klv_size(AVIOContext *pb, int64_t pos)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_rewrite(pb, pos);
++#else
+     int64_t cur_pos = avio_tell(pb);
+     int size = cur_pos - pos;
+@@ -1514,4 +1601,5 @@
+     klv_encode_ber4_length(pb, size);
+     avio_seek(pb, cur_pos, SEEK_SET);
++#endif
+ }
+ 
+@@ -1771,4 +1859,5 @@
+ static const uint8_t mxf_indirect_value_utf16le[] = { 0x4c,0x00,0x02,0x10,0x01,0x00,0x00,0x00,0x00,0x06,0x0e,0x2b,0x34,0x01,0x04,0x01,0x01 };
+ 
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_write_tagged_value(AVFormatContext *s, const char* name, const char* value)
+ {
+@@ -1799,5 +1888,7 @@
+     return 0;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_write_user_comments(AVFormatContext *s, const AVDictionary *m)
+ {
+@@ -1817,5 +1908,7 @@
+     return count;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_write_package(AVFormatContext *s, MXFPackage *package)
+ {
+@@ -1921,5 +2014,7 @@
+     return 0;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_write_essence_container_data(AVFormatContext *s)
+ {
+@@ -1943,7 +2038,11 @@
+     return 0;
+ }
++#endif
+ 
+ static int mxf_write_header_metadata_sets(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_header_metadata(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVDictionaryEntry *entry = NULL;
+@@ -1994,6 +2093,8 @@
+     mxf_write_essence_container_data(s);
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static unsigned klv_fill_size(uint64_t size)
+ {
+@@ -2004,5 +2105,7 @@
+         return pad & (KAG_SIZE-1);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_check_frame_offset(AVFormatContext *s, int offset)
+ {
+@@ -2016,7 +2119,11 @@
+     return AVERROR_PATCHWELCOME;
+ }
++#endif
+ 
+ static int mxf_write_index_table_segment(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_index(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -2175,6 +2282,8 @@
+ 
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static void mxf_write_klv_fill(AVFormatContext *s)
+ {
+@@ -2188,4 +2297,5 @@
+     }
+ }
++#endif
+ 
+ static int mxf_write_partition(AVFormatContext *s, int bodysid,
+@@ -2193,4 +2303,7 @@
+                                 const uint8_t *key, int write_metadata)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_partition(s, bodysid, indexsid, key, write_metadata);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -2292,4 +2405,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2860,4 +2974,7 @@
+ static uint64_t mxf_parse_timestamp(int64_t timestamp64)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_timestamp(timestamp64);
++#else
+     time_t timestamp = timestamp64 / 1000000;
+     struct tm tmbuf;
+@@ -2872,8 +2989,12 @@
+                       time->tm_sec        << 8  |
+                       (timestamp64 % 1000000) / 4000;
++#endif
+ }
+ 
+ static void mxf_gen_umid(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_gen_umid(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     uint32_t seed = av_get_random_seed();
+@@ -2884,8 +3005,12 @@
+ 
+     mxf->instance_number = seed & 0xFFFFFF;
++#endif
+ }
+ 
+ static int mxf_init_timecode(AVFormatContext *s, AVStream *st, AVRational tbc)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_timecode(s, st, tbc);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVDictionaryEntry *tcr = av_dict_get(s->metadata, "timecode", NULL, 0);
+@@ -2908,8 +3033,12 @@
+     else
+         return av_timecode_init(&mxf->tc, av_inv_q(tbc), 0, 0, s);
++#endif
+ }
+ 
+ static enum AVChromaLocation choose_chroma_location(AVFormatContext *s, AVStream *st)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_chroma(s, st);
++#else
+     AVCodecParameters *par = st->codecpar;
+     const AVPixFmtDescriptor *pix_desc = av_pix_fmt_desc_get(par->format);
+@@ -2935,8 +3064,12 @@
+ 
+     return AVCHROMA_LOC_UNSPECIFIED;
++#endif
+ }
+ 
+ static int mxf_init(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_init(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     int i, ret;
+@@ -3163,4 +3296,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -3170,4 +3304,7 @@
+ static void mxf_write_system_item(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_system(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -3216,8 +3353,12 @@
+     avio_wb16(pb, 0x20);
+     mxf_write_umid(s, 1);
++#endif
+ }
+ 
+ static void mxf_write_d10_audio_packet(AVFormatContext *s, AVStream *st, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_d10(s, st, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -3248,8 +3389,12 @@
+             avio_wl32(pb, i);
+     }
++#endif
+ }
+ 
+ static int mxf_write_opatom_body_partition(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_atom_body(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -3269,6 +3414,8 @@
+     klv_encode_ber9_length(pb, mxf->body_offset);
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_write_opatom_packet(AVFormatContext *s, AVPacket *pkt, MXFIndexEntry *ie)
+ {
+@@ -3299,7 +3446,11 @@
+     return 0;
+ }
++#endif
+ 
+ static void mxf_compute_edit_unit_byte_count(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_edit_size(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     int i;
+@@ -3319,8 +3470,12 @@
+         mxf->edit_unit_byte_count += klv_fill_size(mxf->edit_unit_byte_count);
+     }
++#endif
+ }
+ 
+ static int mxf_write_packet(AVFormatContext *s, AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_packet(s, pkt);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -3454,8 +3609,12 @@
+ 
+     return 0;
++#endif
+ }
+ 
+ static void mxf_write_random_index_pack(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_random_index(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -3481,8 +3640,12 @@
+ 
+     avio_wb32(pb, avio_tell(pb) - pos + 4);
++#endif
+ }
+ 
+ static int mxf_write_footer(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_footer(s);
++#else
+     MXFContext *mxf = s->priv_data;
+     AVIOContext *pb = s->pb;
+@@ -3542,8 +3705,12 @@
+ 
+     return 0;
++#endif
+ }
+ 
+ static void mxf_deinit(AVFormatContext *s)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    mux_deinit(s);
++#else
+     MXFContext *mxf = s->priv_data;
+ 
+@@ -3551,6 +3718,8 @@
+     av_freep(&mxf->body_partition_offset);
+     av_freep(&mxf->timecode_track);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MXF_MUX
+ static int mxf_interleave_get_packet(AVFormatContext *s, AVPacket *out, int flush)
+ {
+@@ -3603,8 +3772,12 @@
+     }
+ }
++#endif
+ 
+ static int mxf_compare_timestamps(AVFormatContext *s, const AVPacket *next,
+                                                       const AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_compare(s, next, pkt);
++#else
+     MXFStreamContext *sc  = s->streams[pkt ->stream_index]->priv_data;
+     MXFStreamContext *sc2 = s->streams[next->stream_index]->priv_data;
+@@ -3612,4 +3785,5 @@
+     return next->dts > pkt->dts ||
+         (next->dts == pkt->dts && sc->order < sc2->order);
++#endif
+ }
+ 
+@@ -3617,4 +3791,7 @@
+                           int flush, int has_packet)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_interleave(s, pkt, flush, has_packet);
++#else
+     int ret;
+     if (has_packet) {
+@@ -3625,8 +3802,12 @@
+     }
+     return mxf_interleave_get_packet(s, pkt, flush);
++#endif
+ }
+ 
+ static int mxf_check_bitstream(AVFormatContext *s, AVStream *st, const AVPacket *pkt)
+ {
++#if CONFIG_LIBVIVE_MXF_MUX
++    return mux_bitstream(s, st, pkt);
++#else
+     if (st->codecpar->codec_id == AV_CODEC_ID_H264) {
+         if (pkt->size >= 5 && AV_RB32(pkt->data) != 0x0000001 &&
+@@ -3635,5 +3816,10 @@
+     }
+     return 1;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_MXF_MUX
++#include <mxf_mux_adapter.h>
++#endif
+ 
+ #define MXF_COMMON_OPTIONS \

@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Oakley group 2 is fixed by the RTMPE handshake. Big-number arithmetic
+# uses the same crypto library selected when FFmpeg is configured.
+places: word
+places dst:mutbytes
+arithmetic wrapping
+
+extern c dh_new bits -> ctx = ff_vive_dh_new
+extern c dh_free ctx = ff_vive_dh_free
+extern c dh_get ctx role -> value = ff_vive_dh_get
+extern c dh_set ctx role value = ff_vive_dh_set
+extern c bn_new -> value = ff_vive_dh_bn_new
+extern c bn_free value = ff_vive_dh_bn_free
+extern c group_parameter kind -> value = ff_vive_dh_group
+extern c bn_word value word = ff_vive_dh_word
+extern c bn_size value -> size = ff_vive_dh_size
+extern c bn_random value bits = ff_vive_dh_random
+extern c bn_cmp a b -> order = ff_vive_dh_compare
+extern c bn_equal_one value -> yes = ff_vive_dh_one
+extern c bn_copy target original = ff_vive_dh_copy
+extern c bn_decrement value = ff_vive_dh_decrement
+extern c bn_pow target base exponent modulus -> status = ff_vive_dh_pow
+extern c noescape bn_import src:bytes -> value = ff_vive_dh_import
+extern c noescape bn_export value edit dst = ff_vive_dh_export
+
+fn rtmp_dh_release ctx
+  if ctx == 0 return
+  i = 0
+  while i < 4
+    value = dh_get(ctx, i)?
+    bn_free value ?
+    i += 1
+  dh_free ctx ?
+
+fn rtmp_dh_init bits -> ctx
+  handle = dh_new(bits)?
+  if handle == 0 return 0
+  generator = bn_new()?
+  if generator == 0
+    goto refused
+  dh_set handle 1 generator ?
+  p = group_parameter(0)?
+  if p == 0
+    goto refused
+  dh_set handle 0 p ?
+  bn_word generator 2 ?
+  return handle
+  refused:
+  rtmp_dh_release handle ?
+  return 0
+
+# An untrusted public value must be in 2..p-2 and the order-q subgroup.
+private fn valid_public public p q invalid no_memory -> status
+  work = bn_new()?
+  if work == 0 return no_memory
+  bn_word work 1 ?
+  order = bn_cmp(public, work)?
+  result = invalid
+  if order == 0 || order >> 63 != 0
+    goto done
+  bn_copy work p ?
+  bn_decrement work ?
+  order = bn_cmp(public, work)?
+  if order >> 63 == 0
+    goto done
+  result = bn_pow(work, public, q, p)?
+  if result >> 63 == 0
+    one = bn_equal_one(work)?
+    result = if one != 0 then 0 else invalid
+  done:
+  bn_free work ?
+  return result
+
+fn rtmp_dh_generate ctx invalid no_memory -> status
+  p = dh_get(ctx, 0)?
+  generator = dh_get(ctx, 1)?
+  width = bn_size(p)?
+  if width < 2 || width > 18001 return invalid
+  private_key = bn_new()?
+  if private_key == 0 return invalid
+  bn_random(private_key, (width - 1) * 8)?
+  public = bn_new()?
+  if public == 0
+    bn_free private_key ?
+    return invalid
+  result = bn_pow(public, generator, private_key, p)?
+  if result >> 63 != 0
+    result = invalid
+    goto refused
+  q = group_parameter(1)?
+  if q == 0
+    result = no_memory
+    goto refused
+  result = valid_public(public, p, q, invalid, no_memory)?
+  bn_free q ?
+  if result >> 63 != 0
+    goto refused
+  old_priv = dh_get(ctx, 3)?
+  old_pub = dh_get(ctx, 2)?
+  bn_free old_pub ?
+  bn_free old_priv ?
+  dh_set ctx 2 public ?
+  dh_set ctx 3 private_key ?
+  return 0
+  refused:
+  bn_free public ?
+  bn_free private_key ?
+  return result
+
+private fn serialize value edit dst, invalid -> status
+  size = bn_size(value)?
+  if size == 0 || size > dst.len return invalid
+  at, i = dst.len - size, 0
+  while i < at
+    dst[i] = 0
+    i += 1
+  invoke bn_export(value, dst[at,size]) ?
+  return 0
+
+fn rtmp_dh_public ctx edit dst, invalid -> status
+  value = dh_get(ctx, 2)?
+  return serialize(value, edit dst, invalid)?
+
+fn rtmp_dh_shared ctx, pub:bytes edit dst, invalid no_memory -> status
+  y = bn_import(pub)?
+  if y == 0 return no_memory
+  p = dh_get(ctx, 0)?
+  q = group_parameter(1)?
+  if q == 0
+    result = no_memory
+    goto done
+  result = valid_public(y, p, q, invalid, no_memory)?
+  bn_free q ?
+  if result >> 63 != 0
+    goto done
+  shared = bn_new()?
+  if shared == 0
+    result = 0xffffffffffffffff
+    goto done
+  private_key = dh_get(ctx, 3)?
+  result = bn_pow(shared, y, private_key, p)?
+  if result >> 63 == 0
+    result = serialize(shared, edit dst, invalid)?
+    if result == 0
+      result = dst.len
+  bn_free shared ?
+  done:
+  bn_free y ?
+  return result

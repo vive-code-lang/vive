@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MXF SMPTE KLV framing and run-in scanning over AVIO's streaming cursor.
+places: word
+arithmetic wrapping
+
+extern c byte io -> octet = ff_vive_mxf_r8
+extern c be32 io -> word = ff_vive_mxf_rb32
+extern c eof io -> ended = ff_vive_mxf_feof
+extern c tell io -> position = ff_vive_mxf_tell
+extern c offset job at = ff_vive_mxf_klv_at
+extern c key job io -> result = ff_vive_mxf_key_tail
+extern c length job value = ff_vive_mxf_klv_length
+extern c next_address job at = ff_vive_mxf_klv_next
+
+fn mxf_read_ber io invalid -> value length_bytes
+  head = byte(io)?
+  if head < 128 return head, 1
+  count = head & 127
+  if count > 8 return invalid, 0
+  n = 0
+  for i in 0..count
+    octet = byte(io)?
+    n = (n << 8) | octet
+  if n >> 63 return invalid, count + 1
+  return n, count + 1
+
+fn mxf_read_sync io, prefix:bytes -> found
+  i = 0
+  while i < prefix.len
+    if eof(io)? return 0
+    octet = byte(io)?
+    if octet == Word(prefix[0])
+      i = 1
+    else
+      if octet == Word(prefix[i])
+        i += 1
+      else
+        i = 0
+  return 1
+
+private fn find_klv io -> found
+  word = be32(io)?
+  repeat
+    if word == 0x060e2b34 return 1
+    if eof(io)? return 0
+    octet = byte(io)?
+    word = ((word << 8) | octet) & 0xffffffff
+  until 0 == 1
+  return 0
+
+fn mxf_klv_packet io job run_in invalid -> result
+  if find_klv(io)? == 0 return invalid
+  at = tell(io)? - 4
+  offset(job, at)?
+  if (at ^ 0x8000000000000000) < (run_in ^ 0x8000000000000000) return invalid
+  ret = key(job, io)?
+  if ret >> 63 return ret
+  n, count = mxf_read_ber(io, invalid)?
+  if n >> 63 return n
+  length(job, n)?
+  if at > 0x7fffffffffffffff - 16 - count return invalid
+  data = at + 16 + count
+  if data > 0x7fffffffffffffff - n return invalid
+  next_address(job, data + n)?
+  return 0
+
+fn mxf_probe_key src:bytes run_in maximum -> score
+  if src.len < 14 return 0
+  end = min(src.len - 14, run_in + 1)
+  at = 0
+  while at < end
+    test = Word(src[at + 13])
+    if ((test - 1) & 0xf2) == 0
+      if src.u64be[at] == 0x060e2b3402050101 && src.u32be[at + 8] == 0x0d010201 && src.u16be[at + 12] == 0x0102
+        if at == 0 return maximum
+        return maximum - 1
+      at += 1
+    else
+      at += 10
+  return 0
+
+extern c track_info format index -> present sid number = ff_vive_mxf_track_info
+extern c partition context index -> offset sid = ff_vive_mxf_partition
+
+fn mxf_track format count sid number -> stream
+  only = 0xffffffffffffffff
+  for i in 0..count
+    present, body, track_no = track_info(format, i)?
+    if present
+      if count == 1
+        only = 0
+      if (sid == 0 || body == 0 || sid == body) && track_no == number return i
+  return only
+
+fn mxf_body_sid context count at -> sid
+  low = 0
+  high = count
+  while low < high
+    middle = low + (high - low) / 2
+    here, body = partition(context, middle)?
+    if (here ^ 0x8000000000000000) <= (at ^ 0x8000000000000000)
+      low = middle + 1
+    else
+      high = middle
+  if low == 0 return 0
+  here, result = partition(context, low - 1)?
+  return result

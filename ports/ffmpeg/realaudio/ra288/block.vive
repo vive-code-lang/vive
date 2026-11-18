@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg RealAudio 2.0, adapted from libavcodec/ra288.c.
+import tables.vive
+import ../../celp/synthesis.vive
+import ../../celp/scalar_product.vive
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+private ambient gain_tap f32.region_expr x0 - x1*x2
+private ambient clamp_gain f32.native_expr select(x0 > bits(0x00000000), select(x0 < bits(0x42700000), x0, bits(0x42700000)), bits(0x00000000))
+private ambient energy_floor f32.native_expr select(x0 > bits(0x34a00000), x0, bits(0x34a00000))
+private ambient widen f64.from_f32
+private ambient narrow f32.from_f64
+private ambient from_int f64.from_i32
+private ambient multiplier f64.native_expr exp(x0 * bits(0x3fbd791c5f88877e)) * x1 * bits(0x3e80000000000000)
+private ambient scale_code f64.native_expr x0 * x1
+private ambient log_gain f64.native_expr bits(0x4024000000000000) * log10(x0) + (bits(0x4024000000000000) * log10(bits(0x414999999999999a)) - bits(0x4040000000000000))
+
+namespace ra288
+
+private fn predict_gain history coefficients:bytes big -> predicted
+  let acc sample tap next:f32
+  fp.from_bits acc 0x42000000 ?
+  for i in 0..10
+    a = history.u32(big)[(37-i) << 2]
+    b = coefficients.u32(big)[i << 2]
+    fp.from_bits sample a ?
+    fp.from_bits tap b ?
+    invoke gain_tap acc sample tap next ?
+    acc = next
+    drop sample, tap, next
+  predicted = acc.bits
+
+private fn gain_scale predicted index -> result
+  let db limit amp:f32
+  let wide_gain wide_amp scale:f64
+  value = ldcelp_gain(index)?
+  fp.from_bits db predicted ?
+  fp.from_bits amp value ?
+  invoke clamp_gain db limit ?
+  invoke widen limit wide_gain ?
+  invoke widen amp wide_amp ?
+  invoke multiplier wide_gain wide_amp scale ?
+  result = scale.bits
+
+private fn pulse code scale_bits -> result
+  let integer scale value:f64
+  let sample:f32
+  invoke from_int code integer ?
+  fp.from_bits scale scale_bits
+  invoke scale_code integer scale value ?
+  invoke narrow value sample ?
+  result = sample.bits
+
+private fn logarithm energy -> result
+  let value floor level:f32
+  let wide logged:f64
+  fp.from_bits value energy ?
+  invoke energy_floor value floor ?
+  invoke widen floor wide ?
+  invoke log_gain wide logged ?
+  invoke narrow logged level ?
+  result = level.bits
+
+# One G.728 vector updates the gain history and appends five speech samples.
+fn block edit speech gain_history:mutbytes speech_lpc gain_lpc:bytes edit input:mutbytes gain_index code big schedule group invert
+  byte_move(edit speech, 300, 280, 144)?
+  predicted = predict_gain(gain_history, gain_lpc, big)?
+  scale = gain_scale(predicted, gain_index)?
+  for i in 0..5
+    sample = ldcelp_code(code * 5 + i)?
+    value = pulse(sample, scale)?
+    input.u32(big)[i << 2] = value
+  energy = celp_dot(input, input, 5, big)?
+  next = logarithm(energy)?
+  byte_move(edit gain_history, 116, 112, 36)?
+  gain_history.u32(big)[148] = next
+  invoke celp_disjoint(input, speech_lpc, speech[280,164], 5, 36, big, schedule, group, invert) ?

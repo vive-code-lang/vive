@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-mkv-track-meta read Matroska track metadata in checked Vive [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_mkv_track_meta
+     gmp
+     libaribb24
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_mkv_track_meta  && { require libvive_mkv_track_meta mkv_track_metadata.h vive_mkv_subtitle_classify -lvive_mkv_track_meta;
++                                avformat_extralibs="$avformat_extralibs libvive_mkv_track_meta_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -2502,6 +2502,18 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_TRACK_META
++#include "mkv_map_adapter.h"
++#endif
++
+ static int mkv_parse_block_addition_mappings(AVFormatContext *s, AVStream *st, MatroskaTrack *track)
+ {
++#if CONFIG_LIBVIVE_MKV_TRACK_META
++    MkvMap map = {s, st, track->block_addition_mappings.elem};
++    uint64_t status;
++    if (!vive_mkv_mapping_read((uintptr_t)&map, track->block_addition_mappings.nb_elem,
++                               s->strict_std_compliance >= FF_COMPLIANCE_STRICT, AVERROR_INVALIDDATA, &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#endif
+     const EbmlList *mappings_list = &track->block_addition_mappings;
+     MatroskaBlockAdditionMapping *mappings = mappings_list->elem;
+@@ -3071,4 +3083,22 @@
+                                     const MatroskaDemuxContext *matroska)
+ {
++#if CONFIG_LIBVIVE_MKV_TRACK_META
++    uint64_t profile, clear, warn, flags;
++    const uint8_t *data = track->codec_priv.data;
++    const char *name = par->codec_id == AV_CODEC_ID_WEBVTT ? track->codec_id : "";
++    size_t len = track->codec_priv.size > 0 ? (size_t)track->codec_priv.size : 0;
++    if (!vive_mkv_subtitle_classify(par->codec_id, AV_CODEC_ID_ARIB_CAPTION, AV_CODEC_ID_WEBVTT,
++                                    par->profile, AV_PROFILE_UNKNOWN, data, len, (const uint8_t *)name,
++                                    strlen(name), &profile, &clear, &warn, &flags))
++        return AVERROR_BUG;
++    par->profile = (int)(int64_t)profile;
++    if (warn)
++        av_log(matroska->ctx, AV_LOG_WARNING, "Unknown ARIB caption profile utilized: %02x / %04x\n",
++               data[0], AV_RB16(data + 1));
++    if (clear)
++        track->codec_priv.size = 0;
++    st->disposition |= flags;
++    return 0;
++#endif
+     switch (par->codec_id) {
+     case AV_CODEC_ID_ARIB_CAPTION:

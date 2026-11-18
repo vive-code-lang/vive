@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# VP9 substitutes a predictor when its required neighbor is missing. The
+# directional predictors which need both neighbors synthesize missing samples.
+private fn convert mode left top -> prediction
+  if mode == 2
+    if top != 0 return if left != 0 then 2 else 11
+    return if left != 0 then 10 else 12
+  if mode == 9
+    if top != 0 return if left != 0 then 9 else 0
+    return if left != 0 then 1 else 14
+  if (mode == 0 || mode == 3 || mode == 7) && top == 0 return 13
+  if (mode == 1 || mode == 8) && left == 0 return 14
+  return mode
+
+# Edge source 1 is the current reconstruction tile, 2 the frame and 3 the
+# saved pre-loopfilter superblock border. A zero source requests padding.
+fn vp9_neighbor_sources mode col row tile_start x y block_width cols rows tx sx sy -> prediction flags top corner left top_count left_count
+  ht, hl = row != 0 || y != 0, col > tile_start || x != 0
+  m = convert(mode, hl, ht)?
+  both = m == 4 || m == 5 || m == 6 || m == 9
+  right = tx == 0 && (m == 3 || m == 7)
+  need_top = both != 0 || m == 0 || m == 2 || m == 3 || m == 7 || m == 11
+  need_left = both != 0 || m == 1 || m == 2 || m == 8 || m == 10
+  have_right = x + 1 < block_width
+  attrs = need_top | (need_left << 1) | (both << 2) | (right << 3) | ((m == 8) << 4) | (have_right << 5)
+  ts, cs, ls = 0, 0, 0
+  if need_top != 0 && ht != 0
+    ts = if y == 0 then 2 else 1
+    if (row & 7) == 0 && y == 0
+      ts = 3
+    if both != 0 && hl != 0
+      cs = if x == 0 && ts == 1 then 2 else ts
+  if need_left != 0 && hl != 0
+    ls = if x == 0 then 2 else 1
+  n = 4 << tx
+  top_n, left_n = 0, 0
+  if ts != 0
+    have = (((cols - col) << (1 - sx)) - x) * 4
+    top_n = min(have, n + 4 * (right != 0 && have_right != 0))
+  if ls != 0
+    have = (((rows - row) << (1 - sy)) - y) * 4
+    left_n = min(n, have)
+  return m, attrs, ts, cs, ls, top_n, left_n
+
+private fn sample image:bytes, at high big -> value
+  if high != 0 return image.u16(big)[at]
+  return image[at]
+
+private fn put image:mutbytes, at value high big
+  if high != 0
+    image.u16(big)[at] = value
+  else
+    image[at] = value
+
+# Above has one extra pixel before its origin for the diagonal predictor.
+# A full available row is lent directly to the DSP when its corner agrees.
+fn vp9_prepare_edges top corner column:bytes, above left:mutbytes, flags tx depth big left_n left_start pitch same_corner -> borrow_top
+  h = depth > 8
+  unit, n, neutral = 1 + h, 4 << tx, 1 << (depth - 1)
+  top_n = top.len / unit
+  extra = (flags >> 3) & 1
+  direct = (flags & 1) != 0 && top_n >= n + 4 * extra && ((flags & 4) == 0 || same_corner != 0) && (extra == 0 || (flags & 32) != 0)
+  if (flags & 1) != 0 && direct == 0
+    for i in 0..n
+      v = neutral - 1
+      if top_n != 0
+        at = min(i, top_n - 1) * unit
+        v = sample(top, at, h, big)?
+      at = (1 + i) * unit
+      put above at v h big?
+    if (flags & 4) != 0
+      v = if top_n != 0 then neutral + 1 else neutral - 1
+      if corner.len != 0
+        v = sample(corner, 0, h, big)?
+      put above 0 v h big?
+    if extra != 0
+      for i in 4..8
+        v = sample(above, 4 * unit, h, big)?
+        if top_n >= 8 && (flags & 32) != 0
+          v = sample(top, i * unit, h, big)?
+        at = (1 + i) * unit
+        put above at v h big?
+  if (flags & 2) != 0
+    for i in 0..n
+      v = neutral + 1
+      if left_n != 0
+        at = left_start + min(i, left_n - 1) * pitch
+        v = sample(column, at, h, big)?
+      j = if (flags & 16) != 0 then i else n - 1 - i
+      at = j * unit
+      put left at v h big?
+  return direct

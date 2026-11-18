@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) 2018–2026 Lynne.
+import numeric.vive
+import twiddle.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+places src preshuffle:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+private ambient phase f64.native_expr bits(0x400921fb54442d18) / (bits(0x4010000000000000) * x0)
+private ambient cosine_at f64.native_expr cos(x0 * x1)
+private ambient accumulate f64.native_expr x0 + x1 * x2
+private ambient negative_product f64.native_expr -x0 * x1
+private ambient unscale f64.native_expr x0 / bits(0x41e0000000000000)
+private ambient theta f64.native_expr select(x0 < bits(0), x1, bits(0)) + bits(0x3fc0000000000000)
+private ambient magnitude f64.native_expr sqrt(fabs(x0))
+private ambient alpha f64.native_expr bits(0x3ff921fb54442d18) * (x0 + x1) / x2
+private ambient coefficient f64.native_expr [cos(x0) * x1, sin(x0) * x1]
+
+private fn sample_f32 bits -> value:f64
+  let x:f32
+  invoke tx_from_bits_f32 bits x ?
+  ambient_f64_from_f32 x value ?
+
+private fn sample_f64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn sample_q31 bits -> value:f64
+  let x:f64
+  signed = tx_widen_q31(bits)?
+  ambient_f64_from_i32 signed x ?
+  invoke unscale x value ?
+
+private fn mdct_phase length -> step:f64
+  let n:f64
+  ambient_f64_from_u32 length n ?
+  invoke phase n step ?
+
+private fn inverse_angle phase_bits factor -> bits
+  let spacing index angle:f64
+  fp.from_bits spacing phase_bits
+  signed = tx_widen_q31(factor)?
+  ambient_f64_from_i32 signed index ?
+  ambient_f64_mul spacing index angle ?
+  bits = angle.bits
+
+private fn mdct_scale_f32 scale -> wide narrow
+  let value:f64
+  invoke sample_f32 scale value ?
+  return value.bits, scale
+
+private fn mdct_scale_f64 scale -> wide narrow
+  let value:f64
+  fp.from_bits value scale
+  compact = tx_rescale_f32(value)?
+  return scale, compact
+
+static for (kind, gain_kind, width, unit) in [(f32, f32, 4, u32), (f64, f64, 8, u64), (q31, f32, 4, u32)]
+  fn tx_fft_mdct_naive_init_{kind} scale -> wide narrow
+    w, n = mdct_scale_{gain_kind}(scale)?
+    return w, n
+
+  private fn mdct_term_{kind} raw angle_bits index sum_bits -> bits
+    let sample angle at weight sum total:f64
+    invoke sample_{kind} raw sample ?
+    fp.from_bits angle angle_bits
+    signed = tx_widen_q31(index)?
+    ambient_f64_from_i32 signed at ?
+    invoke cosine_at at angle weight ?
+    fp.from_bits sum sum_bits
+    invoke accumulate sum sample weight total ?
+    bits = total.bits
+
+  private fn mdct_scaled_{kind} sum_bits scale -> bits
+    let sum gain scaled:f64
+    fp.from_bits sum sum_bits
+    fp.from_bits gain scale
+    # The configured positive product selects the gain payload for a NaN tie on AArch64.
+    ambient_f64_mul gain sum scaled ?
+    return tx_rescale_{kind}(scaled)?
+
+  private fn mdct_negative_scaled_{kind} sum_bits scale -> bits
+    let sum gain scaled:f64
+    fp.from_bits sum sum_bits
+    fp.from_bits gain scale
+    invoke negative_product sum gain scaled ?
+    return tx_rescale_{kind}(scaled)?
+
+  fn tx_fft_mdct_naive_fwd_{kind} src dst length first step scale big
+    let phase_step:f64
+    invoke mdct_phase length phase_step ?
+    i = 0
+    while i < length
+      sum = 0
+      j = 0
+      while j < length * 2
+        # The template multiplies these terms in signed 32-bit arithmetic.
+        a = ((2 * j + 1 + length) * (2 * i + 1)) & 0xffffffff
+        bits = Word(src.unit(big)[j * width])
+        sum = mdct_term_{kind}(bits, phase_step.bits, a, sum)?
+        j += 1
+      dst.unit(big)[first + i * step] = mdct_scaled_{kind}(sum, scale)?
+      i += 1
+
+  fn tx_fft_mdct_naive_inv_{kind} src dst length first step scale big
+    let phase_step:f64
+    invoke mdct_phase length phase_step ?
+    half = length >> 1
+    i = 0
+    while i < half
+      down = inverse_angle(phase_step.bits, (4 * half - 2 * i - 1) & 0xffffffff)?
+      up = inverse_angle(phase_step.bits, (3 * length + 2 * i + 1) & 0xffffffff)?
+      sum_d = sum_u = 0
+      j = 0
+      while j < length
+        a = (2 * j + 1) & 0xffffffff
+        bits = Word(src.unit(big)[first + j * step])
+        sum_d = mdct_term_{kind}(bits, down, a, sum_d)?
+        sum_u = mdct_term_{kind}(bits, up, a, sum_u)?
+        j += 1
+      dst.unit(big)[i * width] = mdct_scaled_{kind}(sum_d, scale)?
+      dst.unit(big)[(i + half) * width] = mdct_negative_scaled_{kind}(sum_u, scale)?
+      i += 1
+
+  private fn mdct_pair_{kind} i:word, shift n root:f64 -> c s
+    let index angle real imag:f64
+    ambient_f64_from_u32 i index ?
+    invoke alpha index shift n angle ?
+    invoke coefficient angle root real imag ?
+    x = tx_rescale_{kind}(real)?
+    y = tx_rescale_{kind}(imag)?
+    return x, y
+
+  fn tx_fft_mdct_exp_{kind} preshuffle dst length scale big
+    let gain n shift root:f64
+    fp.from_bits gain scale
+    half = length >> 1
+    ambient_f64_from_u32 half n ?
+    invoke theta gain n shift ?
+    invoke magnitude gain root ?
+    off = 0
+    if preshuffle.len != 0
+      off = half
+    i = 0
+    while i < half
+      c, s = mdct_pair_{kind}(i, shift, n, root)?
+      tx_write_{kind}(dst, off + i, big, c, s)?
+      i += 1
+    if preshuffle.len != 0
+      i = 0
+      while i < half
+        j = Word(preshuffle.u32(big)[i * 4])
+        source = 2 * (half + j) * width
+        lo = Word(dst.unit(big)[source])
+        hi = Word(dst.unit(big)[source + width])
+        tx_write_{kind}(dst, i, big, lo, hi)?
+        i += 1

@@ -1,0 +1,3 @@
+The parser derives from FFmpeg libavcodec/mpegvideo_parser.c, copyright
+2000–2001 Fabrice Bellard and 2002–2004 Michael Niedermayer. It retains
+LGPL-2.1-or-later. See ../../upstream/licenses/COPYING.LGPLv2.1.

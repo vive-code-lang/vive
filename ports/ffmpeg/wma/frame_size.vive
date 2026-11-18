@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/wma_common.c.
+places: word
+arithmetic wrapping
+
+fn wma_frame_len_bits rate version flags -> bits
+  n = 13
+  if rate >> 63
+    n = 9
+  else if rate <= 16000
+    n = 9
+  else if rate <= 22050
+    n = 10
+  else if version == 1
+    select.lt n 32000 rate 11 10
+  else if rate <= 48000
+    n = 11
+  else if version >> 63
+    n = 11
+  else if version < 3
+    n = 11
+  else if rate <= 96000
+    n = 12
+  if version == 3
+    mode = flags & 6
+    if mode == 2 return n + 1
+    if mode == 4 return n - 1
+    if mode == 6 return n - 2
+  return n

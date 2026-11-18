@@ -1,0 +1,62 @@
+/* SPDX-License-Identifier: LGPL-2.1-or-later */
+static int vive_endian_family(enum AVPixelFormat f, uint64_t *bytes)
+{
+    switch (f) {
+#define FAMILY(name, word) case AV_PIX_FMT_##name##LE: case AV_PIX_FMT_##name##BE: \
+        *bytes = word; return 1 + AV_PIX_FMT_##name##BE
+    FAMILY(BGR444, 2);
+    FAMILY(BGR48, 2);
+    FAMILY(BGR555, 2);
+    FAMILY(BGR565, 2);
+    FAMILY(BGRA64, 2);
+    FAMILY(GRAY9, 2);
+    FAMILY(GRAY10, 2);
+    FAMILY(GRAY12, 2);
+    FAMILY(GRAY14, 2);
+    FAMILY(GRAY16, 2);
+    FAMILY(YA16, 2);
+    FAMILY(AYUV64, 2);
+    FAMILY(GBRP9, 2);
+    FAMILY(GBRP10, 2);
+    FAMILY(GBRP12, 2);
+    FAMILY(GBRP14, 2);
+    FAMILY(GBRP16, 2);
+    FAMILY(GBRP10MSB, 2);
+    FAMILY(GBRP12MSB, 2);
+    FAMILY(GBRAP10, 2);
+    FAMILY(GBRAP12, 2);
+    FAMILY(GBRAP14, 2);
+    FAMILY(GBRAP16, 2);
+    FAMILY(RGB444, 2);
+    FAMILY(RGB48, 2);
+    FAMILY(RGB555, 2);
+    FAMILY(RGB565, 2);
+    FAMILY(RGBA64, 2);
+    FAMILY(XV36, 2);
+    FAMILY(XV48, 2);
+    FAMILY(XYZ12, 2);
+    FAMILY(YUV420P9, 2);
+    FAMILY(YUV420P10, 2);
+    FAMILY(YUV420P12, 2);
+    FAMILY(YUV420P14, 2);
+    FAMILY(YUV420P16, 2);
+    FAMILY(YUV422P9, 2);
+    FAMILY(YUV422P10, 2);
+    FAMILY(YUV422P12, 2);
+    FAMILY(YUV422P14, 2);
+    FAMILY(YUV422P16, 2);
+    FAMILY(YUV440P10, 2);
+    FAMILY(YUV440P12, 2);
+    FAMILY(YUV444P9, 2);
+    FAMILY(YUV444P10, 2);
+    FAMILY(YUV444P12, 2);
+    FAMILY(YUV444P14, 2);
+    FAMILY(YUV444P16, 2);
+    FAMILY(YUV444P10MSB, 2);
+    FAMILY(YUV444P12MSB, 2);
+    FAMILY(GBRPF32, 4);
+    FAMILY(GBRAPF32, 4);
+#undef FAMILY
+    default: *bytes = 0; return 0;
+    }
+}

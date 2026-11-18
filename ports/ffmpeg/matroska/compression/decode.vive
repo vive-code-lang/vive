@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/matroskadec.c, packet content compression.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+extern c header_info host -> length present = ff_vive_mkv_comp_header
+extern c missing_header host = ff_vive_mkv_comp_log
+extern c allocate host capacity -> allocated = ff_vive_mkv_comp_allocate
+extern c grow host capacity -> allocated = ff_vive_mkv_comp_grow
+extern c release host = ff_vive_mkv_comp_release
+extern c copy_prefix host length = ff_vive_mkv_comp_prefix
+extern c initialize host mode -> ready = ff_vive_mkv_comp_init
+extern c progress host mode capacity -> again complete no_memory written = ff_vive_mkv_comp_step
+extern c finish host mode = ff_vive_mkv_comp_end
+extern c publish host size pad = ff_vive_mkv_comp_publish
+namespace mkv_compression
+
+fn join src:bytes header:bytes dst:mutbytes
+  head, body = header.len, src.len
+  invoke byte_copy_into header dst[0,head] ?
+  invoke byte_copy_into src dst[head,body] ?
+
+fn zero dst:mutbytes
+  i = 0
+  while i < dst.len
+    dst[i] = 0
+    i += 1
+
+# Each inflater reports input, output and continuation through its own native
+# ABI; buffer growth, cleanup and the bytes published belong to the container.
+fn decode host input mode pad lzo_pad invalid nomem -> status length replaced
+  guard input < 10000000 else bad
+  if mode == 3
+    let size present
+    header_info host size present ?
+    if size == 0 return 0, input, 0
+    if present == 0
+      missing_header host ?
+      return 0xffffffffffffffff, 0, 0
+    n = size + input
+    capacity = n + pad
+    let allocated
+    allocate host capacity allocated ?
+    if allocated == 0 return nomem, 0, 0
+    copy_prefix host n ?
+    publish host n pad ?
+    return 0, n, 1
+  if mode > 2 return invalid, 0, 0
+  if mode != 2
+    if input == 0 return 0xffffffffffffffff, 0, 0
+    let ready
+    initialize host mode ready ?
+    if ready == 0 return 0xffffffffffffffff, 0, 0
+  reserve = if mode == 2 then pad + lzo_pad else pad
+  capacity = input
+  more:
+  capacity *= 3
+  total = capacity + reserve
+  let allocated
+  grow host total allocated ?
+  if allocated == 0
+    if mode != 2
+      finish host mode ?
+    release host ?
+    return nomem, 0, 0
+  let again complete memory written
+  progress host mode capacity again complete memory written ?
+  if again != 0 && capacity < 10000000
+    drop allocated, again, complete, memory, written, total
+    goto more
+  if mode != 2
+    finish host mode ?
+  if complete == 0
+    release host ?
+    if memory != 0 return nomem, 0, 0
+    return invalid, 0, 0
+  publish host written pad ?
+  return 0, written, 1
+  bad:
+  return invalid, 0, 0

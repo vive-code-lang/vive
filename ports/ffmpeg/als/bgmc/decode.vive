@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Block Gilbert-Moore arithmetic decoding; FFmpeg n8.1.1, Thilo Borgmann.
+import frequency.vive
+import ../../bitstream/msb.vive
+
+places: word
+arithmetic wrapping
+
+# Each of the four lazy cache banks contains 16 distributions with 64 entries.
+# A bank remembers its delta; deltas 3–5 all use the last bank.
+private fn als_bgmc_cache lut tags:mutbytes delta big -> base
+  guard delta <= 5, lut.len >= 4096, tags.len >= 16
+  bank = min(delta, 3)
+  tag = bank << 2
+  if big
+    old = tags.u32be[tag]
+  else
+    old = tags.u32le[tag]
+  offset = bank << 10
+  if old == delta return offset
+  stride = 1 << delta
+  for sx in 0..16
+    row = als_bgmc_row(sx)?
+    at = offset + (sx << 6)
+    for i in 0..64
+      symbol = stride
+      threshold = (i + 1) << 8
+      freq = als_bgmc_frequency(row, symbol)?
+      while freq > threshold
+        symbol += stride
+        freq = als_bgmc_frequency(row, symbol)?
+      lut[at + i] = symbol >> delta
+  if big
+    tags.u32be[tag] = delta
+  else
+    tags.u32le[tag] = delta
+  return offset
+
+fn als_bgmc_start src:bytes edit pos, limit -> next high low value
+  guard pos <= limit, limit - pos >= 18
+  raw = av_msb_get(src, edit pos, limit, 18)?
+  return pos, 262143, 0, raw
+
+fn als_bgmc_end pos -> next
+  if pos < 16 return 0
+  return pos - 16
+
+# All interval updates use the pinned codec's unsigned 32-bit arithmetic.
+# get_bits1 still reads the padded byte at the cursor when the logical end is
+# reached. Only the committed cursor stops advancing at limit + 8.
+fn als_bgmc_decode src:bytes dst lut tags:mutbytes edit pos, limit count delta sx edit high low value, big -> next next_high next_low next_value
+  guard count <= dst.len >> 2, sx < 16, limit <= 2147483135
+  bank = als_bgmc_cache(lut, tags, delta, big)?
+  row = als_bgmc_row(sx)?
+  base = bank + (sx << 6)
+  stride = 1 << delta
+  cap = limit + 8
+  guard pos <= cap
+  for i in 0..count
+    range = (high - low + 1) & 0xffffffff
+    numerator = (((value - low + 1) << 14) - 1) & 0xffffffff
+    divmod target remainder numerator range ?
+    symbol = lut[base + (target >> 8)] << delta
+    below = als_bgmc_frequency(row, symbol)?
+    while below > target
+      symbol += stride
+      below = als_bgmc_frequency(row, symbol)?
+    above = als_bgmc_frequency(row, symbol - stride)?
+    high = (low + (((range * above - 16384) & 0xffffffff) >> 14)) & 0xffffffff
+    low = (low + (((range * below) & 0xffffffff) >> 14)) & 0xffffffff
+    normalize:
+    if high >= 131072
+      if low >= 131072
+        base_value = 131072
+      else if low >= 65536 && high < 196608
+        base_value = 65536
+      else
+        goto record
+      value -= base_value
+      low -= base_value
+      high -= base_value
+    high = ((high << 1) | 1) & 0xffffffff
+    low = (low << 1) & 0xffffffff
+    bit = (src[pos >> 3] >> (7 - (pos & 7))) & 1
+    pos = min(pos + 1, cap)
+    value = ((value << 1) | bit) & 0xffffffff
+    goto normalize
+    record:
+    decoded = (symbol >> delta) - 1
+    if big
+      dst.u32be[i << 2] = decoded
+    else
+      dst.u32le[i << 2] = decoded
+  return pos, high, low, value

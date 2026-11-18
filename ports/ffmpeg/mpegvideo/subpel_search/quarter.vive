@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Prune 48 quarter-pixel candidates by polynomial estimates from cached full pixels.
+import metric.vive
+places: word
+places penalty map scores:bytes
+places state ranked:mutbytes
+arithmetic wrapping
+
+private fn quadratic x l c r -> row
+  terms = x*x*(r+l-2*c)+4*x*(r-l)+32*c
+  sext value terms 32
+  return value
+
+private fn rank ranked x y estimate
+  key = sub_cost(estimate)?
+  for i in 0..8
+    if key < ranked.u32le[12*i]
+      j = 7
+      while j>i
+        prev = 12*(j-1)
+        h,dx,dy = ranked.u32le[prev],ranked.u32le[prev+4],ranked.u32le[prev+8]
+        write ranked[12*j] u32le(h,dx,dy)
+        j -= 1
+      write ranked[12*i] u32le(key,x&0xffffffff,y&0xffffffff)
+      return
+
+fn me_quarter job penalty map scores state ranked mx my px py factor wide quality generation big
+  index = my*8+mx
+  t,l = sub_score(scores,index-8,big)?,sub_score(scores,index-1,big)?
+  r,b = sub_score(scores,index+1,big)?,sub_score(scores,index+8,big)?
+  c = sub_score(scores,index,big)?
+  for i in 0..8
+    write ranked[12*i] u32le(0xc0404040,0,0)
+  tl = sub_score(scores,index-9,big)?
+  tr,bl,br = 0,0,0
+  cx,cy,cx2,cy2,mixed = 0,0,0,0,0
+  if wide
+    tr = sub_score(scores,index-7,big)?
+    bl = sub_score(scores,index+7,big)?
+    br = sub_score(scores,index+9,big)?
+  else
+    key = ((my-1)*2048 + mx-1 + generation) & 0xffffffff
+    if map.u32(big)[4*((index-9)&63)] != key
+      tl = sub_raw(job,5,mx-1,my-1,0,0)?
+    cx,cy = 4*(r-l),4*(b-t)
+    cx2,cy2 = r+l-2*c,b+t-2*c
+    # cx+cy is divisible by four in the signed 32-bit domain.
+    mixed = 2*tl + sar(cx+cy,2,32) - cx2 - cy2 - 2*c
+  for row in 0..7
+    ny = row-3
+    for col in 0..7
+      nx = col-3
+      if nx == 0 && ny == 0
+        continue
+      hx,hy = 4*mx+nx,4*my+ny
+      rate = sub_rate(penalty,hx,hy,px,py,factor)?
+      estimate = 0
+      if wide
+        top = quadratic(nx,tl,t,tr)?
+        center = quadratic(nx,l,c,r)?
+        bottom = quadratic(nx,bl,b,br)?
+        estimate = sar(ny*ny*(bottom+top-2*center)+4*ny*(bottom-top)+32*center+512,10,64)+rate
+      else
+        estimate = ny*nx*mixed+nx*nx*cx2+ny*ny*cy2+nx*cx+ny*cy+32*(c+rate)
+      rank(ranked,hx,hy,estimate)?
+  for i in 0..quality
+    hx,hy = ranked.u32le[12*i+4],ranked.u32le[12*i+8]
+    sub_visit(job,penalty,state,3,hx,hy,px,py,factor)?

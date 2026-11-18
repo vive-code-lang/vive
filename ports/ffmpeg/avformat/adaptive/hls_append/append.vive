@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/hlsenc.c, Luca Barbato and contributors.
+import ../../../../../core/std/ascii_prefix.vive
+import ../../../../../core/std/ascii_signed.vive
+import ../../../../../core/std/byte_search.vive
+places: word
+arithmetic wrapping
+extern c noescape text job, data:bytes = ff_vive_hla_text
+extern c number job value width = ff_vive_hla_number
+extern c data_string job = ff_vive_hla_string
+extern c noescape read_line job edit data:mutbytes -> length = ff_vive_hla_line
+extern c eof job -> eof = ff_vive_hla_eof
+extern c sequence job -> seq = ff_vive_hla_sequence
+extern c set_sequence job seq change = ff_vive_hla_set_sequence
+extern c discontinuity job set = ff_vive_hla_disc
+extern c set_duration job offset = ff_vive_hla_duration
+extern c noescape key_field job field, data:bytes = ff_vive_hla_key_field
+extern c date_parts job offset -> ok sec fraction = ff_vive_hla_date
+extern c set_file job -> ok = ff_vive_hla_set_file
+extern c subtitle job index -> ok = ff_vive_hla_subtitle
+extern c position job -> tell start duration = ff_vive_hla_position
+extern c append job pos size -> rc = ff_vive_hla_append
+extern c dated job bits = ff_vive_hla_dated
+extern c advance job pos = ff_vive_hla_advance
+private ambient from_number f64.from_i64
+private ambient fp_add f64.add
+private ambient fp_div f64.div
+
+namespace hls_append
+
+private fn prefix src:bytes at, name:bytes fold -> yes
+  matched = 0
+  ascii_prefix(src, at, name, fold, edit matched)?
+  return matched
+
+private fn find src:bytes at, name:bytes -> position
+  i = at
+  while i < src.len
+    if prefix(src, i, name, 1)? return i
+    i += 1
+  return i
+
+fn filename job, name:bytes placeholder numeric value -> count
+  p, found = 0, 0
+  while p < name.len
+    end = p + 1
+    if name[p] == 37 && end < name.len
+      if name[end] == 37
+        end += 1
+      else
+        width = 0
+        if numeric
+          while end < name.len && name[end] >= 48 && name[end] <= 57
+            width = (width * 10 + name[end] - 48) & 0xffffffff
+            end += 1
+        if end < name.len && name[end] == placeholder
+          if numeric
+            number(job, value, width)?
+          else
+            data_string(job)?
+          found += 1
+          p = end + 1
+          continue
+    n = end - p
+    invoke text job name[p,n] ?
+    p = end
+  return found
+
+fn relative master media:bytes -> ok offset
+  i, slash, back = 0, 0, 0
+  while i < master.len
+    if master[i] == 47
+      slash = i + 1
+    else if master[i] == 92
+      back = i + 1
+    i += 1
+  n = if slash then slash else back
+  if !n return 1, 0
+  len = n - 1
+  matched = 0
+  invoke ascii_prefix media 0 master[0,len] 1 matched ?
+  if !matched return 0, 0
+  return 1, n
+
+private fn extract_name name:bytes -> index
+  i, dot = 0, name.len
+  while i < name.len
+    if name[i] == 46
+      dot = i
+    i += 1
+  if dot == name.len || !dot return 0xffffffffffffffff
+  pos = dot - 1
+  while pos && name[pos] >= 48 && name[pos] <= 57
+    pos -= 1
+  pos += 1
+  if pos == dot return 0xffffffffffffffff
+  end, n, over = ascii_signed(name, pos, 10)?
+  return n
+
+private fn key job, line:bytes
+  static for (name, field, length) in [("URI=\"",0,5),("IV=0x",1,5)]
+    at = find(line, 0, name)?
+    if at < line.len
+      at += length
+      end = byte_find(line, at, 44)?
+      n = end - at
+      # av_strlcpy with size end-at drops the last character before a comma.
+      if end < line.len && n
+        n -= 1
+      invoke key_field job field line[at,n] ?
+
+private fn scaled_date job -> valid bits
+  let t fraction thousand seconds value:f64
+  ok, sec, ms = date_parts(job, 25)?
+  if !ok return 0, 0
+  invoke from_number sec t ?
+  fp.from_bits fraction ms
+  fp.from_bits thousand 0x408f400000000000
+  invoke fp_div fraction thousand seconds ?
+  invoke fp_add t seconds value ?
+  return 1, value.bits
+
+fn parse job edit line:mutbytes, has_subtitle invalid nomem -> rc
+  len = read_line(job, edit line)?
+  if len != 7 || !prefix(line, 0, "#EXTM3U", 0)? return invalid
+  discontinuity(job, 0)?
+  pending, epoch = 0, 0
+  while !eof(job)?
+    len = read_line(job, edit line)?
+    # ff_get_chomp_line NUL terminates the host storage. Use the current
+    # length for every match so old bytes from a longer line are invisible.
+    invoke prefix line[0,len] 0 "#EXT-X-MEDIA-SEQUENCE:" 0 seq_tag ?
+    if seq_tag
+      invoke ascii_signed line[0,len] 22 10 end seq over ?
+      old = sequence(job)?
+      set_sequence(job, seq, (seq ^ 0x8000000000000000) >= (old ^ 0x8000000000000000))?
+      drop end
+      drop seq
+      drop over
+    else
+      invoke prefix line[0,len] 0 "#EXT-X-DISCONTINUITY" 0 disc ?
+      invoke prefix line[0,len] 0 "#EXTINF:" 0 inf ?
+      invoke prefix line[0,len] 0 "#EXT-X-KEY:" 1 key_tag ?
+      invoke prefix line[0,len] 0 "#EXT-X-PROGRAM-DATE-TIME:" 0 pdt ?
+      if disc
+        pending = 1
+        discontinuity(job, 1)?
+      else if inf
+        pending = 1
+        set_duration(job, 8)?
+      else if key_tag
+        invoke key job line[0,len] ?
+      else if pdt
+        ok, parsed = scaled_date(job)?
+        if !ok return invalid
+        epoch = parsed
+      else if len && line[0] != 35 && pending
+        if !set_file(job)? return nomem
+        if has_subtitle
+          invoke extract_name line[0,len] index ?
+          if !subtitle(job, index)? return nomem
+          drop index
+        pending = 0
+        tell, start, elapsed = position(job)?
+        status = append(job, start, tell - start)?
+        if status >> 63 return status
+        if epoch << 1
+          let t dt next:f64
+          dated(job, epoch)?
+          fp.from_bits t epoch
+          fp.from_bits dt elapsed
+          invoke fp_add t dt next ?
+          epoch = next.bits
+          drop next
+        advance(job, tell)?
+      drop disc
+      drop inf
+      drop key_tag
+      drop pdt
+    drop seq_tag
+  return 0

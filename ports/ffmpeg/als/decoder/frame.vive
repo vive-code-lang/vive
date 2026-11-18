@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ALS output frames, random-access accounting and PCM CRCs.
+places: word
+arithmetic wrapping
+
+extern c noescape update ctx, data:bytes, crc -> next = ff_vive_als_update_crc
+extern c init_bits ctx -> code = ff_vive_als_init_bits
+extern c read_frame ctx count random -> code highest = ff_vive_als_read_frame
+extern c acquire_frame ctx count -> code = ff_vive_als_acquire_frame
+extern c write_output ctx -> ok = ff_vive_als_write_output
+extern c check_crc ctx -> matches = ff_vive_als_check_output_crc
+extern c bit_count ctx -> position = ff_vive_als_bit_count
+extern c note ctx which arg = ff_vive_als_frame_note
+
+fn als_output src map:bytes, dst:mutbytes, frames channels stride sorted depth big
+  width = 2
+  if depth > 16
+    width = 4
+  shift = 8 * width - depth
+  at = 0
+  for sample in 0..frames
+    for c in 0..channels
+      source = c
+      if sorted
+        source = map.u32(big)[4 * c]
+      v = src.u32(big)[4 * (source * stride + sample)] << shift
+      if width == 2
+        dst.u16(big)[at] = v & 65535
+      else
+        dst.u32(big)[at] = v & 0xffffffff
+      at += width
+
+fn als_crc_order ctx, src:bytes, reordered scratch:mutbytes, samples depth big msb seed -> next
+  crc = seed
+  if depth == 24
+    for i in 0..samples
+      # FFmpeg converts the aligned word to original byte order, then adjusts
+      # for the host's position of the 24 significant bits.
+      v = src.u32(msb)[4 * i]
+      if !big
+        v >>= 8
+      scratch.u32(big)[0] = v
+      invoke update ctx scratch[0,3] crc value ?
+      crc = value
+      drop value
+    return crc
+  width = 2
+  if depth > 16
+    width = 4
+  size = samples * width
+  if big == msb
+    invoke update ctx src[0,size] crc result ?
+    return result
+  for i in 0..samples
+    at = i * width
+    if width == 2
+      reordered.u16(msb)[at] = src.u16(big)[at]
+    else
+      reordered.u32(msb)[at] = src.u32(big)[at]
+  invoke update ctx reordered[0,size] crc result ?
+  return result
+
+fn als_decode_frame ctx size sequence total frame_length distance verify explode invalid_data -> status got
+  rc = init_bits(ctx)?
+  if rc >> 63 != 0 return rc, 0
+  random = 0
+  if distance
+    if sequence % distance == 0
+      random = 1
+  length = frame_length
+  if total != 0xffffffff
+    left = total - sequence * frame_length
+    length = min(length, left)
+  invalid, highest = read_frame(ctx, length, random)?
+  if invalid >> 63 != 0
+    note(ctx, 0, 0)?
+  if highest == 0xffffffffffffffff
+    note(ctx, 1, 0)?
+    return invalid_data, 0
+  rc = acquire_frame(ctx, length)?
+  if rc >> 63 != 0 return rc, 0
+  valid = write_output(ctx)?
+  if !valid return invalid_data, 0
+  if verify
+    matches = check_crc(ctx)?
+    if length != frame_length && !matches
+      note(ctx, 2, 0)?
+      if explode return invalid_data, 0
+  if invalid != 0 return size, 1
+  final = bit_count(ctx)?
+  return (final + 7) >> 3, 1

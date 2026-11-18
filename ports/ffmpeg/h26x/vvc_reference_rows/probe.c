@@ -1,10 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "libavcodec/vvc/ctu.c"
 
-void probe_schedule(VVCFrameContext *fc, const SliceContext *sc);
-
-int probe_copied_row(VVCLocalContext *lc, VVCFrameContext *fc, const VVCRefPic *entry,
-                     const Mv *motion, int y0, int h);
+#include "probe.h"
 
 int main(void)
 {
@@ -99,10 +96,10 @@ int main(void)
         ctu_get_pred(&lc, 0);
         printf("%d %c dmvr=%d cursors=%d,%d", i, scaled ? 'S' : 'U',
                ctu.has_dmvr, ctu.max_y_idx[0], ctu.max_y_idx[1]);
+        const ProbeBlock block = { &lc, &fc, &lists[0].refs[0], &cu.pu.gpm_mv[0].mv[0], cu.y0, cu.cb_height };
         if (!i)
-            printf(" copied=%d", probe_copied_row(&lc, &fc, &lists[0].refs[0],
-                   &cu.pu.gpm_mv[0].mv[0], cu.y0, cu.cb_height));
-        probe_schedule(&fc, &sc);
+            printf(" copied=%d", probe_copied_pixel(&block, 512));
+        probe_schedule(&fc, &sc, i ? NULL : &block);
     }
     return 0;
 }

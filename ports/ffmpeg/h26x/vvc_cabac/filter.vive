@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import bins.vive
+import contexts.vive
+places: word
+arithmetic wrapping
+
+extern c alf_sample job x y component cc -> value = ff_vcb_alf
+
+static for (name, context) in [(sao_merge, sao_merge_flag), (alf_aps, alf_use_aps_flag), (act, cu_act_enabled_flag), (chroma_qp_flag, cu_chroma_qp_offset_flag)]
+  fn vcb_{name} job -> bit
+    return vcb_decision(job, vcb_ctx_{context}()?)?
+
+fn vcb_bypass_unary job limit -> value
+  n = 0
+  while (limit >> 63) == 0 && n < limit
+    if vcb_bypass(job)? == 0
+      break
+    n += 1
+  return n
+
+fn vcb_context_unary job context limit -> value
+  n = 0
+  while (limit >> 63) == 0 && n < limit
+    if vcb_decision(job, context)? == 0
+      break
+    n += 1
+  return n
+
+fn vcb_sao_type job -> kind
+  if vcb_decision(job, vcb_ctx_sao_type_idx()?)? == 0
+    return 0
+  return 1 + vcb_bypass(job)?
+
+fn vcb_sao_abs job depth -> offset
+  max_value = (1 << (min(depth, 10) - 5)) - 1
+  return vcb_bypass_unary(job, max_value)?
+
+fn vcb_alf_flag job x y component left top -> flag
+  inc = vcb_ctx_alf_ctb_flag()? + 3 * component
+  if left
+    inc += alf_sample(job, x - 1, y, component, 0)?
+  if top
+    inc += alf_sample(job, x, y - 1, component, 0)?
+  return vcb_decision(job, inc)?
+
+fn vcb_alf_alt job component filters -> index
+  base = vcb_ctx_alf_ctb_filter_alt_idx()? + component - 1
+  return vcb_context_unary(job, base, filters - 1)?
+
+fn vcb_alf_cross job x y component filters left top -> id
+  base = if component then vcb_ctx_alf_ctb_cc_cr_idc()? else vcb_ctx_alf_ctb_cc_cb_idc()?
+  if left
+    base += alf_sample(job, x - 1, y, component, 1)? != 0
+  if top
+    base += alf_sample(job, x, y - 1, component, 1)? != 0
+  if vcb_decision(job, base)? == 0
+    return 0
+  return 1 + vcb_bypass_unary(job, filters - 1)?
+
+fn vcb_tu_cb job bdpcm -> value
+  return vcb_decision(job, vcb_ctx_tu_cb_coded_flag()? + bdpcm)?
+
+fn vcb_tu_cr job bdpcm cb -> value
+  inc = if bdpcm then 2 else cb
+  return vcb_decision(job, vcb_ctx_tu_cr_coded_flag()? + inc)?
+
+fn vcb_tu_luma job bdpcm isp previous -> value
+  inc = if bdpcm then 1 else (if isp then 2 + previous else 0)
+  return vcb_decision(job, vcb_ctx_tu_y_coded_flag()? + inc)?
+
+fn vcb_delta_qp job -> value
+  base = vcb_ctx_cu_qp_delta_abs()?
+  if vcb_decision(job, base)? == 0
+    return 0
+  prefix = 1 + vcb_context_unary(job, base + 1, 4)?
+  if prefix < 5
+    return prefix
+  k = vcb_bypass_unary(job, 6)?
+  return prefix + (1 << k) - 1 + vcb_bits(job, k)?
+
+fn vcb_chroma_qp_idx job max_index -> value
+  return vcb_context_unary(job, vcb_ctx_cu_chroma_qp_offset_idx()?, max_index)?
+
+fn vcb_alf_index job filters -> index
+  return vcb_truncated(job, filters - 1)?

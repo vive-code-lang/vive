@@ -1,0 +1,96 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# JPEG 2000 packet progression from FFmpeg j2kenc.c, copyright (c) 2007 Kamil Nowosad.
+places: word
+arithmetic wrapping
+
+extern c grid job component resolution -> nx ny logw logh originx originy = ff_j2ke_grid
+extern c emit job component resolution exponent_offset precinct layer sequence -> status = ff_j2ke_emit
+extern c outside job x y nx ny = ff_j2ke_outside
+
+private fn packet job c r p l edit sequence -> status
+  offset = 0
+  if r
+    offset = 3*r-2
+  status = emit(job,c,r,offset,p,l,sequence)?
+  sequence += 1
+
+# For LRCP and RLCP the component and precinct loops are identical.
+private fn sequential job layers resolutions channels order -> status
+  sequence = 0
+  for outer in 0..layers*resolutions
+    l,r = outer/resolutions,outer%resolutions
+    if order == 1
+      l,r = outer%layers,outer/layers
+    for c in 0..channels
+      nx,ny,lw,lh,ox,oy = grid(job,c,r)?
+      for p in 0..nx*ny
+        rc = packet(job,c,r,p,l,edit sequence)?
+        if rc return rc
+  return 0
+
+private fn ceiling_shift value power -> quotient
+  return (value + (1 << power) - 1) >> power
+
+# Tile origins need a packet even when their first precinct began outside
+# the tile. The same test applies to horizontal and vertical coordinates.
+private fn precinct_index pos tile_start origin logp reduction subsampling -> valid index
+  sample = subsampling+reduction
+  base = ceiling_shift(tile_start,sample)?
+  if pos & ((1 << (logp+sample))-1)
+    if pos != tile_start || ((base << reduction) & ((1 << (reduction+logp))-1)) == 0
+      return 0,0
+  point = ceiling_shift(pos,sample)?
+  first = ceiling_shift(origin,reduction)?
+  return 1,((point >> logp) - (first >> logp)) & 0xffffffff
+
+private fn spatial job c0 c1 r0 r1 resolutions layers x0 x1 y0 y1 chromax chromay limit edit sequence -> status
+  logx,logy = limit,limit
+  for c in c0..c1
+    for r in r0..r1
+      nx,ny,lw,lh,ox,oy = grid(job,c,r)?
+      reduction = resolutions-1-r
+      logx,logy = min(logx,lw+reduction),min(logy,lh+reduction)
+  if max(logx,logy) >= 31 return 2
+  stepx,stepy = 1 << logx,1 << logy
+  y = y0
+  while y < y1
+    x = x0
+    while x < x1
+      for c in c0..c1
+        subx,suby = 0,0
+        if (c+1) & 2
+          subx,suby = chromax,chromay
+        for r in r0..r1
+          nx,ny,lw,lh,ox,oy = grid(job,c,r)?
+          reduction = resolutions-1-r
+          valid,py = precinct_index(y,y0,oy,lh,reduction,suby)?
+          if valid
+            valid,px = precinct_index(x,x0,ox,lw,reduction,subx)?
+            if valid
+              if px >= nx || py >= ny
+                outside(job,px,py,nx,ny)?
+              else
+                p = px+nx*py
+                for l in 0..layers
+                  rc = packet(job,c,r,p,l,edit sequence)?
+                  if rc return rc
+      x = (x/stepx+1)*stepx
+    y = (y/stepy+1)*stepy
+  return 0
+
+fn j2ke_packets job layers resolutions channels order tileno columns tilew tileh width height chromax chromay -> status
+  if order <= 1 return sequential(job,layers,resolutions,channels,order)?
+  x0,y0 = (tileno%columns)*tilew,(tileno/columns)*tileh
+  x1,y1 = min(x0+tilew,width),min(y0+tileh,height)
+  sequence = 0
+  if order == 2
+    for r in 0..resolutions
+      rc = spatial(job,0,channels,r,r+1,resolutions,layers,x0,x1,y0,y1,chromax,chromay,30,edit sequence)?
+      if rc return rc
+  else if order == 3
+    return spatial(job,0,channels,0,resolutions,resolutions,layers,x0,x1,y0,y1,chromax,chromay,32,edit sequence)?
+  else if order == 4
+    for c in 0..channels
+      rc = spatial(job,c,c+1,0,resolutions,resolutions,layers,x0,x1,y0,y1,chromax,chromay,32,edit sequence)?
+      if rc return rc
+  return 0

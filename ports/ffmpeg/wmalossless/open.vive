@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../wma/frame_size.vive
+places: word
+arithmetic wrapping
+
+private fn set_bits value -> count
+  bits = value
+  n = 0
+  while bits
+    bits &= bits - 1
+    n += 1
+  return n
+
+# Decode the ASF WAVEFORMATEX extension, in little endian regardless of CPU.
+fn wmall_stream_info extra:bytes edit state:mutbytes, block_align rate fallback -> error
+  if !block_align return 1
+  if block_align > 2097152 return 1
+  if extra.len < 18 return 2
+  bits = extra.u16le[0] & 255
+  state.u32le[0] = bits
+  if bits != 16
+    if bits != 24 return 3
+  mask = extra.u32le[2]
+  channels = fallback
+  if mask
+    channels = set_bits(mask)?
+  state.u32le[4] = mask
+  state.u32le[8] = channels
+  if channels > 8 return 2
+  lfe = 0xffffffff
+  if mask & 8
+    low = mask & 15
+    n = set_bits(low)?
+    lfe = n - 1
+  flags = extra.u16le[14]
+  frame_bits = wma_frame_len_bits(rate, 3, flags)?
+  samples = 1 << frame_bits
+  levels = (flags & 56) >> 3
+  max_tiles = 1 << levels
+  clz a block_align
+  clz b levels
+  width = 1
+  if levels
+    width = 64 - b
+  static for (at, value) in [(12,lfe),(16,flags),(20,samples),(24,max_tiles),(28,width)]
+    state.u32le[at] = value
+  state.u32le[32] = 67 - a
+  state.u32le[36] = samples / max_tiles
+  state.u32le[40] = channels << 15
+  state.u32le[44] = flags & 64
+  state.u32le[48] = flags & 128
+  state.u32le[52] = flags & 256
+  if max_tiles > 32 return 4
+  return 0

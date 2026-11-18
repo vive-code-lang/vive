@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../vpx_range/cursor.vive
+
+import ../counts.vive
+
+places: word
+arithmetic wrapping
+
+# A component stores 33 node probabilities and 51 symbol counts. High-
+# precision counts are recorded even when the implicit low bit was used.
+private fn component src models classes fraction:bytes, state counts:mutbytes, axis hp big -> displacement
+  p, c = 33 * axis, 51 * axis
+  sign = vpx_cursor_symbol(src, state, models[p])?
+  category = vpx_cursor_tree(src, state, classes, models, p + 1)?
+  slot = c + sign
+  vp9_note counts slot big?
+  slot = c + 2 + category
+  vp9_note counts slot big?
+  value, hp_prob, hp_count = 0, 0, 0
+  if category == 0
+    integer = vpx_cursor_symbol(src, state, models[p + 11])?
+    slot = c + 13 + integer
+    vp9_note counts slot big?
+    frac = vpx_cursor_tree(src, state, fraction, models, p + 22 + 3 * integer)?
+    slot = c + 35 + 4 * integer + frac
+    vp9_note counts slot big?
+    value = (integer << 3) | (frac << 1)
+    hp_prob, hp_count = p + 31, c + 47
+  else
+    integer = 0
+    for i in 0..category
+      bit = vpx_cursor_symbol(src, state, models[p + 12 + i])?
+      integer |= bit << i
+      slot = c + 15 + 2 * i + bit
+      vp9_note counts slot big?
+    frac = vpx_cursor_tree(src, state, fraction, models, p + 28)?
+    slot = c + 43 + frac
+    vp9_note counts slot big?
+    value = (8 << category) + (integer << 3) + (frac << 1)
+    hp_prob, hp_count = p + 32, c + 49
+  low = 1
+  if hp != 0
+    low = vpx_cursor_symbol(src, state, models[hp_prob])?
+  slot = hp_count + low
+  vp9_note counts slot big?
+  magnitude = (value | low) + 1
+  return if sign == 0 then magnitude else 0 - magnitude
+
+fn vp9_motion_adjust src joint_models components joint_tree class_tree frac_tree:bytes, state joint_counts counts:mutbytes, big hp predictor -> vector
+  joint = vpx_cursor_tree(src, state, joint_tree, joint_models, 0)?
+  vp9_note joint_counts joint big?
+  x, y = predictor & 65535, predictor >> 16
+  if joint >= 2
+    delta = component(src, components, class_tree, frac_tree, state, counts, 0, hp, big)?
+    y = (y + delta) & 65535
+  if (joint & 1) != 0
+    delta = component(src, components, class_tree, frac_tree, state, counts, 1, hp, big)?
+    x = (x + delta) & 65535
+  return x | (y << 16)

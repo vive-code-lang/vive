@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/tx_template.c, Copyright (c) 2018-2026 Lynne.
+import mdct_rotation.vive
+import numeric.vive
+
+places: word
+places source indices weights:bytes
+places dst scratch:mutbytes
+arithmetic wrapping
+
+# A standard MDCT is pre-rotation, one selected in-place complex FFT, and
+# post-rotation. The FFT sees only its actual contiguous complex workspace.
+static for (kind, width, unit) in [(f32, 4, u32), (f64, 8, u64), (q31, 4, u32)]
+  extern c noescape mdct_child_{kind} frame edit data:mutbytes = vive_tx_mdct_child_{kind}
+
+  private fn mdct_fft_work_{kind} source indices weights dst frame length inverse input0 input_step big
+    half = length >> 1
+    for i in 0..half
+      mapped = indices.u32(big)[4 * i]?
+      pos = i
+      let r v
+      if inverse != 0
+        r, v = tx_mdct_inv_input_{kind}(source, weights, length, mapped, i, input0, input_step, big)?
+      else
+        r, v = tx_mdct_fwd_input_{kind}(source, weights, half, 2 * i, i, big)?
+        pos = mapped
+      tx_write_{kind}(dst, pos, big, r, v)?
+    workspace = length * width
+    invoke mdct_child_{kind} frame dst[0,workspace] ?
+  # Noncontiguous forward output cannot serve as the complex FFT workspace:
+  # final strided stores can overwrite bins the post-rotation still needs.
+  fn tx_fft_mdct_{kind} source indices weights dst scratch frame length inverse input0 input_step target0 target_step big
+    if scratch.len == 0
+      mdct_fft_work_{kind}(source, indices, weights, dst, frame, length, inverse, input0, input_step, big)?
+      invoke tx_mdct_post_{kind} source[0,0] indices[0,0] weights dst length inverse 0 width target0 target_step big ?
+      return
+    mdct_fft_work_{kind}(source, indices, weights, scratch, frame, length, inverse, input0, input_step, big)?
+    invoke tx_mdct_post_{kind} scratch indices[0,0] weights dst length inverse 0 width target0 target_step big ?
+    # A half-length with an unpaired final complex bin leaves its FFT values
+    # in the contiguous result. Preserve those two scalar samples at stride.
+    written = (length >> 2) << 2
+    for i in written..length
+      tail = scratch.unit(big)[i * width]?
+      dst.unit(big)[target0 + i * target_step] = tail
+
+
+# The standard FFT supplies a permutation or runs in input order. Inverse
+# rotations use byte-independent scalar sample indices twice the FFT index.
+fn tx_mdct_map source dst big
+  for i in 0..dst.len >> 2
+    value = i
+    if source.len != 0
+      value = source.u32(big)[i << 2]?
+    dst.u32(big)[i << 2] = value
+
+fn tx_mdct_double_map dst big
+  for i in 0..dst.len >> 2
+    value = dst.u32(big)[i << 2]?
+    dst.u32(big)[i << 2] = (value << 1) & 0xffffffff
+
+
+# The nested FFT owns its codelet and may decline the preferred preshuffled
+# layout. Only native context lifetime operations cross this boundary.
+static for kind in [f32, f64, q31]
+  extern c choose_mdct_fft_{kind} frame flags count inverse direction -> code = vive_tx_mdct_choose_{kind}
+  extern c allocate_mdct_{kind} frame count inverse -> code = vive_tx_mdct_allocate_{kind}
+  extern c prepare_mdct_exp_{kind} frame inverse -> code = vive_tx_mdct_exp_{kind}
+  extern c commit_mdct_map_{kind} frame count = vive_tx_mdct_commit_{kind}
+
+  fn tx_fft_mdct_init_{kind} frame length inverse flags out_of_place in_place preshuffle scatter gather -> status
+    half = length >> 1
+    prepared = (flags & (out_of_place ^ 0xffffffffffffffff)) | in_place | preshuffle
+    direction = if inverse == 0 then scatter else gather
+    code = choose_mdct_fft_{kind}(frame, prepared, half, inverse, direction)?
+    if code != 0
+      ordinary = prepared & (preshuffle ^ 0xffffffffffffffff)
+      code = choose_mdct_fft_{kind}(frame, ordinary, half, inverse, direction)?
+      if code != 0 return code
+    code = allocate_mdct_{kind}(frame, half, inverse)?
+    if code != 0 return code
+    code = prepare_mdct_exp_{kind}(frame, inverse)?
+    if code != 0 return code
+    if inverse != 0
+      commit_mdct_map_{kind}(frame, half)?
+    return 0

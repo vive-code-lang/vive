@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c stream job -> st = ff_vjack_stream
+extern c open_client job -> ok = ff_vjack_client
+extern c semaphore job -> ok = ff_vjack_sem
+extern c storage job -> ok count = ff_vjack_ports
+extern c port job index -> ok = ff_vjack_port
+extern c callbacks job -> ok = ff_vjack_callbacks
+extern c filter job -> ok = ff_vjack_filter
+extern c fifo job filled -> ok = ff_vjack_fifo
+extern c shape job -> frames channels = ff_vjack_dimensions
+extern c free_slot job -> exists = ff_vjack_slot
+extern c allocate job bytes -> code = ff_vjack_new
+extern c publish job stream = ff_vjack_describe
+extern c destroy job = ff_vjack_destroy
+extern c ready job -> live active = ff_vjack_ready
+extern c activate job -> ok = ff_vjack_activate
+extern c wait_packet job -> ok = ff_vjack_wait
+extern c move job packet -> ok = ff_vjack_move
+extern c discard packet = ff_vjack_discard
+
+import cycle.vive
+
+fn jack_supply job invalid -> result
+  frames, channels = shape(job)?
+  bytes = jack_cycle_bytes(frames,channels)?
+  if bytes == 0 return invalid
+  while 1 == 1
+    available = free_slot(job)?
+    if available == 0 return 0
+    err = allocate(job,bytes)?
+    if err != 0 return err
+  return 0
+
+fn jack_header job ioerr nomem invalid -> result
+  stream_id = stream(job)?
+  if stream_id == 0 return nomem
+  client_ok = open_client(job)?
+  if client_ok == 0 return ioerr
+  ret = ioerr
+  ok = semaphore(job)?
+  if ok == 0
+    goto fail
+  ok, count = storage(job)?
+  if ok == 0
+    ret = nomem
+    goto fail
+  i = 0
+  while i < count
+    ok = port(job,i)?
+    if ok == 0
+      goto fail
+    i += 1
+  ok = callbacks(job)?
+  if ok == 0
+    goto fail
+  ret = nomem
+  ok = filter(job)?
+  if ok == 0
+    goto fail
+  ok = fifo(job,1)?
+  if ok == 0
+    goto fail
+  ok = fifo(job,0)?
+  if ok == 0
+    goto fail
+  ret = jack_supply(job,invalid)?
+  if ret != 0
+    goto fail
+  publish job stream_id ?
+  return 0
+  fail:
+  destroy job ?
+  return ret
+
+fn jack_read job pkt ioerr invalid -> result
+  live, active = ready(job)?
+  if live == 0 return ioerr
+  if active == 0
+    ok = activate(job)?
+    if ok == 0 return ioerr
+  ok = wait_packet(job)?
+  if ok == 0 return ioerr
+  ok = move(job,pkt)?
+  if ok == 0 return ioerr
+  ret = jack_supply(job,invalid)?
+  if ret != 0
+    discard pkt ?
+  return ret
+
+fn jack_close job -> result
+  destroy job ?
+  return 0

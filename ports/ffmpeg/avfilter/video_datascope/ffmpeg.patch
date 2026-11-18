@@ -1,0 +1,196 @@
+--- a/configure
++++ b/configure
+@@ -294,4 +294,5 @@
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
++  --enable-libvive-video-datascope use checked pixel data scope filters [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2098,4 +2099,5 @@
+     libtwolame
+     libuavs3d
++    libvive_video_datascope
+     libv4l2
+     libvmaf
+@@ -7388,4 +7390,6 @@
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
++enabled libvive_video_datascope && { require libvive_video_datascope vive_video_datascope/video_datascope.h vive_datascope_samples -lvive_video_datascope;
++                                     avfilter_extralibs="$avfilter_extralibs libvive_video_datascope_extralibs"; }
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavfilter/vf_datascope.c
++++ b/libavfilter/vf_datascope.c
+@@ -19,4 +19,7 @@
+  */
+ 
++#include "config.h"
++#include "libavutil/avassert.h"
++#include "libavutil/intfloat.h"
+ #include "libavutil/intreadwrite.h"
+ #include "libavutil/mem.h"
+@@ -86,4 +89,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++#include "vive_video_datascope/common.h"
++#else
+ static void draw_text(FFDrawContext *draw, AVFrame *frame, FFDrawColor *color,
+                       int x0, int y0, const uint8_t *text, int vertical)
+@@ -173,4 +179,6 @@
+ }
+ 
++#endif
++
+ typedef struct ThreadData {
+     AVFrame *in, *out;
+@@ -178,4 +186,7 @@
+ } ThreadData;
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++#include "vive_video_datascope/data_adapter.h"
++#else
+ static int filter_color2(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
+ {
+@@ -382,4 +393,6 @@
+ }
+ 
++#endif
++
+ static int config_input(AVFilterLink *inlink)
+ {
+@@ -403,4 +416,5 @@
+     s->nb_comps = s->draw.desc->nb_components;
+ 
++#if !CONFIG_LIBVIVE_VIDEO_DATASCOPE
+     switch (s->mode) {
+     case 0: s->filter = filter_mono;   break;
+@@ -417,4 +431,5 @@
+     }
+ 
++#endif
+     return 0;
+ }
+@@ -554,4 +569,5 @@
+     }
+ 
++#if !CONFIG_LIBVIVE_VIDEO_DATASCOPE
+     if (s->draw.desc->comp[0].depth <= 8) {
+         s->pick_color = pick_color8;
+@@ -560,4 +576,5 @@
+     }
+ 
++#endif
+     if (inlink->w < 640 || inlink->h < 480) {
+         av_log(inlink->dst, AV_LOG_ERROR, "min supported resolution is 640x480\n");
+@@ -567,4 +584,14 @@
+     s->ww = 300;
+     s->wh = 300 * 1.6;
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++    uint64_t x, y, clipped;
++    if (!vive_pixscope_region(inlink->w, inlink->h, s->w, s->h, av_float2int(s->xpos),
++                              av_float2int(s->ypos), &x, &y, &clipped))
++        return AVERROR_BUG;
++    s->x = x;
++    s->y = y;
++    if (clipped)
++        av_log(inlink->dst, AV_LOG_WARNING, "scope position is out of range, clipping\n");
++#else
+     s->x = s->xpos * (inlink->w - 1);
+     s->y = s->ypos * (inlink->h - 1);
+@@ -575,4 +602,5 @@
+     }
+ 
++#endif
+     return 0;
+ }
+@@ -580,4 +608,7 @@
+ #define SQR(x) ((x)*(x))
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++#include "vive_video_datascope/pix_adapter.h"
++#else
+ static int pixscope_filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -724,4 +755,6 @@
+     return ff_filter_frame(outlink, out);
+ }
++
++#endif
+ 
+ static int pixscope_process_command(AVFilterContext *ctx, const char *cmd, const char *args,
+@@ -799,4 +832,8 @@
+     int nb_values;
+     PixelValues  *values;
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++    uint8_t geometry[64];
++    uint64_t capacity;
++#endif
+ 
+     void (*pick_color)(FFDrawContext *draw, FFDrawColor *color, AVFrame *in, int x, int y, int *value);
+@@ -832,4 +869,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++#include "vive_video_datascope/osc_adapter.h"
++#else
+ static void draw_line(FFDrawContext *draw, int x0, int y0, int x1, int y1,
+                       AVFrame *out, FFDrawColor *color)
+@@ -940,4 +980,6 @@
+ }
+ 
++#endif
++
+ static int oscilloscope_config_input(AVFilterLink *inlink)
+ {
+@@ -981,4 +1023,9 @@
+     }
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++    if (!vive_oscilloscope_capacity(inlink->w, inlink->h, &s->capacity))
++        return AVERROR_BUG;
++    size = s->capacity;
++#else
+     if (s->draw.desc->comp[0].depth <= 8) {
+         s->pick_color = pick_color8;
+@@ -992,13 +1039,19 @@
+     size = hypot(inlink->w, inlink->h);
+ 
++#endif
+     s->values = av_calloc(size, sizeof(*s->values));
+     if (!s->values)
+         return AVERROR(ENOMEM);
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++    return update_oscilloscope(inlink->dst);
++#else
+     update_oscilloscope(inlink->dst);
+ 
+     return 0;
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_VIDEO_DATASCOPE
+ static void draw_scope(OscilloscopeContext *s, int x0, int y0, int x1, int y1,
+                        AVFrame *out, PixelValues *p, int state)
+@@ -1126,4 +1179,6 @@
+ }
+ 
++#endif
++
+ static int oscilloscope_process_command(AVFilterContext *ctx, const char *cmd, const char *args,
+                                         char *res, int res_len, int flags)
+@@ -1135,7 +1190,11 @@
+         return ret;
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++    return update_oscilloscope(ctx);
++#else
+     update_oscilloscope(ctx);
+ 
+     return 0;
++#endif
+ }
+ 

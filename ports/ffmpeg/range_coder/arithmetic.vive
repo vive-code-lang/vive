@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg range coding, copyright Michael Niedermayer.
+import probability.vive
+places: word
+arithmetic wrapping
+
+extern c publish_bytes output offset touched leading repeated = ff_vive_rac_publish
+extern c next_byte input -> byte = ff_vive_rac_byte
+
+fn rac_start source:bytes length decoder -> low width pos end hold pending overread
+  initial, used, stop = 0, 0, length
+  if decoder != 0
+    used = 2
+    initial = Word(source.u16be[0])
+    if initial >= 65280
+      initial, stop = 65280, used
+  return initial, 65280, used, stop, 0xffffffffffffffff, 0, 0
+
+fn rac_refill source available low width -> next span used virtual
+  l, r = low<<8, width<<8
+  if available == 0 || (available>>63) != 0 return l, r, 0, 1
+  byte = next_byte(source)?
+  return l+byte, r, 1, 0
+
+fn rac_get source available low width probability zero one -> next span used virtual model bit
+  below, above = rac_partition(width,probability)?
+  if low < below
+    l, r, p, b = low, below, zero, 0
+  else
+    l, r, p, b = low-below, above, one, 1
+  n, over = 0, 0
+  if r < 256
+    l, r, n, over = rac_refill(source,available,l,r)?
+  return l, r, n, over, p, b
+
+# A byte can be written while the cursor stays in place: FFmpeg stores the
+# tentative first byte even before there is a deferred byte to advance past.
+private fn emit output offset low width deferred pending -> next span hold count used
+  if low >= 65281 && low < 65536
+    return (low&255)<<8, width<<8, deferred, pending+1, 0
+  carry = if low >= 65536 then 1 else 0
+  fill = if carry != 0 then 0 else 255
+  first = (deferred+carry) & 255
+  if (deferred & 0x80000000) != 0
+    n = pending
+    if pending != 0
+      first = fill
+  else
+    n = pending+1
+  touched = max(1,n)
+  publish_bytes(output,offset,touched,first,fill)?
+  return (low&255)<<8, width<<8, low>>8, 0, n
+
+fn rac_write_bytes edit dst:mutbytes leading repeated
+  dst[0] = leading
+  for i in 1..dst.len
+    dst[i] = repeated
+
+fn rac_renorm output low width deferred pending -> next span hold count used
+  next, span, hold, count, used = emit(output,0,low,width,deferred,pending)?
+
+private fn put output offset low width deferred pending probability bit -> next span hold count used
+  below, above = rac_partition(width,probability)?
+  l, r = low, below
+  if bit != 0
+    l, r = low+below, above
+  if r >= 256 return l, r, deferred, pending, 0
+  next, span, hold, count, used = emit(output,offset,l,r,deferred,pending)?
+
+fn rac_put output low width deferred pending probability bit zero one -> next span hold count used model
+  next, span, hold, count, used = put(output,0,low,width,deferred,pending,probability,bit)?
+  model = if bit == 0 then zero else one
+
+fn rac_finish output low width deferred pending version -> next span hold count used
+  l, r, d, c, pos = low, width, deferred, pending, 0
+  if version == 1
+    l, r, d, c, pos = put(output,0,l,r,d,c,129,0)?
+  l, r, d, c, n = emit(output,pos,l+255,255,d,c)?
+  pos += n
+  l, r, d, c, n = emit(output,pos,l,255,d,c)?
+  return l, r, d, c, pos+n
+
+fn rac_count written deferred pending width -> bits
+  byte_count = written + pending
+  if (deferred & 0x80000000) == 0
+    byte_count += 1
+  top, shift = width, 0
+  while top > 1
+    top >>= 1
+    shift += 1
+  return 8*byte_count-shift

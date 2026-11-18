@@ -4079,5 +4079,32 @@
       "inventory": "docs/artifacts/inventories/returned-match-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "ffmpeg-811-surface-functional-checkpoint": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-811-surface-functional-checkpoint-20261117.tar.gz",
+      "directory": "ports/ffmpeg/checkpoints/2026-11-17/receipts",
+      "bytes": 6224977,
+      "source_revision": "5d987402c84957f9859a67caa149c4b697d7b605"
+    }
+  ],
+  "ffmpeg-811-linux-software-fate": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-811-linux-software-fate-20261117.tar.gz",
+      "directory": "ports/ffmpeg/checkpoints/2026-11-17/linux-receipts",
+      "bytes": 14013234,
+      "source_revision": "863d1dd73dcda7df1e7c50cabc5e5e44451a6b89"
+    }
+  ],
+  "vorbis-811-registered-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "vorbis-811-registered-20261117.tar.gz",
+      "directory": "ports/ffmpeg/vorbis/receipts",
+      "bytes": 1575206,
+      "source_revision": "596aa968f8764249ea82844578e0cac0650caba7"
+    }
   ]
 }

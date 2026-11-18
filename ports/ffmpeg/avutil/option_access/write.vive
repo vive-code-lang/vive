@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/opt.c, Copyright (c) 2005 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c lookup object name search -> descriptor target = ff_vive_access_lookup
+extern c metadata descriptor -> kind flags offset = ff_vive_access_metadata
+extern c state_offset object -> offset = ff_vive_access_state_offset
+extern c state_at address -> flags = ff_vive_access_state_at
+extern c report_type object descriptor expected = ff_vive_access_report_type
+extern c report_state object descriptor = ff_vive_access_report_state
+extern c report_deprecated object descriptor name = ff_vive_access_report_deprecated
+
+# A target's state flag field wins over its parent's, even when the target
+# is still uninitialized. Callers publish output pointers only on success.
+fn ff_opt_write_target object name search required missing invalid -> status descriptor target place
+  item, owner = lookup(object, name, search)?
+  if !item || !owner return missing, 0, 0, 0
+  kind, flags, offset = metadata(item)?
+  if flags & 128 return invalid, 0, 0, 0
+  if required && kind != required
+    report_type object item required ?
+    return invalid, 0, 0, 0
+  if !(flags & 32768)
+    checked = owner
+    field = state_offset(checked)?
+    if !field && owner != object
+      checked = object
+      field = state_offset(checked)?
+    if field
+      address = checked + field
+      state = state_at(address)?
+      if state & 1
+        report_state object item ?
+        return invalid, 0, 0, 0
+  if flags & 131072
+    report_deprecated object item name ?
+  return 0, item, owner, owner + offset

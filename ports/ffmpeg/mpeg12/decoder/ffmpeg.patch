@@ -1,0 +1,273 @@
+--- a/configure
++++ b/configure
+@@ -220,6 +220,7 @@
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
++  --enable-libvive-mpeg12-decoder use Surface MPEG video decoding [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+   --enable-libcaca         enable textual display using libcaca [no]
+   --enable-libcelt         enable CELT decoding via libcelt [no]
+@@ -2038,6 +2039,7 @@
+     libaribcaption
+     libass
+     libbluray
++    libvive_mpeg12_decoder
+     libbs2b
+     libcaca
+     libcelt
+@@ -7242,6 +7244,8 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
++enabled libvive_mpeg12_decoder && { require libvive_mpeg12_decoder vive_mpeg12_decoder.h vive_mpeg12_sequence_fields -lvive_mpeg12_decoder;
++    avcodec_extralibs="$avcodec_extralibs libvive_mpeg12_decoder_extralibs"; }
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+ enabled libcelt           && require libcelt celt/celt.h celt_decode -lcelt0 &&
+                              { check_lib libcelt celt/celt.h celt_decoder_create_custom -lcelt0 ||
+--- a/libavcodec/mpeg12dec.c
++++ b/libavcodec/mpeg12dec.c
+@@ -836,6 +836,10 @@
+     AV_PIX_FMT_NONE
+ };
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++#include "mpeg12_decoder_adapter.h"
++#include "mpeg12_parameters_adapter.h"
++#else
+ static enum AVPixelFormat mpeg_get_pixelformat(AVCodecContext *avctx)
+ {
+     Mpeg1Context *s1  = avctx->priv_data;
+@@ -974,6 +978,8 @@
+     return 0;
+ }
+ 
++#endif
++#if !CONFIG_LIBVIVE_MPEG12_DECODER
+ static int mpeg1_decode_picture(AVCodecContext *avctx, const uint8_t *buf,
+                                 int buf_size)
+ {
+@@ -1221,6 +1227,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static int mpeg_field_start(Mpeg1Context *s1, const uint8_t *buf, int buf_size)
+ {
+     MPVContext *const s = &s1->slice.c;
+@@ -1228,6 +1236,14 @@
+     int second_field = 0;
+     int ret;
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++    uint64_t phase, repeat;
++    if (!vive_mpeg12_field_plan(s->mb_width, s->mb_height, buf_size, avctx->flags2 & AV_CODEC_FLAG2_CHUNKS,
++                                s->first_field, s->picture_structure, s->repeat_first_field, s->progressive_sequence,
++                                s->top_field_first, s->progressive_frame, &phase, &repeat) || !phase)
++        return AVERROR_INVALIDDATA;
++    if (phase == 1) {
++#else
+     if (!(avctx->flags2 & AV_CODEC_FLAG2_CHUNKS)) {
+         if (s->mb_width * s->mb_height * 11LL / (33 * 2 * 8) > buf_size)
+             return AVERROR_INVALIDDATA;
+@@ -1235,6 +1251,7 @@
+ 
+     /* start frame decoding */
+     if (s->first_field || s->picture_structure == PICT_FRAME) {
++#endif
+         AVFrameSideData *pan_scan;
+ 
+         if ((ret = ff_mpv_frame_start(s, avctx)) < 0)
+@@ -1255,6 +1272,9 @@
+ 
+         ff_mpeg_er_frame_start(s);
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++        s->cur_pic.ptr->f->repeat_pict = repeat;
++#else
+         /* first check if we must repeat the frame */
+         s->cur_pic.ptr->f->repeat_pict = 0;
+         if (s->repeat_first_field) {
+@@ -1268,6 +1288,7 @@
+             }
+         }
+ 
++#endif
+         ret = ff_frame_new_side_data(s->avctx, s->cur_pic.ptr->f,
+                                      AV_FRAME_DATA_PANSCAN, sizeof(s1->pan_scan),
+                                      &pan_scan);
+@@ -1675,12 +1696,19 @@
+         buf        = avpriv_find_start_code(buf, end, &start_code);
+         if (start_code < SLICE_MIN_START_CODE || start_code > SLICE_MAX_START_CODE)
+             return AVERROR_INVALIDDATA;
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++        uint64_t row;
++        vive_mpeg12_slice_y(start_code, *buf, s->c.mb_height, s->c.picture_structure,
++                            s->c.codec_id == AV_CODEC_ID_MPEG1VIDEO, &row);
++        mb_y = row;
++#else
+         mb_y       = start_code - SLICE_MIN_START_CODE;
+         if (s->c.codec_id != AV_CODEC_ID_MPEG1VIDEO && s->c.mb_height > 2800/16)
+             mb_y += (*buf&0xE0)<<2;
+         mb_y <<= field_pic;
+         if (s->c.picture_structure == PICT_BOTTOM_FIELD)
+             mb_y++;
++#endif
+         if (mb_y >= s->c.end_mb_y)
+             return AVERROR_INVALIDDATA;
+     }
+@@ -1707,6 +1735,25 @@
+         }
+     }
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++    uint64_t phase;
++    vive_mpeg12_output_frame(s->first_field, s1->first_slice, s->pict_type, s->low_delay,
++                             !!s->last_pic.ptr, s->last_pic.ptr && !s->last_pic.ptr->dummy, &phase);
++    if (!phase)
++        return 0;
++    ff_er_frame_end(&s->er, NULL);
++    ff_mpv_frame_end(s);
++    if (phase != 3) {
++        MPVPicture *output = phase == 1 ? s->cur_pic.ptr : s->last_pic.ptr;
++        int ret = av_frame_ref(pict, output->f);
++        if (ret < 0)
++            return ret;
++        ff_print_debug_info(s, output, pict);
++        ff_mpv_export_qp_table(s, pict, output, FF_MPV_QSCALE_TYPE_MPEG2);
++        *got_output = 1;
++    }
++    return 1;
++#else
+     /* end of slice reached */
+     if (/* s->mb_y << field_pic == s->mb_height && */ !s->first_field && !s1->first_slice) {
+         /* end of image */
+@@ -1738,8 +1785,10 @@
+     } else {
+         return 0;
+     }
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_MPEG12_DECODER
+ static int mpeg1_decode_sequence(AVCodecContext *avctx,
+                                  const uint8_t *buf, int buf_size)
+ {
+@@ -1830,11 +1879,16 @@
+     return 0;
+ }
+ 
++#endif
++
+ static int vcr2_init_sequence(AVCodecContext *avctx)
+ {
+     Mpeg1Context *s1  = avctx->priv_data;
+     MPVContext *const s = &s1->slice.c;
+-    int i, v, ret;
++    int ret;
++#if !CONFIG_LIBVIVE_MPEG12_DECODER
++    int i, v;
++#endif
+ 
+     /* start new MPEG-1 context decoding */
+     if (s->context_initialized)
+@@ -1853,6 +1907,9 @@
+         for (int i = 0; i < s->slice_context_count; i++)
+             ff_mpv_framesize_disable(&s->thread_context[i]->sc);
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++    vive_mpeg12_default_matrices(MPEG12_MATRICES(s), MPEG12_DEFAULTS, MPEG12_IN(s->idsp.idct_permutation), HAVE_BIGENDIAN);
++#else
+     for (i = 0; i < 64; i++) {
+         int j = s->idsp.idct_permutation[i];
+         v = ff_mpeg1_default_intra_matrix[i];
+@@ -1863,6 +1920,8 @@
+         s->inter_matrix[j]        = v;
+         s->chroma_inter_matrix[j] = v;
+     }
++
++#endif
+ 
+     s->progressive_sequence  = 1;
+     s->progressive_frame     = 1;
+@@ -1900,6 +1959,9 @@
+ #endif
+ }
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++#include "mpeg12_userdata_adapter.h"
++#else
+ static int mpeg_decode_a53_cc(AVCodecContext *avctx,
+                               const uint8_t *p, int buf_size)
+ {
+@@ -2174,6 +2236,9 @@
+     }
+ }
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_MPEG12_DECODER
+ static int mpeg_decode_gop(AVCodecContext *avctx,
+                             const uint8_t *buf, int buf_size)
+ {
+@@ -2205,6 +2270,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ static void mpeg12_execute_slice_threads(AVCodecContext *avctx,
+                                          Mpeg1Context *const s)
+@@ -2235,6 +2302,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++#include "mpeg12_dispatch_adapter.h"
++#else
+ static int decode_chunks(AVCodecContext *avctx, AVFrame *picture,
+                          int *got_output, const uint8_t *buf, int buf_size)
+ {
+@@ -2553,6 +2623,8 @@
+     }
+ }
+ 
++#endif
++
+ static int mpeg_decode_frame(AVCodecContext *avctx, AVFrame *picture,
+                              int *got_output, AVPacket *avpkt)
+ {
+@@ -2562,7 +2634,16 @@
+     Mpeg1Context *s = avctx->priv_data;
+     MPVContext *const s2 = &s->slice.c;
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++    uint64_t action;
++    if (!vive_mpeg12_packet_kind(buf, buf_size, buf_size, s2->context_initialized,
++                                 s2->codec_tag == MKTAG('V','C','R','2'), s2->codec_tag == MKTAG('B','W','1','0'),
++                                 &action))
++        return AVERROR_INVALIDDATA;
++    if (action == 1) {
++#else
+     if (buf_size == 0 || (buf_size == 4 && AV_RB32(buf) == SEQ_END_CODE)) {
++#endif
+         /* special case for last picture */
+         if (s2->low_delay == 0 && s2->next_pic.ptr) {
+             int ret = av_frame_ref(picture, s2->next_pic.ptr->f);
+@@ -2576,8 +2657,12 @@
+         return buf_size;
+     }
+ 
++#if CONFIG_LIBVIVE_MPEG12_DECODER
++    if (action == 2)
++#else
+     if (!s2->context_initialized &&
+         (s2->codec_tag == AV_RL32("VCR2") || s2->codec_tag == AV_RL32("BW10")))
++#endif
+         vcr2_init_sequence(avctx);
+ 
+     s->slice_count = 0;

@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg vectorscope, Copyright (c) 2015 Paul B Mahol.
+import ../scope_samples.vive
+places: word
+arithmetic wrapping
+
+private ambient complement f32.native_expr bits(0x3f800000) - x0
+private ambient mix f32.native_expr from_i32(x0) * x1 + from_i32(x2) * x3
+private ambient trunc f32.trunc_i32
+
+private fn blend plane:mutbytes at target invert op rest wide big
+  old = scope_load(plane,at,wide,big)?
+  v = if invert then target - old else target
+  let a b next:f32
+  fp.from_bits a rest ?
+  fp.from_bits b op ?
+  invoke mix old a v b next ?
+  value = trunc(next)?
+  scope_store plane at wide big value ?
+
+private fn dots plane:mutbytes x y stride value invert op rest wide big
+  center = y * stride + (x << wide)
+  # Coordinates lie on the outer corners of a seven-pixel square.
+  static for (dx,dy) in [(0,1),(6,1),(0,5),(6,5),(0,0),(6,0),(1,0),(5,0),(0,6),(6,6),(1,6),(5,6)]
+    at = center + (dy - 3) * stride + ((dx - 3) << wide)
+    blend plane at value invert op rest wide big ?
+
+private fn coordinate coords:bytes mark component big -> value
+  return coords.u16(big)[(mark * 3 + component) * 2]?
+
+private fn label mark -> chars
+  if mark == 0 return 82
+  if mark == 1 return 66
+  if mark == 2 return 0x7943
+  if mark == 3 return 0x6c59
+  if mark == 4 return 71
+  return 0x674d
+
+private fn label_start value size wide -> at
+  threshold = if wide then (size - 1) >> 1 else 128
+  if value > threshold return min(value + 8,size - 9)
+  if value < 14 return 0
+  return min(value - 14,size - 9)
+
+private fn glyphs plane:mutbytes font:bytes chars x y stride value invert op rest wide big
+  letters = chars
+  pos = x
+  while letters
+    code = letters & 255
+    for r in 0..8
+      mask = font[code * 8 + 7 - r]
+      for col in 0..8
+        if mask & (128 >> col)
+          at = (y + r) * stride + ((pos + col) << wide)
+          blend plane at value invert op rest wide big ?
+    pos += 8
+    letters >>= 8
+
+private fn dot_role plane:mutbytes stride p role value x y type op rest wide big
+  if p != role return
+  invert = type == 3 && (p != 3 || !wide)
+  dots plane x y stride value invert op rest wide big ?
+
+fn vectorscope_graticule plane:mutbytes coords font:bytes p stride size px py pd type flags op big
+  wide = size > 256
+  top = size - 1
+  let opacity other:f32
+  fp.from_bits opacity op ?
+  invoke complement opacity other ?
+  rest = other.bits
+  for mark in 0..14
+    if mark < 12 || (mark == 12 && (flags & 1)) || (mark == 13 && (flags & 2))
+      x = coordinate(coords,mark,px,big)?
+      y = coordinate(coords,mark,py,big)?
+      if type == 1
+        value = if p == 0 then size >> 1 else if p == 3 then top else 0
+        dots plane x y stride value 0 op rest wide big ?
+      else
+        dmark = if !wide && mark == 13 then 12 else mark
+        d = if type == 3 then top else coordinate(coords,dmark,pd,big)?
+        dx = if type == 3 then top else x
+        dy = if type == 3 then top else y
+        dot_role plane stride p pd d x y type op rest wide big ?
+        dot_role plane stride p px dx x y type op rest wide big ?
+        dot_role plane stride p py dy x y type op rest wide big ?
+        dot_role plane stride p 3 top x y type op rest wide big ?
+  if !(flags & 4) return
+  for mark in 0..6
+    x = coordinate(coords,mark,px,big)?
+    y = coordinate(coords,mark,py,big)?
+    value = top
+    if type == 1
+      value = if p == 0 then size >> 1 else if p == 3 then top else 0
+    if type == 2
+      value = if p == 3 then top else 0
+      if p == pd
+        value = coordinate(coords,mark,pd,big)?
+      if p == px
+        value = x
+      if p == py
+        value = y
+    ax = label_start(x,size,wide)?
+    ay = label_start(y,size,wide)?
+    glyphs(plane,font,label(mark)?,ax,ay,stride,value,type == 3,op,rest,wide,big)?

@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg waveform, Copyright (c) 2012-2016 Paul B Mahol and (c) 2013 Marton Balint.
+places: word
+arithmetic wrapping
+
+extern c formats_in ctx group -> code = vwf_formats_in
+extern c format_at ctx output index -> rgb depth channels = vwf_format_at
+extern c formats_out ctx group index -> code = vwf_formats_out
+extern c alloc job -> ok = vwf_allocate
+extern c release job = vwf_release
+extern c submit job -> code = vwf_submit
+extern c fill job plane top value = vwf_fill
+extern c run_slices job component plane ox oy amount tint0 tint1 = vwf_jobs
+extern c outline job plane target extent start end offset envelope column top bg = vwf_outline
+extern c grid job plane component ox oy span = vwf_grid
+extern c lowpass job src dst sx sy index jobs = vwf_lowpass
+extern c tint_plane job plane sx sy tint index jobs = vwf_tint
+extern c components job p0 p1 p2 dst shift_x shift_y role index jobs = vwf_components
+
+private ambient scale f32.native_expr x0 * from_i32(x1)
+private ambient tint_scale f32.native_expr bits(0x3f000000) * (x0 + bits(0x3f800000)) * from_i32(x1)
+private ambient trunc f32.trunc_i32
+
+private fn scaled bits top tint -> value
+  let p v:f32
+  fp.from_bits p bits ?
+  if tint
+    invoke tint_scale p top v ?
+  else
+    invoke scale p top v ?
+  invoke trunc v value ?
+
+private fn chroma c shift -> value = if c == 1 || c == 2 then shift else 0
+
+fn waveform_formats ctx filter input count bound again -> code
+  if !count return again
+  if !bound
+    group = if !filter then 0 else if filter == 4 || filter == 5 then 2 else 1
+    status = formats_in(ctx,group)?
+    if status >> 63 return status
+  format_at ctx 0 0 rgb bits comps ?
+  format_at ctx 1 0 bound_rgb bound_bits bound_comps ?
+  if bits != bound_bits || comps != bound_comps return again
+  if !input
+    for i in 1..count
+      format_at ctx 0 i next depth channels ?
+      if next != rgb || depth != bits return again
+      drop next, depth, channels
+  if bits != 8 && bits != 9 && bits != 10 && bits != 12 return again
+  group = if !filter && comps == 1 then 0 else if rgb && comps > 2 then 1 else 2
+  if group == 2 && comps < 3 return again
+  index = if bits == 12 then 3 else bits - 8
+  formats_out ctx group index code ?
+
+fn waveform_model bits filter scale_kind -> size table
+  n = 1 << bits
+  factor = if filter == 1 then 3 else if filter == 2 || filter >= 6 then 2 else 1
+  group = if filter == 1 then 2 else if filter == 2 || filter >= 6 then 1 else if filter == 3 && !scale_kind then 3 else 0
+  index = if bits == 12 then 3 else bits - 8
+  return n * factor, (group * 3 + scale_kind) * 4 + index
+
+fn waveform_dimensions w h n mask size column display fit -> count width height extent numerator denominator
+  enabled = 0
+  for c in 0..n
+    enabled += (mask >> c) & 1
+  stack = if display == 1 then max(enabled,1) else 1
+  parade = if display == 2 then max(enabled,1) else 1
+  if column
+    num = if fit then size * enabled else 1
+    den = if fit then h else 1
+    return enabled, w * parade, size * stack, w, num, den
+  num = if fit then w else 1
+  den = if fit then size * enabled else 1
+  return enabled, size * stack, h * parade, h, num, den
+
+fn waveform_slice job k p0 n filter display rgb hs vs has_chroma t0 t1 index jobs
+  x0 = chroma(k,hs)?
+  y0 = chroma(k,vs)?
+  if !filter
+    dst = if rgb || !display then p0 else 0
+    lowpass job p0 dst x0 y0 index jobs ?
+    if display && !rgb && has_chroma
+      tint_plane job 1 x0 y0 t0 index jobs ?
+      tint_plane job 2 x0 y0 t1 index jobs ?
+    return
+  p1 = (p0 + 1) % n
+  p2 = (p0 + 2) % n
+  k1 = (k + 1) % n
+  k2 = (k + 2) % n
+  sx = x0 | (chroma(k1,hs)? << 8) | (chroma(k2,hs)? << 16)
+  sy = y0 | (chroma(k1,vs)? << 8) | (chroma(k2,vs)? << 16)
+  outputs = if filter == 1 then 2 else if filter == 3 then 1 else 3
+  for role in 0..outputs
+    dst = if role == 0 then p0 else if role == 1 then p1 else p2
+    components job p0 p1 p2 dst sx sy role index jobs ?
+
+private fn background plane rgb alpha -> value
+  if plane == 3 return alpha
+  if rgb || !plane return 0
+  return 127
+
+fn waveform_frame job width height size top n dn map dmap mask column display rgb filter env grat amount_bits opacity ft0 ft1 oom -> code
+  if !alloc(job)?
+    release job ?
+    return oom
+  amount = scaled(amount_bits,top,0)?
+  alpha = scaled(opacity,top,0)? & 255
+  t0 = scaled(ft0,size - 1,1)?
+  t1 = scaled(ft1,size - 1,1)?
+  mult = (top + 1) >> 8
+  for k in 0..dn
+    p = (dmap >> (k * 8)) & 255
+    value = background(k,rgb,alpha)? * mult
+    fill job p top value ?
+  extent = if column then width else height
+  idx = 0
+  for k in 0..n
+    if mask & (1 << k)
+      p = (map >> (k * 8)) & 255
+      stacked = if display == 1 then size * idx else 0
+      across = if display == 2 then extent * idx else 0
+      ox = if column then across else stacked
+      oy = if column then stacked else across
+      run_slices job k p ox oy amount t0 t1 ?
+      if env
+        targets = if filter == 1 then 2 else if filter == 2 || filter >= 6 then 3 else 1
+        for j in 0..targets
+          target = (p + j) % n
+          if !filter && !rgb && display
+            target = 0
+          bg = background(target,rgb,alpha)? * mult
+          outline(job,p,target,extent,stacked,stacked + size - 1,across,env,column,top,bg)?
+      idx += 1
+  if grat
+    idx = 0
+    for k in 0..n
+      if mask & (1 << k)
+        if display || !idx
+          component = if rgb then 0 else k
+          stacked = if display == 1 then size * idx else 0
+          across = if display == 2 then extent * idx else 0
+          ox = if column then across else stacked
+          oy = if column then stacked else across
+          for p in 0..dn
+            grid job p component ox oy extent ?
+        idx += 1
+  release job ?
+  submit job code ?

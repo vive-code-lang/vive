@@ -1,0 +1,19 @@
+--- a/libavfilter/af_aiir.c
++++ b/libavfilter/af_aiir.c
+@@ -1158,5 +1158,5 @@
+         const int nb_b = s->iir[ch].nb_ab[0];
+         const int nb_a = s->iir[ch].nb_ab[1];
+-        double w = i * M_PI / (s->w - 1);
++        double w = s->w > 1 ? i * M_PI / (s->w - 1) : 0.;
+         double m, p;
+ 
+@@ -1191,5 +1191,8 @@
+         max_delay = fmax(max_delay, delay[i + 1]);
+     }
+-    delay[0] = delay[1];
++    if (s->w == 1)
++        min_delay = max_delay = delay[0] = 0.;
++    else
++        delay[0] = delay[1];
+ 
+     for (i = 0; i < s->w; i++) {

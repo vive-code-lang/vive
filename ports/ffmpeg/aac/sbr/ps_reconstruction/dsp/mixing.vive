@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Per-sample parametric stereo power and mixing matrix updates, FFmpeg (c) 2010 Alex Converse.
+family PSMixing(kind, energy_add)
+  places: word
+  arithmetic wrapping
+
+  fn aac_psdsp_energy_{kind} dst:mutbytes, src:bytes, count big
+    for i in 0..count
+      re = src.u32(big)[i * 8]
+      im = src.u32(big)[i * 8 + 4]
+      mag = psd_{kind}_dot(re, re, im, im, 28)?
+      acc = dst.u32(big)[i * 4]
+      dst.u32(big)[i * 4] = energy_add(acc, mag)?
+
+  # h and step describe the complex mixing matrix at the envelope boundary.
+  # Advance a local copy at every slot, leaving the boundary state untouched.
+  fn aac_psdsp_interpolate_{kind} left right coeff:mutbytes, h step:bytes, phase count big
+    words = 4 + 4 * phase
+    for k in 0..words
+      coeff.u32(big)[k * 4] = h.u32(big)[k * 4]
+    for n in 0..count
+      for k in 0..words
+        a = coeff.u32(big)[k * 4]
+        b = step.u32(big)[k * 4]
+        coeff.u32(big)[k * 4] = ps_{kind}_add(a, b)?
+      at = n * 8
+      lr = left.u32(big)[at]
+      li = left.u32(big)[at + 4]
+      rr = right.u32(big)[at]
+      ri = right.u32(big)[at + 4]
+      for k in 0..2
+        a = coeff.u32(big)[k * 4]
+        b = coeff.u32(big)[(k + 2) * 4]
+        if phase
+          c = coeff.u32(big)[(k + 4) * 4]
+          d = coeff.u32(big)[(k + 6) * 4]
+          re = psd_{kind}_mix_sub(a, lr, b, rr, c, li, d, ri)?
+          im = psd_{kind}_mix_add(a, li, b, ri, c, lr, d, rr)?
+        else
+          re = psd_{kind}_dot(a, lr, b, rr, 30)?
+          im = psd_{kind}_dot(a, li, b, ri, 30)?
+        if k
+          right.u32(big)[at] = re
+          right.u32(big)[at + 4] = im
+        else
+          left.u32(big)[at] = re
+          left.u32(big)[at + 4] = im

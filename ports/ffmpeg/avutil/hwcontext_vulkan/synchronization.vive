@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhws
+
+extern c chroma format -> rgb planar sx sy = ff_vkhws_chroma
+
+private fn ceil_shift n bits -> out
+  negated = 0 - n
+  sar shifted negated bits 64
+  return 0 - shifted
+
+fn extent fmt width height plane -> w h
+  if !plane || plane == 3 return width, height
+  rgb, planar, sx, sy = chroma(fmt)?
+  if rgb || !planar return width, height
+  cols = ceil_shift(width, sx)?
+  rows = ceil_shift(height, sy)?
+  return cols, rows
+
+extern c image_usage job -> host = ff_vkhws_image_usage
+extern c attributes layout_kind access_kind -> layout access = ff_vkhws_attributes
+extern c host_layout_count job -> count = ff_vkhws_host_layout_count
+extern c host_layout job i -> layout = ff_vkhws_host_layout
+extern c image_count job -> n = ff_vkhws_image_count
+extern c transition_record job i layout = ff_vkhws_transition_record
+extern c transition job n -> vk_status = ff_vkhws_transition
+extern c log_error job status = ff_vkhws_log_error
+extern c families job -> count first ignored = ff_vkhws_families
+extern c acquire job = ff_vkhws_acquire
+extern c begin job = ff_vkhws_begin
+extern c add_dependency job -> status = ff_vkhws_add_dependency
+extern c barrier job access layout family = ff_vkhws_barrier
+extern c record_barrier job = ff_vkhws_record_barrier
+extern c submit job -> status = ff_vkhws_submit
+extern c discard job = ff_vkhws_discard
+
+private fn props mode -> layout access
+  # Layout families are general, transfer-destination, decode-destination,
+  # decode-DPB and encode-DPB. Access is transfer write, transfer read/write
+  # or external memory read/write.
+  layout_kind = 0
+  access_kind = 0
+  if mode == 1
+    layout_kind = 1
+  if mode == 2 || mode == 3
+    access_kind = 2
+  if mode == 4
+    layout_kind = 2
+  if mode == 5 || mode == 6
+    layout_kind = mode - 2
+    access_kind = 1
+  l, a = attributes(layout_kind, access_kind)?
+  return l, a
+
+private fn host job layout unsupported external_error -> code
+  count = host_layout_count(job)?
+  i = 0
+  while i < count
+    allowed = host_layout(job, i)?
+    if allowed == layout
+      goto transition_images
+    i += 1
+  return unsupported
+  transition_images:
+  images = image_count(job)?
+  i = 0
+  while i < images
+    transition_record job i layout ?
+    i += 1
+  status = transition(job, images)?
+  if status
+    log_error job status ?
+    return external_error
+  return 0
+
+private fn queue job layout access -> code
+  count, first, ignored = families(job)?
+  family = first
+  if count > 1
+    family = ignored
+  acquire job ?
+  begin job ?
+  status = add_dependency(job)?
+  if status >> 63 return status
+  barrier job access layout family ?
+  record_barrier job ?
+  status = submit(job)?
+  if status >> 63 return status
+  discard job ?
+  return 0
+
+fn prepare job mode unsupported external_error -> code
+  use_host = image_usage(job)?
+  if !use_host || mode == 2 || mode == 3 return 0
+  layout, access = props(mode)?
+  status = host(job, layout, unsupported, external_error)?
+  if status != unsupported return status
+  return queue(job, layout, access)?

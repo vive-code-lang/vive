@@ -23,11 +23,16 @@ static inline int ff_vive_lmcs_derive(VVCLMCS *lmcs,const H266RawAPS *a,const H2
     return status;
 }
 
-static inline void ff_vive_lmcs_pixels(uint8_t *dst,ptrdiff_t stride,int w,int h,const void *lut,int depth)
+static inline int ff_vive_lmcs_pixels(uint8_t *dst, ptrdiff_t stride, int w, int h,
+                                      const void *lut, int depth)
 {
-    int unit=1+(depth>8);
-    size_t last=(h-1)*(stride<0?-stride:stride),origin=stride<0?last:0;
-    av_assert0(vive_vvc_lmcs_luma(dst-origin,last+w*unit,lut,(1u<<depth)*unit,origin,stride,w,h,depth,HAVE_BIGENDIAN));
+    if (!w || !h)
+        return 0;
+    const int unit = 1 + (depth > 8);
+    const size_t last = (size_t)(h - 1) * (stride < 0 ? -stride : stride);
+    const size_t origin = stride < 0 ? last : 0;
+    return vive_vvc_lmcs_luma(dst - origin, last + w * unit, lut, (1U << depth) * unit,
+                              origin, stride, w, h, depth, HAVE_BIGENDIAN) ? 0 : AVERROR_INVALIDDATA;
 }
 
 static inline void ff_vive_lmcs_coeffs(VVCLocalContext *lc,int *v,int w,int h,int x,int y,int depth)

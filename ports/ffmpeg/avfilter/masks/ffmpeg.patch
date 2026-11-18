@@ -1,0 +1,349 @@
+--- a/configure
++++ b/configure
+@@ -239,6 +239,7 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
++  --enable-libvive-video-masks use checked synchronized video mask filters [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+@@ -2051,6 +2052,7 @@
+     libharfbuzz
+     libglslang
+     libgme
++    libvive_video_masks
+     libgsm
+     libiec61883
+     libilbc
+@@ -7276,6 +7278,8 @@
+ fi
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_video_masks && { require libvive_video_masks vive_video_masks.h vive_mask_pixel -lvive_video_masks;
++                                 avfilter_extralibs="$avfilter_extralibs libvive_video_masks_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+--- a/libavfilter/vf_threshold.c
++++ b/libavfilter/vf_threshold.c
+@@ -33,6 +33,10 @@
+ #include "video.h"
+ #include "threshold.h"
+ #include "vf_threshold_init.h"
++
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++#include <mask_frames.h>
++#endif
+ 
+ #define OFFSET(x) offsetof(ThresholdContext, x)
+ #define FLAGS AV_OPT_FLAG_VIDEO_PARAM|AV_OPT_FLAG_FILTERING_PARAM|AV_OPT_FLAG_RUNTIME_PARAM
+@@ -114,6 +118,11 @@
+ 
+ static int process_frame(FFFrameSync *fs)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++    ThresholdContext *s = fs->opaque;
++    const struct ViveMaskSpec spec = { 0, 4, s->nb_planes, s->depth, s->planes, 0, 0 };
++    return ff_vive_mask_event(fs, &spec);
++#else
+     AVFilterContext *ctx = fs->parent;
+     ThresholdContext *s = fs->opaque;
+     AVFilterLink *outlink = ctx->outputs[0];
+@@ -149,6 +158,7 @@
+     out->pts = av_rescale_q(s->fs.pts, s->fs.time_base, outlink->time_base);
+ 
+     return ff_filter_frame(outlink, out);
++#endif
+ }
+ 
+ static int config_input(AVFilterLink *inlink)
+@@ -168,13 +178,19 @@
+     s->width[0]  = s->width[3]  = inlink->w;
+     s->depth = desc->comp[0].depth;
+ 
++#if !CONFIG_LIBVIVE_VIDEO_MASKS
+     ff_threshold_init(s);
++#endif
+ 
+     return 0;
+ }
+ 
+ static int config_output(AVFilterLink *outlink)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++   ThresholdContext *s = outlink->src->priv;
++    return ff_vive_mask_config(outlink, &s->fs, process_frame, 4, EXT_STOP);
++#else
+     AVFilterContext *ctx = outlink->src;
+     ThresholdContext *s = ctx->priv;
+     AVFilterLink *base = ctx->inputs[0];
+@@ -236,6 +252,7 @@
+     outlink->time_base = s->fs.time_base;
+ 
+     return ret;
++#endif
+ }
+ 
+ static int activate(AVFilterContext *ctx)
+--- a/libavfilter/vf_maskedthreshold.c
++++ b/libavfilter/vf_maskedthreshold.c
+@@ -41,6 +41,10 @@
+ 
+     void (*maskedthreshold)(const uint8_t *src, const uint8_t *ref, uint8_t *dst, int threshold, int w);
+ } MaskedThresholdContext;
++
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++#include <mask_frames.h>
++#endif
+ 
+ #define OFFSET(x) offsetof(MaskedThresholdContext, x)
+ #define TFLAGS AV_OPT_FLAG_FILTERING_PARAM|AV_OPT_FLAG_VIDEO_PARAM|AV_OPT_FLAG_RUNTIME_PARAM
+@@ -180,6 +184,11 @@
+ 
+ static int process_frame(FFFrameSync *fs)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++    MaskedThresholdContext *s = fs->opaque;
++    const struct ViveMaskSpec spec = { 1, 2, s->nb_planes, s->depth, s->planes, s->mode, s->threshold };
++    return ff_vive_mask_event(fs, &spec);
++#else
+     AVFilterContext *ctx = fs->parent;
+     MaskedThresholdContext *s = fs->opaque;
+     AVFilterLink *outlink = ctx->outputs[0];
+@@ -212,10 +221,15 @@
+     out->pts = av_rescale_q(s->fs.pts, s->fs.time_base, outlink->time_base);
+ 
+     return ff_filter_frame(outlink, out);
++#endif
+ }
+ 
+ static int config_output(AVFilterLink *outlink)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++   MaskedThresholdContext *s = outlink->src->priv;
++    return ff_vive_mask_config(outlink, &s->fs, process_frame, 2, EXT_INFINITY);
++#else
+     AVFilterContext *ctx = outlink->src;
+     MaskedThresholdContext *s = ctx->priv;
+     AVFilterLink *source = ctx->inputs[0];
+@@ -258,6 +272,7 @@
+     outlink->time_base = s->fs.time_base;
+ 
+     return ret;
++#endif
+ }
+ 
+ static int activate(AVFilterContext *ctx)
+--- a/libavfilter/vf_maskedclamp.c
++++ b/libavfilter/vf_maskedclamp.c
+@@ -26,6 +26,10 @@
+ #include "video.h"
+ #include "framesync.h"
+ #include "maskedclamp.h"
++
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++#include <mask_frames.h>
++#endif
+ 
+ #define OFFSET(x) offsetof(MaskedClampContext, x)
+ #define FLAGS AV_OPT_FLAG_FILTERING_PARAM|AV_OPT_FLAG_VIDEO_PARAM|AV_OPT_FLAG_RUNTIME_PARAM
+@@ -125,6 +129,11 @@
+ 
+ static int process_frame(FFFrameSync *fs)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++    MaskedClampContext *s = fs->opaque;
++    const struct ViveMaskSpec spec = { 2, 3, s->nb_planes, s->depth, s->planes, s->undershoot, s->overshoot };
++    return ff_vive_mask_event(fs, &spec);
++#else
+     AVFilterContext *ctx = fs->parent;
+     MaskedClampContext *s = fs->opaque;
+     AVFilterLink *outlink = ctx->outputs[0];
+@@ -159,6 +168,7 @@
+     out->pts = av_rescale_q(s->fs.pts, s->fs.time_base, outlink->time_base);
+ 
+     return ff_filter_frame(outlink, out);
++#endif
+ }
+ 
+ #define MASKEDCLAMP(type, name)                                                   \
+@@ -203,6 +213,7 @@
+     s->undershoot = FFMIN(s->undershoot, (1 << s->depth) - 1);
+     s->overshoot = FFMIN(s->overshoot, (1 << s->depth) - 1);
+ 
++#if !CONFIG_LIBVIVE_VIDEO_MASKS
+     if (s->depth <= 8)
+         s->dsp.maskedclamp = maskedclamp8;
+     else
+@@ -212,11 +223,16 @@
+     ff_maskedclamp_init_x86(&s->dsp, s->depth);
+ #endif
+ 
++#endif
+     return 0;
+ }
+ 
+ static int config_output(AVFilterLink *outlink)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++   MaskedClampContext *s = outlink->src->priv;
++    return ff_vive_mask_config(outlink, &s->fs, process_frame, 3, EXT_INFINITY);
++#else
+     AVFilterContext *ctx = outlink->src;
+     MaskedClampContext *s = ctx->priv;
+     AVFilterLink *base = ctx->inputs[0];
+@@ -267,6 +283,7 @@
+     outlink->time_base = s->fs.time_base;
+ 
+     return ret;
++#endif
+ }
+ 
+ static int activate(AVFilterContext *ctx)
+--- a/libavfilter/vf_maskedmerge.c
++++ b/libavfilter/vf_maskedmerge.c
+@@ -25,6 +25,10 @@
+ #include "filters.h"
+ #include "video.h"
+ #include "maskedmerge.h"
++
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++#include <mask_frames.h>
++#endif
+ 
+ #define OFFSET(x) offsetof(MaskedMergeContext, x)
+ #define FLAGS AV_OPT_FLAG_FILTERING_PARAM|AV_OPT_FLAG_VIDEO_PARAM|AV_OPT_FLAG_RUNTIME_PARAM
+@@ -103,6 +107,11 @@
+ 
+ static int process_frame(FFFrameSync *fs)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++    MaskedMergeContext *s = fs->opaque;
++    const struct ViveMaskSpec spec = { 3, 3, s->nb_planes, s->depth, s->planes, 0, 0 };
++    return ff_vive_mask_event(fs, &spec);
++#else
+     AVFilterContext *ctx = fs->parent;
+     MaskedMergeContext *s = fs->opaque;
+     AVFilterLink *outlink = ctx->outputs[0];
+@@ -135,6 +144,7 @@
+     out->pts = av_rescale_q(s->fs.pts, s->fs.time_base, outlink->time_base);
+ 
+     return ff_filter_frame(outlink, out);
++#endif
+ }
+ 
+ #define MASKEDMERGE(n, type, ctype, half, max, div)                    \
+@@ -194,6 +204,7 @@
+     s->max  = (1 << s->depth) - 1;
+     s->half = s->max / 2;
+ 
++#if !CONFIG_LIBVIVE_VIDEO_MASKS
+     if (s->depth == 8)
+         s->maskedmerge = maskedmerge8;
+     else if (s->depth <= 16)
+@@ -205,11 +216,16 @@
+     ff_maskedmerge_init_x86(s);
+ #endif
+ 
++#endif
+     return 0;
+ }
+ 
+ static int config_output(AVFilterLink *outlink)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++   MaskedMergeContext *s = outlink->src->priv;
++    return ff_vive_mask_config(outlink, &s->fs, process_frame, 3, EXT_INFINITY);
++#else
+     AVFilterContext *ctx = outlink->src;
+     MaskedMergeContext *s = ctx->priv;
+     AVFilterLink *base = ctx->inputs[0];
+@@ -263,6 +279,7 @@
+     outlink->time_base = s->fs.time_base;
+ 
+     return ret;
++#endif
+ }
+ 
+ static int activate(AVFilterContext *ctx)
+--- a/libavfilter/vf_maskedminmax.c
++++ b/libavfilter/vf_maskedminmax.c
+@@ -25,6 +25,10 @@
+ #include "filters.h"
+ #include "video.h"
+ #include "framesync.h"
++
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++#include <mask_frames.h>
++#endif
+ 
+ #define OFFSET(x) offsetof(MaskedMinMaxContext, x)
+ #define FLAGS AV_OPT_FLAG_FILTERING_PARAM|AV_OPT_FLAG_VIDEO_PARAM|AV_OPT_FLAG_RUNTIME_PARAM
+@@ -127,6 +131,7 @@
+ 
+     s->depth = desc->comp[0].depth;
+ 
++#if !CONFIG_LIBVIVE_VIDEO_MASKS
+     if (desc->comp[0].depth == 8)
+         s->maskedminmax = s->maskedmin ? maskedmin8  : maskedmax8;
+     else if (desc->comp[0].depth <= 16)
+@@ -134,6 +139,7 @@
+     else
+         s->maskedminmax = s->maskedmin ? maskedmin32 : maskedmax32;
+ 
++#endif
+     return 0;
+ }
+ 
+@@ -177,6 +183,11 @@
+ 
+ static int process_frame(FFFrameSync *fs)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++    MaskedMinMaxContext *s = fs->opaque;
++    const struct ViveMaskSpec spec = { 4, 3, s->nb_planes, s->depth, s->planes, s->maskedmin, 0 };
++    return ff_vive_mask_event(fs, &spec);
++#else
+     AVFilterContext *ctx = fs->parent;
+     MaskedMinMaxContext *s = fs->opaque;
+     AVFilterLink *outlink = ctx->outputs[0];
+@@ -211,10 +222,15 @@
+     out->pts = av_rescale_q(s->fs.pts, s->fs.time_base, outlink->time_base);
+ 
+     return ff_filter_frame(outlink, out);
++#endif
+ }
+ 
+ static int config_output(AVFilterLink *outlink)
+ {
++#if CONFIG_LIBVIVE_VIDEO_MASKS
++   MaskedMinMaxContext *s = outlink->src->priv;
++    return ff_vive_mask_config(outlink, &s->fs, process_frame, 3, EXT_INFINITY);
++#else
+     AVFilterContext *ctx = outlink->src;
+     MaskedMinMaxContext *s = ctx->priv;
+     AVFilterLink *source = ctx->inputs[0];
+@@ -265,6 +281,7 @@
+     outlink->time_base = s->fs.time_base;
+ 
+     return ret;
++#endif
+ }
+ 
+ static int activate(AVFilterContext *ctx)
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -701,3 +701,5 @@
+ libavfilter/opencl/%.c: TAG = OPENCL
+ libavfilter/opencl/%.c: $(SRC_PATH)/libavfilter/opencl/%.cl
+ 	$(M)$(SRC_PATH)/tools/source2c $< $@
++
++OBJS-$(CONFIG_LIBVIVE_VIDEO_MASKS) += vive_video_masks.o
+--- /dev/null
++++ b/libavfilter/vive_video_masks.c
+@@ -0,0 +1,4 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "filters.h"
++#include "libavutil/mathematics.h"
++#include <mask_io.h>

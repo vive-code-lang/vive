@@ -1,0 +1,47 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-cabac-residual use Surface VVC residual CABAC syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_cabac_residual
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_cabac_residual && { require libvive_vvc_cabac_residual vive_vvc_residual.h vive_vcr_geometry -lvive_vvc_residual;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_cabac_residual_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/cabac.c
++++ b/libavcodec/vvc/cabac.c
+@@ -765,4 +765,5 @@
+ };
+ 
++#if !CONFIG_LIBVIVE_VVC_CABAC_RESIDUAL
+ #define MAX_SUB_BLOCKS 16
+ #define MAX_SUB_BLOCK_SIZE 4
+@@ -805,4 +806,5 @@
+     int last_significant_coeff_y;
+ } ResidualCoding;
++#endif
+ 
+ static int cabac_reinit(VVCLocalContext *lc)
+@@ -1761,4 +1763,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_CABAC_RESIDUAL
++#include <vvc_residual_adapter.h>
++#else
+ static av_always_inline int last_significant_coeff_xy_prefix(VVCLocalContext *lc,
+     const int log2_tb_size, const int log2_zo_tb_size, const int c_idx, const int ctx)
+@@ -2568,2 +2573,3 @@
+     return get_cabac_terminate(&lc->ep->cc);
+ }
++#endif

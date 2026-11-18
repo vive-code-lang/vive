@@ -2,7 +2,7 @@
 # AVC macroblock prediction, adapted from FFmpeg libavcodec/h264_cabac.c.
 # Copyright (c) 2003 Michael Niedermayer.
 import ../partition_cache.vive
-import descriptors.vive
+import ../avc_macroblock.vive
 
 places: word
 arithmetic wrapping

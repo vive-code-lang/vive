@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Packed x86 arithmetic quiets and preserves the first NaN operand. Express
+# that order explicitly so Clang may commute finite operations without
+# changing a payload when more than one input is a NaN.
+places: word
+
+private ambient add32 f32.add
+private ambient sub32 f32.sub
+private ambient mul32 f32.mul
+private ambient fused32 f32.fma
+
+private fn quiet_first a raw -> result
+  if (a & 0x7fffffff) > 0x7f800000
+    return a | 0x00400000
+  return raw
+
+static for (name, operation) in [(ps_x86_add, add32), (ps_x86_sub, sub32), (ps_x86_mul31, mul32)]
+  fn name a b -> result
+    let x y z:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    invoke operation x y z ?
+    return quiet_first(a, quiet_first(b, z.bits)?)?
+
+fn ps_x86_mac a b acc fused -> result
+  if fused == 0
+    term = ps_x86_mul31(a, b)?
+    return ps_x86_add(acc, term)?
+  let x y z out:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.from_bits z acc ?
+  invoke fused32 x y z out ?
+  raw = quiet_first(acc, out.bits)?
+  return quiet_first(a, quiet_first(b, raw)?)?

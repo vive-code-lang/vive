@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 ALS floating-point sample reconstruction, derived from FFmpeg,
+# Copyright (c) 2009 Thilo Borgmann and (c) 2016 Umair Khan.
+import ../../bitstream/msb.vive
+import ../../bitstream/packet_tail.vive
+
+places: word
+places src:bytes
+places pcm mantissa widths scratch previous shifts last:mutbytes
+arithmetic wrapping
+
+extern c order h -> established = ff_vive_als_float_order
+extern c select_order h established = ff_vive_als_float_select
+extern c flush_lzw h = ff_vive_als_float_flush
+extern c noescape unpack_lzw h pos edit destination:mutbytes -> end produced = ff_vive_als_float_unpack
+extern c set_acf h channel fraction = ff_vive_als_float_acf
+extern c read_plane h channel pos limit samples acf highest part_a shift -> end issue actual expected = ff_vive_als_float_plane
+extern c mlz_mismatch h actual expected = ff_vive_als_float_error
+
+private fn magnitude bits -> value
+  if bits >> 31 return (0 - bits) & 0xffffffff
+  return bits
+
+# Normalize an exact positive integer to the 24-bit binary32 significand.
+# Conversion of the integer prediction and multiplication by ACF must each
+# round ties to even before the coded fraction is added.
+private fn normalize value -> significand exponent
+  clz zeros value
+  top = 63 - zeros
+  if top <= 23 return value << (23 - top), top
+  cut = top - 23
+  half = 1 << (cut - 1)
+  low = value & ((half << 1) - 1)
+  sig = value >> cut
+  if low > half || (low == half && (sig & 1))
+    sig += 1
+    if sig == 0x1000000 return 0x800000, top + 1
+  return sig, top
+
+fn als_float_bits sample correction acf shift -> result
+  if !sample return correction
+  sign = sample >> 31
+  mag = magnitude(sample)?
+  sig, top = normalize(mag)?
+  e = top - 23
+  if acf
+    product = sig * (0x800000 | acf)
+    sig, product_top = normalize(product)?
+    e += product_top - 46
+  v = (sig + correction) & 0xffffffff
+  while v >= 0x1000000
+    e += 1
+    v >>= 1
+  if v
+    e += shift - 127
+  return ((sign << 31) | ((e + 127) << 23) | (v & 0x7fffff)) & 0xffffffff
+
+# The zero integer samples carry complete IEEE words (Part A). Other samples
+# carry only the missing low fraction (Part B). Each part has its own MLZ flag.
+fn als_float_plane h src pcm mantissa widths scratch start limit samples acf highest part_a shift big -> end issue actual expected
+  pos = start
+  if part_a
+    compressed = av_msb_get_padded(src, edit pos, limit, 1)?
+    if compressed
+      n = 0
+      for i in 0..samples
+        if pcm.u32(big)[i << 2] == 0
+          n += 4
+      invoke unpack_lzw h pos scratch[0,n] next got ?
+      pos = next
+      if got != n return pos, 1, got, n
+      at = 0
+      for i in 0..samples
+        if pcm.u32(big)[i << 2] == 0
+          m = scratch.u32be[at]
+          mantissa.u32(big)[i << 2] = m
+          at += 4
+    else
+      for i in 0..samples
+        if pcm.u32(big)[i << 2] == 0
+          m = av_msb_get_padded(src, edit pos, limit, 32)?
+          mantissa.u32(big)[i << 2] = m
+  if highest
+    n = 0
+    for i in 0..samples
+      v = pcm.u32(big)[i << 2]
+      if v
+        bits = 23
+        if !acf
+          mag = magnitude(v)?
+          clz zeros mag
+          msb = 63 - zeros
+          if msb > 23 return pos, 2, 0, 0
+          bits -= msb
+        bits = min(bits, highest << 3)
+        widths.u32(big)[i << 2] = bits
+        n += (bits + 7) >> 3
+    compressed = av_msb_get_padded(src, edit pos, limit, 1)?
+    if compressed
+      invoke unpack_lzw h pos scratch[0,n] next got ?
+      pos = next
+      if got != n return pos, 1, got, n
+    at = 0
+    for i in 0..samples
+      if pcm.u32(big)[i << 2]
+        bits = widths.u32(big)[i << 2]
+        if compressed
+          bytes = (bits + 7) >> 3
+          m = 0
+          for j in 0..bytes
+            m = (m << 8) | scratch[at]
+            at += 1
+          m >>= (bytes << 3) - bits
+        else
+          m = av_msb_get_padded(src, edit pos, limit, bits)?
+        mantissa.u32(big)[i << 2] = m
+  for i in 0..samples
+    at = i << 2
+    v = pcm.u32(big)[at]
+    m = 0
+    if (!v && part_a) || (v && highest)
+      m = mantissa.u32(big)[at]
+    else
+      mantissa.u32(big)[at] = 0
+    value = als_float_bits(v, m, acf, shift)?
+    pcm.u32(big)[at] = value
+  skip = (0 - pos) & 7
+  av_msb_skip(edit pos, limit, skip)?
+  return pos, 0, 0, 0
+
+# The older wire format reverses each MLZ codeword and transposes the
+# shift-update and Part A flags. A fresh dictionary must begin with a
+# literal or a control code. Only inspect a code when this channel requests
+# at least one MLZ byte, since an empty part consumes no code at all.
+fn als_new_dictionary_code src pos limit -> legal
+  if pos + 9 > limit return 0
+  cursor = pos
+  symbol = av_msb_get_padded(src, edit cursor, limit, 9)?
+  return symbol <= 257 || symbol == 511
+
+private fn header_order src pos limit common for_zero lowest prior_fraction legacy -> present legal
+  cursor = pos
+  fraction = 0
+  if common
+    fraction = prior_fraction
+    fresh = av_msb_get_padded(src, edit cursor, limit, 1)?
+    if fresh
+      fraction = av_msb_get_padded(src, edit cursor, limit, 23)?
+  highest = av_msb_get_padded(src, edit cursor, limit, 2)?
+  one = av_msb_get_padded(src, edit cursor, limit, 1)?
+  two = av_msb_get_padded(src, edit cursor, limit, 1)?
+  changed = if legacy then two else one
+  part = if legacy then one else two
+  if changed
+    av_msb_skip(edit cursor, limit, 8)?
+  if part
+    compressed = av_msb_get_padded(src, edit cursor, limit, 1)?
+    if for_zero
+      if compressed
+        goto symbol
+      if ((limit - cursor) >> 5) < for_zero return 1, 0
+      av_msb_skip(edit cursor, limit, for_zero << 5)?
+  if highest && lowest != 0xffffffffffffffff && (fraction || lowest < 23)
+    compressed = av_msb_get_padded(src, edit cursor, limit, 1)?
+    if compressed
+      goto symbol
+  return 0, 1
+  symbol:
+  if cursor + 9 > limit return 1, 0
+  if legacy
+    key = 0
+    for i in 0..9
+      b = av_msb_get_padded(src, edit cursor, limit, 1)?
+      key |= b << i
+    return 1, key <= 257 || key == 511
+  ok = als_new_dictionary_code(src, cursor, limit)?
+  return 1, ok
+
+extern c plane_shape h channel samples -> zeros lowest = ff_vive_als_float_shape
+
+fn als_float_frame h src previous shifts last start packet_limit channels count random big invalid -> end status
+  pos = start
+  if start + 32 > packet_limit return start, invalid
+  size = av_msb_get_padded(src, edit pos, packet_limit, 32)?
+  limit = pos + (size << 3)
+  if limit > packet_limit return pos, invalid
+  if limit == pos return limit, invalid
+  common = av_msb_get_padded(src, edit pos, limit, 1)?
+  order_code = order(h)?
+  if random
+    for c in 0..channels
+      previous.u32(big)[c << 2] = 0
+      last.u32(big)[c << 2] = 127
+    if random == 1
+      flush_lzw(h)?
+  for c in 0..channels
+    if pos + 4 + common > limit return pos, invalid
+    at = c << 2
+    if !order_code
+      zeros, lowest = plane_shape(h, c, count)?
+      prev = previous.u32(big)[at]
+      exists_a, ok_a = header_order(src, pos, limit, common, zeros, lowest, prev, 0)?
+      exists_b, ok_b = header_order(src, pos, limit, common, zeros, lowest, prev, 1)?
+      if exists_a && ok_a
+        order_code = 1
+      else
+        if !ok_a && ok_b
+          order_code = 2
+      if order_code
+        select_order(h, order_code)?
+    acf = 0
+    if common
+      fresh = av_msb_get_padded(src, edit pos, limit, 1)?
+      if fresh
+        acf = av_msb_get_padded(src, edit pos, limit, 23)?
+        previous.u32(big)[at] = acf
+      else
+        acf = previous.u32(big)[at]
+    else
+      previous.u32(big)[at] = 0
+    set_acf(h, c, acf)?
+    highest = av_msb_get_padded(src, edit pos, limit, 2)?
+    one = av_msb_get_padded(src, edit pos, limit, 1)?
+    two = av_msb_get_padded(src, edit pos, limit, 1)?
+    changed = if order_code == 2 then two else one
+    part_a = if order_code == 2 then one else two
+    if changed
+      shift = av_msb_get_padded(src, edit pos, limit, 8)?
+      last.u32(big)[at] = shift
+    else
+      shift = last.u32(big)[at]
+    shifts.u32(big)[at] = shift
+    invoke read_plane h c pos limit count acf highest part_a shift next reason got n else damaged
+    pos = next
+    drop next
+    if reason
+      if reason == 1
+        mlz_mismatch(h, got, n)?
+      return pos, invalid
+    drop reason, got, n
+  # One demux packet can contain several independently length-prefixed frames.
+  if pos > limit return limit, invalid
+  return limit, 0
+  damaged:
+  return pos, invalid
+
+fn als_plane_shape pcm:bytes samples big -> zeros lowest
+  n = 0
+  smallest = 0xffffffffffffffff
+  for i in 0..samples
+    v = pcm.u32(big)[i << 2]
+    if !v
+      n += 1
+    else
+      mag = magnitude(v)?
+      smallest = min(smallest, mag)
+  if smallest == 0xffffffffffffffff return n, smallest
+  clz k smallest
+  return n, 63 - k

@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg pixscope, Copyright (c) 2016 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+extern c blend job ink x y w h = vds_blend
+extern c fill job ink x y w h = vds_fill
+extern c pixel job x y invert -> samples = vds_pixel
+extern c noescape heading job, text:bytes, x y = vds_heading
+extern c measure_line job c letter x y avg low high rms = vds_measure_line
+extern c deviation_line job c letter x y deviation = vds_deviation_line
+
+private ambient position f32.native_expr from_i32(x0) * x1
+private ambient complement_position f32.native_expr from_i32(x0) * (bits(0x3f800000) + x1)
+private ambient truncate f32.trunc_i32
+private ambient add_sample f32.native_expr x0 + from_u32(x1)
+private ambient mean f32.native_expr x0 / from_i32(x1)
+private ambient square_difference f32.native_expr (from_u32(x0) - x1) * (from_u32(x0) - x1)
+private ambient add_difference f64.native_expr x0 + from_f32(x1)
+private ambient deviation f64.native_expr sqrt(x0 / from_i32(x1))
+private ambient rms f64.native_expr sqrt(from_u64(x0) / from_i32(x1))
+
+private fn scaled span bits complement -> offset
+  let fraction v:f32
+  fp.from_bits fraction bits ?
+  if complement
+    invoke complement_position span fraction v ?
+  else
+    invoke position span fraction v ?
+  invoke truncate v offset ?
+
+fn pixscope_region width height w h xbits ybits -> x y clipped
+  start_x = scaled(width - 1,xbits,0)?
+  start_y = scaled(height - 1,ybits,0)?
+  flag = start_x + w >= width || start_y + h >= height
+  return min(start_x,width - w), min(start_y,height - h), flag
+
+private fn contains x y w h px py -> yes = px >= x && px <= x + w && py >= y && py <= y + h
+
+private fn window width height x y w h wx wy -> dx dy
+  ox = scaled(width - 300,wx & 0x7fffffff,0)?
+  oy = scaled(height - 480,wy & 0x7fffffff,0)?
+  if wx > 0x80000000 && contains(ox,oy,300,480,x + w,y + h)?
+    ox = scaled(width - 300,wx,1)?
+  if wy > 0x80000000 && contains(ox,oy,300,480,x + w,y + h)?
+    oy = scaled(height - 480,wy,1)?
+  return ox, oy
+
+private fn border job x y w h
+  blend(job,2,x - 2,y - 2,w + 4,1)?
+  blend(job,1,x - 1,y - 1,w + 2,1)?
+  blend(job,1,x - 1,y - 1,1,h + 2)?
+  blend(job,2,x - 2,y - 2,1,h + 4)?
+  blend(job,1,x - 1,y + 1 + h,w + 3,1)?
+  blend(job,2,x - 2,y + 2 + h,w + 4,1)?
+  blend(job,1,x + 1 + w,y - 1,1,h + 2)?
+  blend(job,2,x + 2 + w,y - 2,1,h + 5)?
+
+# Each lane stores its f32 sum, extrema, sum of squares and f64 squared deviations.
+private fn accumulate stats:mutbytes values
+  for c in 0..4
+    slot = c << 5
+    v = (values >> (c << 4)) & 65535
+    let running next:f32
+    bits = stats.u32le[slot]
+    fp.from_bits running bits ?
+    invoke add_sample running v next ?
+    stats.u32le[slot] = next.bits
+    low = stats.u32le[slot + 4]
+    high = stats.u32le[slot + 8]
+    stats.u32le[slot + 4] = min(low,v)
+    stats.u32le[slot + 8] = max(high,v)
+    squares = stats.u64le[slot + 16]
+    stats.u64le[slot + 16] = squares + v * v
+    drop running, next
+
+private fn sq_errors stats:mutbytes values
+  for c in 0..4
+    slot = c << 5
+    v = (values >> (c << 4)) & 65535
+    let avg square:f32
+    let total next:f64
+    bits = stats.u32le[slot]
+    fp.from_bits avg bits ?
+    invoke square_difference v avg square ?
+    raw = stats.u64le[slot + 24]
+    fp.from_bits total raw
+    invoke add_difference total square next ?
+    stats.u64le[slot + 24] = next.bits
+    drop avg, square, total, next
+
+private fn summarize stats:mutbytes count
+  for c in 0..4
+    slot = c << 5
+    let sum avg:f32
+    let root:f64
+    raw = stats.u32le[slot]
+    fp.from_bits sum raw ?
+    invoke mean sum count avg ?
+    stats.u32le[slot] = avg.bits
+    squares = stats.u64le[slot + 16]
+    invoke rms squares count root ?
+    stats.u64le[slot + 16] = root.bits
+    drop sum, avg, root
+
+private fn label_at c rgb -> letter
+  letters = if rgb then 0x41424752 else 0x41565559
+  return (letters >> (c * 8)) & 255
+
+private fn labels stats:bytes job ox oy channels mapping rgb count
+  heading(job,"CH   AVG    MIN    MAX    RMS",ox + 28,oy + 305)?
+  for c in 0..channels
+    slot = ((mapping >> (c * 8)) & 255) << 5
+    avg = stats.u32le[slot]
+    low = stats.u32le[slot + 4]
+    high = stats.u32le[slot + 8]
+    root = stats.u64le[slot + 16]
+    measure_line(job,c,label_at(c,rgb)?,ox + 28,oy + 300 + 15 * (c + 1),avg,low,high,root)?
+  heading(job,"CH   STD",ox + 28,oy + 375)?
+  for c in 0..channels
+    slot = ((mapping >> (c * 8)) & 255) << 5
+    let sum root:f64
+    raw = stats.u64le[slot + 24]
+    fp.from_bits sum raw
+    invoke deviation sum count root ?
+    deviation_line(job,c,label_at(c,rgb)?,ox + 28,oy + 300 + 15 * (c + 6),root.bits)?
+    drop sum, root
+
+fn pixscope_frame history stats:mutbytes job width height x y w h wx wy channels mapping rgb
+  window width height x y w h wx wy ox oy ?
+  blend job 0 ox oy 300 480 ?
+  cw = 300 / w
+  ch = 300 / h
+  margin = 300 - cw * w
+  centered = if margin < 4 then 0 - (4 - margin) / 2 else (margin - 4) / 2
+  for c in 0..4
+    stats.u32le[(c << 5) + 4] = 0x7fffffff
+  for row in 0..h
+    for col in 0..w
+      values = pixel(job,x + col,y + row,0)?
+      history.u64le[(row * w + col) << 3] = values
+      fill(job,4,ox + centered + col * cw,oy + 2 + row * ch,cw,ch)?
+      accumulate stats values ?
+  border job x y w h ?
+  count = w * h
+  summarize stats count ?
+  for i in 0..count
+    values = history.u64le[i << 3]
+    sq_errors stats values ?
+  labels stats job ox oy channels mapping rgb count ?

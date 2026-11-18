@@ -1,0 +1,105 @@
+--- a/configure
++++ b/configure
+@@ -259,2 +259,3 @@
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
++  --enable-libvive-mjpeg-dct-encode encode MJPEG and AMV pictures in Vive [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
+@@ -2069,2 +2070,3 @@
+     libopenh264
++    libvive_mjpeg_dct_encode
+     libopenjpeg
+@@ -7343,2 +7345,4 @@
+ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
++enabled libvive_mjpeg_dct_encode && { require libvive_mjpeg_dct_encode jdct.h vive_jpeg_dct_trellis -lvive_mjpeg_dct_encode;
++                                avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_dct_encode_extralibs"; }
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+--- a/libavcodec/mjpegenc.c
++++ b/libavcodec/mjpegenc.c
+@@ -31,4 +31,5 @@
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+@@ -67,6 +68,12 @@
+     MPVMainEncContext mpeg;
+     MJpegContext   mjpeg;
++#if CONFIG_LIBVIVE_MJPEG_DCT_ENCODE
++    size_t record_capacity;
++#endif
+ } MJPEGEncContext;
+ 
++#if CONFIG_LIBVIVE_MJPEG_DCT_ENCODE
++#include "jdct_registered.h"
++#else
+ static av_cold void init_uni_ac_vlc(const uint8_t huff_size_ac[256],
+                                     uint8_t *uni_ac_vlc_len)
+@@ -644,4 +651,6 @@
+ #endif
+ 
++#endif
++
+ #define OFFSET(x) offsetof(MJPEGEncContext, mjpeg.x)
+ #define VE AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_ENCODING_PARAM
+@@ -675,7 +684,15 @@
+         };
+         int strict = avctx ? avctx->strict_std_compliance : 0;
++#if CONFIG_LIBVIVE_MJPEG_DCT_ENCODE
++        uint64_t first, count;
++        if (!vive_jpeg_dct_ranges((int64_t)strict, &first, &count))
++            return AVERROR_INVALIDDATA;
++        *out = &mjpeg_ranges[first];
++        *out_num = count;
++#else
+         int index = strict > FF_COMPLIANCE_UNOFFICIAL ? 1 : 0;
+         *out = &mjpeg_ranges[index];
+         *out_num = FF_ARRAY_ELEMS(mjpeg_ranges) - index - 1;
++#endif
+         return 0;
+     }
+--- a/libavcodec/mjpegenc_huffman.c
++++ b/libavcodec/mjpegenc_huffman.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ #include <stdint.h>
+@@ -26,4 +27,5 @@
+ #include "mjpegenc_huffman.h"
+ 
++#if !CONFIG_LIBVIVE_MJPEG_DCT_ENCODE
+ /**
+  * Used to assign a occurrence count or "probability" to an input value
+@@ -144,4 +146,6 @@
+ }
+ 
++#endif
++
+ void ff_mjpeg_encode_huffman_init(MJpegEncHuffmanContext *s)
+ {
+@@ -149,4 +153,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MJPEG_DCT_ENCODE
++#include "jdct_optimal.h"
++#else
+ /**
+  * Produces a Huffman encoding with a given input
+@@ -185,2 +192,3 @@
+         val[i] = val_counts[nval - i].value;
+ }
++#endif
+--- a/libavcodec/tests/mjpegenc_huffman.c
++++ b/libavcodec/tests/mjpegenc_huffman.c
+@@ -29,6 +29,10 @@
+ #include "libavutil/macros.h"
+ 
+ #include "libavcodec/mjpegenc_huffman.c"
++
++#if CONFIG_LIBVIVE_MJPEG_DCT_ENCODE
++#include "jdct_lengths.h"
++#endif
+ 
+ // Validate the computed lengths satisfy the JPEG restrictions and is optimal.
+ static int check_lengths(int L, const int *probs, int nprobs,

@@ -26,15 +26,11 @@ bool vsch_open_encoder(uint64_t enc, uint64_t frame, uint64_t *code)
     return true;
 }
 
-bool vsch_set_samples(uint64_t sch, uint64_t enc, uint64_t size)
+bool vsch_set_samples(uint64_t sq, uint64_t enc, uint64_t size)
 {
+    SchSyncQueue *q = (SchSyncQueue *)(uintptr_t)sq;
     SchEnc *e = (SchEnc *)(uintptr_t)enc;
-    SchSyncQueue *sq;
-    av_assert0(e->sq_idx[0] >= 0);
-    sq = &vsch_scheduler(sch)->sq_enc[e->sq_idx[0]];
-    pthread_mutex_lock(&sq->lock);
-    sq_frame_samples(sq->sq, e->sq_idx[1], size);
-    pthread_mutex_unlock(&sq->lock);
+    sq_frame_samples(q->sq, e->sq_idx[1], size);
     return true;
 }
 
@@ -120,19 +116,11 @@ bool vsch_enc_destination(uint64_t enc, uint64_t i, uint64_t *kind, uint64_t *id
     return true;
 }
 
-bool vsch_finish_source(uint64_t sch, uint64_t idx, uint64_t port)
-{
-    Scheduler *s = vsch_scheduler(sch);
-    pthread_mutex_lock(&s->schedule_lock);
-    s->mux[idx].streams[port].source_finished = 1;
-    schedule_update_locked(s);
-    pthread_mutex_unlock(&s->schedule_lock);
-    return true;
-}
 
 bool vsch_get_sync(uint64_t sch, uint64_t enc, uint64_t *sq)
 {
     SchEnc *e = (SchEnc *)(uintptr_t)enc;
+    av_assert0(e->sq_idx[0] >= 0);
     *sq = (uintptr_t)&vsch_scheduler(sch)->sq_enc[e->sq_idx[0]];
     return true;
 }

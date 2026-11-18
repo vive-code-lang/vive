@@ -98,11 +98,14 @@ def records(result):
 def direct(stock, vive, scratch, *, unchecked=False):
     entries = list(cases())
     request = b"".join(struct.pack(">III", n, pos, seed) + data for _, n, pos, seed, data in entries)
+    requests = scratch / "vui-requests.bin"
+    requests.write_bytes(request)
     results = []
     for build, role in ((stock, "stock"), (vive, "vive")):
         client = scratch / role
         build_client(build, client, vive=role == "vive", unchecked=unchecked)
-        results.append(records(subprocess.check_output([client], input=request)))
+        with requests.open("rb") as incoming:
+            results.append(records(subprocess.check_output([client], stdin=incoming)))
     preserved = [0] * len(FIELDS)
     warnings = 0
     for (name, bits, pos, seed, data), a, b in zip(entries, *results, strict=True):

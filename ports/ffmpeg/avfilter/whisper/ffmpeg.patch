@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -345,4 +345,5 @@
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
++  --enable-libvive-whisper-host use the checked whisper.cpp filter [no]
+   --disable-xlib           disable xlib [autodetect]
+   --disable-zlib           disable zlib [autodetect]
+@@ -2122,4 +2123,5 @@
+     vulkan_static
+     whisper
++    libvive_whisper_host
+ "
+ 
+@@ -7397,4 +7399,6 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
++enabled libvive_whisper_host && { require libvive_whisper_host whisper_filter.h vive_whisper_log_level -lvive_whisper_host;
++                                  avfilter_extralibs="$avfilter_extralibs libvive_whisper_host_extralibs"; }
+ 
+ enabled libvpx            && {
+--- a/libavfilter/af_whisper.c
++++ b/libavfilter/af_whisper.c
+@@ -72,4 +72,12 @@
+ } WhisperContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_WHISPER_HOST
++#include "whisper_filter.h"
++#include "whisper_setup.h"
++#include "whisper_transcript.h"
++#include "whisper_audio.h"
++#include "whisper_stream.h"
++#else
+ static void cb_log(enum ggml_log_level level, const char *text, void *user_data)
+ {
+@@ -436,4 +444,6 @@
+     return ff_set_common_samplerates_from_list2(ctx, cfg_in, cfg_out, sample_rates);
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(WhisperContext, x)

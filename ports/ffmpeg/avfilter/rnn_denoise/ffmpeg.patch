@@ -1,0 +1,75 @@
+--- a/configure
++++ b/configure
+@@ -276,4 +276,5 @@
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
++  --enable-libvive-rnn-denoise use the checked RNNoise denoiser [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_rnn_denoise
+     libsnappy
+     libsoxr
+@@ -7368,4 +7370,6 @@
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
+ enabled libshine          && require_pkg_config libshine shine shine/layer3.h shine_encode_buffer
++enabled libvive_rnn_denoise && { require libvive_rnn_denoise rnn_denoise.h vive_rn_tables -lvive_rnn_denoise $libm_extralibs;
++                                 avfilter_extralibs="$avfilter_extralibs libvive_rnn_denoise_extralibs"; }
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+--- a/libavfilter/af_arnndn.c
++++ b/libavfilter/af_arnndn.c
+@@ -149,4 +149,7 @@
+ 
+     AVFloatDSPContext *fdsp;
++#if CONFIG_LIBVIVE_RNN_DENOISE
++    unsigned vive_float_features;
++#endif
+ } AudioRNNContext;
+ 
+@@ -155,4 +158,8 @@
+ #define F_ACTIVATION_RELU       2
+ 
++#if CONFIG_LIBVIVE_RNN_DENOISE
++#include "model_adapter.h"
++#include "float_dsp_features.h"
++#else
+ static void rnnoise_model_free(RNNModel *model)
+ {
+@@ -327,4 +334,5 @@
+     return 0;
+ }
++#endif
+ 
+ static int query_formats(const AVFilterContext *ctx,
+@@ -389,4 +397,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_RNN_DENOISE
++#include "adapter.h"
++#else
+ static void biquad(float *y, float mem[2], const float *x,
+                    const float *b, const float *a, int N)
+@@ -1468,4 +1479,5 @@
+     return FFERROR_NOT_READY;
+ }
++#endif
+ 
+ static int open_model(AVFilterContext *ctx, RNNModel **model)
+@@ -1504,4 +1516,8 @@
+         return ret;
+ 
++#if CONFIG_LIBVIVE_RNN_DENOISE
++    s->vive_float_features = ff_vive_float_dsp_features(av_get_cpu_flags());
++    return vive_rn_tables((uint8_t *)s->window, sizeof(s->window), (uint8_t *)s->dct_table, sizeof(s->dct_table), HAVE_BIGENDIAN) ? 0 : AVERROR_BUG;
++#else
+     for (int i = 0; i < FRAME_SIZE; i++) {
+         s->window[i] = sin(.5*M_PI*sin(.5*M_PI*(i+.5)/FRAME_SIZE) * sin(.5*M_PI*(i+.5)/FRAME_SIZE));
+@@ -1517,4 +1533,5 @@
+     }
+ 
++#endif
+     return 0;
+ }

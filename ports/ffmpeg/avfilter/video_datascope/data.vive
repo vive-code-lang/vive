@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg datascope, Copyright (c) 2016 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+extern c glyph job color char x y = vds_glyph
+extern c fill job color x y w h = vds_fill
+extern c pixel job x y invert -> samples = vds_pixel
+extern c run_slices job xoff yoff count jobs = vds_run_slices
+extern c sampling job plane y offset lanes wide -> lanes_value = vds_sampling
+extern c save_color job plane index wide v = vds_save_color
+extern c shifts job plane -> hsub vsub = vds_shifts
+extern c flip_plane job plane wide = vds_flip_plane
+
+fn datascope_pick job x y planes step wide -> values
+  packed = 0
+  for p in 0..planes
+    if planes == 1
+      row = sampling(job,0,y,x * step,4,wide)?
+      for i in 0..4
+        save_color(job,0,i,wide,(row >> (i * 16)) & 65535)?
+      return row
+    shifts job p hs vs ?
+    offset = (x >> hs) << wide
+    v = sampling(job,p,y >> vs,offset,1,wide)?
+    save_color job p 0 wide v ?
+    packed |= v << (p * 16)
+    drop hs, vs
+  return packed
+
+fn datascope_flip job planes wide
+  for p in 0..planes
+    flip_plane job p wide ?
+
+fn datascope_text text:bytes job color x0 y0 vertical
+  x, y = x0, y0
+  for i in 0..text.len
+    code = text[i]
+    if code != 10
+      glyph job color code x y ?
+    if code == 10 || vertical
+      x = x0
+      y += 8
+    else
+      x += 8
+
+private fn places_for value base -> count
+  length = 1
+  rest = value
+  while rest >= base
+    rest /= base
+    length += 1
+  return length
+
+private fn number job color value base width x0 y0 vertical
+  digits = max(width,places_for(value,base)?)
+  x, y = x0, y0
+  exponent = 1
+  for i in 1..digits
+    exponent *= base
+  while exponent
+    digit = (value / exponent) % base
+    code = if digit < 10 then 48 + digit else 55 + digit
+    glyph job color code x y ?
+    if vertical
+      y += 8
+    else
+      x += 8
+    exponent /= base
+
+private fn dimension extent offset unit -> count
+  if extent <= offset return 0
+  return (extent - offset) / unit
+
+fn datascope_slice job ow oh iw ih x0 y0 xoff yoff components planes chars count mode dec index jobs
+  cw = chars * 10
+  ch = count * 12
+  columns = dimension(ow,xoff,cw)?
+  rows = dimension(oh,yoff,ch)?
+  ylimit = if ih > y0 then min(rows,ih - y0) else 0
+  xlimit = if iw > x0 then min(columns * (index + 1) / jobs,iw - x0) else 0
+  start = columns * index / jobs
+  base = if dec then 10 else 16
+  for y in 0..ylimit
+    for x in start..xlimit
+      values = pixel(job,x + x0,y + y0,mode == 2)?
+      dx = xoff + x * cw
+      dy = yoff + y * ch
+      if mode == 2
+        fill job 4 dx dy cw ch ?
+      ink = if mode == 2 then 5 else if mode == 1 then 4 else 1
+      offset = 0
+      for p in 0..planes
+        if components & (1 << p)
+          sample = (values >> (p * 16)) & 65535
+          number(job,ink,sample,base,chars,dx + 2,dy + offset + 2,0)?
+          offset += 10
+
+fn datascope_layout job ow oh x0 y0 components planes chars axis threads
+  fill job 0 0 0 ow oh ?
+  count = 0
+  for p in 0..planes
+    if components & (1 << p)
+      count += 1
+  count = max(count,1)
+  cw = chars * 10
+  ch = count * 12
+  xoff, yoff = 0, 0
+  if axis
+    xoff = places_for(y0 + oh / ch,10)? * 10
+    yoff = places_for(x0 + ow / cw,10)? * 10
+    rows = dimension(oh,yoff,ch)?
+    for y in 0..rows
+      dy = yoff + y * ch + (count + 1) * count
+      fill(job,2,0,dy - 2,xoff,10)?
+      number(job,3,y0 + y,10,1,2,dy,0)?
+    cols = dimension(ow,xoff,cw)?
+    for x in 0..cols
+      dx = xoff + x * cw + 2 * chars
+      fill(job,2,dx - 2,0,10,yoff)?
+      number(job,3,x0 + x,10,1,dx,2,1)?
+  jobs = min(threads,max(ow / 20,1))
+  run_slices job xoff yoff count jobs ?

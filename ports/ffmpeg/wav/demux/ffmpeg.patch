@@ -1,0 +1,117 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-wav-demux   use checked WAV demux callbacks [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_wav_demux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_wav_demux && { require libvive_wav_demux wav_demux/abi.h "" -lvive_wav_demux;
++                               avformat_extralibs="$avformat_extralibs libvive_wav_demux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/wavdec.c
++++ b/libavformat/wavdec.c
+@@ -28,4 +28,5 @@
+ #include <stdint.h>
+ 
++#include "config.h"
+ #include "config_components.h"
+ #include "libavutil/avassert.h"
+@@ -73,8 +74,12 @@
+ static const AVOption demux_options[] = {
+ #define W64_DEMUXER_OPTIONS_OFFSET (1 * CONFIG_WAV_DEMUXER)
++#if CONFIG_LIBVIVE_WAV_DEMUX
++#include <wav_demux/options.h>
++#else
+ #if CONFIG_WAV_DEMUXER
+     { "ignore_length", "Ignore length", OFFSET(ignore_length), AV_OPT_TYPE_BOOL, { .i64 = 0 }, 0, 1, DEC },
+ #endif
+     { "max_size",      "max size of single packet", OFFSET(max_size), AV_OPT_TYPE_INT, { .i64 = 0 }, 0, 1 << 22, DEC },
++#endif
+     { NULL },
+ };
+@@ -121,4 +126,7 @@
+ #if CONFIG_WAV_DEMUXER
+ 
++#if CONFIG_LIBVIVE_WAV_DEMUX
++#include <wav_demux/chunk_host.h>
++#else
+ static int64_t next_tag(AVIOContext *pb, uint32_t *tag, int big_endian)
+ {
+@@ -138,4 +146,5 @@
+     return avio_seek(s, offset, whence);
+ }
++#endif
+ 
+ /* return the size of the found tag */
+@@ -156,4 +165,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_WAV_DEMUX
+ static int wav_probe(const AVProbeData *p)
+ {
+@@ -174,4 +184,5 @@
+     return 0;
+ }
++#endif
+ 
+ static void handle_stream_probing(AVStream *st)
+@@ -184,4 +195,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_WAV_DEMUX
+ static int wav_parse_fmt_tag(AVFormatContext *s, int64_t size, AVStream *st)
+ {
+@@ -339,5 +351,9 @@
+     return 0;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_WAV_DEMUX
++#include <wav_demux/metadata.h>
++#else
+ static const AVMetadataConv wav_metadata_conv[] = {
+     { "description",      "comment"       },
+@@ -347,5 +363,9 @@
+     { 0 },
+ };
+-
++#endif
++
++#if CONFIG_LIBVIVE_WAV_DEMUX
++#include <wav_demux/host.h>
++#else
+ /* wav input */
+ static int wav_read_header(AVFormatContext *s)
+@@ -684,4 +704,5 @@
+     return 0;
+ }
++#endif
+ 
+ /**
+@@ -835,4 +856,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_WAV_DEMUX
++#include <wav_demux/format.h>
++#else
+ static const AVClass wav_demuxer_class = {
+     .class_name = "WAV demuxer",
+@@ -853,4 +877,6 @@
+     .read_seek      = wav_read_seek,
+ };
++#endif
++
+ #endif /* CONFIG_WAV_DEMUXER */
+ 

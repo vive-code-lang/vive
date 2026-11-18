@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# JPEG 2000 Tier-2 packet encoding from FFmpeg, copyright (c) 2007 Kamil Nowosad.
+places: word
+arithmetic wrapping
+
+extern c precinct resolution band index -> region count present = ff_j2ke_precinct
+extern c reset_trees region = ff_j2ke_reset_trees
+extern c block_at region index -> block inclusion zeroes = ff_j2ke_block_at
+extern c block_state block -> included length_bits nonzero = ff_j2ke_block_state
+extern c set_block block included length_bits = ff_j2ke_set_block
+extern c layer_info block layer -> passes cumulative size address = ff_j2ke_layer_info
+extern c flush_info block pass -> size address = ff_j2ke_flush_info
+extern c node_info node -> parent value low visited = ff_j2ke_node_info
+extern c set_value node value = ff_j2ke_set_value
+extern c set_low node value visited = ff_j2ke_set_low
+extern c noescape copy_payload edit out:mutbytes at address count = ff_j2ke_copy_payload
+
+private fn put_bit edit out:mutbytes edit at bits, value
+  if bits == 8
+    bits = Word(out[at]) == 255
+    at += 1
+    out[at] = 0
+  octet = Word(out[at]) | (value << (7-bits))
+  out[at] = octet
+  bits += 1
+
+private fn repeat_bit edit out:mutbytes edit at bits, value count
+  for i in 0..count
+    put_bit(edit out, edit at, edit bits, value)?
+
+private fn put_number edit out:mutbytes edit at bits, value width
+  left = width
+  while left
+    left -= 1
+    put_bit(edit out, edit at, edit bits, (value >> left) & 1)?
+
+private fn put_passes edit out:mutbytes edit at bits, n
+  if n == 1
+    put_number(edit out, edit at, edit bits, 0, 1)?
+  else if n == 2
+    put_number(edit out, edit at, edit bits, 2, 2)?
+  else if n <= 5
+    put_number(edit out, edit at, edit bits, 12 | (n-3), 4)?
+  else if n <= 36
+    put_number(edit out, edit at, edit bits, 480 | (n-6), 9)?
+  else
+    put_number(edit out, edit at, edit bits, 0xff80 | (n-37), 16)?
+
+# Every internal node carries the minimum of its descendants' values.
+private fn update_tree leaf value
+  node = leaf
+  v = value & 255
+  while node
+    set_value(node,v)?
+    parent,old,low,visited = node_info(node)?
+    if parent == 0 return
+    other,old,low,visited = node_info(parent)?
+    if old <= v return
+    node = parent
+
+# Visit parent-to-child. The path storage is shared between successive trees.
+private fn write_tree edit out path:mutbytes edit at bits, leaf threshold
+  node = leaf
+  depth = 0
+  climb:
+  parent,value,low,visited = node_info(node)?
+  if parent
+    path.u64le[8*depth] = node
+    depth += 1
+    node = parent
+    goto climb
+  current = 0
+  descend:
+  parent,value,low,visited = node_info(node)?
+  current = max(current,low)
+  limit = min(value,threshold)
+  if limit > current
+    repeat_bit(edit out, edit at, edit bits, 0,limit-current)?
+  current = limit
+  if value < threshold && visited == 0
+    put_bit(edit out, edit at, edit bits, 1)?
+    visited = 1
+  set_low(node,current,visited)?
+  if depth
+    depth -= 1
+    node = Word(path.u64le[8*depth])
+    goto descend
+
+private fn initialize resolution band_count prec layers guardbits:word exponents:bytes
+  for b in 0..band_count
+    region,count,present = precinct(resolution,b,prec)?
+    if present
+      reset_trees(region)?
+      for i in 0..count
+        block,inclusion,zeroes = block_at(region,i)?
+        included,width,nonzero = block_state(block)?
+        set_block(block,0,3)?
+        update_tree(zeroes,Word(exponents[b])+guardbits-1-nonzero)?
+        first = 0
+        while first < layers
+          passes,cumulative,size,address = layer_info(block,first)?
+          if passes
+            break
+          first += 1
+        update_tree(inclusion,first)?
+
+private fn has_data resolution band_count prec layer -> present
+  for b in 0..band_count
+    region,count,active = precinct(resolution,b,prec)?
+    if active
+      for i in 0..count
+        block,inclusion,zeroes = block_at(region,i)?
+        passes,cumulative,size,address = layer_info(block,layer)?
+        if passes return 1
+  return 0
+
+private fn log2 n -> result
+  clz zeros n
+  return 63-min(63,zeros)
+
+private fn block_header edit out path:mutbytes edit at bits, region i layer layers
+  block,inclusion,zeroes = block_at(region,i)?
+  included,width,nonzero = block_state(block)?
+  passes,cumulative,length,address = layer_info(block,layer)?
+  if included
+    put_bit(edit out, edit at, edit bits, passes != 0)?
+  else
+    write_tree(edit out, edit path, edit at, edit bits, inclusion,layer+1)?
+  if passes == 0 return
+  if included == 0
+    write_tree(edit out, edit path, edit at, edit bits, zeroes,100)?
+  put_passes(edit out, edit at, edit bits,passes)?
+  if layer+1 == layers && cumulative
+    flush,address = flush_info(block,cumulative-1)?
+    length += flush
+  pass_width = log2(passes)?
+  length_width = log2(length)?
+  length_width += 1
+  old_width = width + pass_width
+  if length_width > old_width
+    extra = length_width-old_width
+    width += extra
+    repeat_bit(edit out, edit at, edit bits, 1,extra)?
+  set_block(block,1,width)?
+  put_bit(edit out, edit at, edit bits,0)?
+  put_number(edit out, edit at, edit bits,length,width+pass_width)?
+
+fn j2ke_packet resolution edit out path:mutbytes exponents:bytes band_count prec layer layers guardbits sequence sop eph capacity -> used tail_bits status
+  at,bits = 0,0
+  out[0] = 0
+  if sop
+    write out[edit at] u16be(0xff91,4,sequence & 65535)
+  if layer == 0
+    initialize(resolution,band_count,prec,layers,guardbits,exponents)?
+  present = has_data(resolution,band_count,prec,layer)?
+  put_bit(edit out, edit at, edit bits,present)?
+  if present
+    for b in 0..band_count
+      region,count,active = precinct(resolution,b,prec)?
+      if active
+        for i in 0..count
+          if at+20 > capacity return at,bits,1
+          block_header(edit out,edit path,edit at,edit bits,region,i,layer,layers)?
+  if bits
+    at += 1
+  if eph
+    write out[edit at] u16be(0xff92)
+  if present
+    for b in 0..band_count
+      region,count,active = precinct(resolution,b,prec)?
+      for i in 0..count
+        block,inclusion,zeroes = block_at(region,i)?
+        passes,cumulative,size,address = layer_info(block,layer)?
+        if passes
+          if at+size+2 > capacity return at,0,1
+          copy_payload(edit out,at,address+1,size)?
+          at += size
+          if layer+1 == layers && cumulative
+            size,address = flush_info(block,cumulative-1)?
+            copy_payload(edit out,at,address,size)?
+            at += size
+  return at,0,0

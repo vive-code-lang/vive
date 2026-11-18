@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AAC SBR/PS Huffman codebooks in aacdec_tab.c and aacps_common.c.
+places: word
+arithmetic wrapping
+
+extern c install_book job index offset count depth = ff_vive_aac_sbr_install_book
+
+fn aac_sbr_book_width index ps -> width
+  if ps != 0 && index >= 6
+    return 5
+  return 9
+
+fn aac_sbr_install_books job:word sizes:bytes ps
+  offset = 0
+  i = 0
+  while i < sizes.len
+    depth = aac_sbr_book_width(i, ps)?
+    n = sizes[i]
+    install_book job i offset n depth ?
+    offset += n
+    i += 1

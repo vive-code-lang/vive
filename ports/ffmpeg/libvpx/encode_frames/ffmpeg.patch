@@ -1,0 +1,56 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-libvpx-encode-frames use checked libvpx VP8 and VP9 frame processing and ROI [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_libvpx_encode_frames"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_libvpx_encode_frames && { require libvive_libvpx_encode_frames vive_vpx_encode_frames.h vive_vpx_roi_geometry -lvive_vpx_encode_frames;
++                            avcodec_extralibs="$avcodec_extralibs libvive_libvpx_encode_frames_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/libvpxenc.c
++++ b/libavcodec/libvpxenc.c
+@@ -311,4 +311,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_LIBVPX_ENCODE_FRAMES
++#include <vpx_encode_metadata_host.h>
++#else
+ static void coded_frame_add(void *list, struct FrameListData *cx_frame)
+ {
+@@ -461,4 +464,5 @@
+     return ret;
+ }
++#endif
+ 
+ static av_cold int codecctl_int(AVCodecContext *avctx,
+@@ -1337,4 +1341,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_LIBVPX_ENCODE_FRAMES
++#include <vpx_encode_roi_host.h>
++#include <vpx_encode_queue_host.h>
++#include <vpx_encode_frame_host.h>
++#else
+ static inline void cx_pktcpy(struct FrameListData *dst,
+                              const struct vpx_codec_cx_pkt *src,
+@@ -1946,4 +1955,5 @@
+     return 0;
+ }
++#endif
+ 
+ #define OFFSET(x) offsetof(VPxContext, x)

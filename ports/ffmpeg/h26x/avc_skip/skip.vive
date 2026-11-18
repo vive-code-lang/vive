@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC skipped macroblock state transitions from FFmpeg h264_mvpred.h.
+places: word
+arithmetic wrapping
+
+extern c fill_neighbours job mode = ff_vive_avcs_neighbours
+extern c fill_caches job mode = ff_vive_avcs_caches
+extern c direct_motion job mode -> decoded = ff_vive_avcs_direct
+extern c pskip_motion job = ff_vive_avcs_predict
+extern c publish_motion job mode = ff_vive_avcs_writeback
+
+fn avc_decode_skip edit counts:mutbytes job field b_slice spatial -> mb_type
+  static for offset in [0, 8, 16, 24, 32, 40]
+    counts.u64le[offset] = 0
+  mode = 0x20000 | (field << 7)
+  if b_slice != 0
+    mode |= 0xf100
+    if spatial != 0
+      fill_neighbours job mode ?
+      fill_caches job mode ?
+    mode = direct_motion(job, mode)?
+    mode |= 0x20000
+  else
+    mode |= 0x3008
+    fill_neighbours job mode ?
+    pskip_motion job ?
+  publish_motion job mode ?
+  return mode

@@ -1,0 +1,208 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg recursive least-squares filter, Copyright (c) 2023 Paul B Mahol.
+import ../../../../core/std/byte_copy.vive
+import ../../avutil/float_dsp/dot.vive
+
+places: word
+arithmetic wrapping
+private ambient widen_option f64.from_f32
+
+private fn option32 bits -> value:f32
+  fp.from_bits value bits ?
+
+private fn option64 bits -> value:f64
+  let x:f32
+  fp.from_bits x bits ?
+  invoke widen_option x value ?
+
+static for (kind, one, half) in [(f32, 0x3f800000, 0x3f000000), (f64, 0x3ff0000000000000, 0x3fe0000000000000)]
+  private ambient update_{kind} kind.native_expr x0 + x1 * x2
+  private ambient coefficient_{kind} kind.region_expr x0 + x1 * x2
+  private ambient diff_{kind} kind.native_expr x0 - x1
+  private ambient inv_{kind} kind.native_expr bits(one) / x0
+  private ambient mul_{kind} kind.region_expr x0 * x1
+  private ambient cov_{kind} kind.region_expr (x0 - (x1 + x2) * bits(half)) * x3
+
+static for (tag, kind, layout, width, shift, big, narrow, option, dot) in [
+  (s32le, f32, u32le, 4, 2, 0, true, option32, dsp_dot32), (s32be, f32, u32be, 4, 2, 1, true, option32, dsp_dot32),
+  (s64le, f64, u64le, 8, 3, 0, false, option64, dsp_dot64), (s64be, f64, u64be, 8, 3, 1, false, option64, dsp_dot64)
+]
+  private fn load_{tag} data:bytes at -> x:kind
+    bits = data.layout[at]?
+    static if narrow
+      fp.from_bits x bits ?
+    static if !narrow
+      fp.from_bits x bits
+
+  # The gain denominator consumes scalar products in sequence. The later
+  # covariance projection is an independent native array reduction.
+  private fn gain_projection_{tag} row history:bytes edit cell:mutbytes count
+    let sum x y val:kind
+    option 0 sum ?
+    for k in 0..count
+      at = k * width
+      invoke load_{tag} row at x ?
+      invoke load_{tag} history at y ?
+      invoke update_{kind} sum x y val ?
+      sum = val
+      drop x, y, val
+    cell.layout[0] = sum.bits
+
+  private fn covariance_projection_{tag} row history:bytes edit cell:mutbytes count
+    let sum:kind
+    invoke dot row history count big 0 sum ?
+    cell.layout[0] = sum.bits
+
+  private fn update_coefficients_{tag} gains:bytes edit coeffs:mutbytes count bits
+    let gain previous val error:kind
+    static if narrow
+      fp.from_bits error bits ?
+    static if !narrow
+      fp.from_bits error bits
+    for i in 0..count
+      raw_gain = gains.layout[i * width]?
+      raw_prev = coeffs.layout[i * width]?
+      static if narrow
+        fp.from_bits gain raw_gain ?
+        fp.from_bits previous raw_prev ?
+      static if !narrow
+        fp.from_bits gain raw_gain
+        fp.from_bits previous raw_prev
+      invoke coefficient_{kind} previous gain error val ?
+      coeffs.layout[i * width] = val.bits
+      drop gain, previous, val
+
+  private fn outer_{tag} gains tmp:bytes edit dp:mutbytes order kernel
+    let a b product:kind
+    for i in 0..order
+      offset = i * width
+      invoke load_{tag} gains offset a ?
+      row = i * kernel
+      for k in 0..order
+        at = k * width
+        invoke load_{tag} tmp at b ?
+        invoke mul_{kind} a b product ?
+        dp.layout[(row + k) * width] = product.bits
+        drop b, product
+      drop a
+
+  private fn covariance_{tag} dp:bytes edit p:mutbytes order kernel, edit lambda:kind
+    let prior a b next:kind
+    for i in 0..order
+      row = i * kernel
+      for k in 0..order
+        at = (row + k) * width
+        transposed = (k * kernel + i) * width
+        invoke load_{tag} p at prior ?
+        invoke load_{tag} dp at a ?
+        invoke load_{tag} dp transposed b ?
+        invoke cov_{kind} prior a b lambda next ?
+        p.layout[at] = next.bits
+        drop prior, a, b, next
+
+  private fn row_{tag} input desired:bytes edit output delay coeffs gains u tmp p dp:mutbytes order offset lambda_bits mode disabled dot_profile -> next
+    let lambda g inverse filtered wanted error sample term gain coefficient difference:kind
+    kernel = (order + 15) & 0xfffffffffffffff0
+    guard order && offset < kernel, input.len == desired.len, input.len == output.len, !(input.len & (width - 1))
+    guard kernel <= (delay.len >> (shift + 1)), kernel <= (coeffs.len >> (shift + 1))
+    bank = kernel * width
+    active = order * width
+    option lambda_bits lambda ?
+    cursor = offset
+    pos = 0
+    while pos < input.len
+      raw = input.layout[pos]?
+      target = desired.layout[pos]?
+      begin = cursor * width
+      delay.layout[begin] = raw
+      delay.layout[begin + active] = raw
+      # The initial padded cursor can reach coefficients before the plane.
+      # Those leading taps have no stored coefficient.
+      if cursor > order
+        missing = cursor - order
+        if missing > order
+          missing = order
+        for i in 0..missing
+          tmp.layout[i * width] = 0
+        gap = missing * width
+        remaining = active - gap
+        invoke byte_copy_into(coeffs[0, remaining], tmp[gap, remaining]) ?
+      else
+        start = active - begin
+        invoke byte_copy_into(coeffs[start, active], tmp[0, active]) ?
+      invoke dot(delay[0, bank], tmp[0, bank], kernel, big, dot_profile, filtered) ?
+      if !cursor
+        cursor = order
+      cursor -= 1
+      invoke load_{tag} desired pos wanted ?
+      invoke diff_{kind} wanted filtered error ?
+      g = lambda
+      for i in 0..order
+        at = i * width
+        row = i * bank
+        invoke gain_projection_{tag}(p[row,active], delay[begin,active], u[at,width], order) ?
+        invoke load_{tag} u at term ?
+        history_pos = begin + at
+        invoke load_{tag} delay history_pos sample ?
+        invoke update_{kind} g term sample coefficient ?
+        g = coefficient
+        drop term, sample, coefficient
+      invoke inv_{kind} g inverse ?
+      for i in 0..order
+        at = i * width
+        row = i * bank
+        invoke load_{tag} u at term ?
+        invoke mul_{kind} term inverse gain ?
+        gains.layout[at] = gain.bits
+        invoke covariance_projection_{tag}(p[row,active], delay[begin,active], tmp[at,width], order) ?
+        drop term, gain
+      err_bits = error.bits
+      invoke update_coefficients_{tag}(gains[0,active], coeffs[0,active], order, err_bits) ?
+      for i in 0..order
+        at = i * width
+        tap_bits = coeffs.layout[at]?
+        coeffs.layout[active + at] = tap_bits
+      invoke outer_{tag} gains tmp dp order kernel ?
+      invoke covariance_{tag} dp p order kernel lambda ?
+      result = filtered.bits
+      if mode == 0 || disabled
+        result = raw
+      else
+        if mode == 1
+          result = target
+        if mode == 2
+          result = error.bits
+        if mode == 3
+          invoke load_{tag} input pos sample ?
+          invoke diff_{kind} sample filtered difference ?
+          result = difference.bits
+          drop sample, difference
+      output.layout[pos] = result
+      drop filtered, wanted, error, inverse, g
+      pos += width
+    next = cursor
+
+fn arls_row input desired:bytes edit output delay coeffs gains u tmp p dp:mutbytes order offset lambda_bits mode disabled width big dot_profile -> next
+  if width == 4
+    if big
+      row_s32be .. ?
+      return
+    row_s32le .. ?
+    return
+  guard width == 8
+  if big
+    row_s64be .. ?
+    return
+  row_s64le .. ?
+
+fn arls_diagonal edit matrix:mutbytes kernel delta_bits width big
+  let delta:f64
+  if width == 4
+    for i in 0..kernel
+      matrix.u32(big)[(i * kernel + i) * 4] = delta_bits
+    return
+  guard width == 8
+  option64 delta_bits delta ?
+  raw = delta.bits
+  for i in 0..kernel
+    matrix.u64(big)[(i * kernel + i) * 8] = raw

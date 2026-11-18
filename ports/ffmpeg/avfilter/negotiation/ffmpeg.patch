@@ -1,0 +1,229 @@
+--- a/configure
++++ b/configure
+@@ -296,6 +296,7 @@
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-filter-negotiation use checked filter format negotiation [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+@@ -2099,6 +2100,7 @@
+     libuavs3d
+     libv4l2
+     libvmaf
++    libvive_filter_negotiation
+     libvorbis
+     libvpx
+     libvvenc
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_filter_negotiation       && { require libvive_filter_negotiation vive_filter_negotiation.h vive_neg_mergers -lvive_filter_negotiation;
++                               avfilter_extralibs="$avfilter_extralibs libvive_filter_negotiation_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavfilter/formats.c
++++ b/libavfilter/formats.c
+@@ -28,6 +28,10 @@
+ #include "avfilter.h"
+ #include "filters.h"
+ #include "formats.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++#include <format_negotiation_host.h>
++#endif
+ 
+ /**
+  * Add all refs from a to ret and destroy a.
+@@ -95,6 +99,9 @@
+ static int merge_formats_internal(AVFilterFormats *a, AVFilterFormats *b,
+                                   enum AVMediaType type, int check)
+ {
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++    return ff_vive_neg_numbers(a, b, check, type == AVMEDIA_TYPE_VIDEO, 0);
++#else
+     int i, j;
+     int alpha1=0, alpha2=0;
+     int chroma1=0, chroma2=0;
+@@ -132,6 +139,7 @@
+     MERGE_FORMATS(a, b, formats, nb_formats, AVFilterFormats, check, 0);
+ 
+     return 1;
++#endif
+ }
+ 
+ 
+@@ -184,11 +192,15 @@
+ static int merge_samplerates_internal(AVFilterFormats *a,
+                                       AVFilterFormats *b, int check)
+ {
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++    return ff_vive_neg_numbers(a, b, check, 0, 1);
++#else
+     av_assert2(check || (a->refcount && b->refcount));
+     if (a == b) return 1;
+ 
+     MERGE_FORMATS(a, b, formats, nb_formats, AVFilterFormats, check, 1);
+     return 1;
++#endif
+ }
+ 
+ /**
+@@ -213,6 +225,9 @@
+ static int merge_channel_layouts_internal(AVFilterChannelLayouts *a,
+                                           AVFilterChannelLayouts *b, int check)
+ {
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++    return ff_vive_neg_channels(a, b, check);
++#else
+     AVChannelLayout *channel_layouts = NULL;
+     unsigned a_all = a->all_layouts + a->all_counts;
+     unsigned b_all = b->all_layouts + b->all_counts;
+@@ -309,6 +324,7 @@
+     b->channel_layouts    = channel_layouts;
+     b->nb_channel_layouts = ret_nb;
+     return 1;
++#endif
+ }
+ 
+ static int can_merge_channel_layouts(const void *a, const void *b)
+@@ -325,6 +341,9 @@
+ static int merge_generic_internal(AVFilterFormats *a,
+                                   AVFilterFormats *b, int check)
+ {
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++    return ff_vive_neg_numbers(a, b, check, 0, 0);
++#else
+     av_assert2(check || (a->refcount && b->refcount));
+ 
+     if (a == b)
+@@ -333,6 +352,7 @@
+     MERGE_FORMATS(a, b, formats, nb_formats, AVFilterFormats, check, 0);
+ 
+     return 1;
++#endif
+ }
+ 
+ static int can_merge_generic(const void *a, const void *b)
+@@ -346,6 +366,42 @@
+     return merge_generic_internal(a, b, 0);
+ }
+ 
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++static void print_get_sample_fmt_name(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_SAMPLES);
++}
++
++static void print_get_pix_fmt_name(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_PIXELS);
++}
++
++static void print_color_space_name(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_SPACE);
++}
++
++static void print_color_range_name(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_RANGE);
++}
++
++static void print_alpha_mode_name(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_ALPHA);
++}
++
++static void print_channel_layout_desc(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_LAYOUTS);
++}
++
++static void print_sample_rate(AVBPrint *bp, const void *p)
++{
++    ff_vive_neg_print(bp, p, FF_NEG_RATE);
++}
++#else
+ #define PRINT_NAME(type, type_name)                                             \
+ static void print_##type_name(AVBPrint *bp, const void *fmtsp)                  \
+ {                                                                               \
+@@ -378,6 +434,8 @@
+     for (int i = 0; i < rates->nb_formats; i++)
+         av_bprintf(bp, "%s%d", i ? " " : "", rates->formats[i]);
+ }
++
++#endif
+ 
+ #define CONVERSION_FILTER_SWSCALE \
+     .conversion_filter = "scale", \
+@@ -461,11 +519,18 @@
+ 
+ const AVFilterNegotiation *ff_filter_get_negotiation(const AVFilterLink *link)
+ {
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++    uint64_t selected;
++    av_assert0(vive_neg_mergers(link->type, AVMEDIA_TYPE_VIDEO, AVMEDIA_TYPE_AUDIO,
++                               NEG_WORD(&negotiate_video), NEG_WORD(&negotiate_audio), &selected));
++    return NEG_PTR(const AVFilterNegotiation, selected);
++#else
+     switch (link->type) {
+     case AVMEDIA_TYPE_VIDEO: return &negotiate_video;
+     case AVMEDIA_TYPE_AUDIO: return &negotiate_audio;
+     default: return NULL;
+     }
++#endif
+ }
+ 
+ int ff_pixfmt_is_in(enum AVPixelFormat fmt, const enum AVPixelFormat *fmts)
+@@ -1230,6 +1295,42 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_FILTER_NEGOTIATION
++int ff_formats_check_pixel_formats(void *log, const AVFilterFormats *f)
++{
++    return ff_vive_neg_validate(log, "pixel format", f, 0, 0);
++}
++
++int ff_formats_check_sample_formats(void *log, const AVFilterFormats *f)
++{
++    return ff_vive_neg_validate(log, "sample format", f, 0, 0);
++}
++
++int ff_formats_check_sample_rates(void *log, const AVFilterFormats *f)
++{
++    return ff_vive_neg_validate(log, "sample rate", f, 1, 0);
++}
++
++int ff_formats_check_color_spaces(void *log, const AVFilterFormats *f)
++{
++    return ff_vive_neg_validate(log, "color space", f, 0, 1);
++}
++
++int ff_formats_check_color_ranges(void *log, const AVFilterFormats *f)
++{
++    return ff_vive_neg_validate(log, "color range", f, 0, 0);
++}
++
++int ff_formats_check_alpha_modes(void *log, const AVFilterFormats *f)
++{
++    return ff_vive_neg_validate(log, "alpha mode", f, 0, 0);
++}
++
++int ff_formats_check_channel_layouts(void *log, const AVFilterChannelLayouts *f)
++{
++    return ff_vive_neg_validate_layouts(log, f);
++}
++#else
+ static int check_list(void *log, const char *name, const AVFilterFormats *fmts)
+ {
+     unsigned i, j;
+@@ -1320,3 +1421,4 @@
+     }
+     return 0;
+ }
++#endif

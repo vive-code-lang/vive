@@ -1,0 +1,8 @@
+The RIFF WAV Surface reader and its FFmpeg adapters are adapted from
+libavformat/wavdec.c in FFmpeg 8.1.1.
+
+WAV demuxer Copyright (c) 2001, 2002 Fabrice Bellard
+RF64 demuxer Copyright (c) 2009 Daniel Verkamp
+
+These portions are licensed under the GNU Lesser General Public License,
+version 2.1 or later. See ../../upstream/licenses/COPYING.LGPLv2.1.

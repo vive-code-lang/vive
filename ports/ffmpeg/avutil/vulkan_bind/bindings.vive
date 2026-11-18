@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Per-execution shader descriptor bindings from FFmpeg's libavutil/vulkan.c.
+places: word
+arithmetic wrapping
+namespace vkbind
+
+extern c pool_size pool -> workers = ff_vive_vkd_pool_size
+extern c pool_demand shader i -> count = ff_vive_vkd_pool_demand
+extern c scale_type job shader i count = ff_vive_vkd_scale_type
+extern c make_pool ctx job types total -> code = ff_vive_vkd_make_pool
+extern c alloc_layouts job total = ff_vive_vkd_alloc_layouts
+extern c set_layout job shader position set = ff_vive_vkd_set_layout
+extern c alloc_sets job total = ff_vive_vkd_alloc_sets
+extern c make_sets ctx job total -> code = ff_vive_vkd_make_sets
+extern c release_layouts job = ff_vive_vkd_release_layouts
+extern c release_sets job = ff_vive_vkd_release_sets
+extern c destroy_pool ctx job = ff_vive_vkd_destroy_pool
+extern c publish pool shader job sets = ff_vive_vkd_publish
+extern c diagnostic ctx phase code = ff_vive_vkd_diagnostic
+extern c registrations pool -> count = ff_vive_vkd_registrations
+extern c entry pool index -> target owner sets = ff_vive_vkd_entry
+extern c push_write ctx e shader set write = ff_vive_vkd_push_write
+extern c update ctx found position write = ff_vive_vkd_update
+extern c update_plane job plane = ff_vive_vkd_update_plane
+extern c object ctx e shader = ff_vive_vkd_object
+extern c pipeline ctx e shader = ff_vive_vkd_pipeline
+extern c bind_sets ctx e shader found position count = ff_vive_vkd_bind_sets
+extern c push_constants ctx e shader stage at size data = ff_vive_vkd_push_constants
+
+private fn position worker sets set -> index = worker * sets + set
+
+fn register ctx pool shader job sets types push capacity nomem external full -> status
+  if sets == 0 return 0
+  used = registrations(pool)?
+  if used >= capacity return full
+  if push == 0
+    workers = pool_size(pool)?
+    total = workers * sets
+    for i in 0..types
+      count = pool_demand(shader, i)?
+      scale_type(job, shader, i, workers * count)?
+    code = make_pool(ctx, job, types, total)?
+    if code != 0
+      diagnostic(ctx, 0, code)?
+      return external
+    alloc_layouts job total else pool_failed
+    for worker in 0..workers
+      for set in 0..sets
+        set_layout(job, shader, position(worker, sets, set)?, set)?
+    alloc_sets job total else sets_failed
+    code = make_sets(ctx, job, total)?
+    release_layouts(job)?
+    if code != 0
+      diagnostic(ctx, 1, code)?
+      release_sets(job)?
+      destroy_pool(ctx, job)?
+      return external
+  publish(pool, shader, job, sets)?
+  return 0
+  sets_failed:
+  release_layouts(job)?
+  pool_failed:
+  destroy_pool(ctx, job)?
+  return nomem
+
+private fn find pool shader -> found sets
+  n = registrations(pool)?
+  for i in 0..n
+    target, owner, width = entry(pool, i)?
+    if owner == shader return target, width
+  return 0, 0
+
+fn write ctx e shader pool worker workers set singular push desc invalid -> status
+  if push != 0
+    push_write(ctx, e, shader, set, desc)?
+    return 0
+  found, sets = find(pool, shader)?
+  if found == 0 return invalid
+  if singular != 0
+    for i in 0..workers
+      update(ctx, found, position(i, sets, set)?, desc)?
+  else
+    update(ctx, found, position(worker, sets, set)?, desc)?
+  return 0
+
+fn offset base at -> result = base + at
+
+fn images job planes
+  if planes < 0x8000000000000000
+    for i in 0..planes
+      update_plane(job, i)?
+
+fn constants ctx e shader stage at size data
+  push_constants(ctx, e, shader, stage, at, size, data)?
+
+fn bind ctx e shader pool worker push objects
+  if objects != 0
+    object(ctx, e, shader)?
+  else
+    pipeline(ctx, e, shader)?
+  if push == 0
+    found, sets = find(pool, shader)?
+    if found != 0
+      if sets != 0
+        bind_sets(ctx, e, shader, found, position(worker, sets, 0)?, sets)?

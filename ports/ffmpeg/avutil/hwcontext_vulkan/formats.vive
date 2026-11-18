@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace vkhwf
+
+# The SDK supplies the numerical values of AVPixelFormat, including its
+# native-endian aliases. Zero in the index denotes a missing catalog entry.
+fn lookup fmt:word index:bytes -> position
+  if fmt >= index.len return 0
+  return index[fmt]
+
+extern c description entry -> primary planes images count aspect = ff_vkhwf_description
+extern c separate entry i -> format = ff_vkhwf_separate
+extern c features device format tiling -> bits = ff_vkhwf_features
+extern c usage_for bits -> usage = ff_vkhwf_usage
+extern c put_format output i format = ff_vkhwf_put_format
+extern c put_properties output images aspect usage = ff_vkhwf_put_properties
+extern c masks -> basic storage usage_storage = ff_vkhwf_masks
+
+fn choose device entry tiling disable_multiplane need_storage output invalid unsupported -> result
+  if !entry return invalid
+  primary, planes, images, count, aspect = description(entry)?
+  first = separate(entry, 0)?
+  primary_features = features(device, primary, tiling)?
+  secondary_features = primary_features
+  if first != primary
+    secondary_features = features(device, first, tiling)?
+  basic, storage, usage_storage = masks()?
+  joint_storage = (primary_features | secondary_features) & storage
+  use_primary = (primary_features & basic) == basic
+  if disable_multiplane && planes > 1
+    use_primary = 0
+  if need_storage && !joint_storage
+    use_primary = 0
+  if use_primary
+    if output
+      if images > 1
+        i = 0
+        while i < count
+          format = separate(entry, i)?
+          put_format output i format ?
+          i += 1
+      else
+        put_format output 0 primary ?
+      usage = usage_for(primary_features)?
+      if need_storage && joint_storage
+        usage = usage | usage_storage
+      put_properties output 1 aspect usage ?
+    return 0
+  if (secondary_features & basic) != basic return unsupported
+  if need_storage && !(secondary_features & storage) return unsupported
+  if output
+    i = 0
+    while i < count
+      format = separate(entry, i)?
+      put_format output i format ?
+      i += 1
+    usage = usage_for(secondary_features)?
+    put_properties output count aspect usage ?
+  return 0
+
+extern c device_policy device -> tiling disable max = ff_vkhwf_device_policy
+extern c catalog_at position -> entry fmt = ff_vkhwf_catalog_at
+extern c allocate_list n -> list = ff_vkhwf_allocate_list
+extern c list_write list i fmt = ff_vkhwf_list_write
+extern c constraints_list constraints hardware list = ff_vkhwf_constraints_list
+extern c set_limits constraints low high = ff_vkhwf_set_limits
+extern c publish destination list = ff_vkhwf_publish
+
+private fn enumerate device total tiling disable list -> count
+  found = 0
+  i = 0
+  while i < total
+    entry, fmt = catalog_at(i)?
+    status = choose(device, entry, tiling, disable, 1, 0, 0, 0xffffffffffffffff)?
+    if !status
+      if list
+        list_write list found fmt ?
+      found += 1
+    i += 1
+  return found
+
+fn constraints device dst total hw none nomem -> result
+  tiling, disable, max = device_policy(device)?
+  count = enumerate(device, total, tiling, disable, 0)?
+  sw = allocate_list(count + 1)?
+  constraints_list dst 0 sw ?
+  if !sw return nomem
+  count = enumerate(device, total, tiling, disable, sw)?
+  list_write sw count none ?
+  set_limits dst 1 max ?
+  hardware = allocate_list(2)?
+  constraints_list dst 1 hardware ?
+  if !hardware return nomem
+  list_write hardware 0 hw ?
+  list_write hardware 1 none ?
+  return 0
+
+fn transfer_formats slot sw cuda has_cuda none nomem -> result
+  list = allocate_list(2 + has_cuda)?
+  if !list return nomem
+  list_write list 0 sw ?
+  if has_cuda
+    list_write list 1 cuda ?
+  last = 1 + has_cuda
+  list_write list last none ?
+  publish slot list ?
+  return 0
+
+extern c frame_new -> frame = ff_vkhwf_frame_new
+extern c private_new frame -> ptr = ff_vkhwf_private_new
+extern c mutex_init ptr -> error = ff_vkhwf_mutex_init
+extern c free ptr = ff_vkhwf_free
+
+fn allocate_frame -> out
+  frame = frame_new()?
+  if !frame return 0
+  private_state = private_new(frame)?
+  if private_state
+    error = mutex_init(private_state)?
+    if !error return frame
+    free private_state ?
+  free frame ?
+  return 0

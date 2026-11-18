@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 DASH timeline parsing and segment selection.
+import ../../../../../core/std/ascii_signed.vive
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+extern c row rep index -> start duration repeat = ff_vive_dash_row
+extern c now clock -> seconds = ff_vive_dash_now
+extern c rescale a b -> result = ff_vive_dash_rescale
+extern c log_mode s mode rep = ff_vive_dash_mode
+
+namespace dash_timeline
+
+# A timeline row may omit t, or reset it to a new positive origin.
+fn start rep rows sequence -> timestamp
+  time, num = 0, 0
+  for i in 0..rows
+    t, d, r = row(rep, i)?
+    if t != 0 && t >> 63 == 0
+      time = t
+    if num == sequence return time
+    time += d
+    if r == 0xffffffffffffffff return d * sequence
+    if r >> 63 == 0
+      delta = sequence - num
+      if delta != 0 && delta <= r return time + (delta - 1) * d
+      time += r * d
+      num += r
+    num += 1
+  return time
+
+fn next rep rows clock -> sequence
+  time, num = 0, 0
+  for i in 0..rows
+    t, d, r = row(rep, i)?
+    if t != 0 && t >> 63 == 0
+      time = t
+    if (time ^ 0x8000000000000000) > (clock ^ 0x8000000000000000) return num
+    time += d
+    if r >> 63 == 0
+      for j in 0..r
+        num += 1
+        if (time ^ 0x8000000000000000) > (clock ^ 0x8000000000000000) return num
+        time += d
+    num += 1
+  return 0xffffffffffffffff
+
+fn current s rep live fragments rows first scale duration offset available publish delay depth buffer -> sequence
+  if !live return first
+  if fragments
+    log_mode(s, 0, rep)?
+    return first
+  if rows
+    log_mode(s, 1, rep)?
+    time = start(rep, rows, 0xffffffff)? - 60 * scale
+    seg = next(rep, rows, time)?
+    if seg == 0xffffffffffffffff return first
+    return first + seg
+  if !duration return 0
+  log_mode(s, 2, rep)?
+  if offset
+    return first + ((now(s)? - available) * scale - offset) / duration - buffer
+  if publish && !available
+    if buffer
+      return first + ((publish + duration - delay) * scale) / duration - buffer
+    return first + ((publish - depth + duration - delay) * scale) / duration
+  return first + ((now(s)? - available - delay) * scale) / duration
+
+fn minimum s rep live first scale duration available depth -> sequence
+  if !live || !duration return first
+  log_mode(s, 3, rep)?
+  return first + ((now(s)? - available - depth) * scale) / duration
+
+fn maximum rep live fragments rows first scale duration available period presentation -> sequence
+  if fragments return first + fragments - 1
+  if rows
+    num = first + rows - 1
+    for i in 0..rows
+      t, d, r = row(rep, i)?
+      if r == 0xffffffffffffffff
+        q, rem = signed_divmod(d, scale)?
+        narrowed = q & 0xffffffff
+        if narrowed >> 31
+          narrowed |= 0xffffffff00000000
+        num = period / narrowed
+      else
+        num += r
+    return num
+  if !duration return 0
+  if live return first + ((now(rep)? - available) * scale) / duration
+  return first + rescale(presentation * scale, duration)?
+
+# SegmentTimeline XML supplies optional t/r/d attributes as strings.
+fn parse_field name value:bytes -> id number
+  if name.len != 1 return 0, 0
+  c = name[0] | 32
+  if c != 116 && c != 114 && c != 100 return 0, 0
+  end, n, overflow = ascii_signed(value, 0, 10)?
+  if c == 116 return 1, n
+  if c == 114 return 2, n
+  return 3, n

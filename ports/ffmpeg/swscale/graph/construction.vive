@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c color_info state -> gray_in gray_out hw = ff_vive_sws_graph_color_info
+extern c infer_map state gray_source -> noop = ff_vive_sws_graph_infer_map
+extern c new_lut state -> got = ff_vive_sws_graph_new_lut
+extern c lut_formats state -> convert = ff_vive_sws_graph_lut_formats
+extern c input_format state -> status = ff_vive_sws_graph_input_format
+extern c generate_lut state -> status = ff_vive_sws_graph_generate_lut
+extern c append_lut state -> status = ff_vive_sws_graph_append_lut
+extern c free_lut state = ff_vive_sws_graph_free_lut
+extern c finish_format state -> equal = ff_vive_sws_graph_finish_format
+extern c output_format state -> status = ff_vive_sws_graph_output_format
+extern c have_pass state -> pass = ff_vive_sws_graph_have_pass
+extern c append_copy state -> status = ff_vive_sws_graph_append_copy
+
+private fn graph_install_lut state -> status
+  convert = lut_formats(state)?
+  if convert != 0
+    rc = input_format(state)?
+    if rc != 0 return rc
+  rc = generate_lut(state)?
+  if rc != 0 return rc
+  return append_lut(state)?
+
+private fn graph_adapt_colors state unsupported nomem -> status
+  invoke color_info state gray_in gray_out hw ?
+  # Grayscale takes its primaries from the colored side of the conversion.
+  take_colors = 0
+  if gray_out != 0
+    take_colors = 1
+  else
+    if gray_in != 0
+      take_colors = 2
+  same = infer_map(state, take_colors)?
+  if same != 0 return 0
+  if hw != 0 return unsupported
+  got = new_lut(state)?
+  if got == 0 return nomem
+  rc = graph_install_lut(state)?
+  if rc != 0
+    invoke free_lut state ?
+  return rc
+
+fn sws_graph_initialize state unsupported nomem -> status
+  rc = graph_adapt_colors(state, unsupported, nomem)?
+  if rc != 0 return rc
+  same = finish_format(state)?
+  if same == 0
+    rc = output_format(state)?
+    if rc != 0 return rc
+  pass = have_pass(state)?
+  if pass != 0 return 0
+  return append_copy(state)?
