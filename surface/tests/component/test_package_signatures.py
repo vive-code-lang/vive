@@ -7,6 +7,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from zipfile import ZIP_DEFLATED, ZipFile
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/queries/package-signatures'
@@ -133,9 +134,32 @@ class PackageSignatures(unittest.TestCase):
             self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
             source.unlink()
             self.assertEqual(self.invoke(folder, 'signature', archive), expected)
+            # A changed declared bound must change the compact header on the same cache.
+            changed = original.replace('pub choose(a:Count,b:Count)->Count {',
+                'pub choose(a:Count,b:Count)->Count !{spawn} {', 1)
+            self.assertNotEqual(changed, original)
+            source.write_text(changed)
+            self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
+            source.unlink()
+            with_effect = copy.deepcopy(expected)
+            with_effect['signatures'][0]['effects'] = ['spawn']
+            self.assertEqual(self.invoke(folder, 'signature', archive), with_effect)
             source.write_text(original)
             self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
             shutil.rmtree(library)
+            self.assertEqual(self.invoke(folder, 'signature', archive), expected)
+            original_archive = archive.read_bytes()
+            with ZipFile(archive) as saved:
+                members = {name: saved.read(name) for name in saved.namelist()}
+            image = json.loads(members['interface.json'])
+            image['logical']['scheme_library@1/extrema']['sourceSchemes'][0]['source'] = (
+                'module extrema; pub maximum[T](a:T,b:T)->T { return missing; }')
+            members['interface.json'] = json.dumps(image).encode()
+            with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as altered:
+                for name, payload in members.items(): altered.writestr(name, payload)
+            self.assertIn('missing', self.invoke(folder, 'signature', archive,
+                '--entry', 'extrema.choose', expected=1))
+            archive.write_bytes(original_archive)
             self.assertEqual(self.invoke(folder, 'signature', archive), expected)
 
 
