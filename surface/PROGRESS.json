@@ -94,7 +94,8 @@
     "Closed compound match joins retain already admitted standalone non-count/non-loop keep/replace scopes using the existing checked profile and cleanup machinery (S-OUTCOME-027).",
     "Modular closed compound match values retain canonical private resources/finalizers and checked keep/replace scopes, with separate qualified-Err cleanup repair and exact default/count/while fences (S-OUTCOME-028).",
     "Closed compound matches inside exact outermost standalone counted-loop bodies retain checked keep/replace scopes, iteration custody and cleanup; header/nested/while/post-outer-count/default route permission remains excluded (S-OUTCOME-029).",
-    "Pure scalar-argument Source helper chains may return closed copyable records/outcomes inside certified resource match expressions, retaining default numeric purity and caller/parameter/effect/provider fences (S-OUTCOME-030)."
+    "Pure scalar-argument Source helper chains may return closed copyable records/outcomes inside certified resource match expressions, retaining default numeric purity and caller/parameter/effect/provider fences (S-OUTCOME-030).",
+    "Closed-copyable value helper parameters compose inside resource matches with independent scalar defaults, exact actual value-mode checks and existing snapshots (S-OUTCOME-031)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -109,7 +110,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "44c262b147fe0c69bfa264d1dc7143ec2db119fd",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify value-snapshot closed-copyable helper parameters under a separate frozen cohort while preserving default scalar parameter rules.",
+  "next_milestone": "Qualify private closed-copyable callers with local expression matches using existing pure-body authority and unchanged public ABI.",
   "milestones": [
     {
       "id": "S0",
@@ -612,100 +613,88 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S030 pure aggregate-result helper reuse qualified; D301/C313. Prior accumulated3028 full remains pinned separately.",
-    "implementation_revision": "469f230fe460193e417e4084d85853c170ead3d9",
-    "frozen_packet_revision": "61447efec1a519c23d5aba41377293702e38e7d7",
-    "additive_contract_revision": "f5d7e1a458331ad421c521c2c224b510b3fd3284",
-    "fence_correction_and_raw_default_revision": "418843b8b2e50a3b33bdcb0387340f7f258c5967",
-    "qualification_source_revision": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
+    "status": "S031 value-snapshot helper parameters qualified; D302/C314. Continue private closed-copyable match caller contracts.",
+    "implementation_revision": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+    "frozen_packet_revision": "145b21dc1092690cb77a188768d304e3b7650dd4",
+    "additive_contract_revision": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+    "qualification_source_revision": "68753599e4372d4513c0b15c10d049c1ac7b0be4",
     "checks": {
       "baseline": {
         "actual_exit": 0,
-        "commands": 35,
-        "source": "f5d7e1a458331ad421c521c2c224b510b3fd3284",
-        "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
-        "original_packet": "61447efec1a519c23d5aba41377293702e38e7d7"
+        "commands": 25,
+        "source": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+        "tools_source": "469f230fe460193e417e4084d85853c170ead3d9"
       },
-      "corrected_fence_baseline": {
+      "fence_baseline": {
         "actual_exit": 0,
-        "rows": 4,
-        "source": "418843b8b2e50a3b33bdcb0387340f7f258c5967",
-        "tools_source": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b"
+        "rows": 5,
+        "source": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+        "tools_source": "469f230fe460193e417e4084d85853c170ead3d9"
       },
-      "build_first": {
-        "revision": "c2e3d09e2df34736f9b70a4e0b59c7fa3f1acbe3",
-        "tools_source_declared": null,
+      "adoption_baseline": {
         "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 59.98432444100035,
-        "head_after": "c2e3d09e2df34736f9b70a4e0b59c7fa3f1acbe3",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "passed"
+        "control": "admit",
+        "candidate": "S_UNSUPPORTED",
+        "source": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+        "tools_source": "469f230fe460193e417e4084d85853c170ead3d9"
       },
       "build": {
-        "revision": "469f230fe460193e417e4084d85853c170ead3d9",
+        "revision": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
         "tools_source_declared": null,
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 61.01672785094706,
-        "head_after": "469f230fe460193e417e4084d85853c170ead3d9",
+        "seconds": 72.83170713798609,
+        "head_after": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "469f230fe460193e417e4084d85853c170ead3d9",
-        "tools_source_declared": "469f230fe460193e417e4084d85853c170ead3d9",
+        "revision": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+        "tools_source_declared": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 25.853569767961744,
-        "head_after": "469f230fe460193e417e4084d85853c170ead3d9",
-        "methods": 53,
-        "unittest_seconds": 25.719,
+        "seconds": 32.580624091031495,
+        "head_after": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+        "methods": 56,
+        "unittest_seconds": 32.428,
         "status": "passed"
       },
       "runtime": {
-        "revision": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
-        "tools_source_declared": "469f230fe460193e417e4084d85853c170ead3d9",
+        "revision": "68753599e4372d4513c0b15c10d049c1ac7b0be4",
+        "tools_source_declared": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 219.52583455998683,
-        "head_after": "2e83d0b6eda05f2bdaa3fbf62750860960f95a71",
+        "seconds": 261.3207707729889,
+        "head_after": "68753599e4372d4513c0b15c10d049c1ac7b0be4",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
-      "first_fence_baseline": {
-        "actual_exit": 1,
-        "preserved": true,
-        "partial": "record-argument pair passed; effectful ordinary control refused at stronger lexical no-host/view/task-authority profile before callee purity",
-        "correction": "Only FX control becomes original positive record-control; unchanged candidate remains refused by stronger profile. Three other rows unchanged; no callee-effect traversal runtime coverage claimed."
-      },
       "raw_default": {
-        "scope": "One focused method runs four actual Frontend admissions; six aggregate true-default refusals/four scalar-safe true-default admissions, without fabricated checked metadata or supplied value predicate.",
-        "actual_exit": 0
+        "actual_exit": 0,
+        "scope": "Four actual Frontend admissions: eight default refusals (fullNone plus allowed-value/omitted-parameter),four scalar positives; genuine parsed unused edit-record overlay plus transitive full-opt-in mode refusal. Old S030 default fixture remains unchanged."
       },
       "runtime_counts": {
-        "commands": 352,
-        "exit0": 351,
+        "commands": 310,
+        "exit0": 309,
         "expected_exit1": 1,
         "Reference": 64,
         "native": 128,
-        "ELFs": 32,
-        "maps": 56,
-        "provider_configs": 2,
+        "ELFs": 16,
+        "maps": 48,
+        "provider_configs": 3,
         "contextual_histories": 16
       },
       "retirement": {
-        "count": 32,
-        "allocated_bytes": 757760,
-        "logical_bytes": 655608
+        "count": 16,
+        "allocated_bytes": 397312,
+        "logical_bytes": 348616
       }
     },
-    "guide": "surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/pure-aggregate-helpers-linux-20261118-local",
-    "previous_checkpoint": "d3432c9bb88d056ea4c9f9f027ea9bb5e62bc4d8",
+    "guide": "surface/tests/resources/copyable-helper-parameters/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/copyable-helper-parameters-linux-20261118-local",
+    "previous_checkpoint": "4f52464101f8381093006723fd82c8f663b97081",
     "batch_full": {
       "actual_exit": 0,
       "source": "074cdd394bfd6538d37af829bbd14064b521c2a7",
@@ -726,13 +715,13 @@
       "receipt_directory": ".research-cache/evidence/surface-batch-compound-scopes-linux-20261118-local"
     },
     "next": [
-      "Freeze closed-copyable parameter actors/oracles and real mode/custody refusal controls before permission.",
-      "Preserve an independent default ALL-scalar parameter predicate; actual Source formal mode must be value.",
-      "Qualify snapshots/repeated actuals/reassignment with focused Source/Core/Reference/native checks."
+      "Freeze private statement-normalized controls/local expression-match caller candidates and independent oracles.",
+      "Self-seed only newly admitted private closed-copyable callers in the existing pure traversal; preserve old scalar resource callers.",
+      "Keep public ABI/value-mode/scalar-scrutinee/owner/effect/provider boundaries and qualify focused full flow."
     ],
     "limits": [
-      "Helper parameters still scalar in S030; aggregate callers own Exprmatch/public ABI not widened.",
-      "No new full after S030, browser/archive, performance/size/token, native theorem or database parity."
+      "No private aggregate caller-own expression-match grant yet; public ABI remains separate.",
+      "No new full after S030/S031, browser/archive/performance/size/token/native theorem/database parity claim."
     ]
   },
   "history": {

@@ -937,10 +937,24 @@ Source neighbor refuses the stronger lexical task-authority profile; its
 original invalid control and correction remain. No Model/lowerer/CoreIR/ABI or
 new full/performance/native theorem claim. Previous3028 keeps older pins.
 
-Next qualify closed-copyable value-snapshot helper parameters separately. Reuse
-existing record/outcome input lowering, keep numeric defaults ALL-scalar using
-an independent parameter predicate, and validate actual formal value modes.
-Freeze repeated actuals/callee local reassignment/caller snapshot and mode/
-owner/effect refusal cases before permission. Current S030 scalar-parameter and
-aggregate caller/public ABI restrictions remain until separately qualified.
-Continue focused feature delivery; no repeated broad audit at each step.
+## Delivered: closed-copyable value helper parameters
+
+S-OUTCOME-031 separates the parameter predicate from result/local admission,
+retains exact default ALL-scalar rules and checks actual formal value modes.
+[Qualification](tests/resources/copyable-helper-parameters/QUALIFIED.md) records
+old25/modes5/exact-adoption baselines0, build0/56focus0 and310 expected statuses
+309zero/one grant refusal,64 Reference/128 native/48maps/16 independent histories/
+three input configurations. Repeated actuals/callee whole-parameter assignment/
+caller snapshots, guards and actual LIFO finalization/liveness pass;16 ELFs
+retire. Eight actual default refusals/four scalar positives and parsed edit-mode
+refusal stay separate. Only the exact old value-record helper actor is adopted;
+original bytes/codes stay. No Model/lowerer/CoreIR/ABI or new full/native theorem.
+
+Next allow bounded PRIVATE closed-copyable caller signatures with local aggregate
+expression-match bindings. Bare return-match already normalizes to statements;
+use it as the control. Self-seed only newly admitted private signatures into
+whole-helper purity to prevent hidden external/resource work. Old scalar resource
+callers, public ABI, actual value modes and scalar-payload scrutinees remain.
+Freeze the proposal/independent cases before permission and qualify focused flow.
+This next extension is proposed only; keep implementation moving without another
+broad audit at each small feature.
