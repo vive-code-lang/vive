@@ -1,5 +1,30 @@
 # Specification changes
 
+## Draft 279 / contract 291 — pure Result computations in numeric templates
+
+
+S-INFER-003 and S-OUTCOME-016 admit known-context scalar match values inside
+numeric template bodies. Internal expression types and ordinary helper returns
+may be Result of two scalar payload contracts. Helper parameters and template
+signature contracts remain scalar, with the exact numeric binder result. Named
+sums/records, nested or owning Result payloads, outcome helper parameters and
+external/effectful/framed/host/view/task bodies remain excluded.
+
+This is a deliberately bounded purity-profile extension, not removal of a
+syntax fence alone. Visit all arms for calls, lexical scopes and cloned syntax;
+charge arms/payload bindings and retain exact per-instance nominal/constant/tag/
+arity checks, existing budgets and full transitive pure-callee closure. Public
+zero-instance preflight retains dependent typing as deferred. No old fixture or
+qualification is relabeled; the original private/public/match studies keep their
+pins. Both references, all numeric-template mirrors and match-value mirrors
+record the explicit successor scope. Core dispatch, calls, guards and joins
+suffice; no instruction, frame grammar, representation, ABI, provider grant,
+generic native entry or theorem changes.
+
+At implementation/tools `e0d146031`, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source `5b8a7974d` with the same tools and frozen packet `4fb0b92e7`, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
+Qualification remains finite; no resource-duty join, generic all-types proof,
+binary/compile/runtime performance or whole-agent efficiency claim follows.
+
 ## Draft 278 / contract 290 — known-context scalar match values
 
 S-OUTCOME-016 adds an expression node with exact already determined scalar

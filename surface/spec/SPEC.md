@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.278 / contract 290.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.279 / contract 291.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2698,8 +2698,9 @@ scope, including arms not dynamically selected. Static constant validity,
 nominal identity, call/effect discovery, expression/block budgets and authored
 match/arrow/payload/expression sites remain checked; payload names MUST NOT
 escape their arm. Existing limits of 48 parser-expression levels, 64 semantic
-expression levels and 32 logical block levels apply. Numeric schemes gain no
-match-body permission from this rule.
+expression levels and 32 logical block levels apply. Numeric schemes MAY use
+this expression under the narrower pure scalar/Result computation conditions
+of S-INFER-003; that extension grants no general outcome generic signature.
 
 The scrutinee executes once, then only the selected expression executes. Lowering
 MUST reserve a vacant scalar result place, write it after that arm's ordinary
@@ -2712,10 +2713,11 @@ conservative rather than inherited from the last emitted arm.
 The initial profile excludes graphs containing resources, owned products,
 private owner carriers, host schemas or host/view/text signatures, and excludes
 task contexts or spawn effects. Logical/physical frame expressions, numeric
-templates, owning/pending/record/outcome-result joins and non-scalar outcome
-payloads are not admitted. A scalar result is not evidence of unchanged resource
-duties. Extending those contexts requires a separate checked duty-join contract
-and qualification, not a syntax-only permission.
+templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
+outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
+result is not evidence of unchanged resource duties. Extending resource-bearing
+contexts requires a separate checked duty-join contract and qualification, not
+a syntax-only permission.
 
 S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
 S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
@@ -2774,7 +2776,7 @@ For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper
 function MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
 parameter MUST have an explicit value contract: the binder, Bool or a closed
 declared numeric domain. Its result MUST be exactly the binder. The body MUST
-be ordinary pure scalar Source code.
+be ordinary pure Source code within the scalar/Result computation profile below.
 Templates MAY be private or canonically public Source definitions. They MUST
 NOT be provider, framed or forwarding declarations and MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
 boundaries receive no permission. Existing signed-domain/profile restrictions
@@ -2817,16 +2819,24 @@ instance. An unused public Source scheme MAY remain explicitly deferred after
 the preflight below; dependent body typing is not universally established.
 Direct ordinary callees MUST have explicit parameter contracts; instantiation
 MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
-callees MUST be checked pure scalar Source bodies, with no external provider,
-framed, host, ownership or task effect authority. Empty inferred effects alone
-MUST NOT excuse an explicit nonempty effect annotation.
+callees MUST be checked pure ordinary Source bodies with scalar parameters.
+Intermediate expression types and ordinary helper results MAY additionally be
+`Result[A,B]` when both exact payload contracts are scalar numeric domains or
+Bool. Named sums, records, nested or owning Result payloads and outcome helper
+parameters remain outside this template computation profile. Template parameters
+and the exact binder result remain scalar; this is no outcome generic signature.
+Reachable bodies MUST have no external provider, framed, host, ownership or task
+effect authority. Empty inferred effects alone MUST NOT excuse an explicit
+nonempty effect annotation. Inspect the complete transitive callee closure,
+including calls in every dynamically unselected match arm.
 
 Public scheme authority MUST come from the canonical public declaration in the
 resolved Source graph, including imported declarations whose local visibility
 flag is hidden. Before admitting an unused public scheme, validate lexical
-formals/locals, assignment targets, duplicate names and branch/loop scopes;
+formals/locals, assignment targets, duplicate names, branch/loop scopes and
+separate match-arm payload scopes;
 resolve free calls and closed annotations in the defining module; require public
-closure of fixed auxiliary contracts; and check supported scalar shape, purity
+closure of fixed auxiliary contracts; and check supported scalar/Result shape, purity
 and the original acyclic/depth-limited call graph. An unused definition MUST NOT
 bypass unknown-name/type, visibility, provider or effect checks. This preflight
 MUST NOT invent a representative domain or claim universal dependent typing.
@@ -2838,8 +2848,11 @@ nominal identities or export the caller-private type as a library contract.
 The original resolved callable/template graph MUST be acyclic before expansion
 and satisfy existing depth 12. At most 16 instances per template and 64 across the
 checked graph, 16384 cumulative cloned syntax nodes and 4096 call requests are
-admitted. Charge each request before allocating its cell/evaluating nested
-actuals, and each instance before cloning/checking. Existing emission expansion,
+admitted. Charge every match scrutinee, arm expression, arm and payload binding
+toward cloned syntax, including dynamically unselected arms; discover their
+calls and check their lexical scopes as well. Charge each request before
+allocating its cell/evaluating nested actuals, and each instance before
+cloning/checking. Existing emission expansion,
 slot and instruction budgets remain. These are bounded safety policies, not
 measured optima or compile-time guarantees.
 
@@ -2862,6 +2875,34 @@ generated code is not authored source. Normal authored-body editing and the boun
 route follow the separate qualifications below; generated clones gain neither
 authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
 provider grant, semantic cross-nominal code sharing or proof is introduced.
+
+The typed local below supplies its already known closed T context after ordinary
+specialization. Its scrutinee has a closed scalar-payload Result contract;
+matching does not infer T from an arm or identify equal-range domains:
+
+```vive
+pick[T](a:T,b:T,flag:Flag)->T {
+  picked:T := match decide(flag) {
+    Ok(value) => a;
+    Err(error) => b;
+  };
+  return picked;
+}
+```
+
+All arms MUST retain exact nominal, tag, arity, constant and scope checking in
+each demanded closed instance. Existing S-OUTCOME-016 selected-arm execution,
+vacant result place and conservative join apply. An unused public scheme still
+has deferred dependent body typing after its lexical/call/purity preflight;
+preflight neither chooses a representative T nor proves every future instance.
+The [complete example](examples/numeric-template-matches.vive),
+[frozen packet](../tests/inference/numeric-template-matches/RECOMMENDATION.md)
+and [qualification guide](../../surface/tests/inference/numeric-template-matches/QUALIFIED.md) retain the bounded extension
+separately from the original template and match-value studies.
+
+At implementation/tools `e0d146031`, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source `5b8a7974d` with the same tools and frozen packet `4fb0b92e7`, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
+No new Core instruction, generic runtime representation, native entry, ABI,
+provider grant, owning-duty join, native theorem or performance claim follows.
 
 The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
