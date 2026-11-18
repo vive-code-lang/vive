@@ -46,7 +46,7 @@ def main():
         require(packet_names.issubset(FROZEN),'independently frozen original helper packet required')
         contracts_files=[HERE/name for name in ['API-SELECTION.json','ORIGINS.json','OBSERVER.json','SOURCE-MAPS.json','TRANSPORT.json']]
         require(all(path.read_bytes()==subprocess.check_output(['git','show',args.contract_revision+':'+str(path.relative_to(ROOT))],cwd=ROOT) for path in contracts_files),'frozen additive contracts differ')
-        require(cases['schema']=='record-payload-library-consumer-prospective-cases-1' and set(cases['treatments'])=={'record','named'},'exact frozen Source treatments required')
+        require(cases['schema']=='record-payload-library-consumer-prospective-cases-1' and set(cases['treatments'])=={'result','named'},'exact frozen Source treatments required')
         require(observer['exports']=={entry:dict(core_export='consumer_'+entry[4:],c_symbol='vive_consumer_'+entry[4:]) for entry in ['run_plain','run_keep']},'two exact exports required')
         expected_hosts=[dict(name='plain-keep',entries=['run_plain','run_keep'],compile_defines=['vive_stack408_run3=vive_consumer_plain','vive_stack408_run4=vive_consumer_keep'])]
         require(observer['host_groups']==expected_hosts and observer['selectors']==dict(run_plain=3,run_keep=4),'exact unchanged observer host bindings required')
