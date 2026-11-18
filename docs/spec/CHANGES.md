@@ -5650,3 +5650,5 @@ Interface review at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`: Review S-LIBRARY
 Interface review at `ac5f4bf3ace768fe6454f9735d27a7d7399423ec`: Review S-LIBRARY-025 immutable vector capacity accessor, unchanged reference bridge, checked signatures and independent reserve/shrink/refusal histories
 
 Interface review at `52af15019746d98bf93f2ca362a73dd7425e3913`: Review S-LIBRARY-026 named retained scalar view inputs, mapped reference index, checked word-only element borrow/read/drop and independent snapshot/refusal histories
+
+Interface review at `7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5`: Review S-LIBRARY-027 Source-only readonly first-match search, explicit failure outcomes, existing while custody, eight independent histories and finite full-word key coverage
