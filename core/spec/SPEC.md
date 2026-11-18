@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.317 / contract 329.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.317 / contract 329.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `66213059df124d937d3f7de10c13d6871552cbcc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4601,6 +4601,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/std/deque.vive](../../surface/std/deque.vive) |
 | [surface/tests/stdlib/deque/application.vive](../../surface/tests/stdlib/deque/application.vive) |
 | [surface/tests/stdlib/deque/std/deque.vive](../../surface/tests/stdlib/deque/std/deque.vive) |
+| [surface/tests/stdlib/vector-replace/application.vive](../../surface/tests/stdlib/vector-replace/application.vive) |
+| [surface/tests/stdlib/vector-replace/std/vector.vive](../../surface/tests/stdlib/vector-replace/std/vector.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

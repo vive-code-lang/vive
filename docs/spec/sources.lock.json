@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1dc8ab60d8b5035ab5047a0eb9a5456ae8e3363a",
+  "reviewed_commit": "66213059df124d937d3f7de10c13d6871552cbcc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3305,7 +3305,13 @@
     },
     {
       "path": "surface/tests/stdlib/deque/std/deque.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-replace/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-replace/std/vector.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-030 ordinary word deque aliases, actual Core frames and independent ring/refusal histories"
+  "review_reason": "Review S-LIBRARY-031 fresh word replacement, explicit val copies, separate compiler/library pins and refusal histories"
 }
