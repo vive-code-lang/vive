@@ -54,14 +54,7 @@ typedef struct Input {
     TileGroupInfo tiles[64];
 } Input;
 
-static void pattern(void *object, size_t size, uint32_t seed)
-{
-    uint8_t *p = object;
-    for (size_t i = 0; i < size; i++) {
-        seed = seed * 1664525u + 1013904223u;
-        p[i] = seed >> 24;
-    }
-}
+#include "../hardware_fixture.h"
 
 static void setup(Input *in, unsigned k)
 {
@@ -79,39 +72,8 @@ static void setup(Input *in, unsigned k)
     in->current.height = 63 + 13*k;
     in->surfaces.idx = k & 15;
     in->surfaces.ref_idx = (3*k) & 15;
-    pattern(seq, sizeof(*seq), k+1);
-    pattern(h, sizeof(*h), k+777);
-    pattern(&in->s.cur_frame.film_grain, sizeof(in->s.cur_frame.film_grain), k+123);
-    pattern(in->s.cur_frame.gm_params, sizeof(in->s.cur_frame.gm_params), k+165);
-    seq->seq_profile = k % 3;
-    seq->color_config.high_bitdepth = (k / 3) & 1;
-    seq->color_config.twelve_bit = (k / 6) & 1;
-    seq->film_grain_params_present = (k / 2) & 1;
     in->av.export_side_data = k & 8 ? AV_CODEC_EXPORT_DATA_FILM_GRAIN : 0;
-    in->s.cur_frame.film_grain.apply_grain = k & 1;
-    h->frame_type = k % 4;
-    h->refresh_frame_flags = k & 1 ? 0 : k;
-    h->tile_cols = 1 + k % 64;
-    h->tile_rows = 64 - k % 64;
-    h->cdef_bits = k % 4;
-    h->lr_unit_shift = k % 3;
-    h->lr_uv_shift = k & 1;
-    h->skip_mode_present = k & 1;
-    h->primary_ref_frame = k % 8;
-    for (int i = 0; i < 3; i++)
-        h->lr_type[i] = (k+i) % 4;
-    for (int i = 0; i < 8; i++) {
-        in->references[i].width = 81*i + 4*k;
-        in->references[i].height = 55*i + 8*k;
-        in->references[i].pts = (3*i + k) & 31;
-        in->s.ref[i].f = (i+k)%3 ? &in->references[i] : NULL;
-        for (int b = 0; b < 8; b++)
-            h->feature_enabled[i][b] &= 1;
-        in->s.cur_frame.gm_type[i] = (k+i) % 4;
-        h->is_global[i] = (k+i) & 1;
-        if (i < 7)
-            h->ref_frame_idx[i] = (i+3*k) % 8;
-    }
+    av1_hw_seed(&in->s, h, seq, in->references, k);
 }
 
 static void pictures(Input *in)
