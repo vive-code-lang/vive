@@ -49,7 +49,7 @@ HPEL_WIDTH(va, 16, 1, 1) HPEL_WIDTH(va, 8, 1, 1) HPEL_WIDTH(va, 4, 1, 1)
 HPEL_CALLBACK(va, 2, 0, 1, 1) HPEL_CALLBACK(va, 2, 1, 1, 1) HPEL_CALLBACK(va, 2, 2, 1, 1)
 HPEL_WIDTH(vpn, 16, 0, 0) HPEL_WIDTH(vpn, 8, 0, 0) HPEL_WIDTH(van, 16, 0, 1)
 
-av_cold void ff_hpeldsp_init(HpelDSPContext *c, int flags)
+static av_cold void vive_hpeldsp_portable(HpelDSPContext *c, int flags)
 {
     static const op_pixels_func put[][4] = { HPEL_ROW(vp,16), HPEL_ROW(vp,8), HPEL_ROW(vp,4), HPEL_ROW(vp,2) };
     /* FFmpeg's two-wide diagonal averaging slot writes its prediction directly. */

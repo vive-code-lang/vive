@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Eight independent pixel lanes. The shifting mask removes each neighbour's
+# low bit, leaving room for the carry from the common bits.
+places: word
+arithmetic wrapping
+
+fn pixel_avg8 a b round -> pixels
+  halves = ((a ^ b) & 0xfefefefefefefefe) >> 1
+  if round return (a | b) - halves
+  return (a & b) + halves
+
+private fn pixel_quarter8 a b c d round -> pixels
+  low = 0x0303030303030303
+  high = 0xfcfcfcfcfcfcfcfc
+  upper = ((a & high) >> 2) + ((b & high) >> 2) + ((c & high) >> 2) + ((d & high) >> 2)
+  remainder = (a & low) + (b & low) + (c & low) + (d & low)
+  bias = (1 + round) * 0x0101010101010101
+  return upper + (((remainder + bias) >> 2) & low)
+
+fn pixel_predict8 src:bytes at stride dx dy round -> pixels
+  p = src.u64le[at]
+  if dx
+    q = src.u64le[at + 1]
+    if dy
+      r = src.u64le[at + stride]
+      s = src.u64le[at + stride + 1]
+      return pixel_quarter8(p,q,r,s,round)?
+    return pixel_avg8(p,q,round)?
+  if dy
+    r = src.u64le[at + stride]
+    return pixel_avg8(p,r,round)?
+  return p
