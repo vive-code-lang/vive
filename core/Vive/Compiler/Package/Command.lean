@@ -5,6 +5,7 @@ import Vive.Compiler.Opt.ProbeABI
 import Vive.Core.Declarations.Projection
 import Vive.JsonInput
 import Vive.Surface.Package.Sources
+import Vive.Surface.Package.Signature
 
 namespace Vive.Compiler.Package
 open Lean Core
@@ -18,6 +19,13 @@ structure SourceRequest where
   providers : List (String × String) := []
   imports : List String := []
   previous : Option String := none
+  deriving FromJson
+
+/-- Logical APIs are read from the normally admitted root package header. -/
+structure SignatureRequest where
+  identity : String
+  logical : Json
+  entry : Option String := none
   deriving FromJson
 
 structure LinkRequest where
@@ -164,6 +172,9 @@ private def run (mode input output : String) : IO PUnit := do
             missingCalls := missingCalls.insert name
       pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
         ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
+    | "signature" => do
+      let r : SignatureRequest <- read input
+      IO.ofExcept (Surface.Package.callableSignatures r.identity r.logical r.entry)
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")
@@ -232,7 +243,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|refresh|declarations|run|inspect|plan|emit REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|refresh|declarations|run|inspect|plan|emit REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)
