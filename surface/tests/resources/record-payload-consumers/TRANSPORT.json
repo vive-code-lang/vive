@@ -1,0 +1,687 @@
+{
+  "schema": "record-payload-library-consumer-transport-1",
+  "status": "source/manual CASES wire projection only; no target results",
+  "basis": "Only no-publication words null becomes the unchanged Reference/observer empty array. Successful words, raw sentinel, events, counts and liveness stay literal.",
+  "rows": [
+    {
+      "id": "result-plain-record-payload",
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-plain-short-payload",
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          17
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          17
+        ],
+        "raw_words": [
+          0,
+          17
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-unselected-invalid-right",
+      "reference": {
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-unselected-invalid-left",
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0,
+          17
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          17
+        ],
+        "raw_words": [
+          0,
+          17
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-selected-invalid-record-arm",
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-selected-invalid-scalar-arm",
+      "reference": {
+        "inputs": [
+          1,
+          2
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-scoped-record-payload",
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-scoped-finalizer-refusal",
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          4
+        ],
+        "raw_words": [
+          1,
+          4
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-plain-record-payload",
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-plain-short-payload",
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          73
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          73
+        ],
+        "raw_words": [
+          0,
+          73
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-unselected-invalid-right",
+      "reference": {
+        "inputs": [
+          0,
+          2
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-unselected-invalid-left",
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0,
+          73
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          73
+        ],
+        "raw_words": [
+          0,
+          73
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-selected-invalid-record-arm",
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-selected-invalid-scalar-arm",
+      "reference": {
+        "inputs": [
+          1,
+          2
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-scoped-record-payload",
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-scoped-finalizer-refusal",
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          4
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          4
+        ],
+        "raw_words": [
+          1,
+          4
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "schema": "record-payload-library-consumer-observer-1",
+  "status": "source-reviewed unchanged adapter reuse; no targets",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {
+    "run_plain": {
+      "core_export": "consumer_plain",
+      "c_symbol": "vive_consumer_plain"
+    },
+    "run_keep": {
+      "core_export": "consumer_keep",
+      "c_symbol": "vive_consumer_keep"
+    }
+  },
+  "selector_mapping": {
+    "plain-keep": {
+      "3": "run_plain",
+      "4": "run_keep"
+    }
+  },
+  "prototype": "bool entry(uint64_t gate, uint64_t mode, uint64_t *tag, uint64_t *payload)",
+  "invoke": "observer selector gate mode + model.native_args(case.provider) (28 provider-only controls)",
+  "notes": [
+    "Provider, input-only model, physical observer and both headers stay byte-identical. Compile-time symbols alone bind plain/keep exports to original selectors3/4.",
+    "Pure library helpers return exact Result[Pair,Code] or named Choice values after saving then retagging original. Public wrappers remain two scalar inputs plus Result Score/Code; no native/header widening.",
+    "Actual native callbacks alone observe complete B/A close events, finalizations and liveness; Reference model uses provider inputs only.",
+    "Selected record/scalar arm guards trap with raw output sentinels and BErr64/AOk1 cleanup. Ordinary keep finalizer refusal publishes BErr4 then closes AErr3.",
+    "Source/maps and complete scalar scores constrain saved outcome behavior without observing every internal lane/padding word or exact snapshot timing."
+  ],
+  "host_groups": [
+    {
+      "name": "plain-keep",
+      "entries": [
+        "run_plain",
+        "run_keep"
+      ],
+      "compile_defines": [
+        "vive_stack408_run3=vive_consumer_plain",
+        "vive_stack408_run4=vive_consumer_keep"
+      ]
+    }
+  ],
+  "selectors": {
+    "run_plain": 3,
+    "run_keep": 4
+  }
+}

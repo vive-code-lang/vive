@@ -1,0 +1,174 @@
+{
+  "result": {
+    "run_plain": {
+      "profile": "scalar-0",
+      "module": "result_payload_consumers",
+      "functions": {
+        "run_plain": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "mode",
+              "Mode"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Score",
+              "Code"
+            ]
+          }
+        }
+      },
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Mode": [
+          0,
+          2
+        ],
+        "Score": [
+          0,
+          999
+        ],
+        "Code": [
+          0,
+          63
+        ]
+      }
+    },
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "result_payload_consumers",
+      "functions": {
+        "run_keep": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "mode",
+              "Mode"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Score",
+              "Code"
+            ]
+          }
+        }
+      },
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Mode": [
+          0,
+          2
+        ],
+        "Score": [
+          0,
+          999
+        ],
+        "Code": [
+          0,
+          63
+        ]
+      }
+    }
+  },
+  "named": {
+    "run_plain": {
+      "profile": "scalar-0",
+      "module": "named_payload_consumers",
+      "functions": {
+        "run_plain": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "mode",
+              "Mode"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Score",
+              "Code"
+            ]
+          }
+        }
+      },
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Mode": [
+          0,
+          2
+        ],
+        "Score": [
+          0,
+          999
+        ],
+        "Code": [
+          0,
+          63
+        ]
+      }
+    },
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "named_payload_consumers",
+      "functions": {
+        "run_keep": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "mode",
+              "Mode"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "Score",
+              "Code"
+            ]
+          }
+        }
+      },
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Mode": [
+          0,
+          2
+        ],
+        "Score": [
+          0,
+          999
+        ],
+        "Code": [
+          0,
+          63
+        ]
+      }
+    }
+  }
+}
