@@ -159,3 +159,10 @@ fn vector_order_at<T> edit vec, a b edit order
 # A successful element loan keeps the caller's vector view alive.
 fn vector_get<T> edit vec:ref<Vector<T>> index -> item:ref<T>@vec
   buffer.borrow item vec index ?
+
+# Copy one word while keeping every element and the vector in place.
+fn vector_read_word(vec:ref<Vector<word>>, index:word) -> value:word
+  let cell:ref<word>
+  buffer.borrow cell vec index ?
+  ref.word value cell
+  drop(cell)

@@ -81,10 +81,15 @@ private def exitsOf (env : TypeEnv) (t : Ty) : Except String (Array Ty × Array 
     checked reference type grants no owning output or writable buffer access. -/
 private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
     (owners : Owners) (sig : FunctionType) : Except String CallPlan := do
-  let #[(_,resource)] := sig.params | throw s!"{callee}: a resource view requires exactly one argument"
-  unless sig.modes == #[.view] && env.isResource resource &&
+  let #[((_,resource),resourceAt)] := sig.params.zipIdx.filter (fun item => env.isResource item.1.2)
+    | throw s!"{callee}: a resource view requires one ordinary finalized resource"
+  unless sig.modes.size == sig.params.size && sig.modes[resourceAt]? == some .view &&
       (env.resources[resource.spelling]?).any Option.isSome do
     throw s!"{callee}: a resource view requires one ordinary finalized resource"
+  for ((_,ty),i) in sig.params.zipIdx do
+    if i != resourceAt then
+      unless env.isScalar ty && sig.modes[i]? == some .value do
+        throw s!"{callee}: resource view extras require scalar value inputs"
   let carrier <- physical env owners resource
   unless carrier == .buf .word do throw s!"{callee}: resource views require word-buffer storage"
   let .result good bad := sig.result | throw s!"{callee}: resource views require a scalar Result"
@@ -92,12 +97,16 @@ private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
     throw s!"{callee}: resource view results must be scalar"
   let fs := p.formals.toArray
   unless fs.all (fun f => !hasLoan f && (if f.entry then
-      f.ty == .ref carrier && f.ok && f.err
+      (f.ty == .ref carrier || f.ty == .word) && f.ok && f.err
     else f.ty == .word && (f.ok || f.err))) do
-    throw s!"{callee}: resource views require a retained reference and vacant word results"
-  let #[reference] := fs.filter (fun f => f.entry)
+    throw s!"{callee}: resource views require retained reference/word inputs and vacant word results"
+  let #[reference] := fs.filter (fun f => f.entry && f.ty == .ref carrier)
     | throw s!"{callee}: resource views require exactly one incoming reference"
-  let indices <- matchInputs callee fs #[(reference.name,.ref carrier)]
+  let args := sig.params.zipIdx.map fun ((name,_),i) =>
+    if i == resourceAt then (reference.name,.ref carrier) else (name,Core.Ty.word)
+  let indices <- matchInputs callee fs args
+  let some referenceAt := indices[resourceAt]?
+    | throw s!"{callee}: resource view input mapping is incomplete"
   let edge := fun (success : Bool) (ty : Ty) => do
     let outputs := fs.zipIdx.filterMap fun (f,i) =>
       if !f.entry && (if success then f.ok else f.err) then some i else none
@@ -107,7 +116,7 @@ private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
     throw s!"{callee}: resource view exit requires one word or a declared singleton"
   let ok <- edge true good
   let err <- edge false bad
-  return {callee,formals := fs,inputs := indices,ownerViews := indices,ok,err}
+  return {callee,formals := fs,inputs := indices,ownerViews := #[referenceAt],ok,err}
 
 /-- Build the ownership-aware mapping of a checked frame, including acquisition, ordinary
     read/take and transitions returning either a new owner or the original on refusal. -/

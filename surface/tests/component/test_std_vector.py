@@ -30,6 +30,7 @@ class StandardVector(unittest.TestCase):
         additions = [
             'pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];\n',
             'pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];\n',
+            'pub get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;\n',
         ]
         production = LIBRARY.read_text()
         for added in additions:
@@ -40,7 +41,7 @@ class StandardVector(unittest.TestCase):
             provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
             api = load(LIBRARY, provider).api()
             self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
-                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity'})
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append', 'len', 'capacity', 'get'})
             for name in ('Count', 'Value'):
                 self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
             self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})
@@ -51,6 +52,9 @@ class StandardVector(unittest.TestCase):
                 self.assertEqual(api['functions'][name]['access'], {'vec': 'view'})
                 self.assertEqual(api['functions'][name]['result'],
                     {'Result': ['std.vector.Count', 'std.vector.Refused']})
+            self.assertEqual(api['functions']['get']['access'], {'vec': 'view'})
+            self.assertEqual(api['functions']['get']['result'],
+                {'Result': ['std.vector.Value', 'std.vector.Empty']})
             self.assertTrue(api['functions']['append']['surface_only'])
 
     def test_split_application_emits_admitted_Core_in_both_modes(self):

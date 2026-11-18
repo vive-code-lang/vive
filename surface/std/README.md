@@ -113,7 +113,9 @@ library transport contracts. `len(view vec)` returns the checked length without
 transferring ownership. Its temporary immutable Core reference ends on either
 exit before result guards. A Source view cannot be forwarded for edit or take.
 The matching `capacity(view vec)` observes allocated element slots through the
-same adapter. Generic elements and escaping borrowed views remain separate. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
+same adapter. `get(view vec,index)` returns a copied word or Empty, keeping its element
+reference internal to the checked Core helper. Generic elements and escaping
+borrowed views remain separate. The [split qualification](../tests/stdlib/vector/QUALIFIED.md) covers finite
 values and allocation cases at its original pins. A separate
 [shrink qualification](../tests/stdlib/vector-shrink/QUALIFIED.md) covers eight
 finite shrink_to/shrink_to_fit histories and their init/push/pop/release paths,
