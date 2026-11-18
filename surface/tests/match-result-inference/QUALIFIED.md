@@ -80,3 +80,20 @@ Keep Source/API/Core/probe observations separate from actual native callback,
 canary and sentinel evidence. Earlier D287 full/runtime qualification is not a
 fresh passing result for this successor. Fewer annotations establish no measured
 compiler/runtime speed, binary-size, token ratio or whole-agent gain.
+
+## Restore the original receipts
+
+The verified [evidence summary](../../../docs/research/results/match-result-inference-linux-20261118.json)
+records archive identity, original failures, source/tool pins and every restore
+check. Upload, fresh download, exact member/mode/hash validation, standard restore
+and optimized saved inspection each exit 0.
+
+```sh
+python3 scripts/artifacts.py restore match-result-inference-linux-20261118 --from release
+```
+
+A later compiler-model intake at `25a9184ef` has separate build, 160-method and
+three-cell Reference/native checks in the maintained checkpoint. Its eight
+Reference / sixteen native observations do not replace or enlarge the original
+26-context cohort. No fresh full regression or controlled speed comparison is
+claimed for that intake.

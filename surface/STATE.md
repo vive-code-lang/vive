@@ -103,6 +103,22 @@ Keep exact source/tool pins, original failures and both teams' published history
 No native compiler theorem, minimum whole-agent 2x, deployment-size win or full
 language/database parity follows from these finite gates.
 
+## Latest compiler intake
+
+Jeff's model/syntax/import split through `0c8e1108e` is preserved in merge
+`25a9184ef`, with no conflicts. At that source the all-five build exits 0
+(650.652 seconds), and 160 focused methods exit 0 (13.667 unittest seconds).
+The three-cell native intake exits 0 for 47 expected statuses: 46 successful
+commands and one required missing-grant refusal. Eight Reference / sixteen
+native observations preserve effects, traps, payload anchors and Bool behavior;
+four maps pass and all six owned ELFs are retired (98,304 allocated bytes).
+These small intake checks do not repeat the original 514-command cohort or full.
+The refreshed source inventory retains all seven extracted Lean modules, for
+933 reviewed paths. D288/C300 and the existing language contract are unchanged.
+Saved local receipts are under `.research-cache/evidence/` in the
+`match-result-inference-intake-linux-20261118-local` directory; their release
+retention remains separate from the verified original S022 asset.
+
 ## Next
 
 Publish this small checkpoint, verify origin/main and its board notice, then

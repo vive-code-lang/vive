@@ -101,7 +101,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016",
+  "reviewed_core_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
   "milestones": [
@@ -269,7 +269,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016",
+    "reviewed_core_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -608,17 +608,16 @@
     "continue_after_checkpoint": true,
     "status": "Grounded match-result inference qualified at exact pins: baseline/build, 136 focused methods, unchecked controls, 514 expected runtime commands and paired D288/C300 pass. Evidence upload/download/restore/inspection verified; next outcome-join packet drafting.",
     "current_Core": {
-      "source_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "source_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+      "peer_revision": "0c8e1108e",
       "build_exit": 0,
-      "build_seconds": 57.2797820570413,
-      "focused_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-      "focused_methods": 136,
+      "build_seconds": 650.6520300919656,
+      "focused_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+      "focused_methods": 160,
       "focused_exit": 0,
-      "focused_seconds": 16.768,
-      "focused_supervisor_seconds": 17.033776266034693,
-      "unchecked_exit": 0,
-      "unchecked_seconds": 1.1371556079830043,
-      "scope": "Grounded inference build/focused/raw checks only; earlier integrated audit/full retain their own pre-inference pins."
+      "focused_seconds": 13.667,
+      "focused_supervisor_seconds": 13.865608098043595,
+      "scope": "Merged compiler model/syntax/import refactor plus S022; no repeated full or controlled performance comparison."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -956,7 +955,23 @@
       "paired_status": "D288/C300 generated and static checks exit0",
       "retention_status": "Verified immutable release, fresh download, modes/hashes, standard restore and optimized reader all0",
       "scope": "Unique exact ground-arm evidence only for ungrounded cells; intrinsic Bool, structural payload shadowing and nested arm-order invariance. Preserve known-context path, numeric-literal ambiguity and all shape/custody/authority/native ABI gates. No speculative retyping/template request/late-use default/global fixed point.",
-      "evidence": "docs/research/results/match-result-inference-linux-20261118.json"
+      "evidence": "docs/research/results/match-result-inference-linux-20261118.json",
+      "compiler_intake": {
+        "source_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+        "tools_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+        "actual_exit": 0,
+        "commands": 47,
+        "exit0": 46,
+        "expected_grant_refusal1": 1,
+        "Reference": 8,
+        "native": 16,
+        "maps": 4,
+        "ELFs_retired": 6,
+        "retired_allocated_bytes": 98304,
+        "seconds": 29.062515533994883,
+        "local_receipts": ".research-cache/evidence/match-result-inference-intake-linux-20261118-local",
+        "retention": "Saved locally; original514 cohort has separate verified release. No fresh full claim."
+      }
     }
   },
   "history": {
