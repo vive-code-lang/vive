@@ -9,7 +9,7 @@ from .avclient import client_link, compile_command
 def compile_client(build, source, output, *, cc=None, flags=(), archive=None):
     build = build.resolve()
     output = output.resolve()
-    if (build / "ffprobe").is_file():
+    if (build / "libavformat/libavformat.a").is_file():
         command = client_link(build)
         command[command.index("ffprobe_g")] = str(output)
     else:

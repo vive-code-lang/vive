@@ -2,10 +2,13 @@
 import argparse
 import filecmp
 from pathlib import Path
-import shlex
+import sys
 import subprocess
 import tempfile
 
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from upstream.avcodec_client import compile_unit_probe
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -22,10 +25,7 @@ def main():
             for label, build in (("stock", args.stock), ("vive", args.vive)):
                 out = directory / (name + "-" + label)
                 src = here / ("check_" + name + ".c")
-                recipe = ("include ffbuild/config.mak\nprobe:\n\t$(CC) $(CPPFLAGS) $(CFLAGS) -I. -Isrc "
-                          + shlex.quote(str(src)) + " $(LDFLAGS) libavcodec/libavcodec.a libavutil/libavutil.a "
-                          "$(EXTRALIBS-avcodec) $(EXTRALIBS-avutil) $(EXTRALIBS) -o " + shlex.quote(str(out)) + "\n")
-                subprocess.run(["make", "-sf", "-", "probe"], cwd=build, input=recipe, text=True, check=True)
+                compile_unit_probe(build, "libavcodec/libvpxenc.c", src, out)
                 trace = out.with_suffix(".bin")
                 with trace.open("wb") as f:
                     p = subprocess.run([out], stdout=f, stderr=subprocess.PIPE)

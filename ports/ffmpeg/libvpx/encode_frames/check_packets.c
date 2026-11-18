@@ -7,6 +7,7 @@
 #include "libavutil/hdr_dynamic_metadata.h"
 #include "libavutil/opt.h"
 #include "libavutil/pixdesc.h"
+#include "libavutil/mem.h"
 
 static unsigned sessions, packets, alphas, hdrs, copied, rejections;
 static void bytes(const void *p, size_t n) { if (n && fwrite(p, 1, n, stdout) != n) abort(); }
