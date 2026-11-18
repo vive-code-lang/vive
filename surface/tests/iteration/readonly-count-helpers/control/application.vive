@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module readonly_count_client;
+import std.vector as vector;
+pub domain Mode = 0..9;
+pub domain Seed = 0..63;
+pub domain Code = 0..1099511627775;
+pub sum Report { Hit(vector.Count,Code,vector.Count), Absent(Code,vector.Count), ReadFailed(Code,vector.Count), OpenRefused, OperationRefused, Invalid }
+
+prefix(view vec:vector.Vector,key:vector.Value,limit:vector.Count)->vector.Search {
+  index:vector.Count := 0;
+  while index<limit {
+    match vector.get(vec,index) {
+      Err(_) => { return ReadRefused(); }
+      Ok(value) => { if value==key { return Found(index); } }
+    }
+    index=index+1;
+  }
+  return Missing();
+}
+
+pub run(mode:Mode,key:vector.Value,limit:vector.Count,seed:Seed)->Report {
+  capacity:vector.Count := 3;
+  if mode==0 || mode==8 { capacity = 0; }
+  match vector.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      broken := false;
+      first:vector.Value := vector.Value(seed);
+      second:vector.Value := 22;
+      third:vector.Value := 33;
+      if mode==4 { first = 22; second = vector.Value(seed); third = 22; }
+      if mode!=0 && mode!=8 {
+        match vector.push(vec,first) { Err(_) => { broken = true; } Ok(_) => {} }
+        if !broken { match vector.push(vec,second) { Err(_) => { broken = true; } Ok(_) => {} } }
+        if !broken && mode>=2 && mode<=5 { match vector.push(vec,third) { Err(_) => { broken = true; } Ok(_) => {} } }
+      }
+      if broken { closed := vector.release(vec); return OperationRefused(); }
+      length:vector.Count := 0;
+      match vector.len(vec) { Err(_) => { closed := vector.release(vec); return Invalid(); } Ok(value) => { length = value; } }
+      found := false;
+      refused := false;
+      position:vector.Count := 0;
+      match prefix(vec,key,limit) {
+        Found(index) => { found = true; position = index; }
+        Missing => {}
+        ReadRefused => { refused = true; }
+      }
+      after:vector.Count := 0;
+      match vector.len(vec) { Err(_) => { closed := vector.release(vec); return Invalid(); } Ok(value) => { after = value; } }
+      if after!=length { closed := vector.release(vec); return Invalid(); }
+      if found {
+        match vector.get(vec,position) { Err(_) => { closed := vector.release(vec); return Invalid(); } Ok(value) => { if value!=key { closed := vector.release(vec); return Invalid(); } } }
+      }
+      if mode==9 { match vector.push(vec,33) { Err(_) => { closed := vector.release(vec); return OperationRefused(); } Ok(_) => {} } }
+      contents:Code := 1;
+      while true {
+        match vector.pop(vec) {
+          Err(_) => { break; }
+          Ok(value) => { contents = contents*257+Code(value); }
+        }
+      }
+      closed := vector.release(vec);
+      if found { return Hit(position,contents,length); }
+      if refused { return ReadFailed(contents,length); }
+      return Absent(contents,length);
+    }
+  }
+}

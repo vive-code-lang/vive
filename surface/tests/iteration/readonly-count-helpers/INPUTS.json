@@ -1,0 +1,19 @@
+{
+  "schema": "readonly-count-helper-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "9047d7f32e378dc24e94e41905b899d2e3e597d2196e13c7edac0f5b054356c3",
+    "candidate/application.vive": "49866a04a437f64168bffb7648c5953c075e16e17a15a037ef690684e7744c6b",
+    "control/std/vector.vive": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd",
+    "candidate/std/vector.vive": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd"
+  },
+  "cases_sha256": "c7ffdefc9d67dc28357a6e9a8e5c8b4299b133b25df45c51c1b7a1b9a02ec114",
+  "dependencies": {
+    "surface/std/vector.vive": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd",
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "production_vendor_sha256": "9a175477506aa4eb0d453edb3f1fd7b585d26fb347e0dd2760ceb2e06bd265fd",
+  "no_compiler_execution": true
+}
