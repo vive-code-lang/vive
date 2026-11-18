@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.287 / contract 299.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7dd48a32f46b1506efc5e3c151a78ded80170a17`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.288 / contract 300.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7dd48a32f46b1506efc5e3c151a78ded80170a17`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -418,6 +418,8 @@ resource protocol, performance or whole-agent result follows.
 Surface [S-OUTCOME-021](../../surface/spec/SPEC.md#s-outcome-021) admits
 known exact copyable record match results and scalar/record outcome payloads
 only when Source resources, owner mappings and private carriers are absent.
+S-OUTCOME-022 may derive that same exact result context from ground arms; all
+S021 shape and layout requirements remain unchanged.
 The checked record-width table must contain a positive width at most256 words,
 and the type must have no physical owning carrier. Outcome-valued results and
 resource-graph compound joins remain excluded.
@@ -438,6 +440,28 @@ preserves the original mistaken blanket refusal expectation separately.
 The [qualification](../../surface/tests/record-match-value/QUALIFIED.md) separates actual Core admission,
 reference values and native callback/publication observations. Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
 No broader resource, native refinement or performance claim follows.
+
+Surface [S-OUTCOME-022](../../surface/spec/SPEC.md#s-outcome-022) separately
+selects an exact match result type when the existing context cell is ungrounded.
+After one scrutinee check, a bounded arm-root scan reads actual ground local or
+payload types, explicit record/domain constructors, non-template helper result
+signatures and builtin Bool literals. Payload names shadow outer names in their
+actual arm. Numeric literals, recursive speculation, generic requests and later
+uses cannot supply a nominal default. Ground conflicts refuse S_TYPE; absence
+refuses S_INFERENCE. Every arm then passes ordinary checking once against the
+chosen exact type, independent of arm order.
+
+The existing known-context path, scalar/record layouts, fresh join words, guards,
+full cleanup state and resource purity/custody checks remain. Lookup of a helper
+result grants no effect or host authority. Source inference does not change
+Core instructions, checked frames, initialization, call ABI, native record
+admission or provider grants. Existing provider-free flat record exports and
+actual provider-bound/unsupported compound gates retain their prior behavior.
+
+The [qualification](../../surface/tests/match-result-inference/QUALIFIED.md) preserves the exact old record
+annotation-only cohort and separates the new scalar/Bool/order probes. The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
+Earlier runtime/full results keep their own pins; no native refinement theorem,
+performance or whole-agent result follows from this annotation inference.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

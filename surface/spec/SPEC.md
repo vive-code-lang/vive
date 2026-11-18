@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.287 / contract 299.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7dd48a32f46b1506efc5e3c151a78ded80170a17`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.288 / contract 300.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7dd48a32f46b1506efc5e3c151a78ded80170a17`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2824,8 +2824,10 @@ return Out(picked)+Out(mode);
 
 The result contract MUST be one declared numeric domain or Bool. The compiler
 MUST NOT choose a nominal result from literal arm values, matching bounds or
-payload spellings. An unresolved result context rejects S_INFERENCE; a record,
-resource or outcome result is outside this profile. The scrutinee MUST have an
+payload spellings. In this original known-context cohort, an unresolved result
+context rejects S_INFERENCE; S-OUTCOME-022 separately derives an exact context
+from existing ground arm evidence. Numeric-literal-only ambiguity still rejects.
+A record, resource or outcome result is outside this original scalar profile. The scrutinee MUST have an
 already determined, nonempty Result or named-outcome contract whose payload
 fields are all copyable scalar domains or Bool. Each arm names one declared
 alternative, binds exactly its payload arity and contains one expression followed
@@ -3203,8 +3205,10 @@ canonical nominal identities, visibility and layout budgets remains mandatory.
 Host/view/text authority, task/spawn contexts and broader numeric-template
 contracts receive no new permission.
 
-The result context MUST be known before checking the match. Exact nominal
-unification, exhaustive distinct alternatives, logical payload arity, fresh
+In the original S021 cohort the result context MUST be known before checking
+the match. S-OUTCOME-022 separately derives the same exact context from ground
+arm evidence before full arm checking; it does not widen record copyability.
+Exact nominal unification, exhaustive distinct alternatives, logical payload arity, fresh
 arm-local bindings, expression budgets and static checking of every arm are
 unchanged. Payload record lanes are snapshots; arm-local names cannot escape.
 The scrutinee executes once, then only the selected arm executes. Constructor
@@ -3253,6 +3257,63 @@ Reference values and native event/canary/sentinel observations remain distinct.
 Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
 No native proof, compiler/runtime speed, binary-size, token or whole-agent
 improvement follows from this finite connector.
+
+<a id="s-outcome-022"></a>
+**S-OUTCOME-022 - Exact match results from ground arms.** When a match result
+cell is ungrounded, the compiler MAY derive its exact type from independently
+available ground types at arm roots. A result context already known from a
+binding, assignment or enclosing expression retains the existing checking path
+and diagnostic order. This successor does not choose a nominal domain from
+numeric literal values, bounds, layouts or later statements.
+
+The scrutinee MUST be checked once to obtain an exact admitted outcome and its
+payload contracts. One bounded arm scan MAY obtain a ground type only from:
+
+- A direct local name whose existing solver cell is ground, or an exact payload
+  name in that arm. Payload bindings structurally shadow same-spelled outer names.
+- An explicit declared record constructor or numeric-domain conversion.
+- A direct non-template helper with an existing explicit ground result signature.
+- An intrinsic boolean literal, whose type is already the unique builtin Bool.
+
+The scan MUST NOT recursively typecheck an arm, request a generic/template
+instance, infer a helper body/signature, evaluate a call or search arbitrary
+arithmetic, projections or nested matches for an anchor. Helper result lookup
+confers no new effect, purity, visibility, custody or host authority.
+
+All discovered types MUST be the same exact nominal identity. A conflict,
+including builtin Bool versus a numeric domain with bounds0..1, refuses S_TYPE
+at an original conflicting arm. No anchor refuses S_INFERENCE. Bare numeric
+literal arms, even when every value fits some declared domain, do not establish
+one. The existing exact solver cell is specified with the selected ground type,
+or a fresh ground cell is supplied when no context cell exists.
+
+Every arm is then checked once against that exact context using the ordinary
+checker. Exhaustiveness, tags, arity, names, scopes, static constants, exact
+nominality, expression budgets and existing result/payload/profile gates remain
+mandatory. Ground payload evidence comes from its real arm scope; names cannot
+escape. An invalid expression in an unselected arm still refuses. A nested
+literal match may receive the already-selected outer context, independent of
+outer arm order. If no outer arm supplies ground evidence, nested literals do
+not manufacture one. A later assignment or call cannot retroactively anchor an
+ambiguous earlier match binding.
+
+This is annotation inference only. Existing S016 scalar and S021 copyable-record
+joins, S018/S019/S020 resource-site certificates, complete cleanup state, actual
+provider effects and native ABI restrictions remain authoritative. Outcome-valued
+or owning results and unsupported host/view/task shapes gain no permission.
+No syntax, lowering operation, Core instruction, calling convention, grant or
+formal theorem is added. The known-context fast path remains unchanged; inferred
+checking adds one arm-root scan, one scrutinee check and one ordinary arm pass
+under existing source/depth/layout budgets, without a global fixed point.
+
+The [complete example](examples/match-result-inference.vive),
+[frozen design](../tests/match-result-inference/DESIGN.md) and
+[qualification](../../surface/tests/match-result-inference/QUALIFIED.md) distinguish twelve byte-reused record
+histories from fourteen new scalar probe inputs across seven explicit/inferred
+pairs. The old numeric `unanchored-literals` refusal remains; only the exact old
+record `missing-result-context` row receives the named adoption. The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
+No compiler/runtime speed, deployment size, token ratio or whole-agent gain is
+established by removing these annotations.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

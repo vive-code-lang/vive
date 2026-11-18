@@ -1,5 +1,27 @@
 # Specification changes
 
+## Draft 288 / contract 300 — exact match result inference
+
+S-OUTCOME-022 derives an ungrounded match-result context from unique exact typed
+arm-root evidence: actual local/payload types, explicit closed record/domain
+constructors, non-template helper result signatures or intrinsic Bool. Numeric
+literals do not choose a nominal domain. Structural payload shadowing, exact
+conflicts, absence, nested context and arm-order behavior remain explicit.
+
+The known-context path is unchanged. Inferred checking uses one scrutinee check,
+one bounded anchor scan and one ordinary full arm pass; no recursive speculation,
+generic request, later-use default or global fixed point. Existing result shape,
+layout, static/purity/custody, resource and native ABI gates stay authoritative.
+No parser, lowering/Core instruction, grant or theorem change follows.
+
+Both references, VC-002/003 and all scalar/record/development mirrors preserve
+S016/S021 cohorts. Only the old record missing-result-context row is adopted;
+old scalar unanchored-literals still refuses. Twelve record histories are reused
+byte-identically; seven new probe pairs retain fourteen separate scalar inputs.
+The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
+See [qualification](../../surface/tests/match-result-inference/QUALIFIED.md) for exact pins, outcomes and
+preparation corrections; no new performance or whole-agent gain is claimed.
+
 ## Draft 287 / contract 299 — closed record match values
 
 S-OUTCOME-021 extends ordinary resource-free match expressions to an already-known

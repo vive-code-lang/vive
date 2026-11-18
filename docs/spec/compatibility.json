@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.287",
+  "edition": "0.1-draft.288",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 299,
+  "contract_revision": 300,
   "core_reviewed_commit": "7dd48a32f46b1506efc5e3c151a78ded80170a17",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -178,7 +178,39 @@
           "qualification_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e"
         }
       },
-      "framed_interface_example": "core/tests/integration/source_forms/logical_calls.py"
+      "framed_interface_example": "core/tests/integration/source_forms/logical_calls.py",
+      "grounded_match_results": {
+        "rule": "S-OUTCOME-022",
+        "preserved_scalar_rule": "S-OUTCOME-016",
+        "preserved_record_rule": "S-OUTCOME-021",
+        "status": "qualified-finite-source-core-reference-native",
+        "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+        "contract": "surface/tests/match-result-inference/DESIGN.md",
+        "cases": "surface/tests/match-result-inference/CASES.json",
+        "positive_probes": "surface/tests/match-result-inference/POSITIVES.json",
+        "fences": "surface/tests/match-result-inference/FENCES.json",
+        "origins": "surface/tests/match-result-inference/ORIGINS.json",
+        "selected_api": "surface/tests/match-result-inference/API-SELECTION.json",
+        "observer": "surface/tests/match-result-inference/OBSERVER.json",
+        "source_maps": "surface/tests/match-result-inference/SOURCE-MAPS.json",
+        "adoption": "surface/tests/match-result-inference/ADOPTION.json",
+        "example": "surface/spec/examples/match-result-inference.vive",
+        "packet_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "scope": "Only an ungrounded match-result cell derives a unique exact existing arm type. Known-context path and all current scalar/record/resource/authority/native gates remain unchanged.",
+        "anchors": "Direct ground local or exact arm payload with structural shadowing; explicit declared record/domain constructor; direct non-template helper explicit result signature; intrinsic Bool. No numeric literal default, recursive anchor search, speculative retyping, template request, late-use or body/public-signature inference.",
+        "checking": "Check scrutinee once; one bounded root-anchor scan; exact nominal conflicts S_TYPE and absence S_INFERENCE; all ordinary arms checked once against selected context. Nested literal matches receive that context independently of arm order.",
+        "compatibility": "No syntax/lowering/Core instruction, calling convention, ABI, grant, effect/custody permission, layout budget or theorem change. Ground type evidence cannot authorize a disallowed result shape.",
+        "preserved_refusal": "The exact old scalar unanchored-literals row remains S_INFERENCE; only the old record missing-result-context row is newly adopted.",
+        "cohorts": "Twelve prior record histories reused byte-identically; seven new explicit/inferred scalar probe pairs and fourteen separate literal inputs. Copied API-SELECTION retains exact Gate/Score per-entry closure; no API/provider/behavior-oracle change.",
+        "qualification": "At tools38170e2aa: build0/57.279782057s, focused1360/16.768test17.033776266supervised, unchecked0/1.137155608. Runtime c0714a2c5 actual0: 514 expected statuses, 104 Reference / 208 native, 52 maps, 80 retired ELFs. Twelve reused record histories plus fourteen new scalar inputs. First CLI baseline failure retained separately; corrected120expected statuses pass.",
+        "full_regression": "The previously qualified2,973-method full at source `e9b661f1a895e59b8183f6cf987eaf3f59b26bbc` / tools `82a915d0aee79585ceb33510bc7e13c6395d1ce4` predates this inference extension. No fresh post-inference full pass is claimed.",
+        "limits": "Finite Linux Reference/native gate at c0714a2c5/tools38170e2aa; 26 contexts comprise12byte-reused record recipes and14new scalar inputs. Prior2973full predates inference. No generic native theorem, compiler/runtime speed, binary-size/token or whole-agent gain.",
+        "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
+        "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
+      }
     },
     {
       "id": "VC-003",
@@ -844,6 +876,11 @@
           "rule": "S-OUTCOME-021",
           "guide": "surface/tests/record-match-value/QUALIFIED.md",
           "scope": "Exact checked copyable record results/payloads in resource-free graphs only; existing scalar/resource certificate and native ABI gates preserved."
+        },
+        "grounded_result_successor": {
+          "rule": "S-OUTCOME-022",
+          "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+          "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
         }
       },
       "independent_scalar_match": {
@@ -1040,7 +1077,44 @@
         "evidence": "docs/research/results/record-match-values-linux-20261118.json",
         "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
         "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
-        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
+        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+        "grounded_result_successor": {
+          "rule": "S-OUTCOME-022",
+          "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+          "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        }
+      },
+      "grounded_match_results": {
+        "rule": "S-OUTCOME-022",
+        "preserved_scalar_rule": "S-OUTCOME-016",
+        "preserved_record_rule": "S-OUTCOME-021",
+        "status": "qualified-finite-source-core-reference-native",
+        "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+        "contract": "surface/tests/match-result-inference/DESIGN.md",
+        "cases": "surface/tests/match-result-inference/CASES.json",
+        "positive_probes": "surface/tests/match-result-inference/POSITIVES.json",
+        "fences": "surface/tests/match-result-inference/FENCES.json",
+        "origins": "surface/tests/match-result-inference/ORIGINS.json",
+        "selected_api": "surface/tests/match-result-inference/API-SELECTION.json",
+        "observer": "surface/tests/match-result-inference/OBSERVER.json",
+        "source_maps": "surface/tests/match-result-inference/SOURCE-MAPS.json",
+        "adoption": "surface/tests/match-result-inference/ADOPTION.json",
+        "example": "surface/spec/examples/match-result-inference.vive",
+        "packet_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "scope": "Only an ungrounded match-result cell derives a unique exact existing arm type. Known-context path and all current scalar/record/resource/authority/native gates remain unchanged.",
+        "anchors": "Direct ground local or exact arm payload with structural shadowing; explicit declared record/domain constructor; direct non-template helper explicit result signature; intrinsic Bool. No numeric literal default, recursive anchor search, speculative retyping, template request, late-use or body/public-signature inference.",
+        "checking": "Check scrutinee once; one bounded root-anchor scan; exact nominal conflicts S_TYPE and absence S_INFERENCE; all ordinary arms checked once against selected context. Nested literal matches receive that context independently of arm order.",
+        "compatibility": "No syntax/lowering/Core instruction, calling convention, ABI, grant, effect/custody permission, layout budget or theorem change. Ground type evidence cannot authorize a disallowed result shape.",
+        "preserved_refusal": "The exact old scalar unanchored-literals row remains S_INFERENCE; only the old record missing-result-context row is newly adopted.",
+        "cohorts": "Twelve prior record histories reused byte-identically; seven new explicit/inferred scalar probe pairs and fourteen separate literal inputs. Copied API-SELECTION retains exact Gate/Score per-entry closure; no API/provider/behavior-oracle change.",
+        "qualification": "At tools38170e2aa: build0/57.279782057s, focused1360/16.768test17.033776266supervised, unchecked0/1.137155608. Runtime c0714a2c5 actual0: 514 expected statuses, 104 Reference / 208 native, 52 maps, 80 retired ELFs. Twelve reused record histories plus fourteen new scalar inputs. First CLI baseline failure retained separately; corrected120expected statuses pass.",
+        "full_regression": "The previously qualified2,973-method full at source `e9b661f1a895e59b8183f6cf987eaf3f59b26bbc` / tools `82a915d0aee79585ceb33510bc7e13c6395d1ce4` predates this inference extension. No fresh post-inference full pass is claimed.",
+        "limits": "Finite Linux Reference/native gate at c0714a2c5/tools38170e2aa; 26 contexts comprise12byte-reused record recipes and14new scalar inputs. Prior2973full predates inference. No generic native theorem, compiler/runtime speed, binary-size/token or whole-agent gain.",
+        "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
+        "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
       }
     },
     {
@@ -1882,7 +1956,12 @@
         "evidence": "docs/research/results/record-match-values-linux-20261118.json",
         "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
         "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
-        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
+        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+        "grounded_result_successor": {
+          "rule": "S-OUTCOME-022",
+          "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+          "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        }
       }
     },
     {
@@ -3173,7 +3252,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "scalar-0-subset",
-      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler\u2019s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
+      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -3977,6 +4056,11 @@
           "rule": "S-OUTCOME-021",
           "guide": "surface/tests/record-match-value/QUALIFIED.md",
           "scope": "Exact checked copyable record results/payloads in resource-free graphs only; existing scalar/resource certificate and native ABI gates preserved."
+        },
+        "grounded_result_successor": {
+          "rule": "S-OUTCOME-022",
+          "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+          "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
         }
       },
       "independent_scalar_match": {
@@ -4127,7 +4211,44 @@
         "evidence": "docs/research/results/record-match-values-linux-20261118.json",
         "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
         "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
-        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
+        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+        "grounded_result_successor": {
+          "rule": "S-OUTCOME-022",
+          "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+          "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        }
+      },
+      "grounded_match_results": {
+        "rule": "S-OUTCOME-022",
+        "preserved_scalar_rule": "S-OUTCOME-016",
+        "preserved_record_rule": "S-OUTCOME-021",
+        "status": "qualified-finite-source-core-reference-native",
+        "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+        "contract": "surface/tests/match-result-inference/DESIGN.md",
+        "cases": "surface/tests/match-result-inference/CASES.json",
+        "positive_probes": "surface/tests/match-result-inference/POSITIVES.json",
+        "fences": "surface/tests/match-result-inference/FENCES.json",
+        "origins": "surface/tests/match-result-inference/ORIGINS.json",
+        "selected_api": "surface/tests/match-result-inference/API-SELECTION.json",
+        "observer": "surface/tests/match-result-inference/OBSERVER.json",
+        "source_maps": "surface/tests/match-result-inference/SOURCE-MAPS.json",
+        "adoption": "surface/tests/match-result-inference/ADOPTION.json",
+        "example": "surface/spec/examples/match-result-inference.vive",
+        "packet_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "scope": "Only an ungrounded match-result cell derives a unique exact existing arm type. Known-context path and all current scalar/record/resource/authority/native gates remain unchanged.",
+        "anchors": "Direct ground local or exact arm payload with structural shadowing; explicit declared record/domain constructor; direct non-template helper explicit result signature; intrinsic Bool. No numeric literal default, recursive anchor search, speculative retyping, template request, late-use or body/public-signature inference.",
+        "checking": "Check scrutinee once; one bounded root-anchor scan; exact nominal conflicts S_TYPE and absence S_INFERENCE; all ordinary arms checked once against selected context. Nested literal matches receive that context independently of arm order.",
+        "compatibility": "No syntax/lowering/Core instruction, calling convention, ABI, grant, effect/custody permission, layout budget or theorem change. Ground type evidence cannot authorize a disallowed result shape.",
+        "preserved_refusal": "The exact old scalar unanchored-literals row remains S_INFERENCE; only the old record missing-result-context row is newly adopted.",
+        "cohorts": "Twelve prior record histories reused byte-identically; seven new explicit/inferred scalar probe pairs and fourteen separate literal inputs. Copied API-SELECTION retains exact Gate/Score per-entry closure; no API/provider/behavior-oracle change.",
+        "qualification": "At tools38170e2aa: build0/57.279782057s, focused1360/16.768test17.033776266supervised, unchecked0/1.137155608. Runtime c0714a2c5 actual0: 514 expected statuses, 104 Reference / 208 native, 52 maps, 80 retired ELFs. Twelve reused record histories plus fourteen new scalar inputs. First CLI baseline failure retained separately; corrected120expected statuses pass.",
+        "full_regression": "The previously qualified2,973-method full at source `e9b661f1a895e59b8183f6cf987eaf3f59b26bbc` / tools `82a915d0aee79585ceb33510bc7e13c6395d1ce4` predates this inference extension. No fresh post-inference full pass is claimed.",
+        "limits": "Finite Linux Reference/native gate at c0714a2c5/tools38170e2aa; 26 contexts comprise12byte-reused record recipes and14new scalar inputs. Prior2973full predates inference. No generic native theorem, compiler/runtime speed, binary-size/token or whole-agent gain.",
+        "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
+        "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
       }
     },
     {
@@ -9310,7 +9431,7 @@
       "feature": "SF-007",
       "corpus": "surface/tests/records/outcomes/errors/",
       "status": "implemented;8 new methods,89 record and40 Result/pattern methods per Python mode,77 units;28 Reference/56 native observations pass",
-      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5\u21924/4\u21925 carriers, snapshots and unchanged public native S_ENTRY.",
+      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5→4/4→5 carriers, snapshots and unchanged public native S_ENTRY.",
       "controls": "Deliberate admission-only scalar transport loses fields:50 instead of manual63. Separate direct/propagated scalar controls pass12 Reference/24 native before and after.",
       "migration": "#341 N07/#343 N06 old record-error exclusions explicitly become Source admission; original CASES retained. Unrelated qualified-pattern S_SYNTAX forecast reviewed against unchanged parser S_UNSUPPORTED separately.",
       "limits": "No Core prototypes, nested/outcome-in-record/owning/loan/host/generic or native compound carrier; scalar observations do not certify all private padding/native refinement. S-OUTCOME-013 now admits copyable record payload patterns with a separate mixed-using boundary.",
@@ -9848,7 +9969,7 @@
       "guide": "surface/tests/libraries/word-spans/forwarding/README.md",
       "freeze": "30c4e245e inputs /3d1d9285d bodies /cd88864ad actors /db12daa1a path alignment",
       "status": "implemented; final post-compatibility runtime24/48,9Source methods normal/-O,72adjacent81unit and paired specs pass; normal tools separate",
-      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit \u00d7inline/shared comparisons over projected reused tapes.",
+      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit ×inline/shared comparisons over projected reused tapes.",
       "companion_review": "Existing typed span/word calls and scalar guards; no Core source, grammar, ABI or reviewed-lock change.",
       "limits": "Original empty/self alias bypasses repaired; initial wrong-SHA zero-command run and interrupted pre-repair run preserved; no new Core baseline/numerical holdouts/Fault/native theorem/whole-agent claim.",
       "counts": {
@@ -11038,6 +11159,11 @@
         "rule": "S-OUTCOME-021",
         "guide": "surface/tests/record-match-value/QUALIFIED.md",
         "scope": "Exact checked copyable record results/payloads in resource-free graphs only; existing scalar/resource certificate and native ABI gates preserved."
+      },
+      "grounded_result_successor": {
+        "rule": "S-OUTCOME-022",
+        "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+        "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
       }
     },
     "independent_scalar_match": {
@@ -11267,7 +11393,44 @@
       "evidence": "docs/research/results/record-match-values-linux-20261118.json",
       "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
       "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
-      "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
+      "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+      "grounded_result_successor": {
+        "rule": "S-OUTCOME-022",
+        "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+        "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+      }
+    },
+    "grounded_match_results": {
+      "rule": "S-OUTCOME-022",
+      "preserved_scalar_rule": "S-OUTCOME-016",
+      "preserved_record_rule": "S-OUTCOME-021",
+      "status": "qualified-finite-source-core-reference-native",
+      "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+      "contract": "surface/tests/match-result-inference/DESIGN.md",
+      "cases": "surface/tests/match-result-inference/CASES.json",
+      "positive_probes": "surface/tests/match-result-inference/POSITIVES.json",
+      "fences": "surface/tests/match-result-inference/FENCES.json",
+      "origins": "surface/tests/match-result-inference/ORIGINS.json",
+      "selected_api": "surface/tests/match-result-inference/API-SELECTION.json",
+      "observer": "surface/tests/match-result-inference/OBSERVER.json",
+      "source_maps": "surface/tests/match-result-inference/SOURCE-MAPS.json",
+      "adoption": "surface/tests/match-result-inference/ADOPTION.json",
+      "example": "surface/spec/examples/match-result-inference.vive",
+      "packet_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+      "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "scope": "Only an ungrounded match-result cell derives a unique exact existing arm type. Known-context path and all current scalar/record/resource/authority/native gates remain unchanged.",
+      "anchors": "Direct ground local or exact arm payload with structural shadowing; explicit declared record/domain constructor; direct non-template helper explicit result signature; intrinsic Bool. No numeric literal default, recursive anchor search, speculative retyping, template request, late-use or body/public-signature inference.",
+      "checking": "Check scrutinee once; one bounded root-anchor scan; exact nominal conflicts S_TYPE and absence S_INFERENCE; all ordinary arms checked once against selected context. Nested literal matches receive that context independently of arm order.",
+      "compatibility": "No syntax/lowering/Core instruction, calling convention, ABI, grant, effect/custody permission, layout budget or theorem change. Ground type evidence cannot authorize a disallowed result shape.",
+      "preserved_refusal": "The exact old scalar unanchored-literals row remains S_INFERENCE; only the old record missing-result-context row is newly adopted.",
+      "cohorts": "Twelve prior record histories reused byte-identically; seven new explicit/inferred scalar probe pairs and fourteen separate literal inputs. Copied API-SELECTION retains exact Gate/Score per-entry closure; no API/provider/behavior-oracle change.",
+      "qualification": "At tools38170e2aa: build0/57.279782057s, focused1360/16.768test17.033776266supervised, unchecked0/1.137155608. Runtime c0714a2c5 actual0: 514 expected statuses, 104 Reference / 208 native, 52 maps, 80 retired ELFs. Twelve reused record histories plus fourteen new scalar inputs. First CLI baseline failure retained separately; corrected120expected statuses pass.",
+      "full_regression": "The previously qualified2,973-method full at source `e9b661f1a895e59b8183f6cf987eaf3f59b26bbc` / tools `82a915d0aee79585ceb33510bc7e13c6395d1ce4` predates this inference extension. No fresh post-inference full pass is claimed.",
+      "limits": "Finite Linux Reference/native gate at c0714a2c5/tools38170e2aa; 26 contexts comprise12byte-reused record recipes and14new scalar inputs. Prior2973full predates inference. No generic native theorem, compiler/runtime speed, binary-size/token or whole-agent gain.",
+      "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
+      "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
     }
   }
 }
