@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.291 / contract 303<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/fd8e4ab1be9e423a9f4670804086a49fafd1c3e8">fd8e4ab</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.292 / contract 304<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1af107739288014c56b89584541250b4ea239389">1af1077</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3025,6 +3025,44 @@ and liveness; Reference supplies modeled values/custody. The old-gate baseline, 
 No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.</p>
+<p><a id="s-infer-005"></a>
+<strong>S-INFER-005 - Required numeric definitions in package artifacts.</strong> A logical
+package interface MAY carry a public numeric scheme as required authored Source
+input when it is one self-contained pure ordinary definition with one explicit
+numeric binder, every parameter a value exactly that binder, and a result
+exactly the binder. Zero-parameter definitions retain ordinary exact caller/result
+context inference and do not introduce a nominal default. Each required row MUST contain precisely that
+one definition and its canonical declaring package/module origin. Separate
+ordinary types/members and multiple scheme rows MAY coexist in the interface;
+existing finite budgets apply without a special scheme-count cap.</p>
+<p>The authored definition is semantic interface content, not optional optimization
+summary or concrete body publication. Packing without summaries or selected
+concrete bodies MUST preserve it. Scheme-free interfaces retain their existing
+wire shape. Serialization sorts scheme rows deterministically. Reload MUST use
+the ordinary Source parser and preflight, validating row name, origin/module,
+unique declaration and full supported shape before any demand. Unicode source
+coordinates MUST preserve the actual authored declaration slice. Malformed
+payloads, duplicate/conflicting names and zero-demand lexical failures refuse.
+Preflight does not choose a representative domain or prove all future instances.</p>
+<p>This profile excludes helper/import/provider/effect closures, fixed auxiliary
+parameters, non-binder results, record/outcome/owner/view contracts and bodyless
+interface scheme declarations. Existing private templates and broader Source-only
+public schemes retain their own profiles and qualification. Each downstream call
+MUST demand an ordinary fully checked instance under its exact caller nominal
+contract, including caller-private domains; equal bounds do not merge identities.</p>
+<p>The scheme's declaring identity remains canonical. Generated physical workers
+MUST additionally distinguish consumer package identity and be routed into actual
+local consumer Source units; an archived definition is not a file dependency or
+a new native generic entry. Concrete wrappers retain existing native signatures,
+guards and provider authority. Existing logical <code>module/*</code> semantic dependencies
+MUST include required definition bytes: a header-preserving body edit invalidates
+demanded instances and dependent cache output. No second cache identity algorithm
+is introduced, and optional summaries cannot authorize stale reuse.</p>
+<p>The <a href="../design/package-numeric-schemes.md">design</a>,
+<a href="../tests/inference/package-numeric-schemes/README.md">frozen packet</a> and
+<a href="../tests/inference/package-numeric-schemes/QUALIFIED.md">qualification</a> distinguish producer-without-demand admission,
+source-absent consumers, joint linking and same-cache mutation. No Core IR, ABI,
+resource permission, theorem or performance claim is added.</p>
 <p><a id="s-infer-004"></a>
 <strong>S-INFER-004 - Private scalar return contracts.</strong> In scalar-0, an ordinary
 private monomorphic statement-bodied function MAY omit <code>-&gt; Type</code> when one exact
@@ -3212,7 +3250,9 @@ No new Core instruction, generic runtime representation, native entry, ABI,
 provider grant, owning-duty join, native theorem or performance claim follows.</p>
 <p>The <a href="../tests/inference/public-numeric-schemes/CONTRACT.md">public Source scheme packet</a>
 and <a href="../design/public-numeric-schemes.md">design</a> extend canonical Source reuse
-without authorizing public compiled-package/interface/archive scheme transport.
+without qualifying public compiled-package/interface/archive scheme transport.
+S-INFER-005 separately adopts only the self-contained all-T artifact profile;
+other public package scheme closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; <a href="../tests/inference/public-numeric-schemes/ADOPTION.json">explicit adoption</a>
 records the additive admission. Qualification remains separate in the
@@ -3268,7 +3308,9 @@ private template MAY be selected by normal edit.inspect/apply; rich context
 still selects a concrete public function and shows one authored template body.
 No edited-min Reference/native behavior is credited to this editor run.</p>
 <p>A scalar package implementation unit MAY contain the same private templates;
-interface declarations and public template signatures remain excluded. Its
+bodyless interface template declarations remain excluded. Public artifact
+definitions require the separate S-INFER-005 profile; broader public template
+signatures remain excluded from this private route. Its
 binder MUST remain lexical through headers, local annotations and conversion
 calls, including beside a global domain of the same spelling. Free names retain
 existing package resolution/privacy. The shared ordinary Pipeline checks each
@@ -7602,5 +7644,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: fd8e4ab1be9e423a9f4670804086a49fafd1c3e8 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 1af107739288014c56b89584541250b4ea239389 -->
 </body></html>

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1af107739288014c56b89584541250b4ea239389`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4051,6 +4051,22 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/inference/private-scalar-returns/control.vive](../../surface/tests/inference/private-scalar-returns/control.vive) |
 | [surface/tests/inference/private-scalar-returns/order-candidate.vive](../../surface/tests/inference/private-scalar-returns/order-candidate.vive) |
 | [surface/tests/inference/private-scalar-returns/order-control.vive](../../surface/tests/inference/private-scalar-returns/order-control.vive) |
+| [surface/tests/component/test_package_numeric_schemes.py](../../surface/tests/component/test_package_numeric_schemes.py) |
+| [surface/tests/component/test_private_numeric_template_packages.py](../../surface/tests/component/test_private_numeric_template_packages.py) |
+| [surface/tests/inference/package-numeric-schemes/Codec.lean](../../surface/tests/inference/package-numeric-schemes/Codec.lean) |
+| [surface/tests/inference/package-numeric-schemes/runtime.py](../../surface/tests/inference/package-numeric-schemes/runtime.py) |
+| [surface/tests/inference/package-numeric-schemes/client_byte/source.vive](../../surface/tests/inference/package-numeric-schemes/client_byte/source.vive) |
+| [surface/tests/inference/package-numeric-schemes/client_count/source.vive](../../surface/tests/inference/package-numeric-schemes/client_count/source.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/explicit-byte.vive](../../surface/tests/inference/package-numeric-schemes/controls/explicit-byte.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/explicit-count.vive](../../surface/tests/inference/package-numeric-schemes/controls/explicit-count.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/free-helper.vive](../../surface/tests/inference/package-numeric-schemes/controls/free-helper.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/library-min.vive](../../surface/tests/inference/package-numeric-schemes/controls/library-min.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/mixed-nominals.vive](../../surface/tests/inference/package-numeric-schemes/controls/mixed-nominals.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive](../../surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/private-scheme.vive](../../surface/tests/inference/package-numeric-schemes/controls/private-scheme.vive) |
+| [surface/tests/inference/package-numeric-schemes/controls/with-effect.vive](../../surface/tests/inference/package-numeric-schemes/controls/with-effect.vive) |
+| [surface/tests/inference/package-numeric-schemes/joint/source.vive](../../surface/tests/inference/package-numeric-schemes/joint/source.vive) |
+| [surface/tests/inference/package-numeric-schemes/library/source.vive](../../surface/tests/inference/package-numeric-schemes/library/source.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

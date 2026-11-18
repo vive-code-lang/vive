@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fd8e4ab1be9e423a9f4670804086a49fafd1c3e8",
+  "reviewed_commit": "1af107739288014c56b89584541250b4ea239389",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2878,5 +2878,5 @@
       "path": "surface/tests/inference/package-numeric-schemes/library/source.vive"
     }
   ],
-  "review_reason": "Reviewed private scalar result solver cells, parser eligibility, all explicit boundaries and cache/body dependencies; build0 focused54+15 and runtime270 with exact native/sentinel and package edit/restore pass at pinned sources"
+  "review_reason": "Reviewed required package scheme definition authority, consumer-owned instances, no-summary artifacts and semantic body invalidation; actual115 runtime plus zero7 and exact private/malformed controls pass at recorded pins"
 }
