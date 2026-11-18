@@ -1044,18 +1044,26 @@ at original pins. Physical carrier sharing never merges resource contracts.
 
 [S-TASK-002 qualification](tests/concurrency/disjoint-byte-workers/QUALIFIED.md) retains the original standalone permissions, failure receipts and launch/join observations.
 
-## Current checkpoint: imported mutable workers and parent reuse
+## Delivered: imported mutable workers and parent reuse
 
-Existing S-TASK-002 now qualifies imported public byte workers and native parent
-read/store after await. Exact worker domains, checked loaded-body closure and
-editor graph freshness preserve the original task authority. This reuses eight
-main contexts plus one native launch-denial input; two reached-tail final-byte
-arrays reflect the new parent step. No compiler change/rebuild or semantic/API/
-ABI change; paired draft318 / contract330 remains unchanged.
+[Module qualification](tests/concurrency/disjoint-byte-modules/QUALIFIED.md) preserves exact public domains, stale editor graph checks and actual postawait parent byte effects at its original pins.
 
-Existing Source/API checks and all 47 focused methods exit 0 without compiler changes or rebuild. Imported public worker.Value/Mode contracts and private Small visibility remain exact. Both emitted Core call modes admit, retaining parent/worker source-map origins and postawait parent byte load/store anchors. A worker body edit preserves selected API but changes the complete graph revision and rejects a stale edit; a declared-effect header edit rechecks the closure and rejects stale publication. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. These repeat the eight original main contexts plus one native-only launch denial; zero new independent input histories are claimed. Only two reached-tail expected byte arrays change for the explicit postawait read/store. Scalar results, raw sentinels, canaries, real launch/return/join counters, trap/no-start behavior and all other original expectations remain unchanged. The Reference, native host and Linux actor are byte-identical. Original standalone evidence stays separate. This is editorial qualification of S-TASK-002 under draft318/contract330, not a new language/API/ABI/permission or general join/race/performance theorem. No sanitizer/full rerun is needed for this source-only integration slice.
+## Current checkpoint: private scalar and flat-sum view queries
 
-[Qualification](tests/concurrency/disjoint-byte-modules/QUALIFIED.md) records eight reused contexts, a native launch denial and postawait parent byte effects. The full below predates this gate.
+S-INFER-009 infers one private explicit-view resource input for an explicit
+scalar/Bool or flat scalar-sum result. Exact prepared resource/finalizer facts
+still precede body inference. Public/mode/result contracts, readonly ownership
+and original count AST gates stay explicit. Records, nested/owning/borrowed
+results and generics remain excluded. Core operations, lowering, ABI and
+standard library are unchanged. Paired draft319 / contract331.
+
+Build and 55 focused methods exit 0. Runtime/supervisor exit 0: 36 commands,
+32 Reference and 64 native observations, explicit/inferred inline/shared O0/O2.
+Eight original vector-find histories are reused exactly; zero new input histories
+or performance/size/token/native-theorem claims. Original probe constructor
+failures and the corrected baselines remain in the qualification receipts.
+
+[Qualification](tests/inference/private-resource-view-results/QUALIFIED.md) records exact resource facts and explicit/hole controls.
 
 ## Current accumulated regression
 
@@ -1091,4 +1099,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Extend private explicit-view resource type inference to explicit scalar returns and flat copyable named scalar sums, while preserving determined ordinary Source resource/finalizer facts before body inference, explicit modes/results/public contracts and original count AST gates. Start with exact explicit/hole controls for size and search; no general record/owning/generic/borrowed result inference or new operation/ABI.
+Design the smallest checked nonescaping resident-loan connector for structured containers and iterators. Reuse existing Core borrowed-result origin metadata and Source scoped duty/operation machinery where possible. Preserve exact original parent custody and close-before-mutation; keep reference carriers distinct from ordinary finalized owners. Establish a concrete typed authority path and independent accepted/refused control before adding syntax or relaxing any binder.
