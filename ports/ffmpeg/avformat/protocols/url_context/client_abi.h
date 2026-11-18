@@ -1,6 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * This file is included in libavformat/avio.c after the AVIO classes. */
-#include "client_host.h"
 
 struct AVIODirContext {
     URLContext *url_context;

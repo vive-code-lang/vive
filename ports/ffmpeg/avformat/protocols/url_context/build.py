@@ -16,7 +16,7 @@ LIBRARY = NativeLibrary(HERE, 'vive_url_context.h', 'context_abi.h', 'VIVE_URL_C
                         'libvive_url_context.a',
                         ((lookup,LOOKUP+('url_context_scheme',),(lookup,)),(opened,OPEN,(opened,lookup)),
                          (transfer,TRANSFER,(transfer,)),(client,CLIENT,(client,))),
-                        host_headers=('client_host.h','client_abi.h','transfer_abi.h'))
+                        generated_header=True, host_headers=('client_abi.h','transfer_abi.h'))
 
 
 def library(out,native,cc,runtime,*,local_exports=False):
