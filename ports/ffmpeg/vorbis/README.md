@@ -24,7 +24,15 @@ python3 -m vorbis.build "$WORK/link"
 make -C "$WORK/build" -j"$jobs" ffmpeg ffprobe
 ```
 
-After editing a Surface module or adapter, run this command from the same shell. It rebuilds the Vorbis archive with independent modules in parallel, relinks the commands, checks that all five caller objects reference their declared workers, and runs the decode, encode and chained-copy FATE cases. For a combined build, pass its `link/providers/vorbis` directory as the archive destination.
+After editing a Surface module or adapter, rebuild through the registered package. Supply a separately configured stock build at `$STOCK` with the same host and codec options. The command relinks affected callers and compares a short stereo encode, the decoded PCM from the stock Ogg packet stream, and the duration parser. It saves any mismatch with the input that produced it. Add `--samples "$SAMPLES"` for the first real Vorbis clip too.
+
+```sh
+./dev consumer ffmpeg vorbis --stock "$STOCK" --build "$WORK/build"
+```
+
+The round trip exercises inverse coupling at zero magnitude. FFmpeg's scalar kernel treats positive zero as nonpositive, while its NEON and SSE kernels treat it as positive. The adapter follows FFmpeg's dispatcher and runs the corresponding arithmetic in Surface. Use `-cpuflags 0` to test the scalar rule on either host. [Coupling worker](spectrum.vive) · [Dispatcher](dsp_host.h)
+
+For the decode, encode and chained-copy FATE smoke tests, run the following command. In a combined build, pass its `link/providers/vorbis` directory as the archive destination.
 
 ```sh
 python3 -m vorbis.build "$WORK/link" --smoke "$WORK/build"
@@ -39,6 +47,15 @@ python3 -m vorbis.check capture --build "$STOCK" --samples "$SAMPLES" --out "$WO
 python3 -m vorbis.check capture --build "$WORK/build" --samples "$SAMPLES" --out "$WORK/candidate" --fate
 python3 -m vorbis.check compare "$WORK/ref" "$WORK/candidate" --out "$WORK/parity.json"
 ```
+
+Each capture retains the exact inputs in its scratch directory. On a mismatch, the report gives the first different byte and the affected field, such as a parser result, a sample and channel within a decoded frame, or a byte within an encoded packet. With matching inputs and a successful stock probe, the comparison saves the first failing case next to the report. Replay it against the two builds from the repository root. The case includes the original media, so replay needs only the case directory and builds.
+
+```sh
+./dev replay "$WORK/parity.json.case" --stock "$STOCK" --build "$WORK/build"
+./dev replay "$WORK/parity.json.case" --stock "$STOCK" --build "$WORK/build" --reduce "$WORK/reduced"
+```
+
+Replay exits 1 while the builds disagree, 0 when they agree and 2 for an invocation error. Reduction tries shorter prefixes ending on WAV sample frames or complete Ogg packets at page boundaries. It keeps a prefix only when stock runs successfully and the same field still differs. The command exits 0 after writing the reduced case. [Material placement guide](../../../docs/artifacts/README.md)
 
 ## Results on November 17, 2026
 
