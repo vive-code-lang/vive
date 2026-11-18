@@ -1,0 +1,26 @@
+{
+  "identity": "scheme_library@1",
+  "logical": {
+    "scheme_library@1/extrema": {
+      "module": "extrema",
+      "package": "scheme_library@1",
+      "core": {},
+      "types": {"Count": ["domain", [0, 9]], "Token": ["resource", "retire"]},
+      "public_types": ["Count", "Token"],
+      "imports": {},
+      "functions": [{
+        "name": "choose", "public": true, "effects": ["spawn"],
+        "params": [["a", "value", "Count"], ["b", "value", "Count"]],
+        "result": "Count", "exits": null
+      }],
+      "sourceSchemes": [{
+        "name": "maximum", "origin": "scheme_library@1/extrema",
+        "source": "module extrema;\npub maximum[T](a:T,b:T)->T {\n    if a < b { return b; }\n    return a;\n}\n"
+      }],
+      "privateFinalizers": [{
+        "name": "retire", "public": false, "effects": [],
+        "params": [["token", "take", "Token"]], "result": "Bool", "exits": null
+      }]
+    }
+  }
+}

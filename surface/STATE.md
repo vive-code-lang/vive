@@ -1,115 +1,63 @@
 # Surface recovery checkpoint
 
-Continue autonomously on shared main. No owner pause is active. Root
-Shahzad/Codex owns tracked writes, HEAD/index, builds, qualification and
-publication; helpers prepare scratch patches only. Read `.local/LOCAL_AGENTS.md`
-for the private recovery pointer. Credentials and private state stay outside
-this publishable repository.
+Continue autonomously on shared main. No pause is active. Root Shahzad/Codex
+owns tracked writes, builds and publication; helpers prepare scratch proposals.
+Read `.local/LOCAL_AGENTS.md` for the private recovery pointer. Private credentials
+and coordination history remain outside this publishable tree.
 
-## Current feature: package numeric definitions
+## Latest delivered feature
 
-S-INFER-005 transports self-contained public all-T numeric definitions as
-required logical package content. Definitions survive packing without optional
-summaries or concrete body publication. The real parser and template preflight
-validate canonical origin, name, shape and lexical body before demand. Scheme-free
-API bytes remain unchanged; rows are sorted, multiple definitions and independent
-ordinary declarations may coexist, and Unicode slices preserve authored bytes.
+S-INFER-006 (#474) transports intrinsic Bool value auxiliaries in required
+numeric package definitions. Existing Source checking and specialization are
+reused; the only compiler change is Package/Interface.schemeHeader eligibility.
+Results remain exactly T, lexical binder Bool has numeric priority, and Bool
+values add no specialization keys. The unchanged old all-T Bool actor is adopted
+additively. Other declared-type/helper/import/effect/owning/view closures remain
+excluded. No Core IR, native generic ABI, schema or cache identity change.
 
-Downstream exact instances use consumer-owned physical symbols and local source
-units. Existing module semantic dependencies invalidate changed required bodies.
-No new Core IR, generic native ABI, runtime metadata authority or cache identity
-algorithm is introduced. Helper/import/provider/effect/closed auxiliary and
-owning/view closures remain outside this first transport profile. Zero arguments
-are allowed when the explicit caller/result determines T, without a default.
-Read [qualification](tests/inference/package-numeric-schemes/QUALIFIED.md)
-and [design](design/package-numeric-schemes.md). Issue #472 owns the slice.
+Implementation/tools `ca22571b12e841b85606201354fb71b77e2284c1`: all-five build
+exit0 (36.884s),31 focused methods exit0 (22.787 unittest seconds). The frozen
+six-history gate passes159 commands with30 Reference/60 native observations
+(46.891s), including source-absent archive consumers, no-summaries zero-demand
+producer, exact Count/Byte/private nominals, actual two-input headers, raw
+refusal output sentinel/canaries and stable2/1 private instance sets. All34 owned
+native outputs/caches retire (557056 allocated bytes); a separate3-command
+header probe passes and retires2 libraries (32768 allocated bytes). No Cargo
+outputs added. Keep active2.7GiB Lean cache for ongoing compiler work.
 
-## Actual focused checks
+An additive four-method check passes (4.283s), including numeric binder Bool
+shadowing: numeric actuals pass, intrinsic Bool refuses S_TYPE. Its receiver and
+reproducible integration driver are saved at `1bdebe3d7`. Paired D294/C306 static
+checks pass:976 reviewed paths,28 examples. Source review at `a863adadc`.
+See [qualification](tests/inference/package-bool-auxiliaries/QUALIFIED.md).
+Selected receipts are local in
+`.research-cache/evidence/package-bool-auxiliaries-linux-20261118-local`.
 
-Initial implementation `e4bcf8e70` builds all five tools with exit 0 in 82.704
-seconds. Final implementation/tools `9cc559a7083a009cec5be270e1c05422154bf1ba`
-removes the unnecessary input-count cap and rebuilds all five with exit 0 in
-25.131 seconds. At source/tools9cc, 21 focused methods pass in 6.853 unittest
-seconds. Two subsequent exact private/nominal and codec methods pass at
-`e1868189a` in 3.402 seconds. Original project-context and unit-helper setup
-failures remain separately preserved; their corrections change no oracle.
+## Previous delivered work and broad validation
 
-At source `518c7d641` / tools9cc:
+S-TOOL-002 checked package signature queries, checked effect reports and shared
+indexed Unicode document extraction are published at `d1ca3389c`.
+S-INFER-004 private scalar returns, S-INFER-005 required numeric package bodies
+and S019-S024 resource/match connectors retain their own qualification guides.
+Jeff FFmpeg through `518bea048` is preserved by merge `77c013eb3`; peer port
+results remain separate and no application baseline was repeated here.
 
-- Main gate: 115 expected statuses pass (114 zero, one intended generic native
-  export refusal), 22 package Reference / 44 native observations over eight
-  frozen histories. No-summaries producer has zero objects. Producer source is
-  absent for consumers, and both consumer sources are absent for joint linking.
-- Joint archives return260. Actual private instance symbol sets are nonempty and
-  disjoint. The same client caches follow max, min and exact archive restoration.
-  Actual emitted headers, raw refusal sentinel and canaries agree.
-- A separate contextual zero-argument case passes seven commands, one Reference
-  and two native observations of0. This is additional to the eight main histories.
-- All 34 main native outputs, four zero outputs, two header-probe libraries and
-  owned caches are retired (655,360 allocated native bytes). No Cargo outputs.
-  Retain the active 2.7 GiB Lean cache.
+The latest complete full remains2995 tests, zero failures/errors/skips at
+`d3454abe8173ffbdedfb1c515220a6128e858a29` / tools
+`81baeb9179b27bad09e6b788fbd44e7c522b8bc1`: actual0,8985 exact lifecycle events,
+637.084 unittest /641.045 supervised seconds. It predates query/index/Bool.
+Original1816-test diagnostic failure is preserved separately. No new full,
+archive, browser, speed/size/token gain or native theorem is claimed.
 
-Selected receipts persist in `.research-cache/evidence/` under
-`package-numeric-schemes-linux-20261118-local`. The original18-file packet remains
-frozen at `68a1fefef`; additive zero/private-authority files keep their own pins.
-Package lowering has no `--calls` selector; prebuilt joint objects retain their
-pack settings. Both D292/C304 references/static checks pass, with 958 reviewed
-sources and 28 grammar examples. No reader styling changed.
+## Next executable work
 
-## Previous features and broad evidence
+Publish this cohesive checkpoint and mandatory board readback, close bounded
+#474, then add reusable numeric predicates returning intrinsic Bool. Inspect
+all request/result-context paths: exact T must come from numeric inputs, never
+from Bool result context or a default. Freeze independent monomorphic,
+Source-scheme and source-absent package histories before broadening admission.
+This predicate slice is proposed, not implemented. Continue focused checks while
+implementing; batch broad regressions and archive refresh at stable checkpoints.
 
-Private scalar return inference S-INFER-004 is published at `bcbc80073`: all-five
-build0, 54 inference methods, 15 adjacent resource/record methods and 270 runtime
-commands pass at their recorded pins. Exact private contracts, all branches,
-traps and APIs remain checked; public/provider/generic/non-scalar/access-mode
-contracts stay explicit. A cache follows N3/Other7/restored N3 with unchanged
-public API. S019-S024 resource/match features retain independent guides; S024 was
-published at `be0a379fc`. Merge `ba3b7fbc1` preserves Jeff's binary16/FFmpeg
-history through `e62b9fd94` with its separate integration checks.
-
-The previous broad full predates S024/private returns/package schemes:
-source `ecce7949b` / tools `ba910a149`, 2,981 tests, zero failures/errors/skips,
-8,943 complete events, actual suite/supervisor exit0. Its verified retained
-[copyable-outcome group](../docs/research/results/copyable-outcome-matches-linux-20261118.json)
-keeps original failures/corrections. Do not relabel it as a later full.
-
-## Next
-
-The corrected accumulated full is complete, as recorded below. Continue with
-compact checked package callable queries (#473) and the separate indexed source
-document refactor. Both scratch proposals are ready; freeze query expectations
-and verify the old CLI before new permission. Keep required definitions and
-ordinary admission/cache authority. Use focused checks for these next changes;
-the completed full retains its exact source/tool pins.
-
-No production compiler, full language/database parity, native refinement theorem,
-performance/size improvement or minimum whole-agent 2x gain is established. The
-root Python numeric control remains independent.
-
-## Combined regression correction
-
-The first accumulated full at `a2be31754` / tools9cc stops with exit1 after
-1,816 tests: an owner helper with no result contract refuses S_SIGNATURE instead
-of the preserved S_UNSUPPORTED. It is a diagnostic regression, not an admitted
-owner program. Parser correction `81baeb917` excludes non-value access modes
-before result inference and adds direct view/edit/take regression cases. All
-five tools rebuild with exit0 (76.996 seconds); all35 focused original owner,
-private inference, package and template-syntax methods pass (8.136 seconds).
-The original full log, ledger and suite summary remain. The corrected complete
-run below passes and records subtest outcomes explicitly; this initial failure
-remains preserved. Keep the previous native cohorts at their original tool pins.
-
-## Completed combined checkpoint
-
-Corrected full at `d3454abe8173ffbdedfb1c515220a6128e858a29` / tools
-`81baeb9179b27bad09e6b788fbd44e7c522b8bc1` passes all2,995 tests with zero
-failures/errors/skips and actual suite/supervisor exit0. The8,985 durable events
-are exactly start/success/stop for2,995 unique IDs. Timings:637.084 unittest,
-638.816 suite and641.045 supervised seconds. No Cargo target was created.
-The first1816-test failed run remains separate. Selected receipts persist under
-`surface-batch-full-linux-20261118-local`; release retention is pending. This
-completes the accumulated regression, not an end-to-end proof or performance gate.
-
-Continue implementation: compact checked package callable queries (#473) and a
-separate shared document-index refactor. Their scratch proposals are ready; no
-post-change build or new feature result is claimed yet.
+The complete language, general resource/concurrency connectors, full agent-task
+cost target and production database parity remain unfinished.

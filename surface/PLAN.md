@@ -794,3 +794,35 @@ implementation; the existing indexed authoring document slicer can be shared
 with required-definition extraction to avoid repeated source walks. Preserve
 exact APIs, Unicode/raw bytes and guards; measure before claiming compile gains.
 Broader artifact closures remain future independent features.
+
+## Delivered: compact checked package callable queries
+
+S-TOOL-002 provides source-directory and root-artifact signature queries through
+normal admission and complete required-definition validation. Reports preserve
+public logical Surface contracts, binder/mode/result/import hints and nonempty
+checked effects without source-body/native-symbol dumps or private finalizers.
+Source reports now expose existing public declared/private transitive effects;
+canonical omitted/empty bounds remain distinct. [Qualification](tests/queries/package-signatures/QUALIFIED.md)
+records build0,46 focused methods and a strengthened5-method freshness/privacy
+gate, with a separate port-only merge smoke. The previous2,995 full retains its
+earlier source/tool pins. A separate indexed-document refactor preserves raw
+Unicode/editor/package payloads without a performance claim.
+
+## Delivered: intrinsic Bool auxiliaries in package definitions
+
+S-INFER-006 extends the required-definition transport with fixed intrinsic Bool
+value inputs using the existing Source closed-auxiliary checker. The result
+remains exactly T; numeric binder spelling has lexical priority. Its
+[qualification](tests/inference/package-bool-auxiliaries/QUALIFIED.md) records an
+all-five build,31 focused methods and159 end-to-end commands:30 Reference/60
+native observations over six frozen histories, actual source-absent archives,
+headers, nominal distinctions, raw output guards and unchanged instance counts.
+An additive four-method check covers a numeric binder named Bool. Broader full
+regression stays batched; no performance or size claim follows.
+
+Next support reusable numeric predicates returning intrinsic Bool, with T
+inferred only from exact numeric inputs rather than the result. Review every
+request/result-context seam and freeze independent monomorphic, Source-scheme
+and source-absent package histories before broadening permission. The predicate
+slice is proposed, not implemented. Arbitrary declared-type/helper closures,
+effects, owning/view transport and native generic ABI remain separate.

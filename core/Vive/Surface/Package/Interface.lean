@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Document
 import Vive.Surface.Declarations
 import Vive.Surface.Elaboration.Templates
 import Vive.Source.Visibility
@@ -82,7 +83,8 @@ def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
-/-- Each required payload contains one self-contained all-T definition.
+/-- Each required payload contains one self-contained numeric definition with
+    value inputs in its binder or intrinsic Bool.
     The common preflight checks its lexical names without a representative T. -/
 private def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
@@ -92,35 +94,24 @@ private def schemeHeader (path : String) (source : ParsedModule) : Result Decl :
   unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
       f.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) &&
       f.params.all (fun p => p.mode == .value &&
-        p.type.any (fun t => match t with | .named n => n.text == binder.text | _ => false)) do
-    throw s!"{path}: package schemes require a public pure all-T Source definition"
+        p.type.any (fun t => match t with
+          | .named n => n.text == binder.text || n.text == "Bool"
+          | _ => false)) do
+    throw s!"{path}: package schemes require a public pure Source definition with binder or Bool inputs"
   discard <| Elaboration.Templates.collect #[(path,source)] {} (.ofList [d.name.text])
   return d
 
-/-- Lexer columns count Unicode scalar values. Slice declarations by characters,
-    not byte offsets, including a non-ASCII comment before a same-line definition. -/
-private def characterOffset (path text : String) (at_ : Token) : Result Nat := do
-  let mut line := 1
-  let mut column := 1
-  let mut offset := 0
-  for ch in text.toList do
-    if line == at_.line && column == at_.column then return offset
-    offset := offset+1
-    if ch == '\n' then
-      line := line+1
-      column := 1
-    else column := column+1
-  throw s!"{path}: invalid authored scheme declaration coordinates"
-
-private def sourceScheme (path text : String) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
+private def sourceScheme (path : String) (document : Authoring.Document) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
   let isolated := {unit with imports := #[], declarations := #[d]}
   discard <| schemeHeader path isolated
-  let first ← characterOffset path text d.span.1
-  let last ← characterOffset path text d.span.2
+  let some first := document.characterOffset? d.span.1.toSite |
+    throw s!"{path}: invalid authored scheme declaration coordinates"
+  let some last := document.characterOffset? d.span.2.toSite |
+    throw s!"{path}: invalid authored scheme declaration coordinates"
   let stop := last+d.span.2.text.length
-  unless first <= last && stop <= text.length do
+  unless first <= last && stop <= document.characterLength do
     throw s!"{path}: invalid authored scheme declaration extent"
-  let definition := String.mk ((text.toList.drop first).take (stop-first))
+  let definition := document.extractCharacters first stop
   let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
   unless source.utf8ByteSize <= 262144 do
     failAt path d.name.toSite "S_LIMIT" "package scheme source exceeds 256 KiB"
@@ -130,6 +121,7 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
     (sourceText : String := "") : Result Interface := do
   if source.name.text != m.name then failAt path source.name.toSite "S_MODULE" s!"expected module {m.name}, found {source.name.text}"
   let mut m := m
+  let mut document : Option Authoring.Document := none
   for i in source.imports do
     if let some prior := m.imports[i.alias.text]? then
       if prior != i.path.text then failAt path i.alias.toSite "S_IMPORT" s!"ambiguous shared type qualifier {i.alias.text}"
@@ -146,7 +138,11 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
         if m.schemes.contains d.name.text || m.members.contains d.name.text ||
             m.types.contains d.name.text || m.core.contains d.name.text || m.forwards.contains d.name.text then
           failAt path d.name.toSite "S_DUPLICATE" "duplicate shared scheme declaration"
-        let payload ← sourceScheme path sourceText source d
+        let doc := match document with
+          | some doc => doc
+          | none => Authoring.Document.ofString sourceText
+        document := some doc
+        let payload <- sourceScheme path doc source d
         m := {m with schemes := m.schemes.insert d.name.text payload}
         continue
       if !body && !(f.body matches .signature) then

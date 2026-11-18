@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.292",
+  "edition": "0.1-draft.294",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 304,
-  "core_reviewed_commit": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+  "contract_revision": 306,
+  "core_reviewed_commit": "a863adadc2f120b92ae60f4691ac92019b92be0f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -12250,6 +12250,252 @@
         }
       },
       "evidence": []
+    },
+    "package_callable_signatures": {
+      "rule": "S-TOOL-002",
+      "status": "implemented-focused-qualified",
+      "implementation_revision": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+      "packet_revision": "246760507",
+      "effects_packet_revision": "7d85ac9bc",
+      "guide": "surface/tests/queries/package-signatures/QUALIFIED.md",
+      "cases": "surface/tests/queries/package-signatures/CASES.json",
+      "effects_cases": "surface/tests/queries/package-signatures/EFFECT_CASES.json",
+      "source_tests": "surface/tests/component/test_package_signatures.py",
+      "scope": "Normally admitted Source directory/root artifact, decode every logical API, canonical origin keys, root public logical Surface contracts only. Known physical-only selection unsupported; private finalizers hidden.",
+      "report": "Existing sorted signature schema with logical binders/modes/results/origins/call hints, no required bodies/native symbols. Optional nonempty checked effects preserve caller bounds; pure reports and canonical API empty-vs-omitted semantics unchanged.",
+      "compatibility": "Required compiler definitions remain in archives; no native generic ABI, host parser, cache identity change or admission bypass. Neutral shared Document index preserves its namespace/API; no speed claim.",
+      "qualification": "Initial query/Document implementation b6bcbfb83 builds all five tools with exit0 (42.988 seconds) and12 focused methods pass (11.782 unittest seconds). Final checked-effects implementation/tools aadaf9e6d builds all five with exit0 (11.139 seconds);46 focused query/effects/Unicode/editor/package methods pass (12.457 seconds). At316526cc7/tools aada, all5 strengthened package-signature methods pass (4.737 seconds): exact pure/effects reports, private/malformed/Core-only refusals, Source declared/private inferred bounds, canonical omitted/empty API distinction, source/root-artifact parity after source removal, same-cache effect-header change, invalid required artifact body refusing selected ordinary lookup, and exact restore. No expected output was regenerated. Merge77c013eb3 preserves Jeff FFmpeg518bea048; no compiler/runtime/package infrastructure changes arrive. Its3-command Source/pack/source-absent-artifact smoke passes using unchanged aada tools. The completed2995-test full atd345/tools81b predates this extension; no repeat full/archive/browser campaign or performance/token/native theorem is claimed.",
+      "checks": {
+        "initial_build": {
+          "revision": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 42.987985866027884,
+          "head_after": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "initial_focused": {
+          "revision": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
+          "tools_source_declared": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_signatures",
+            "surface.tests.component.test_indexed_document",
+            "surface.tests.component.test_package_numeric_schemes",
+            "surface.tests.component.test_private_numeric_template_body_cache",
+            "surface.tests.component.test_private_numeric_template_edits"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 11.9976889360114,
+          "head_after": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593",
+          "methods": 12,
+          "unittest_seconds": 11.782,
+          "status": "passed"
+        },
+        "old_cli_baseline": {
+          "actual_exit": 0,
+          "commands": 2,
+          "source": "24676050717a77f113fa7adb79446467f0c13248",
+          "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        },
+        "effects_baseline": {
+          "actual_exit": 0,
+          "commands": 2,
+          "scope": "Pre-permission report omission reproduced; no capability is inferred",
+          "source": "7d85ac9bca14efc541b9237d041f59df62a93cf6",
+          "tools_source": "b6bcbfb83d1d03e9d503073438ead0fac2d8d593"
+        },
+        "effects_build": {
+          "revision": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 11.139423510991037,
+          "head_after": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "effects_focused": {
+          "revision": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "tools_source_declared": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_signatures",
+            "surface.tests.component.test_indexed_document",
+            "surface.tests.component.test_package_numeric_schemes",
+            "surface.tests.component.test_context",
+            "surface.tests.component.test_edits",
+            "surface.tests.component.test_module_edits",
+            "surface.tests.component.test_public_numeric_scheme_edits",
+            "surface.tests.component.test_private_numeric_template_body_cache",
+            "surface.tests.component.test_private_numeric_template_edits"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 12.677319406997412,
+          "head_after": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "methods": 46,
+          "unittest_seconds": 12.457,
+          "status": "passed"
+        },
+        "freshness": {
+          "revision": "316526cc7918ae8af5059f654912d6ec82f6c19e",
+          "tools_source_declared": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_signatures"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 4.907119026989676,
+          "head_after": "316526cc7918ae8af5059f654912d6ec82f6c19e",
+          "methods": 5,
+          "unittest_seconds": 4.737,
+          "status": "passed"
+        },
+        "integration": {
+          "actual_exit": 0,
+          "commands": 3,
+          "source": "77c013eb315ccfb34d81c628da507763c76e9f36",
+          "tools_source": "aadaf9e6d4f8410e25819620eeef698eca723b0e",
+          "source_absent": true,
+          "cache_retired": true,
+          "scope": "Peer merge changes no compiler/runtime/package infrastructure; no rebuild or application baseline repeat"
+        },
+        "full": {
+          "status": "Previous full predates this extension",
+          "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+          "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+          "actual_exit": 0,
+          "methods": 2995,
+          "events": 8985
+        }
+      },
+      "evidence": []
+    },
+    "package_bool_auxiliaries": {
+      "rule": "S-INFER-006",
+      "status": "focused-reference-native-qualified",
+      "implementation_revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+      "packet_revision": "46a5325c",
+      "guide": "surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md",
+      "packet": "surface/tests/inference/package-bool-auxiliaries/README.md",
+      "cases": "surface/tests/inference/package-bool-auxiliaries/EXPECTED.json",
+      "adoption": "surface/tests/inference/package-bool-auxiliaries/ADOPTION.json",
+      "scope": "Required self-contained package scheme parameter types may be its one numeric binder or intrinsic Bool, all value access; result remains exactly binder. Lexical binder named Bool takes priority.",
+      "compatibility": "Existing Source/private auxiliary checking and exact declaration/T keys reused; no Bool-value keys, payload schema, extra type/helper/import/provider/effect/owner/view closures, generic native ABI or cache change. Only named old non-all-T Bool actor adopted, original bytes/history retained.",
+      "qualification": "Implementation/tools ca22571b12e841b85606201354fb71b77e2284c1 builds all five tools with exit 0 in 36.884s; 31 focused methods pass with exit 0 in 22.787 unittest seconds. The source-absent package and existing explicit/Source-scheme controls pass all 159 commands in 46.891s: 30 Reference and 60 native observations over the same six frozen manual histories. No-summaries zero-demand packing retains required definitions without concrete objects. Actual emitted two-input headers, raw guard sentinel/canaries, exact Count/Byte/private domains and unchanged two/one private instance sets before/after runtime pass. All 34 owned native outputs and caches retire, recovering 557056 allocated bytes. A separate three-command header/cache probe passes and is retired separately. Previous full2995 retains earlier pins; no new full/archive/browser/performance claim. An additive four-method check exits 0 in 4.283s, including a source-absent scheme whose numeric binder is named Bool: numeric actuals pass and an intrinsic Bool actual refuses S_TYPE. That receiver and the reproducible runtime driver are saved at 1bdebe3d7.",
+      "checks": {
+        "build": {
+          "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 36.883961987972725,
+          "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "tools_source_declared": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_bool_auxiliaries",
+            "surface.tests.component.test_package_numeric_schemes",
+            "surface.tests.component.test_private_numeric_template_auxiliaries",
+            "surface.tests.component.test_private_numeric_template_context",
+            "surface.tests.component.test_public_numeric_schemes",
+            "surface.tests.component.test_package_signatures",
+            "surface.tests.component.test_indexed_document"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 23.06195400096476,
+          "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "methods": 31,
+          "unittest_seconds": 22.787,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 159,
+            "package_Reference": 6,
+            "package_native": 12,
+            "source_Reference": 24,
+            "source_native": 48,
+            "native_hosts": 30,
+            "shared_libraries": 4,
+            "independent_histories": 6
+          },
+          "retired_absent": true,
+          "seconds": 46.8909080530284
+        },
+        "full": {
+          "status": "not rerun for this extension",
+          "previous_tests": 2995,
+          "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+          "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        },
+        "lexical_binder": {
+          "revision": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "tools_source_declared": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_bool_auxiliaries"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 4.41051768604666,
+          "head_after": "ca22571b12e841b85606201354fb71b77e2284c1",
+          "methods": 4,
+          "unittest_seconds": 4.283,
+          "status": "passed"
+        }
+      },
+      "evidence": [
+        "surface/tests/inference/package-bool-auxiliaries/EXPECTED.json",
+        "surface/tests/inference/package-bool-auxiliaries/run.py"
+      ]
     }
   }
 }

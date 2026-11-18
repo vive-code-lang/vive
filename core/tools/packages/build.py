@@ -55,6 +55,11 @@ def build(args, packages, store, work, compiler, compiler_id):
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "check":
         return stats, None
+    if args.action == "signature":
+        query = dict(identity=root.identity, logical=images.header(root).get("logical", {}), entry=args.entry)
+        dest = work / "signatures.json"
+        compiler("signature", write(work / "signature-request", query), dest)
+        return json.loads(dest.read_bytes()), None
     if args.action in ("run","inspect"):
         if not args.entry:
             raise ValueError(f"package {args.action} requires --entry MODULE.MEMBER")
@@ -262,7 +267,7 @@ def build(args, packages, store, work, compiler, compiler_id):
 
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "check", "interface", "lock", "pack", "run", "inspect"))
+    p.add_argument("action", choices=("build", "check", "interface", "signature", "lock", "pack", "run", "inspect"))
     p.add_argument("manifest", type=Path)
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])
@@ -331,7 +336,7 @@ def main(args=None):
             out = ns.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
             publish(out, library)
             result.update(output=str(out), binary_bytes=len(library))
-        if ns.action not in ("interface", "run", "inspect"):
+        if ns.action not in ("interface", "signature", "run", "inspect"):
             result["seconds"] = time.perf_counter() - ns.started
         print(json.dumps(result, indent=2))
         return 0

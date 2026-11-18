@@ -1,0 +1,88 @@
+{
+  "signatures": [
+    {
+      "name": "extrema.choose",
+      "kind": "function",
+      "scope": "package",
+      "public": true,
+      "declaration": {
+        "file": "scheme_library@1/extrema",
+        "line": 0,
+        "column": 0
+      },
+      "type_params": [],
+      "parameters": [
+        {
+          "name": "a",
+          "type": "Count",
+          "mode": "val"
+        },
+        {
+          "name": "b",
+          "type": "Count",
+          "mode": "val"
+        }
+      ],
+      "success": [
+        {
+          "name": "result",
+          "type": "Count"
+        }
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "form": "import",
+          "text": "import scheme_library.extrema as extrema;"
+        },
+        {
+          "form": "expression",
+          "text": "extrema.choose(a, b)"
+        }
+      ]
+    },
+    {
+      "name": "extrema.maximum",
+      "kind": "function",
+      "scope": "package",
+      "public": true,
+      "declaration": {
+        "file": "scheme_library@1/extrema",
+        "line": 2,
+        "column": 5
+      },
+      "type_params": [
+        "T"
+      ],
+      "parameters": [
+        {
+          "name": "a",
+          "type": "T",
+          "mode": "val"
+        },
+        {
+          "name": "b",
+          "type": "T",
+          "mode": "val"
+        }
+      ],
+      "success": [
+        {
+          "name": "result",
+          "type": "T"
+        }
+      ],
+      "failure": [],
+      "calls": [
+        {
+          "form": "import",
+          "text": "import scheme_library.extrema as extrema;"
+        },
+        {
+          "form": "expression",
+          "text": "extrema.maximum(a, b)"
+        }
+      ]
+    }
+  ]
+}

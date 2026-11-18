@@ -1,5 +1,34 @@
 # Specification changes
 
+## Draft 294 / contract 306 - intrinsic Bool package auxiliaries
+
+S-INFER-006 admits fixed intrinsic Bool value parameters beside numeric binder
+parameters in required self-contained package definitions. Result remains T,
+lexical binder Bool still shadows intrinsic Bool, and existing exact auxiliary
+checking/instance identity/budgets are reused. Original all-T receipts remain;
+only the named Bool actor is adopted additively. Other fixed types, closures,
+effects, access modes and non-binder results stay excluded. Both references and
+one profile row advance together. Payload schema, Core IR, ABI, cache identity,
+native generic authority and theorem boundaries do not change.
+
+Implementation/tools ca22571b12e841b85606201354fb71b77e2284c1 builds all five tools with exit 0 in 36.884s; 31 focused methods pass with exit 0 in 22.787 unittest seconds. The source-absent package and existing explicit/Source-scheme controls pass all 159 commands in 46.891s: 30 Reference and 60 native observations over the same six frozen manual histories. No-summaries zero-demand packing retains required definitions without concrete objects. Actual emitted two-input headers, raw guard sentinel/canaries, exact Count/Byte/private domains and unchanged two/one private instance sets before/after runtime pass. All 34 owned native outputs and caches retire, recovering 557056 allocated bytes. A separate three-command header/cache probe passes and is retired separately. Previous full2995 retains earlier pins; no new full/archive/browser/performance claim. An additive four-method check exits 0 in 4.283s, including a source-absent scheme whose numeric binder is named Bool: numeric actuals pass and an intrinsic Bool actual refuses S_TYPE. That receiver and the reproducible runtime driver are saved at 1bdebe3d7.
+See [qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md) for exact checks and pending work.
+
+## Draft 293 / contract 305 - checked package callable signatures
+
+S-TOOL-002 adds a compact signature query after normal source-package/artifact
+admission. Every logical API is decoded and canonical origins checked before
+root-package public logical projection. Required definitions remain required;
+private finalizers, physical-only exports and native symbols gain no visibility.
+The existing report schema carries binder/mode/result/origin/call hints and adds
+only nonempty checked effects, preserving pure reports and caller obligations.
+Canonical API empty-vs-omitted annotations remain distinct. The shared Document
+index moves to a neutral Surface module without API or claimed speed changes.
+Core IR, ABI, ownership, native generic authority and cache identity are unchanged.
+
+Initial query/Document implementation b6bcbfb83 builds all five tools with exit0 (42.988 seconds) and12 focused methods pass (11.782 unittest seconds). Final checked-effects implementation/tools aadaf9e6d builds all five with exit0 (11.139 seconds);46 focused query/effects/Unicode/editor/package methods pass (12.457 seconds). At316526cc7/tools aada, all5 strengthened package-signature methods pass (4.737 seconds): exact pure/effects reports, private/malformed/Core-only refusals, Source declared/private inferred bounds, canonical omitted/empty API distinction, source/root-artifact parity after source removal, same-cache effect-header change, invalid required artifact body refusing selected ordinary lookup, and exact restore. No expected output was regenerated. Merge77c013eb3 preserves Jeff FFmpeg518bea048; no compiler/runtime/package infrastructure changes arrive. Its3-command Source/pack/source-absent-artifact smoke passes using unchanged aada tools. The completed2995-test full atd345/tools81b predates this extension; no repeat full/archive/browser campaign or performance/token/native theorem is claimed.
+See [qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) for exact scope and receipts.
+
 ## Draft 292 / contract 304 - required package numeric definitions
 
 S-INFER-005 transports only self-contained pure all-T public definitions in the
@@ -5297,3 +5326,7 @@ Interface review at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`: Reviewed private
 Interface review at `1af107739288014c56b89584541250b4ea239389`: Reviewed required package scheme definition authority, consumer-owned instances, no-summary artifacts and semantic body invalidation; actual115 runtime plus zero7 and exact private/malformed controls pass at recorded pins
 
 Interface review at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`: Reviewed restoration of early explicit access-mode result refusal after full stopped on one exact owner diagnostic; all-five build and35 focused original/inference/package methods pass at81baeb917
+
+Interface review at `15b524e911de66f837164aec004069a2c1275ea3`: Reviewed package signature source/artifact normal admission, every required definition, canonical keys, private exclusions and checked effects; build0 focused46 and freshness5 plus peer port-only smoke3 pass at recorded pins
+
+Interface review at `a863adadc2f120b92ae60f4691ac92019b92be0f`: Review S-INFER-006 intrinsic Bool package auxiliary eligibility, frozen exact-typed controls and unchanged Core transport

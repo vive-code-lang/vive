@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4067,6 +4067,24 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/inference/package-numeric-schemes/controls/with-effect.vive](../../surface/tests/inference/package-numeric-schemes/controls/with-effect.vive) |
 | [surface/tests/inference/package-numeric-schemes/joint/source.vive](../../surface/tests/inference/package-numeric-schemes/joint/source.vive) |
 | [surface/tests/inference/package-numeric-schemes/library/source.vive](../../surface/tests/inference/package-numeric-schemes/library/source.vive) |
+| [core/Vive/Surface/Document.lean](../Vive/Surface/Document.lean) |
+| [core/Vive/Surface/Package/Signature.lean](../Vive/Surface/Package/Signature.lean) |
+| [surface/tests/component/test_indexed_document.py](../../surface/tests/component/test_indexed_document.py) |
+| [surface/tests/component/test_package_signatures.py](../../surface/tests/component/test_package_signatures.py) |
+| [surface/tests/documents/IndexedDocument.lean](../../surface/tests/documents/IndexedDocument.lean) |
+| [surface/tests/queries/package-signatures/source.vive](../../surface/tests/queries/package-signatures/source.vive) |
+| [surface/tests/queries/package-signatures/effects-source.vive](../../surface/tests/queries/package-signatures/effects-source.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/client_byte/source.vive](../../surface/tests/inference/package-bool-auxiliaries/client_byte/source.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/client_count/source.vive](../../surface/tests/inference/package-bool-auxiliaries/client_count/source.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/aux-mode.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/aux-mode.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/bool-for-numeric.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/bool-for-numeric.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/closed-domain-aux.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/closed-domain-aux.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/equal-range-nominals.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/equal-range-nominals.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/explicit.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/explicit.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/numeric-for-bool.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/numeric-for-bool.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive) |
+| [surface/tests/inference/package-bool-auxiliaries/library/source.vive](../../surface/tests/inference/package-bool-auxiliaries/library/source.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
@@ -4153,14 +4171,47 @@ client. The while control, original 32 histories, seven additions and edited
 reuse remain distinct.
 No new theorem, performance, size or token claim follows.
 
+Surface [S-TOOL-002](../../surface/spec/SPEC.md#s-tool-002) projects checked
+package callable contracts from source directories and root artifacts after
+normal admission. Every logical module is decoded/preflighted before selecting
+root-package public Surface members or numeric schemes; canonical origin keys,
+required definitions and private-finalizer exclusions remain enforced. A selected
+physical/Core-only export is outside this logical adapter and refuses; the
+existing Source procedure-signature query remains its separate route.
+
+The compact report preserves logical names, binders, modes, result contracts,
+origin and import/expression hints without required body text or native symbols.
+Nonempty admitted effects remain visible caller obligations. Source monomorphic
+reports use checked effects, including private transitive requirements; empty
+compact keys remain omitted and canonical API annotation semantics are unchanged.
+Existing frames, call checking, package cache identity and native authority remain
+unchanged. No Core instruction, ABI, generic native entry or theorem is added.
+See [qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) for exact pins and pending checks.
+
+Surface [S-INFER-006](../../surface/spec/SPEC.md#s-infer-006) adds intrinsic
+Bool value auxiliaries to required package numeric definitions, using existing
+Source closed-auxiliary checking. Numeric binder positions and the exact binder
+result remain unchanged; a binder named Bool retains lexical priority. Bool
+values do not add instance-key dimensions, numeric defaults, payload fields or
+native generic entries. Other type/helper/import/provider/effect/owner/view
+closures remain excluded from this transport.
+
+Required definition validation, exact nominal checks, consumer physical names,
+local unit routing, existing logical dependency freshness and Core/native guards
+remain authoritative. The [qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md) distinguishes
+Source controls and artifact/consumer checks. Its concrete two-input wrappers
+compute Bool internally; they do not qualify a new raw native Bool parameter.
+No Core instruction, ABI, authority or theorem changes.
+
 Surface [S-INFER-005](../../surface/spec/SPEC.md#s-infer-005) transports a
 self-contained pure all-T numeric definition as required logical package
-interface content. The ordinary Source parser/preflight revalidates each row's
+interface content, with only the S-INFER-006 intrinsic Bool input extension. The ordinary Source parser/preflight revalidates each row's
 name, canonical declaring origin and definition before demand; optional summaries
 or disabled concrete body publication do not remove it. Multiple rows and
 independent ordinary types/members may coexist, but each row contains only its
-one supported definition. Existing helper/import/provider/effect, auxiliary,
-non-binder result and owning/view closures remain excluded from this transport.
+one supported definition. Existing helper/import/provider/effect, non-Bool
+auxiliary, non-binder result and owning/view closures remain excluded from this
+transport.
 
 Consumers instantiate exact checked concrete Source bodies with consumer-specific
 physical worker names in local source units. Canonical scheme identity is
@@ -4213,7 +4264,8 @@ lexical/call/purity authority while dependent typing remains deferred. This
 changes no Core instruction or ABI, and does not admit generic outcome entries.
 Concrete native APIs, guards, inline/shared workers and native word
 transport are unchanged; Source scheme/header metadata grants no native entry.
-S-INFER-005 separately admits required self-contained all-T package definitions;
+S-INFER-005 separately admits required self-contained all-T package definitions,
+with only S-INFER-006 intrinsic Bool auxiliaries;
 other compiled-package/archive scheme closures remain excluded. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word

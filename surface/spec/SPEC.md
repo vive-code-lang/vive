@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.294 / contract 306.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -262,6 +262,10 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 **scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, explicit bounded numeric templates and Source-only public numeric schemes under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
+
+Package callable discovery uses the admitted source/artifact route in
+[S-TOOL-002](#s-tool-002); it projects logical contracts without native symbols
+or required definition bodies.
 
 `check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The development frontend is compiled with the Lean toolchain in `core/lean-toolchain`. Native programs execute the generated Core workers.
 
@@ -993,6 +997,50 @@ activity, selected API/hash, real JavaScript JSON/BigInt, CLI and physical edito
 composition are finite evidence. First fixture/observer repairs remain retained;
 no new numeric default, count/capacity admission, native theorem, speed/size win or
 whole-agent minimum 2x result follows.
+
+<a id="s-tool-002"></a>
+**S-TOOL-002 - Checked package callable signatures.**
+`vive package signature ROOT [--entry MODULE.MEMBER]` MUST accept an admitted
+source package directory or root `.vpkg` and describe only that root package's
+public logical Surface contracts. Ordinary members and required checked numeric
+scheme headers use the same compact signature report as Source queries. The
+query MUST perform normal package admission and parse every logical module
+through the existing interface decoder before projection, even when selecting
+one ordinary member. Each map key MUST equal its canonical declaring origin.
+A selected entry MUST NOT bypass malformed or missing required definitions.
+
+Rows MUST retain sorted logical callable names, parameter names/types/access
+modes, binder relationships, result lists, canonical declaration origin and
+import/expression call hints. Type spellings retain their declaring module
+context; physical ABI names are not Source calls. Serialized ordinary members
+may report unknown coordinates as zero; embedded definitions retain their own
+Source coordinates. Reports MUST omit required body text, native symbols and
+private-finalizer data. Required definitions remain in the archive and remain
+semantic input under S-INFER-005; this projection is not their replacement.
+
+Nonempty checked callable effect bounds MUST be reported as `effects`, including
+a declared spawn bound whose body currently does no spawn. Package members use
+their admitted effect contracts; monomorphic Source queries use checked effects,
+including private transitive requirements. Pure numeric templates remain empty.
+An empty bound omits this compact key, preserving prior pure reports; canonical
+API semantics still distinguish an omitted annotation from an explicit empty
+annotation. Reporting adds no effects inference or caller authority. The normal
+S-EFFECT-001 caller obligations remain mandatory.
+
+Private finalizers MUST remain hidden even if a malformed public flag says
+otherwise; explicit selection refuses S_VISIBILITY. Unknown or unqualified names
+refuse S_SIGNATURE. A known physical/Core-only export selected through this
+logical query refuses S_UNSUPPORTED; use its existing Source callable adapter.
+Absent private helpers are not exposed by fallback to physical symbols. The
+query adds no native generic entry, host-side Source parser, new cache identity
+or admission shortcut. Existing package dependency/cache checks remain required.
+
+The [frozen design](../../surface/tests/queries/package-signatures/DESIGN.md),
+[pure expectations](../../surface/tests/queries/package-signatures/EXPECTED.json),
+[effects supplement](../../surface/tests/queries/package-signatures/EFFECTS.md) and
+[qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) retain separate before/after receipts.
+This is metadata projection, not a compile-time, token or runtime performance
+claim, and no Core instruction, ABI, ownership profile or theorem changes.
 
 <a id="s-build-001"></a>
 **S-BUILD-001 - Opt-in standalone size build.** `build --opt s` selects `-Os`
@@ -3424,12 +3472,47 @@ No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.
 
+<a id="s-infer-006"></a>
+**S-INFER-006 - Intrinsic Bool package auxiliaries.** A required self-contained
+numeric definition under S-INFER-005 MAY additionally declare fixed intrinsic
+Bool value parameters, interleaved with its numeric binder parameters. Every
+parameter MUST have an explicit value contract equal to that one binder or
+intrinsic Bool; the result MUST remain exactly the binder. A lexical numeric
+binder named `Bool` takes precedence: occurrences of its name are numeric binder
+positions, not intrinsic Bool auxiliaries. Existing zero-parameter and result-
+context cases remain unchanged; no numeric nominal default is introduced.
+
+The existing checked closed-auxiliary rules apply unchanged to transported
+definitions. A Bool actual cannot satisfy a numeric binder, a numeric actual
+cannot satisfy intrinsic Bool, and equal bounds cannot merge distinct nominal
+contracts. Bool arguments remain ordinary evaluated values. They MUST NOT create
+new value-based specialization keys: the existing defining-declaration/exact-T
+identity and finite request/instance/node budgets remain authoritative.
+
+Normal parsing/preflight, required authored definition bytes, canonical origin,
+consumer-local instance routing and logical dependency/cache freshness remain
+mandatory. No payload schema, type-closure serialization or native generic ABI
+is added. Other closed numeric types, helper/import/provider/effect closures,
+non-binder results, owner/view/record/outcome contracts and non-value access
+remain excluded from this package transport. Existing Source/private schemes
+retain their broader, separately checked auxiliary profiles.
+
+The [frozen packet](../../surface/tests/inference/package-bool-auxiliaries/README.md),
+[manual expectations](../../surface/tests/inference/package-bool-auxiliaries/EXPECTED.json),
+[adoption](../../surface/tests/inference/package-bool-auxiliaries/ADOPTION.json) and
+[qualification](../../surface/tests/inference/package-bool-auxiliaries/QUALIFIED.md) preserve the original all-T corpus. Only its
+named previously refused intrinsic-Bool actor is newly adopted; original bytes
+and expectation history are retained. The six manual histories use two-input
+concrete wrappers that compute Bool in Source. They do not establish a raw
+third-argument native Bool guard. No performance, token, size or theorem claim
+follows from this bounded transport permission.
+
 <a id="s-infer-005"></a>
 **S-INFER-005 - Required numeric definitions in package artifacts.** A logical
 package interface MAY carry a public numeric scheme as required authored Source
 input when it is one self-contained pure ordinary definition with one explicit
 numeric binder, every parameter a value exactly that binder, and a result
-exactly the binder. Zero-parameter definitions retain ordinary exact caller/result
+exactly the binder. S-INFER-006 separately extends these inputs with intrinsic Bool. Zero-parameter definitions retain ordinary exact caller/result
 context inference and do not introduce a nominal default. Each required row MUST contain precisely that
 one definition and its canonical declaring package/module origin. Separate
 ordinary types/members and multiple scheme rows MAY coexist in the interface;
@@ -3445,8 +3528,9 @@ coordinates MUST preserve the actual authored declaration slice. Malformed
 payloads, duplicate/conflicting names and zero-demand lexical failures refuse.
 Preflight does not choose a representative domain or prove all future instances.
 
-This profile excludes helper/import/provider/effect closures, fixed auxiliary
-parameters, non-binder results, record/outcome/owner/view contracts and bodyless
+Apart from S-INFER-006 intrinsic Bool inputs, this profile excludes
+helper/import/provider/effect closures, other fixed auxiliary parameters,
+non-binder results, record/outcome/owner/view contracts and bodyless
 interface scheme declarations. Existing private templates and broader Source-only
 public schemes retain their own profiles and qualification. Each downstream call
 MUST demand an ordinary fully checked instance under its exact caller nominal
@@ -3679,8 +3763,9 @@ provider grant, owning-duty join, native theorem or performance claim follows.
 The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
 without qualifying public compiled-package/interface/archive scheme transport.
-S-INFER-005 separately adopts only the self-contained all-T artifact profile;
-other public package scheme closures remain excluded.
+S-INFER-005 separately adopts the self-contained all-T artifact profile, with
+only the S-INFER-006 intrinsic Bool extension; other public package scheme
+closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
 records the additive admission. Qualification remains separate in the

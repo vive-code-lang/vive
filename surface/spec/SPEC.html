@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.292 / contract 304<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/81baeb9179b27bad09e6b788fbd44e7c522b8bc1">81baeb9</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.294 / contract 306<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a863adadc2f120b92ae60f4691ac92019b92be0f">a863ada</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -210,6 +210,9 @@ use a physical call with every frame operand.
 </section><section class="chapter"><h2 id="implemented-scalar-development-profile">Implemented scalar development profile</h2>
 <p><strong>scalar-0</strong> uses <code>./surface/vive</code> from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within <code>0..18446744073709551615</code>, <code>Bool</code>, explicit public contracts, monomorphic private-parameter inference, explicit bounded numeric templates and Source-only public numeric schemes under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, <code>if</code>/<code>else</code>, <code>while</code>, checked serial count iteration under S-ITER-001, <code>break</code>/<code>continue</code>, returns, acyclic calls, explicit domain conversion, <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, numeric <code>&amp;</code>, <code>|</code>, <code>^</code>, checked <code>&lt;&lt;</code>/<code>&gt;&gt;</code>, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.</p>
 <p>Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core <code>main</code> binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal <code>err</code> path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including <code>status: err</code> for a trap, and exits zero after a completed observation. The Surface <code>run</code> command maps this to <code>status: trap</code> and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.</p>
+<p>Package callable discovery uses the admitted source/artifact route in
+<a href="#s-tool-002">S-TOOL-002</a>; it projects logical contracts without native symbols
+or required definition bodies.</p>
 <p><code>check</code> performs Surface semantic checks; with <code>--core-library</code> it also queries and checks that Core dependency, without admitting the generated client; <code>emit-core</code> emits inspectable source and optional source maps. <code>run</code> and <code>build</code> require actual Core checking/admission. Native <code>build</code> uses the existing C renderer/runtime with observation support at <code>-O0</code> or <code>-O2</code>. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The development frontend is compiled with the Lean toolchain in <code>core/lean-toolchain</code>. Native programs execute the generated Core workers.</p>
 <p>For scalar-only signatures, <code>emit-core-export</code> emits a typed-storage procedure named <code>surface_export</code> by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's <code>nativeC export</code> checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable <code>uint64_t *result</code>. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no <code>runtime.c</code> linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.</p>
 <p>S-LIBRARY-003 adds one synchronous incoming read-only <code>Bytes</code> root, optional
@@ -853,6 +856,45 @@ activity, selected API/hash, real JavaScript JSON/BigInt, CLI and physical edito
 composition are finite evidence. First fixture/observer repairs remain retained;
 no new numeric default, count/capacity admission, native theorem, speed/size win or
 whole-agent minimum 2x result follows.</p>
+<p><a id="s-tool-002"></a>
+<strong>S-TOOL-002 - Checked package callable signatures.</strong>
+<code>vive package signature ROOT [--entry MODULE.MEMBER]</code> MUST accept an admitted
+source package directory or root <code>.vpkg</code> and describe only that root package's
+public logical Surface contracts. Ordinary members and required checked numeric
+scheme headers use the same compact signature report as Source queries. The
+query MUST perform normal package admission and parse every logical module
+through the existing interface decoder before projection, even when selecting
+one ordinary member. Each map key MUST equal its canonical declaring origin.
+A selected entry MUST NOT bypass malformed or missing required definitions.</p>
+<p>Rows MUST retain sorted logical callable names, parameter names/types/access
+modes, binder relationships, result lists, canonical declaration origin and
+import/expression call hints. Type spellings retain their declaring module
+context; physical ABI names are not Source calls. Serialized ordinary members
+may report unknown coordinates as zero; embedded definitions retain their own
+Source coordinates. Reports MUST omit required body text, native symbols and
+private-finalizer data. Required definitions remain in the archive and remain
+semantic input under S-INFER-005; this projection is not their replacement.</p>
+<p>Nonempty checked callable effect bounds MUST be reported as <code>effects</code>, including
+a declared spawn bound whose body currently does no spawn. Package members use
+their admitted effect contracts; monomorphic Source queries use checked effects,
+including private transitive requirements. Pure numeric templates remain empty.
+An empty bound omits this compact key, preserving prior pure reports; canonical
+API semantics still distinguish an omitted annotation from an explicit empty
+annotation. Reporting adds no effects inference or caller authority. The normal
+S-EFFECT-001 caller obligations remain mandatory.</p>
+<p>Private finalizers MUST remain hidden even if a malformed public flag says
+otherwise; explicit selection refuses S_VISIBILITY. Unknown or unqualified names
+refuse S_SIGNATURE. A known physical/Core-only export selected through this
+logical query refuses S_UNSUPPORTED; use its existing Source callable adapter.
+Absent private helpers are not exposed by fallback to physical symbols. The
+query adds no native generic entry, host-side Source parser, new cache identity
+or admission shortcut. Existing package dependency/cache checks remain required.</p>
+<p>The <a href="../tests/queries/package-signatures/DESIGN.md">frozen design</a>,
+<a href="../tests/queries/package-signatures/EXPECTED.json">pure expectations</a>,
+<a href="../tests/queries/package-signatures/EFFECTS.md">effects supplement</a> and
+<a href="../tests/queries/package-signatures/QUALIFIED.md">qualification</a> retain separate before/after receipts.
+This is metadata projection, not a compile-time, token or runtime performance
+claim, and no Core instruction, ABI, ownership profile or theorem changes.</p>
 <p><a id="s-build-001"></a>
 <strong>S-BUILD-001 - Opt-in standalone size build.</strong> <code>build --opt s</code> selects <code>-Os</code>
 and dead stripping for the existing scalar, input-specialized Core observation
@@ -3025,12 +3067,43 @@ and liveness; Reference supplies modeled values/custody. The old-gate baseline, 
 No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.</p>
+<p><a id="s-infer-006"></a>
+<strong>S-INFER-006 - Intrinsic Bool package auxiliaries.</strong> A required self-contained
+numeric definition under S-INFER-005 MAY additionally declare fixed intrinsic
+Bool value parameters, interleaved with its numeric binder parameters. Every
+parameter MUST have an explicit value contract equal to that one binder or
+intrinsic Bool; the result MUST remain exactly the binder. A lexical numeric
+binder named <code>Bool</code> takes precedence: occurrences of its name are numeric binder
+positions, not intrinsic Bool auxiliaries. Existing zero-parameter and result-
+context cases remain unchanged; no numeric nominal default is introduced.</p>
+<p>The existing checked closed-auxiliary rules apply unchanged to transported
+definitions. A Bool actual cannot satisfy a numeric binder, a numeric actual
+cannot satisfy intrinsic Bool, and equal bounds cannot merge distinct nominal
+contracts. Bool arguments remain ordinary evaluated values. They MUST NOT create
+new value-based specialization keys: the existing defining-declaration/exact-T
+identity and finite request/instance/node budgets remain authoritative.</p>
+<p>Normal parsing/preflight, required authored definition bytes, canonical origin,
+consumer-local instance routing and logical dependency/cache freshness remain
+mandatory. No payload schema, type-closure serialization or native generic ABI
+is added. Other closed numeric types, helper/import/provider/effect closures,
+non-binder results, owner/view/record/outcome contracts and non-value access
+remain excluded from this package transport. Existing Source/private schemes
+retain their broader, separately checked auxiliary profiles.</p>
+<p>The <a href="../tests/inference/package-bool-auxiliaries/README.md">frozen packet</a>,
+<a href="../tests/inference/package-bool-auxiliaries/EXPECTED.json">manual expectations</a>,
+<a href="../tests/inference/package-bool-auxiliaries/ADOPTION.json">adoption</a> and
+<a href="../tests/inference/package-bool-auxiliaries/QUALIFIED.md">qualification</a> preserve the original all-T corpus. Only its
+named previously refused intrinsic-Bool actor is newly adopted; original bytes
+and expectation history are retained. The six manual histories use two-input
+concrete wrappers that compute Bool in Source. They do not establish a raw
+third-argument native Bool guard. No performance, token, size or theorem claim
+follows from this bounded transport permission.</p>
 <p><a id="s-infer-005"></a>
 <strong>S-INFER-005 - Required numeric definitions in package artifacts.</strong> A logical
 package interface MAY carry a public numeric scheme as required authored Source
 input when it is one self-contained pure ordinary definition with one explicit
 numeric binder, every parameter a value exactly that binder, and a result
-exactly the binder. Zero-parameter definitions retain ordinary exact caller/result
+exactly the binder. S-INFER-006 separately extends these inputs with intrinsic Bool. Zero-parameter definitions retain ordinary exact caller/result
 context inference and do not introduce a nominal default. Each required row MUST contain precisely that
 one definition and its canonical declaring package/module origin. Separate
 ordinary types/members and multiple scheme rows MAY coexist in the interface;
@@ -3044,8 +3117,9 @@ unique declaration and full supported shape before any demand. Unicode source
 coordinates MUST preserve the actual authored declaration slice. Malformed
 payloads, duplicate/conflicting names and zero-demand lexical failures refuse.
 Preflight does not choose a representative domain or prove all future instances.</p>
-<p>This profile excludes helper/import/provider/effect closures, fixed auxiliary
-parameters, non-binder results, record/outcome/owner/view contracts and bodyless
+<p>Apart from S-INFER-006 intrinsic Bool inputs, this profile excludes
+helper/import/provider/effect closures, other fixed auxiliary parameters,
+non-binder results, record/outcome/owner/view contracts and bodyless
 interface scheme declarations. Existing private templates and broader Source-only
 public schemes retain their own profiles and qualification. Each downstream call
 MUST demand an ordinary fully checked instance under its exact caller nominal
@@ -3251,8 +3325,9 @@ provider grant, owning-duty join, native theorem or performance claim follows.</
 <p>The <a href="../tests/inference/public-numeric-schemes/CONTRACT.md">public Source scheme packet</a>
 and <a href="../design/public-numeric-schemes.md">design</a> extend canonical Source reuse
 without qualifying public compiled-package/interface/archive scheme transport.
-S-INFER-005 separately adopts only the self-contained all-T artifact profile;
-other public package scheme closures remain excluded.
+S-INFER-005 separately adopts the self-contained all-T artifact profile, with
+only the S-INFER-006 intrinsic Bool extension; other public package scheme
+closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; <a href="../tests/inference/public-numeric-schemes/ADOPTION.json">explicit adoption</a>
 records the additive admission. Qualification remains separate in the
@@ -7644,5 +7719,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 81baeb9179b27bad09e6b788fbd44e7c522b8bc1 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a863adadc2f120b92ae60f4691ac92019b92be0f -->
 </body></html>

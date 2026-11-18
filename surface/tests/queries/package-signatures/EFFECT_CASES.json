@@ -1,0 +1,21 @@
+{
+  "status": "source-reviewed-uncompiled-unrun",
+  "package": {
+    "request": "HEADER_EFFECTS.json", "expected": "EXPECTED_EFFECTS.json",
+    "selected": {"entry": "extrema.choose", "expected_effects": ["spawn"]},
+    "pure_scheme": {"entry": "extrema.maximum", "effects_key": "absent"},
+    "frozen_pure_packet": "surface/tests/queries/package-signatures/HEADER.json and EXPECTED.json remain unchanged"
+  },
+  "source": {
+    "file": "effects-source.vive",
+    "rows": {
+      "leaf": {"effects": ["spawn"], "reason": "declared upper bound despite no intrinsic spawn"},
+      "relay": {"effects": ["spawn"], "reason": "existing checked private transitive requirement"},
+      "run": {"effects": ["spawn"], "reason": "declared public upper bound covering relay"},
+      "pure": {"effects_key": "absent"},
+      "empty": {"effects_key": "absent"}
+    },
+    "annotation_distinction": "Compact query intentionally omits empty effects; canonical API still distinguishes omitted and explicit !{}",
+    "refusal_control": "Removing run's !{spawn} must retain S_EFFECT from ordinary admission before a usable signature report"
+  }
+}

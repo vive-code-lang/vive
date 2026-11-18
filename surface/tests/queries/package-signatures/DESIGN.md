@@ -1,0 +1,21 @@
+# Proposed package callable signature query
+
+Status: source-reviewed design and manually fixed fixtures only. No compiler, target, test, or package command ran. No repository files changed. candidate.patch is an uncompiled/unrun 136-line proposal across three paths.
+
+Gap: `core/tools/packages/build.py:265` accepts interface/inspect but no signature. Interface includes required definition text; inspect requires a concrete entry and reports SSA. Existing Surface signature loads a source graph and cannot open an artifact. There is no existing compact artifact callable query.
+
+Add `vive package signature ROOT [--entry MODULE.MEMBER]` as an additive agent-tool command. For the first bounded slice, document that it lists public logical Surface contracts. Ordinary Package.Member declarations and required all-T schemes are sufficient for the requested maximum/Count example. Core/framed-only exports live in Interface.core and need the existing typed procedure callable adapter before claiming all package callables. Refuse their explicit selection with S_UNSUPPORTED; never guess a scalar contract or silently describe a physical symbol as a source call.
+
+In `build.py:build`, after ordinary `admit` and before native export or C compiler selection, obtain `images.header(root)['logical']`. Do not branch on root.modules: artifact manifests intentionally have no module specs. `manifest.resolve` already accepts root .vpkg; binary admission in `admission.py:174` refreshes archive headers by file stamps. Pass identity, the logical map, and optional entry to a new packageCore `signature` operation. Include signature among JSON-only output actions so timing/stats do not pollute the existing report schema. No second cache is needed.
+
+Implement a small `Vive.Surface.Package.Signature` adapter imported by `Compiler/Package/Command.lean`. Parse every logical API using `Package.Interface.fromApi`. Require map keys to equal the parsed canonical origin and restrict output to the root package identity. This retains ordinary parsing and `schemeHeader`/template preflight of required bodies even for a selected ordinary entry. Never host-parse sourceSchemes or accept an unchecked extracted header. Archive bytes and mandatory definitions remain untouched.
+
+Reuse `Driver.SignatureInfo` and `signatureReport`. For public members, describe declared parameter names, TypeRef spellings, modes mapped to val/read/edit/take, result, and an expression call. For schemes, read the one checked FunctionDecl from SourceScheme.unit; emit its binder and all-T header. Reports have no definition text or physical entry. The declaration file is the canonical package/module origin, not a temporary extraction path. Ordinary serialized tokens have unknown coordinates (0/0); schemes retain coordinates in their embedded source unit. Use report scope package and preserve sorted names MODULE.MEMBER.
+
+A calls item form=import supplies `import scheme_library.extrema as extrema;`; its expression uses that alias. This reuses existing arbitrary form/text pairs without changing SignatureInfo. Type strings remain authored module-relative contracts, with canonical declaration origin providing their context, matching current source-report behavior. A broader globally resolvable type display can later reuse Scope.type; do not publish ABI-mangled names.
+
+Filter members by public visibility and explicitly exclude privateFinalizers regardless of a malformed row's flag. Selected private finalizers return S_VISIBILITY through checkVisibility; unknown/unqualified names return S_SIGNATURE through signatureReport. No fallback through physical memberName or native entry export is allowed. Private helpers absent from an artifact remain indistinguishable from unknown names.
+
+HEADER.json is a manually authored logical-header request containing the existing maximum definition, an ordinary Count wrapper, and a hidden finalizer sentinel. EXPECTED.json fixes the two compact rows independently. CASES.json lists positive selection, privacy, canonical-origin/name/body refusals, artifact/source parity, and cache-edit/restoration checks for root to implement and execute. source.vive is the matching minimal positive source without the synthetic finalizer sentinel.
+
+Suggested commit: `feat(surface): inspect checked package callable signatures`.

@@ -1,0 +1,127 @@
+{
+  "schema": "proposed-package-bool-auxiliary-manual-packet-1",
+  "status": "PREIMPLEMENTATION SCRATCH; no parser, target, build or qualification run by this agent",
+  "oracle": "Manual: flag is even(first input); select maximum when true, minimum otherwise. No compiler imports or observed-output regeneration.",
+  "ordinary_contexts": [
+    {
+      "id": "count-true-selects-max",
+      "package": "client_count",
+      "entry": "client.run",
+      "source_entry": "run_count",
+      "inputs": [
+        2,
+        5
+      ],
+      "flag": true,
+      "outer": true,
+      "words": [
+        5
+      ]
+    },
+    {
+      "id": "count-false-selects-min",
+      "package": "client_count",
+      "entry": "client.run",
+      "source_entry": "run_count",
+      "inputs": [
+        3,
+        5
+      ],
+      "flag": false,
+      "outer": true,
+      "words": [
+        3
+      ]
+    },
+    {
+      "id": "byte-true-selects-max",
+      "package": "client_byte",
+      "entry": "client.run",
+      "source_entry": "run_byte",
+      "inputs": [
+        254,
+        17
+      ],
+      "flag": true,
+      "outer": true,
+      "words": [
+        254
+      ]
+    },
+    {
+      "id": "byte-false-selects-min",
+      "package": "client_byte",
+      "entry": "client.run",
+      "source_entry": "run_byte",
+      "inputs": [
+        255,
+        17
+      ],
+      "flag": false,
+      "outer": true,
+      "words": [
+        17
+      ]
+    },
+    {
+      "id": "caller-private-exact-instance",
+      "package": "client_count",
+      "entry": "client.run_private",
+      "source_entry": "run_private",
+      "inputs": [
+        4,
+        1
+      ],
+      "flag": true,
+      "outer": true,
+      "words": [
+        4
+      ]
+    },
+    {
+      "id": "raw-count-refusal",
+      "package": "client_count",
+      "entry": "client.run",
+      "source_entry": "run_count",
+      "inputs": [
+        10,
+        5
+      ],
+      "outer": false,
+      "words": [],
+      "pointer_output": "untouched sentinel and adjacent canaries"
+    }
+  ],
+  "baseline": [
+    "Existing Source-scheme and explicit monomorphic controls are expected to admit under their already-delivered profiles",
+    "Package producer is expected to refuse at current all-T artifact predicate before any requested instance; preserve actual old-gate status/text",
+    "The old all-T package oracle remains frozen; adopt its formerly rejected Bool-auxiliary actor additively rather than overwriting historical expected refusal"
+  ],
+  "phases": [
+    "zero-demand producer check/pack and codec roundtrip",
+    "archive-only Count/Byte consumers with provider source checkout absent",
+    "cold/warm package admission plus Reference/native exports using actual generated headers",
+    "same source contexts through Source-only scheme and monomorphic control"
+  ],
+  "entry_and_abi": [
+    "Package entry spelling is module.member, e.g. client.run",
+    "Package CLI has no --calls; no inline/shared package option is invented",
+    "All callable wrappers deliberately take exactly two scalar inputs; the Bool flag is computed in Source, not passed through a guessed third C argument",
+    "Root must inspect generated native headers and use actual ABI declarations"
+  ],
+  "refusals": [
+    "numeric-for-bool.vive: a Count actual cannot satisfy fixed intrinsic Bool",
+    "bool-for-numeric.vive: Bool cannot stand in for numeric binder T",
+    "equal-range-nominals.vive: Count and Other stay distinct despite equal numeric bounds",
+    "closed-domain-aux.vive: no declared-domain payload/type closure is admitted",
+    "result-widening.vive: result remains exactly T",
+    "aux-mode.vive: every auxiliary retains value access; no inferred edit permission"
+  ],
+  "limits": [
+    "No new source syntax, payload schema, transported type closure, provider authority, physical ABI or generic native entry",
+    "No new instance key for Bool values: declaration plus exact T remains the existing bounded specialization identity",
+    "No raw third-argument Bool-native refusal is claimed: this packet exposes two-input wrappers only",
+    "Existing zero-argument/result-context rules and finite instance/request/cloned-node budgets are unchanged",
+    "No performance, minimum whole-task ratio, native theorem or fresh runtime claim"
+  ]
+}

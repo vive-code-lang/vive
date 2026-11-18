@@ -1,0 +1,167 @@
+"""Package callable headers reuse checked definitions without returning their bodies."""
+import copy
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import unittest
+from zipfile import ZIP_DEFLATED, ZipFile
+
+ROOT = Path(__file__).resolve().parents[3]
+PACKET = ROOT / 'surface/tests/queries/package-signatures'
+
+
+class PackageSignatures(unittest.TestCase):
+    def projection(self, request, folder, expected=0):
+        source, output = folder / 'request.json', folder / 'report.json'
+        source.write_text(json.dumps(request))
+        output.unlink(missing_ok=True)
+        run = subprocess.run([ROOT / 'core/.lake/build/bin/packageCore', 'signature', source, output],
+            capture_output=True, text=True, timeout=60)
+        self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
+        return json.loads(output.read_text()) if expected == 0 else run.stderr
+
+    def invoke(self, folder, action, package, *extra, expected=0):
+        run = subprocess.run([ROOT / 'vive', 'package', action, package, '--cache', folder / 'cache',
+            '--cc', '/usr/bin/cc', *extra], env=dict(os.environ,
+                VIVE_PACKAGE_CORE=str(ROOT / 'core/.lake/build/bin/packageCore')),
+            capture_output=True, text=True, timeout=120)
+        self.assertEqual(run.returncode, expected, run.stdout + run.stderr)
+        return json.loads(run.stdout) if expected == 0 else run.stderr
+
+    def test_frozen_reports_selection_private_finalizers_and_Core_only_scope(self):
+        request = json.loads((PACKET / 'HEADER.json').read_text())
+        expected = json.loads((PACKET / 'EXPECTED.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            self.assertEqual(self.projection(request, folder), expected)
+            for row in expected['signatures']:
+                selected = dict(request, entry=row['name'])
+                self.assertEqual(self.projection(selected, folder), {'signatures': [row]})
+            for entry, code in [('extrema.retire', 'S_VISIBILITY'),
+                                ('extrema.missing', 'S_SIGNATURE'), ('maximum', 'S_SIGNATURE')]:
+                with self.subTest(entry=entry):
+                    self.assertIn(code, self.projection(dict(request, entry=entry), folder, 1))
+            public_flag = copy.deepcopy(request)
+            public_flag['logical']['scheme_library@1/extrema']['privateFinalizers'][0]['public'] = True
+            self.assertEqual(self.projection(public_flag, folder), expected)
+            self.assertIn('S_VISIBILITY', self.projection(dict(public_flag, entry='extrema.retire'), folder, 1))
+            raw = copy.deepcopy(request)
+            raw['logical']['scheme_library@1/extrema']['core']['raw'] = 'physical_sentinel'
+            self.assertIn('S_UNSUPPORTED', self.projection(dict(raw, entry='extrema.raw'), folder, 1))
+
+    def test_checked_effect_bounds_are_present_without_changing_pure_reports(self):
+        request = json.loads((PACKET / 'HEADER_EFFECTS.json').read_text())
+        expected = json.loads((PACKET / 'EXPECTED_EFFECTS.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            self.assertEqual(self.projection(request, Path(temporary)), expected)
+            row = next(x for x in expected['signatures'] if x['name'] == 'extrema.choose')
+            self.assertEqual(self.projection(dict(request, entry='extrema.choose'), Path(temporary)),
+                             {'signatures': [row]})
+
+    def test_Source_reports_declared_and_private_inferred_requirements(self):
+        cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
+        original = (PACKET / cases['file']).read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'effects.vive'
+            path.write_text(original)
+            result = subprocess.run([ROOT / 'surface/vive', 'signature', path],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            rows = {x['name']: x for x in json.loads(result.stdout)['signatures']}
+            for name, expected in cases['rows'].items():
+                if 'effects' in expected:
+                    self.assertEqual(rows[name]['effects'], expected['effects'])
+                else:
+                    self.assertNotIn('effects', rows[name])
+            for name in ('pure', 'empty'):
+                api = subprocess.run([ROOT / 'surface/vive', 'api', path, '--entry', name],
+                    capture_output=True, text=True, timeout=60)
+                self.assertEqual(api.returncode, 0, api.stdout + api.stderr)
+                fn = json.loads(api.stdout)['functions'][name]
+                if name == 'pure': self.assertNotIn('effects', fn)
+                else: self.assertEqual(fn['effects'], [])
+            path.write_text(original.replace('pub run(x:N)->N !{spawn}', 'pub run(x:N)->N', 1))
+            refused = subprocess.run([ROOT / 'surface/vive', 'signature', path],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+            self.assertIn('S_EFFECT', refused.stdout + refused.stderr)
+            self.assertNotIn('"signatures"', refused.stdout)
+
+    def test_required_definitions_are_validated_before_selecting_an_ordinary_row(self):
+        original = json.loads((PACKET / 'HEADER.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            for mutation in ('origin', 'name', 'source', 'missing', 'key'):
+                with self.subTest(mutation=mutation):
+                    request = copy.deepcopy(original)
+                    request['entry'] = 'extrema.choose'
+                    module = request['logical']['scheme_library@1/extrema']
+                    row = module['sourceSchemes'][0]
+                    if mutation == 'origin': row['origin'] = 'other@1/extrema'
+                    elif mutation == 'name': row['name'] = 'renamed'
+                    elif mutation == 'source':
+                        row['source'] = 'module extrema; pub maximum[T](a:T,b:T)->T { return missing; }'
+                    elif mutation == 'missing': del row['source']
+                    else: request['logical'] = {'other@1/extrema': module}
+                    self.projection(request, folder, 1)
+
+    def test_source_and_root_artifact_queries_match_after_source_removal(self):
+        expected = json.loads((PACKET / 'EXPECTED.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            library = folder / 'library'
+            library.mkdir()
+            source = library / 'source.vive'
+            original = (PACKET / 'source.vive').read_text()
+            source.write_text(original)
+            (library / 'vive.toml').write_text('[package]\nname="scheme_library"\nversion="1"\n'
+                '[[module]]\nname="extrema"\nsurface=["source.vive"]\n')
+            self.assertEqual(self.invoke(folder, 'signature', library), expected)
+            for row in expected['signatures']:
+                self.assertEqual(self.invoke(folder, 'signature', library, '--entry', row['name']),
+                                 {'signatures': [row]})
+            archive = folder / 'library.vpkg'
+            self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
+            source.unlink()
+            self.assertEqual(self.invoke(folder, 'signature', archive), expected)
+            self.assertIn('S_SIGNATURE', self.invoke(folder, 'signature', archive,
+                '--entry', 'extrema.missing', expected=1))
+            # A new body is checked through the same source and artifact cache paths.
+            source.write_text(original.replace('if a < b', 'if a > b', 1))
+            self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
+            source.unlink()
+            self.assertEqual(self.invoke(folder, 'signature', archive), expected)
+            # A changed declared bound must change the compact header on the same cache.
+            changed = original.replace('pub choose(a:Count,b:Count)->Count {',
+                'pub choose(a:Count,b:Count)->Count !{spawn} {', 1)
+            self.assertNotEqual(changed, original)
+            source.write_text(changed)
+            self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
+            source.unlink()
+            with_effect = copy.deepcopy(expected)
+            with_effect['signatures'][0]['effects'] = ['spawn']
+            self.assertEqual(self.invoke(folder, 'signature', archive), with_effect)
+            source.write_text(original)
+            self.invoke(folder, 'pack', library, '--no-summaries', '-o', archive)
+            shutil.rmtree(library)
+            self.assertEqual(self.invoke(folder, 'signature', archive), expected)
+            original_archive = archive.read_bytes()
+            with ZipFile(archive) as saved:
+                members = {name: saved.read(name) for name in saved.namelist()}
+            image = json.loads(members['interface.json'])
+            image['logical']['scheme_library@1/extrema']['sourceSchemes'][0]['source'] = (
+                'module extrema; pub maximum[T](a:T,b:T)->T { return missing; }')
+            members['interface.json'] = json.dumps(image).encode()
+            with ZipFile(archive, 'w', compression=ZIP_DEFLATED) as altered:
+                for name, payload in members.items(): altered.writestr(name, payload)
+            self.assertIn('missing', self.invoke(folder, 'signature', archive,
+                '--entry', 'extrema.choose', expected=1))
+            archive.write_bytes(original_archive)
+            self.assertEqual(self.invoke(folder, 'signature', archive), expected)
+
+
+if __name__ == '__main__':
+    unittest.main()

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+  "reviewed_commit": "a863adadc2f120b92ae60f4691ac92019b92be0f",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2876,7 +2876,61 @@
     },
     {
       "path": "surface/tests/inference/package-numeric-schemes/library/source.vive"
+    },
+    {
+      "path": "core/Vive/Surface/Document.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Package/Signature.lean"
+    },
+    {
+      "path": "surface/tests/component/test_indexed_document.py"
+    },
+    {
+      "path": "surface/tests/component/test_package_signatures.py"
+    },
+    {
+      "path": "surface/tests/documents/IndexedDocument.lean"
+    },
+    {
+      "path": "surface/tests/queries/package-signatures/source.vive"
+    },
+    {
+      "path": "surface/tests/queries/package-signatures/effects-source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/client_byte/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/client_count/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/aux-mode.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/bool-for-numeric.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/closed-domain-aux.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/equal-range-nominals.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/explicit.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/numeric-for-bool.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-bool-auxiliaries/library/source.vive"
     }
   ],
-  "review_reason": "Reviewed restoration of early explicit access-mode result refusal after full stopped on one exact owner diagnostic; all-five build and35 focused original/inference/package methods pass at81baeb917"
+  "review_reason": "Review S-INFER-006 intrinsic Bool package auxiliary eligibility, frozen exact-typed controls and unchanged Core transport"
 }
