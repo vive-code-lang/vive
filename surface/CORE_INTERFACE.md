@@ -794,3 +794,20 @@ checked even when unused. Scalar-only API/emission bytes stay unchanged; eligibl
 record API fingerprints intentionally change and must be refreshed. Standalone
 record JSON, record-bearing outcomes and provider/resource/view/host mixtures
 remain outside this boundary. No new Core operation or source-lock change.
+
+## Call-scoped queries over ordinary nominal resources
+
+The provider view adapter revalidates an existing finalizer-derived carrier with
+its catalog's ordinary-owner rule. In addition to word buffers, it admits closed
+ordinary nominal carriers with word arguments. Host-owned, anchored, paired and
+constructible carriers remain outside this adapter, including seeded mappings.
+The checked reference must match that exact carrier, stay live on both exits and
+publish only scalar words/singletons without loan metadata. Source nominal and
+finalizer identities stay distinct when physical carriers coincide.
+
+Lowering opens a reference over the original home and drops it on both ordinary
+continuations before result guards or cleanup. Existing readonly forwarding and
+native owner-entry boundaries remain. The [independent nominal-view packet](tests/resources/nominal-views/README.md)
+uses genuine opaque deque readers; its exact execution scope must be qualified
+separately from earlier word-buffer queries. No general lifetime, host admission,
+global-purity or fault-unwinding guarantee follows from this adapter.

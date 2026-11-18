@@ -27,7 +27,11 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     if let some pos := p.inputs.toList.idxOf? i then
       let src := values[pos]!
       if p.ownerViews.contains i then
-        unless f.ty == .ref (.buf .word) && f.entry && f.ok && f.err && !Provider.hasLoan f do
+        let supported := match f.ty with
+          | .ref (.buf .word) => true
+          | .ref (.named _ args) => args.all (fun ty => ty == .word)
+          | _ => false
+        unless supported && f.entry && f.ok && f.err && !Provider.hasLoan f do
           problem s "S_LIBRARY" "invalid checked resource view adapter"
         let child <- vacant f.ty.spelling
         emit s ["ref.local",child,src]

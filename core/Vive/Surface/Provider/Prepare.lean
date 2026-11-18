@@ -79,7 +79,7 @@ private def exitsOf (env : TypeEnv) (t : Ty) : Except String (Array Ty × Array 
 
 /-- A resource view opens one immutable reference for this call only. The
     checked reference type grants no owning output or writable buffer access. -/
-private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
+private def bindOwnerView (c : Catalog) (callee : String) (p : Procedure) (env : TypeEnv)
     (owners : Owners) (sig : FunctionType) : Except String CallPlan := do
   let #[((_,resource),resourceAt)] := sig.params.zipIdx.filter (fun item => env.isResource item.1.2)
     | throw s!"{callee}: a resource view requires one ordinary finalized resource"
@@ -91,7 +91,7 @@ private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
       unless env.isScalar ty && sig.modes[i]? == some .value do
         throw s!"{callee}: resource view extras require scalar value inputs"
   let carrier <- physical env owners resource
-  unless carrier == .buf .word do throw s!"{callee}: resource views require word-buffer storage"
+  let _ <- ownerType c carrier
   let .result good bad := sig.result | throw s!"{callee}: resource views require a scalar Result"
   unless env.isScalar good && env.isScalar bad do
     throw s!"{callee}: resource view results must be scalar"
@@ -120,10 +120,10 @@ private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
 
 /-- Build the ownership-aware mapping of a checked frame, including acquisition, ordinary
     read/take and transitions returning either a new owner or the original on refusal. -/
-private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
+private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : TypeEnv)
     (owners : Owners) (sig : FunctionType) (explicit retainedPair : Bool) : Except String CallPlan := do
   if sig.params.zip sig.modes |>.any (fun ((_,ty),mode) => env.isResource ty && mode == .view) then
-    return <- bindOwnerView callee p env owners sig
+    return <- bindOwnerView c callee p env owners sig
   let fs := p.formals.toArray
   unless fs.all (!hasLoan ·) do throw s!"{callee}: ordinary owners cannot carry a loan dependency"
   if retainedPair then
@@ -219,7 +219,7 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
           return {callee,formals := p.formals.toArray,inputs := indices,stored := some (← storedVariant c p actualArms)}
         return ← bindCall c name types args (.variant actualArms)
   if sig.params.any (env.isResource ·.2) || arms.any (fun (_,ts) => ts.any env.isResource) then
-    return <- bindOwned callee p env owners sig (fn.body matches .provider ..)
+    return <- bindOwned c callee p env owners sig (fn.body matches .provider ..)
       (Ownership.Signatures.retainedPairHeader env d fn sig)
   let (ok,err) ← exitsOf env sig.result
   unless (ok ++ err).all env.isScalar do throw "provider outputs require scalar payloads"
