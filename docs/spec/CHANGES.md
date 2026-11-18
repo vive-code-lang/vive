@@ -5048,3 +5048,5 @@ Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME
 Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
 
 Interface review at `7bdf6514f3305c8ede760a83a0d7312a76e347f0`: Reviewed merged duty-free scalar helpers, checked call metadata and import reuse, package headers, invariant loop guards and mutable row loans. Linked the package header command and identified the frozen region source paths at their original review revision.
+
+Interface review at `b544d62e82b749b28c1184be58baa3a960aaf7bc`: Reviewed cached frame headers and package layout expansion. Visibility diagnostics retain the authored site of a private C binding, and expanded package declarations retain their logical call contracts.

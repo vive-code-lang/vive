@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7bdf6514f3305c8ede760a83a0d7312a76e347f0",
+  "reviewed_commit": "b544d62e82b749b28c1184be58baa3a960aaf7bc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2779,5 +2779,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed merged duty-free scalar helpers, checked call metadata and import reuse, package headers, invariant loop guards and mutable row loans. Linked the package header command and identified the frozen region source paths at their original review revision."
+  "review_reason": "Reviewed cached frame headers and package layout expansion. Visibility diagnostics retain the authored site of a private C binding, and expanded package declarations retain their logical call contracts."
 }
