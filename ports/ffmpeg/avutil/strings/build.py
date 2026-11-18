@@ -1,6 +1,5 @@
 """Build the string search, comparison and extended UTF-8 providers for libavutil."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -11,8 +10,6 @@ ROOTS = tuple(name for values in GROUPS.values() for name in values)
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_avstrings.h", "strings_adapter.h"):
-        copyfile(HERE / name, out / name)
     groups = [(HERE / (module + ".vive"), names, ()) for module, names in GROUPS.items()]
-    return archive_exports(out, compiler, runtime, cc, "vive_avstrings.h", "libvive_avstrings.a", groups)
+    return archive_exports(out, compiler, runtime, cc, "vive_avstrings.h", "libvive_avstrings.a", groups,
+                           headers=(HERE / name for name in ("vive_avstrings.h", "strings_adapter.h")))

@@ -1,6 +1,5 @@
 """Build the portable software callbacks of FFmpeg's HEVC Quick Sync encoder."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -11,16 +10,14 @@ ROOTS = ("hevc_qsv_frame_control", "hevc_qsv_open")
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_qsv_control.h", "qsv_control_adapter.h"):
-        copyfile(HERE / name, out / name)
     source = HERE / "control.vive"
     std = runtime.parent / "std"
     convert = std / "native/float_to_int.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_qsv_control.h",
                            "libvive_hevc_qsv_control.a",
                            [(source, ROOTS, (source, std / "ambient_f64.vive", convert))],
-                           asm_modules={source: (convert,)})
+                           asm_modules={source: (convert,)},
+                           headers=(HERE / name for name in ("vive_hevc_qsv_control.h", "qsv_control_adapter.h")))
 
 
 if __name__ == "__main__":

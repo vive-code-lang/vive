@@ -1,6 +1,5 @@
 """Build the registered HEVC RTP depacketizer and SDP parameter reader."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,12 +14,10 @@ FLAGS = ("--enable-network", "--enable-demuxer=sdp,rtp,hevc", "--enable-protocol
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_rtp_hevc_decode.h", "rtp_hevc_decode_adapter.h"):
-        copyfile(HERE / name, out / name)
     wire, sdp = HERE / "packet.vive", HERE / "sdp.vive"
     return archive_exports(out,native,runtime,cc,"vive_rtp_hevc_decode.h","libvive_rtp_hevc_decode.a",
-                           [(wire, (*PACKET, "rtp_hevc_header"), (wire,)), (sdp, SDP, (sdp,))], flags)
+                           [(wire, (*PACKET, "rtp_hevc_header"), (wire,)), (sdp, SDP, (sdp,))], flags,
+                           headers=(HERE / name for name in ("vive_rtp_hevc_decode.h", "rtp_hevc_decode_adapter.h")))
 
 
 if __name__ == "__main__":

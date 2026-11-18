@@ -1,6 +1,5 @@
 """Build the EVC raw demuxer in FFmpeg's registered tools."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = ("--enable-parser=evc", "--enable-demuxer=evc,mov", "--enable-muxer=mov,
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_evc_demux.h", "evc_demux_adapter.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "demux.vive"
     return archive_exports(out, native, runtime, cc, "vive_evc_demux.h", "libvive_evc_demux.a",
-                           [(src, ROOTS, (src,))], flags)
+                           [(src, ROOTS, (src,))], flags,
+                           headers=(HERE / name for name in ("vive_evc_demux.h", "evc_demux_adapter.h")))
 
 
 if __name__ == "__main__":

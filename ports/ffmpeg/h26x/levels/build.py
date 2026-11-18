@@ -1,6 +1,5 @@
 """Build the shared AVC/HEVC profile and level selectors with FFmpeg's bitstream filters."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,12 +14,10 @@ FLAGS = ("--enable-parser=h264,hevc", "--enable-decoder=h264,hevc", "--enable-de
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_h26x_levels.h", "avc_levels_adapter.h", "hevc_levels_adapter.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "levels.vive"
     return archive_exports(out, native, runtime, cc, "vive_h26x_levels.h", "libvive_levels.a",
-                           [(src, (*AVC, *HEVC), (src,))], flags)
+                           [(src, (*AVC, *HEVC), (src,))], flags,
+                           headers=(HERE / name for name in ("vive_h26x_levels.h", "avc_levels_adapter.h", "hevc_levels_adapter.h")))
 
 
 if __name__ == "__main__":

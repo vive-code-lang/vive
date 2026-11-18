@@ -1,6 +1,5 @@
 """Build UDP and UDPLite callbacks and shared network source filters."""
 from pathlib import Path
-from shutil import copyfile
 from avutil.local_exports import archive_exports
 
 HERE = Path(__file__).resolve().parent
@@ -12,10 +11,8 @@ FILTERS = ('url_ip_filter', 'url_ip_parse')
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob('*.h'):
-        copyfile(header, out / header.name)
     modules = (('socket.vive', OPEN + ('udp_queue_capacity',)), ('endpoint.vive', PEER),
                ('datagram.vive', IO + WORKERS), ('filters.vive', FILTERS))
     return archive_exports(out, native, runtime, cc, 'vive_udp.h', 'libvive_udp.a',
-                           [(HERE / name, roots, (HERE / name,)) for name, roots in modules])
+                           [(HERE / name, roots, (HERE / name,)) for name, roots in modules],
+                           headers=HERE.glob('*.h'))

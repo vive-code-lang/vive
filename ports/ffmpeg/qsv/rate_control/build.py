@@ -1,6 +1,5 @@
 """Build the shared Quick Sync rate-control policy."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -11,11 +10,9 @@ ROOTS = ("qsv_rate_control",)
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_qsv_rate.h", "rate_adapter.h"):
-        copyfile(HERE / name, out / name)
     return archive_exports(out, native, runtime, cc, "vive_qsv_rate.h", "libvive_qsv_rate.a",
-                           [(HERE / "select.vive", ROOTS, ())])
+                           [(HERE / "select.vive", ROOTS, ())],
+                           headers=(HERE / name for name in ("vive_qsv_rate.h", "rate_adapter.h")))
 
 
 if __name__ == "__main__":

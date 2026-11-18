@@ -1,6 +1,5 @@
 """Build the Surface AVC and HEVC RTP packetizer in the registered RTP muxer."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = ("--enable-muxer=rtp,framecrc,framemd5", "--enable-demuxer=h264,hevc,mov
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_rtp_h26x_encode.h", "rtp_h26x_encode_adapter.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "packet.vive"
     return archive_exports(out, native, runtime, cc, "vive_rtp_h26x_encode.h", "libvive_rtp_h26x_encode.a",
-                           [(src, (*ROOTS, "rtp_h26x_fragment_type"), (src,))], flags)
+                           [(src, (*ROOTS, "rtp_h26x_fragment_type"), (src,))], flags,
+                           headers=(HERE / name for name in ("vive_rtp_h26x_encode.h", "rtp_h26x_encode_adapter.h")))
 
 
 if __name__ == "__main__":

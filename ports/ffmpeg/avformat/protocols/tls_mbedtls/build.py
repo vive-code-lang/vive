@@ -1,6 +1,5 @@
 """Build the Mbed TLS session, DTLS-SRTP and certificate procedures."""
 from pathlib import Path
-from shutil import copyfile
 from avutil.local_exports import archive_exports
 
 HERE = Path(__file__).resolve().parent
@@ -11,9 +10,7 @@ ROOTS = SESSION + MATERIAL
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob('*.h'):
-        copyfile(header,out/header.name)
     session, material = HERE/'session.vive', HERE/'material.vive'
     return archive_exports(out,native,runtime,cc,'vive_url_mbedtls.h','libvive_url_mbedtls.a',
-                           [(session, SESSION+SECRET, (session,)),(material, MATERIAL, (material,))])
+                           [(session, SESSION+SECRET, (session,)),(material, MATERIAL, (material,))],
+                           headers=HERE.glob('*.h'))

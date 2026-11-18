@@ -1,6 +1,5 @@
 """Build the Surface NAL scanning, framing and unescaping services in libavformat."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ FLAGS = ("--enable-muxer=mov,mp4,matroska", "--enable-demuxer=h264,hevc",
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_format_nal.h", "format_nal_adapter.h"):
-        copyfile(HERE / name, out / name)
     src = HERE / "nal.vive"
     return archive_exports(out, native, runtime, cc, "vive_format_nal.h", "libvive_format_nal.a",
-                           [(src, ROOTS, (src,))], flags)
+                           [(src, ROOTS, (src,))], flags,
+                           headers=(HERE / name for name in ("vive_format_nal.h", "format_nal_adapter.h")))
 
 
 if __name__ == "__main__":

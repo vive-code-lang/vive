@@ -1,6 +1,5 @@
 """Build checked FFmpeg buffered I/O procedures."""
 from pathlib import Path
-from shutil import copyfile
 from avutil.local_exports import archive_exports
 
 HERE = Path(__file__).resolve().parent
@@ -16,8 +15,7 @@ ROOTS = tuple(name for group in MODULES.values() for name in group)
 
 
 def library(out,native,cc,runtime):
-    out.mkdir(parents=True,exist_ok=True)
-    for h in HERE.glob('*.h'): copyfile(h,out/h.name)
     paths=tuple(HERE/(name+'.vive') for name in MODULES)
     groups=[(path,roots,paths) for path,roots in zip(paths,MODULES.values())]
-    return archive_exports(out,native,runtime,cc,'vive_aviobuf.h','libvive_aviobuf.a',groups)
+    return archive_exports(out,native,runtime,cc,'vive_aviobuf.h','libvive_aviobuf.a',groups,
+                           headers=HERE.glob('*.h'))

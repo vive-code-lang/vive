@@ -1,6 +1,5 @@
 """Build FFmpeg's VVC derived parameter-set operations."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -12,12 +11,10 @@ from h26x.vvc_itx.build import FLAGS
 ROOTS = ('vvc_aps_coefficients', 'vvc_aps_scaling', 'vvc_aps_publish')
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ('vive_vvc_derived_aps.h', 'vvc_derived_aps_adapter.h'):
-        copyfile(HERE / name, out / name)
     source = HERE / "adaptation.vive"
     return archive_exports(out, native, runtime, cc, "vive_vvc_derived_aps.h", "libvive_vvc_derived_aps.a",
-                           [(source, ROOTS, (source,))], flags)
+                           [(source, ROOTS, (source,))], flags,
+                           headers=(HERE / name for name in ('vive_vvc_derived_aps.h', 'vvc_derived_aps_adapter.h')))
 
 
 if __name__ == "__main__":

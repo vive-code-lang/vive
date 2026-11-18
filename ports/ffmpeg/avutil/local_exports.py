@@ -25,13 +25,16 @@ def _module_flags(source, grants, asm_modules, c_hosts):
 
 def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str | None,
                     library: str, groups, flags=(), *, procedures=None, value_roots=(), asm_modules=None,
-                    root_flags=None, jobs=1, incremental=False, generated_header=False, c_hosts=None):
+                    root_flags=None, jobs=1, incremental=False, generated_header=False, c_hosts=None, headers=()):
     """Build an archive from checked groups. Fresh exports support frozen compiler studies.
 
     Incremental consumers reuse unchanged files and get a compiler interface per group.
     With generated_header, combine the entry and provider declarations in header.
     Use names=None for all public concrete procedures in a module.
     """
+    directory.mkdir(parents=True, exist_ok=True)
+    for source in headers:
+        publish_if_changed(directory / source.name, source.read_bytes())
     groups = list(groups)
     incremental = incremental or generated_header or any(names is None for _, names, _ in groups)
     archive = directory / library

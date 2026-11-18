@@ -1,6 +1,5 @@
 """Build the AVOption string rendering and public getter roots."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -11,9 +10,7 @@ ROOTS = (*FORMAT, *GET)
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in ("vive_opt_render.h", "opt_render_adapter.h"):
-        copyfile(HERE / header, out / header)
     render = HERE / "render.vive"
     return archive_exports(out, compiler, runtime, cc, "vive_opt_render.h", "libvive_opt_render.a",
-                           [(HERE / "format.vive", FORMAT, ()), (render, GET, (render,))])
+                           [(HERE / "format.vive", FORMAT, ()), (render, GET, (render,))],
+                           headers=(HERE / name for name in ("vive_opt_render.h", "opt_render_adapter.h")))

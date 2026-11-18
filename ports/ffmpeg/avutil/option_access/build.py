@@ -1,6 +1,5 @@
 """Build checked AVOption write admission and string/binary replacement."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -11,9 +10,7 @@ ROOTS = WRITE + TEXT
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_opt_access.h", "access_adapter.h"):
-        copyfile(HERE / name, out / name)
     write, text = HERE / "write.vive", HERE / "text.vive"
     return archive_exports(out, compiler, runtime, cc, "vive_opt_access.h", "libvive_opt_access.a",
-                           [(write, WRITE, (write,)), (text, TEXT, (write, text))])
+                           [(write, WRITE, (write,)), (text, TEXT, (write, text))],
+                           headers=(HERE / name for name in ("vive_opt_access.h", "access_adapter.h")))

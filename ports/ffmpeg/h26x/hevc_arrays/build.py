@@ -1,6 +1,5 @@
 """Build the checked HEVC sequence activation and per-picture storage plan."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -13,12 +12,10 @@ ROOTS = ("hevc_release_arrays", "hevc_activate_sps")
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_arrays.h", "hevc_arrays_adapter.h"):
-        copyfile(HERE / name, out / name)
     module = HERE / "arrays.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_arrays.h", "libvive_hevc_arrays.a",
-                           [(module, (*ROOTS, "hevc_picture_geometry"), (module,))], flags)
+                           [(module, (*ROOTS, "hevc_picture_geometry"), (module,))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_arrays.h", "hevc_arrays_adapter.h")))
 
 
 if __name__ == "__main__":

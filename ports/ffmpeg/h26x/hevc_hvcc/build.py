@@ -1,6 +1,5 @@
 """Build the HEVC configuration-record reader and software decoder reload path."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -14,12 +13,10 @@ DECODER = ("hevc_apply_configuration",)
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_hvcc.h", "hevc_hvcc_adapter.h", "hevc_configuration_context.h"):
-        copyfile(HERE / name, out / name)
     wire, decoder = HERE / "configuration.vive", HERE / "decoder.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_hvcc.h", "libvive_hevc_hvcc.a",
-                           [(wire, (*READER, "hevc_extra_shape"), (wire,)), (decoder, DECODER, (decoder,))], flags)
+                           [(wire, (*READER, "hevc_extra_shape"), (wire,)), (decoder, DECODER, (decoder,))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_hvcc.h", "hevc_hvcc_adapter.h", "hevc_configuration_context.h")))
 
 
 if __name__ == "__main__":

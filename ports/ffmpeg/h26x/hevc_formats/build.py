@@ -1,6 +1,5 @@
 """Build HEVC stream metadata and software/hardware pixel-format negotiation."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,12 +14,10 @@ ROOTS = FORMATS + METADATA
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_hevc_formats.h", "hevc_formats_adapter.h", "hevc_stream_metadata.h"):
-        copyfile(HERE / name, out / name)
     form, meta = HERE / "formats.vive", HERE / "metadata.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_formats.h", "libvive_hevc_formats.a",
-                           [(form, FORMATS, (form,)), (meta, METADATA, (meta,))], flags)
+                           [(form, FORMATS, (form,)), (meta, METADATA, (meta,))], flags,
+                           headers=(HERE / name for name in ("vive_hevc_formats.h", "hevc_formats_adapter.h", "hevc_stream_metadata.h")))
 
 
 if __name__ == "__main__":

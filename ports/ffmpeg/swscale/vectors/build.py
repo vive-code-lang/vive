@@ -1,6 +1,5 @@
 """Build the native FFmpeg bindings for Surface's public resampling vectors."""
 from pathlib import Path
-from shutil import copyfile
 
 from avutil.local_exports import archive_exports
 
@@ -11,11 +10,9 @@ ROOTS = (*MATH, "swv_default")
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_swscale_vectors.h", "swscale_vectors_adapter.h"):
-        copyfile(HERE / name, out / name)
     math = HERE / "math.vive"
     default = HERE / "default.vive"
     return archive_exports(out, native, runtime, cc, "vive_swscale_vectors.h", "libvive_swscale_vectors.a",
                            [(math, MATH, (math,)), (default, ("swv_default",), (default, math))],
-                           flags=("-ffp-contract=off",))
+                           flags=("-ffp-contract=off",),
+                           headers=(HERE / name for name in ("vive_swscale_vectors.h", "swscale_vectors_adapter.h")))

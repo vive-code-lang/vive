@@ -1,6 +1,5 @@
 """Build the checked application, TLS/DTLS handshake and OpenSSL BIO procedures."""
 from pathlib import Path
-from shutil import copyfile
 from avutil.local_exports import archive_exports
 
 HERE = Path(__file__).resolve().parent
@@ -11,11 +10,9 @@ ROOTS = IO + SESSION + MATERIAL
 
 
 def library(out, native, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in HERE.glob('*.h'):
-        copyfile(header, out / header.name)
     io, session = HERE / 'io.vive', HERE / 'session.vive'
     material = HERE / 'material.vive'
     return archive_exports(out, native, runtime, cc, 'vive_url_openssl.h', 'libvive_url_openssl.a',
                            [(io, IO + ('url_ossl_bio_result',), (io,)),
-                            (session, SESSION, (session, io)), (material, MATERIAL, (material,))])
+                            (session, SESSION, (session, io)), (material, MATERIAL, (material,))],
+                           headers=HERE.glob('*.h'))

@@ -1,6 +1,5 @@
 """Register VVC SAO CTU selection, boundary restoration and edge-cache updates."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,14 +14,12 @@ ROOTS = (*CONTROL, *PIXELS)
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for header in ("vvc_sao_control.h", "vvc_sao_control_adapter.h", "vvc_sao_boundary.h",
-                   "vvc_sao_pixels.h", "vvc_sao_pixels_adapter.h"):
-        copyfile(HERE / header, out / header)
     controller = HERE / "ctu.vive"
     return archive_exports(out, native, runtime, cc, "vvc_sao_control.h", "libvive_vvc_sao_control.a",
                            [(HERE / "pixels.vive", PIXELS, ()), (controller, CONTROL, (controller,))],
-                           flags)
+                           flags,
+                           headers=(HERE / name for name in ("vvc_sao_control.h", "vvc_sao_control_adapter.h", "vvc_sao_boundary.h",
+                   "vvc_sao_pixels.h", "vvc_sao_pixels_adapter.h")))
 
 
 if __name__ == "__main__":

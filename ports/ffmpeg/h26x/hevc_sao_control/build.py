@@ -1,6 +1,5 @@
 """Build the registered checked HEVC SAO CTB controller and pixel transfers."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,13 +14,11 @@ FLAGS = ("--enable-parser=hevc", "--enable-decoder=hevc", "--enable-demuxer=hevc
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("hevc_sao_control.h", "hevc_sao_pixels.h", "ctb_adapter.h", "pixels_adapter.h"):
-        copyfile(HERE / name, out / name)
     controller = HERE / "ctb.vive"
     return archive_exports(out, native, runtime, cc, "hevc_sao_control.h", "libvive_hevc_sao_control.a",
                            [(HERE / "pixels.vive", PIXELS, ()), (controller, ("hevc_sao_ctb",), (controller,))],
-                           flags)
+                           flags,
+                           headers=(HERE / name for name in ("hevc_sao_control.h", "hevc_sao_pixels.h", "ctb_adapter.h", "pixels_adapter.h")))
 
 
 if __name__ == "__main__":

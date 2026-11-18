@@ -1,6 +1,5 @@
 """Build the registered RTP session, packet writer and RTCP sender."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,15 +14,13 @@ ROOTS = ("rtp_mux_header", "rtp_mux_write", "rtp_mux_datagram", "rtp_mux_sender_
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for p in (HERE / "vive_rtp_mux.h", HERE / "rtp_mux_adapter.h",
-              HERE / "session" / "rtp_tx_session_adapter.h"):
-        copyfile(p, out / p.name)
     packet, codecs = HERE / "packet.vive", HERE / "codecs.vive"
     header, wire = HERE / "session" / "header.vive", HERE / "session" / "wire.vive"
     return archive_exports(out, native, runtime, cc, "vive_rtp_mux.h", "libvive_rtp_mux.a",
                            [(codecs, ("rtp_mux_supported",), ()), (header, (ROOTS[0],), (header,)),
-                            (packet, (ROOTS[1],), (packet,)), (wire, ROOTS[2:], (wire,))], flags)
+                            (packet, (ROOTS[1],), (packet,)), (wire, ROOTS[2:], (wire,))], flags,
+                           headers=(HERE / "vive_rtp_mux.h", HERE / "rtp_mux_adapter.h",
+              HERE / "session" / "rtp_tx_session_adapter.h"))
 
 
 if __name__ == "__main__":

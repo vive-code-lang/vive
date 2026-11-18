@@ -1,6 +1,5 @@
 """Build the registered AV1 VAAPI picture and slice submission."""
 from pathlib import Path
-from shutil import copyfile
 from avutil.local_exports import archive_exports
 
 HERE = Path(__file__).resolve().parent
@@ -11,9 +10,7 @@ ROOTS = PICTURE + SUBMISSION
 
 
 def library(out, compiler, cc, runtime):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("av1_va_api.h", "av1_va_host.h"):
-        copyfile(HERE / name, out / name)
     groups = [(HERE / file, roots, (HERE / file,)) for file, roots in
               (("picture.vive", PICTURE), ("submission.vive", SUBMISSION))]
-    return archive_exports(out, compiler, runtime, cc, "av1_va_api.h", "libvive_av1_vaapi.a", groups)
+    return archive_exports(out, compiler, runtime, cc, "av1_va_api.h", "libvive_av1_vaapi.a", groups,
+                           headers=(HERE / name for name in ("av1_va_api.h", "av1_va_host.h")))

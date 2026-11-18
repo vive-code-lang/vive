@@ -1,6 +1,5 @@
 """Build AVC container configuration in real FFmpeg muxers."""
 from pathlib import Path
-from shutil import copyfile
 import sys
 
 HERE = Path(__file__).resolve().parent
@@ -15,12 +14,10 @@ FLAGS = ("--enable-muxer=mov,mp4,matroska,flv", "--enable-demuxer=h264,mov",
 
 
 def library(out, native, cc, runtime, flags=()):
-    out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_avcc.h", "avcc_adapter.h"):
-        copyfile(HERE / name, out / name)
     config = HERE / "config.vive"
     return archive_exports(out, native, runtime, cc, "vive_avcc.h", "libvive_avcc.a",
-                           [(config, RECORD, (config,)), (HERE / "sps.vive", ("avcc_sps",), ())], flags)
+                           [(config, RECORD, (config,)), (HERE / "sps.vive", ("avcc_sps",), ())], flags,
+                           headers=(HERE / name for name in ("vive_avcc.h", "avcc_adapter.h")))
 
 
 if __name__ == "__main__":
