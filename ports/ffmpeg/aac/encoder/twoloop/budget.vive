@@ -65,20 +65,20 @@ private fn shift_scales work:bytes, scales:mutbytes, bits upper lower step big -
       changed = 1
   return changed
 
-fn aac_twoloop_rate job:word, layout:BandLayout, work scales:mutbytes, zeroes:bytes, iteration upper lower big -> bits_out dirty_out
+# Each trial steps all scales toward their limits. Once none moves, a
+# smaller step in the same direction also leaves the measured cost current.
+fn aac_twoloop_rate job:word, layout:BandLayout, work scales:mutbytes, zeroes:bytes, iteration upper lower big -> bits_out stale
   step = if iteration then 1 else 32
   tbits = 0
-  dirty = 0
   while step
     tbits = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
-    dirty = tbits > upper || tbits < lower
-    changed = 0
-    if dirty
-      changed = shift_scales(work,scales,tbits,upper,lower,step,big)?
+    if tbits >= lower && tbits <= upper return tbits, 0
+    changed = shift_scales(work,scales,tbits,upper,lower,step,big)?
+    if !changed return tbits, 0
     step >>= 1
-    if !step && tbits > upper && changed
+    if !step && tbits > upper
       first = scales.u32(big)[0]
       if first < 217
         step = 1
-  return tbits,dirty
+  return tbits,1
 

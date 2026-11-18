@@ -45,15 +45,15 @@ private fn quality_factor iteration iterations bits target -> factor
 
 # Finer quantization tries the next scale with the current codebook. Even
 # the zero book participates in this trial and tightens the allowed maximum.
-private fn finer job:word, work scales:mutbytes, w g start size group id scale low peak depth windows limit energy_lim energy factor big -> result
+private fn finer job:word, work:mutbytes, w g start size group id scale first_book low peak depth windows limit energy_lim energy factor big -> result
   expanded = psy_mul(limit, factor)?
   goal = lower_limit(expanded, energy_lim)?
   sf = scale
+  book = first_book
   i = 0
   while i < depth + 2 && sf > low
     candidate = sf - 1
     next_book = tl_book(peak, candidate)?
-    book = tl_book(peak, sf)?
     old_dist = tl_load(work, 3, id, big)?
     if !book
       ceiling = tl_load(work, 2, id, big)?
@@ -68,10 +68,10 @@ private fn finer job:word, work scales:mutbytes, w g start size group id scale l
         tl_store(work, 2, id, big, min(sf, ceiling))?
     bits, dist, quantized = tl_group_cost(job, w, g, start, size, group, candidate, book)?
     sf = candidate
-    scales.u32(big)[id*4] = sf
     tl_store(work, 3, id, big, dist)?
     tl_store(work, 4, id, big, quantized)?
-    if next_book
+    book = next_book
+    if book
       within = below(dist, goal)?
       if within
         close = close_energy(quantized, energy, energy_lim)?
@@ -81,7 +81,7 @@ private fn finer job:word, work scales:mutbytes, w g start size group id scale l
 
 # Coarser quantization commits only trials whose distortion remains under
 # both limits. A missing codebook bounds future searches for this band.
-private fn coarser job:word, work scales:mutbytes, w g start size group id scale high peak depth goal big -> result
+private fn coarser job:word, work:mutbytes, w g start size group id scale high peak depth goal big -> result
   sf = scale
   i = 0
   while i < depth && sf < high
@@ -95,7 +95,6 @@ private fn coarser job:word, work scales:mutbytes, w g start size group id scale
     within = below(dist, goal)?
     if !within return sf
     sf = candidate
-    scales.u32(big)[id*4] = sf
     tl_store(work, 3, id, big, dist)?
     tl_store(work, 4, id, big, quantized)?
     i += 1
@@ -115,7 +114,7 @@ private fn refine_band job:word, work scales:mutbytes, w g start size group id p
   excess = below(limit, dist)?
   sf = scale
   if (!book || excess) && scale > max(low, floor)
-    sf = finer(job, work, scales, w, g, start, size, group, id, scale, low, peak, depth, windows, limit, energy_lim, energy, factor, big)?
+    sf = finer(job, work, w, g, start, size, group, id, scale, book, low, peak, depth, windows, limit, energy_lim, energy, factor, big)?
   else if surplus && scale < min(high, ceiling)
     goal = lower_limit(energy_lim, limit)?
     within = below(dist, goal)?
@@ -123,7 +122,7 @@ private fn refine_band job:word, work scales:mutbytes, w g start size group id p
       quantized = tl_load(work, 4, id, big)?
       close = close_energy(quantized, energy, energy_lim)?
       if close
-        sf = coarser(job, work, scales, w, g, start, size, group, id, scale, high, peak, depth, goal, big)?
+        sf = coarser(job, work, w, g, start, size, group, id, scale, high, peak, depth, goal, big)?
   sf = max(low, min(sf, high))
   scales.u32(big)[id*4] = sf
   next_book = tl_book(peak, sf)?
