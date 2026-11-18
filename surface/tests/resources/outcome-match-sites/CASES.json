@@ -1,0 +1,882 @@
+{
+  "schema": "proposed-resource-copyable-outcome-match-1",
+  "status": "PREIMPLEMENTATION SCRATCH; source, controls, API and all targets are unrun",
+  "actors": {
+    "result": {
+      "candidate": "result-candidate.vive",
+      "control": "result-control.vive",
+      "module": "resource_result_site"
+    },
+    "named": {
+      "candidate": "named-candidate.vive",
+      "control": "named-control.vive",
+      "module": "resource_named_site"
+    }
+  },
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "entry": "run",
+  "api_literals": {
+    "result": {
+      "profile": "scalar-0",
+      "module": "resource_result_site",
+      "domains": {
+        "resource_result_site.Gate": [
+          0,
+          1
+        ],
+        "resource_result_site.Score": [
+          0,
+          99
+        ],
+        "resource_result_site.Code": [
+          0,
+          63
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "gate",
+              "resource_result_site.Gate"
+            ],
+            [
+              "fail",
+              "resource_result_site.Gate"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "resource_result_site.Score",
+              "resource_result_site.Code"
+            ]
+          }
+        }
+      }
+    },
+    "named": {
+      "profile": "scalar-0",
+      "module": "resource_named_site",
+      "domains": {
+        "resource_named_site.Gate": [
+          0,
+          1
+        ],
+        "resource_named_site.Score": [
+          0,
+          99
+        ],
+        "resource_named_site.Code": [
+          0,
+          63
+        ]
+      },
+      "functions": {
+        "run": {
+          "parameters": [
+            [
+              "gate",
+              "resource_named_site.Gate"
+            ],
+            [
+              "fail",
+              "resource_named_site.Gate"
+            ]
+          ],
+          "result": {
+            "Result": [
+              "resource_named_site.Score",
+              "resource_named_site.Code"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "actor": "result",
+      "id": "result-Ok-pair-snapshot",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": [
+        0,
+        2,
+        9
+      ],
+      "reason": "Inner Positive owner shadows the outer Lease only inside its arm. Snapshot Pair2/9 survives original becoming9/2; value29 catches an aliased right changing to2."
+    },
+    {
+      "actor": "result",
+      "id": "result-unselected-Err-guard",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": [
+        0,
+        2,
+        9
+      ],
+      "reason": "fail1 only poisons unselected Err payload; Ok remains29 and closes A once."
+    },
+    {
+      "actor": "result",
+      "id": "result-Err0-is-data",
+      "entry": "run",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          17
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          17
+        ],
+        "raw_words": [
+          0,
+          17
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": [
+        1,
+        0,
+        0
+      ],
+      "reason": "Selected inner Err0 is ordinary copied data; map it to score17, explicitly close A, and return outer Ok17."
+    },
+    {
+      "actor": "result",
+      "id": "result-selected-Err-payload-trap",
+      "entry": "run",
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Selected safe_error(0,1) traps before completing the join vector; cleanup closes A and no outer words publish."
+    },
+    {
+      "actor": "named",
+      "id": "named-Have-pair-snapshot",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          29
+        ],
+        "raw_words": [
+          0,
+          29
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": [
+        1,
+        2,
+        9
+      ],
+      "reason": "Named Have(Pair2/9) snapshot survives original9/2 and gives29."
+    },
+    {
+      "actor": "named",
+      "id": "named-selected-Have-field-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Selected record second field safe(9,1) traps; A closes once before outer failure."
+    },
+    {
+      "actor": "named",
+      "id": "named-Empty-padding",
+      "entry": "run",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          17
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          17
+        ],
+        "raw_words": [
+          0,
+          17
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": [
+        0,
+        0,
+        0
+      ],
+      "reason": "Empty ordinal0 has two inactive zero lanes; Positive excludes0, so inactive leaves must not be treated as active Positive fields."
+    },
+    {
+      "actor": "named",
+      "id": "named-unselected-Have-field-guard",
+      "entry": "run",
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0,
+          17
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          17
+        ],
+        "raw_words": [
+          0,
+          17
+        ],
+        "events": [
+          "open:A:ok:1",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          0,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "join_vector_manual_only": [
+        0,
+        0,
+        0
+      ],
+      "reason": "Empty selected while fail1 poisons only unselected Have field; still ordinary Ok17 and one close."
+    }
+  ],
+  "old_gate": {
+    "controls": "expected admission: ordinary statement selection helper outside the match-expression certificate",
+    "candidates": "expected refusal at current resource-graph outcome-result shape gate; preserve actual status/message",
+    "planned_baseline": "Root may use two control checks, two candidate checks and two control selected-API calls; no result is supplied here"
+  },
+  "scope": {
+    "independent_histories": 8,
+    "owner_at_each_site": "one ordinary local Lease; no policy/retention/operand",
+    "scrutinee_fields": "Positive or Code scalars only",
+    "caller_boundary": "Gate,Gate -> Result[Score,Code]; no new outcome/owner host ABI",
+    "helper_roots": "probe/safe_error/safe have only scalar params and scalar/scalar-Result results; control aggregate helper is outside expression subtree"
+  },
+  "vector_observation_limit": "join_vector_manual_only documents three internal words; scalar two-output wrappers do not directly observe those internal lanes. Existing emitted guardValue/tagged/assignWords must remain unchanged, and complete-vector Core/source checks are needed before claiming padding validation.",
+  "limits": [
+    "Provider controls are reused byte-identically; only A is acquired in this corpus",
+    "Actual native callbacks establish close count/order/liveness; Reference only models values/custody",
+    "No acquisition/finalizer refusal, multi-owner, policy/pending/retained/operand/product/incoming owner, imported/helper-closure or native theorem qualification",
+    "The eight rows repeat across treatments/call modes/optimizations; repetitions are not new independent histories",
+    "Do not derive these literal expected values/lifecycle tuples from compiler or emitted code"
+  ]
+}

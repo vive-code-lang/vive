@@ -1,0 +1,45 @@
+module resource_named_site;
+pub domain Gate = 0..1;
+pub domain Positive = 2..9;
+pub domain Score = 0..99;
+pub domain Code = 0..63;
+domain Tiny = 0..0;
+domain Done = 0..0;
+pub record Pair { left:Positive; right:Positive; }
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(gate:Gate)->Result[Positive,Code] {
+    if gate==0 { return Ok(2); }
+    return Err(0);
+}
+pub sum Choice { Empty, Have(Pair) }
+safe(value:Positive,fail:Gate)->Positive {
+    checked:Tiny := Tiny(fail);
+    return value;
+}
+select_choice(right:Positive,gate:Gate,fail:Gate)->Choice {
+    match probe(gate) {
+        Ok(value) => { return Have(Pair(value,safe(right,fail))); }
+        Err(error) => { return Empty(); }
+    }
+}
+pub run(gate:Gate,fail:Gate)->Result[Score,Code] {
+    match open_a() {
+        Err(code) => { return Err(code); }
+        Ok(owner) => {
+            original := Pair(2,9);
+            picked:Choice := select_choice(original.right,gate,fail);
+            original = Pair(9,2);
+            computed:Score := 0;
+            match picked {
+                Empty => { computed = 17; }
+                Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }
+            }
+            match finish(owner) {
+                Ok(_) => { return Ok(computed); }
+                Err(code) => { return Err(code); }
+            }
+        }
+    }
+}
