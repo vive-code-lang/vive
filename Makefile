@@ -204,6 +204,11 @@ test-core-byte-integration:
 	$(PYTHON) core/tests/integration/fixed_byte_reads.py
 	$(PYTHON) core/tests/integration/named_byte_fields.py
 
+.PHONY: test-stdlib-storage
+test-stdlib-storage:
+	cd core && lake build nativeC
+	$(PYTHON) core/std/tests/storage/check.py
+
 test-stdlib-collections:
 	$(PYTHON) core/std/tests/collections/check.py
 

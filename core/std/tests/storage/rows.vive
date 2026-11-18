@@ -1,0 +1,21 @@
+import ../../byte_plane.vive
+import ../../../bench/bit-reader/cursor.vive
+
+places: word
+
+# Copy the physical row's final byte through a logical writable projection.
+fn paint src:bytes edit dst:mutbytes, origin pitch width readable rows y
+  invoke byte_plane_padded src origin pitch width readable rows input ?
+  on fail drop(input)
+  invoke byte_plane_mut_padded dst origin pitch width readable rows output ?
+  on fail drop(output)
+  invoke byte_plane_readable src input y source ?
+  invoke byte_plane_row_mut dst output y target ?
+  if width > 0
+    value = source[readable - 1]
+    for x in 0..target.len
+      target[x] = value
+  drop input, output
+
+fn cursors data:mutbytes
+  invoke check_cursor data ?

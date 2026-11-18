@@ -21,7 +21,7 @@ TARGETS = {
     'calls': ['test-core-linked-calls'],
     'source': ['test-core-source-forms'],
     'host': ['test-core-host-integration'],
-    'stdlib': ['test-stdlib-collections'],
+    'stdlib': ['test-stdlib-storage', 'test-stdlib-collections'],
     'surface': ['test-surface'],
 }
 
