@@ -501,3 +501,14 @@ parameters/results and no authored effects. Public/provider/generic/non-scalar
 contracts remain explicit; literals or conversion outputs do not select a nominal
 default. Reuse existing Core calls/guards and exact API closure. See the
 [rule](spec/SPEC.md#s-infer-004) and [qualification](tests/inference/private-scalar-returns/QUALIFIED.md).
+
+## Required package numeric definitions
+
+S-INFER-005 uses authored definitions as required semantic interface content,
+independent of optional optimization/body publication. Canonical declaring
+identity and consumer-owned concrete instance symbols serve different roles.
+Existing module observations include required definition bytes for body edits.
+Self-contained all-T definitions re-enter the ordinary parser/preflight; multiple
+rows and zero-argument contextual calls need no special count cap or default.
+See the [design](design/package-numeric-schemes.md) and
+[qualification](tests/inference/package-numeric-schemes/QUALIFIED.md).

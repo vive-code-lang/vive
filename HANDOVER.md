@@ -1,84 +1,90 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared main. No owner pause or active qualification
-hold is present. Root Shahzad/Codex owns tracked writes, index/HEAD, compiler
-builds, qualification and publication. Helpers prepare scratch patches only.
-Read `.local/LOCAL_AGENTS.md` for the private recovery pointer; private state and
-credentials remain outside this publishable repository.
+Continue autonomously on shared main. No owner pause is active. Root
+Shahzad/Codex owns tracked writes, HEAD/index, builds, qualification and
+publication; helpers prepare scratch patches only. Read `.local/LOCAL_AGENTS.md`
+for the private recovery pointer. Credentials and private state stay outside
+this publishable repository.
 
-## Current delivered feature
+## Current feature: package numeric definitions
 
-S-INFER-004 lets ordinary private monomorphic scalar helpers omit their result
-contract when one exact nominal type is discovered before ordinary body checking.
-Calls and returns share the existing watched solver cells. Parameters must be
-scalar values; public/provider/generic/non-scalar/access-mode contracts remain
-explicit. No authored effects or numeric nominal defaults are added. Existing
-explicit interface inheritance remains unchanged. All branches, traps, custody
-and public API/native gates still apply. Ground discovered helper signatures can
-anchor the existing S022 match lookup without recursively checking a body there.
+S-INFER-005 transports self-contained public all-T numeric definitions as
+required logical package content. Definitions survive packing without optional
+summaries or concrete body publication. The real parser and template preflight
+validate canonical origin, name, shape and lexical body before demand. Scheme-free
+API bytes remain unchanged; rows are sorted, multiple definitions and independent
+ordinary declarations may coexist, and Unicode slices preserve authored bytes.
 
-Read the [qualification](surface/tests/inference/private-scalar-returns/QUALIFIED.md)
-and [paired Surface rule](surface/spec/SPEC.md#s-infer-004).
+Downstream exact instances use consumer-owned physical symbols and local source
+units. Existing module semantic dependencies invalidate changed required bodies.
+No new Core IR, generic native ABI, runtime metadata authority or cache identity
+algorithm is introduced. Helper/import/provider/effect/closed auxiliary and
+owning/view closures remain outside this first transport profile. Zero arguments
+are allowed when the explicit caller/result determines T, without a default.
+Read [qualification](surface/tests/inference/package-numeric-schemes/QUALIFIED.md)
+and [design](surface/design/package-numeric-schemes.md). Issue #472 owns the slice.
 
-## Checks and recovery pins
+## Actual focused checks
 
-Implementation/tools `acf336315cc0a6602af25b69b6dc61d433bbfe4c` builds all five
-tools with exit 0 in 130.090 seconds. Frozen packet `1e492f5a1` predates it;
-14 old-tools baseline commands pass their expected statuses. At `5cf2ecc69`,
-54 inference-focused methods pass (7.190 unittest seconds). At `dfdfc4f65`,
-15 resource/record methods pass (13.647 seconds), and all 270 runtime commands
-pass using those tools:
+Initial implementation `e4bcf8e70` builds all five tools with exit 0 in 82.704
+seconds. Final implementation/tools `9cc559a7083a009cec5be270e1c05422154bf1ba`
+removes the unnecessary input-count cap and rebuilds all five with exit 0 in
+25.131 seconds. At source/tools9cc, 21 focused methods pass in 6.853 unittest
+seconds. Two subsequent exact private/nominal and codec methods pass at
+`e1868189a` in 3.402 seconds. Original project-context and unit-helper setup
+failures remain separately preserved; their corrections change no oracle.
 
-- 48 Reference / 96 native observations repeat six manual main histories across
-  explicit/inferred, order, call-mode and optimization treatments.
-- Four package runs qualify the original route then reuse one cache for N/3,
-  Other/7 and restored N/3. The selected public API remains exact. Restoration
-  repeats the original state; there are two distinct cache histories.
-- Actual private contracts, checked Core, complete words, trap sentinel and
-  canaries agree. All 48 native outputs are retired (786,432 allocated bytes),
-  along with the owned package cache. No Cargo outputs were created.
+At source `518c7d641` / tools9cc:
 
-The original diagnostic forecast, replacement-test and package-wire receiver
-failures remain separate; additive corrections change no frozen value or compiler
-rule. A direct Lean probe before rebuilding dependencies used old signatures;
-the dependency-aware build above is the passing result. The first spec generation
-exposed an outdated checkpoint edition; synchronizing D291/C303 resolves it.
-One additional focused test confirms the inferred-helper match anchor (exit 0).
+- Main gate: 115 expected statuses pass (114 zero, one intended generic native
+  export refusal), 22 package Reference / 44 native observations over eight
+  frozen histories. No-summaries producer has zero objects. Producer source is
+  absent for consumers, and both consumer sources are absent for joint linking.
+- Joint archives return260. Actual private instance symbol sets are nonempty and
+  disjoint. The same client caches follow max, min and exact archive restoration.
+  Actual emitted headers, raw refusal sentinel and canaries agree.
+- A separate contextual zero-argument case passes seven commands, one Reference
+  and two native observations of0. This is additional to the eight main histories.
+- All 34 main native outputs, four zero outputs, two header-probe libraries and
+  owned caches are retired (655,360 allocated native bytes). No Cargo outputs.
+  Retain the active 2.7 GiB Lean cache.
+
 Selected receipts persist in `.research-cache/evidence/` under
-`private-scalar-returns-linux-20261118-local`. Full/archive refresh is deferred
-to a stable batch. Paired D291/C303 static checks pass with 942 reviewed sources
-and 28 examples; no reader styling changed.
+`package-numeric-schemes-linux-20261118-local`. The original18-file packet remains
+frozen at `68a1fefef`; additive zero/private-authority files keep their own pins.
+Package lowering has no `--calls` selector; prebuilt joint objects retain their
+pack settings. Both D292/C304 references/static checks pass, with 958 reviewed
+sources and 28 grammar examples. No reader styling changed.
 
-## Earlier delivered work
+## Previous features and broad evidence
 
-S019/S020 preserve ordinary duties and existing failure scopes at pure scalar
-match sites. S021/S022 add copyable record joins and exact grounded match-result
-inference. S023 adds closed copyable Result/named-outcome joins. S024 adds record
-joins beside at most one ordinary owner without a policy. Their independent
-qualification guides and retained groups keep original source/tool pins. S024
-was published at `be0a379fc`; merge `ba3b7fbc1` preserves Jeff's binary16/FFmpeg
-history through `e62b9fd94`, with separate build/focused/native intake receipts.
+Private scalar return inference S-INFER-004 is published at `bcbc80073`: all-five
+build0, 54 inference methods, 15 adjacent resource/record methods and 270 runtime
+commands pass at their recorded pins. Exact private contracts, all branches,
+traps and APIs remain checked; public/provider/generic/non-scalar/access-mode
+contracts stay explicit. A cache follows N3/Other7/restored N3 with unchanged
+public API. S019-S024 resource/match features retain independent guides; S024 was
+published at `be0a379fc`. Merge `ba3b7fbc1` preserves Jeff's binary16/FFmpeg
+history through `e62b9fd94` with its separate integration checks.
 
-The latest broad full predates S024/private returns: source `ecce7949b` / tools
-`ba910a149`, 2,981 tests, zero failures/errors/skips and 8,943 complete events,
-actual suite/supervisor exit 0. Retained group
-[copyable-outcome-matches-linux-20261118](docs/research/results/copyable-outcome-matches-linux-20261118.json)
-includes its original failures and correction provenance. Do not relabel this as
-a fresh full for later features. Retain the active 2.7 GiB Lean build cache.
+Latest completed broad full still predates S024/private returns/package schemes:
+source `ecce7949b` / tools `ba910a149`, 2,981 tests, zero failures/errors/skips,
+8,943 complete events, actual suite/supervisor exit0. Its verified retained
+[copyable-outcome group](docs/research/results/copyable-outcome-matches-linux-20261118.json)
+keeps original failures/corrections. Do not relabel it as a later full.
 
-## Next implementation
+## Next
 
-Publish this private-return checkpoint and verified board notice; update #434
-without closing its broader production/measurement scope. Continue with public
-numeric-scheme transport through compiled package interfaces/artifacts, currently
-unimplemented. The initial candidate is a self-contained all-T pure scheme with
-required definition payload, consumer-owned instances and existing dependency
-invalidation. Freeze independent two-client archive-only values and edit/restore
-before changing permission. Coordinate shared package paths with Jeff. Do not
-invent a generic native ABI or treat required bodies as optional optimization
-summaries. Use focused checks while implementing; group broad regression/archive
-work at stable checkpoints.
+Publish this focused checkpoint and verified board notice. Run one combined
+regression for the accumulated features now that this compiler batch is stable;
+keep its source/tool pins and actual outcome distinct. This is queued, not a
+passing full. While it runs, prepare only scratch changes. A small next compiler
+implementation can share the existing indexed source document slicer with package
+definition extraction, preserving authoring APIs and Unicode guards; its scratch
+proposal is uncompiled/unrun and establishes no speed claim. Continue unblocked
+main language work after the stable regression checkpoint. Group broader retention
+rather than repeating archive/audit campaigns for every small change.
 
-No production compiler, complete language/database parity, native refinement
-proof, performance/size improvement or minimum whole-agent 2x gain follows from
-these finite checks. The root Python numeric control remains independent.
+No production compiler, full language/database parity, native refinement theorem,
+performance/size improvement or minimum whole-agent 2x gain is established. The
+root Python numeric control remains independent.

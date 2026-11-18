@@ -103,7 +103,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "fd8e4ab1be9e423a9f4670804086a49fafd1c3e8",
+  "reviewed_core_revision": "1af107739288014c56b89584541250b4ea239389",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
   "milestones": [
@@ -263,15 +263,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.291",
-    "contract_revision": 303,
+    "edition": "0.1-draft.292",
+    "contract_revision": 304,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "fd8e4ab1be9e423a9f4670804086a49fafd1c3e8",
+    "reviewed_core_revision": "1af107739288014c56b89584541250b4ea239389",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -608,11 +608,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-INFER-004 private scalar result inference implemented and focused-qualified; D291/C303 paired references updated. Broad full/archive deferred to stable batch.",
+    "status": "S-INFER-005 artifact numeric definitions focused-qualified; D292/C304 updated. Combined full queued for stable accumulated compiler batch, not yet run.",
     "current_Core": {
-      "source_revision": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
-      "build": {
-        "revision": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+      "source_revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+      "initial_build": {
+        "revision": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
         "tools_source_declared": null,
         "argv": [
           ".venv/bin/python",
@@ -623,60 +623,69 @@
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 130.08973783900728,
-        "head_after": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+        "seconds": 82.70378162601264,
+        "head_after": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
+        "methods": null,
+        "unittest_seconds": null,
+        "status": "passed"
+      },
+      "build": {
+        "revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+        "tools_source_declared": null,
+        "argv": [
+          ".venv/bin/python",
+          "dev",
+          "--lake",
+          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+          "build"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 25.131398651981726,
+        "head_after": "9cc559a7083a009cec5be270e1c05422154bf1ba",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "5cf2ecc6933bf18b88f338130d4dbc19e463924f",
-        "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+        "revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+        "tools_source_declared": "9cc559a7083a009cec5be270e1c05422154bf1ba",
         "argv": [
           ".venv/bin/python",
           "-m",
           "unittest",
+          "surface.tests.component.test_package_numeric_schemes",
+          "surface.tests.component.test_private_numeric_template_packages",
           "surface.tests.component.test_private_scalar_returns",
-          "surface.tests.component.test_inference_contexts",
-          "surface.tests.component.test_inference_indices",
-          "surface.tests.component.test_record_input_inference",
-          "surface.tests.component.test_outcome_inference",
-          "surface.tests.component.test_match_result_inference",
-          "surface.tests.component.test_private_numeric_templates",
-          "surface.tests.component.test_private_numeric_template_context",
-          "surface.tests.component.test_private_numeric_template_auxiliaries",
           "surface.tests.component.test_public_numeric_schemes"
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 7.372240087017417,
-        "head_after": "5cf2ecc6933bf18b88f338130d4dbc19e463924f",
-        "methods": 54,
-        "unittest_seconds": 7.19,
+        "seconds": 6.999491608992685,
+        "head_after": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+        "methods": 21,
+        "unittest_seconds": 6.853,
         "status": "passed"
       },
-      "resources": {
-        "revision": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
-        "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+      "authority": {
+        "revision": "e1868189a1ba201c88334000b070c509e060cd89",
+        "tools_source_declared": "9cc559a7083a009cec5be270e1c05422154bf1ba",
         "argv": [
           ".venv/bin/python",
           "-m",
           "unittest",
-          "surface.tests.component.test_resource_record_sites",
-          "surface.tests.component.test_ordinary_duty_matches",
-          "surface.tests.component.test_scoped_duty_matches",
-          "surface.tests.component.test_record_match_value",
-          "surface.tests.component.test_outcome_match_value"
+          "surface.tests.component.test_package_numeric_schemes.PackageNumericSchemes.test_equal_range_nominals_and_private_schemes_do_not_cross_authority",
+          "surface.tests.component.test_package_numeric_schemes.PackageNumericSchemes.test_required_definition_codec_and_zero_demand_refusals"
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 13.99659817898646,
-        "head_after": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
-        "methods": 15,
-        "unittest_seconds": 13.647,
+        "seconds": 3.5314497359795496,
+        "head_after": "e1868189a1ba201c88334000b070c509e060cd89",
+        "methods": 2,
+        "unittest_seconds": 3.402,
         "status": "passed"
       },
-      "scope": "Exact private scalar result cells; public and non-scalar boundaries explicit. Original failures retained in qualification."
+      "scope": "Required self-contained numeric definitions in package interfaces; no Core IR/native generic ABI change"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -709,9 +718,9 @@
       "scope": "Includes S022/S023 and earlier compiler import/model intake. LaterFFmpeg-only merge changes no compiler paths or watched tools; its app results stay separate. No native theorem or controlled performance comparison. This full predates S024; do not relabel it as a new record-site full."
     },
     "next": {
-      "task": "Publish private-return checkpoint and continue public numeric-scheme transport through compiled package artifacts",
-      "scope": "Required body payload; consumer-owned closed instances; existing module semantic dependency invalidation; no generic native ABI. Freeze two-client archive-only controls before permission changes.",
-      "state": "Design/prototype preparation only; implementation unrun"
+      "task": "Publish focused package checkpoint and run one accumulated full; then continue implementation",
+      "scope": "Prepare scratch indexed document sharing while revision-guarded full is active. Broader package closures remain future work.",
+      "state": "Main115,zero7,focused21+authority2 and D292/C304 pass; combined full queued"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -758,7 +767,10 @@
       "latest_record_and_scoped_intake_ELFs_retired": 32,
       "private_return_ELFs_retired": 48,
       "private_return_allocated_bytes_recovered": 786432,
-      "private_return_package_cache_retired": true
+      "private_return_package_cache_retired": true,
+      "package_scheme_native_files_retired": 40,
+      "package_scheme_allocated_bytes_recovered": 655360,
+      "package_scheme_owned_caches_retired": true
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
@@ -1151,6 +1163,60 @@
       },
       "receipt_group": "private-scalar-returns-linux-20261118-local",
       "full": "No fresh full; latest_full_pass retains original earlier pins"
+    },
+    "package_numeric_schemes": {
+      "guide": "surface/tests/inference/package-numeric-schemes/QUALIFIED.md",
+      "packet_revision": "68a1fefef5c4c939e59237fe2b242b5cedcd50f8",
+      "runtime_source": "518c7d641a251b45eb8d2c1df0dfecc739dd90c4",
+      "runtime": {
+        "status": "passed",
+        "actual_exit": 0,
+        "counts": {
+          "commands": 115,
+          "expected_zero": 114,
+          "expected_export_refusal": 1,
+          "Reference": 22,
+          "native": 44,
+          "native_hosts": 20,
+          "shared_libraries": 14,
+          "manual_histories": 8
+        },
+        "retired_absent": true,
+        "seconds": 19.827745596994646
+      },
+      "zero_native": {
+        "actual_exit": 0,
+        "commands": 7,
+        "Reference": 1,
+        "native": 2,
+        "source": "518c7d641a251b45eb8d2c1df0dfecc739dd90c4",
+        "tools_source": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+        "retired": [
+          {
+            "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O0.so",
+            "bytes": 15200,
+            "allocated": 16384
+          },
+          {
+            "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O0",
+            "bytes": 15552,
+            "allocated": 16384
+          },
+          {
+            "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O2.so",
+            "bytes": 15112,
+            "allocated": 16384
+          },
+          {
+            "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O2",
+            "bytes": 15552,
+            "allocated": 16384
+          }
+        ],
+        "retired_absent": true
+      },
+      "private_symbols": "Two nonempty consumer sets disjoint in actual archives",
+      "receipt_group": "package-numeric-schemes-linux-20261118-local"
     }
   },
   "history": {
