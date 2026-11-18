@@ -629,10 +629,22 @@ commands0 with16Reference/32native observations across two cleanup contexts.
 The unified site proof supersedes S017 function-only eligibility while preserving
 its cohort. No native finalizer event trace or performance gain is established.
 
-Next select the smallest useful reusable composition extension after source review:
-consider exact pure sites in additional admitted caller shapes only if current
-producer mappings and independent cleanup observations support it. Do not widen
-owner inputs/outputs or live-duty profiles solely because the scalar subtree is
-pure. Keep broader inference, resource composition and complete-task costs in
-the plan; use focused gates during development and full checks at stable
-integration boundaries.
+## Next: local private-call type propagation
+
+Continue [#434](https://github.com/vive-code-lang/vive/issues/434) in the production
+logical frontend. Extend the bounded private-header overlay from isolated leaf
+helpers to a local acyclic chain. Exact explicit physical caller places anchor
+ground contracts; direct private logical helper calls connect formal solver
+cells. Reuse the existing constraint solver and both header passes, preserving
+source bytes, authored access modes, result contracts and per-exit occupancy.
+No body-derived numeric default, inferred edit/take, public/generic/owner ABI,
+import or foreign-contract inference is granted.
+
+Freeze an EBML leaf-plus-relay packet with independently retained success,
+refusal-prefix, high-bit/full-word histories and typed/default controls before
+implementation. Unanchored/conflicting/cyclic and unsupported call shapes must
+require explicit annotations with original sites. Qualify actual Core and both
+package/source paths, then Reference/native behavior and same-cache edits.
+Compare complete authoring/setup/repair and compiler costs later; do not infer
+minimum2x or performance gain from fewer private annotations. Root owns the
+compiler integration; coordinate Source.Module changes with Jeff's team.

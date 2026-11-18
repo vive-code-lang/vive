@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish qualified #464/#465 checkpoint and notify peers; then select a useful next Surface composition mechanism from current plan, with independent accepted/refused behavior before implementation.",
+  "next_milestone": "Publish current checkpoint; implement bounded local acyclic private-call type propagation under #434 after freezing EBML relay behavior and old-gate baseline.",
   "milestones": [
     {
       "id": "S0",
@@ -647,8 +647,13 @@
       "scope": "Historical completed full before S017/S018 and later Core intake; original incomplete459 remains unchanged. No fresh full after these changes."
     },
     "next": {
-      "task": "Publish qualified #464/#465 checkpoint and notify peers; then select a useful next Surface composition mechanism from current plan, with independent accepted/refused behavior before implementation.",
-      "constraints": "Do not silently widen ownership joins, caller owner ABI or native finalizer claims; next feasibility remains unselected."
+      "task": "Publish current checkpoint; implement bounded local acyclic private-call type propagation under #434 after freezing EBML relay behavior and old-gate baseline.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/434",
+      "paths": [
+        "core/Vive/Source/PrivateTypes.lean",
+        "surface/tests/inference/private-package/"
+      ],
+      "constraints": "Exact caller anchors/formal equalities; no inferred mode, public, result/exit, generic, owner, import or foreign contracts. No new ABI/performance claim."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -718,6 +723,23 @@
       "clang_integration_methods": 1,
       "clang_exit": 0,
       "limit": "Darwin/LLD mocked only; no compiler/ABI change"
+    },
+    "post_merge_intake": {
+      "revision": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
+      "upstream": "00b6d8bb1",
+      "build_exit": 0,
+      "build_seconds": 202.6542355430429,
+      "Source_methods": 84,
+      "Source_exit": 0,
+      "native_parser_methods": 7,
+      "native_parser_exit": 0,
+      "native_consumer_exit": 0,
+      "package_exit": 0,
+      "mixed_package_exit": 0,
+      "mixed_Reference": 12,
+      "mixed_native": 42,
+      "ambient_exit": 0,
+      "retention": "prepared separately; original S018 group remains unchanged"
     }
   },
   "history": {

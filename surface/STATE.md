@@ -35,7 +35,7 @@ Clang integration tests each0. Darwin/LLD branches have mocks only.
 ## Specification and retained evidence
 
 D282/C294 and generated HTML pass static checks:20contracts,42features,
-24resource profiles,922reviewed sources,21candidate grammar examples.
+24resource profiles,925reviewed sources,21candidate grammar examples.
 No reader CSS/JS changed; no fresh browser coverage is claimed.
 [Combined retained evidence](../docs/research/results/unchanged-scalar-match-linux-20261118.json) preserves original failures and corrected
 receipts:334raw captures,174selected Git objects. Upload/fresh download/all-member
@@ -51,12 +51,20 @@ The completed2946full at `5b8a7974d` / tools `e0d146031` predates these changes
 and Core intake. It remains a separate pass; no fresh full is claimed here.
 Original incomplete459 remains unchanged with unknown cause.
 
+The second incoming Core update `00b6d8bb1` is preserved through merge
+`68d06c8a2`: all-five build0/202.654236s;84Source methods0;7native parser checks0;
+unchanged consumer0;package/mixed-package/ambientf32 each0. Mixed packages
+report12Reference/42native observations. Their separate receipt pins remain.
+
 Publish the current #464/#465 checkpoint, verify upstream and announce the push.
-Then continue implementation: inspect current plan and select the next reusable
-Surface composition improvement with independent behavior and focused checks.
+Then continue #434 local acyclic private-call type propagation: exact physical
+caller anchors and private formal-cell equalities through the existing solver/
+per-header overlays. Freeze independent EBML relay behavior and old-gate baseline
+before implementation. Keep access modes, public/results/exits, owners, imports
+and foreign boundaries explicit; no new ABI or whole-task gain is selected.
 Do not stop at this checkpoint. Coordinate overlapping paths with Jeff's team;
-leave bulk Core development with them. Current next-feature feasibility is not
-a new permission or an implementation claim. Broader S0/resource/concurrency,
+leave bulk Core development with them. The next feature is selected for implementation planning;
+its new admission/runtime remains unimplemented. Broader S0/resource/concurrency,
 public owning ABI, complete language/database parity and minimum2x whole-agent
 cost gates remain open. Finite cases establish no universal native proof or
 binary/compile/runtime performance gain.
