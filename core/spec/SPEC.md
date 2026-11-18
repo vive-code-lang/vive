@@ -2412,7 +2412,7 @@ alone is not an unforgeable certificate; complete emitted Core must still admit.
 
 Existing opaque deque readers supply the [finite cohort](../../surface/tests/resources/nominal-views/QUALIFIED.md).
 Source nominal/finalizer/live-duty identities remain exact for the same Core
-carrier. Existing ref.local/drop, readonly/module guards and ordinary cleanup
+carrier. Existing ref.local and drop, readonly/module guards and ordinary cleanup
 remain; no Core library/operation/checker/IR or native ABI changes. This grants no
 host/anchor/field exposure, generic escaping reference, global purity or callee-
 fault-unwinding theorem; earlier vector and accumulated full pins remain separate.
