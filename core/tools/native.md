@@ -37,6 +37,24 @@ This ABI admits procedures whose first slot is an owner and whose other input sl
 
 The [entry theorem](../Vive/BufferExport.lean) starts with a represented private copy and proves heap accounting through the modeled release of the returned owner on either exit. Native pointer validity and translation to C are host responsibilities. The initial copy is part of the cost of every call.
 
+## Generate the C interface from a module
+
+The [inspection procedure](../tests/integration/checked_optimizer/members.vive) indexes a borrowed array, follows a nested field and calls an imported helper. Its [binding](../tests/integration/checked_optimizer/members.c-host) connects the logical fields to [the caller's structs](../tests/integration/checked_optimizer/members.h). Clang resolves member offsets and array strides. Run from `core/`.
+
+```sh
+f=tests/integration/checked_optimizer
+out=/tmp/vive-inspect
+lake exe nativeC export-many --interface "$out/api.json" "$f/members.vive" "$out" \
+  --public-prefix vive_ --c-host "$f/members.c-host"
+clang -std=c11 -O2 -Iruntime -I"$f" -c "$out/vive_inspect.c" -o "$out/vive_inspect.o"
+```
+
+Include `vive_inspect.abi.h` in the caller. It declares the entry with the provider's `const struct batch *` arguments. In this example `borrow Group active` names the readable part of the struct, leaving a sibling result field writable. A callback can replace the array, so subsequent reads must project it again from the group. Grant `preserves SYMBOL` only when the callback keeps the projected storage valid. [Callback examples](../tests/integration/checked_optimizer/host_callbacks.vive)
+
+`--public-prefix vive_` selects concrete public procedures defined in the requested module. To select individual entries or assign other C names, supply `PROCEDURE C_SYMBOL` pairs. `--interface FILE` works with either form. Its JSON lists the source inputs in `sources`. Each entry in `exports` identifies the C declaration, generated files, required providers and contributing checked workers. A worker retains its source coordinates even when Vive eliminates its separate definition. Its symbol describes the generated C before Clang optimizes it.
+
+Use `export-local --interface FILE` to emit definitions with internal linkage to stdout for inclusion in a caller. Each `--from` starts a source group with its own selection, grants and host mapping. [Batch export checks](../bench/foreign/local_exports.py)
+
 ## C and Rust exports
 
 Native clients can keep a checked slot store alive across requests or supply a reusable workspace for a copied word input. The generated header and the [host export specification](../spec/SPEC.html#vc-013) describe ownership and disposal.
