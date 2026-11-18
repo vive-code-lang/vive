@@ -704,12 +704,36 @@ Scoped cleanup replay separately passes 242 commands, 48 Reference / 96 native
 observations and 40 maps after the same interface intake. These are finite
 functional results, with no minimum whole-agent or performance claim.
 
-## Next: infer match results from unique ground evidence
+## Implemented: infer match results from unique ground evidence
 
-The [source-only proposal](design/match-result-inference.md) removes redundant
-annotations only when typed arms supply one exact nominal result. Literal-only
-matches still require context. A fresh solver cell with sequential arms alone
-can make nested admission depend on arm order; prefer one bounded ground-anchor
-scan and the existing checker once. Freeze both arm orders, nested matches,
-nominal conflicts, literal-only ambiguity and static errors before permission.
-No inference rule or target qualification is added by this plan.
+The [bounded design](design/match-result-inference.md) now has a frozen
+[packet](tests/match-result-inference/DESIGN.md) and implementation38170e2aa.
+One bounded arm-root scan chooses an existing exact nominal type before normal
+arms are checked once. Payload shadowing and nested arm order are explicit;
+intrinsic Bool is ground, while bare numeric literals remain ambiguous. The
+known-context path, resource certificates, layouts and native gates stay intact.
+No speculative retyping, generic request, later-use default or global fixed point
+is added.
+
+The corrected old-gate baseline passes 120 expected statuses; build, 136 focused
+methods and unchecked controls pass. Preserve the first 24-command CLI failure.
+Runtime at `c0714a2c5` / tools `38170e2aa` passes 514 expected commands,
+104 Reference / 208 native observations and 52 maps. Twelve record histories are
+reused; fourteen scalar inputs are new. All 20 C pairs and 40 ELF pairs match.
+All 80 owned ELFs are retired. Paired D288/C300 passes static checks; the verified
+[retained evidence](../docs/research/results/match-result-inference-linux-20261118.json)
+preserves exact pins and earlier failures. The preceding 2,973-method full keeps
+its pre-inference scope. No whole-agent or performance gain is established.
+
+## Next: copyable outcome-valued match joins
+
+Extend the existing complete word-vector join only to known exact copyable
+named outcomes and Result values in resource-free graphs. Keep active-payload
+nominal guards and zero inactive lanes distinct. Scalar wrappers alone cannot
+prove inactive padding; choose a permitted flat-vector observation as well.
+Freeze statement/helper controls, expression candidates, independent values,
+traps and semantic refusals before compiler changes. Preserve exact nominal
+identity, once-only scrutinee, selected evaluation, all-arm checking and existing
+ABI authority. Owner-bearing/resource graphs and nested outcome payloads remain
+outside this next slice. The existing record-join design retains the source basis;
+the next packet and reviewed plan will make these boundaries executable.

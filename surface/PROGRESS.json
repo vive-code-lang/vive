@@ -87,7 +87,8 @@
     "Public Source-only same-module ordinary owner/outcome contracts with explicit provider targets, private finalizers, named-payload origin authority and unchanged native owning-entry refusal (S-MODULE-013).",
     "Pure scalar match sites preserve complete already-admitted ordered ordinary duty lists, with existing owner limits and exact cleanup maps unchanged (S-OUTCOME-019).",
     "Pure scalar sites preserve admitted keep/replace policy duties without changing ordinary-error versus raw-trap cleanup (S-OUTCOME-020).",
-    "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021)."
+    "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021).",
+    "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -605,24 +606,19 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Scoped policies and closed record joins, paired D287/C299, integrated full and retained evidence qualify at exact pins. Final publication, then typed-arm inference controls.",
+    "status": "Grounded match-result inference qualified at exact pins: baseline/build, 136 focused methods, unchecked controls, 514 expected runtime commands and paired D288/C300 pass. Evidence upload/download/restore/inspection verified; next outcome-join packet drafting.",
     "current_Core": {
-      "source_revision": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
-      "peer_revision": "2ca3ae608c72ef3f1f49b5c5c07f335e04bd5adb",
+      "source_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
       "build_exit": 0,
-      "build_seconds": 479.31016717501916,
-      "focused_source": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
-      "focused_methods": 132,
+      "build_seconds": 57.2797820570413,
+      "focused_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "focused_methods": 136,
       "focused_exit": 0,
-      "focused_seconds": 13.528,
-      "audit_exit": 0,
-      "public_theorems": 11161,
-      "audit_axioms": [
-        "propext",
-        "Quot.sound",
-        "Classical.choice"
-      ],
-      "scope": "Core4.19 compiler footprint; separate from the independent Lean4.35 thirteen-proof project."
+      "focused_seconds": 16.768,
+      "focused_supervisor_seconds": 17.033776266034693,
+      "unchecked_exit": 0,
+      "unchecked_seconds": 1.1371556079830043,
+      "scope": "Grounded inference build/focused/raw checks only; earlier integrated audit/full retain their own pre-inference pins."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -654,13 +650,12 @@
       "durable_events": 8919,
       "unique_ids": 2973,
       "evidence": "docs/research/results/record-match-values-linux-20261118.json",
-      "scope": "Includes interface intake2ca and S019/S020/S021 compiler changes. Later map-decoder fix is receiver-only; later e2 tooling intake is separately focused-checked. No complete-language or controlled speed comparison claim."
+      "scope": "Includes interface intake2ca and S019/S020/S021 compiler changes. Later map-decoder fix is receiver-only; later e2 tooling intake is separately focused-checked. No complete-language or controlled speed comparison claim. This full predates grounded-match inference38170e2aa; no fresh post-inference full is claimed."
     },
     "next": {
-      "task": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
-      "design": "surface/design/match-result-inference.md",
-      "scope": "One cheap unique exact ground-anchor scan; preserve literal-only S_INFERENCE, nominal conflicts, nested arm-order consistency, all authority/layout gates and original failures. No speculative retyping, generic expansion or whole-program fixpoint.",
-      "state": "Source-only proposal; no inference permission or target qualification."
+      "task": "Freeze bounded copyable outcome-valued match controls, literals, traps, padding and refusals before permission.",
+      "scope": "Known exact resource-free tagged values only; preserve active/inactive guards, exact nominal types and ABI. No owner/resource/nested-outcome payload widening.",
+      "state": "S022 build/focused/raw/runtime/spec/evidence complete; next packet drafting."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -892,6 +887,76 @@
       "new_static_spec_exit": 0,
       "parallel_full_rerun": false,
       "scope": "Peer M5 parallel execution evidence remains separate. Root retains its completed durable serial full and checks the local module/inventory/static followups."
+    },
+    "pre_inference_Core": {
+      "source_revision": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+      "peer_revision": "2ca3ae608c72ef3f1f49b5c5c07f335e04bd5adb",
+      "build_exit": 0,
+      "build_seconds": 479.31016717501916,
+      "focused_source": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+      "focused_methods": 132,
+      "focused_exit": 0,
+      "focused_seconds": 13.528,
+      "audit_exit": 0,
+      "public_theorems": 11161,
+      "audit_axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "scope": "Core4.19 compiler footprint; separate from the independent Lean4.35 thirteen-proof project."
+    },
+    "grounded_match_results": {
+      "packet_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+      "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "guide": "surface/tests/match-result-inference/QUALIFIED.md",
+      "design": "surface/tests/match-result-inference/DESIGN.md",
+      "baseline": {
+        "source_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+        "actual_exit": 0,
+        "commands": 120,
+        "exit0": 102,
+        "expected_S_INFERENCE_exit2": 18,
+        "first_attempt": {
+          "actual_exit": 1,
+          "commands": 24,
+          "reason": "Root CLI mode error: --lake without compiled-library mode; preserved separately, no language/output-oracle correction."
+        }
+      },
+      "runtime": {
+        "source_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
+        "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+        "actual_exit": 0,
+        "counts": {
+          "commands": 514,
+          "exit0": 513,
+          "expected_exit1": 1,
+          "Reference": 104,
+          "native": 208,
+          "source_maps": 52,
+          "ELFs": 80,
+          "contextual_histories": 26,
+          "reused_record_histories": 12,
+          "new_scalar_histories": 14,
+          "artifact_comparisons": 20
+        },
+        "maps": 52,
+        "retired_bytes": 1272800,
+        "retired_allocated": 1310720,
+        "status": "passed",
+        "ELFs_retired": 80
+      },
+      "cohorts": {
+        "record_histories_reused_byte_identically": 12,
+        "new_positive_pairs": 7,
+        "new_scalar_inputs": 14,
+        "scope": "No runtime result follows merely from reused expectations or earlier qualification."
+      },
+      "paired_status": "D288/C300 generated and static checks exit0",
+      "retention_status": "Verified immutable release, fresh download, modes/hashes, standard restore and optimized reader all0",
+      "scope": "Unique exact ground-arm evidence only for ungrounded cells; intrinsic Bool, structural payload shadowing and nested arm-order invariance. Preserve known-context path, numeric-literal ambiguity and all shape/custody/authority/native ABI gates. No speculative retyping/template request/late-use default/global fixed point.",
+      "evidence": "docs/research/results/match-result-inference-linux-20261118.json"
     }
   },
   "history": {

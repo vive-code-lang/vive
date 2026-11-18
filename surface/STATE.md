@@ -2,7 +2,8 @@
 
 Continue autonomously on shared main. Root Shahzad/Codex owns tracked writes,
 HEAD/index, builds and qualification. Helpers prepare scratch patches only.
-No active hold or owner pause. Keep private credentials, settings and coordination
+No owner pause is active. Read `.local/ACTIVE_HOLD.md` before source/HEAD/tool
+changes during qualification. Keep private credentials, settings and coordination
 history outside the repository; `.local/LOCAL_AGENTS.md` is a non-secret pointer.
 
 ## Implemented language work
@@ -20,6 +21,33 @@ and [record qualification](tests/record-match-value/QUALIFIED.md).
 Original frozen packets, API-projection/ABI/map expectation failures and their
 additive corrections are preserved. No compiler behavior was changed to satisfy
 an erroneous output oracle.
+
+## Current: grounded match-result inference
+
+The prior checkpoint `d55281c04` is pushed and remote-verified; bounded issues
+#467/#468 are closed. S022 is now implemented at `38170e2aa`: ungrounded result
+cells use one unique exact arm-root type, including builtin Bool. The scrutinee
+is checked once; normal arms are checked once after the scan. Payload shadowing,
+nominal conflicts, numeric-literal ambiguity, known-context fast path and all
+existing shape/resource/native gates remain. No speculative retyping, template
+request, later-use default or global fixed point is added.
+
+Packet `41c3bc99f` has a corrected120-status old-gate baseline, actual0. Its
+first24-command CLI preparation failure is preserved. All-five build0/57.279782s,
+136focused0/16.768test seconds and unchecked0/1.137156s pass using38170e2aa.
+Runtime at `c0714a2c5` / tools `38170e2aa` passes all 514 expected
+statuses, 104 Reference / 208 native observations and 52 maps. Twelve record
+histories are reused; fourteen scalar inputs are new. All 20 C pairs and 40 ELF
+pairs are byte-identical. This finite identity does not establish a general
+performance gain. All 80 owned ELFs are retired (1,310,720 allocated bytes).
+
+Read the [qualification](tests/match-result-inference/QUALIFIED.md).
+Paired D288/C300 and both HTML editions pass static checks: 20 contracts,
+42 features, 24 resource profiles, 926 reviewed sources and 25 grammar examples.
+Verified evidence group `match-result-inference-linux-20261118` preserves the
+first failure and exact pins; upload, fresh download, member/hash/mode checks,
+standard restore and optimized saved inspection all exit 0. The prior 2,973-test
+full below predates this inference extension.
 
 ## Integrated checks
 
@@ -52,7 +80,7 @@ active 2.7 GiB Lean cache for ongoing compilation.
 
 ## Specifications, tooling and evidence
 
-Paired D287/C299 preserves the intervening D285 lexical contract and D286 scoped
+The earlier paired D287/C299 preserves the intervening D285 lexical contract and D286 scoped
 contract. Static checks exit 0: 20 contracts, 42 retained features, 24 resource
 profiles, 926 reviewed sources and 24 candidate grammar examples. No reader
 styling changed; the SSH and wider resource examples remain.
@@ -77,12 +105,11 @@ language/database parity follows from these finite gates.
 
 ## Next
 
-Finish evidence metadata and the final checkpoint, fetch/reconcile, verify every
-outgoing authored Conventional Commit, push normally and read back the project
-board notice. Close bounded issues #467/#468 with their exact qualifications.
-
-Then freeze [typed-arm result inference](design/match-result-inference.md)
-before permission. One unique exact ground-anchor scan may remove redundant
-annotations; preserve literal-only ambiguity, nominal conflicts, nested arm-order
-consistency and all authority/layout gates. This remains a source-only proposal.
-Continue after publication; no owner pause is active.
+Publish this small checkpoint, verify origin/main and its board notice, then
+freeze the next copyable outcome-valued match packet before permission. Reuse
+complete vacant word joins and active-payload guards with zero inactive padding.
+Keep owning/resource graphs and nested outcome payloads excluded. Existing flat
+provider-free entry admission must be inspected before choosing ABI expectations.
+Do not repeat earlier campaigns for a documentation update. Continue focused
+implementation and tests, with the next full regression at a stable checkpoint.
+No owner pause or full feature-completion claim is active.
