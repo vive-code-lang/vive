@@ -21,6 +21,9 @@ legacy
                                    input=source, text=True).strip() == "legacy"
 
 
+SCHEDULE_PRODUCTS = (("libvive_celp_probe.a", "celp"), ("vive_celp/schedule_probe.h", "celp"))
+
+
 def build_pole_probe(link, compiler, cc, runtime, cflags=()):
     headers = link / "vive_celp"
     headers.mkdir(parents=True, exist_ok=True)
