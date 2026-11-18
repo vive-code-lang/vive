@@ -655,7 +655,7 @@ checks and a completed 2,964-method full at its original pin. Typed/default
 parser work is deferred through ordinary Core demand-driven header loading;
 this is no measured compiler-speed or minimum whole-agent gain.
 
-## Next: ordinary resource lists at pure match sites
+## Delivered: ordinary resource lists at pure match sites
 
 Replace only S018's zero/one eligibility fence with the same per-duty predicate
 across the already-admitted ordered list. Keep the independent four-owner limit
@@ -665,3 +665,21 @@ product and owner-input/output boundaries remain separate. Freeze paired two-
 and three-Lease success/live-trap/partial-settlement/full-settlement actors with
 existing provider/model/observer origins and real native finalization events.
 No new grant, acquisition bound, native ABI or proof is implied by this plan.
+
+The [finite qualification](tests/resources/ordinary-duty-matches/QUALIFIED.md)
+passes94focused methods and132runtime commands (131zero plus the required
+missing-grant refusal),32Reference/64native observations over eight contextual
+histories. Real file callbacks check complete close order, counts, liveness and
+unpublished trap words. Preserve the earlier count-four adoption and both
+receiver corrections; the frozen packet and output oracles stay unchanged.
+
+## Next: pure sites inside existing failure scopes
+
+Inspect the same unchanged-state mechanism for already-admitted keep/replace
+policies. Exact Duty equality already includes policy identity, and emitter
+snapshots include ownerScopes. This supports a bounded experiment, not automatic
+permission. Freeze controls that distinguish raw guard traps from ordinary Err
+policy cleanup and successful settlement before changing admission. Retain all
+existing profile limits and pending/retained/product/temporary/caller-owner
+boundaries. No new scoped join, target evidence or error-policy inference is
+claimed before that packet and its actual baseline.

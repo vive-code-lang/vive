@@ -70,3 +70,13 @@ python3 surface/tests/resources/exit_policy_replay.py --cc clang --lake /path/to
 Use fresh artifact paths and built Core tools. The literal-integrity tests alone do not establish execution. The earlier nested LIFO controls, retained-refusal contract and all 24 resource profiles remain separate evidence and requirements. Generated Surface cleanup, interface-query consumption and asynchronous cancellation remain pending.
 
 The [resource-exit report](../../../docs/spec/results/surface-resource-exits.json) retains the replay bases, observations and mutations. Core tools were rebuilt after the incoming frontend/optimizer moves at `7088d5c`, and both compiler matrices were repeated.
+
+## Pure scalar sites with ordinary duty lists
+
+The [ordinary-list qualification](ordinary-duty-matches/QUALIFIED.md) records
+S-OUTCOME-019: no additional match-specific count cap, while each already-admitted
+duty retains its ordinary eligibility and exact ordered state. Eight contextual
+histories exercise success and traps before/after partial/full settlement at two
+and three owners. The real native file observer is distinct from older pure-model
+publication-only evidence. Existing owner limits and broader profile fences stay
+in force; keep/replace failure scopes remain a separate next experiment.
