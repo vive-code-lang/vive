@@ -10,8 +10,7 @@ The pass decoder imports the shared context arithmetic from
 
 The C adapters transport pinned FFmpeg state and its probability tables and
 deliver diagnostics. MQ initialization still assigns FFmpeg's fixed interval,
-code, raw-mode fields and the start pointer in C. The package declaration in
-`package.py` is opt-in while combined registered media qualification is pending.
+code, raw-mode fields and the start pointer in C. The [registered package](../../upstream/packages/jpeg2000_tier1.py) is in the combined build.
 
 On Apple M5, separate stock and patched executables used FFmpeg's original
 private codeblock and dequantization entry points and public MQ functions. They
@@ -24,6 +23,6 @@ samples, return values, emitted bytes and destination padding.
 Rebuild with `python3 ports/ffmpeg/jpeg2000/tier1/build.py OUT --core core
 --native core/.lake/build/bin/nativeC --no-local-exports`, apply
 `ffmpeg.patch` to the release, and configure with `--enable-libvive-j2k-tier1
---extra-cflags=-IOUT --extra-ldflags=-LOUT` (use absolute paths for OUT). The
-next check runs official JPEG 2000 FATE targets and compares media and encoded
-packets on M5 and physical Xeon with the family packages enabled.
+--extra-cflags=-IOUT --extra-ldflags=-LOUT` (use absolute paths for OUT).
+
+See the [codec guide](../README.md) for integrated M5 and Xeon comparisons.
