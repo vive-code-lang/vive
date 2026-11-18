@@ -18,7 +18,7 @@ extern c skipped job -> value = ff_vive_mf_skipped
 extern c next_info job -> partition skip = ff_vive_mf_next
 extern c mv_read job table offset -> x y = ff_vive_mf_read
 extern c mv_write job table offset x y = ff_vive_mf_write
-extern c full job ref table scale -> x y cost = ff_vive_mf_full
+extern c noescape full job ref table scale edit preds:mutbytes -> x y cost = ff_vive_mf_full
 extern c sub job kind ref x y cost -> mx my result = ff_vive_mf_sub
 extern c macro_score job ref x y -> cost = ff_vive_mf_mb
 extern c four_score job x y shift -> cost = ff_vive_mf_four
@@ -26,8 +26,8 @@ extern c field_score job ref bframe x y -> cost = ff_vive_mf_fields
 extern c bidir_score job -> cost = ff_vive_mf_bidir
 extern c moments job -> sum squares = ff_vive_mf_moments
 extern c residual job x y -> sse = ff_vive_mf_residual
-extern c mean_row job y mean = ff_vive_mf_mean_row
-extern c intra_pixels job -> cost = ff_vive_mf_intra
+extern c apply_scene job pred intra = ff_vive_mf_scene
+extern c intra_pixels job mean -> cost = ff_vive_mf_intra
 extern c statistics job which value = ff_vive_mf_statistics
 extern c mark job picture type = ff_vive_mf_mark
 extern c basis job block x y fx fy = ff_vive_mf_basis
@@ -45,17 +45,6 @@ private fn quotient a b -> q
 
 fn mpv_me_b_variance score -> variance
   return ((score*score+32768)&0xffffffff)>>16
-
-private fn root v -> result
-  lo,hi = 0,65536
-  value = v & 0xffffffff
-  while lo+1 < hi
-    mid = (lo+hi)>>1
-    if mid*mid <= value
-      lo = mid
-    else
-      hi = mid
-  return lo
 
 private fn spatial job preds table mode use_median shift first stride rightoff xmin xmax ymin ymax big
   left = if mode == 1 then 1 else 0-1
@@ -77,7 +66,7 @@ private fn costs job -> mb
 private fn scene job vard varc lambda
   p = mpv_signed_min(vard,varc-500+lambda*100)?
   i = varc-500+lambda*20
-  statistics(job,3,root(p)?-root(i)?)?
+  apply_scene(job,p,i)?
 
 private fn set_p job x y fill stride
   mv_write(job,1,0,x,y)?
@@ -94,7 +83,7 @@ fn mpv_me_pre_frame job preds -> score
   xmin,xmax,ymin,ymax = search_limits(job,0,16*mbx,16*mby)?
   reset_skip(job)?
   spatial(job,preds,1,1,1,shift,first,stride,0-1,xmin,xmax,ymin,ymax,big)?
-  x,y,d = full(job,0,1,65536>>shift)?
+  x,y,d = full(job,0,1,65536>>shift,edit preds)?
   mv_write(job,1,0,x<<shift,y<<shift)?
   return d
 
@@ -115,7 +104,7 @@ fn mpv_me_p_frame job preds
   x,y,d = 0,0,0
   if enabled
     spatial(job,preds,0,0,h263,shift,first,b8,2,xmin,xmax,ymin,ymax,big)?
-    x,y,d = full(job,0,1,65536>>shift)?
+    x,y,d = full(job,0,1,65536>>shift,edit preds)?
   vard = residual(job,x,y)?
   statistics(job,2,(vard+128)>>8)?
   texture = four && varc>12800 && vard>2560
@@ -158,9 +147,7 @@ fn mpv_me_p_frame job preds
     set_p(job,x,y,type != 4,b8)?
     intra_score = varc-500
     if sse == 0
-      for row in 0..16
-        mean_row(job,row,mean)?
-      intra_score = intra_pixels(job)?
+      intra_score = intra_pixels(job,mean)?
     intra_score += mb_factor*16+intra
     if ordered(intra_score)? < ordered(d)?
       type = 1
@@ -178,7 +165,7 @@ private fn one_way job preds ref table fcode enabled mismatch shift first stride
     spatial(job,preds,table,0,0,shift,first,stride,1,xmin,xmax,ymin,ymax,big)?
     distance = if ref then pb-pp else pb
     scale = quotient(distance*65536,pp<<shift)?
-    x,y,d = full(job,ref,1,scale)?
+    x,y,d = full(job,ref,1,scale,edit preds)?
   x,y,d = sub(job,0,ref,x,y,d)?
   if mismatch && skipped(job)? == 0
     d = macro_score(job,ref,x,y)?
@@ -210,9 +197,8 @@ private fn direct_search job preds partition shift first stride mbx mby width he
   direct_scope(job,1,xmin,xmax,ymin,ymax)?
   predictor(job,0,0)?
   spatial(job,preds,4,3,0,shift,first,stride,1,xmin,xmax,ymin,ymax,big)?
-  x,y,d = full(job,0,4,65536>>shift)?
-  mode = if shift == 2 then 2 else 1
-  x,y,d = sub(job,mode,0,x,y,d)?
+  x,y,d = full(job,0,4,65536>>shift,edit preds)?
+  x,y,d = sub(job,1,0,x,y,d)?
   if mismatch && skipped(job)? == 0
     d = macro_score(job,0,x,y)?
   _,_,_,_ = search_limits(job,1,16*mbx,16*mby)?
