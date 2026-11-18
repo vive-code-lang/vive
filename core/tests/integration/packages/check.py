@@ -88,7 +88,22 @@ def suite(work):
     sites = json.loads((work/"c/bounds.json").read_bytes())
     assert any(s["proved"] and "guarded" in s["procedure"] and "wire@1/lib.vive" in s["location"] for s in sites)
     assert any(not s["proved"] and "wire_5f_read" in s["procedure"] for s in sites)
-    clean, _ = build("clean")
+    header = work / "readers.h"
+    clean, _ = build("clean", "--header", header)
+    lib = work / "libreaders.a"
+    invoke(app, cache, "build", "--kind", "static", "-o", lib)
+    client = work / "client.c"
+    client.write_text("""#include "readers.h"
+int main(void) {
+    const uint8_t data[] = {1, 2, 3, 4};
+    uint64_t n = 0, used = 0;
+    return !vive_direct_read(data, sizeof(data), 0, &n, &used)
+        || vive_guarded_read(data, sizeof(data), 1, &n, &used)
+        || n != 0x04030201 || used != 4;
+}
+""")
+    subprocess.run(["cc", "-std=c11", "-Werror=implicit-function-declaration", client, lib, "-o", work/"readers"], check=True)
+    subprocess.run([work/"readers"], check=True)
     assert not clean["plan_rebuilt"] and not clean["checked"] and not clean["linked"]
     wire.write_text(original.replace("add output a 1", "add output a 2"))
     private, _ = build("private")

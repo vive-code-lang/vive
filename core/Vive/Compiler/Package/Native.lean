@@ -208,7 +208,12 @@ structure AccessRemark where
   proved : Bool
   deriving ToJson
 
-def render (recipe : Recipe) : Result (String × Array AccessRemark) := do
+structure NativeProduct where
+  code : String
+  header : Option String
+  remarks : Array AccessRemark
+
+def render (recipe : Recipe) : Result NativeProduct := do
   let sigs := SSA.signatures (recipe.bodies.map (·.decl))
   let graph := ByteLiterals.intern {
     records := recipe.records, procs := recipe.bodies.map (·.open sigs),
@@ -228,18 +233,20 @@ def render (recipe : Recipe) : Result (String × Array AccessRemark) := do
   let providers ← Native.checkForeignSymbols l symbol
   for (name,shape) in providers do decls := decls ++ [Native.foreignPrototype name shape]
   let unit ← l.render
-  let wrappers ← if recipe.host then do
+  let (wrappers, header) ← if recipe.host then do
     let q ← graph.procedure root
     let wrapper ← Native.HostABI.exportWrapper l.toModule q symbol concurrent false false
       (invalidInputs := recipe.entryRanges.map WordContract.invalidInput)
-    pure [wrapper.code]
-  else recipe.roots.mapM fun (n,s) => publicWorker l n s
+    pure ([wrapper.code], some wrapper.publicHeader)
+  else do
+    let workers ← recipe.roots.mapM fun (n,s) => publicWorker l n s
+    pure (workers, none)
   let mut remarks := #[]
   for worker in l.workerFrames do
     for h : pc in [:worker.proc.code.size] do
       if let some a := Optimizer.Access.atInstr worker.proc.code[pc] then
         remarks := remarks.push ⟨worker.proc.decl.name,pc,worker.proc.decl.body[pc]!.location,a.width,worker.toProcedure.inBounds pc⟩
   let code := {unit with declarations := decls ++ unit.declarations, definitions := unit.definitions ++ wrappers}
-  return (code.render,remarks)
+  return ⟨code.render, header, remarks⟩
 
 end Vive.Compiler.Package
