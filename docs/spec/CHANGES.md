@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 315 / contract 327 - private explicit-view resource type inference
+
+S-INFER-008 transports an exact prepared ordinary Source resource/finalizer fact
+only into one eligible private explicit-view type hole. Discovery must determine
+it before body inference/defaults; explicit scalar Result, scalar value extras,
+original private visibility and no authored effects remain required. No mode or
+result inference, family guessing, AST filling or count-profile authority is
+introduced. Existing Source identity/readonly/custody/scope/budget and complete
+Core checks remain; public/provider/generic and other owner holes stay explicit.
+No Core instruction/ABI/runtime metadata or performance/native theorem changes.
+
+Build and 60 focused methods exit 0. Initial 59-method focus exits 1 only for a new missing-result diagnostic expectation; corrected test preserves the original receipt, isolates the exact nominal conflict and adds the explicit count-profile fence. Runtime and supervisor exit 0: all 36 commands, 32 Reference and 64 native observations over eight independent histories repeated across explicit/inferred treatments and inline/shared O0/O2. Empty and populated reads, actual get refusal, denied initial/growth allocation, preserved contents, later mutation and release match independent complete output/raw/free-callback/live tuples. Exact private Vector type/view mode and public API match the explicit edition. Distinct Source nominals conflict; unresolved/scalar view holes, edit/default/public/return inference and readonly mutation/consumption remain refused. Original omitted-type AST cannot admit counted helpers. Core, grammar, lowering, ABI and production std.vector remain unchanged. No full/sanitizer, performance/size/token or native-theorem claim follows.
+See [qualification](../../surface/tests/inference/private-resource-views/QUALIFIED.md) for exact gates and original refusal history.
+
 ## Draft 314 / contract 326 - retained readonly resource count helpers
 
 S-ITER-004 admits one ordinary retained view formal beside S-ITER-002's existing

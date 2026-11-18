@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.314 / contract 326.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `95d9d2823d949f95487265066b654f5e8d5975a8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.315 / contract 327.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `95d9d2823d949f95487265066b654f5e8d5975a8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4732,6 +4732,22 @@ body-only edits refresh dependent instances despite unchanged headers. This adds
 no Core instruction, runtime generic representation, grant or theorem. The
 [qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) separates actual codec/Reference checks from
 native, joint-link and same-cache qualification.
+
+Surface [S-INFER-008](../../surface/spec/SPEC.md#s-infer-008) may resolve one
+private explicitly view-mode resource type hole before ordinary body inference
+and numeric defaults. The exact Source resource/finalizer and prepared ordinary
+carrier must already be determined by existing monomorphic discovery. Eligibility
+requires an ordinary private nongeneric Source body, explicit scalar Result,
+no authored effects and only scalar value inputs beside the view hole. Original
+public visibility remains authoritative after linking.
+
+This changes typed Source discovery, not Core transport. The original view mode,
+formal token and omitted annotation stay intact; count-profile permission cannot
+be manufactured by filling the AST. Exact Source identities, ordinary owner/
+signature/scope/budget checks, readonly forwarding and reference-drop obligations
+remain. Existing complete Core admission still verifies the concrete graph. The
+[bounded qualification](../../surface/tests/inference/private-resource-views/QUALIFIED.md) records actual control/candidate scope;
+no public/mode/result inference, Core instruction/ABI or native theorem is added.
 
 Surface [S-INFER-004](../../surface/spec/SPEC.md#s-infer-004) may also resolve
 one omitted private scalar result contract during watched signature discovery,

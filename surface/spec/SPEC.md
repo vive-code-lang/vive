@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.314 / contract 326.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `95d9d2823d949f95487265066b654f5e8d5975a8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.315 / contract 327.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `95d9d2823d949f95487265066b654f5e8d5975a8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2603,6 +2603,8 @@ these are module-route comparisons, not new numerical holdouts. It establishes
 no constructor-order/native theorem, source-cost or performance/deployment result.
 
 **S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
+S-INFER-008 separately admits a bounded private explicitly view-mode resource type
+hole; it does not infer modes or broaden the scalar/copyable rules above.
 
 <a id="s-outcome-008"></a>
 **S-OUTCOME-008 - Private record-bearing copyable outcomes.** A private
@@ -4129,6 +4131,41 @@ The [design](../design/package-numeric-schemes.md),
 source-absent consumers, joint linking and same-cache mutation. No Core IR, ABI,
 resource permission, theorem or performance claim is added.
 
+<a id="s-infer-008"></a>
+**S-INFER-008 - Private explicitly readonly resource input types.** A private
+ordinary monomorphic statement-bodied helper MAY omit the type of one explicitly
+written view parameter when its exact ordinary finalized Source resource type is
+determined before body inference and numeric defaults. The result MUST be an
+explicit scalar Result, no authored effect annotation is allowed, and every other
+parameter MUST resolve to a scalar value input under the existing inference rules.
+Original public/interface/provider/generic declarations are excluded even if
+linking hides their current visibility. No access mode or result contract is
+inferred by this exception.
+
+Existing monomorphic discovery MUST establish one exact named Source resource
+with its selected finalizer and prepared ordinary owner-carrier authority. The
+closed finalizer signature MUST take that exact resource and return scalar Result.
+Equal Core carriers, numeric defaults or a guessed resource family cannot supply
+the type. Every use/call MUST agree; ambiguity, conflicts or a scalar/record/
+owning-outcome/host/view-descriptor substitute reject. Before body inference, the
+eligible view-hole cell MUST already contain the validated resource fact. Only
+that original eligible formal cell may receive this resource fact; existing
+copyable/scalar discovery remains separate. Value/edit/take/resource-result holes
+and arbitrary unresolved locals gain no owner inference.
+
+The original explicit view mode, formal token and omitted-type AST remain intact;
+no annotation is inserted to manufacture parsed-profile authority. In particular,
+S-ITER-004's lexical resource-count gate still requires its explicit resource type.
+Exact Source nominal/finalizer/live-duty identities, ordinary one-owner/signature
+limits, module/scope/budget checks, no alias/reassignment and readonly edit/take
+forwarding guards remain. Existing typed calls, reference lifetime/drop and Core
+admission verify the resolved body; inference grants no new resource operation.
+
+The [qualification](../../surface/tests/inference/private-resource-views/QUALIFIED.md) keeps explicit/inferred controls, exact
+Source facts and real behavior receipts separate. No public contract, mode/return
+inference, count profile, AST filling, grammar, Core operation/ABI or performance/
+size/token/native theorem change follows.
+
 <a id="s-infer-004"></a>
 **S-INFER-004 - Private scalar return contracts.** In scalar-0, an ordinary
 private monomorphic statement-bodied function MAY omit `-> Type` when one exact
@@ -4184,6 +4221,8 @@ a missing parameter's entry contract. Conflicts and unresolved inputs reject;
 add an annotation when exact facts are insufficient. Existing scalar conversion
 inference remains unchanged. Opaque owners, owning outcomes, access modes,
 public input contracts and Core prototype inputs are never inferred here.
+S-INFER-008 separately permits one private explicitly view-mode ordinary resource
+type hole under prepared-finalizer and prebody-determination requirements.
 
 ```vive
 pass(work) -> Result[Value,Error] { return work; }

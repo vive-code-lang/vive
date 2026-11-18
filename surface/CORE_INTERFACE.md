@@ -823,3 +823,20 @@ readonly, scope and budget checks remain. The index uses the endpoint's exact
 nominal type; no bound by collection length is inferred. The
 [readonly count qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md)
 keeps real read refusal separate from early return. Production find remains unchanged.
+
+## Private explicit-view resource type inference
+
+S-INFER-008 resolves one eligible private explicit-view formal's exact Source
+ordinary resource type before ordinary body checking/defaults. Existing discovery
+may transport that resource fact only to its original eligible formal cell; the
+prepared selected finalizer must take the exact nominal and return scalar Result.
+Public/provider/generic, other modes and resource results do not gain inference.
+Scalar value input inference remains separate and unchanged.
+
+The original omitted annotation, explicit view mode and formal token remain.
+There is no AST filling, count-profile widening or carrier-based Source nominal
+equivalence. Existing concrete signatures, retained duty identity, readonly
+edit/take guard, reference drop and complete Core admission enforce the body.
+No Core operation, native ABI or ownership permission changes. The
+[private-view qualification](tests/inference/private-resource-views/QUALIFIED.md) records actual
+explicit/inferred evidence; it is not a global purity or native-refinement proof.

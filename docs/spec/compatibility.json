@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.314",
+  "edition": "0.1-draft.315",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 326,
+  "contract_revision": 327,
   "core_reviewed_commit": "95d9d2823d949f95487265066b654f5e8d5975a8",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14332,6 +14332,49 @@
         ".research-cache/evidence/readonly-count-helpers-linux-20261118-local/vive-count-readonly-focused-first-20261118/summary.json"
       ],
       "limits": "Ten finite matched histories, genuine reached get Err versus early return; no MAX extent/termination proof. No take/acquisition/stored-owning/pending/operation/failure-scope/extra-owner widening; readonly/drop/Core/grammar/lowerer/ABI/provider representation unchanged."
+    },
+    "private_resource_view_input_inference": {
+      "rule": "S-INFER-008",
+      "status": "qualified",
+      "packet_revision": "edbc258c6342988ee789fc5c272d88c35008fd8a",
+      "implementation_revision": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+      "qualification_source_revision": "4fe7de7cb27df93accca3fc676412f88ba6c5aa4",
+      "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+      "guide": "surface/tests/inference/private-resource-views/QUALIFIED.md",
+      "packet": "surface/tests/inference/private-resource-views/README.md",
+      "scope": "One private ordinary monomorphic explicit-view resource type hole, explicit scalar Result/no authored effects; other inputs scalar value with existing scalar inference. Exact Source ordinary resource/finalizer/prepared carrier fact determined before body/defaults and exported only to original eligible formal cell. Original mode/token/AST and profile authority unchanged.",
+      "qualification": "Build and 60 focused methods exit 0. Initial 59-method focus exits 1 only for a new missing-result diagnostic expectation; corrected test preserves the original receipt, isolates the exact nominal conflict and adds the explicit count-profile fence. Runtime and supervisor exit 0: all 36 commands, 32 Reference and 64 native observations over eight independent histories repeated across explicit/inferred treatments and inline/shared O0/O2. Empty and populated reads, actual get refusal, denied initial/growth allocation, preserved contents, later mutation and release match independent complete output/raw/free-callback/live tuples. Exact private Vector type/view mode and public API match the explicit edition. Distinct Source nominals conflict; unresolved/scalar view holes, edit/default/public/return inference and readonly mutation/consumption remain refused. Original omitted-type AST cannot admit counted helpers. Core, grammar, lowering, ABI and production std.vector remain unchanged. No full/sanitizer, performance/size/token or native-theorem claim follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 83.26744932599831
+        },
+        "initial_focus": {
+          "actual_exit": 1,
+          "methods": 59,
+          "note": "Incorrect new missing-result diagnostic expectation; original receipt preserved."
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 60,
+          "unittest_seconds": 3.542,
+          "supervised_seconds": 3.6290599450003356
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 16.431264509970788,
+          "counts": {
+            "commands": 36,
+            "Reference": 32,
+            "native": 64,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "note": "Eight independent histories across two source editions; unchanged physical observer. No sanitizer/full rerun."
+        }
+      },
+      "evidence": [],
+      "limits": "No original public/interface/provider/generic, mode/return/edit/take/value-owner inference, AST filling/count-profile widening, host/view descriptor/record/owning substitute, Core/ABI/runtime metadata or native-proof/performance claim."
     }
   }
 }
