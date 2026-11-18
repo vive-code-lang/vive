@@ -13,9 +13,8 @@ extern c fill job plane top value = vwf_fill
 extern c run_slices job component plane ox oy amount tint0 tint1 = vwf_jobs
 extern c outline job plane target extent start end offset envelope column top bg = vwf_outline
 extern c grid job plane component ox oy span = vwf_grid
-extern c lowpass job src dst sx sy index jobs = vwf_lowpass
-extern c tint_plane job plane sx sy tint index jobs = vwf_tint
-extern c components job p0 p1 p2 dst shift_x shift_y role index jobs = vwf_components
+extern c lowpass job src dst sx sy tint t0 t1 index jobs = vwf_lowpass
+extern c components job p0 p1 p2 shift_x shift_y index jobs = vwf_components
 
 private ambient scale f32.native_expr x0 * from_i32(x1)
 private ambient tint_scale f32.native_expr bits(0x3f000000) * (x0 + bits(0x3f800000)) * from_i32(x1)
@@ -80,10 +79,8 @@ fn waveform_slice job k p0 n filter display rgb hs vs has_chroma t0 t1 index job
   y0 = chroma(k,vs)?
   if !filter
     dst = if rgb || !display then p0 else 0
-    lowpass job p0 dst x0 y0 index jobs ?
-    if display && !rgb && has_chroma
-      tint_plane job 1 x0 y0 t0 index jobs ?
-      tint_plane job 2 x0 y0 t1 index jobs ?
+    tint = display != 0 && !rgb && has_chroma
+    lowpass job p0 dst x0 y0 tint t0 t1 index jobs ?
     return
   p1 = (p0 + 1) % n
   p2 = (p0 + 2) % n
@@ -91,10 +88,7 @@ fn waveform_slice job k p0 n filter display rgb hs vs has_chroma t0 t1 index job
   k2 = (k + 2) % n
   sx = x0 | (chroma(k1,hs)? << 8) | (chroma(k2,hs)? << 16)
   sy = y0 | (chroma(k1,vs)? << 8) | (chroma(k2,vs)? << 16)
-  outputs = if filter == 1 then 2 else if filter == 3 then 1 else 3
-  for role in 0..outputs
-    dst = if role == 0 then p0 else if role == 1 then p1 else p2
-    components job p0 p1 p2 dst sx sy role index jobs ?
+  components job p0 p1 p2 sx sy index jobs ?
 
 private fn background plane rgb alpha -> value
   if plane == 3 return alpha
