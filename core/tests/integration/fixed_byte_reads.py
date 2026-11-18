@@ -270,19 +270,18 @@ def borrowed_accesses():
 
 def rust_readers(core, work, fixture):
     exporter = core / "tools/rust_host.py"
-    modules = []
-    for name in dict.fromkeys(row[0] for row in mixed_accesses() if row[0] != "widths"):
-        rust = subprocess.check_output([exporter, "export", fixture, name], text=True)
-        modules.append(f"pub mod {name} {{\n{rust}\n}}")
+    names = dict.fromkeys(row[0] for row in mixed_accesses() if row[0] != "widths")
+    names["banked"] = None
+    entries = [arg for name in names for arg in (fixture, name, work / (name + ".rs"))]
+    subprocess.run([exporter, "export-many", *entries], check=True)
+    modules = [f"pub mod {name};" for name in names]
     calls = []
     for name, data, index, value, out, _ in mixed_accesses():
         if name == "widths":
             continue
         expected = "None" if out is None else f"Some({out})"
         calls.append(f"assert_eq!(readers::{name}::evaluate(&{list(data)}, {index}, {value}), {expected});")
-    saved = subprocess.check_output([exporter, "export", fixture, "banked"], text=True)
-    modules.append(f"pub mod saved {{\n{saved}\n}}")
-    calls.append("for x in [0, 23, u64::MAX] { assert_eq!(readers::saved::evaluate(x), Some(x)); }")
+    calls.append("for x in [0, 23, u64::MAX] { assert_eq!(readers::banked::evaluate(x), Some(x)); }")
     source = work / "readers.rs"
     source.write_text("\n".join(modules))
     library = work / "libreaders.rlib"
@@ -304,15 +303,16 @@ def check(core,cc,work,source,rows):
     record.write_text("".join(f"{name} {encode(data)} {mode} {v} {out if out is not None else '-'} {encode(after)}\n"
                               for name,data,mode,v,out,after in rows))
     subprocess.run(["lake","env","lean","--run",HERE/"Reference.lean",source,record],cwd=core,check=True)
+    names = dict.fromkeys(row[0] for row in rows)
+    entries = [arg for name in names for arg in (name, 'vive_probe_' + name)]
+    subprocess.run([core/'.lake/build/bin/nativeC', 'export-many', source, work, *entries], check=True)
+    lib = work/'probes.so'
+    subprocess.run([cc, '-std=c11', '-O2', '-shared', '-fPIC', '-I', core/'runtime',
+                    *sorted(work.glob('*.c')), '-o', lib], check=True)
+    library = C.CDLL(str(lib))
     calls = 0
     for name, group in itertools.groupby(sorted(rows, key=lambda row: row[0]), key=lambda row: row[0]):
-        emitted = work/(name+".c")
-        with emitted.open("w") as f:
-            subprocess.run([core/".lake/build/bin/nativeC","export",source,name,"vive_probe"],
-                           check=True,stdout=f)
-        lib = work/(name+".so")
-        subprocess.run([cc,"-std=c11","-O2","-shared","-fPIC","-I",core/"runtime",emitted,"-o",lib],check=True)
-        fn = C.CDLL(str(lib)).vive_probe
+        fn = getattr(library, 'vive_probe_' + name)
         fn.argtypes = [C.c_void_p,C.c_size_t,C.c_uint64,C.c_uint64,C.POINTER(C.c_uint64)]
         fn.restype = C.c_bool
         for _,data,mode,v,out,after in group:
