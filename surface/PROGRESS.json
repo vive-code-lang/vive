@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "f279772d50cbcfd61c9dd3a6711014d4227dba3f",
+  "reviewed_core_revision": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish current checkpoint; implement bounded local acyclic private-call type propagation under #434 after freezing EBML relay behavior and old-gate baseline.",
+  "next_milestone": "Publish current private-call graph checkpoint; then review/freeze ordinary-duty match packet and baseline its already-admitted two/three-owner controls before changing eligibility.",
   "milestones": [
     {
       "id": "S0",
@@ -257,15 +257,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.282",
-    "contract_revision": 294,
+    "edition": "0.1-draft.283",
+    "contract_revision": 295,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "f279772d50cbcfd61c9dd3a6711014d4227dba3f",
+    "reviewed_core_revision": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,19 +602,20 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S018 zero/one unchanged-duty scalar sites and native consumer freshness qualified; checkpoint publication pending, then continue planned implementation.",
+    "status": "Private call-graph inference, lazy collection and merged Core integration qualify at distinct pins; paired D283/C295/evidence checkpoint publication pending, then continue ordinary-duty composition.",
     "current_Core": {
-      "source_revision": "1c4b5de7bffc75eea024bf946a8b97229854e836",
+      "source_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e",
       "build_exit": 0,
-      "build_seconds": 84.18895726295887,
-      "focused_revision": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
-      "focused_methods": 84,
+      "build_seconds": 177.3328102339874,
+      "focused_methods": 91,
       "focused_exit": 0,
-      "unchecked_exit": 0,
-      "first_build_exit": 1,
-      "incoming_revision": "2ff00b1955705d56649a8f48ac10fbf3a3b45087",
-      "incoming_Source_methods": 79,
-      "incoming_Source_exit": 0
+      "focused_seconds": 10.838,
+      "native_parser_methods": 7,
+      "native_parser_exit": 0,
+      "native_consumer_exit": 0,
+      "logical_calls_exit": 0,
+      "frame_places_exit": 0,
+      "package_exit": 0
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -632,48 +633,26 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
-      "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
+      "revision": "f456bc5b32c5f3c87f71d5d472391359da95ca79",
+      "tools_source": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
       "actual_exit": 0,
       "supervisor_exit": 0,
-      "methods": 2946,
+      "methods": 2964,
       "failures": 0,
       "errors": 0,
       "skips": 0,
-      "test_seconds": 368.463,
-      "seconds": 371.3379989329842,
+      "test_seconds": 659.158,
+      "seconds": 664.6033874519635,
       "stable_head": true,
-      "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
-      "scope": "Historical completed full before S017/S018 and later Core intake; original incomplete459 remains unchanged. No fresh full after these changes."
+      "durable_events": 8892,
+      "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
+      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations."
     },
     "next": {
-      "task": "Publish current checkpoint; implement bounded local acyclic private-call type propagation under #434 after freezing EBML relay behavior and old-gate baseline.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/434",
-      "paths": [
-        "core/Vive/Source/PrivateTypes.lean",
-        "surface/tests/inference/private-package/"
-      ],
-      "constraints": "Exact caller anchors/formal equalities; no inferred mode, public, result/exit, generic, owner, import or foreign contracts. No new ABI/performance claim.",
-      "packet_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
-      "packet": "surface/tests/inference/private-call-graph/CONTRACT.md",
-      "baseline": {
-        "source_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
-        "tools_source": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
-        "actual_exit": 0,
-        "commands": 8,
-        "expected_exits": [
-          0,
-          0,
-          0,
-          0,
-          0,
-          0,
-          1,
-          1
-        ],
-        "candidate_refusal": "S_UNSUPPORTED: inferred private helpers cannot call authored procedures",
-        "scope": "Valid prerequisites and typed/default Core/package controls precede inferred refusal; no new runtime/implementation qualification."
-      }
+      "task": "Publish current private-call graph checkpoint; then review/freeze ordinary-duty match packet and baseline its already-admitted two/three-owner controls before changing eligibility.",
+      "proposed_packet": "surface/tests/resources/ordinary-duty-matches/",
+      "scope": "Preserve the entire already-admitted ordered list with per-duty eligibility; existing ownerLimit4 and narrower count/single-owner profiles remain. No arbitrary/unbounded acquisition, pending/scoped/retained/temporary/product or owning caller-ABI permission.",
+      "state": "Packet/design prepared in /tmp only; not yet frozen, implemented or target-qualified."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -698,17 +677,18 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "Upload, fresh download, every-member verification, isolated standard restore and optimized saved reader all exit0",
-      "group": "unchanged-scalar-match-linux-20261118",
-      "summary": "docs/research/results/unchanged-scalar-match-linux-20261118.json"
+      "status": "Private upload, fresh download, every member, isolated standard restore and optimized saved reader each exit0",
+      "group": "private-call-graph-linux-20261118",
+      "summary": "docs/research/results/private-call-graph-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
-      "owned_ELFs_retired": 16,
-      "runtime_allocated_bytes_recovered": 262144,
-      "debug_files_retired": 41,
-      "debug_allocated_bytes_recovered": 192512,
-      "Lean_cache": "2.7 GiB retained for active compilation; no active owned target consumers"
+      "owned_ELFs_retired": 18,
+      "elf_allocated_bytes_recovered": 294912,
+      "runtime_package_cache_allocated_bytes_recovered": 1695744,
+      "mutation_caches": "All three phase caches retired after final consumers, with exact receipts",
+      "Lean_cache": "2.7 GiB retained for active compilation",
+      "partial_synthetic_journal": "75 MB retained outside repository with the original timed-out test receipt; excluded from release payload"
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
@@ -716,50 +696,41 @@
       "pointer": "/active_work",
       "index": "surface/history/README.md"
     },
-    "unchanged_scalar_match": {
-      "issue": 464,
-      "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md",
-      "runtime_revision": "ced3c9b11e80188345393d78d490d845d7f5e2f5",
-      "tools_revision": "1c4b5de7bffc75eea024bf946a8b97229854e836",
-      "commands": 91,
-      "Reference": 16,
-      "native": 32,
-      "input_recipes": 2,
-      "Source_contexts": 2,
-      "contextual_cases": 4,
-      "native_finalizer_events": "unobserved",
-      "edition": "0.1-draft.282",
-      "contract_revision": 294
-    },
-    "native_consumer_freshness": {
-      "issue": 465,
-      "implementation": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
-      "original_integration_exit": 1,
-      "diagnosis": "cached13 versus independently expected fresh15; selected archive omitted from GNU ld2.43 depfile",
-      "mock_methods": 7,
-      "mock_exit": 0,
-      "gcc_integration_methods": 1,
-      "gcc_exit": 0,
-      "clang_integration_methods": 1,
-      "clang_exit": 0,
-      "limit": "Darwin/LLD mocked only; no compiler/ABI change"
-    },
-    "post_merge_intake": {
-      "revision": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
-      "upstream": "00b6d8bb1",
-      "build_exit": 0,
-      "build_seconds": 202.6542355430429,
-      "Source_methods": 84,
-      "Source_exit": 0,
-      "native_parser_methods": 7,
-      "native_parser_exit": 0,
-      "native_consumer_exit": 0,
-      "package_exit": 0,
-      "mixed_package_exit": 0,
-      "mixed_Reference": 12,
-      "mixed_native": 42,
-      "ambient_exit": 0,
-      "retention": "docs/research/results/core-intake-00b6-linux-20261118.json"
+    "private_call_graph": {
+      "issue": 434,
+      "guide": "surface/tests/inference/private-call-graph/QUALIFIED.md",
+      "packet_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
+      "implementation_revision": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+      "phases": [
+        "99d3ae6a1 initial",
+        "35157a9c4 lazy collection",
+        "9289fd876 merged Core intake"
+      ],
+      "per_phase": {
+        "commands": 18,
+        "Reference": 72,
+        "native": 144,
+        "same_input_recipes": 8,
+        "ELFs_retired": 6,
+        "cache_commands": 11,
+        "cache_admissions": 7,
+        "cache_semantic_refusals": 4
+      },
+      "first_full_failures": [
+        {
+          "revision": "99d3ae6a1",
+          "methods": 4,
+          "exit": 1
+        },
+        {
+          "revision": "4f517bec2",
+          "methods": 31,
+          "exit": 1
+        }
+      ],
+      "cause": "Synthetic scratch-parent prerequisites after private-state migration; test-only fixes and targeted12/8 passes preserved. Separate120-second journal attempt remains incomplete; no compiler change from these fixes.",
+      "edition": "0.1-draft.283",
+      "contract_revision": 295
     }
   },
   "history": {
@@ -1307,6 +1278,17 @@
           "independent_scalar_match"
         ],
         "reason": "Preserve completed S017 helper qualification exactly; current site certificate supersedes eligibility while retaining that cohort."
+      },
+      {
+        "revision": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "unchanged_scalar_match",
+          "native_consumer_freshness",
+          "post_merge_intake"
+        ],
+        "reason": "Preserve completed S018/native freshness and previous Core intake exactly; current context follows qualified private-call inference."
       }
     ]
   },

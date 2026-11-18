@@ -125,3 +125,7 @@ pinned; current active context follows duty-free resource-graph helpers.
 The completed S017 active context is retained at `87d0908a39adfe23f95e67661edc60f6acde6a4b`. Retrieve
 `surface/PROGRESS.json` at that revision for `/active_work/independent_scalar_match`;
 S018 preserves its original cohort and qualification through site-level eligibility.
+
+The completed S018/native freshness/current-intake active fields are retained at
+`f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`. The checkpoint JSON at that revision preserves their exact pins;
+the current context follows the separate private-call inference qualification.

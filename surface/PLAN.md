@@ -629,7 +629,7 @@ commands0 with16Reference/32native observations across two cleanup contexts.
 The unified site proof supersedes S017 function-only eligibility while preserving
 its cohort. No native finalizer event trace or performance gain is established.
 
-## Next: local private-call type propagation
+## Delivered: local private-call type propagation
 
 Continue [#434](https://github.com/vive-code-lang/vive/issues/434) in the production
 logical frontend. Extend the bounded private-header overlay from isolated leaf
@@ -648,3 +648,20 @@ package/source paths, then Reference/native behavior and same-cache edits.
 Compare complete authoring/setup/repair and compiler costs later; do not infer
 minimum2x or performance gain from fewer private annotations. Root owns the
 compiler integration; coordinate Source.Module changes with Jeff's team.
+
+The [qualification](tests/inference/private-call-graph/QUALIFIED.md) records the
+three exact compiler phases, eight unchanged recipes, independent refusal/cache
+checks and a completed 2,964-method full at its original pin. Typed/default
+parser work is deferred through ordinary Core demand-driven header loading;
+this is no measured compiler-speed or minimum whole-agent gain.
+
+## Next: ordinary resource lists at pure match sites
+
+Replace only S018's zero/one eligibility fence with the same per-duty predicate
+across the already-admitted ordered list. Keep the independent four-owner limit
+and narrower count/single-owner rules, ordered exact duty equality, full cleanup
+snapshots and pure subtree/callee checks. Pending, scoped, retained, temporary,
+product and owner-input/output boundaries remain separate. Freeze paired two-
+and three-Lease success/live-trap/partial-settlement/full-settlement actors with
+existing provider/model/observer origins and real native finalization events.
+No new grant, acquisition bound, native ABI or proof is implied by this plan.
