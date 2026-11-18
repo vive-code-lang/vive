@@ -1,5 +1,33 @@
 # Specification changes
 
+## Draft 280 / contract 292 — calls across modules and borrowed C records
+
+A framed call reads its parameter modes and ordered results from the declaration
+visible at the call site. Imported procedures and public C bindings use that
+contract. Package interfaces carry the logical signature with the physical
+frame. Rebuild compiled package images to record the parameter modes and both
+result lists. A call to a transitive public procedure now checks its declared
+modes. Supply `edit dst` for an edited argument or use `..` to forward it
+by name. `./dev signature` exposes the declaration and call forms. A
+propagated refusal can run a lexical sequence of checked cleanup statements.
+An inline `if` can transfer directly to a loop or a label.
+[Framed procedures](../../surface/spec/SPEC.md#physical-frame-procedures)
+
+The C exporter can map an immutable host schema to members of an application
+record. Clang determines the member layout. The host must supply initialized
+storage with valid extents throughout the borrow. The mapping declares which
+foreign calls preserve those projections. Export groups can describe their
+public declarations, providers, dependencies and reachable workers.
+[Host contract](../../core/spec/SPEC.md#vc-013)
+
+Byte planes and cursors describe checked rows and advancing reads. A failed
+publication returns the unfinished object to the caller for recovery or
+disposal. A numeric region can specify iteration order for a recurrence and
+explicit conversions for mixed inputs. Region planning tracks descriptor
+stability and payload effects. Grouping stores must preserve the written
+prefix on refusal. [Storage](../../core/spec/SPEC.md#vc-005) ·
+[Optimization](../../core/spec/SPEC.md#vc-016)
+
 ## Draft 279 / contract 291 — pure Result computations in numeric templates
 
 
@@ -4994,3 +5022,5 @@ Interface review at `2f52782fd60907863114e48cd68e123b80f192a7`: Reviewed363f91e0
 Interface review at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`: Review S-OUTCOME-016 scalar match AST, all visitors, known result contexts, explicit profile fences, selected vacant-slot writes and conservative joins; retain existing Core IR/ABI and finite numeric/effect evidence
 
 Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-003 all-arm template scopes and clone/call accounting plus pure scalar-payload Result intermediate/helper-result admission; retain scalar parameters, exact nominal specialization and transitive effect/provider refusals. Full2946 and runtime108 observed at5b8/tools e0d.
+
+Interface review at `4e715088f8e64e5ba6e5e0dfba2bbf73b96b8124`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
