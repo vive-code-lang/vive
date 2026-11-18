@@ -4145,5 +4145,14 @@
       "inventory": "docs/artifacts/inventories/independent-scalar-match-linux-20261118.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "typed-clients-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "typed-clients-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-17-typed-clients/raw",
+      "bytes": 1310202,
+      "source_revision": "3e204aa16be8e0e96ee6268a497e12b4ad0ec9e9"
+    }
   ]
 }
