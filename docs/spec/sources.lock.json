@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f279772d50cbcfd61c9dd3a6711014d4227dba3f",
+  "reviewed_commit": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2779,5 +2779,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed the merged D282/C294 admission rules for pure scalar matches with unchanged duties alongside demand-driven framed call inference and shared package lookups."
+  "review_reason": "Review exact private formal-cell inference, lazy relay collection, demand-driven Source header caching and shared call resolution; preserve explicit modes, readonly effects, both exits and pinned native/full qualifications"
 }

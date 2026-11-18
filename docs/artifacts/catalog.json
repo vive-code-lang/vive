@@ -4183,5 +4183,15 @@
       "directory": "benchmarks/results/2026-11-17-module-interfaces",
       "source_revision": "67f2e8300eef0a7cdea148cdca4f447477d6f6be"
     }
+  ],
+  "private-call-graph-linux-20261118": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "private-call-graph-linux-20261118.tar.gz",
+      "bytes": 1147425,
+      "directory": ".research-cache/evidence/pattern-in-scope/private-call-graph-linux-20261118",
+      "inventory": "docs/artifacts/inventories/private-call-graph-linux-20261118.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

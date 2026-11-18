@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.282 / contract 294.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f279772d50cbcfd61c9dd3a6711014d4227dba3f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.283 / contract 295.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -370,12 +370,37 @@ the required positions and reject older images lacking the mandatory field.
 The conservative effect rule can refuse identity writes and restoration; it is
 not a complete semantic noninterference decision procedure or a native theorem.
 
-A bounded Source header overlay may resolve omitted private word-input types
-from explicitly typed physical caller places before either header pass. Core
-receives the same concrete declaration and checks its original modes, custody,
-readonly obligations and both exits. This is frontend equality inference, not a
-new Core type, ABI, implicit copy or admission exemption. Public/foreign and
-resource contracts retain their explicit requirements; ambiguous inputs refuse.
+The Source header overlay in Surface [S-FRAME-001](../../surface/spec/SPEC.md#physical-frame-procedures)
+may resolve omitted private word-input types through a local acyclic private
+call component. Explicit header/default contracts and typed physical caller
+places ground cells; direct private calls connect exact declaration/parameter
+cells. Eligible typed intermediate headers also participate and can anchor the
+chain. Unresolved cells, exact conflicts, ambiguous selected names and directed
+cycles refuse. New private edges require all participating formal annotations
+to be absent or exactly `word`; non-word/owning frames retain fully annotated
+ordinary admission. No-hole files bypass this inference prepass, and unrelated
+valid typed generic/inline/signature-backed declarations keep their path.
+
+Supported logical edges are bare parenthesized call statements with direct
+formal actuals and optional propagation. Existing mode markers are parsed;
+normal call binding checks them. This is not permission for arbitrary call
+expressions, `invoke`, nested calls, imported/foreign graphs or inferred modes,
+results, exits, effects, generics or owners. Lexical candidate discovery is
+followed by actual supported-statement parsing, not a formal name-resolution
+proof. Adjacency worklists are O(V + E) after discovery, with source-sized
+worklists and no new hard cap or measured compile-time claim.
+
+Both cached header passes receive the same solved per-line overlay and original
+source sites. Core receives ordinary concrete declarations and checks original
+modes, custody, readonly obligations and both exit masks. No Core type,
+instruction, ABI, implicit copy, provider grant or admission exemption is added.
+The original call-free cohort retains its own historical evidence.
+
+The packet frozen at `ecefa8fe3` meets eight expected baseline statuses using tools `68d06c8a2`. At implementation/tools `99d3ae6a1`, all five tools build with exit 0 in 75.679958 seconds, and 91 focused methods exit 0 in 11.970 unittest seconds. Each explicit, defaulted and inferred lane passes six commands, 24 Reference and 48 native observations over the same eight input recipes, with O0/O2 and retired executables. At each optimization level, the complete ELFs are byte-identical across the three lanes. Eleven cache steps match seven admissions and four intended refusals; logical-call, frame/generic/loan and package integrations also exit 0. Lazy collection at `35157a9c4` separately passes its build, 91 focused methods and the same runtime/cache/integration matrix. The merged Core update at `9289fd876` separately passes its build, 91 focused methods, that matrix and the native-link parser/consumer checks. Repeated phases and accessors are not additional independent input histories. Native accessors expose helper refusal through a status word with full partial-write values; this is not a direct native helper-refusal ABI qualification. The qualification guide retains original setup, incomplete-budget and preparation failures separately. A completed full at source `f456bc5b3` / tools `99d3ae6a1` passes 2,964 methods with zero failures, errors or skips: actual test and supervisor exits 0, 659.158 unittest / 664.603387 supervised seconds, and 8,892 durable start/success/stop events. This run precedes lazy collection `35157a9c4` and Core merge `9289fd876`; no fresh full at either followup is claimed. Original failed and incomplete attempts remain unchanged.
+Helper refusal status and partial marker/width writes are separate observable
+values; three accessor runs do not constitute three new input recipes.
+[Private-call qualification](../../surface/tests/inference/private-call-graph/QUALIFIED.md) is finite and supplies no
+native theorem or whole-agent, token, speed or binary-size claim.
 
 Surface S-MODULE-014 additionally admits a bounded authored helper that directly
 returns an existing checked stored owning outcome. One ordinary consumed input

@@ -1,0 +1,142 @@
+{
+  "version": 1,
+  "status": "Independent literal histories; new packet inference/admission/Reference/native unrun",
+  "input_order": [
+    "byte",
+    "maximum",
+    "marker_seed",
+    "width_seed"
+  ],
+  "cases": [
+    {
+      "id": "E01-one-byte",
+      "inputs": [
+        128,
+        8,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "marker": 128,
+        "width": 1
+      }
+    },
+    {
+      "id": "E02-eight-bytes",
+      "inputs": [
+        1,
+        8,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "marker": 1,
+        "width": 8
+      }
+    },
+    {
+      "id": "E03-refuse-after-eighth-write",
+      "inputs": [
+        1,
+        7,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "marker": 1,
+        "width": 8
+      }
+    },
+    {
+      "id": "E04-refuse-after-second-write",
+      "inputs": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "marker": 64,
+        "width": 2
+      }
+    },
+    {
+      "id": "E05-zero-byte-retains-seeds",
+      "inputs": [
+        0,
+        8,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "marker": 9223372036854775808,
+        "width": 18446744073709551615
+      }
+    },
+    {
+      "id": "E06-zero-maximum-retains-seeds",
+      "inputs": [
+        1,
+        0,
+        18446744073709551615,
+        9223372036854775808
+      ],
+      "expected": {
+        "ok": false,
+        "marker": 18446744073709551615,
+        "width": 9223372036854775808
+      }
+    },
+    {
+      "id": "E07-nine-maximum-retains-seeds",
+      "inputs": [
+        1,
+        9,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "expected": {
+        "ok": false,
+        "marker": 9223372036854775808,
+        "width": 18446744073709551615
+      }
+    },
+    {
+      "id": "E08-full-word-byte",
+      "inputs": [
+        18446744073709551615,
+        8,
+        18446744073709551615,
+        9223372036854775808
+      ],
+      "expected": {
+        "ok": true,
+        "marker": 128,
+        "width": 1
+      }
+    }
+  ],
+  "observers": {
+    "ebml_width_status": {
+      "ok": true,
+      "value": "1 iff helper OK; otherwise 0"
+    },
+    "ebml_width_marker": {
+      "ok": true,
+      "value": "complete expected marker"
+    },
+    "ebml_width_width": {
+      "ok": true,
+      "value": "complete expected width"
+    }
+  },
+  "limits": [
+    "Eight histories; three repeated scalar accessors are observations, not independent histories.",
+    "Full unsigned64 scalar payloads; no packing, u8 narrowing or host input-region write claim."
+  ]
+}

@@ -1,0 +1,3 @@
+proc imported_identity in value:word ok value err value
+  return ok
+end

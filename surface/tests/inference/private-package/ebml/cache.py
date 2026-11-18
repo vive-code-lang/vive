@@ -73,7 +73,27 @@ def snapshot(cache):
         files=[dict(name=p.name, bytes=p.stat().st_size) for p in sorted(cache.iterdir()) if p.is_file()])
 
 
-def main():
+def admission_steps():
+    """The original nine-step caller/header/body invalidation sequence."""
+    return [
+        dict(id='cold', source='original', exit=0),
+        dict(id='warm', source='original', exit=0, warm=True),
+        dict(id='remove-all-caller-evidence', source='no_calls', exit=1,
+             diagnostic=['S_INFERENCE','unresolved private type hole']),
+        dict(id='restore-after-no-calls', source='original', exit=0),
+        dict(id='conflicting-caller-local', source='conflicting_local', exit=1,
+             diagnostic=['S_TYPE','incompatible contracts','word','bool']),
+        dict(id='restore-after-conflict', source='original', exit=0),
+        dict(id='readonly-helper-body-write', source='readonly_body', exit=1,
+             diagnostic=["logical input 'byte' requires edit"]),
+        dict(id='restore-after-body-write', source='original', exit=0),
+        dict(id='final-warm', source='original', exit=0, warm=True),
+    ]
+
+
+def main(*, here=HERE, packet=PACKET, make_versions=versions,
+         make_steps=admission_steps, extra_inputs=(), extra_frozen=()):
+    HERE, PACKET = Path(here).resolve(), packet
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--revision', required=True)
@@ -104,16 +124,17 @@ def main():
         require(args.package_core.is_absolute() and args.package_core.is_file() and os.access(args.package_core,os.X_OK),
                 'absolute executable prebuilt packageCore required')
         inputs = [Path(__file__).resolve(), HERE/'type-holes.vive', HERE/'vive.toml', HERE/'ORIGINS.json',
-                  ROOT/'vive', *sorted((ROOT/'core/tools/packages').glob('*.py'))]
+                  ROOT/'vive',*extra_inputs,*[HERE/name for name in extra_frozen],
+                  *sorted((ROOT/'core/tools/packages').glob('*.py'))]
         blobs = {}
         for path in inputs:
             relative = path.relative_to(ROOT).as_posix()
             require(path.read_bytes() == git('show',revision+':'+relative), 'input differs from Git: '+relative)
             blobs[relative] = git('rev-parse',revision+':'+relative).decode().strip()
-        for name in ('type-holes.vive','vive.toml','ORIGINS.json'):
+        for name in dict.fromkeys(('type-holes.vive','vive.toml','ORIGINS.json',*extra_frozen)):
             relative = (HERE/name).relative_to(ROOT).as_posix()
             require((HERE/name).read_bytes() == git('show',PACKET+':'+relative), 'frozen packet changed: '+name)
-        source_versions = versions((HERE/'type-holes.vive').read_bytes())
+        source_versions = make_versions((HERE/'type-holes.vive').read_bytes())
         retained = out/'inputs';retained.mkdir()
         for name, data in source_versions.items():
             (retained/(name+'.vive')).write_bytes(data)
@@ -125,26 +146,15 @@ def main():
         manifest_path = package/'vive.toml'
         manifest_path.write_text(manifest.replace('"explicit.vive"','"candidate.vive"',1))
         command = list(map(str,[ROOT/'vive','package','check',package,'--cache',cache]))
-        steps = [
-            dict(id='cold', source='original', exit=0),
-            dict(id='warm', source='original', exit=0, warm=True),
-            dict(id='remove-all-caller-evidence', source='no_calls', exit=1,
-                 diagnostic=['S_INFERENCE','unresolved private type hole']),
-            dict(id='restore-after-no-calls', source='original', exit=0),
-            dict(id='conflicting-caller-local', source='conflicting_local', exit=1,
-                 diagnostic=['S_TYPE','incompatible contracts','word','bool']),
-            dict(id='restore-after-conflict', source='original', exit=0),
-            dict(id='readonly-helper-body-write', source='readonly_body', exit=1,
-                 diagnostic=["logical input 'byte' requires edit"]),
-            dict(id='restore-after-body-write', source='original', exit=0),
-            dict(id='final-warm', source='original', exit=0, warm=True),
-        ]
+        steps = make_steps()
+        counts = dict(commands=len(steps),accepted=sum(s["exit"]==0 for s in steps),
+                      semantic_refusals=sum(s["exit"]!=0 for s in steps))
         frozen = inputs+[manifest_path,*sorted(retained.glob('*.vive'))]
         hashes = {str(path):digest(path) for path in frozen}
         tools = [args.package_core, Path(sys.executable).resolve()]
         stats = {str(path):(path.stat().st_size,path.stat().st_mtime_ns) for path in tools}
         plan = dict(revision=revision,tools_source_declared=args.tools_source,packet_revision=PACKET,
-            argv=command,steps=steps,expected=dict(commands=9,accepted=6,semantic_refusals=3),
+            argv=command,steps=steps,expected=counts,
             versions={name:dict(path=str(retained/(name+'.vive')),sha256=hashlib.sha256(data).hexdigest(),
                 bytes=len(data)) for name,data in source_versions.items()},
             scope='Warm typed-package source/header context invalidation only. No program/native execution, token benefit, timing comparison or broader inference claim.',
@@ -182,7 +192,8 @@ def main():
                     try:
                         stdout,stderr = child.communicate(timeout=600)
                     except (subprocess.TimeoutExpired,KeyboardInterrupt) as error:
-                        os.killpg(child.pid,signal.SIGKILL)
+                        try:os.killpg(child.pid,signal.SIGKILL)
+                        except ProcessLookupError:pass
                         stdout,stderr = child.communicate()
                         record.update(interrupted=isinstance(error,KeyboardInterrupt),timed_out=isinstance(error,subprocess.TimeoutExpired))
                     record.update(exit=child.returncode,stdout=stdout,stderr=stderr,seconds=time.monotonic()-started)
@@ -206,7 +217,8 @@ def main():
                         require(all(actual.get(key) == [] for key in ('checked','admitted_packages','refreshed_packages')),
                                 step['id']+': unchanged warm cache did not reuse admission')
             guard(source_versions['original'])
-            report.update(status='passed',counts=dict(commands=len(report['commands']),accepted=6,semantic_refusals=3))
+            require(len(report['commands'])==counts['commands'],'incomplete cache sequence')
+            report.update(status='passed',counts=counts)
             files_owned = [path for path in cache.rglob('*') if path.is_file()]
             report['retired'].append(dict(path=str(cache),bytes=sum(p.stat().st_size for p in files_owned),
                 allocated=sum(p.stat().st_blocks*512 for p in files_owned),kind='owned package cache after final consumer'))

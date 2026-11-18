@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "status": "Prospective independent static refusals; no new targets run",
+  "cases": [
+    {
+      "id": "no-anchor",
+      "source": "refused/no-anchor.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "Both relay edges exist but no explicit header or physical caller anchors the twelve cells. Body literals must not supply word defaults.",
+      "expected_code": "S_INFERENCE"
+    },
+    {
+      "id": "conflicting-word-bool",
+      "source": "refused/conflicting-word-bool.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "Existing callers require word; another exact caller requires bool at maximum. No coercion, last-call choice or body fallback.",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "self-cycle",
+      "source": "refused/self-cycle.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "An anchored graph is still recursive. Inferred private-call graphs remain acyclic.",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "mutual-cycle",
+      "source": "refused/mutual-cycle.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "The route/step cycle cannot be hidden by the additional acyclic leaf edge or physical anchors.",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "mixed-exact-nominals",
+      "source": "refused/mixed-exact-nominals.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "Two exact nominal contracts with identical one-word fields must not collapse to word or to each other. No nominal inference permission is proposed.",
+      "expected_code": "S_TYPE"
+    },
+    {
+      "id": "readonly-mode",
+      "source": "refused/readonly-mode.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "Inferred byte stays readonly. A real scalar write cannot cause implicit edit-mode inference.",
+      "type_phase": "May solve word types; normal mode/admission checks must still refuse."
+    },
+    {
+      "id": "public-header-hole",
+      "source": "refused/public-header-hole.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "Public missing types remain explicit-boundary errors. Known callers do not authorize public header inference."
+    },
+    {
+      "id": "unsupported-import",
+      "source": "refused/unsupported-import.vive",
+      "control": "controls/import-explicit.vive",
+      "expected": "refuse",
+      "reason": "First graph-inference profile requires local declaration/call metadata; an actual valid dependency is supplied rather than a missing-file refusal.",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "unsupported-foreign",
+      "source": "refused/unsupported-foreign.vive",
+      "control": "controls/foreign-explicit.vive",
+      "expected": "refuse",
+      "reason": "A valid unused foreign declaration cannot acquire inferred private-call permission. The explicit control retains the declaration.",
+      "expected_code": "S_UNSUPPORTED"
+    },
+    {
+      "id": "custody-type-hole",
+      "source": "refused/custody-type-hole.vive",
+      "control": "explicit.vive",
+      "expected": "refuse",
+      "reason": "Missing types on an authored take parameter remain forbidden. This tests the annotation boundary, not a newly admitted owning-body or ABI control."
+    }
+  ],
+  "limits": [
+    "Exact codes are fixed only where the proposed constraint/admission policy determines them. Remaining rows retain a semantic refusal contract without inventing a stable diagnostic.",
+    "Refusals are not runtime histories. Preserve old EBML files and failed receipts; do not weaken controls based on observed implementation behavior."
+  ]
+}

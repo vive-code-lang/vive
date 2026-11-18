@@ -1,0 +1,91 @@
+"""Exact local helper type propagation; actual Core admission, no model oracle."""
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[3]
+PACKET = ROOT / 'surface/tests/inference/private-call-graph'
+
+
+class PrivateCallGraph(unittest.TestCase):
+    def check(self, path):
+        return subprocess.run([ROOT/'core/.lake/build/bin/vive', 'check', path],
+                              text=True, capture_output=True, timeout=120)
+
+    def test_explicit_default_and_holes_admit_same_seven_procedures(self):
+        for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
+            with self.subTest(lane=name):
+                result = self.check(PACKET/name)
+                self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                self.assertIn('checked 7 procedures', result.stdout)
+
+    def test_public_interface_is_unchanged_by_private_type_omission(self):
+        interfaces = []
+        for name in ('explicit.vive', 'default.vive', 'type-holes.vive'):
+            result = subprocess.run([ROOT/'core/.lake/build/bin/declarations', '--snapshot', PACKET/name],
+                                    text=True, capture_output=True, timeout=120)
+            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+            interfaces.append(json.loads(result.stdout)['interface'])
+        self.assertEqual(interfaces[0], interfaces[1])
+        self.assertEqual(interfaces[0], interfaces[2])
+
+    def test_literal_histories_retain_full_refusal_values(self):
+        current = (PACKET/'CASES.json').read_bytes()
+        original = (ROOT/'surface/tests/inference/private-package/ebml/CASES.json').read_bytes()
+        self.assertEqual(current, original)
+        rows = json.loads(current)['cases']
+        self.assertEqual(len(rows), 8)
+        self.assertTrue(any(not row['expected']['ok'] and row['expected']['width'] > 1 for row in rows))
+        self.assertTrue(any(max(row['inputs']) > (1 << 63) for row in rows))
+
+    def test_only_private_type_annotations_differ_between_treatments(self):
+        explicit = (PACKET/'explicit.vive').read_text()
+        candidate = (PACKET/'type-holes.vive').read_text()
+        stripped = ''.join(line.replace(':word', '') if line.startswith('private fn ') else line
+                           for line in explicit.splitlines(keepends=True))
+        self.assertEqual(candidate, stripped)
+        self.assertEqual(explicit.count(':word') - candidate.count(':word'), 12)
+
+    def test_refusal_prerequisites_have_valid_explicit_controls(self):
+        packet = json.loads((PACKET/'REFUSALS.json').read_text())
+        for control in sorted({row['control'] for row in packet['cases']}):
+            with self.subTest(control=control):
+                result = self.check(PACKET/control)
+                self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_explicit_intermediate_header_can_anchor_the_same_chain(self):
+        source = (PACKET/'type-holes.vive').read_text()
+        original = 'private fn width_step(byte, maximum, edit marker, edit width)\n'
+        annotated = 'private fn width_step(byte:word, maximum:word, edit marker:word, edit width:word)\n'
+        self.assertEqual(source.count(original), 1)
+        source = source.replace(original, annotated)
+        no_calls = source
+        mutation = json.loads((PACKET/'MUTATIONS.json').read_text())['versions'][0]
+        self.assertEqual(mutation['id'], 'no_calls')
+        for edit in mutation['edits']:
+            self.assertEqual(no_calls.count(edit['old']), edit['count'])
+            no_calls = no_calls.replace(edit['old'], edit['new'])
+        with tempfile.TemporaryDirectory() as temporary:
+            for name, text in (('typed-step', source), ('typed-step-without-physical-calls', no_calls)):
+                with self.subTest(case=name):
+                    path = Path(temporary)/(name+'.vive')
+                    path.write_text(text)
+                    result = self.check(path)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+
+    def test_independent_refusal_sources_remain_refused(self):
+        packet = json.loads((PACKET/'REFUSALS.json').read_text())
+        for row in packet['cases']:
+            with self.subTest(case=row['id']):
+                result = self.check(PACKET/row['source'])
+                self.assertNotEqual(result.returncode, 0, result.stdout+result.stderr)
+                if row.get('code'):
+                    self.assertIn(row['code'], result.stdout+result.stderr)
+                if row.get('expected_code'):
+                    self.assertIn(row['expected_code'], result.stdout+result.stderr)
+
+
+if __name__ == '__main__':
+    unittest.main()

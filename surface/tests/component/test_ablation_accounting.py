@@ -215,7 +215,8 @@ class AblationAccounting(unittest.TestCase):
     def test_cli_failure_retains_request_without_measurements_or_overwrite(self):
         # Only ignored owned scratch files and read-only Git guards are used.
         # The synthetic failed gate performs no receipt/compiler/token work.
-        with tempfile.TemporaryDirectory(dir=account.ROOT / '.local/object-model-research') as temporary:
+        # This synthetic output needs ignored scratch, never prior private state.
+        with tempfile.TemporaryDirectory(dir=account.ROOT / '.local') as temporary:
             owned = Path(temporary)
             output = owned / 'failed'
             argv = ['--main', 'synthetic-main', '--controlled', 'synthetic-controlled',

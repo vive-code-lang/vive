@@ -1,0 +1,40 @@
+{
+  "schema": "private-call-graph-origins-1",
+  "status": "Independent packet before implementation or target runs",
+  "references": {
+    "explicit.vive": {
+      "path": "surface/tests/inference/private-package/ebml/explicit.vive",
+      "sha256": "3c8d43ef5d43204a5e81b41998dfbc69e4603cb2c77ac196c55c99e176cbc9f0",
+      "git_blob": "6ab45c34f16c4703c7f50a66858e601f7ba8619e"
+    },
+    "type-holes.vive": {
+      "path": "surface/tests/inference/private-package/ebml/type-holes.vive",
+      "sha256": "0e352a64966422fab9f80f6d1d24e283b54899529c411e48225b0e89563b70e7",
+      "git_blob": "3f4a5cb8b8efe3bc600aaf823b28b7fed700ae63"
+    },
+    "default.vive": {
+      "path": "surface/tests/inference/private-package/ebml/default.vive",
+      "sha256": "91195dae815bf445045d640410cbae06c3e39f5e5c441c608ba9963b75a80653",
+      "git_blob": "eacceb9c87c06552608f759124d1d1b2d6afb982"
+    },
+    "CASES.json": {
+      "path": "surface/tests/inference/private-package/ebml/CASES.json",
+      "sha256": "50eed7453535e46b77725f8a6e6dcf346b10e01b8c79529d741d422918250368",
+      "git_blob": "25cc8175c67cc0f992bd50d2a576bccf10e0c8b4"
+    },
+    "ORIGINS.json": {
+      "path": "surface/tests/inference/private-package/ebml/ORIGINS.json",
+      "sha256": "27e0cdc80b5f43c8779f4bc7ff553fc4b64d4a0f3d70a48fe690e2ea13ce0c94",
+      "git_blob": "b3e970efa832d0930bc63f5a08f488df6717dd2a"
+    },
+    "vive.toml": {
+      "path": "surface/tests/inference/private-package/ebml/vive.toml",
+      "sha256": "9fc9292dee8adb3d66273eee81fcf573fbba4ddc1ce40b0f9b0ded79bf7d5cb2",
+      "git_blob": "3f4d531e8e66c8886ecf4143d91494510fd5f0a8"
+    }
+  },
+  "leaf_body_sha256": "6e4b8235084fb21a93c3687c04af971feaf057552059376664fb8256aa604470",
+  "preserved": "Exact original indented EBML leaf body and all eight expected histories; original origins copied byte-for-byte as EBML-ORIGINS.json.",
+  "authored": "Two ordinary private logical relay declarations and their edit-qualified calls; existing physical callers routed only to width_route; explicit/hole/default headers and static refusal neighbors.",
+  "scope": "Local monomorphic physical word input inference only. Modes, results, exits, public/foreign interfaces, nominal/loan/custody/generic contracts remain explicit."
+}

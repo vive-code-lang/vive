@@ -1,0 +1,155 @@
+{
+  "schema": "private-call-graph-cache-mutations-1",
+  "status": "independent prospective mutations; no target execution",
+  "base": "type-holes.vive",
+  "versions": [
+    {
+      "id": "no_calls",
+      "from": "original",
+      "edits": [
+        {
+          "old": "  call width_route byte maximum marker width -> success refused\n",
+          "new": "  jump success\n",
+          "count": 1
+        },
+        {
+          "old": "  call width_route byte maximum marker width -> observed refused\n",
+          "new": "  jump observed\n",
+          "count": 1
+        },
+        {
+          "old": "  call width_route byte maximum marker width -> observed observed\n",
+          "new": "  jump observed\n",
+          "count": 2
+        }
+      ],
+      "purpose": "Remove all four physical root calls, keeping private chain/bodies/headers unchanged. All-hole private chain must not inherit stale caller word evidence."
+    },
+    {
+      "id": "conflicting_local",
+      "from": "original",
+      "edits": [
+        {
+          "old": "  locals marker:word width:word\n",
+          "new": "  locals marker:bool width:word\n",
+          "count": 3,
+          "replacements": 1
+        }
+      ],
+      "purpose": "Contradict the private call chain from one explicitly typed observer local."
+    },
+    {
+      "id": "typed_step_conflict",
+      "from": "conflicting_local",
+      "edits": [
+        {
+          "old": "private fn width_step(byte, maximum, edit marker, edit width)\n",
+          "new": "private fn width_step(byte:word, maximum:word, edit marker:word, edit width:word)\n",
+          "count": 1
+        }
+      ],
+      "purpose": "An intermediate explicit header anchors word types but cannot mask the contradictory caller local."
+    },
+    {
+      "id": "readonly_body",
+      "from": "original",
+      "edits": [
+        {
+          "old": "private fn ebml_width(byte, maximum, edit marker, edit width)\n",
+          "new": "private fn ebml_width(byte, maximum, edit marker, edit width)\n  add(byte, byte, 1)\n",
+          "count": 1
+        }
+      ],
+      "purpose": "A private leaf body edit must invalidate cached admission and preserve readonly input checks."
+    }
+  ],
+  "steps": [
+    {
+      "id": "cold",
+      "source": "original",
+      "exit": 0
+    },
+    {
+      "id": "warm",
+      "source": "original",
+      "exit": 0,
+      "warm": true
+    },
+    {
+      "id": "remove-all-caller-evidence",
+      "source": "no_calls",
+      "exit": 1,
+      "diagnostic": [
+        "S_INFERENCE",
+        "unresolved private type hole"
+      ]
+    },
+    {
+      "id": "restore-after-no-calls",
+      "source": "original",
+      "exit": 0
+    },
+    {
+      "id": "conflicting-caller-local",
+      "source": "conflicting_local",
+      "exit": 1,
+      "diagnostic": [
+        "S_TYPE",
+        "incompatible contracts",
+        "word",
+        "bool"
+      ]
+    },
+    {
+      "id": "restore-after-conflict",
+      "source": "original",
+      "exit": 0
+    },
+    {
+      "id": "intermediate-header-keeps-caller-conflict",
+      "source": "typed_step_conflict",
+      "exit": 1,
+      "diagnostic": [
+        "S_TYPE",
+        "incompatible contracts",
+        "word",
+        "bool"
+      ]
+    },
+    {
+      "id": "restore-after-explicit-header-conflict",
+      "source": "original",
+      "exit": 0
+    },
+    {
+      "id": "readonly-helper-body-write",
+      "source": "readonly_body",
+      "exit": 1,
+      "diagnostic": [
+        "logical input 'byte' requires edit"
+      ]
+    },
+    {
+      "id": "restore-after-body-write",
+      "source": "original",
+      "exit": 0
+    },
+    {
+      "id": "final-warm",
+      "source": "original",
+      "exit": 0,
+      "warm": true
+    }
+  ],
+  "expected": {
+    "commands": 11,
+    "accepted": 7,
+    "semantic_refusals": 4
+  },
+  "limits": [
+    "Caller/header/body admission invalidation only; no native execution or changed behavior cohort.",
+    "After restoring the all-hole source, removing all physical callers is unanchored. The typed-intermediate mutation alone supplies a real anchor and is not claimed to be unanchored.",
+    "Original expected exits/diagnostics remain prospective until actual root-run gates complete. Preserve first failures and adopt corrections explicitly; never calibrate literals from compiler output."
+  ],
+  "edit_semantics": "count is the exact pre-edit occurrence count; replacements limits first replacements and otherwise equals count"
+}
