@@ -16,6 +16,8 @@ structure PackageResolver where
 structure Callables where
   own : Std.HashMap String Callable := {}
   shared : Std.HashMap String Callable := {}
+  bindings : Std.HashSet String := {}
+  reachable : Option (Thunk (Std.HashSet String)) := none
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   package : Option PackageResolver := none
@@ -27,10 +29,21 @@ def withResolver (s : Callables) (resolver : String → Option Callable)
     (hiddenResolver : String → Option Source.Line := fun _ => none) :=
   {s with package := some ⟨resolver,hiddenResolver⟩}
 
+private def visible (s : Callables) (c : Callable) : Bool :=
+  match s.reachable, c.modulePath with
+  | some paths, some path => s.directImports.contains path || paths.get.contains path
+  | _, _ => true
+
+def missingImport? (s : Callables) (name : String) : Option String := do
+  if s.own.contains name || s.package.isSome then none else
+    let c ← s.shared[name]?
+    if s.bindings.contains name || s.visible c then none else
+      some s!"procedure '{name}' requires import of {← c.modulePath}"
+
 def find? (s : Callables) (name : String) : Option Callable :=
   let own := s.own[name]?
   match s.package with
-  | none => own <|> s.shared[name]?
+  | none => own <|> s.shared[name]?.filter (fun c => s.bindings.contains name || s.visible c)
   | some pkg =>
     if own.any (fun c => c.origin.words.head? == some "private") then own
     else pkg.resolve name <|> own <|> s.shared[name]?
@@ -47,6 +60,7 @@ def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hi
 
 def privateReason? (s : Callables) (name : String) : Option String := do
   let stem := (name.splitOn "<").head!
+  if let some reason := s.missingImport? stem then return reason
   let origin ← s.hidden? stem
   if s.contains stem then none else
     let location := s!"{origin.file.getD "<source>"}:{origin.number}:{origin.column}"
@@ -79,10 +93,10 @@ def publish (scope declarations : Callables) (symbol : String → String := id) 
     else {s with shared := s.shared.insert (symbol n) c}) scope
 
 def withLocals (s declarations : Callables) :=
-  {s with own := declarations.own}
+  {s with own := declarations.own, bindings := declarations.bindings}
 
 def toList (s : Callables) : List (String × Callable) :=
-  s.own.toList ++ s.shared.toList.filter fun (n,_) => !s.own.contains n
+  s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)
 
 /-- Map the locations in a file's declarations after macro expansion. -/
 def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=

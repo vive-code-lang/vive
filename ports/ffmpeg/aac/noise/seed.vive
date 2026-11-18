@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc noise_sample
 import ../dsp_words.vive
 
 # The next window and the next channel inherit the last emitted seed.

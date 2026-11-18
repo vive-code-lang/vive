@@ -4,6 +4,7 @@ import Vive.Surface.Framed
 import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
+import Vive.Source.Targets
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Procedure
@@ -110,7 +111,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
   let mut privateTables := {}
   let mut shapes := {}
   let mut tables := {}
-  let mut calls := {}
+  let mut calls : Surface.Frame.Callables := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
   let mut qualifier := ""
@@ -122,6 +123,10 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
     if slice.front.isWhitespace || slice.front == '#' then continue
+    if (slice.dropPrefix? "import proc ".toSubstring).isSome then
+      let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
+      calls := {calls with bindings := calls.bindings.insert name}
+      continue
     if isNamespace slice then
       qualifier ← namespacePrefix (file.getD "<source>") line slice
       continue
@@ -274,6 +279,7 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
         | ["arithmetic", "wrapping"] => pure .wrapping
         | _ => Surface.failAt path (Surface.Site.atPosition number 1) "S_SYNTAX" "expected arithmetic checked or wrapping"
       continue
+    if current.isNone && (slice.dropPrefix? "import proc ".toSubstring).isSome then continue
     if current.isNone && isNamespace slice then
       qualifier ← namespacePrefix path number slice
       continue
@@ -427,6 +433,15 @@ def isSurface (text : String) := Id.run do
       return text.extract start pos == "module" && !(text.get pos).isDigit && text.get pos != '_'
   return false
 
+/-- Recognize physical and indented declarations. Incomplete scalar input
+    still belongs to the scalar parser for source-local diagnostics. -/
+def isPhysicalSource (text : String) : Bool :=
+  !isSurface text && (Surface.Frame.isModule text || hasHeader text fun row =>
+    logicalHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
+    ["proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
+     "frame ","method ","private method ","places:","import proc "].any
+      (fun k => (row.dropPrefix? k.toSubstring).isSome))
+
 private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
   (← Surface.Frontend.admit graph).lowerLinked
 
@@ -505,15 +520,25 @@ private def Files.importedFamilies (files : Files) (available : FamilyMap) (file
     if let some defs := available[dep]? then families := defs.fold (fun m n f => m.insert n f) families
   return families
 
-/-- Core links public procedures across the entire compilation unit. Share
-    their signatures between all callers. Layouts and families are lexical
-    and follow direct import edges. -/
+private def reachableFiles (deps : Std.HashMap String (List String)) (file : String) : Std.HashSet String := Id.run do
+  let mut seen := {}
+  let mut work := [file]
+  while !work.isEmpty do
+    let path := work.head!
+    work := work.tail!
+    if seen.contains path then continue
+    seen := seen.insert path
+    work := deps.getD path [] ++ work
+  return seen
+
+/-- A file sees the public declarations in its own import closure.
+    A package can additionally supply explicit implementation bindings. -/
 private def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n) :
     Except String Files := do
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
   let callers := files.texts.filterMap fun (file,src) =>
-    if focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
+    if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
   if callers.isEmpty then return files
   let available ← files.availableFamilies
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
@@ -533,7 +558,8 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   let mut imported := {}
   for file in callers do
     let deps := files.dependencies.getD file []
-    let calls := {publicCalls with directImports := Std.HashSet.ofList deps}
+    let reachable := if seed.own.isEmpty then some (Thunk.mk fun _ => reachableFiles files.dependencies file) else none
+    let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
     let mut env : FrameInterface := {calls}
     for dep in deps do
       env := env.importFields (headers.getD dep {})
@@ -601,6 +627,14 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option String 
       else if let some imports := files.frameImports[path]? then
         parseCore text (some path) imports files.preparedFrames[path]?
       else parse text (some path)
+  if origin.isNone then
+    if let some env := files.frameImports[path]? then
+      let own := (files.preparedFrames[path]?.map (·.scope.calls)).getD {}
+      let calls := env.calls.withLocals own
+      for d in m.declarations do
+        for ln in d.body do
+          for target in Targets.names ln.words do
+            if let some reason := calls.missingImport? target then ln.problem reason
   let m := {m with dependencies := files.dependencies[path]?.getD []}
   let some label := origin | return m
   let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l

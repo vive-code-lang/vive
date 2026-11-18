@@ -1,4 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import proc spectral_finish_window
+import proc spectral_value
+import proc spectral_raw
 import ../vlc.vive
 
 private fn spectral_skip(edit pos:word, cap width:word)
