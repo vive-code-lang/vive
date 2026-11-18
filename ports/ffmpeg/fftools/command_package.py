@@ -6,7 +6,7 @@ from avutil.local_exports import archive_exports
 from upstream.packages import Package
 
 
-def command_package(component, unit, modules, *, native_options=()):
+def command_package(component, unit, modules, *, native_options=(), value_roots=(), configured_roots=()):
     directory = Path(__file__).resolve().parent / component
     header = f"vive_ffmpeg_{component}.h"
     entries = tuple(root for names in modules.values() for root in names)
@@ -20,8 +20,10 @@ def command_package(component, unit, modules, *, native_options=()):
             source = directory / (module + ".vive")
             groups.append((source, names, (source,)))
         return archive_exports(link, compiler, runtime, cc, header,
-                               f"libvive_ffmpeg_{component}.a", groups)
+                               f"libvive_ffmpeg_{component}.a", groups, value_roots=value_roots)
 
+    conditional = {name for _, name in configured_roots}
+    entries = tuple(name for name in entries if name not in conditional)
     return Package("ffmpeg-" + component.replace("_", "-"), f"fftools/{component}/ffmpeg.patch",
                    "fftools/" + unit, entries, library, tuple(native_options),
-                   program_library=("ffmpeg", "vive_ffmpeg_" + component))
+                   configured_roots=configured_roots, program_library=("ffmpeg", "vive_ffmpeg_" + component))

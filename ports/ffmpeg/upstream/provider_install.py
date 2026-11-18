@@ -17,9 +17,10 @@ INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
 def entry_headers(package, port):
     """Headers that the provider asks FFmpeg or its configure probe to include."""
     names = set(package.shared_headers)
+    names.update(name for name, _ in package.shared_products if name.endswith(".h"))
     namespaces = set()
     folder = port / package.directory
-    for patch in [port / package.patch, *(folder / name for name in package.native_patches)]:
+    for patch in [port / package.patch, *(port / name for name in package.configure_patches), *(folder / name for name in package.native_patches)]:
         for line in patch.read_text().splitlines():
             if not line.startswith("+"):
                 continue
@@ -32,7 +33,7 @@ def entry_headers(package, port):
                 names.update(re.findall(r"(?:^|\s)-include\s+([\w./-]+)", line))
                 # FFmpeg compiles one generated source per make stem ($*).
                 namespaces.update(re.findall(r'"([\w.-]+)/[^"\s]*\$\*[^"\s]*\.c"', line))
-            elif re.search(r"\b(?:require(?:_headers)?|check_(?:func_)?headers)\s", line):
+            elif re.search(r"\b(?:require(?:_headers)?|check_(?:func_)?headers|test_code)\s", line):
                 names.update(re.findall(r"\b[\w./-]+\.h\b", line))
     return names, namespaces
 
@@ -54,6 +55,8 @@ def export_provider(package, directory, installed, compiler, cc, runtime, delive
     options = {"local_exports": delivery == "co-compiled"} if package.co_compiled else {}
     archive = package.library(directory, compiler, cc, runtime, **options)
     record = declaration(package)
+    if package.shared_products:
+        record["shared_products"] = dict(package.shared_products)
     record["external_build_seconds"] = perf_counter() - started
     started = perf_counter()
     local = [{"caller": unit, **embed(owner, directory, compiler, runtime, installed)}
@@ -135,6 +138,14 @@ def public_entries(link, records):
     """Resolve all owners, including installed providers outside this edit."""
     entries = {}
     owners = {}
+
+    def publish(record, name, path, value):
+        origin = record.get("shared_products", {}).get(name, str(Path(record["patch"]).parent))
+        if path in owners and owners[path] != origin:
+            raise ValueError(f"ambiguous FFmpeg product {name} from {owners[path]} and {origin}")
+        owners[path] = origin
+        entries.setdefault(path, value)
+
     public = link / "provider-headers"
     records = list(records)
     for record in records:
@@ -145,11 +156,7 @@ def public_entries(link, records):
             entries[path] = Path(folder)
     namespaces = dict(entries)
     for record in records:
-        source = Path(record["patch"]).parent
         for name, header in record["headers"].items():
-            if name in owners and owners[name] != source:
-                raise ValueError(f"ambiguous FFmpeg include <{name}> from {owners[name]} and {source}")
-            owners[name] = source
             path = public / name
             prefix, _, child = name.partition("/")
             if (directory := namespaces.get(public / prefix)) is not None:
@@ -157,12 +164,10 @@ def public_entries(link, records):
                     raise ValueError(f"conflicting provider namespace for {name}")
                 continue
             relative = os.path.relpath(header, path.parent)
-            entries.setdefault(path, f'#include "{relative}"\n'.encode())
+            publish(record, name, path, f'#include "{relative}"\n'.encode())
         for archive in record["archives"]:
             path = link / Path(archive).name
-            if path in entries:
-                raise ValueError(f"ambiguous FFmpeg archive {path.name}")
-            entries[path] = Path(archive)
+            publish(record, path.name, path, Path(archive))
     return entries
 
 
