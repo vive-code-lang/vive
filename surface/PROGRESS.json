@@ -105,7 +105,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "4d36953ddcf0930d68d2302773187f7662d8fd90",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify next bounded resource/outcome join composition without duplicating vector lowering.",
+  "next_milestone": "Complete one accumulated full, then qualify compound joins over already admitted ordered ordinary duties.",
   "milestones": [
     {
       "id": "S0",
@@ -608,97 +608,87 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Ordinary std.order finite application qualification complete; publish then continue resource/outcome join implementation.",
-    "implementation_revision": "42a0296d5d68a3d086fcdb359074f15301082b6c",
-    "frozen_packet_revision": "ca644b862dc76b92aaee16640097b0b632f4879d",
+    "status": "S-OUTCOME-025 focused/reference/native qualified, D296/C308. Publish then run one accumulated full while preparing scratch next feature.",
+    "implementation_revision": "474f4763efe7c404e46836884e429f6ead72893e",
+    "frozen_packet_revision": "60d5468c1226394899e85bcb1000110d8a4eab46",
+    "contract_revision": "f3997b7608487a263133ff11bdc042587e04ac68",
     "checks": {
-      "focused": {
-        "revision": "f08802a46a7e51feb75de5a195a7fdc547a03444",
-        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+      "baseline": {
+        "actual_exit": 0,
+        "commands": 15,
+        "source": "60d5468c1226394899e85bcb1000110d8a4eab46",
+        "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0"
+      },
+      "build": {
+        "revision": "474f4763efe7c404e46836884e429f6ead72893e",
+        "tools_source_declared": null,
         "argv": [
           ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_std_order",
-          "surface.tests.component.test_numeric_predicates"
+          "dev",
+          "--lake",
+          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+          "build"
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 5.039171334996354,
-        "head_after": "f08802a46a7e51feb75de5a195a7fdc547a03444",
-        "methods": 8,
-        "unittest_seconds": 4.922,
+        "seconds": 128.04118358099367,
+        "head_after": "474f4763efe7c404e46836884e429f6ead72893e",
+        "methods": null,
+        "unittest_seconds": null,
         "status": "passed"
       },
-      "first_focused": {
-        "revision": "42a0296d5d68a3d086fcdb359074f15301082b6c",
-        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+      "focused": {
+        "revision": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+        "tools_source_declared": "474f4763efe7c404e46836884e429f6ead72893e",
         "argv": [
           ".venv/bin/python",
           "-m",
           "unittest",
-          "surface.tests.component.test_std_order",
-          "surface.tests.component.test_numeric_predicates"
+          "surface.tests.component.test_resource_outcome_sites",
+          "surface.tests.component.test_resource_record_sites",
+          "surface.tests.component.test_outcome_match_value",
+          "surface.tests.component.test_unchanged_scalar_match"
         ],
-        "actual_exit": 1,
+        "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 6.402121368970256,
-        "head_after": "42a0296d5d68a3d086fcdb359074f15301082b6c",
-        "methods": 8,
-        "unittest_seconds": 6.229,
-        "status": "failed"
+        "seconds": 7.532024058979005,
+        "head_after": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+        "methods": 15,
+        "unittest_seconds": 7.358,
+        "status": "passed"
       },
       "runtime": {
         "status": "passed",
         "actual_exit": 0,
+        "revision": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+        "tools_source_declared": "474f4763efe7c404e46836884e429f6ead72893e",
+        "head_after": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
+        "seconds": 92.86843931500334,
         "counts": {
-          "commands": 45,
-          "Reference": 42,
-          "native": 84,
-          "manual_histories": 14,
-          "native_hosts": 6,
-          "shared_libraries": 2,
-          "Source_calls": [
-            "inline",
-            "shared"
-          ],
-          "package_calls": "fixed incumbent lowering"
+          "commands": 140,
+          "expected_exit0": 140,
+          "Reference": 32,
+          "native": 64,
+          "maps": 16,
+          "ELFs": 16,
+          "contextual_histories": 8
         },
-        "retired_absent": true,
-        "seconds": 24.17073574796086
+        "retired_absent": true
       },
-      "intake": {
-        "revision": "2d034b88e56953d8ac2241329b4712f843e30949",
-        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_std_order"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 0.2739382829749957,
-        "head_after": "2d034b88e56953d8ac2241329b4712f843e30949",
-        "methods": 3,
-        "unittest_seconds": 0.105,
-        "status": "passed"
+      "full": {
+        "status": "previous2995 predates query/Bool/stdlib/S025; accumulated refresh planned at next stable batch",
+        "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+        "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
       }
     },
-    "guide": "surface/tests/stdlib/order/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/std-order-linux-20261118-local",
-    "next": "Proposed copyable outcome joins beside one ordinary policy-free owner, using existing structural join/certificate; scratch review underway, independent behavior packet before permission.",
+    "guide": "surface/tests/resources/outcome-match-sites/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/resource-outcome-sites-linux-20261118-local",
+    "next": "One accumulated full with stable source/tools; scratch-only preparation for ordered ordinary-duty record/outcome joins beyond one owner.",
     "limits": [
-      "No compiler change/rebuild, new full/archive/browser/performance/native theorem claim.",
-      "Exact nominal authority, keys/budgets, Core ABI and private state boundaries remain unchanged."
-    ],
-    "integration": {
-      "merge": "2d034b88e56953d8ac2241329b4712f843e30949",
-      "peer_tip": "d2dc216d599aa43c95fd94f5a03bae0b965d0378",
-      "changed_paths": 91,
-      "compiler_changes": false,
-      "scope": "Port/library-only peer intake; no rebuild or repeated application baseline."
-    }
+      "Internal3-word/padding vectors are manual only, scalar wrappers do not expose them.",
+      "No new full/archive/browser/performance/native theorem claim until actual evidence.",
+      "Exact nominal authority, custody, Core ABI and private state boundaries remain unchanged."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",
@@ -1268,6 +1258,10 @@
       {
         "checkpoint": "1e12bbf0422da9ca5acc51e40f8e6480a1922320",
         "status": "Numeric Bool predicate results delivered at D295/C307 with79-command main/14-command direct supplement and preserved original failures."
+      },
+      {
+        "checkpoint": "f17aee1daa98e0150d0cfd265ca08d0f3117a2c4",
+        "status": "Ordinary std.order delivered; peer port/SHA merge preserved, source/native qualification and all original failures retained."
       }
     ]
   },
