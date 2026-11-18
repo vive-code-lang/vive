@@ -29,10 +29,9 @@
 +#else
  static inline int check_bidir_mv(MPVEncContext *const s,
                     int motion_fx, int motion_fy,
-@@ -1387,4 +1390,6 @@
+@@ -1387,4 +1390,5 @@
  }
- 
 +#endif
-+
+ 
  static inline int direct_search(MPVEncContext *const s, int mb_x, int mb_y)
  {

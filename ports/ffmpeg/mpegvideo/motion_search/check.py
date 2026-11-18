@@ -28,8 +28,7 @@ def clip():
     return b''.join(frames)
 
 
-def check(stock, checked):
-    source = clip()
+def configurations():
     modes = (-64, -7, -2, -1, 0, 1, 2, 5, 256, 257, 260, 263, 513, 516, 519, 769, 780, 1025, 1032)
     cases = {f"mpeg4-dia-{d}": ("mpeg4", "m4v", ["-dia_size", str(d), "-flags", "+mv4+qpel",
                                                     "-bf", "2", "-mbd", "2"]) for d in modes}
@@ -43,11 +42,22 @@ def check(stock, checked):
         "snow": ("snow", "nut", ["-strict", "-2"]),
     })
 
+    return cases
+
+
+def arguments(codec, muxer, options):
+    return ["-v", "error", "-f", "rawvideo", "-pixel_format", "yuv420p", "-video_size", "112x80",
+            "-framerate", "25", "-i", "pipe:0", "-fflags", "+bitexact", "-flags", "+bitexact",
+            "-threads", "1", "-c:v", codec, "-q:v", "5", *options, "-f", muxer, "pipe:1"]
+
+
+def check(stock, checked):
+    source = clip()
+    cases = configurations()
+
     def one(item):
         name, (codec, muxer, options) = item
-        args = ["-v", "error", "-f", "rawvideo", "-pixel_format", "yuv420p", "-video_size", "112x80",
-                "-framerate", "25", "-i", "pipe:0", "-fflags", "+bitexact", "-flags", "+bitexact",
-                "-threads", "1", "-c:v", codec, "-q:v", "5", *options, "-f", muxer, "pipe:1"]
+        args = arguments(codec, muxer, options)
         expected = subprocess.run([stock, *args], input=source, stdout=subprocess.PIPE, check=True).stdout
         actual = subprocess.run([checked, *args], input=source, stdout=subprocess.PIPE, check=True).stdout
         if expected != actual or not actual:

@@ -5,7 +5,7 @@ from . import Package
 
 HERE = Path(__file__).resolve().parents[2] / "avfilter/video_waveform"
 MODULES = {
-    "project": ("waveform_lowpass", "waveform_tint", "waveform_components", "waveform_fill"),
+    "project": ("waveform_lowpass", "waveform_components", "waveform_fill"),
     "envelope": ("waveform_peak_init", "waveform_envelope"),
     "graticule": ("waveform_graticule",),
     "flow": ("waveform_formats", "waveform_model", "waveform_dimensions", "waveform_slice", "waveform_frame"),

@@ -81,6 +81,31 @@ private fn interpolate edit left center right:f32 -> offset
   if below return 0xffffffffffffffff
   return 0
 
+# Refinement seeds its gain from the energy and correlation at the
+# current period. Accumulate that seed in sample order. The paired
+# correlations in the subperiod search share a vectorizable reduction.
+private ambient center_tap f32.region_expr ordered x0 + x1 * x2
+static for (name, layout, tap) in [
+  (center_le,u32le,center_tap), (center_be,u32be,center_tap),
+  (dual_le,u32le,dot_tap), (dual_be,u32be,dot_tap)
+]
+  private fn {name} x y z:bytes n -> out0 out1:f32
+    let a b c sum0 sum1 v0 v1:f32
+    fp.from_bits sum0 0 ?
+    fp.from_bits sum1 0 ?
+    for i in 0..n
+      xa = x.layout[i * 4]?
+      yb = y.layout[i * 4]?
+      zc = z.layout[i * 4]?
+      fp.from_bits a xa ?
+      fp.from_bits b yb ?
+      fp.from_bits c zc ?
+      invoke tap sum0 a b v0 ?
+      invoke tap sum1 a c v1 ?
+      sum0, sum1 = v0, v1
+      drop a, b, c, v0, v1
+    out0, out1 = sum0, sum1
+
 static for (tag, layout) in [(le, u32le), (be, u32be)]
   private fn get_{tag} data:bytes i -> x:f32
     raw = data.layout[i * 4]?
@@ -98,23 +123,6 @@ static for (tag, layout) in [(le, u32le), (be, u32be)]
       sum = term
       drop x, y, term
     out = sum
-
-  private fn dual_{tag} x y z:bytes n -> out0 out1:f32
-    let a b c sum0 sum1 v0 v1:f32
-    fp.from_bits sum0 0 ?
-    fp.from_bits sum1 0 ?
-    for i in 0..n
-      xa = x.layout[i * 4]?
-      yb = y.layout[i * 4]?
-      zc = z.layout[i * 4]?
-      fp.from_bits a xa ?
-      fp.from_bits b yb ?
-      fp.from_bits c zc ?
-      invoke dot_tap sum0 a b v0 ?
-      invoke dot_tap sum1 a c v1 ?
-      sum0, sum1 = v0, v1
-      drop a, b, c, v0, v1
-    out0, out1 = sum0, sum1
 
   private fn four_{tag} x y:bytes edit out:mutbytes n
     let a b s0 s1 s2 s3 next:f32
@@ -375,7 +383,7 @@ static for (tag, layout) in [(le, u32le), (be, u32be)]
       center = 383
     prev = previous >> 1
     start = (384 - center) * 4
-    invoke dual_{tag}(low[1536,1920], low[1536,1920], low[start,1920], 480, xx, xy) ?
+    invoke center_{tag}(low[1536,1920], low[1536,1920], low[start,1920], 480, xx, xy) ?
     energies.layout[0] = xx.bits
     yy = xx
     for i in 1..385

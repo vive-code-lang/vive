@@ -162,37 +162,34 @@ bool vwf_fill(uint64_t handle, uint64_t p, uint64_t top, uint64_t value)
                               top,value,HAVE_BIGENDIAN);
 }
 
-bool vwf_lowpass(uint64_t handle, uint64_t p, uint64_t dst, uint64_t sx, uint64_t sy, uint64_t index, uint64_t jobs)
+bool vwf_lowpass(uint64_t handle, uint64_t p, uint64_t dst, uint64_t sx, uint64_t sy,
+                 uint64_t tint, uint64_t t0, uint64_t t1, uint64_t index, uint64_t jobs)
 {
     WaveJob *j = job(handle);
     const WaveformContext *s = j->s;
-    return vive_waveform_lowpass(INPUT(j,p), OUTPUT(j,dst), j->src[p].first, j->src[p].stride,
-                                  j->out->linesize[dst], j->in->width, j->in->height, sx, sy,
-                                  j->x,j->y,s->max-1,j->amount,s->mode,s->mirror,index,jobs,HAVE_BIGENDIAN);
-}
-
-bool vwf_tint(uint64_t handle, uint64_t p, uint64_t sx, uint64_t sy, uint64_t tint, uint64_t index,uint64_t jobs)
-{
-    WaveJob *j = job(handle);
-    return vive_waveform_tint(OUTPUT(j,0), OUTPUT(j,p), j->out->linesize[p], j->in->width, j->in->height,
-                              sx,sy,j->x,j->y,j->s->max-1,0,tint,j->s->mode,index,jobs,HAVE_BIGENDIAN);
+    size_t span = tint ? (size_t)j->out->height * j->out->linesize[dst] : 0;
+    return vive_waveform_lowpass(INPUT(j,p), OUTPUT(j,dst), j->out->data[1],span, j->out->data[2],span,
+                                  j->src[p].first, j->src[p].stride, j->out->linesize[dst],
+                                  j->in->width, j->in->height, sx, sy, j->x, j->y, s->max-1,
+                                  j->amount, s->mode,s->mirror,t0,t1,index,jobs,HAVE_BIGENDIAN);
 }
 
 bool vwf_components(uint64_t handle, uint64_t p0, uint64_t p1, uint64_t p2,
-                    uint64_t dst,uint64_t sx, uint64_t sy, uint64_t role, uint64_t index, uint64_t jobs)
+                    uint64_t sx, uint64_t sy, uint64_t index, uint64_t jobs)
 {
     WaveJob *j = job(handle);
     const WaveformContext *s = j->s;
-    uint8_t layout[48];
+    uint8_t layout[72];
     unsigned planes[]={p0,p1,p2};
     for (int i=0;i<3;i++) {
         AV_WL64(layout+i*16, j->src[planes[i]].first);
         AV_WL64(layout+i*16+8, j->src[planes[i]].stride);
+        AV_WL64(layout+48+i*8, j->out->linesize[planes[i]]);
     }
     return vive_waveform_components(INPUT(j,p0),INPUT(j,p1),INPUT(j,p2),layout,sizeof(layout),
-                                    OUTPUT(j,dst),j->out->linesize[dst],j->in->width,j->in->height,
+                                    OUTPUT(j,p0),OUTPUT(j,p1),OUTPUT(j,p2),j->in->width,j->in->height,
                                     sx,sy,j->x,j->y,s->size,s->max-1,j->amount,s->mode,s->mirror,s->filter,
-                                    role,index,jobs,HAVE_BIGENDIAN);
+                                    index,jobs,HAVE_BIGENDIAN);
 }
 
 static int wave_slice(AVFilterContext *ctx, void *arg, int index, int jobs)

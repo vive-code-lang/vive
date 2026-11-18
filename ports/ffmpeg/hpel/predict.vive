@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Half-pixel motion prediction from FFmpeg HpelDSP, Michael Niedermayer and Fabrice Bellard.
+import rows.vive
 places: word
 arithmetic wrapping
 
@@ -40,7 +41,23 @@ family Predictor(operation, frame, src, dst)
       d += stride
 
 signature disjoint src:bytes edit dst:mutbytes, first_source first_dest stride width height dx dy rounding blend
-instantiate Predictor(hpel_predict, disjoint, src, dst)
+instantiate Predictor(scalar_predict, disjoint, src, dst)
 
 signature shared edit plane:mutbytes, first_source first_dest stride width height dx dy rounding blend
 instantiate Predictor(hpel_predict_shared, shared, plane, plane)
+
+fn hpel_predict: disjoint
+  if (width & 7) || rounding > 1
+    invoke scalar_predict src dst first_source first_dest stride width height dx dy rounding blend ?
+    return
+  s,d = first_source,first_dest
+  for y in 0..height
+    for i in 0..(width >> 3)
+      at = d + i*8
+      value = pixel_predict8(src,s+i*8,stride,dx,dy,rounding)?
+      if blend
+        old = dst.u64le[at]
+        value = pixel_avg8(value,old,1)?
+      dst.u64le[at] = value
+    s += stride
+    d += stride

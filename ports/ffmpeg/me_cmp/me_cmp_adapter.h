@@ -48,7 +48,7 @@ av_cold int ff_set_cmp(const MECmpContext *c, me_cmp_func *cmp, int flags, int m
     return 0;
 }
 
-av_cold void ff_me_cmp_init(MECmpContext *c, AVCodecContext *avctx)
+static av_cold void vive_me_cmp_portable(MECmpContext *c, AVCodecContext *avctx)
 {
     *c = (MECmpContext) {
         .sum_abs_dctelem = sum_abs_dctelem_c,

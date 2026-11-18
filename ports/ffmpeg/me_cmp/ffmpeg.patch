@@ -19,12 +19,35 @@
  enabled libtwolame        && require libtwolame twolame.h twolame_init -ltwolame &&
 --- a/libavcodec/me_cmp.c
 +++ b/libavcodec/me_cmp.c
-@@ -36,2 +36,5 @@
+@@ -34,6 +34,9 @@
+ #include "config.h"
+ #include "config_components.h"
  
 +#if CONFIG_LIBVIVE_ME_CMP
 +#include <me_cmp_adapter.h>
 +#else
  static int sse4_c(MPVEncContext *unused, const uint8_t *pix1, const uint8_t *pix2,
-@@ -1028 +1031,2 @@
- }
+                   ptrdiff_t stride, int h)
+ {
+@@ -958,8 +961,13 @@
+ WRAPPER8_16_SQ(rd8x8_c, rd16_c)
+ WRAPPER8_16_SQ(bit8x8_c, bit16_c)
+ 
 +#endif
++
+ av_cold void ff_me_cmp_init(MECmpContext *c, AVCodecContext *avctx)
+ {
++#if CONFIG_LIBVIVE_ME_CMP
++    vive_me_cmp_portable(c, avctx);
++#else
+     memset(c, 0, sizeof(*c));
+ 
+     c->sum_abs_dctelem = sum_abs_dctelem_c;
+@@ -1010,6 +1018,7 @@
+ 
+     c->median_sad[0] = pix_median_abs16_c;
+     c->median_sad[1] = pix_median_abs8_c;
++#endif
+ 
+ #if ARCH_AARCH64
+     ff_me_cmp_init_aarch64(c, avctx);

@@ -1,7 +1,13 @@
-# Picture-level motion search in progress
+# Picture-level motion search
 
-[The Surface source](frames.vive) implements the MPEG P-picture prepass, spatial and temporal seeding, intra/inter decisions, B-picture direct-vector geometry, field and bidirectional mode selection and variance updates. It shares the partition search’s spatial predictor. It calls named host operations for frame state, pixel metrics, and the subordinate search providers.
+The MPEG encoder uses the [Surface controller](frames.vive) to choose how to code each macroblock. The P-picture prepass seeds motion from neighbouring blocks. The forward pass compares intra, predicted, field and four-vector costs. For a B picture it considers the past and future references, their bidirectional refinement and MPEG-4's colocated direct vectors. The chosen mode and vectors feed the following blocks, and the variance feeds rate control.
 
-The four entry points passed checked native export and generated-C object compilation on M5. Integration still needs definitions for the `ff_vive_mf_*` host operations, an FFmpeg registration patch, and native differential tests on M5 and Xeon. The registered encoder continues to use FFmpeg’s own P- and B-picture controllers. Its source initialization and picture setup also remain in C.
+The controller shares [spatial prediction](../partition_search/predictors.vive) with field and four-vector search. Its adapter exposes the encoder's tables, measurements, integer square root and subordinate searches. It passes the bounded predictor view into the full-pixel search. FFmpeg owns the pictures, scratch storage, metric dispatch and scheduling.
+
+```sh
+python3 ports/ffmpeg/mpegvideo/frame_search/check.py "$OUT/stock" "$OUT/vive"
+```
+
+The probe records predictor state, candidate types, motion vectors, scene scores and accumulated variance at each macroblock. It reuses the [motion search inputs](../motion_search/check.py) and compares the completed bitstreams. It reports the first different macroblock by encoding configuration. The cases include subpixel precision, field search, four-vector decisions, two B pictures, prepass history and different distortion metrics.
 
 The source follows FFmpeg 8.1.1 `libavcodec/motion_est.c`, under LGPL-2.1-or-later.

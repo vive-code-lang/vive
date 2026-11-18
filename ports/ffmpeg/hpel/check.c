@@ -10,9 +10,7 @@
 #include "libavcodec/avcodec.h"
 #include "libavcodec/hpeldsp.h"
 
-#define ff_hpeldsp_init vive_test_hpeldsp_init
 #include <hpel_adapter.h>
-#undef ff_hpeldsp_init
 
 static uint32_t random_word(uint32_t *state)
 {
@@ -40,7 +38,7 @@ int main(void)
         HpelDSPContext native = { 0 }, checked = { 0 };
         av_force_cpu_flags(cpu ? -1 : 0);
         ff_hpeldsp_init(&native, exact ? AV_CODEC_FLAG_BITEXACT : 0);
-        vive_test_hpeldsp_init(&checked, exact ? AV_CODEC_FLAG_BITEXACT : 0);
+        vive_hpeldsp_portable(&checked, exact ? AV_CODEC_FLAG_BITEXACT : 0);
         for (int op = 0; op < 4; op++) {
             const int widths = op < 2 ? 4 : (op == 2 ? 2 : 1);
             for (int size = 0; size < widths; size++) for (int phase = 0; phase < 4; phase++) {

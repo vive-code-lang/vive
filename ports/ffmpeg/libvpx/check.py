@@ -4,9 +4,11 @@ from array import array
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import subprocess
-import shlex
 import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from upstream.avcodec_client import compile_client
 
 # Subsampling, bit depth and alpha control the source-plane lengths.
 FORMATS = (
@@ -83,12 +85,7 @@ def heldout(stock, checked, root):
 
 def public_decoder(build, destination):
     source = Path(__file__).resolve().parent / 'decode/planes.c'
-    recipe = ('include ffbuild/config.mak\nprobe:\n\t$(CC) $(CPPFLAGS) $(CFLAGS) -I. -I$(SRC_PATH) '
-              + shlex.quote(str(source)) + ' $(LDFLAGS) libavformat/libavformat.a libavcodec/libavcodec.a '
-              'libavutil/libavutil.a $(EXTRALIBS-avformat) $(EXTRALIBS-avcodec) $(EXTRALIBS-avutil) '
-              '$(EXTRALIBS) -o ' + shlex.quote(str(destination)) + '\n')
-    subprocess.run(['make', '-sf', '-', 'probe'], input=recipe, text=True, cwd=build, check=True)
-    return destination
+    return compile_client(build, source, destination)
 
 
 def corpus(stock, checked, samples, root):

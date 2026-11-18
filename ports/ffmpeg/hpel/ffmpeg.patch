@@ -32,13 +32,30 @@
  #include "hpeldsp.h"
  
 +#if CONFIG_LIBVIVE_HPEL
-+#include "hpel_adapter.h"
++#include <hpel_adapter.h>
 +#else
  #define BIT_DEPTH 8
  #include "hpel_template.c"
  #include "pel_template.c"
-@@ -368,3 +371,4 @@
-     ff_hpeldsp_init_loongarch(c, flags);
- #endif
- }
+@@ -334,8 +337,13 @@
+ #undef op_avg
+ #undef op_put
+ 
 +#endif
++
+ av_cold void ff_hpeldsp_init(HpelDSPContext *c, int flags)
+ {
++#if CONFIG_LIBVIVE_HPEL
++    vive_hpeldsp_portable(c, flags);
++#else
+ #define hpel_funcs(prefix, idx, num) \
+     c->prefix ## _pixels_tab idx [0] = prefix ## _pixels ## num ## _8_c; \
+     c->prefix ## _pixels_tab idx [1] = prefix ## _pixels ## num ## _x2_8_c; \
+@@ -353,6 +361,7 @@
+     hpel_funcs(avg, [2],  4);
+     hpel_funcs(avg, [3],  2);
+     hpel_funcs(avg_no_rnd,, 16);
++#endif
+ 
+ #if ARCH_AARCH64
+     ff_hpeldsp_init_aarch64(c, flags);

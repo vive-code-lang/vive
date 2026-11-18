@@ -24,6 +24,11 @@ def cases():
             opts = f"m={col}:c=15:d=1:e=3:tint0=-0.35:tint1=0.82:opacity=1:bgopacity=0.47"
             yield (fmt, "waveform="+opts, "rawvideo", True)
     yield ("yuv420p", "sendcmd=c='0.04 waveform@w intensity 0.9',waveform@w=c=7:d=2", "framecrc",True)
+    for i, mode in enumerate(MODES):
+        for axis in (0,1):
+            prefix = "scale=83:63,format=yuv420p,"
+            opts = f"filter={mode}:mode={axis}:components=7:d={i%3}:e=3"
+            yield "yuv420p",prefix+"waveform="+opts,"framecrc",True
     # Stock chooses the depth before the passthrough has inherited it.
     # Pin the source format in the oracle so both graphs produce 10-bit pixels.
     graph = ("vflip,format=yuv444p10le,waveform", "vflip,waveform")

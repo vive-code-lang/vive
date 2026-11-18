@@ -1,79 +1,40 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# FFmpeg libopenh264dec. Copyright (c) 2013 Martin Storsjo.
+# FFmpeg libopenh264 decoder, copyright 2013 Martin Storsjo.
 places: word
-arithmetic wrapping
 
-extern c create job -> rc = ff_ohd_create
-extern c trace_option job option = ff_ohd_trace_option
-extern c initialize job conceal format stream -> rc = ff_ohd_initialize
-extern c set_i420 job = ff_ohd_pixfmt
-extern c present job -> yes = ff_ohd_present
-extern c destroy job = ff_ohd_destroy
-extern c message job code = ff_ohd_message
-extern c packet job -> has size = ff_ohd_packet
-extern c eof_option job = ff_ohd_eof
-extern c flush job -> rc = ff_ohd_flush
-extern c input_stamp job = ff_ohd_input_stamp
-extern c feed job -> rc = ff_ohd_feed
-extern c ready job -> value = ff_ohd_ready
+extern c create ctx -> status = ff_ohd_create
+extern c initialize ctx -> status = ff_ohd_initialize
+extern c format ctx = ff_ohd_format
+extern c message ctx code = ff_ohd_message
+extern c decode job flush -> status ready = ff_ohd_decode
 extern c dimensions job -> rc = ff_ohd_dimensions
-extern c get_buffer job -> rc = ff_ohd_buffer
-extern c copied_plane_stride job plane source = ff_ohd_stride
-extern c copy_image job = ff_ohd_copy
-extern c output_stamp job = ff_ohd_output_stamp
-extern c option job index = ff_ohd_profile_option
-extern c got job = ff_ohd_got
+extern c buffer job -> rc = ff_ohd_buffer
+extern c deliver job = ff_ohd_deliver
 
-fn oh_decoder_open ctx conceal i420 bitstream unknown -> result
-  rc = create(ctx)?
-  if rc != 0
-    message(ctx, 0)?
+fn oh_decoder_open ctx unknown -> result
+  if create(ctx)?
+    message(ctx,0)?
     return unknown
-  for i in 0..3
-    trace_option(ctx, i)?
-  rc = initialize(ctx, conceal, i420, bitstream)?
-  if rc != 0
-    message(ctx, 1)?
+  if initialize(ctx)?
+    message(ctx,1)?
     return unknown
-  set_i420(ctx)?
+  format(ctx)?
   return 0
 
-fn oh_decoder_close ctx -> result
-  has = present(ctx)?
-  if has
-    destroy(ctx)?
-  return 0
-
-fn oh_decoder_frame job ctx abi unknown nomem -> result
-  has, size = packet(job)?
-  rc = 0
-  if has == 0
-    if abi < 109 return 0
-    eof_option(job)?
-    rc = flush(job)?
-  else
-    input_stamp(job)?
-    rc = feed(job)?
-  if rc != 0
-    message(ctx, 2)?
+fn oh_decoder_frame job ctx has size can_flush unknown nomem -> result
+  if !has && !can_flush return 0
+  status,ready = decode(job,!has)?
+  if status
+    message(ctx,2)?
     return unknown
-  buffer_status = ready(job)?
-  if buffer_status != 1
-    message(ctx, 3)?
+  if ready != 1
+    message(ctx,3)?
     return size
   rc = dimensions(job)?
   if rc >> 63 return rc
-  rc = get_buffer(job)?
+  rc = buffer(job)?
   if rc >> 63
-    message(ctx, 4)?
+    message(ctx,4)?
     return nomem
-  copied_plane_stride(job, 0, 0)?
-  copied_plane_stride(job, 1, 1)?
-  copied_plane_stride(job, 2, 1)?
-  copy_image(job)?
-  output_stamp(job)?
-  if abi >= 107
-    option(job, 0)?
-    option(job, 1)?
-  got(job)?
+  deliver(job)?
   return size
