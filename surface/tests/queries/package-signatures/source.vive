@@ -1,0 +1,7 @@
+module extrema;
+pub domain Count = 0..9;
+pub maximum[T](a:T,b:T)->T {
+    if a < b { return b; }
+    return a;
+}
+pub choose(a:Count,b:Count)->Count { return maximum(a,b); }

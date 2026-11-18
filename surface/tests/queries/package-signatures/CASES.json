@@ -1,0 +1,100 @@
+{
+  "schema": "package-callable-signature-proposal-1",
+  "status": "unimplemented-unrun",
+  "positive": [
+    {
+      "entry": null,
+      "expected_file": "EXPECTED.json"
+    },
+    {
+      "entry": "extrema.maximum",
+      "expected_names": [
+        "extrema.maximum"
+      ],
+      "type_params": [
+        "T"
+      ]
+    },
+    {
+      "entry": "extrema.choose",
+      "expected_names": [
+        "extrema.choose"
+      ],
+      "type_params": []
+    }
+  ],
+  "refusals": [
+    {
+      "entry": "extrema.retire",
+      "diagnostic": "S_VISIBILITY"
+    },
+    {
+      "entry": "extrema.missing",
+      "diagnostic": "S_SIGNATURE"
+    },
+    {
+      "entry": "maximum",
+      "diagnostic": "S_SIGNATURE"
+    },
+    {
+      "mutation": {
+        "at": "logical.scheme_library@1/extrema.sourceSchemes[0].origin",
+        "value": "other@1/extrema"
+      },
+      "reason": "canonical origin mismatch"
+    },
+    {
+      "mutation": {
+        "at": "logical.scheme_library@1/extrema.sourceSchemes[0].name",
+        "value": "renamed"
+      },
+      "reason": "declared name mismatch"
+    },
+    {
+      "mutation": {
+        "at": "logical.scheme_library@1/extrema.sourceSchemes[0].source",
+        "value": "module extrema; pub maximum[T](a:T,b:T)->T { return missing; }"
+      },
+      "reason": "ordinary parser/template preflight rejects body before selection"
+    },
+    {
+      "mutation": {
+        "at": "logical map key",
+        "value": "other@1/extrema"
+      },
+      "reason": "map key differs from parsed Interface.origin"
+    },
+    {
+      "mutation": {
+        "at": "logical.scheme_library@1/extrema.sourceSchemes[0].source",
+        "operation": "delete field"
+      },
+      "entry": "extrema.choose",
+      "reason": "required body omission fails fromApi before ordinary row selection"
+    },
+    {
+      "mutation": {
+        "at": "logical.scheme_library@1/extrema.core",
+        "value": {
+          "raw": "physical_sentinel"
+        }
+      },
+      "entry": "extrema.raw",
+      "diagnostic": "S_UNSUPPORTED"
+    }
+  ],
+  "invariants": [
+    "No sourceSchemes/source/body/symbol/privateFinalizers fields in signature report",
+    "Required definition bytes remain in archive HEADER.json unchanged",
+    "Root .vpkg and source package render same report after ordinary loader admission",
+    "Same cache follows changed maximum body and exact restoration without cached report",
+    "Finalizer omitted even if malformed finalizer row says public=true"
+  ],
+  "profile": "public logical Surface contracts; Core/framed-only names require their existing callable adapter before claiming all package callables",
+  "artifact_routes": [
+    "vive package signature ROOT.vpkg",
+    "vive package signature ROOT.vpkg --entry extrema.maximum",
+    "vive package signature SOURCE_DIRECTORY",
+    "vive package signature SOURCE_DIRECTORY --entry extrema.choose"
+  ]
+}
