@@ -97,13 +97,13 @@ research-evidence:
 test-surface-component test-surface-evidence test-surface: research-evidence
 
 test-surface-component:
-	$(PYTHON) -m unittest discover -s surface/tests/component
+	$(PYTHON) scripts/surface_tests.py surface/tests/component
 
 test-surface-evidence:
-	$(PYTHON) -m unittest discover -s surface/tests/retained_evidence
+	$(PYTHON) scripts/surface_tests.py surface/tests/retained_evidence
 
 test-surface:
-	$(PYTHON) -m unittest discover -s surface/tests -p 'test_*.py'
+	$(PYTHON) scripts/surface_tests.py surface/tests
 
 test-surface-core:
 	@work=$$(mktemp -d "$${TMPDIR:-/tmp}/vive-scalar.XXXXXX") && \
