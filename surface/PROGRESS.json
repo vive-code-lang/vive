@@ -120,7 +120,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes.",
+  "next_milestone": "Prepare the next three ordinary std.vector Source aliases for indexed insert, remove and swap_remove against the actual checked Core signatures. They remain proposals until independently frozen controls/cases, Source/Core admission and finite Reference/native qualification; do not infer a new borrowing or native owner ABI permission.",
   "milestones": [
     {
       "id": "S0",
@@ -660,6 +660,41 @@
     },
     "batch_full": {
       "actual_exit": 0,
+      "logical_methods": 3062,
+      "imported_fixture_repeats": 0,
+      "source": "3fe3de2a4ee13e1774c32064228b594dd51d5581",
+      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "methods": 3062,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "events": 9186,
+      "unique_ids": 3062,
+      "tools_unchanged": true,
+      "unittest_seconds": 695.309,
+      "suite_seconds": 697.9933521210332,
+      "supervisor_seconds": 702.386499440996,
+      "cargo_target_created": false,
+      "cargo_target": "/tmp/vive-surface-batch-full-vector-access-20261118/cargo-target",
+      "ledger_sha256": "57db7079fc0dfedfebb7825f2cd42845cf130d4d5d750617d395847321dfed69",
+      "receipt_directory": ".research-cache/evidence/surface-batch-vector-access-linux-20261118-local",
+      "prior_batch_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
+      "limits": [
+        "Finite accumulated regression at these exact source/tools pins; not a native refinement, performance/size/token or database parity result.",
+        "The earlier 3046 executions/3041 logical methods plus five imported fixture repeats and subsequent 57-method cleanup retain their original report and source pins.",
+        "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
+      ]
+    },
+    "next": [
+      "Prepare the next three ordinary std.vector Source aliases for indexed insert, remove and swap_remove against the actual checked Core signatures. They remain proposals until independently frozen controls/cases, Source/Core admission and finite Reference/native qualification; do not infer a new borrowing or native owner ABI permission."
+    ],
+    "limits": [
+      "Ordinary Source search over existing len/get/while; no Core/compiler/grammar/ABI/provider/capability changes. ReadRefused remains unexecuted under normal checked providers. Full-word finite key is not MAX extent/allocation exhaustion. No escaping/generic/owning borrow/native owner ABI/performance/theorem claim."
+    ],
+    "receipt_directory": ".research-cache/evidence/vector-find-linux-20261118-local",
+    "earlier_batch_full_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
+    "earlier_batch_full": {
+      "actual_exit": 0,
       "logical_methods": 3041,
       "imported_fixture_repeats": 5,
       "source": "04f625881f8bc513abef8d60d0b2f446fe211031",
@@ -693,13 +728,7 @@
         "Release retention remains pending."
       ]
     },
-    "next": [
-      "Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes."
-    ],
-    "limits": [
-      "Ordinary Source search over existing len/get/while; no Core/compiler/grammar/ABI/provider/capability changes. ReadRefused remains unexecuted under normal checked providers. Full-word finite key is not MAX extent/allocation exhaustion. No escaping/generic/owning borrow/native owner ABI/performance/theorem claim."
-    ],
-    "receipt_directory": ".research-cache/evidence/vector-find-linux-20261118-local"
+    "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json"
   },
   "history": {
     "index": "surface/history/README.md",

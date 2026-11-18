@@ -24,7 +24,7 @@ The ordinary while path is reused; the count-loop resource gate is unchanged.
 | Compiler tools, unchanged | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
 | Qualification source | `3ff689ea54da982e688a8f6171f35e7dfc0a1b8b` |
 
-All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; accumulated full regression is the next checkpoint.
+All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; the separate accumulated regression below follows this cohort.
 
 All four owned ELF hosts retired, recovering 98304 allocated bytes (83992 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
@@ -37,7 +37,16 @@ Earlier [indexed reads](tests/stdlib/vector-get/QUALIFIED.md),
 [split](tests/stdlib/vector/QUALIFIED.md) and
 [shrink](tests/stdlib/vector-shrink/QUALIFIED.md) retain separate pins.
 
-The latest accumulated library-composition batch passes 3046 executions,
+The latest accumulated vector-access batch passes 3062 discovered
+methods with no failures, errors or skips. The inspected run exits 0 at source
+`3fe3de2a4ee13e1774c32064228b594dd51d5581` with unchanged tools
+`eaae8c3bead5490412b44853fe00ba85f5272f95`. Its 9186 exact lifecycle events cover 3062 unique IDs;
+unittest, suite and supervised times are 695.309, 697.993 and
+702.386 seconds. The [batch report](../docs/research/results/surface-batch-vector-access-linux-20261118.json) retains exact pins,
+ledger SHA and receipt location. No Cargo target was created. This is finite
+accumulated regression, not a native theorem, performance or database-parity result.
+
+The earlier accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
 failures, errors or skips. Suite and supervisor exit 0 at source
 `04f625881f8bc513abef8d60d0b2f446fe211031` with unchanged tools
@@ -112,7 +121,7 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes.
+Prepare the next three ordinary std.vector Source aliases for indexed insert, remove and swap_remove against the actual checked Core signatures. They remain proposals until independently frozen controls/cases, Source/Core admission and finite Reference/native qualification; do not infer a new borrowing or native owner ABI permission.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.

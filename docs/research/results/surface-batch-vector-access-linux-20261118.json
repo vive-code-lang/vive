@@ -1,0 +1,27 @@
+{
+  "actual_exit": 0,
+  "logical_methods": 3062,
+  "imported_fixture_repeats": 0,
+  "source": "3fe3de2a4ee13e1774c32064228b594dd51d5581",
+  "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+  "methods": 3062,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "events": 9186,
+  "unique_ids": 3062,
+  "tools_unchanged": true,
+  "unittest_seconds": 695.309,
+  "suite_seconds": 697.9933521210332,
+  "supervisor_seconds": 702.386499440996,
+  "cargo_target_created": false,
+  "cargo_target": "/tmp/vive-surface-batch-full-vector-access-20261118/cargo-target",
+  "ledger_sha256": "57db7079fc0dfedfebb7825f2cd42845cf130d4d5d750617d395847321dfed69",
+  "receipt_directory": ".research-cache/evidence/surface-batch-vector-access-linux-20261118-local",
+  "prior_batch_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
+  "limits": [
+    "Finite accumulated regression at these exact source/tools pins; not a native refinement, performance/size/token or database parity result.",
+    "The earlier 3046 executions/3041 logical methods plus five imported fixture repeats and subsequent 57-method cleanup retain their original report and source pins.",
+    "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
+  ]
+}
