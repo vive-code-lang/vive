@@ -1,29 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Types.Basic
 import Vive.Surface.Declarations
 
 namespace Vive.Surface
-
-inductive ViewKind where
-  | bytes | mutableBytes | words
-  deriving BEq, Hashable, Inhabited, Repr
-
-/-- Numeric domains, records, sums and resources all refer to a declaration by its
-    resolved name. Their representation belongs to the declaring environment. -/
-inductive Ty where
-  | named (name : String)
-  | result (ok err : Ty)
-  | host (name : String)
-  | hostSlice (element : Ty) | text | rawWord
-  | view (kind : ViewKind)
-  deriving BEq, Hashable, Inhabited, Repr
-
-def Ty.spelling : Ty → String
-  | .named n => n | .host n => "host " ++ n
-  | .hostSlice elem => "slice " ++ elem.spelling | .text => "str" | .rawWord => "word"
-  | .view .words => "Words" | .view _ => "Bytes"
-  | .result ok err => "Result[" ++ ok.spelling ++ "," ++ err.spelling ++ "]"
-
-instance : ToString Ty := ⟨Ty.spelling⟩
 
 structure NumericDomain where
   lower : Int

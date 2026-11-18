@@ -9,6 +9,7 @@ structure RecordShape where
   parameters : List String
   fields : List (String × String)
   alternatives : Std.HashMap String (List (String × String)) := {}
+  hostName : Option String := none
   deriving Inhabited
 
 abbrev RecordShapes := Std.HashMap String RecordShape
@@ -37,7 +38,7 @@ private def RecordShape.bind (shape : RecordShape) (args : List String) :
     return (n, ← specializeType bindings ty)
   let mut alternatives := {}
   for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
-  return { fields := ← fields shape.fields, parameters := [], alternatives }
+  return {shape with fields := ← fields shape.fields, parameters := [], alternatives}
 
 def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
@@ -48,7 +49,7 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     let .ok resolved := shape.bind args | return shapes
     return shapes.insert alias {resolved with parameters := params}
   let kind :: type :: fields := words | return shapes
-  unless ["record","resource","variant"].contains kind do return shapes
+  unless ["record","resource","variant","host"].contains kind do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes
   let tokens := (Source.recordMembers fields).fields
   if kind == "variant" then
@@ -57,9 +58,19 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
       let tag :: payload := row | return shapes
       let some fs := fieldList payload | return shapes
       cases := cases.insert tag fs
-    return shapes.insert name ⟨params,[],cases⟩
-  let some shape := fieldList tokens | return shapes
-  return shapes.insert name ⟨params,shape,{}⟩
+    return shapes.insert name {parameters := params, fields := [], alternatives := cases}
+  let some fs := fieldList tokens | return shapes
+  let hostName := if kind == "host" then some name else none
+  return shapes.insert name {parameters := params, fields := fs, hostName}
+
+/-- A host projection uses the nominal declaration even through a local type alias. -/
+def RecordShapes.hostName? (shapes : RecordShapes) (ty : String) : Option String :=
+  shapes[ty]?.bind (·.hostName)
+
+def RecordShapes.hostField? (shapes : RecordShapes) (ty field : String) : Option String := do
+  let shape ← shapes[ty]?
+  guard shape.hostName.isSome
+  shape.fields.lookup field
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)

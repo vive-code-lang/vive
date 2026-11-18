@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operations
+import Vive.Surface.Frame.Host
 import Vive.Surface.Bounds
 import Vive.Core.ByteLayout
 import Vive.Core.ByteLiterals
@@ -75,12 +76,47 @@ private def floatResult (site : Site) (ty : String) (dest : Option String)
   emit site (operation :: out :: args)
   return out
 
+private def isBoolean (dest : Option String) : Compile Bool := do
+  return (← dest.mapM placeType).join == some "bool"
+
 private def assignWord (s : Site) (dest : Option String) (value : String) : Compile String := do
-  if let some place := dest then
-    let op := if (← floatType? value).isSome then "dup" else "set"
-    emit s [op,place,value]
-    return place
-  return value
+  let some out := dest | return value
+  let ty := (← placeType value).getD "word"
+  let op ← if ty == "bool" && !(← isBoolean dest) then pure "bool-word"
+    else if ty != "word" && ((← isFloatType ty) || ((← get).shapes.hostType? ty).isSome) then pure "dup"
+    else pure "set"
+  emit s [op,out,value]
+  return out
+
+private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile String := do
+  if ← isBoolean dest then
+    emit s ["bool-set",dest.get!,toString v]
+    return dest.get!
+  assignWord s dest (if v then "1" else "0")
+
+/-- All comparison contexts share the same typed predicate, including guards
+    with a single refusal edge and comparisons used as values. -/
+private def predicateOperands (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
+  if (cmp.op matches .eq) && (← placeType x) == some "str" then return ("str-eq",x,y)
+  return cmp.operands x y
+
+private def choose (s : Site) (test : String → String → Compile Unit)
+    (onTrue onFalse : Compile String) : Compile Unit := do
+  let yes ← freshLabel
+  let no ← freshLabel
+  let done_ ← freshLabel
+  test yes no
+  mark s yes
+  discard onTrue
+  jump s done_
+  mark s no
+  discard onFalse
+  mark s done_
+
+private def selectValue (s : Site) (op dst x y a b : String) : Compile Unit := do
+  if op == "str-eq" then
+    choose s (fun yes no => emit s [op,x,y,"->",yes,no]) (assignWord s (some dst) a) (assignWord s (some dst) b)
+  else emit s ["select." ++ op,dst,x,y,a,b]
 
 private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
@@ -94,8 +130,8 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
   -- Checked addition observes the sum before it can publish the assignment.
   let out ← resultPlace (if op == "+" then none else dest)
   if let some cmp := comparison? op then
-    let (op,l,r) := cmp.operands x y
-    emit s ["select." ++ op,out,l,r,if cmp.reversed then "0" else "1",if cmp.reversed then "1" else "0"]
+    let (op,l,r) ← predicateOperands cmp x y
+    selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
     return out
   match op with
   | "+" | "+%" =>
@@ -240,6 +276,7 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
   return "ref<" ++ element ++ ">"
 
 def bindingType (e : Expr) : Compile String := do
+  if let some ty ← hostType? e then return ty
   if let .unary op arg := e then
     if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
   return "word"
@@ -256,16 +293,36 @@ private def borrowValue (t : Token) (arg : Expr) (dest : Option String) : Compil
   return out
 
 mutual
+  /-- Keep typed carriers when projecting or forwarding an argument. Convert a
+      bool at the use that needs its zero-or-one word representation. -/
   private partial def word (e : Expr) (dest : Option String := none) : Compile String := do
+    let result ← value e dest
+    if dest.isSome || (← placeType result) != some "bool" then return result
+    let dst ← freshWord
+    emit e.site ["bool-word",dst,result]
+    return dst
+
+  private partial def materialize (e : Expr) (dest : Option String) : Compile String := do
+    let dst ← resultPlace dest
+    choose e.site (branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
+    return dst
+
+  private partial def value (e : Expr) (dest : Option String := none) : Compile String := do
+    if e matches .field .. | .index .. then
+      if let some path ← hostPath? e then
+        let out ← readHost (word ·) path dest
+        if dest == some out then return out
+        return ← assignWord e.site dest out
     match e with
-    | .propagate _ arg => word arg dest
+    | .propagate _ arg => value arg dest
     | .literal s n =>
       if n > wordMax then problem (s.token "") "integer does not fit in a word"
       assignWord s dest (toString n)
-    | .boolean s b => assignWord s dest (if b then "1" else "0")
+    | .boolean s b => assignBoolean s dest b
     | .name t => assignWord t.toSite dest (← resolve t.text)
     | .unary op arg =>
       if op.text == "&" then return ← borrowValue op arg dest
+      if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
       let x ← word arg
       match op.text with
       | "!" =>
@@ -277,15 +334,14 @@ mutual
         return ← arithmetic op "0" x dest
       | _ => problem op "unknown unary word operator"
     | .binary op lhs rhs =>
-      if op.text == "&&" || op.text == "||" then
-        let r ← resultPlace dest
-        let yes ← freshLabel
-        let no ← freshLabel
-        let done_ ← freshLabel
-        branch e yes no
-        mark op.toSite yes; emit op.toSite ["set",r,"1"]; jump op.toSite done_
-        mark op.toSite no; emit op.toSite ["set",r,"0"]; mark op.toSite done_
-        return r
+      if op.text == "&&" || op.text == "||" then return ← materialize e dest
+      if ← isBoolean dest then
+        if (comparison? op.text).isSome then return ← materialize e dest
+        if op.text == "^" then
+          let x ← input lhs (some "bool")
+          let y ← input rhs (some "bool")
+          emit op.toSite ["bool-xor",dest.get!,x,y]
+          return dest.get!
       arithmetic op (← word lhs) (← word rhs) dest
     | .field base field => do
       let place ← resolvePlace field base
@@ -340,34 +396,18 @@ mutual
             let (op,left,right,reversed) ← match test with
               | .binary comparison a b => do
                 if let some cmp := comparison? comparison.text then
-                  let (op,left,right) := cmp.operands (← word a) (← word b)
+                  let (op,left,right) ← predicateOperands cmp (← word a) (← word b)
                   pure (op,left,right,cmp.reversed)
                 else pure ("eq",← word test,"0",true)
               | _ => pure ("eq",← word test,"0",true)
             let a ← word yes
             let b ← word no
-            emit t.toSite ["select." ++ op,result,left,right,if reversed then b else a,if reversed then a else b]
+            selectValue t.toSite op result left right (if reversed then b else a) (if reversed then a else b)
             return result
-        let selected ← freshLabel
-        let other ← freshLabel
-        let done_ ← freshLabel
-        branch test selected other
-        mark t.toSite selected
-        discard <| word yes (some result)
-        jump t.toSite done_
-        mark t.toSite other
-        discard <| word no (some result)
-        mark t.toSite done_
+        choose t.toSite (branch test) (value yes (some result)) (value no (some result))
         return result
       if ["in []","in ..","in bytes"].contains t.text then
-        let yes ← freshLabel
-        let no ← freshLabel
-        let done_ ← freshLabel
-        let dst ← resultPlace dest
-        branch e yes no
-        mark t.toSite yes; emit t.toSite ["set",dst,"1"]; jump t.toSite done_
-        mark t.toSite no; emit t.toSite ["set",dst,"0"]; mark t.toSite done_
-        return dst
+        return ← materialize e dest
       if (← get).logical.isSome then
         if let [receiver,method] := t.text.splitOn "." then
           let root ← resolve receiver
@@ -379,7 +419,7 @@ mutual
             let target := carrier ++ "_" ++ method
             if (← get).calls.contains target then
               let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
-              return ← word (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
+              return ← value (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
       let t := {t with text := ← callTarget t.text}
       if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← get).calls.contains t.text then
         let operands ← args.mapM fun arg => word arg
@@ -405,6 +445,10 @@ mutual
           if some result == dest then return result
           if ty != "word" then
             if let some dst := dest then
+              if ty == "bool" && (← placeType dst) == some "word" then
+                emit t.toSite ["bool-word",dst,result]
+                emit t.toSite ["clear",result]
+                return dst
               emit t.toSite ["move",result,dst]
               return dst
             return result
@@ -432,6 +476,11 @@ mutual
       emit t.toSite ["clear",out]
       return r
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
+
+  private partial def input (e : Expr) (ty : Option String) : Compile String := do
+    if ty == some "word" then return ← word e
+    if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
+    value e
 
   partial def callResults (t : Token) (args : Array Expr) (callee : Callable) (refusal : List String := []) : Compile (Array String) := do
     let t := {t with text := ← callTarget t.text}
@@ -466,7 +515,7 @@ mutual
         let borrowing := mode == "&" && f.type.any (·.startsWith "ref<")
         unless borrowing || (mode == "edit") == edits.contains f.name do problem t s!"wrong edit mode for {f.name}"
         unless (mode == "move") == callee.consumed.contains f.name do problem t s!"wrong take mode for {f.name}"
-      let v ← if mode == "" then word arg else do
+      let v ← if mode == "" then input arg f.type else do
         let some (n,fields) := placePath arg | problem t "expected an addressable place"
         let c ← get
         if mode != "&" && c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
@@ -548,7 +597,7 @@ mutual
         mark t.toSite right
         return ← branch rhs yes no
       if let some cmp := comparison? t.text then
-        let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
+        let (op,x,y) ← predicateOperands cmp (← word lhs) (← word rhs)
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
         return
     | _ => pure ()
@@ -556,7 +605,7 @@ mutual
     emit e.site ["eq",x,"0","->",no,yes]
 end
 
-def expressionValue (e : Expr) := word e
+def expressionValue (e : Expr) := value e
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   discard <| word e (some dest)
@@ -693,7 +742,7 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
         return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
-      let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
+      let (op,x,y) ← predicateOperands cmp (← word lhs) (← word rhs)
       if cmp.reversed == negated then return ← emit t.toSite ([op,x,y] ++ refusal)
       if op == "lt" then return ← emit t.toSite (["le",y,x] ++ refusal)
       if op == "le" then return ← emit t.toSite (["lt",y,x] ++ refusal)
@@ -701,10 +750,10 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
       let reject ← match refusal with
         | ["else",label] => pure (some label)
         | _ => pure none
-      if let some label := reject then emit t.toSite ["eq",x,y,"->",label,next]
+      if let some label := reject then emit t.toSite [op,x,y,"->",label,next]
       else
         let label ← freshLabel
-        emit t.toSite ["eq",x,y,"->",label,next]
+        emit t.toSite [op,x,y,"->",label,next]
         mark t.toSite label; emitFailure t.toSite
       mark t.toSite next
       return

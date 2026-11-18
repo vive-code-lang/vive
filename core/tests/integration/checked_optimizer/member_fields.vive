@@ -1,3 +1,7 @@
 host Detail amount:word ready:bool
 host Row label:str detail:Detail visits:word
 host Group rows:slice.Row
+
+fn checked_amount(val detail:Detail) -> amount:word ! amount
+  amount = detail.amount
+  guard detail.ready

@@ -177,7 +177,7 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
           staged := staged.push (n,n)
           continue
       let ty := (← placeType n).getD "word"
-      if ty != "word" && !(← isFloatType ty) then
+      if ty != "word" && ty != "bool" && !(← isFloatType ty) then
         let term := match e with | .propagate _ v => v | v => v
         if let .unary op _ := term then
           if op.text == "&" then
@@ -291,6 +291,8 @@ private def assignLocals : Compile Unit := do
   let mut destinations := #[]
   for n in targets.reverse do
     if (← get).logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
+    if (← get).inferredAt[n.text]? == some n.line then
+      if let some ty ← hostType? e then modify fun s => {s with types := s.types.insert n.text ty}
     let inferred := (← get).logical.isSome && (← placeType n.text).isNone
     let dst ← if declaration || inferred then declare n (← bindingType e) else resolve n.text
     if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
@@ -591,7 +593,7 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         emit start ["return","err"]
   let inferredAt := inferred.foldl (fun m n => m.insert n.text n.line) ({} : Std.HashMap String Nat)
   let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes,inferredAt}
-  let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":word") else none) ++ s.locals
+  let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":" ++ s.types[n.text]!) else none) ++ s.locals
   let mut lines := #[]
   if !locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: locals.toList,file,start.column⟩
   if s.matchGuards.isEmpty then return lines ++ s.lines

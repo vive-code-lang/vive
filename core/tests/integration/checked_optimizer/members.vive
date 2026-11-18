@@ -1,30 +1,12 @@
 import member_fields.vive
+type Fallback = Group
 
-proc inspect in val group:Group val groups:slice.Group val needle:str val index:word result?:word ok = result err = result
-  locals alternate:Group count:word rows:slice.Row row:Row detail:Detail label:str ready:bool visits:word flag:word
-  set result 7
-  len count groups
-  eq count 0 -> root nested
-root:
-  field rows group Group.rows
-  jump read
-nested:
-  get alternate groups 0 else refused
-  field rows alternate Group.rows
-read:
-  get row rows index else refused
-  field label row Row.label
-  str-eq label needle -> payload refused
-payload:
-  field detail row Row.detail
-  field result detail Detail.amount
-  field ready detail Detail.ready
-  bool-word flag ready
-  eq flag 1 -> observe refused
-observe:
-  field visits row Row.visits
-  add result result visits
-  return ok
-refused:
-  return err
-end
+fn inspect(val group:Fallback, val groups:slice.Group, val needle:str, val index:word) -> result:word ! result
+  result = 7
+  if groups.len == 0
+    row = group.rows[index]
+  else
+    row = groups[0].rows[index]
+  guard row.label == needle
+  result = checked_amount(row.detail)?
+  return result +% row.visits

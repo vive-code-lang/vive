@@ -85,7 +85,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       qualifier ← namespacePrefix (file.getD "<source>") line slice
       continue
     if exportedOnly && ["private ","extern "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then continue
-    if exportedOnly && ["record ","mobile record ","variant ","mobile variant ","type "].any
+    if exportedOnly && ["record ","mobile record ","variant ","mobile variant ","type ","host "].any
         (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       shapes := Surface.Frame.RecordShapes.add shapes (lineTokens slice)
     else if ["table ","private table "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
