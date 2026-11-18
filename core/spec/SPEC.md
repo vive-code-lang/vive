@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.303 / contract 315.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.303 / contract 315.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `542d39af1c82ee0f144505c9776a32ad9877f40c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4322,6 +4322,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/copyable-helper-parameters/named-control.vive](../../surface/tests/resources/copyable-helper-parameters/named-control.vive) |
 | [surface/tests/resources/copyable-helper-parameters/record-candidate.vive](../../surface/tests/resources/copyable-helper-parameters/record-candidate.vive) |
 | [surface/tests/resources/copyable-helper-parameters/record-control.vive](../../surface/tests/resources/copyable-helper-parameters/record-control.vive) |
+| [surface/tests/resources/private-match-callers/named-candidate.vive](../../surface/tests/resources/private-match-callers/named-candidate.vive) |
+| [surface/tests/resources/private-match-callers/named-control.vive](../../surface/tests/resources/private-match-callers/named-control.vive) |
+| [surface/tests/resources/private-match-callers/record-candidate.vive](../../surface/tests/resources/private-match-callers/record-candidate.vive) |
+| [surface/tests/resources/private-match-callers/record-control.vive](../../surface/tests/resources/private-match-callers/record-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

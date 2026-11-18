@@ -5490,3 +5490,5 @@ Interface review at `a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b`: Review S029 coun
 Interface review at `eafe5d024d10d84c392c0eeadff3d8161ca100c6`: Review S030 one pure closure checker with Ownership closed-value predicate, unchanged scalar parameters/default numeric semantics and real default/refusal/native evidence
 
 Interface review at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`: Review S031 independent scalar parameter default, real declaration value-mode opt-in, exact old actor adoption, snapshots and unchanged Core transport
+
+Interface review at `542d39af1c82ee0f144505c9776a32ad9877f40c`: Review S032 private closed callers, whole-body purity and exact historical adoptions

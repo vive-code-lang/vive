@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "44c262b147fe0c69bfa264d1dc7143ec2db119fd",
+  "reviewed_commit": "542d39af1c82ee0f144505c9776a32ad9877f40c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3116,7 +3116,19 @@
     },
     {
       "path": "surface/tests/resources/copyable-helper-parameters/record-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/private-match-callers/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/private-match-callers/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/private-match-callers/record-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/private-match-callers/record-control.vive"
     }
   ],
-  "review_reason": "Review S031 independent scalar parameter default, real declaration value-mode opt-in, exact old actor adoption, snapshots and unchanged Core transport"
+  "review_reason": "Review S032 private closed callers, whole-body purity and exact historical adoptions"
 }
