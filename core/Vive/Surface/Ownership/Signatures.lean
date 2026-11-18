@@ -25,7 +25,15 @@ def privateViewInference (env : TypeEnv) (d : Decl) (fn : FunctionDecl) : Bool :
     fn.params.all (fun p => p.mode == .value || (p.mode == .view && p.type.isNone)) &&
     (match fn.result.map env.resolve with
       | some (.result good bad) => env.isScalar good && env.isScalar bad
-      | _ => false)
+      | some ty =>
+        let scalar := fun t => env.isScalar t && !env.isResource t && !env.isRecord t &&
+          !env.isOutcome t && !env.ownerTypes.contains t.spelling
+        scalar ty || (match ty with
+          | .named n => !env.isScalar ty && !env.ownerTypes.contains n &&
+              (env.sums[n]?).any (fun variants => !variants.isEmpty &&
+                variants.all (fun (_,fields) => fields.all scalar))
+          | _ => false)
+      | none => false)
 
 /-- The prepared Source nominal and its exact finalizer establish this ordinary
     retained input. Carrier spellings never equate different Source resources. -/
