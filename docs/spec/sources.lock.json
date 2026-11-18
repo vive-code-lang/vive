@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "2d6fdf41741ca636706b25575a80bdff8a9844a7",
+  "reviewed_commit": "95d9d2823d949f95487265066b654f5e8d5975a8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3236,7 +3236,25 @@
     },
     {
       "path": "surface/tests/resources/nominal-views/control.vive"
+    },
+    {
+      "path": "surface/tests/iteration/readonly-count-helpers/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/iteration/readonly-count-helpers/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/iteration/readonly-count-helpers/control/application.vive"
+    },
+    {
+      "path": "surface/tests/iteration/readonly-count-helpers/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/iteration/readonly-count-helpers/focus-prefix-count.vive"
+    },
+    {
+      "path": "surface/tests/iteration/readonly-count-helpers/focus-prefix-while.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-029 catalog-revalidated ordinary nominal resource references, exact Source identities, preserved no-loan/readonly/drop gates and matched deque/fence histories"
+  "review_reason": "Review S-ITER-004 one retained readonly resource count helper, unchanged canonical-family/custody/budget checks, exact endpoint/index nominal and ten matched refusal/early-return histories"
 }
