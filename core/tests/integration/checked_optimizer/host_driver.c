@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #include "vive_guarded.h"
+#include "vive_sum_pairs.h"
 #include "vive_dynamic.h"
 #include "vive_stored.h"
 #include "vive_observe_status.h"
@@ -85,4 +86,10 @@ int main(void) {
     assert(!vive_stored(NULL, &result));
     assert(!vive_dynamic(rows, 2, 0, &rows[1].field_value));
     assert(result == 9 && rows[1].field_value == 41);
+
+    struct vv_host_Point pairs[19];
+    for (size_t i = 0; i < 19; ++i) pairs[i].field_value = i + 1;
+    assert(vive_sum_pairs(NULL, 0, 5, &result) && result == 0);
+    assert(vive_sum_pairs(pairs, 19, 8, &result) && result == 136);
+    assert(vive_sum_pairs(pairs, 19, UINT64_MAX, &result) && result == 171);
 }

@@ -103,3 +103,23 @@ different:
   set result 0
   return ok
 end
+
+proc sum_pairs in val points:slice.Point val count:word total?:word ok = total err =
+  locals pair:word i:word point:Point x:word y:word
+  set pair 0
+  set total 0
+next:
+  lt pair count else done
+  mul i pair 2
+  get point points i else done
+  field x point Point.value
+  add i i 1
+  get point points i else done
+  field y point Point.value
+  add total total x
+  add total total y
+  add pair pair 1
+  jump next
+done:
+  return ok
+end

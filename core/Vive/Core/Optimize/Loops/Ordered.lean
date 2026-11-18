@@ -118,14 +118,11 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
     | .lit _ => true
     | .reg i => occupied i
   guard (occupied trip.counter && available trip.limit && f.guards.all fun g => occupied g.1)
-  let views := (f.accesses.toList.map (·.view)).eraseDups.filter fun home =>
-    let view := (slots[home]?).map (·.ty)
-    (view == some .owner || view == some .span || view == some .bytes ||
-      view == some .mutbytes || view == some (.slice .octet)) &&
-      occupied home && f.effects.get.stableExtent home
-  let spans := f.accesses.filter fun s => views.contains s.view && available s.base &&
-    (p.code[s.pc]! matches .step (.load ..) .. | .step (.store ..) .. |
-      .step (.byteLoad ..) .. | .step (.octetLoad ..) .. | .step (.byteStore ..) ..) &&
+  -- Every indexed access names a counted descriptor. A reference to an
+  -- owner keeps its descriptor in the referent, outside these slot facts.
+  let spans := f.accesses.filter fun s =>
+    !(slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
+    f.effects.get.stableExtent s.view &&
     s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
   let motion := Motion.select defs r f
   guard (!spans.isEmpty || !motion.items.isEmpty)

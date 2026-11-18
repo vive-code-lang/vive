@@ -19,11 +19,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
-             "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
+             "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
              "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
+                        for name in ("sum_pairs", "guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
         run([CORE / "tools/rust_host.py", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
         with (out / "concrete.rs").open("w") as binding:
             run([CORE / "tools/rust_host.py", "export", source, "dynamic", "--host", "super::Observed"],
