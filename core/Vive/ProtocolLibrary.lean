@@ -1,3 +1,4 @@
+import Vive.Protocol.Types
 import Vive.Language
 import Vive.TaskProtocol
 
@@ -10,16 +11,6 @@ namespace Vive.ProtocolLibrary
 open Language (Effect)
 open Interface.Settlement (Phase Action Outcome Network api invoke rep post)
 open TaskProtocol.Transaction (terminal)
-
-inductive Ty where
-  | empty | live (phase : Phase) | settled
-  deriving DecidableEq, Repr
-
-inductive Op where
-  | invoke (op : Action)
-  | finish (r : Outcome)
-  | poll
-  deriving Repr
 
 structure Event where
   network : Option Network := none

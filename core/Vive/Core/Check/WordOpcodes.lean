@@ -1,4 +1,5 @@
-import Vive.Core.IR
+import Vive.Source.Word
+import Vive.Core.IR.Program
 
 /-! Resolve word arithmetic and comparison instruction names. -/
 namespace Vive.Core.Check

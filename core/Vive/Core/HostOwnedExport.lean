@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Identifier
 import Vive.Core.ByteRanges.Guards
 import Vive.Core.Native

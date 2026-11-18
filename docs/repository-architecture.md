@@ -38,6 +38,39 @@ For example, a fixed-width byte read belongs to the storage interface. A pass ca
 
 A port can have all three executable scopes. A pure packet-oracle test is a port unit. Comparing the port's Vive routine with the oracle through Core is an integration test. Running the routine inside an upstream decoder is an application test. The same distinction applies to a DefraDB policy function and its transaction or HTTP behavior.
 
+## Iterate on the compiler
+
+After editing Lean, use `./dev build --changed` from the repository root.
+It selects modified, staged and new modules in `core/Vive/` and
+`core/tests/unit/`. Lake builds those modules and their imports, so you get
+diagnostics before rebuilding downstream tools. Select a module explicitly
+with `./dev build core/Vive/Core/SSA/Build.lean`. Both forms populate the
+same Lake cache used by subsequent builds.
+
+For a runnable compiler, name the tool you want, such as
+`./dev build nativeC` or `./dev build surfaceCompiler`. You can name several
+targets together. `./dev build` requests all five development tools.
+`./dev check` with the relevant layers already builds its prerequisites.
+Use that command directly when you are ready to exercise a change through
+its clients. Changes to shared declarations need a downstream build to
+catch errors in their consumers.
+
+When adding a module, import the representation your code reads. For example,
+`Vive.Core.IR.Program` defines a checked procedure and `Vive.Core.SSA.Build`
+constructs one. `Vive.Source.Instruction` defines symbolic calls and
+`Vive.Source.Call` parses them. `Vive.Surface.Syntax.Declarations` defines
+declaration data and `Vive.Surface.Declarations` parses a module.
+Keeping these dependencies explicit lets a parser or SSA edit reuse the
+compiled analyses that only inspect the result.
+
+To investigate a slow edit, run
+`python3 benchmarks/studies/core/lean_rebuild.py REV --cases call ssa`
+with the pinned Lake on `PATH`. The study makes a disposable copy with
+`git archive`, builds the tools, then applies the selected edits in order.
+It reports when Lake finishes the edited module, when all five tools are
+current, and how many targets, object files and executables rebuilt.
+[Rebuild study](../benchmarks/studies/core/lean_rebuild.py)
+
 ## Test locations and entry points
 
 Run these targets from the repository root. The Python suites use the environment from `make setup`. Surface tests run the compiled Lean frontend. Surface evidence also uses `surface/authoring/requirements.txt` and its token encodings. Core integrations need the Lake toolchain pinned in `core/lean-toolchain` and a C compiler. The callable Surface gate also needs rustc.

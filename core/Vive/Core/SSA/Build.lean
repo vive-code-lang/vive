@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
 import Vive.Core.SSA.Substitution
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
@@ -172,6 +173,23 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   r.values.modify (·.record pc slot v)
   return v
 
+-- The operand traversal specializes at each opcode. Keep reaching-definition
+-- lookups shared across its arms.
+@[noinline] private def SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
+    (row : Std.TreeMap Nat Value) (reachable : Bool) (_role : IR.Role) (i : Nat) : Binding :=
+  let atSlot := fun slot => (valueIn fixed row slot).getD .vacant
+  let result := fun ok => (info.definition (if ok then .success else .refusal) i).map fun
+    | .value v => v
+    | .copy src => atSlot src
+  if reachable then
+    .value i (if info.reads.contains i then some (atSlot i) else none) (result true) (result false)
+  else .place ⟨i⟩
+
+@[noinline] private def bindWord (fixed : Array Bool) (row : Std.TreeMap Nat Value)
+    (reachable : Bool) : Arg → Word
+  | .reg i => if reachable then .use ((valueIn fixed row i).getD .vacant) else .load ⟨i⟩
+  | .lit n => .literal n
+
 /-- Name slot contents independently of their storage. An address operand
     observes those contents in its original home. A declined preflight keeps
     every incoming value, including the caller's loans. -/
@@ -230,16 +248,9 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     let atSlot := fun i => (lookup i).getD .vacant
     let use := fun i => (⟨i,atSlot i⟩ : Use)
     let info := effects[pc]!
-    let result := fun ok i => (info.definition (if ok then .success else .refusal) i).map fun
-      | .value v => v
-      | .copy src => atSlot src
     let reachable := live[pc]?.getD false
-    let binding := fun _ i => if reachable then
-      Binding.value i (if info.reads.contains i then some (atSlot i) else none) (result true i) (result false i)
-      else .place ⟨i⟩
-    let word := fun (a : Arg) => match a with
-      | .reg i => if reachable then Word.use (atSlot i) else .load ⟨i⟩
-      | .lit n => .literal n
+    let binding := info.bindSlot cfg.fixedInputs row reachable
+    let word := bindWord cfg.fixedInputs row reachable
     match ins with
     | .step op yes no =>
       let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
@@ -256,3 +267,32 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   return Graph.ofSites sites cfg.heads params values calls cfg.fixedInputs
 
 end Vive.Core.SSA
+
+namespace Vive.Core
+
+def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (cleanup : Cleanup)
+    (occupancy : Array Occupancy := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
+  ⟨decl, SSA.build decl code calls, cleanup, occupancy, [], false⟩
+
+def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
+    (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
+  .ofFrame decl code (.explicit unwind) (occupied.map Occupancy.narrow) calls
+
+/-- A control-flow or operand edit creates a new graph with new SSA bindings.
+    Certificates remain indexed by the exact checked procedure they describe. -/
+def CheckedProc.withCode (p : CheckedProc) (code : Array Instr)
+    (retained : String → List Nat := fun _ => []) : CheckedProc :=
+  {p with graph := SSA.build p.decl code p.graph.calls retained, excludesExplicitFault := false}
+
+/-- Targets that do not execute ISA instructions take the unchanged refusal
+    exit. Native optimization keeps the original opaque effect boundary. -/
+def Checked.declineAssembly (p : Checked) : Checked :=
+  {p with procs := p.procs.map fun proc =>
+    match proc.decl.nativeLeaf with
+    | some (.assembly _) =>
+      let decl := {proc.decl with nativeLeaf := none}
+      let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
+      CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
+    | _ => proc}
+
+end Vive.Core

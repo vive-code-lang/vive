@@ -1,5 +1,6 @@
+import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 namespace Vive.Core.Native
 

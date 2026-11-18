@@ -8,14 +8,6 @@ inductive Continuation where
   | target (both : String) | branch (yes no : String)
   deriving Repr, Inhabited
 
-def Continuation.parse : List String → Except String Continuation
-  | [] => pure .next
-  | ["?"] => pure .propagate
-  | ["else", no] => pure (.otherwise no)
-  | ["->", both] => pure (.target both)
-  | ["->", yes, no] => pure (.branch yes no)
-  | _ => throw "expected '-> success failure' or 'else failure'"
-
 def Continuation.words : Continuation → List String
   | .next => [] | .propagate => ["?"] | .otherwise no => ["else", no]
   | .target both => ["->", both] | .branch yes no => ["->", yes, no]
@@ -30,13 +22,6 @@ structure Call where
   operands : Option (List String)
   grants : List String
   deriving Repr, Inhabited
-
-def Call.parse (words : List String) : Call := Id.run do
-  let explicit := words.head? == some "with"
-  let tokens := if explicit then words.drop 1 else words
-  let (grants, args) := tokens.partition (·.startsWith "@")
-  let operands := if args.isEmpty && !explicit then none else some (if args == ["-"] then [] else args)
-  return ⟨operands, grants⟩
 
 def Call.words (c : Call) :=
   (if c.operands == some [] then ["with","-"] else c.operands.getD []) ++ c.grants
@@ -57,23 +42,6 @@ inductive Instruction where
 def Instruction.words : Instruction → List String
   | .text tokens => tokens
   | .invoke c => "call" :: c.target :: (c.binding.words ++ c.edge.words)
-
-/-- Textual instructions and generated calls enter the same elaborator.
-    Malformed syntax stays located until the consumer requests a call. -/
-def Instruction.call? : Instruction → Except String (Option Invocation)
-  | .invoke c => return some c
-  | .text ("call" :: target :: rest) => do
-    let (args,suffix) := rest.span fun s => s != "?" && s != "else" && s != "->"
-    return some ⟨target,Call.parse args,← Core.Check.Continuation.parse suffix⟩
-  | _ => return none
-
-/-- Result forwarding still needs the textual place-expansion step. -/
-def Instruction.ofWords (words : List String) : Instruction :=
-  if words.head? == some "call" && !words.contains "=>" then
-    match (Instruction.text words).call? with
-    | .ok (some invocation) => .invoke invocation
-    | _ => .text words
-  else .text words
 
 instance : Coe (List String) Instruction := ⟨.text⟩
 

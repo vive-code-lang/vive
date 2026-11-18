@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.ControlFlow
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.AccessControl
 import Vive.Core.StoredWordPlan

@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.Disposal.Unwind
 
 namespace Vive.Core.Disposal

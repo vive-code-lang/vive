@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! A same-view byte scan may read its earlier writes. Match every successful
     instruction and successor in the loop; the native guard separately checks

@@ -1,0 +1,7 @@
+{"case": "initial", "module": null, "module_seconds": null, "tools_seconds": 124.16204295901116, "targets": 1131, "objects": 562, "linked": ["vive", "nativeC", "packageCore", "surfaceCompiler", "declarations"]}
+{"case": "unchanged", "module": null, "module_seconds": null, "tools_seconds": 0.36379779200069606, "targets": 0, "objects": 0, "linked": []}
+{"case": "call", "module": "Vive.Source.Instruction", "module_seconds": 0.44742466701427475, "tools_seconds": 82.40579133300344, "targets": 433, "objects": 1, "linked": ["vive", "nativeC", "packageCore", "surfaceCompiler", "declarations"]}
+{"case": "ssa", "module": "Vive.Core.SSA.Build", "module_seconds": 12.117813624965493, "tools_seconds": 70.26669874996878, "targets": 387, "objects": 0, "linked": []}
+{"case": "protocol", "module": "Vive.ProtocolLibrary", "module_seconds": 0.6601945420261472, "tools_seconds": 80.56657566700596, "targets": 452, "objects": 0, "linked": []}
+{"case": "expression", "module": "Vive.Surface.Frame.Expressions", "module_seconds": 3.070936291012913, "tools_seconds": 37.95365495799342, "targets": 138, "objects": 1, "linked": ["vive", "nativeC", "packageCore", "surfaceCompiler", "declarations"]}
+{"case": "shared", "module": "Vive.Source.Instruction", "module_seconds": 0.47949904203414917, "tools_seconds": 79.11693154199747, "targets": 427, "objects": 0, "linked": []}

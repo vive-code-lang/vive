@@ -25,11 +25,12 @@ def identity(path):
                 sha256=hashlib.sha256(path.read_bytes()).hexdigest())
 
 
-def replay(out):
+def replay(out, *, qualify=True):
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
     revision = git('rev-parse', 'HEAD')
-    require(not git('status', '--porcelain', '--untracked-files=no'), 'qualification requires clean tracked sources')
+    if qualify:
+        require(not git('status', '--porcelain', '--untracked-files=no'), 'qualification requires clean tracked sources')
     for name in ('api.vive', 'policy.vive', 'vive.toml', 'CASES.json'):
         require((HERE/name).read_bytes() == subprocess.check_output(
             ['git', 'show', FREEZE+':'+str((HERE/name).relative_to(ROOT))], cwd=ROOT), 'frozen fixture changed')
@@ -50,7 +51,8 @@ def replay(out):
     def guard():
         require(git('rev-parse', 'HEAD') == revision, 'HEAD changed')
         require(stamps() == initial_stamps, 'Core executable changed')
-        require(not git('status', '--porcelain', '--untracked-files=no'), 'tracked sources changed')
+        if qualify:
+            require(not git('status', '--porcelain', '--untracked-files=no'), 'tracked sources changed')
     def command(label, *args):
         guard()
         argv = [str(ROOT/'vive'), 'package', *map(str, args)]
@@ -115,4 +117,4 @@ if __name__ == '__main__':
         replay(args.output.resolve())
     else:
         with tempfile.TemporaryDirectory(prefix='vive-package-task-projection-') as directory:
-            replay(Path(directory)/'run')
+            replay(Path(directory)/'run', qualify=False)

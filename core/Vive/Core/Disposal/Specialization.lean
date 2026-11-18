@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Structural
 import Vive.Core.Disposal.ResourcePath
 
 /-! A resource in a specialized type either was already in its owned structure

@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.Check.ByteMap
 import Vive.Core.Check.Operands
 import Vive.Core.Check.Parameters

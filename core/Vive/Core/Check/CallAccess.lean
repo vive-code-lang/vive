@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core

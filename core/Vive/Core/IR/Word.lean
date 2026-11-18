@@ -21,10 +21,6 @@ inductive WordWidth where | u8 | u16 | u32 | u64
 def WordWidth.bits : WordWidth → Nat
   | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64
 
-def WordWidth.parseBits : String → Except String WordWidth
-  | "8" => pure .u8 | "16" => pure .u16 | "32" => pure .u32 | "64" => pure .u64
-  | s => throw s!"expected a static word width of 8, 16, 32 or 64, got '{s}'"
-
 /-- Interpret the low bits as a signed integer, shift toward negative infinity
     and encode the result in a full word. The count is reduced modulo the width. -/
 def WordWidth.signedShift (width : WordWidth) (raw count : UInt64) : UInt64 := Id.run do
@@ -38,14 +34,6 @@ inductive Bin where
   | add | sub | mul | band | bor | xor | shl | shr | mulHi | order
   | ashr (width : WordWidth)
   deriving Repr, Inhabited
-
-def Bin.common? : String → Option Bin
-  | "add" => some .add | "sub" => some .sub | "mul" => some .mul
-  | "and" => some .band | "or" => some .bor | "xor" => some .xor
-  | "shl" => some .shl | "shr" => some .shr | _ => none
-
-def Cmp.parse? : String → Option Cmp
-  | "eq" => some .eq | "lt" => some .lt | "le" => some .le | _ => none
 
 def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .add => a + b | .sub => a - b | .mul => a * b

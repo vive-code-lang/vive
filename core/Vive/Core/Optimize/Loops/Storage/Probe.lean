@@ -116,6 +116,12 @@ private def maskOfCursor (p : CheckedProc) (pred index : SSA.Value) (load borrow
   guard (!seeds.isEmpty && masks.all (· == mask) && seeds.all fun (a,b) => a == mask || b == mask)
   return mask
 
+@[noinline] private def unchangedRoot (p : CheckedProc) (root : Nat) : Bool :=
+  p.code.all fun ins => match ins with
+    | .step op .. => op.foldOperands true (fun yes role i =>
+        yes && (i != root || role == .read || role == .clear)) (fun yes _ => yes)
+    | _ => true
+
 private def fields (p : CheckedProc) (arena directory : Nat) (mask : SSA.Value) : Option (Nat × Schema) := do
   let slots := p.decl.slots
   guard ((← slots[arena]?).ty matches .ref (.slots _))
@@ -130,10 +136,7 @@ private def fields (p : CheckedProc) (arena directory : Nat) (mask : SSA.Value) 
   guard (a == root && b == root && cells != words && words != maskField && cells != maskField)
   let .ref record := (← p.decl.args[root]?).ty | none
   guard ((record matches .named ..) && (← p.decl.args[root]?).live)
-  guard (p.code.all fun ins => match ins with
-    | .step op .. => op.foldOperands true (fun yes role i =>
-        yes && (i != root || role == .read || role == .clear)) (fun yes _ => yes)
-    | _ => true)
+  guard (unchangedRoot p root)
   return (root,⟨record,cells,words,maskField⟩)
 
 private def returnsWord (site : SSA.Site) (i : Nat) := (site.returns.find? (·.home == i)).map (·.value)

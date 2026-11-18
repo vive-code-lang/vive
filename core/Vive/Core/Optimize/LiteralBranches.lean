@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! Rejoin two constant assignments when the selected words differ in one bit.
     Other incoming edges may still enter either source arm. -/

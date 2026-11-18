@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! Check the ordered library calls of a finite Core worker. -/
 namespace Vive.Core.FiniteWorker

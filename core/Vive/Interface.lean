@@ -1,3 +1,4 @@
+import Vive.Protocol.Types
 import Std
 
 /-!
@@ -76,18 +77,6 @@ theorem client_sound {api : Spec S Op R} {invoke : Op → X → E → Option (Bo
         · simpa [run, effect] using left holds typed.1 (pc+1)
 
 namespace Settlement
-
-inductive Phase where
-  | fresh | uncertain | committed | abandoned
-  deriving DecidableEq, Repr
-
-inductive Action where
-  | submit | reconcile | abandon
-  deriving Repr
-
-inductive Outcome where
-  | applied | unapplied
-  deriving DecidableEq, Repr
 
 def api : Spec Phase Action Outcome where
   rule

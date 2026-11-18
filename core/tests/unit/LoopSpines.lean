@@ -1,3 +1,4 @@
+import Vive.Core.SSA.Build
 import Vive.Core.Optimize.CountedAccess
 import Vive.Core.Optimize.RepeatedStores
 import Vive.Core.Optimize.StructuredLoop.Plan

@@ -1,3 +1,5 @@
+import Vive.Source.Word
+import Vive.Source.Call
 import Vive.Std.Primitives
 import Vive.HostView.Resolve
 import Vive.Core.ByteLayout
