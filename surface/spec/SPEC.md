@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.297 / contract 309.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a6e02076a3bf694e2b694b976d05c7369b54502`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.298 / contract 310.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a6e02076a3bf694e2b694b976d05c7369b54502`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3399,8 +3399,8 @@ A compatible tag count or word width alone cannot establish nominal equality,
 copyability or custody authority. The original S023 profile adds no resource-site
 outcome result. S024 separately admits its bounded record result; S025 adds only
 its internally certified one-owner policy-free outcome site. None grants owning,
-pending, retained, scoped, temporary,
-host/view/task or provider permission.
+pending, retained, temporary, host/view/task or provider permission. S027
+separately permits only the already-admitted standalone failure-scope route.
 
 The scrutinee executes once and only the selected arm executes, with all arms
 statically checked against the exact result type. Distinct exhaustive tags,
@@ -3443,7 +3443,8 @@ ratio or whole-agent gain follows from these finite cases.
 certified pure match site in a resource graph MAY return a validated copyable
 record while at most one ordinary local finalizable owner remains live.
 S026 separately extends only the eligible ordered-duty count. Every live duty
-MUST have no failure policy. The global owner limit and existing
+MUST have no failure policy outside S027's admitted standalone failure-scope
+route. The global owner limit and existing
 scalar sites, including S020 keep/replace support, are unchanged. The caller
 retains value-only scalar/scalar-Result contracts and scalar scrutinee payloads.
 
@@ -3460,7 +3461,8 @@ the default numeric-template `checkPure` profile is not widened.
 The complete ordered duty state MUST be identical across scrutinee and each
 arm, preserving exact Source identity, nominal/finalizer origins and actual
 producer masks. Raw analysis or mapping-only environments cannot supply a
-certificate. Retained, pending, operand, product, incoming-owner, scoped-policy,
+certificate. Retained, pending, operand, product, incoming-owner, scoped-policy
+outside S027,
 multi-owner record joins beyond S026 and broader resource-graph outcome-result
 profiles remain excluded; S025 adds a checked copyable outcome result and S026
 separately permits only the already-admitted ordered policy-free duties.
@@ -3482,7 +3484,7 @@ follows from this bounded connector.
 **S-OUTCOME-025 - Copyable outcome values beside an ordinary resource.** An
 internally certified pure match site MAY return an exact closed copyable Result
 or named outcome while at most one ordinary local finalizable owner remains
-live, with no failure policy. S026 separately extends only the eligible
+live, with no failure policy outside S027. S026 separately extends only the eligible
 ordered-duty count. This extends only S024's result shape. Existing
 global owner bounds and scalar multi-owner/keep/replace profiles are unchanged.
 The caller retains its value-only scalar/scalar-payload Result contract;
@@ -3502,12 +3504,14 @@ constructor and projected base under the existing S024 certificate.
 The complete ordered duty state MUST equal the same entry state after the
 scrutinee and each arm, preserving exact owner identity, Source nominal/finalizer
 origins, actual producer masks and complete cleanup maps. Raw analysis or mapping-
-only environments cannot supply this certificate. Scoped policies, retained or
+only environments cannot supply this certificate. Scoped policies outside S027,
+retained or
 pending duties, operand temporaries, owner products, incoming owner boundaries
 and multiple live owners beyond S026 remain outside this compound-result
 extension. The old
-S023 resource-graph refusal uses a keep scope and MUST remain refused unchanged;
-it is not adopted by this ordinary policy-free profile.
+S023 resource-graph refusal uses a keep scope and is not adopted by this ordinary
+policy-free profile. S027 separately adopts only that exact named scope actor,
+with its original bytes and refusal history preserved.
 
 Existing full vacant word-vector joins, exact arities, all-lane assignment,
 constructor order, active-field recursive guards and independent zero inactive
@@ -3536,12 +3540,13 @@ profile or acquisition permission.
 
 Every duty MUST retain ordinary eligibility: its exact Source resource has its
 declared finalizer, it is local rather than retained/incoming, has no operand-
-temporary custody and carries no failure policy. The full ordered state MUST
+temporary custody and carries no failure policy outside S027. The full ordered state MUST
 remain exactly equal after the scrutinee and every arm from the same entry.
 Actual Source nominal/finalizer origins and checked producer masks remain
 binding. Existing mandatory typed-site/every-node/projected-base metadata,
 scalar scrutinee payloads, caller/helper pure closure, structural result shapes
-and finite budgets do not change. Raw/mapping-only metadata, policies, pending
+and finite budgets do not change. Raw/mapping-only metadata, policies outside
+S027, pending
 or retained duties, products, incoming-owner and other excluded profiles gain
 no authority.
 
@@ -3565,8 +3570,63 @@ wrappers still do not expose complete internal outcome vectors or padding.
 
 Only the exact S024 `two-live-ordinary-record-site` fence and S025
 `TWO-OWNER.json` refusal are adopted additively. Their original bytes, expected
-refusals and receipts remain historical; other negative actors remain refused.
+refusals and receipts remain historical; S027 separately adopts its two exact
+keep-scope actors. Other negative actors remain refused.
 No new theorem, performance, size, token or whole-agent claim follows.
+
+<a id="s-outcome-027"></a>
+**S-OUTCOME-027 - Compound joins in admitted failure scopes.** Existing certified
+record/Result/named-outcome match sites MAY preserve keep/replace duties only
+through the successfully admitted standalone marked FailureScopes profile whose
+module-scope, count and loop-scope flags are false. The compiler MUST carry the
+profile returned for that same original lexical graph from Frontend through
+Pipeline to Ownership. Every other entry route defaults to no permission;
+direct/package checks MUST retain the compound-policy fence without that route.
+This does not widen their pre-existing scalar-scope behavior.
+
+The profile is trusted internal compiler provenance, not an unforgeable token,
+independently validated certificate or formal proof. Internal callers can
+construct its data and MUST NOT attach unrelated metadata to arbitrary units;
+public Source/CLI/provider/package schemas cannot supply it. Actual site authority
+still requires complete checked function/site/types, subtree purity, ordinary
+local finalizable duties, exact nominal errors/finalizer origins/producer masks,
+actual caller owner limit and full ordered sameState after the scrutinee and
+each arm. Complete failure/parent/scope maps MUST be restored between arms and
+checked at the join. No Model, lowerer, Core instruction, ABI or schema changes
+are introduced.
+
+Existing lexical admission remains mandatory: uniform policy within a function,
+private resource declarations, an enclosing exact Result error contract and the
+current no-incoming-owner/complete-propagation rules. Mixed policies, public
+resource graphs, excluded operation units and module/count/loop profiles gain
+no permission. Existing retained/pending/operand/product/owning/nested-outcome
+restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
+and every-node/projected-base certificate remain unchanged. Pure aggregate-
+returning or record-argument helpers inside the subtree gain no authority.
+
+Ordinary Source error and whole-statement `?` preserve current guarded terminal
+calls in reverse scope order: keep retains the original error; replace updates
+it on each terminal Err, so the last failing outer terminal wins. A malformed
+terminal payload traps before keep may discard it. A duty is consumed before
+its terminal call and MUST NOT be finalized twice. An already-selected raw trap
+uses existing cleanup, attempts remaining finalizers and stays a trap; ignored
+cleanup payloads on that route are not newly guarded. Successful exits still
+require explicit lawful LIFO settlement. Existing complete fresh vectors,
+recursive active-field guards, inactive padding, snapshots and no-publication-on-
+trap behavior remain.
+
+The [frozen design](../../surface/tests/resources/compound-failure-scopes/DESIGN.md),
+[manual cases](../../surface/tests/resources/compound-failure-scopes/CASES.json),
+[adoption](../../surface/tests/resources/compound-failure-scopes/ADOPTION.json) and
+[qualification](../../surface/tests/resources/compound-failure-scopes/QUALIFIED.md) distinguish sixteen record/named histories,
+ordinary errors, terminal `?`, raw selected traps and malformed terminal payloads.
+Only the exact old record `resource-graph-compound-join` and outcome
+`resource-graph-outcome-result` keep actors are adopted; original source/golden
+bytes and refusal receipts stay unchanged. Their unused picked bindings qualify
+admission only; the new actors supply observable aggregate computations.
+Actual finalizer/liveness observations remain distinct from modeled custody,
+and scalar totals do not independently observe full tagged padding. No native
+correctness theorem, performance, token or whole-agent claim follows.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit

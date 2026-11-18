@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.297 / contract 309.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a6e02076a3bf694e2b694b976d05c7369b54502`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.298 / contract 310.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a6e02076a3bf694e2b694b976d05c7369b54502`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -508,7 +508,7 @@ cleanup state. Actual producer masks and Source nominal/finalizer origins retain
 authority; a shared carrier establishes no nominal equivalence. Existing scalar
 multi-owner/policy admission is unchanged. S025 separately adds only a copyable
 outcome result under the same one-owner policy-free certificate. Scoped record
-and outcome, multiple-owner compound joins beyond S026 and other ownership-
+and outcome outside S027, multiple-owner compound joins beyond S026 and other ownership-
 profile expansions remain excluded. No instruction, ABI, grant
 or theorem changes. [Qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) separates modeled
 outputs from actual file closure/liveness. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
@@ -520,10 +520,11 @@ At most one ordinary policy-free local finalizable owner may remain in the
 original cohort; S026 separately preserves eligible ordered duties. Scalar
 scrutinee payloads, caller/helper pure closure, every-node/field-base certificate,
 exact ordered custody and actual nominal/finalizer/producer mappings remain.
-Nested outcomes, physical/private owning carriers, policies, pending/retained/
+Nested outcomes, physical/private owning carriers, policies outside S027, pending/retained/
 operand/product/incoming-owner and multiple-owner compound joins beyond S026
 gain no grant.
-The old S023 resource-graph keep-scope refusal stays negative without adoption.
+The old S023 keep-scope refusal is not adopted by S025; S027 separately adopts
+only its exact named actor while preserving its original history.
 
 Core reuses existing complete fresh word vectors, exact arities, recursive active
 field guards, independent inactive padding, snapshots and cleanup maps. Ordinary
@@ -536,13 +537,15 @@ instruction, parser form, ABI, provider/effect authority or theorem changes.
 Surface [S-OUTCOME-026](../../surface/spec/SPEC.md#s-outcome-026) removes only
 the additional one-live-duty fence at existing certified record/outcome sites.
 The actual caller owner limit, every-duty ordinary local finalizable eligibility,
-no-policy gate, complete ordered sameState and newest-first consumption remain.
+no-policy gate outside S027, complete ordered sameState and newest-first
+consumption remain.
 Scalar scrutinee/caller/helper profiles, typed-site certificate, result shapes,
 actual producer maps and exact nominal/finalizer origins retain their authority.
 An owner settled before the join is absent from subsequent live cleanup.
 
 Core reuses existing ordered cleanup state, fresh word vectors, guards and
-snapshots; Model, IR, lowerer and native ABI need no new mechanism. Policy,
+snapshots; Model, IR, lowerer and native ABI need no new mechanism. Policy
+outside S027,
 pending/retained/operand/product/incoming-owner and raw metadata exclusions stay.
 The [qualification](../../surface/tests/resources/ordered-compound-sites/QUALIFIED.md) separates actual callback/liveness
 from modeled custody and Source/map/score evidence for the join. A final LIFO
@@ -550,6 +553,26 @@ trace alone does not establish join timing, and its three shape/depth actor pair
 are not a full crossproduct. Only the two named former owner-count refusals are
 adopted without rewriting their histories. No Core instruction, grant, ABI,
 provider/effect permission, theorem or performance result is added.
+
+Surface [S-OUTCOME-027](../../surface/spec/SPEC.md#s-outcome-027) carries the
+existing successful standalone marked FailureScopes profile through Frontend,
+Pipeline and Ownership, defaulting to no compound-policy permission elsewhere.
+Its module/count/loop flags must exclude those broader routes. This provenance
+is trusted internal data, not an unforgeable certificate or native theorem;
+per-function/site/type/purity, ordinary-duty, nominal/finalizer, producer-map,
+owner-limit and complete ordered-state checks remain the actual site authority.
+Direct/package routes receive no incidental scalar-scope or policy expansion.
+
+Existing full cleanup-state snapshots, guarded ordinary error/terminal calls,
+keep/replace ordering, raw-trap cleanup and fresh vectors retain their semantics.
+A malformed ordinary terminal payload traps even under keep; an already trapped
+cleanup does not acquire new ignored-payload guards. Consumed duties cannot be
+finalized again. Lexical policy/error/resource restrictions and all pending,
+retained, operand, carrier, module/count/loop and helper exclusions remain.
+No Model, lowerer, Core instruction, ABI, provider schema or theorem changes.
+The [qualification](../../surface/tests/resources/compound-failure-scopes/QUALIFIED.md) preserves the two exact old keep actors
+and separates finite actual finalization/liveness from modeled custody and
+unobserved internal padding. No performance or whole-agent result is added.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

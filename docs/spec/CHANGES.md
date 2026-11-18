@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 298 / contract 310 - compound joins in admitted failure scopes
+
+S-OUTCOME-027 carries the successful same-graph standalone marked FailureScopes
+profile through the existing compiler route, default-denying compound policies
+on other entries and excluding module/count/loop profiles. Trusted internal
+provenance is not an unforgeable certificate; exact checked site, purity, duties,
+errors/finalizers, producer masks and complete ordered state remain authoritative.
+Existing keep/replace guarded error handling and raw-trap cleanup are unchanged.
+Only two exact old keep actors are adopted without historical byte/receipt edits.
+Model, lowerer, Core IR, ABI, package/provider schemas and theorems do not change.
+
+Implementation/tools f536b14a5 passes all-five build exit0 (103.453s). Corrected47 focused methods pass exit0 (15.734s); the first47-method run had one retained receiver still expecting the second exact adopted keep actor to refuse, and that failure is preserved. At source874e8c88a with unchanged tools, the360-command integration receiver passes359 exit0 commands and one expected missing-foreign-grant exit1, with runner/supervisor exit0. It checks64 Reference/128 native observations and64 maps over16 independent record/named policy histories and four provider configurations, including raw sentinels and complete physical LIFO finalization/liveness. All16 owned ELF hosts retire. The original11-file packet cddbef88f and four additive wire/origin/observer/map inputs a13cabbef remain immutable. Old baseline25 expected statuses and two exact historical keep exclusions pass before permission. Prior3016 full retains source84a/tools474 and predates this extension; no new full, browser, archive, benchmark or native-theorem result is claimed.
+See [qualification](../../surface/tests/resources/compound-failure-scopes/QUALIFIED.md) for actual pins and pending checks.
+
 ## Draft 297 / contract 309 - compound sites preserve ordered duties
 
 S-OUTCOME-026 removes only the extra compound one-live-duty fence. Eligible

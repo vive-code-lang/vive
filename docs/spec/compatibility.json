@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.297",
+  "edition": "0.1-draft.298",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 309,
+  "contract_revision": 310,
   "core_reviewed_commit": "2a6e02076a3bf694e2b694b976d05c7369b54502",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -12928,6 +12928,112 @@
         "surface/tests/resources/ordered-compound-sites/FENCES.json",
         "surface/tests/resources/ordered-compound-sites/ORIGINS.json",
         "surface/tests/resources/ordered-compound-sites/SOURCE-MAPS.json"
+      ]
+    },
+    "compound_failure_scopes": {
+      "rule": "S-OUTCOME-027",
+      "status": "bounded-source-core-reference-native-qualified",
+      "implementation_revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
+      "packet_revision": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
+      "guide": "surface/tests/resources/compound-failure-scopes/QUALIFIED.md",
+      "packet": "surface/tests/resources/compound-failure-scopes/DESIGN.md",
+      "cases": "surface/tests/resources/compound-failure-scopes/CASES.json",
+      "adoption": "surface/tests/resources/compound-failure-scopes/ADOPTION.json",
+      "raw_route": "surface/tests/resources/compound-failure-scopes/RawRoute.lean",
+      "scope": "Existing compound sites preserve keep/replace duties only through the successfully admitted same-graph standalone marked FailureScopes profile, excluding module/count/loop flags. Default-denied other routes, including direct/package calls.",
+      "authority": "Trusted internal profile provenance, not unforgeable certificate; exact checked function/site/type/purity, ordinary duties, nominal errors/finalizer/producer masks, caller limit and complete ordered sameState remain mandatory.",
+      "compatibility": "No Model/lowerer/Core/ABI/provider/package schema change. Existing guarded ordinary error semantics differ from already-trapped raw cleanup; settled duties never finalize twice. All other policy/profile/helper/pending/ownership exclusions remain.",
+      "observations": "Sixteen record/named histories; two historical unused-picked keep actors admission-only. Actual callback/liveness distinct from modeled custody; scalar outputs do not expose full tagged padding.",
+      "qualification": "Implementation/tools f536b14a5 passes all-five build exit0 (103.453s). Corrected47 focused methods pass exit0 (15.734s); the first47-method run had one retained receiver still expecting the second exact adopted keep actor to refuse, and that failure is preserved. At source874e8c88a with unchanged tools, the360-command integration receiver passes359 exit0 commands and one expected missing-foreign-grant exit1, with runner/supervisor exit0. It checks64 Reference/128 native observations and64 maps over16 independent record/named policy histories and four provider configurations, including raw sentinels and complete physical LIFO finalization/liveness. All16 owned ELF hosts retire. The original11-file packet cddbef88f and four additive wire/origin/observer/map inputs a13cabbef remain immutable. Old baseline25 expected statuses and two exact historical keep exclusions pass before permission. Prior3016 full retains source84a/tools474 and predates this extension; no new full, browser, archive, benchmark or native-theorem result is claimed.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 25,
+          "source": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
+          "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015"
+        },
+        "adoption_baseline": {
+          "actual_exit": 0,
+          "rows": [
+            {
+              "id": "resource-graph-compound-join",
+              "control": "admit",
+              "candidate": "S_UNSUPPORTED"
+            },
+            {
+              "id": "resource-graph-outcome-result",
+              "control": "admit",
+              "candidate": "S_UNSUPPORTED"
+            }
+          ],
+          "source": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
+          "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "source_working_patch_present_but_targets_unrebuilt": true
+        },
+        "build": {
+          "revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 103.45276971202111,
+          "head_after": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused_first": {
+          "revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 17.68390665098559,
+          "head_after": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "methods": 47,
+          "unittest_seconds": 17.449,
+          "status": "failed"
+        },
+        "focused": {
+          "revision": "a13cabbefda33268b64182b189600a60ac1f09cc",
+          "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 15.90917278098641,
+          "head_after": "a13cabbefda33268b64182b189600a60ac1f09cc",
+          "methods": 47,
+          "unittest_seconds": 15.734,
+          "status": "passed"
+        },
+        "runtime": {
+          "revision": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
+          "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 338.9879913960467,
+          "head_after": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "runtime_counts": {
+          "commands": 360,
+          "exit0": 359,
+          "expected_exit1": 1,
+          "Reference": 64,
+          "native": 128,
+          "ELFs": 16,
+          "maps": 64,
+          "provider_configs": 4,
+          "contextual_histories": 16
+        },
+        "maps": 64,
+        "retirement": {
+          "count": 16,
+          "allocated_bytes": 393216,
+          "logical_bytes": 343184
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/compound-failure-scopes-linux-20261118-local"
       ]
     }
   }
