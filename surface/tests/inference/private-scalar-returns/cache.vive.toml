@@ -1,0 +1,10 @@
+[package]
+name = "private_return_cache"
+version = "1"
+
+[[module]]
+name = "private_return_cache"
+surface = ["source.vive"]
+
+[exports]
+"private_return_cache.run" = "vive_arithmetic_run"

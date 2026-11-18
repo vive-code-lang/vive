@@ -1,0 +1,65 @@
+{
+  "schema": "source-only-origins-1",
+  "status": "working-tree bytes read only; no Git or compiler execution",
+  "root_reported_context": "S024 be9905d6 implementation and incoming Core binary16 integration pending; this packet neither qualifies nor alters them",
+  "sources": [
+    {
+      "path": "core/Vive/Surface/Declarations.lean",
+      "sha256": "7711d11b18cb977147ae95e6ac685ba7113a412ecae2de91ba1e8d9bdc3d5883",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration.lean",
+      "sha256": "16087243ae9edb98965a785af1ce73b028530a4e5271066f450ca867aa48345e",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Solver.lean",
+      "sha256": "7923eb49f596688bb397b02eb41d164efcb092e2c4121c8e00918b00c21905a0",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/PrivateInputs.lean",
+      "sha256": "13edb99bb93d8cd5de6d26150ef323001e81e4059d82e2840cfb1502ba996461",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Expressions.lean",
+      "sha256": "f3ccf7e84ebbe9fcd975295ef39728b040102f3a27e7668da4249b79d232596a",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Environment.lean",
+      "sha256": "87fc4b4ea7aff9589d0c7def191d7cc89163cc20d8a7b879d01416656066174a",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Resolve/Names.lean",
+      "sha256": "ad90587b447d8ccb4b78d08a4ab78bf633df8dcf8db8c9d76aeb43cccd6c5490",
+      "use": "source design reference"
+    },
+    {
+      "path": "core/Vive/Surface/Driver/Interface.lean",
+      "sha256": "aa17aeab4f1efc442e5876237ac07355e0626a6c4dc2f3b812f6cfa0c899e6fe",
+      "use": "source design reference"
+    },
+    {
+      "path": "surface/tests/scalar-match-value/host.c",
+      "sha256": "0afeaa0e7f4abdd5a390270e5f32e6cec0ba781a75d6219ee51db2f811599387",
+      "use": "unchanged observer"
+    },
+    {
+      "path": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+      "sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9",
+      "use": "source design reference"
+    },
+    {
+      "path": "surface/tests/component/test_private_numeric_template_body_cache.py",
+      "sha256": "b0f23b4d88551edcef0d1ad05bd3685108ade1b038a688effd5d7dab66b8d1ca",
+      "use": "source design reference"
+    }
+  ],
+  "prospective_destination": "surface/tests/inference/private-scalar-returns",
+  "publication_subject": "test(surface): freeze private scalar return inference",
+  "implementation_subject": "feat(surface): infer private scalar return contracts"
+}

@@ -1,0 +1,25 @@
+module private_returns;
+pub domain Gate = 0..1;
+pub domain N = 2..9;
+pub domain Out = 0..99;
+pub boolean(gate:Gate,spare:Gate)->Out {
+  if invert(gate==0) { return 9; }
+  return 2;
+}
+pub checked(gate:Gate,spare:Gate)->Out {
+  if gate==0 { return Out(bump(N(3),N(4))); }
+  return Out(bump(N(8),N(3)));
+}
+pub grounded(gate:Gate,spare:Gate)->N {
+  if gate!=0 { return relay(7,gate); }
+  return relay(3,gate);
+}
+uncalled() { return N(5); }
+invert(value) { return !value; }
+bump(left,right) { return left+right; }
+relay(value,gate:Gate) { return branch(value,gate); }
+branch(value,gate:Gate) {
+  if gate!=0 { return N(Out(leaf(value))); }
+  return leaf(value);
+}
+leaf(value) { return value; }

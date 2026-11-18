@@ -1,0 +1,214 @@
+{
+  "schema": "private-scalar-return-forecast-1",
+  "status": "prospective; no compiler, provider, target or host execution",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive",
+    "order_control": "order-control.vive",
+    "order_candidate": "order-candidate.vive"
+  },
+  "exact_edits": [
+    [
+      "leaf(value)->N",
+      "leaf(value)"
+    ],
+    [
+      "branch(value,gate:Gate)->N",
+      "branch(value,gate:Gate)"
+    ],
+    [
+      "relay(value,gate:Gate)->N",
+      "relay(value,gate:Gate)"
+    ],
+    [
+      "bump(left,right)->N",
+      "bump(left,right)"
+    ],
+    [
+      "invert(value)->Bool",
+      "invert(value)"
+    ],
+    [
+      "uncalled()->N",
+      "uncalled()"
+    ]
+  ],
+  "old_candidate_expected": {
+    "exit": 2,
+    "code": "S_UNSUPPORTED",
+    "source": "Declarations.lean functionDecl currently rejects missing -> before typeRef"
+  },
+  "candidate_permission": "Only ordinary private scalar result omission; control private inputs already use existing inference. No numeric default.",
+  "manual_context_count": 8,
+  "main_contexts": 6,
+  "cache_distinct_states": 2,
+  "call_modes": [
+    "inline",
+    "shared"
+  ],
+  "layers": [
+    "Source check and selected API",
+    "Source emission plus independently checked Core",
+    "actual Core Reference",
+    "existing native scalar pointer host"
+  ],
+  "rows": [
+    {
+      "id": "ground-left",
+      "entry": "grounded",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ]
+      },
+      "native_raw_words": [
+        3
+      ],
+      "reason": "Manual scalar arithmetic/branch oracle; no observed output"
+    },
+    {
+      "id": "ground-right",
+      "entry": "grounded",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ]
+      },
+      "native_raw_words": [
+        7
+      ],
+      "reason": "Manual scalar arithmetic/branch oracle; no observed output"
+    },
+    {
+      "id": "sum-seven",
+      "entry": "checked",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          7
+        ]
+      },
+      "native_raw_words": [
+        7
+      ],
+      "reason": "Manual scalar arithmetic/branch oracle; no observed output"
+    },
+    {
+      "id": "sum-range-trap",
+      "entry": "checked",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "ok": false,
+        "words": []
+      },
+      "native_raw_words": [
+        987654321
+      ],
+      "reason": "8+3=11 exceeds exact N upper bound 9 before conversion to Out"
+    },
+    {
+      "id": "bool-false",
+      "entry": "boolean",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ]
+      },
+      "native_raw_words": [
+        2
+      ],
+      "reason": "Manual scalar arithmetic/branch oracle; no observed output"
+    },
+    {
+      "id": "bool-true",
+      "entry": "boolean",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          9
+        ]
+      },
+      "native_raw_words": [
+        9
+      ],
+      "reason": "Manual scalar arithmetic/branch oracle; no observed output"
+    }
+  ],
+  "host": {
+    "path": "surface/tests/scalar-match-value/host.c",
+    "arity": 2,
+    "symbol": "vive_arithmetic_run",
+    "sentinel": 987654321,
+    "canaries": [
+      1234605616436508552,
+      9833440827789222417
+    ],
+    "provider": null
+  },
+  "post_permission_private_types": {
+    "leaf": {
+      "parameters": [
+        "N"
+      ],
+      "result": "N"
+    },
+    "branch": {
+      "parameters": [
+        "N",
+        "Gate"
+      ],
+      "result": "N"
+    },
+    "relay": {
+      "parameters": [
+        "N",
+        "Gate"
+      ],
+      "result": "N"
+    },
+    "bump": {
+      "parameters": [
+        "N",
+        "N"
+      ],
+      "result": "N"
+    },
+    "invert": {
+      "parameters": [
+        "Bool"
+      ],
+      "result": "Bool"
+    },
+    "uncalled": {
+      "parameters": [],
+      "result": "N"
+    }
+  },
+  "metamorphs": "Order pair reverses every function declaration and reverses the two ground-result branch arms by complementing their condition. Reuse the same six rows, not six independent new histories. Equal semantics, normalized Source mapping origins may move; do not demand byte-equal line numbers."
+}
