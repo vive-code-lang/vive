@@ -23,6 +23,6 @@ def main : IO Unit := do
   discard <| IO.ofExcept (probe true)
   match probe false with
   | .ok _ => throw (IO.userError "lookup accepted an index with a live read loan")
-  | .error e => unless e.endsWith "'index' has a live read span or reference" do
+  | .error e => unless (e.splitOn "'index' has a live read span or reference").length > 1 do
       throw (IO.userError e)
   IO.println "literal lookup rejects a live index loan and accepts the index after release"

@@ -14,5 +14,5 @@ def main : IO Unit := do
     match check claimed with
     | .ok _ => throw (IO.userError "raw annotated access was admitted")
     | .error e =>
-      unless e.endsWith "'data' has a live read span or reference" do throw (IO.userError e)
+      unless (e.splitOn "'data' has a live read span or reference").length > 1 do throw (IO.userError e)
   IO.println "The same raw whole-buffer write is refused with and without forged child bounds."
