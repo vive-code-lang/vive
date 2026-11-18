@@ -83,11 +83,11 @@ private ambient gate_sum f32.native_expr (x0 + x1) + x2
 private ambient add_sum f32.native_expr x0 + x1
 private ambient blend_state f32.region_expr x0 * x1 + (bits(0x3f800000) - x0) * x2
 
-private fn table_basis x:f32 -> value:f32 offset:f32
+private fn table_basis x:f32 -> value offset:f32
   if (x.bits & 0x7fffffff) >= 0x41000000
-    fp.from_bits value 0 ?
-    fp.from_bits offset 0 ?
-    return
+    let zero:f32
+    fp.from_bits zero 0 ?
+    return zero, zero
   let absolute rounded y delta:f32
   absolute = magnitude(x)?
   rounded = table_cell(absolute)?
@@ -104,7 +104,7 @@ private fn sigmoid x:f32 -> result:f32
   invoke table_basis half value delta ?
   result = output_sigmoid(value, delta, half)?
 
-private fn activate kind:word x:f32 -> result:f32
+private fn activate kind:word, x:f32 -> result:f32
   if kind == 0
     let value delta:f32
     invoke table_basis x value delta ?
@@ -129,7 +129,7 @@ static for (tag, layout, big) in [(little, u32le, 0), (large, u32be, 1)]
       drop x, y
     result = scale_weights(acc)?
 
-  private fn dense_{tag} shape bias weights data:bytes edit out:mutbytes
+  private fn dense_{tag} shape bias weights data:bytes, edit out:mutbytes
     m = shape.layout[0]?
     n = shape.layout[4]?
     kind = shape.layout[8]?
@@ -148,7 +148,7 @@ static for (tag, layout, big) in [(little, u32le, 0), (large, u32be, 1)]
 
   # The two gates share the packed row layout. Input and prior state each
   # use the selected FloatDSP dot product, including their model padding.
-  private fn gate_{tag} bias weights recurrent data state:bytes edit gate:mutbytes n am an which profile
+  private fn gate_{tag} bias weights recurrent data state:bytes, edit gate:mutbytes n am an which profile
     input_bytes = am * 4
     state_bytes = an * 4
     let b input_dot state_dot sum scaled result:f32
@@ -180,7 +180,7 @@ static for (tag, layout, big) in [(little, u32le, 0), (large, u32be, 1)]
       drop w, previous, r
     result = acc
 
-  private fn gru_{tag} shape bias weights recurrent data:bytes edit state z reset hidden:mutbytes profile
+  private fn gru_{tag} shape bias weights recurrent data:bytes, edit state z reset hidden:mutbytes profile
     m = shape.layout[0]?
     n = shape.layout[4]?
     kind = shape.layout[8]?
@@ -213,7 +213,7 @@ static for (tag, layout, big) in [(little, u32le, 0), (large, u32be, 1)]
       drop b, input_dot, acc, scaled, update, previous, candidate, blended
     invoke byte_copy_into(hidden[0,count_bytes], state) ?
 
-  private fn join_{tag} a b features:bytes edit result:mutbytes left right
+  private fn join_{tag} a b features:bytes, edit result:mutbytes left right
     left_bytes = left * 4
     right_bytes = right * 4
     end = left_bytes + right_bytes
@@ -221,7 +221,7 @@ static for (tag, layout, big) in [(little, u32le, 0), (large, u32be, 1)]
     invoke byte_copy_into(b[0,right_bytes], result[left_bytes,right_bytes]) ?
     invoke byte_copy_into(features[0,168], result[end,168]) ?
 
-  private fn network_{tag} shapes db dw vb vi vr pb pw nb ni nr xb xi xr gb gw features:bytes edit vad_state noise_state denoise_state gains vad workspace:mutbytes profile
+  private fn network_{tag} shapes db dw vb vi vr pb pw nb ni nr xb xi xr gb gw features:bytes, edit vad_state noise_state denoise_state gains vad workspace:mutbytes profile
     dense_shape = shapes.layout[4]?
     vad_shape = shapes.layout[16]?
     noise_shape = shapes.layout[40]?
@@ -234,7 +234,7 @@ static for (tag, layout, big) in [(little, u32le, 0), (large, u32be, 1)]
     invoke gru_{tag}(shapes[48,12], xb, xi, xr, workspace[512,1536], denoise_state, workspace[2048,512], workspace[2560,512], workspace[3072,512], profile) ?
     invoke dense_{tag}(shapes[60,12], gb, gw, denoise_state, gains) ?
 
-fn arnndn_network shapes db dw vb vi vr pb pw nb ni nr xb xi xr gb gw features:bytes edit vad_state noise_state denoise_state gains vad workspace:mutbytes cpu_features big
+fn arnndn_network shapes db dw vb vi vr pb pw nb ni nr xb xi xr gb gw features:bytes, edit vad_state noise_state denoise_state gains vad workspace:mutbytes cpu_features big
   profile = dsp_dot_profile(cpu_features, 0)?
   if big
     network_large .. ?

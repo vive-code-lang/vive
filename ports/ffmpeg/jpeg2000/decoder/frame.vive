@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# One packet, from JP2 identification to the worker join and publication.
+import ../markers/boxes.vive
+import ../markers/headers.vive
+import layout.vive
+places: word
+arithmetic wrapping
+
+extern c finish_headers ctx cursor -> components tiles = ff_vive_j2kd_finish_headers
+extern c prepare_frame ctx frame -> rc = ff_vive_j2kd_prepare_frame
+extern c tile_present ctx tile -> ok = ff_vive_j2kd_tile_present
+extern c packets ctx tile -> rc = ff_vive_j2kd_packets
+extern c reversible ctx i -> yes = ff_vive_j2kd_reversible
+extern c execute_tiles ctx frame tiles lossless -> consumed = ff_vive_j2kd_execute
+extern c publish ctx frame = ff_vive_j2kd_publish
+extern c allocated ctx -> tiles components = ff_vive_j2kd_allocated
+extern c free_component ctx tile i = ff_vive_j2kd_free_component
+extern c free_tile ctx tile = ff_vive_j2kd_free_tile
+extern c free_packet ctx = ff_vive_j2kd_free_packet
+
+fn j2kd_init lowres reduction maxlevels einval -> status factor
+  r = reduction
+  if lowres < maxlevels && !r
+    r = lowres
+  if lowres && r != lowres return einval,r
+  return 0,r
+
+private fn read_headers ctx:word data:bytes strict invalid -> status cursor
+  if data.len < 2 return invalid,0
+  p = 0
+  if data.len >= 12 && data.u32be[0] == 12 && data.u32be[4] == 0x6a502020 && data.u32be[8] == 0x0d0a870a
+    found,p = j2km_jp2(ctx,data,12,data.len,invalid)?
+    if !found
+      report_error(ctx,"Could not find Jpeg2000 codestream atom.\n\0")?
+      return invalid,p
+  while p+2 < data.len && data.u16be[p] != 0xff4f
+    p += 1
+  if p+2 > data.len || data.u16be[p] != 0xff4f
+    report_error(ctx,"SOC marker not present\n\0")?
+    return invalid,p
+  rc,p = j2km_headers(ctx,data,p+2,strict,invalid)?
+  return rc,p
+
+private fn read_tiles ctx tiles components invalid nomem -> status
+  for tile in 0..tiles
+    present = tile_present(ctx,tile)?
+    if !present return nomem
+    rc = j2kd_layout(ctx,tile,components,invalid)?
+    if rc >> 63 return rc
+    rc = packets(ctx,tile)?
+    if rc >> 63 return rc
+  return 0
+
+private fn read_picture ctx frame:word data:bytes strict skip invalid nomem -> status has_frame
+  rc,cursor = read_headers(ctx,data,strict,invalid)?
+  if rc return rc,0
+  components,tiles = finish_headers(ctx,cursor)?
+  if skip return data.len,0
+  rc = prepare_frame(ctx,frame)?
+  if rc >> 63 return rc,0
+  rc = read_tiles(ctx,tiles,components,invalid,nomem)?
+  if rc return rc,0
+  lossless = components != 0
+  for i in 0..components
+    if !reversible(ctx,i)?
+      lossless = 0
+      break
+  consumed = execute_tiles(ctx,frame,tiles,lossless)?
+  return consumed,1
+
+fn j2kd_frame ctx frame:word data:bytes strict skip invalid nomem -> status ready
+  let rc got
+  invoke read_picture ctx frame data strict skip invalid nomem rc got else malformed
+  goto release
+  malformed:
+  rc,got = invalid,0
+  release:
+  tiles,components = allocated(ctx)?
+  for tile in 0..tiles
+    if tile_present(ctx,tile)?
+      for i in 0..components
+        free_component(ctx,tile,i)?
+      free_tile(ctx,tile)?
+  free_packet(ctx)?
+  if got
+    publish(ctx,frame)?
+  return rc,got

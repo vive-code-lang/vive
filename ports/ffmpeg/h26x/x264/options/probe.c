@@ -4,7 +4,7 @@
 #define ff_libx264_encoder probe_libx264_encoder
 #define ff_libx264rgb_encoder probe_libx264rgb_encoder
 #define ff_libx262_encoder probe_libx262_encoder
-#include XCO_PINNED_WRAPPER
+#include VIVE_PROBE_SOURCE
 #undef ff_libx264_encoder
 #undef ff_libx264rgb_encoder
 #undef ff_libx262_encoder

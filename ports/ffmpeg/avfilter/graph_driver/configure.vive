@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import access.vive
+import query.vive
 places: word
 
 extern c endpoint link side -> ctx = vgd_endpoint
@@ -12,7 +13,6 @@ extern c sink_entry array index link = vgd_sink_entry
 extern c publish_sinks graph array count = vgd_publish_sinks
 extern c buffer_limit graph -> limit = vgd_buffer_limit
 extern c set_limit graph limit = vgd_set_limit
-extern c query_round graph log -> code = vgd_query_round
 extern c unfinished graph = vgd_unfinished
 extern c reduce graph -> code = vgd_reduce
 extern c swap_formats graph = vgd_swap_formats
@@ -90,11 +90,11 @@ fn gd_sink_pointers graph invalid nomem -> result
   publish_sinks(graph,arr,total)?
   return 0
 
-private fn choose graph log again -> result
-  code = query_round(graph,log)?
+private fn choose job graph again invalid nomem nosys io -> result
+  code = gd_query_round(job,graph,again,invalid,nomem,nosys,io)?
   while code == again
     unfinished(graph)?
-    code = query_round(graph,log)?
+    code = gd_query_round(job,graph,again,invalid,nomem,nosys,io)?
   if code >> 63 return code
   reduced = reduce(graph)?
   if reduced >> 63 return reduced
@@ -103,13 +103,13 @@ private fn choose graph log again -> result
   swap_layouts(graph)?
   return pick(graph)?
 
-fn gd_configure graph log again invalid nomem -> result
+fn gd_configure job graph log again invalid nomem nosys io -> result
   limit = buffer_limit(graph)?
   if limit
     set_limit(graph,limit)?
   valid = gd_valid(graph,log,invalid)?
   if valid return valid
-  formats = choose(graph,log,again)?
+  formats = choose(job,graph,again,invalid,nomem,nosys,io)?
   if formats return formats
   links = gd_config_links(graph)?
   if links return links

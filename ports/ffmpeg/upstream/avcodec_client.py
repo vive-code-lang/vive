@@ -3,7 +3,7 @@ from pathlib import Path
 import shlex
 import subprocess
 
-from .avclient import client_link
+from .avclient import client_link, compile_command
 
 
 def compile_client(build, source, output, *, cc=None, flags=(), archive=None):
@@ -32,3 +32,19 @@ def compile_client(build, source, output, *, cc=None, flags=(), archive=None):
     subprocess.run([*driver, *flags, "-I.", "-Isrc", Path(source).resolve(), *command[1:]],
                    cwd=build, check=True)
     return output
+
+
+def compile_unit_probe(build, unit, probe, output, *, source=None, flags=()):
+    """Compile a probe including VIVE_PROBE_SOURCE with its configured unit's flags."""
+    build = build.resolve()
+    output = output.resolve()
+    impl = (source or build / "src" / unit).resolve()
+    command, original = compile_command(build, unit)
+    command[command.index(original)] = probe.resolve()
+    command[1:1] = [f'-DVIVE_PROBE_SOURCE="{impl}"', *flags]
+    obj = output.with_suffix(".o")
+    command[command.index("-o") + 1] = obj
+    if "-MF" in command:
+        command[command.index("-MF") + 1] = output.with_suffix(".d")
+    subprocess.run(command, cwd=build, check=True)
+    return compile_client(build, obj, output)

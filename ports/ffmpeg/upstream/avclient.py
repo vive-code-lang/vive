@@ -41,3 +41,18 @@ def compare_clients(client, stock, vive):
                 expected.splitlines(True), actual.splitlines(True), "stock", "vive")))
         print(actual, end="")
         subprocess.run([candidate, "extended"], check=True)
+
+
+def make_command(build, target, *opts):
+    lines = subprocess.check_output(["make","-s","-n",*opts,"V=1",target],cwd=build,text=True).splitlines()
+    cmd, = [shlex.split(line) for line in lines if f" -o {target} " in line]
+    return cmd
+
+
+def compile_command(build, source):
+    config = (build / "ffbuild/config.mak").read_text().splitlines()
+    prefix = next(line.removeprefix("SRC_PATH=") for line in config if line.startswith("SRC_PATH="))
+    command = make_command(build, str(Path(source).with_suffix(".o")), "-W", str(Path(prefix) / source))
+    # The recipe may spell the compiler input through the build's src symlink.
+    actual = next(arg for arg in command if arg == source or arg.endswith("/" + source))
+    return command, actual

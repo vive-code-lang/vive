@@ -7,6 +7,11 @@ import re
 from pathlib import Path
 import subprocess
 import tempfile
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[2]))
+from upstream.avcodec_client import compile_unit_probe
 
 W, H, N = 64, 48, 6
 
@@ -22,6 +27,19 @@ def video(path, fmt):
             values = ((i*97 + frame*43 + (i//19 ^ (frame+2))*11 + (i%23)*(i%13)) & ((1<<bits)-1)
                       for i in range(size))
             f.write(array("H" if bits==10 else "B", values).tobytes())
+
+
+def diagnostics(data, folder):
+    # FFmpeg's filter and encoder tasks shut down concurrently. Compare each
+    # task's messages in order, independent of how the two writes interleave.
+    data = data.replace(str(folder).encode(), b"WORK")
+    data = re.sub(rb" @ 0x[0-9a-fA-F]+", b" @ ADDRESS", data)
+    data = re.sub(rb"mpp\[\d+\]", b"mpp[PID]", data)
+    groups = {}
+    for line in data.splitlines():
+        prefix = line.partition(b"]")[0] if line.startswith(b"[") else b""
+        groups.setdefault(prefix, []).append(line)
+    return groups
 
 
 def main(stock, checked, output):
@@ -74,7 +92,7 @@ def main(stock, checked, output):
                 dec = subprocess.run([build/"ffmpeg","-v","error","-threads","1","-f","h264","-i",stream,
                                       "-c:v","rawvideo","-threads:v","1","-f","rawvideo","pipe:1"],capture_output=True,check=True)
                 planes = dec.stdout
-            diagnostic = re.sub(rb" @ 0x[0-9a-fA-F]+", b" @ ADDRESS", r.stderr.replace(str(folder).encode(), b"WORK")) if expect_fail else b""
+            diagnostic = diagnostics(r.stderr, folder) if expect_fail else {}
             result.append((r.returncode,data,planes,diagnostic))
         if result[0] != result[1]:
             raise ValueError(f"{name}: status, encoded stream, or decoded planes differ")
@@ -83,11 +101,11 @@ def main(stock, checked, output):
     with ThreadPoolExecutor() as pool:
         rows = list(pool.map(compare,variants))
     def inspect(build):
-        with (output/(build.name+"-state-build.log")).open("w") as log:
-            subprocess.run(["make","-f","Makefile","-f",Path(__file__).with_name("probe.mk").resolve(),
-                            "x264-options-probe",f"STOCK_SOURCE={(stock/'src').resolve()}"],cwd=build,
-                           stdout=log,stderr=subprocess.STDOUT,check=True)
-        return subprocess.check_output([build/"x264-options-probe"])
+        unit = "libavcodec/libx264.c"
+        with tempfile.TemporaryDirectory() as work:
+            exe = Path(work) / "probe"
+            compile_unit_probe(build, unit, HERE / "probe.c", exe, source=stock / "src" / unit)
+            return subprocess.check_output([exe])
 
     with ThreadPoolExecutor() as pool:
         control, candidate = pool.map(inspect, (stock, checked))

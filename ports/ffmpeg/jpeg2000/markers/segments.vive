@@ -37,7 +37,7 @@ fn j2km_aux marker:word data:bytes length components invalid -> status cursor me
 extern c poc_entry context i rstart cstart layer rend cend order = ff_vive_j2km_poc_entry
 extern c poc_note context i rs cs layer re ce order = ff_vive_j2km_bad_poc
 
-fn j2km_poc context:word data:bytes length components existing default entries invalid unsupported -> status used count note
+fn j2km_poc context scratch:word data:bytes length components existing default entries invalid unsupported -> status used count note
   width = 7
   if components > 257
     width = 9
@@ -60,7 +60,7 @@ fn j2km_poc context:word data:bytes length components existing default entries i
     if rs >= re || re > 33 || cs >= ce || !layer
       poc_note(context,i,rs,cs,layer,re,ce,order)?
       return invalid,pos,n,0
-    poc_entry(context,i,rs,cs,layer,re,ce,order)?
+    poc_entry(scratch,i,rs,cs,layer,re,ce,order)?
   if existing && !default && existing+n > entries return invalid,pos,n,1
   return 0,pos,n,0
 

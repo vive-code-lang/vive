@@ -5,7 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include "libavutil/avassert.h"
-#include "id3_extra_under_test.c"
+#ifndef VIVE_PROBE_SOURCE
+#define VIVE_PROBE_SOURCE "id3_extra_under_test.c"
+#endif
+#include VIVE_PROBE_SOURCE
 
 static int errors, warnings, nodes[4], consumes[3], io_reads, io_seeks, geob_read_errors;
 static void number(int64_t u) { fwrite(&u, sizeof(u), 1, stdout); }

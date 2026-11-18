@@ -1,6 +1,6 @@
-"""Opt-in JPEG 2000 geometry provider for focused qualification."""
+"""JPEG 2000 geometry for the registered encoder and decoder."""
 from jpeg2000.geometry.build import NATIVE, ROOTS
-from upstream.packages import Package
+from . import Package
 
 
 def library(link, native, cc, runtime):

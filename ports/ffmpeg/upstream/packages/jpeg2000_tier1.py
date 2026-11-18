@@ -1,6 +1,6 @@
 """JPEG 2000 MQ arithmetic coding and classical codeblock reconstruction."""
 from jpeg2000.tier1.build import DECODER, MQ_COMMON, MQ_DECODE, MQ_ENCODE, NATIVE
-from upstream.packages import Package
+from . import Package
 
 
 def library(link, native, cc, runtime):

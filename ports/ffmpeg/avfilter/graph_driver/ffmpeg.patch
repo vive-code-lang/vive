@@ -1,0 +1,136 @@
+--- a/configure
++++ b/configure
+@@ -239,6 +239,7 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
++  --enable-libvive-graph-driver  use Surface filter graph configuration [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+@@ -2051,6 +2052,7 @@
+     libharfbuzz
+     libglslang
+     libgme
++    libvive_graph_driver
+     libgsm
+     libiec61883
+     libilbc
+@@ -7276,6 +7278,8 @@
+ fi
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_graph_driver && { require_headers vive_graph_driver.h; libvive_graph_driver_extralibs="-lvive_graph_driver";
++    avfilter_extralibs="$avfilter_extralibs libvive_graph_driver_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+--- a/libavfilter/avfiltergraph.c
++++ b/libavfilter/avfiltergraph.c
+@@ -207,6 +207,7 @@
+  *
+  * @return >= 0 in case of success, a negative value otherwise
+  */
++#if !CONFIG_LIBVIVE_GRAPH_DRIVER
+ static int graph_check_validity(AVFilterGraph *graph, void *log_ctx)
+ {
+     AVFilterContext *filt;
+@@ -239,12 +240,14 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ /**
+  * Configure all the links of graphctx.
+  *
+  * @return >= 0 in case of success, a negative value otherwise
+  */
++#if !CONFIG_LIBVIVE_GRAPH_DRIVER
+ static int graph_config_links(AVFilterGraph *graph, void *log_ctx)
+ {
+     AVFilterContext *filt;
+@@ -282,6 +285,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ AVFilterContext *avfilter_graph_get_filter(AVFilterGraph *graph, const char *name)
+ {
+@@ -294,6 +298,7 @@
+     return NULL;
+ }
+ 
++#if !CONFIG_LIBVIVE_GRAPH_DRIVER
+ static int filter_link_check_formats(void *log, AVFilterLink *link, AVFilterFormatsConfig *cfg)
+ {
+     int ret;
+@@ -320,12 +325,14 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ /**
+  * Check the validity of the formats / etc. lists set by query_formats().
+  *
+  * In particular, check they do not contain any redundant element.
+  */
++#if !CONFIG_LIBVIVE_GRAPH_DRIVER
+ static int filter_check_formats(AVFilterContext *ctx)
+ {
+     unsigned i;
+@@ -442,6 +449,7 @@
+     }
+     return 1;
+ }
++#endif
+ 
+ static void print_link_formats(void *log_ctx, int level, const AVFilterLink *l,
+                                const AVFilterFormatsMerger *mergers[],
+@@ -523,6 +531,7 @@
+  *          was made and the negotiation is stuck;
+  *          a negative error code if some other error happened
+  */
++#if !CONFIG_LIBVIVE_GRAPH_DRIVER
+ static int query_formats(AVFilterGraph *graph, void *log_ctx)
+ {
+     int i, j, k, ret;
+@@ -736,6 +745,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ static int get_fmt_score(enum AVSampleFormat dst_fmt, enum AVSampleFormat src_fmt)
+ {
+@@ -1363,6 +1373,7 @@
+ /**
+  * Configure the formats of all the links in the graph.
+  */
++#if !CONFIG_LIBVIVE_GRAPH_DRIVER
+ static int graph_config_formats(AVFilterGraph *graph, void *log_ctx)
+ {
+     int ret;
+@@ -1430,7 +1441,11 @@
+     fffiltergraph(graph)->sink_links_count = sink_links_count;
+     return 0;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_GRAPH_DRIVER
++#include <graph_driver_adapter.h>
++#else
+ int avfilter_graph_config(AVFilterGraph *graphctx, void *log_ctx)
+ {
+     int ret;
+@@ -1450,6 +1465,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ int avfilter_graph_send_command(AVFilterGraph *graph, const char *target, const char *cmd, const char *arg, char *res, int res_len, int flags)
+ {
