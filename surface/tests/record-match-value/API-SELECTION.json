@@ -1,0 +1,109 @@
+{
+  "schema": "record-match-selected-api-1",
+  "basis": "Existing Driver/Interface.lean Interface.api(entry) selects type roots from only the chosen function parameters and result. All three public wrappers have Gate inputs and Score result; Positive/Code are internal to their implementations. Whole-module API has a different root set, including existing private domain declarations. No API behavior change is proposed.",
+  "frozen_inventory": "CASES.json /api_literal is preserved as authored public-domain inventory; it is not an exact selected-entry API until contract-root projection.",
+  "entries": {
+    "run_pair": {
+      "profile": "scalar-0",
+      "module": "record_match_value",
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Score": [
+          0,
+          9999
+        ]
+      },
+      "functions": {
+        "run_pair": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "fail",
+              "Gate"
+            ]
+          ],
+          "result": "Score"
+        }
+      }
+    },
+    "run_nested": {
+      "profile": "scalar-0",
+      "module": "record_match_value",
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Score": [
+          0,
+          9999
+        ]
+      },
+      "functions": {
+        "run_nested": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "fail",
+              "Gate"
+            ]
+          ],
+          "result": "Score"
+        }
+      }
+    },
+    "run_effect": {
+      "profile": "scalar-0",
+      "module": "record_match_value",
+      "domains": {
+        "Gate": [
+          0,
+          1
+        ],
+        "Score": [
+          0,
+          9999
+        ]
+      },
+      "functions": {
+        "run_effect": {
+          "parameters": [
+            [
+              "gate",
+              "Gate"
+            ],
+            [
+              "fail",
+              "Gate"
+            ]
+          ],
+          "result": "Score"
+        }
+      }
+    }
+  },
+  "original_failures": [
+    {
+      "path": "/tmp/vive-record-match-baseline-first-20261118",
+      "commands": 5,
+      "actual_exit": 1,
+      "reason": "Root projected function map but not selected type-root closure"
+    },
+    {
+      "path": "/tmp/vive-record-match-baseline-corrected-20261118",
+      "commands": 5,
+      "actual_exit": 1,
+      "reason": "Root tried whole-module query against an incomplete whole-module inventory; existing private domain roots were omitted"
+    }
+  ],
+  "scope": "Only API expectation projection is corrected. No source, provider, value/trap/effect/canary expectations, public signature, compiler or native ABI changes."
+}
