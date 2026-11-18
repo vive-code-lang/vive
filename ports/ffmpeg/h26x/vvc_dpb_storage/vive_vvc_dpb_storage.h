@@ -24,7 +24,7 @@ bool ff_vds_geometry(uint64_t, uint64_t *, uint64_t *);
 bool ff_vds_table_size(uint64_t, uint64_t);
 bool ff_vds_entry(uint64_t, uint64_t);
 bool ff_vds_axis(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-bool ff_vds_window(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_vvc_dpb_window(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool ff_vds_field_info(uint64_t, uint64_t *, uint64_t *);
 bool ff_vds_field_flags(uint64_t, uint64_t, uint64_t);
 bool ff_vds_progress(uint64_t);
