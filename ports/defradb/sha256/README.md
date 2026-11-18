@@ -20,13 +20,13 @@ The result is `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`
 ### Using native compression
 
 Use the same streaming procedures and imports for either build. Add these export
-flags to select the [Vive SHA instructions](instructions.vive) for complete
+flags to select the [Vive SHA instructions](../../../core/std/native/sha256.vive) for complete
 input blocks and final padding. The resulting C translation unit compiles on its own.
 
 ```sh
---use-module "$src/block.vive" "$src/native_block.vive" --trust-asm-module "$src/instructions.vive"
+--use-module "$src/block.vive" "$src/native_block.vive" --trust-asm-module "$src/../../../core/std/native/sha256.vive"
 ```
 
 On a machine without the requested instructions the checked rounds handle the
 same input. Explicit `sha256_update_native` and `sha256_final_native` clients
-import `native.vive` and grant the same `instructions.vive` module.
+import `native.vive` and grant the same `core/std/native/sha256.vive` module.

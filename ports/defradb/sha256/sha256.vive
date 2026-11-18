@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../sha_stream.vive
+import ../../../core/std/sha_stream.vive
 import block.vive
 # SHA-256, FIPS 180-4 sections 4.1.2, 4.2.2 and 6.2.
 
@@ -17,23 +17,9 @@ arithmetic wrapping
 
 namespace
 
-instantiate ShaStream(sha256, 104, 32, 40, true)
+instantiate ShaStream(sha256, 32, 40, 64, true, true)
 
 namespace sha256
-
-fn pad(edit context)
-  guard 104 <= context.len
-  count = context.u64be[32]
-  guard count <= 0x1fffffffffffffff
-  pos = (count & 63) + 40
-  write context[edit pos] u8(0x80)
-  if pos > 96
-    zero(.., 104)?
-    compress(..)?
-    pos = 40
-  zero(.., 96)?
-  bits = count << 3
-  context.u64be[96] = bits
 
 fn copy_digest context:bytes digest:mutbytes
   pos = 0

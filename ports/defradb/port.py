@@ -12,8 +12,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / "core/tools"))
 from rust_host import emit_sources, view_crate
 
-SHA1 = HERE / "sha1/native_block.vive"
-SHA256 = HERE / "sha256/instructions.vive"
+SHA1 = HERE / "sha1"
+SHA256 = HERE / "sha256"
 PIN = "76e33a06a85d4e5108a59f2aac92070df70e51de"
 
 
@@ -25,8 +25,8 @@ def compile_checked_archive(crate: Path, core: Path, module: Path, procedure: st
     compiler = core / ".lake/build/bin/nativeC"
     flags = []
     if assembly:
-        flags = ["--use-module", assembly.with_name("block.vive"), assembly.with_name("native_block.vive"),
-                 "--trust-asm-module", assembly]
+        flags = ["--use-module", assembly / "block.vive", assembly / "native_block.vive",
+                 "--trust-asm-module", HERE.parents[1] / "core/std/native" / (assembly.name + ".vive")]
     if value_result:
         subprocess.run([compiler, "export-many", "--rust-bindings", module, native,
                         procedure, symbol, "--value-root", symbol, *flags], check=True)

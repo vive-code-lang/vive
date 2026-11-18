@@ -16,7 +16,7 @@ def check_stream(compiler, cc, directory, algorithm, digest_size, frame_size):
     folder = HERE.parent / algorithm
     root = folder / (algorithm + ".vive")
     selected = folder / "native_block.vive"
-    assembly = folder / "instructions.vive" if algorithm == "sha256" else selected
+    assembly = CORE / "std/native" / (algorithm + ".vive")
     operations = ["start", "update", "final"]
     sources = []
     for profile, flags in (("vive_checked", []), ("vive_selected", ["--use-module", folder / "block.vive", selected,
