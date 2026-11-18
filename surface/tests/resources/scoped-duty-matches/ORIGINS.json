@@ -1,0 +1,67 @@
+{
+  "schema": "scoped-duty-scalar-match-origins-1",
+  "source_revision": "7b42a510c878d9fc479e92f88702d47e77104ef4",
+  "references": {
+    "surface/tests/resources/stack-four/library.vive": {
+      "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03",
+      "git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5"
+    },
+    "surface/tests/resources/stack-four/model.py": {
+      "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457",
+      "git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4"
+    },
+    "surface/tests/resources/stack-four/observer.c": {
+      "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901",
+      "git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3"
+    },
+    "surface/tests/resources/stack-four/CALLER.h": {
+      "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf",
+      "git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168"
+    },
+    "surface/tests/resources/stack-four/PROVIDERS.h": {
+      "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744",
+      "git_blob": "a3f202475b366705de43b33acb653a58c2c31913"
+    },
+    "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json": {
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "git_blob": "d46309fb9c075e1114473d419c7860b7f0c96308"
+    },
+    "surface/tests/resources/finalizer-owned-results/provider.vive": {
+      "sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3",
+      "git_blob": "21307a118ee21f906ce96f4c8eafa36eac61db6c"
+    },
+    "core/Vive/Surface/Ownership/Check.lean": {
+      "sha256": "8225a60fa31139dfba16594ad5f43d43256e28571650e1ed9c6e025f62639095",
+      "git_blob": "32085edd6c886affe9fa6f76062f5e5d987b6611"
+    },
+    "core/Vive/Surface/Ownership/Lower.lean": {
+      "sha256": "4d762ff6a0fb98b31eafcbdcee9d8357801d4ab045e6b42ac6d157f288fe865d",
+      "git_blob": "28ffd1de3aaa80494d0d2c82cdcefaf1e889eacd"
+    },
+    "core/Vive/Surface/Ownership/Model.lean": {
+      "sha256": "870f0bb583e8ee119890e12633851b11b1433cbc13daddde81de29eca1323cca",
+      "git_blob": "b1742dec9f145f878356a16052c7229fb3f76114"
+    },
+    "core/Vive/Surface/Aggregate.lean": {
+      "sha256": "ae1f82f9a72477e2d0c05e9291909015e99d7fd475ba684f269a3883dfdf63f2",
+      "git_blob": "40f10744551a7db3ca0211664e9cf5a9d2a0faee"
+    },
+    "core/Vive/Surface/Profiles/FailureScopes.lean": {
+      "sha256": "e86fdb054c64d127833976273209cc868d28fc530d2440c15f15cf43e90fa468",
+      "git_blob": "3bef54047a25a8aa861d7f7356a2d7b8e6a6507d"
+    },
+    "surface/tests/resources/ordinary-duty-matches/ADOPTION.json": {
+      "sha256": "c4ebe0ab97fd9ee073f6243d28a5102743cd972cd16325d388ad686b61ab44b2",
+      "git_blob": "d21490043785f8d1861bce41a46f3b1636143052"
+    },
+    "surface/tests/resources/ordinary-duty-matches/FENCE-CORRECTIONS.json": {
+      "sha256": "d7c91306fceb41b9106103deeaf1685897bc48c165740e6e9cd089e61041cafd",
+      "git_blob": "01e2fa576cde40b1717df6d7d9863cb6d0194848"
+    },
+    "surface/tests/resources/count-four/ADOPTION.json": {
+      "sha256": "b82851e242922f1581950be78e8ae3332acf8b3a93d081ed2a95763944c6412b",
+      "git_blob": "dab532dc27ef3582d5a254e2945da8663711bb50"
+    }
+  },
+  "scope": "Content/source authority only, not compiler build or qualification evidence. Do not infer same ABI from shape without actual producer checks."
+}

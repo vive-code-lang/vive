@@ -2,7 +2,7 @@
   "schema_version": 2,
   "layer": "Surface",
   "owner": "Shahzad team",
-  "phase": "s5-checked-task-composition",
+  "phase": "s5-checked-value-resource-composition",
   "implementation_status": "scalar-0-development-subset",
   "implemented_surface_features": [
     "bounded nonnegative nominal domains and Bool",
@@ -85,7 +85,9 @@
     "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)",
     "structured file bodies with retained Core frames, modular word arithmetic and packed byte projections",
     "Public Source-only same-module ordinary owner/outcome contracts with explicit provider targets, private finalizers, named-payload origin authority and unchanged native owning-entry refusal (S-MODULE-013).",
-    "Pure scalar match sites preserve complete already-admitted ordered ordinary duty lists, with existing owner limits and exact cleanup maps unchanged (S-OUTCOME-019)."
+    "Pure scalar match sites preserve complete already-admitted ordered ordinary duty lists, with existing owner limits and exact cleanup maps unchanged (S-OUTCOME-019).",
+    "Pure scalar sites preserve admitted keep/replace policy duties without changing ordinary-error versus raw-trap cleanup (S-OUTCOME-020).",
+    "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -98,9 +100,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "232ccb688946e775bffa1212875009db01bfff3d",
+  "reviewed_core_revision": "7dd48a32f46b1506efc5e3c151a78ded80170a17",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Publish current private-call graph checkpoint; then review/freeze ordinary-duty match packet and baseline its already-admitted two/three-owner controls before changing eligibility.",
+  "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
   "milestones": [
     {
       "id": "S0",
@@ -258,15 +260,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.285",
-    "contract_revision": 297,
+    "edition": "0.1-draft.287",
+    "contract_revision": 299,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "232ccb688946e775bffa1212875009db01bfff3d",
+    "reviewed_core_revision": "7dd48a32f46b1506efc5e3c151a78ded80170a17",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -603,17 +605,24 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Ordinary duty-list scalar matches and paired D284/C296 qualify; evidence upload/download/standard restore/saved inspection verified0. Publish checkpoint then continue scoped pure-site packet.",
+    "status": "Scoped policies and closed record joins, paired D287/C299, integrated full and retained evidence qualify at exact pins. Final publication, then typed-arm inference controls.",
     "current_Core": {
-      "source_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
+      "source_revision": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+      "peer_revision": "2ca3ae608c72ef3f1f49b5c5c07f335e04bd5adb",
       "build_exit": 0,
-      "build_seconds": 80.32032262597932,
-      "focused_source": "20445bb86cdd26ad2c63fb686101d162e09603b3",
-      "focused_methods": 94,
+      "build_seconds": 479.31016717501916,
+      "focused_source": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+      "focused_methods": 132,
       "focused_exit": 0,
-      "focused_seconds": 13.025,
-      "unchecked_exit": 0,
-      "scope": "Focused/build/raw qualification; preceding merged integration retains its own pins."
+      "focused_seconds": 13.528,
+      "audit_exit": 0,
+      "public_theorems": 11161,
+      "audit_axioms": [
+        "propext",
+        "Quot.sound",
+        "Classical.choice"
+      ],
+      "scope": "Core4.19 compiler footprint; separate from the independent Lean4.35 thirteen-proof project."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -631,25 +640,27 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "f456bc5b32c5f3c87f71d5d472391359da95ca79",
-      "tools_source": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+      "revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+      "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
       "actual_exit": 0,
       "supervisor_exit": 0,
-      "methods": 2964,
+      "methods": 2973,
       "failures": 0,
       "errors": 0,
       "skips": 0,
-      "test_seconds": 659.158,
-      "seconds": 664.6033874519635,
+      "test_seconds": 482.534,
+      "seconds": 486.5328181730001,
       "stable_head": true,
-      "durable_events": 8892,
-      "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
-      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations. It also precedes ordinary-duty list matches."
+      "durable_events": 8919,
+      "unique_ids": 2973,
+      "evidence": "docs/research/results/record-match-values-linux-20261118.json",
+      "scope": "Includes interface intake2ca and S019/S020/S021 compiler changes. Later map-decoder fix is receiver-only; later e2 tooling intake is separately focused-checked. No complete-language or controlled speed comparison claim."
     },
     "next": {
-      "task": "Review and freeze pure scalar matches inside already-admitted keep/replace failure scopes, then baseline controls before permission changes.",
-      "scope": "Exact existing policy identity and duty state, raw trap cleanup distinct from policy-sensitive ordinary Err cleanup; preserve actual profile limits, pending/retained/product/owner-input exclusions.",
-      "state": "Source feasibility reviewed; independent packet in preparation only. No scoped-match permission or target qualification."
+      "task": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
+      "design": "surface/design/match-result-inference.md",
+      "scope": "One cheap unique exact ground-anchor scan; preserve literal-only S_INFERENCE, nominal conflicts, nested arm-order consistency, all authority/layout gates and original failures. No speculative retyping, generic expansion or whole-program fixpoint.",
+      "state": "Source-only proposal; no inference permission or target qualification."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -674,9 +685,14 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved inspection each exit0",
-      "group": "ordinary-duty-matches-linux-20261118",
-      "summary": "docs/research/results/ordinary-duty-matches-linux-20261118.json"
+      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved reader each exit0. All385prior groups preserved.",
+      "group": "record-match-values-linux-20261118",
+      "summary": "docs/research/results/record-match-values-linux-20261118.json",
+      "raw_files": 1205,
+      "Git_objects": 347,
+      "asset_sha256": "fc97d063d3a2312dd0757f6bcb642977b5a8a612ca6e0841dd3c49b8a2d4fa5f",
+      "payload_bytes": 2426800,
+      "compressed_bytes": 1816366
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
@@ -687,7 +703,8 @@
       "Lean_cache": "2.7 GiB retained for active compilation",
       "partial_synthetic_journal": "75 MB retained outside repository with the original timed-out test receipt; excluded from release payload",
       "latest_ordinary_match_ELFs_retired": 8,
-      "latest_allocated_bytes_recovered": 196608
+      "latest_allocated_bytes_recovered": 606208,
+      "latest_record_and_scoped_intake_ELFs_retired": 32
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
@@ -768,6 +785,113 @@
         "Second runtime15commands/combinedCore1: duplicate generated private variant; independent module export receiver e51. No output-oracle/provider/compiler changes."
       ],
       "scope": "Existing ordinary ownerLimit4 and narrower profiles; ordered exact list equality and original purity/cleanup snapshots. No scoped/pending/retained/product/temporary or caller-owner permission. No new full/native theorem/performance/whole-agent gain."
+    },
+    "scoped_duty_matches": {
+      "issue": 467,
+      "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+      "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+      "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+      "focused_methods": 129,
+      "focused_exit": 0,
+      "focused_seconds": 12.552,
+      "build_exit": 0,
+      "build_seconds": 75.5833430350176,
+      "unchecked_exit": 0,
+      "runtime_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+      "runtime_exit": 0,
+      "commands": 242,
+      "exit0": 241,
+      "expected_missing_grant1": 1,
+      "Reference": 48,
+      "native": 96,
+      "source_maps": 40,
+      "contextual_histories": 12,
+      "ELFs_retired": 8,
+      "retired_bytes": 187864,
+      "retired_allocated_bytes": 212992,
+      "design": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+      "paired_status": "S020 published in authored5e46/generatedb6; current paired D287/C299 preserves its original and integrated cohorts.",
+      "retention_status": "Private upload, fresh download, all nine member byte/mode/hash checks, isolated standard restore and optimized saved reader each exit0.",
+      "corrections": [
+        "Initial preparation1: pre-change checker was classified as unchanged origin; exact reviewed SOURCE-TRANSITIONS added without touching frozen packet/provider.",
+        "First runtime1 after17commands: map source is declared basename. All frozen authored lines existed; receiver-only basename comparison correction.",
+        "Root short-pin prepare typo1 before commands; corrected full-pin preparation0."
+      ],
+      "scope": "Remove only additional policy-absence fence at exact pure sites; actual FailureScopes admission, full policy-bearing state, emitter scopes and all other eligibility/profile limits remain. Ordinary Err cleanup guards every terminal result; raw trapped cleanup retains its distinct path. No new full/performance/native theorem/whole-agent result.",
+      "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+      "retention_group": "scoped-duty-matches-linux-20261118",
+      "asset_sha256": "77b62ca2ee3b44fe90d5bb97ab37ba842217428b61bc662161719ff3517b8ed7",
+      "integrated_runtime": {
+        "source": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
+        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+        "actual_exit": 0,
+        "commands": 242,
+        "Reference": 48,
+        "native": 96,
+        "maps": 40,
+        "same_contextual_histories": 12,
+        "retired_ELFs": 8,
+        "retired_allocated_bytes": 212992,
+        "all_eight_ELF_hashes_equal_previous_cohort": true,
+        "scope": "Actual repeated lifecycle replay after structured calls and shared record emitter changes; no new independent histories or general artifact-size claim."
+      }
+    },
+    "previous_full_pass": {
+      "revision": "f456bc5b32c5f3c87f71d5d472391359da95ca79",
+      "tools_source": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+      "actual_exit": 0,
+      "supervisor_exit": 0,
+      "methods": 2964,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "test_seconds": 659.158,
+      "seconds": 664.6033874519635,
+      "stable_head": true,
+      "durable_events": 8892,
+      "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
+      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations. It also precedes ordinary-duty list matches. It also predates scoped-duty match composition."
+    },
+    "record_match_values": {
+      "issue": 468,
+      "guide": "surface/tests/record-match-value/QUALIFIED.md",
+      "packet_revision": "87b9fd80e5a0a823802e55be07a2a23dc56963d1",
+      "selected_API_revision": "41870251b45b86e724a8cac84ade0066fcb00f39",
+      "implementation_revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+      "runtime_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
+      "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+      "actual_exit": 0,
+      "commands": 206,
+      "exit0": 205,
+      "expected_reachable_grant_refusal1": 1,
+      "Reference": 48,
+      "native": 96,
+      "contextual_histories": 12,
+      "maps": 24,
+      "ELFs_retired": 24,
+      "retired_bytes": 382408,
+      "retired_allocated_bytes": 393216,
+      "corrections": [
+        "Two baseline API expectation failures retained; explicit selected function type-root closure comes from API-SELECTION without changing frozen packet or behavior oracles.",
+        "First132focused1 incorrectly expected provider-free flat record export refusal; ADOPTION-CORRECTION preserves the existing flat ABI and actual provider-bound S_ENTRY gate.",
+        "First runtime1 after13commands expected source on every map row; single-file maps use their declared primary source. Receiver-only fix retains explicit per-row overrides."
+      ],
+      "scope": "Exact validated1..256-word copyable records in resource/owner/private-carrier-free graphs. Full vacant vectors, exact arities and recursive guards. Outcome-valued results remain excluded; resource-site certificates and existing native ABI unchanged."
+    },
+    "tooling_followup": {
+      "peer": "e2ad3e507",
+      "merged_at": "054ef0e4a1dcb14c9aef3356fd1f41c2b9af5ca4",
+      "compiler_changed": false,
+      "focused_module": "surface.tests.component.test_core_interface",
+      "actual_exit": 0,
+      "methods": 16,
+      "unittest_seconds": 0.691,
+      "supervisor_seconds": 0.8702525779954158,
+      "discovery_ID_multiset_equal_completed_full": true,
+      "discovered_unique_tests": 2973,
+      "new_static_spec_exit": 0,
+      "parallel_full_rerun": false,
+      "scope": "Peer M5 parallel execution evidence remains separate. Root retains its completed durable serial full and checks the local module/inventory/static followups."
     }
   },
   "history": {

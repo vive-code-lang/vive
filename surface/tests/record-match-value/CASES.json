@@ -1,0 +1,496 @@
+{
+  "schema": "record-match-value-cases-1",
+  "status": "independent prospective literals; no compiler/provider/target executed",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "surface/tests/modules/owning-call-arguments/trace/native.vive",
+  "reference_provider": "surface/tests/modules/owning-call-arguments/trace/reference.vive",
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "record_match_value",
+    "domains": {
+      "Gate": [
+        0,
+        1
+      ],
+      "Positive": [
+        2,
+        9
+      ],
+      "Code": [
+        0,
+        0
+      ],
+      "Score": [
+        0,
+        9999
+      ]
+    },
+    "functions": {
+      "run_pair": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ],
+          [
+            "fail",
+            "Gate"
+          ]
+        ],
+        "result": "Score"
+      },
+      "run_nested": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ],
+          [
+            "fail",
+            "Gate"
+          ]
+        ],
+        "result": "Score"
+      },
+      "run_effect": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ],
+          [
+            "fail",
+            "Gate"
+          ]
+        ],
+        "result": "Score"
+      }
+    }
+  },
+  "arities": {
+    "run_pair": 2,
+    "run_nested": 2,
+    "run_effect": 2
+  },
+  "rows": [
+    {
+      "id": "pair-original-snapshot",
+      "entry": "run_pair",
+      "inputs": [
+        0,
+        0
+      ],
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          29
+        ],
+        "raw_words": [
+          29
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Selected record snapshots outer before outer becomes Pair(9,2)."
+    },
+    {
+      "id": "pair-unselected-dynamic-trap",
+      "entry": "run_pair",
+      "inputs": [
+        0,
+        1
+      ],
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": true,
+        "words": [
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          29
+        ],
+        "raw_words": [
+          29
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Only unselected fallback contains safe(3,1); do not evaluate it."
+    },
+    {
+      "id": "pair-Err0-fallback",
+      "entry": "run_pair",
+      "inputs": [
+        1,
+        0
+      ],
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          73
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          73
+        ],
+        "raw_words": [
+          73
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Err0 is data; record fields are asymmetric7/3."
+    },
+    {
+      "id": "pair-selected-field-trap",
+      "entry": "run_pair",
+      "inputs": [
+        1,
+        1
+      ],
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          18446744073709551614
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Fallback second field traps; no scalar publication."
+    },
+    {
+      "id": "nested-record-payload",
+      "entry": "run_nested",
+      "inputs": [
+        0,
+        0
+      ],
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          273
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          273
+        ],
+        "raw_words": [
+          273
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Three lanes preserve nested field order2/7/3."
+    },
+    {
+      "id": "nested-unselected-dynamic-trap",
+      "entry": "run_nested",
+      "inputs": [
+        0,
+        1
+      ],
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": true,
+        "words": [
+          273
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          273
+        ],
+        "raw_words": [
+          273
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Selected record payload bypasses fallback safe(6,1)."
+    },
+    {
+      "id": "nested-Err0-fallback",
+      "entry": "run_nested",
+      "inputs": [
+        1,
+        0
+      ],
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          456
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          456
+        ],
+        "raw_words": [
+          456
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Fallback nested constructor preserves4/5/6."
+    },
+    {
+      "id": "nested-selected-field-trap",
+      "entry": "run_nested",
+      "inputs": [
+        1,
+        1
+      ],
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          18446744073709551614
+        ],
+        "trace": {
+          "tags": [],
+          "overflow": false
+        }
+      },
+      "reason": "Third flattened lane traps after nested Pair construction."
+    },
+    {
+      "id": "effect-Ok-field-order",
+      "entry": "run_effect",
+      "inputs": [
+        0,
+        0
+      ],
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          29
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          29
+        ],
+        "raw_words": [
+          29
+        ],
+        "trace": {
+          "tags": [
+            10,
+            20,
+            21,
+            40
+          ],
+          "overflow": false
+        }
+      },
+      "reason": "Scrutinee once, then selected left/right fields, continuation."
+    },
+    {
+      "id": "effect-Ok-selected-trap",
+      "entry": "run_effect",
+      "inputs": [
+        0,
+        1
+      ],
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          18446744073709551614
+        ],
+        "trace": {
+          "tags": [
+            10,
+            20
+          ],
+          "overflow": false
+        }
+      },
+      "reason": "First selected field traps before second field/continuation."
+    },
+    {
+      "id": "effect-Err0-field-order",
+      "entry": "run_effect",
+      "inputs": [
+        1,
+        0
+      ],
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          73
+        ],
+        "fault": null
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          73
+        ],
+        "raw_words": [
+          73
+        ],
+        "trace": {
+          "tags": [
+            10,
+            30,
+            31,
+            40
+          ],
+          "overflow": false
+        }
+      },
+      "reason": "Err0 chooses fallback fields only, in order."
+    },
+    {
+      "id": "effect-Err0-selected-trap",
+      "entry": "run_effect",
+      "inputs": [
+        1,
+        1
+      ],
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          18446744073709551614
+        ],
+        "trace": {
+          "tags": [
+            10,
+            30
+          ],
+          "overflow": false
+        }
+      },
+      "reason": "Fallback first field traps before second field/continuation."
+    }
+  ],
+  "prospective_matrix": {
+    "contextual_histories": 12,
+    "treatments": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "0",
+      "2"
+    ],
+    "Reference": 48,
+    "native": 96,
+    "native_ELFs_if_one_entry_per_binary": 24
+  },
+  "limits": [
+    "Three scalar wrapper entries; private record/record-bearing Result values stay internal. No outcome-valued expression result is proposed.",
+    "Reference stub supplies values/custody only and cannot observe callback traces. Only actual native callback/host observations may qualify tags/order/canaries/sentinels.",
+    "Provider never receives expected outputs/tags. No resource/owner/private-carrier graph extension, new native ABI/grant, performance or whole-agent claim."
+  ]
+}

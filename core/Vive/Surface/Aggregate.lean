@@ -116,21 +116,31 @@ private def sameOwners (a b : Build) : Bool :=
     a.ownerParent.size == b.ownerParent.size &&
     a.ownerParent.toList.all (fun (k,v) => b.ownerParent[k]? == some v)
 
-/-- A scalar join is vacant until the selected arm writes it. No domain value
-    (especially zero) is fabricated before the branch. -/
+/-- Every join lane is vacant until the selected arm writes its complete vector.
+    No default value (especially an invalid zero record) is fabricated. -/
 def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → Emit Value)
     (keyword : Token) (value : Expr) (branches : Array (Token × Array Token × Token × Expr))
     (resultTy : Ty) : Emit Value := do
   let types ← env
-  unless types.isScalar resultTy do problem keyword.toSite "S_TYPE" "expected scalar match result"
+  let records := types.resources.isEmpty && types.ownerTypes.isEmpty && types.privateCarriers.isEmpty
+  let copyable := fun ty => types.isScalar ty ||
+    (records && types.isRecord ty && (Ownership.coreType? types ty).isNone &&
+      (types.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
+  unless copyable resultTy do problem keyword.toSite "S_TYPE" "expected scalar or closed copyable record match result"
   let inputTy ← typeOf value
   let variants := arms types inputTy
-  if variants.isEmpty then problem keyword.toSite "S_MATCH" "expected a checked outcome"
-  let result ← slot
+  unless types.isOutcome inputTy && !variants.isEmpty &&
+      variants.all (fun arm => arm.fields.all (fun f => copyable f.type)) do
+    problem keyword.toSite "S_MATCH" "expected a checked copyable outcome"
+  let width := types.width resultTy
+  if width == 0 then problem keyword.toSite "S_TYPE" "match result has no word lanes"
+  let result ← (Array.range width).mapM fun _ => slot
   let labels ← variants.mapM fun _ => fresh
   let done_ ← fresh
   let owners ← get
   let input := (← eval value).operands
+  unless input.size == types.width inputTy do
+    problem value.site "S_TYPE" "match scrutinee word width differs from its checked contract"
   unless sameOwners owners (← get) do
     problem value.site "S_RESOURCE" "scalar match scrutinee changed cleanup state"
   let before := (← get).bounds
@@ -142,9 +152,14 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
     modify fun b => {b with bounds := before, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
     discard <| withScope do
       bindFields names arm.fields input
-      let selected ← guard arrow.toSite resultTy (← eval expression)
+      let raw ← eval expression
+      unless raw.operands.size == width do
+        problem expression.site "S_TYPE" "match arm word width differs from its checked contract"
+      let selected ← guard arrow.toSite resultTy raw
+      unless selected.operands.size == width do
+        problem expression.site "S_TYPE" "guarded match arm word width differs from its checked contract"
       discard <| typed expression.site selected (kindOf types resultTy)
-      moveTo arrow.toSite result selected.operand
+      assignWords arrow.toSite result selected.operands
       jump arrow.toSite done_
       pure true
     unless sameOwners owners (← get) do
@@ -155,7 +170,7 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
     problem keyword.toSite "S_RESOURCE" "scalar match join changed cleanup state"
   modify fun b => {b with bounds := before.afterWrite, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
   let kind := kindOf types resultTy
-  let mut joined : Value := {operand := result,kind}
+  let mut joined := Value.ofOperands result kind
   if resultTy == .named "Bool" then joined := {joined with upper := 1}
   else if let some domain := types.domain resultTy then
     if domain.lower ≥ 0 then joined := {joined with lower := domain.lower.toNat,upper := domain.upper.toNat}

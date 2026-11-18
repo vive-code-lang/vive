@@ -1,0 +1,20 @@
+{
+  "schema": "scoped-duty-scalar-match-adoption-1",
+  "status": "prospective one named successor; preserve original frozen JSON and failures",
+  "historical_fixture": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+  "historical_sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+  "rows": [
+    {
+      "id": "scoped-live-policy",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "expected": "admit",
+      "reason": "Only existing synchronous same-policy keep/replace state becomes eligible at an exact pure scalar site; original one-resource keep actor requires no new grant."
+    }
+  ],
+  "prior_adoptions": [
+    "surface/tests/resources/ordinary-duty-matches/ADOPTION.json",
+    "surface/tests/resources/count-four/ADOPTION.json"
+  ],
+  "limits": "Do not reclassify the already-adopted two-live or count-two rows as current negatives. No mixed-policy, pending, retained or transfer permission."
+}

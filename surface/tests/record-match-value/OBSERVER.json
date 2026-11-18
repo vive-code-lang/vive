@@ -1,0 +1,25 @@
+{
+  "schema": "record-match-value-observer-1",
+  "status": "prospective exact reuse; no native build or execution",
+  "native_provider": "surface/tests/modules/owning-call-arguments/trace/native.vive",
+  "reference_provider": "surface/tests/modules/owning-call-arguments/trace/reference.vive",
+  "callback_source": "surface/tests/modules/owning-call-arguments/trace/trace.c",
+  "provider_header": "surface/tests/modules/owning-call-arguments/trace/trace.h",
+  "host": "surface/tests/scalar-match-value/effects/host.c",
+  "export_c_symbol": "vive_match_effect_run",
+  "prototype": "bool vive_match_effect_run(uint64_t gate,uint64_t fail,uint64_t *out)",
+  "invoke": "host gate fail; each argument must be decimal0or1",
+  "native_entries": [
+    "run_pair",
+    "run_nested",
+    "run_effect"
+  ],
+  "grant_module": "surface/tests/modules/owning-call-arguments/trace/native.vive",
+  "notes": [
+    "Reuse host/callback/header/provider bytes exactly; each selected scalar entry separately exports to the existing host symbol. No macro, new public type, callback or grant authority required.",
+    "Provider trace has capacity8; expected successful effect actor uses4tags, failure2, pure entries0. Host resets once per invocation and checks two unchanged canaries.",
+    "Host raw sentinel is uint64 MAX-1=18446744073709551614; ordinary scalar success replaces it, guard traps leave it unchanged.",
+    "Only run_effect reaches the native marker provider. Do not require a foreign-grant refusal for a pure entry whose selected closure has no foreign call. Missing grant must refuse on reachable run_effect before the existing module grant is supplied.",
+    "Export record-returning helper/public record Source entry must continue S_ENTRY. These scalar wrappers do not qualify a compound native ABI."
+  ]
+}

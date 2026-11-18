@@ -36,15 +36,15 @@ class OrdinaryDutyMatches(unittest.TestCase):
                             path=directory/f'{treatment}-{entry}-{mode}.vive'
                             path.write_text(core);self.core_admits(path)
 
-    def test_original_scalar_site_fences_are_preserved_except_named_adoption(self):
+    def test_original_scalar_site_fences_preserve_named_successor_adoptions(self):
         frozen=json.loads((ROOT/FENCES['scalar_site_fences']['fixture']).read_text())
-        expected={r['id']:r['expected_code'] for r in frozen['rows'] if r['id']!='two-live-ordinary-duties'}
-        retained={r['id']:r['expected_code'] for r in FENCES['scalar_site_fences']['rows']}
+        expected={r['id']:r['expected_code'] for r in frozen['rows'] if r['id'] not in ('two-live-ordinary-duties','scoped-live-policy')}
+        retained={r['id']:r['expected_code'] for r in FENCES['scalar_site_fences']['rows'] if r['id']!='scoped-live-policy'}
         self.assertEqual(retained,expected)
-        self.assertEqual(len(retained),9)
+        self.assertEqual(len(retained),8)
         self.assertTrue(all(r['expected']=='refuse' for r in FENCES['scalar_site_fences']['rows']))
         # The original cohort test executes every exact control/candidate with
-        # its row-specific provider composition and the one explicit adoption.
+        # its row-specific providers and the explicit ordinary/scoped adoptions.
 
     def test_owner_limit_LIFO_copy_and_helper_fences_keep_count_adoption(self):
         spec=FENCES['ordinary_profile_fences'];neighbors=ROOT/spec['fixture']

@@ -1,5 +1,49 @@
 # Specification changes
 
+## Draft 287 / contract 299 — closed record match values
+
+S-OUTCOME-021 extends ordinary resource-free match expressions to an already-known
+exact copyable record result and scalar/record outcome payloads. Positive checked
+word width1..256 and no physical owner carrier are mandatory. Full fresh vectors,
+exact arity checks and recursive selected-record guards precede complete lane
+assignment. Existing scopes, selected evaluation, scalar bounds, nominality,
+cleanup snapshots and resource-graph scalar certificates remain.
+
+Outcome-valued results remain deferred. No parser/Core instruction, owning join,
+ABI, grant or theorem changes. Existing provider-free flat record ABI admission
+and provider-bound/unsupported compound S_ENTRY gates are preserved. The frozen
+packet's broad Source-only statement is corrected additively, with its first
+focused failure retained. API-SELECTION similarly preserves the two original
+API-scope failures and unchanged public contracts/behavior literals.
+
+Both references, VC-003/007 and all scalar/development/resource-boundary mirrors
+record the change. Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
+See the [qualification](../../surface/tests/record-match-value/QUALIFIED.md) for exact source/tool pins,
+actual outcomes and retained corrections; no new performance or whole-agent
+claim is made by this editorial pair.
+
+## Draft 286 / contract 298 — pure scalar sites with checked failure policies
+
+S-OUTCOME-020 permits already-admitted keep/replace duties at existing exact
+pure scalar sites, removing only the policy-absence predicate. Complete ordered
+state includes policy identity; existing enclosing failure-profile admission and
+all remaining duty/caller/subtree conditions stay authoritative. The common
+emitter already restores full cleanup state. Ordinary guarded Err settlement
+remains distinct from already-trapped raw cleanup; no policy conversion/inference,
+new profile limit, Core instruction, emitter, ABI, grant or theorem is added.
+
+Both references and VC-003/004/development mirrors preserve S018/S019 cohorts
+and pins. Only the old scoped-live-policy row is newly adopted, with prior
+ordinary two-live and count-four adoptions kept separate. The twelve-case packet
+uses unchanged input-only model and physical file observer/headers.
+
+The frozen packet at `40490188b` passes all 16 expected pre-change statuses. Compiler/tools `fd1922a73` passes the all-five build; 129 focused/profile tests and unchecked controls exit 0 at `ddf03372e`. Runtime source `4adfe177f` / tools `fd1922a73` exits 0 with 242 expected commands: 241 successes and one required missing-grant refusal. Across twelve frozen contexts, both treatments and call modes yield 48 Reference / 96 native observations at O0/O2, with 40 checked source maps. Complete values, raw trap sentinels, actual file-finalization order/counts and live flags match. All eight owned ELFs are retired and absent. Receiver preparation/source-map corrections remain separate from compiler behavior; frozen expectations and provider bytes are unchanged. See the qualification guide for exact pins and original receipts.
+
+The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.
+No broader phase, cancellation, native proof, speed/size/token or whole-agent
+claim follows. Jeff's reserved preceding edition is retained when present;
+this generator always increments its actual reviewed base by exactly one.
+
 ## Draft 285 / contract 297 — file calls and shared readers
 
 Physical and indented procedures resolve public names through their defining
@@ -5139,3 +5183,7 @@ Interface review at `f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`: Review exact pri
 Interface review at `c12a744038964640a0ee3bf30e80981ebeb1152a`: Reviewed S-OUTCOME-019 per-duty list eligibility, exact ordered state and unchanged emitter snapshots; preserved existing count-four adoption and actual independent native module exports
 
 Interface review at `232ccb688946e775bffa1212875009db01bfff3d`: Reviewed file-local imports, checked shared readers, typed calls and bounds provenance after merging ordinary duty lists
+
+Interface review at `5e46cc839aa2b64cb3b290e502cc69e5db879c2c`: Reviewed S020 policy-bearing state, exact scalar cleanup snapshots, structured-call intake and bounded resource-free record-vector implementation; native record qualification remains separately pending
+
+Interface review at `7dd48a32f46b1506efc5e3c151a78ded80170a17`: Reviewed S021 closed record layouts, full vacant vector joins, exact arities and recursive selected-value guards; preserved provider-free flat ABI, provider-bound gates and scalar resource-site certificates

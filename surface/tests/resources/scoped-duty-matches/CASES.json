@@ -1,0 +1,1202 @@
+{
+  "schema": "scoped-duty-scalar-match-cases-1",
+  "status": "prospective independent literals; no targets run",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "api_literal": {
+    "module": "scoped_duty_matches",
+    "profile": "scalar-0",
+    "domains": {
+      "Flow": [
+        0,
+        3
+      ],
+      "Gate": [
+        0,
+        1
+      ],
+      "Done": [
+        0,
+        0
+      ],
+      "Code": [
+        0,
+        63
+      ]
+    },
+    "functions": {
+      "run_keep": {
+        "parameters": [
+          [
+            "flow",
+            "Flow"
+          ],
+          [
+            "gate",
+            "Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Done",
+            "Code"
+          ]
+        }
+      },
+      "run_replace": {
+        "parameters": [
+          [
+            "flow",
+            "Flow"
+          ],
+          [
+            "gate",
+            "Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Done",
+            "Code"
+          ]
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "keep-success",
+      "policy": "keep",
+      "entry": "run_keep",
+      "observer_selector": 3,
+      "inputs": [
+        2,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          2,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Pure site succeeds; both explicitly consumed resources close once."
+    },
+    {
+      "id": "keep-ordinary-before-site",
+      "policy": "keep",
+      "entry": "run_keep",
+      "observer_selector": 3,
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "err": 3
+        },
+        "close_b": {
+          "err": 4
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "raw_words": [
+          1,
+          0
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Err0 occurs before a site whose Gate1 would trap; do not hoist that expression. Keep returns 0; replace observes B 4 then A 3 and returns 3."
+    },
+    {
+      "id": "keep-ordinary-after-site",
+      "policy": "keep",
+      "entry": "run_keep",
+      "observer_selector": 3,
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "err": 3
+        },
+        "close_b": {
+          "err": 4
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "raw_words": [
+          1,
+          0
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "The selected Tiny0 is converted to Code and used as Err0. Keep retains 0; replace selects the last failing finalizer A 3."
+    },
+    {
+      "id": "keep-selected-trap-raw-cleanup",
+      "policy": "keep",
+      "entry": "run_keep",
+      "observer_selector": 3,
+      "inputs": [
+        2,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 1
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          2,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Selected Tiny1 traps. Already-trapped raw cleanup must close B/A despite malformed Code64 and Done1; it must not publish an ordinary replacement error."
+    },
+    {
+      "id": "keep-ordinary-malformed-cleanup",
+      "policy": "keep",
+      "entry": "run_keep",
+      "observer_selector": 3,
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Ordinary Err0 cleanup must guard B Code64 before discarding or replacing; that guard traps and remaining A is raw-cleaned once."
+    },
+    {
+      "id": "keep-post-settlement-trap",
+      "policy": "keep",
+      "entry": "run_keep",
+      "observer_selector": 3,
+      "inputs": [
+        3,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Both scopes are explicitly consumed before Tiny1; stale ownerScopes/ownerFailure must not close either again."
+    },
+    {
+      "id": "replace-success",
+      "policy": "replace",
+      "entry": "run_replace",
+      "observer_selector": 4,
+      "inputs": [
+        2,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          2,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Pure site succeeds; both explicitly consumed resources close once."
+    },
+    {
+      "id": "replace-ordinary-before-site",
+      "policy": "replace",
+      "entry": "run_replace",
+      "observer_selector": 4,
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "err": 3
+        },
+        "close_b": {
+          "err": 4
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          3
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          3
+        ],
+        "raw_words": [
+          1,
+          3
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Err0 occurs before a site whose Gate1 would trap; do not hoist that expression. Keep returns 0; replace observes B 4 then A 3 and returns 3."
+    },
+    {
+      "id": "replace-ordinary-after-site",
+      "policy": "replace",
+      "entry": "run_replace",
+      "observer_selector": 4,
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "err": 3
+        },
+        "close_b": {
+          "err": 4
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          3
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          1,
+          3
+        ],
+        "raw_words": [
+          1,
+          3
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "The selected Tiny0 is converted to Code and used as Err0. Keep retains 0; replace selects the last failing finalizer A 3."
+    },
+    {
+      "id": "replace-selected-trap-raw-cleanup",
+      "policy": "replace",
+      "entry": "run_replace",
+      "observer_selector": 4,
+      "inputs": [
+        2,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 1
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          2,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Selected Tiny1 traps. Already-trapped raw cleanup must close B/A despite malformed Code64 and Done1; it must not publish an ordinary replacement error."
+    },
+    {
+      "id": "replace-ordinary-malformed-cleanup",
+      "policy": "replace",
+      "entry": "run_replace",
+      "observer_selector": 4,
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Ordinary Err0 cleanup must guard B Code64 before discarding or replacing; that guard traps and remaining A is raw-cleaned once."
+    },
+    {
+      "id": "replace-post-settlement-trap",
+      "policy": "replace",
+      "entry": "run_replace",
+      "observer_selector": 4,
+      "inputs": [
+        3,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Both scopes are explicitly consumed before Tiny1; stale ownerScopes/ownerFailure must not close either again."
+    }
+  ],
+  "scope": {
+    "contextual_histories": 12,
+    "treatments": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "0",
+      "2"
+    ],
+    "reference_observations_if_complete": 48,
+    "native_observations_if_complete": 96,
+    "limits": "Six distinct contexts per policy. Repeated treatments/modes/optimizations are not new histories. No new command or runtime result is measured here."
+  }
+}

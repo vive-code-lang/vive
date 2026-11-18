@@ -673,13 +673,43 @@ histories. Real file callbacks check complete close order, counts, liveness and
 unpublished trap words. Preserve the earlier count-four adoption and both
 receiver corrections; the frozen packet and output oracles stay unchanged.
 
-## Next: pure sites inside existing failure scopes
+## Delivered: pure sites inside existing failure scopes
 
-Inspect the same unchanged-state mechanism for already-admitted keep/replace
-policies. Exact Duty equality already includes policy identity, and emitter
-snapshots include ownerScopes. This supports a bounded experiment, not automatic
-permission. Freeze controls that distinguish raw guard traps from ordinary Err
-policy cleanup and successful settlement before changing admission. Retain all
-existing profile limits and pending/retained/product/temporary/caller-owner
-boundaries. No new scoped join, target evidence or error-policy inference is
-claimed before that packet and its actual baseline.
+S-OUTCOME-020 composes pure scalar sites with already-admitted keep/replace
+policies. Exact ordered Duty equality includes policy identity; full cleanup
+snapshots remain unchanged. Ordinary Err settlement guards terminal results
+before discarding or replacing errors, while raw trap cleanup retains its
+separate path. The [qualification](tests/resources/scoped-duty-matches/QUALIFIED.md)
+preserves twelve frozen contexts, original failures and exact producer origins.
+Existing profile limits and pending/retained/product/temporary/caller-owner
+boundaries remain. No new resource phase, policy inference or native theorem
+is implied.
+
+## Delivered: closed record-valued match joins
+
+S-OUTCOME-021 implements resource-free word-vector joins for exact copyable
+records, with scalar or record outcome payloads. Validated finite layouts,
+fresh vacant lanes, recursive selected-value guards and snapshot assignment
+preserve positive fields without fabricated defaults. The [design](design/record-match-values.md)
+retains its source basis; the qualification below records actual behavior.
+Resource-site certificates remain scalar-only. Existing provider-free flat
+record ABI and provider-bound/unsupported record-entry gates stay unchanged.
+Outcome-valued expression results remain a separate future extension.
+
+The [qualified record join](tests/record-match-value/QUALIFIED.md) preserves its
+original expectation failures and exact native ABI boundary. Fresh integrated
+full discovery passes 2,973 tests at its recorded source/tool pins; record replay
+passes 206 expected commands, 48 Reference / 96 native observations and 24 maps.
+Scoped cleanup replay separately passes 242 commands, 48 Reference / 96 native
+observations and 40 maps after the same interface intake. These are finite
+functional results, with no minimum whole-agent or performance claim.
+
+## Next: infer match results from unique ground evidence
+
+The [source-only proposal](design/match-result-inference.md) removes redundant
+annotations only when typed arms supply one exact nominal result. Literal-only
+matches still require context. A fresh solver cell with sequential arms alone
+can make nested admission depend on arm order; prefer one bounded ground-anchor
+scan and the existing checker once. Freeze both arm orders, nested matches,
+nominal conflicts, literal-only ambiguity and static errors before permission.
+No inference rule or target qualification is added by this plan.

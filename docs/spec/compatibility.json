@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.285",
+  "edition": "0.1-draft.287",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 297,
-  "core_reviewed_commit": "232ccb688946e775bffa1212875009db01bfff3d",
+  "contract_revision": 299,
+  "core_reviewed_commit": "7dd48a32f46b1506efc5e3c151a78ded80170a17",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -790,7 +790,7 @@
         "example": "surface/spec/examples/scalar-match-value.vive",
         "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
         "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites and S019 already-admitted unchanged ordinary duty-list sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/outcome result joins and record joins outside S021 ordinary resource-free checked layouts.",
         "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
         "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
         "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -835,6 +835,15 @@
         "ordinary_list_extension": {
           "rule": "S-OUTCOME-019",
           "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md"
+        },
+        "scoped_extension": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md"
+        },
+        "record_successor": {
+          "rule": "S-OUTCOME-021",
+          "guide": "surface/tests/record-match-value/QUALIFIED.md",
+          "scope": "Exact checked copyable record results/payloads in resource-free graphs only; existing scalar/resource certificate and native ABI gates preserved."
         }
       },
       "independent_scalar_match": {
@@ -913,6 +922,11 @@
           "rule": "S-OUTCOME-019",
           "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md",
           "scope": "Same exact site/flow machinery now permits all eligible ordinary duties in the already-admitted list; retain original zero/one cohort, pins, pure-provider limitations and preceding failures."
+        },
+        "scoped_successor": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+          "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
         }
       },
       "ordinary_duty_matches": {
@@ -945,7 +959,88 @@
         "observer_boundary": "Exact stack-four library/model/observer/ABI headers; only two scalar export symbol macros rebind host selectors3/4 to truthful run2/run3. Actual callbacks use tmpfile/fclose; pure Core model has no physical event/count authority.",
         "limits": "Eight contextual histories over two/three owners. New actual native qualification remains pending unless specifically reported below; older S018 publication-only observations remain separate. No native theorem, general resource protocols, performance/size/token or whole-agent gain.",
         "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
-        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4"
+        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
+        "scoped_successor": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+          "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
+        },
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
+      },
+      "scoped_duty_matches": {
+        "rule": "S-OUTCOME-020",
+        "match_rule": "S-OUTCOME-016",
+        "preserved_site_rule": "S-OUTCOME-018",
+        "ordinary_list_rule": "S-OUTCOME-019",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+        "contract": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+        "cases": "surface/tests/resources/scoped-duty-matches/CASES.json",
+        "origins": "surface/tests/resources/scoped-duty-matches/ORIGINS.json",
+        "observer": "surface/tests/resources/scoped-duty-matches/OBSERVER.json",
+        "source_maps": "surface/tests/resources/scoped-duty-matches/SOURCE-MAPS.json",
+        "adoption": "surface/tests/resources/scoped-duty-matches/ADOPTION.json",
+        "fences": "surface/tests/resources/scoped-duty-matches/FENCES.json",
+        "source_tests": "surface/tests/component/test_scoped_duty_matches.py",
+        "example": "surface/spec/examples/scoped-duty-matches.vive",
+        "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+        "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "scope": "Exact checked pure scalar site preserves complete already-admitted local finalizable duties including existing keep/replace policy; no policy inference/join or other per-duty/profile relaxation.",
+        "admission": "Enclosing complete FailureScopes profile remains authoritative: uniform policy per function, private resources, exact terminal/error contracts, actual owner/count/loop/pattern limits, no incoming-owner/nested-propagation expansion.",
+        "flow": "Complete ordered sameState includes exact duty/nominal/retention/policy identities before/after scrutinee and every arm; same scalar typed certificate/callee closure and payload scopes.",
+        "emission": "Existing complete ownerScopes/ownerParent/ownerFailure comparison/restoration and arm/join bounds; no emitter change.",
+        "ordinary_error": "Reverse-order guarded terminal Results before keep discard or replace selection; Err0 is a valid primary error, last failing finalizer wins under replace; consumed owner remains consumed before payload guard.",
+        "trap": "Already-selected scalar trap uses raw cleanup and ignores returned raw payload domains while attempting remaining finalizers; no ordinary Err conversion or replacement; post-settlement traps cannot re-finalize.",
+        "compatibility": "No Core IR/instruction, native owner ABI, provider grant, cardinality/profile, policy syntax or formal theorem changes.",
+        "qualification": "Build0,129focused0,unchecked0. Runtime4adfe/toolsfd process0;242expectedstatuses,48Reference96native over12contexts,40maps,8ELFsretired/absent. Existing policy guards remain distinct from raw trap cleanup; no new full/performance/whole-agent claim.",
+        "full_regression": "The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.",
+        "observer_boundary": "Exact stack-four provider/model/native observer and ABI headers, two export-symbol macros only; pure input-only model has no physical event/count authority; native outer Result Err remains returned while trap leaves words unpublished.",
+        "preserved_adoptions": "Only old scoped-live-policy row newly adopted; ordinary two-live and prior count-four adoptions, frozen JSON and failed receipts stay separate.",
+        "limits": "Twelve contextual histories;48Reference/96native is a forecast until an actual completed report states otherwise. No broader phase/cancellation, generic native proof, speed/size/token or whole-agent result.",
+        "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+        "qualification_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+        "tools_source": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
+      },
+      "record_match_values": {
+        "rule": "S-OUTCOME-021",
+        "match_rule": "S-OUTCOME-016",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/record-match-value/QUALIFIED.md",
+        "contract": "surface/tests/record-match-value/DESIGN.md",
+        "cases": "surface/tests/record-match-value/CASES.json",
+        "origins": "surface/tests/record-match-value/ORIGINS.json",
+        "observer": "surface/tests/record-match-value/OBSERVER.json",
+        "source_maps": "surface/tests/record-match-value/SOURCE-MAPS.json",
+        "selected_api": "surface/tests/record-match-value/API-SELECTION.json",
+        "adoption": "surface/tests/record-match-value/ADOPTION.json",
+        "adoption_correction": "surface/tests/record-match-value/ADOPTION-CORRECTION.json",
+        "fences": "surface/tests/record-match-value/FENCES.json",
+        "source_tests": "surface/tests/component/test_record_match_value.py",
+        "example": "surface/spec/examples/record-match-value.vive",
+        "packet_revision": "87b9fd80e5a0a823802e55be07a2a23dc56963d1",
+        "implementation_revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+        "scope": "Known exact scalar or checked closed copyable record result; scalar/record outcome payloads, including nested records, only in Source resource/owner/private-carrier-free graphs. Outcome-valued results stay excluded.",
+        "copyability": "Exact canonical record, no Ownership.coreType? carrier and checked recordWidths entry1..256; existing layout validation/visibility/cycle budgets stay mandatory. A common width is not type identity.",
+        "lowering": "Full fresh result vector, checked scrutinee/raw/guarded arm widths, complete recursive record guard before assignWords and full operand/tail preservation; no default record or truncating zip. Scalar bounds optimization and cleanup snapshots unchanged.",
+        "evaluation": "Scrutinee once, selected arm/constructor fields once in order, payload snapshots and fresh scopes, all static arms checked, selected trap before joined read/publication.",
+        "compatibility": "No new parser/Core instruction, ownership carrier, resource certificate, ABI or grant. Existing provider-free flat record ABI remains admitted; actual provider-bound/unsupported compound S_ENTRY gates remain.",
+        "selected_api_boundary": "API-SELECTION derives only existing selected function contract roots Gate/Score; frozen CASES public inventory and both original five-command API failures remain unchanged.",
+        "observer_boundary": "Exact old word trace provider/reference stub/header/callback and two-input scalar host; pure Reference has no native trace/canary authority. Only run_effect has reachable foreign marker calls.",
+        "qualification": "Final runtime d38db6c82/tools82a:206 expected commands (205zero +1reachable-provider grant refusal),48Reference96native over12contexts,24maps,24ELFs retired/absent382408logical393216allocated bytes. Pure entries export without grant; effect entry requires the existing grant. Complete tuple comparisons pass. Original API/flat-ABI/map expectation failures remain preserved.",
+        "full_regression": "Fresh full discovery at source `e9b661f1a` / tools `82a915d0a` passes 2,973 tests with actual test/supervisor exit 0, zero failures/errors/skips, 482.534 unittest seconds and 8,919 exact start/success/stop events for 2,973 unique IDs. It includes the merged interface work and both scoped/record compiler changes; the later map-decoder fix changes only the receiver. No native theorem, controlled speed comparison or complete-language claim follows.",
+        "limits": "Twelve contextual histories. New actual runtime remains pending unless separately recorded;48Reference/96native is a forecast, not a result. No general native proof/performance/token/whole-agent gain.",
+        "evidence": "docs/research/results/record-match-values-linux-20261118.json",
+        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+        "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
+        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
       }
     },
     {
@@ -1248,6 +1343,11 @@
           "rule": "S-OUTCOME-019",
           "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md",
           "scope": "Same exact site/flow machinery now permits all eligible ordinary duties in the already-admitted list; retain original zero/one cohort, pins, pure-provider limitations and preceding failures."
+        },
+        "scoped_successor": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+          "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
         }
       },
       "ordinary_duty_matches": {
@@ -1280,7 +1380,55 @@
         "observer_boundary": "Exact stack-four library/model/observer/ABI headers; only two scalar export symbol macros rebind host selectors3/4 to truthful run2/run3. Actual callbacks use tmpfile/fclose; pure Core model has no physical event/count authority.",
         "limits": "Eight contextual histories over two/three owners. New actual native qualification remains pending unless specifically reported below; older S018 publication-only observations remain separate. No native theorem, general resource protocols, performance/size/token or whole-agent gain.",
         "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
-        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4"
+        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
+        "scoped_successor": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+          "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
+        },
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
+      },
+      "scoped_duty_matches": {
+        "rule": "S-OUTCOME-020",
+        "match_rule": "S-OUTCOME-016",
+        "preserved_site_rule": "S-OUTCOME-018",
+        "ordinary_list_rule": "S-OUTCOME-019",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+        "contract": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+        "cases": "surface/tests/resources/scoped-duty-matches/CASES.json",
+        "origins": "surface/tests/resources/scoped-duty-matches/ORIGINS.json",
+        "observer": "surface/tests/resources/scoped-duty-matches/OBSERVER.json",
+        "source_maps": "surface/tests/resources/scoped-duty-matches/SOURCE-MAPS.json",
+        "adoption": "surface/tests/resources/scoped-duty-matches/ADOPTION.json",
+        "fences": "surface/tests/resources/scoped-duty-matches/FENCES.json",
+        "source_tests": "surface/tests/component/test_scoped_duty_matches.py",
+        "example": "surface/spec/examples/scoped-duty-matches.vive",
+        "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+        "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "scope": "Exact checked pure scalar site preserves complete already-admitted local finalizable duties including existing keep/replace policy; no policy inference/join or other per-duty/profile relaxation.",
+        "admission": "Enclosing complete FailureScopes profile remains authoritative: uniform policy per function, private resources, exact terminal/error contracts, actual owner/count/loop/pattern limits, no incoming-owner/nested-propagation expansion.",
+        "flow": "Complete ordered sameState includes exact duty/nominal/retention/policy identities before/after scrutinee and every arm; same scalar typed certificate/callee closure and payload scopes.",
+        "emission": "Existing complete ownerScopes/ownerParent/ownerFailure comparison/restoration and arm/join bounds; no emitter change.",
+        "ordinary_error": "Reverse-order guarded terminal Results before keep discard or replace selection; Err0 is a valid primary error, last failing finalizer wins under replace; consumed owner remains consumed before payload guard.",
+        "trap": "Already-selected scalar trap uses raw cleanup and ignores returned raw payload domains while attempting remaining finalizers; no ordinary Err conversion or replacement; post-settlement traps cannot re-finalize.",
+        "compatibility": "No Core IR/instruction, native owner ABI, provider grant, cardinality/profile, policy syntax or formal theorem changes.",
+        "qualification": "Build0,129focused0,unchecked0. Runtime4adfe/toolsfd process0;242expectedstatuses,48Reference96native over12contexts,40maps,8ELFsretired/absent. Existing policy guards remain distinct from raw trap cleanup; no new full/performance/whole-agent claim.",
+        "full_regression": "The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.",
+        "observer_boundary": "Exact stack-four provider/model/native observer and ABI headers, two export-symbol macros only; pure input-only model has no physical event/count authority; native outer Result Err remains returned while trap leaves words unpublished.",
+        "preserved_adoptions": "Only old scoped-live-policy row newly adopted; ordinary two-live and prior count-four adoptions, frozen JSON and failed receipts stay separate.",
+        "limits": "Twelve contextual histories;48Reference/96native is a forecast until an actual completed report states otherwise. No broader phase/cancellation, generic native proof, speed/size/token or whole-agent result.",
+        "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+        "qualification_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+        "tools_source": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
       }
     },
     {
@@ -1702,6 +1850,39 @@
         "rule": "S-RECORD-023",
         "status": "finite-bounded-copyable-owner-metadata-qualified",
         "cases": "surface/tests/records/owned-wrappers/record-metadata/CASES.json"
+      },
+      "record_match_values": {
+        "rule": "S-OUTCOME-021",
+        "match_rule": "S-OUTCOME-016",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/record-match-value/QUALIFIED.md",
+        "contract": "surface/tests/record-match-value/DESIGN.md",
+        "cases": "surface/tests/record-match-value/CASES.json",
+        "origins": "surface/tests/record-match-value/ORIGINS.json",
+        "observer": "surface/tests/record-match-value/OBSERVER.json",
+        "source_maps": "surface/tests/record-match-value/SOURCE-MAPS.json",
+        "selected_api": "surface/tests/record-match-value/API-SELECTION.json",
+        "adoption": "surface/tests/record-match-value/ADOPTION.json",
+        "adoption_correction": "surface/tests/record-match-value/ADOPTION-CORRECTION.json",
+        "fences": "surface/tests/record-match-value/FENCES.json",
+        "source_tests": "surface/tests/component/test_record_match_value.py",
+        "example": "surface/spec/examples/record-match-value.vive",
+        "packet_revision": "87b9fd80e5a0a823802e55be07a2a23dc56963d1",
+        "implementation_revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+        "scope": "Known exact scalar or checked closed copyable record result; scalar/record outcome payloads, including nested records, only in Source resource/owner/private-carrier-free graphs. Outcome-valued results stay excluded.",
+        "copyability": "Exact canonical record, no Ownership.coreType? carrier and checked recordWidths entry1..256; existing layout validation/visibility/cycle budgets stay mandatory. A common width is not type identity.",
+        "lowering": "Full fresh result vector, checked scrutinee/raw/guarded arm widths, complete recursive record guard before assignWords and full operand/tail preservation; no default record or truncating zip. Scalar bounds optimization and cleanup snapshots unchanged.",
+        "evaluation": "Scrutinee once, selected arm/constructor fields once in order, payload snapshots and fresh scopes, all static arms checked, selected trap before joined read/publication.",
+        "compatibility": "No new parser/Core instruction, ownership carrier, resource certificate, ABI or grant. Existing provider-free flat record ABI remains admitted; actual provider-bound/unsupported compound S_ENTRY gates remain.",
+        "selected_api_boundary": "API-SELECTION derives only existing selected function contract roots Gate/Score; frozen CASES public inventory and both original five-command API failures remain unchanged.",
+        "observer_boundary": "Exact old word trace provider/reference stub/header/callback and two-input scalar host; pure Reference has no native trace/canary authority. Only run_effect has reachable foreign marker calls.",
+        "qualification": "Final runtime d38db6c82/tools82a:206 expected commands (205zero +1reachable-provider grant refusal),48Reference96native over12contexts,24maps,24ELFs retired/absent382408logical393216allocated bytes. Pure entries export without grant; effect entry requires the existing grant. Complete tuple comparisons pass. Original API/flat-ABI/map expectation failures remain preserved.",
+        "full_regression": "Fresh full discovery at source `e9b661f1a` / tools `82a915d0a` passes 2,973 tests with actual test/supervisor exit 0, zero failures/errors/skips, 482.534 unittest seconds and 8,919 exact start/success/stop events for 2,973 unique IDs. It includes the merged interface work and both scoped/record compiler changes; the later map-decoder fix changes only the receiver. No native theorem, controlled speed comparison or complete-language claim follows.",
+        "limits": "Twelve contextual histories. New actual runtime remains pending unless separately recorded;48Reference/96native is a forecast, not a result. No general native proof/performance/token/whole-agent gain.",
+        "evidence": "docs/research/results/record-match-values-linux-20261118.json",
+        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+        "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
+        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
       }
     },
     {
@@ -3747,7 +3928,7 @@
         "example": "surface/spec/examples/scalar-match-value.vive",
         "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
         "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites and S019 already-admitted unchanged ordinary duty-list sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/outcome result joins and record joins outside S021 ordinary resource-free checked layouts.",
         "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
         "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
         "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -3787,6 +3968,15 @@
         "ordinary_list_extension": {
           "rule": "S-OUTCOME-019",
           "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md"
+        },
+        "scoped_extension": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md"
+        },
+        "record_successor": {
+          "rule": "S-OUTCOME-021",
+          "guide": "surface/tests/record-match-value/QUALIFIED.md",
+          "scope": "Exact checked copyable record results/payloads in resource-free graphs only; existing scalar/resource certificate and native ABI gates preserved."
         }
       },
       "independent_scalar_match": {
@@ -3856,7 +4046,88 @@
         "observer_boundary": "Exact stack-four library/model/observer/ABI headers; only two scalar export symbol macros rebind host selectors3/4 to truthful run2/run3. Actual callbacks use tmpfile/fclose; pure Core model has no physical event/count authority.",
         "limits": "Eight contextual histories over two/three owners. New actual native qualification remains pending unless specifically reported below; older S018 publication-only observations remain separate. No native theorem, general resource protocols, performance/size/token or whole-agent gain.",
         "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
-        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4"
+        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
+        "scoped_successor": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+          "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
+        },
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
+      },
+      "scoped_duty_matches": {
+        "rule": "S-OUTCOME-020",
+        "match_rule": "S-OUTCOME-016",
+        "preserved_site_rule": "S-OUTCOME-018",
+        "ordinary_list_rule": "S-OUTCOME-019",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+        "contract": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+        "cases": "surface/tests/resources/scoped-duty-matches/CASES.json",
+        "origins": "surface/tests/resources/scoped-duty-matches/ORIGINS.json",
+        "observer": "surface/tests/resources/scoped-duty-matches/OBSERVER.json",
+        "source_maps": "surface/tests/resources/scoped-duty-matches/SOURCE-MAPS.json",
+        "adoption": "surface/tests/resources/scoped-duty-matches/ADOPTION.json",
+        "fences": "surface/tests/resources/scoped-duty-matches/FENCES.json",
+        "source_tests": "surface/tests/component/test_scoped_duty_matches.py",
+        "example": "surface/spec/examples/scoped-duty-matches.vive",
+        "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+        "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "scope": "Exact checked pure scalar site preserves complete already-admitted local finalizable duties including existing keep/replace policy; no policy inference/join or other per-duty/profile relaxation.",
+        "admission": "Enclosing complete FailureScopes profile remains authoritative: uniform policy per function, private resources, exact terminal/error contracts, actual owner/count/loop/pattern limits, no incoming-owner/nested-propagation expansion.",
+        "flow": "Complete ordered sameState includes exact duty/nominal/retention/policy identities before/after scrutinee and every arm; same scalar typed certificate/callee closure and payload scopes.",
+        "emission": "Existing complete ownerScopes/ownerParent/ownerFailure comparison/restoration and arm/join bounds; no emitter change.",
+        "ordinary_error": "Reverse-order guarded terminal Results before keep discard or replace selection; Err0 is a valid primary error, last failing finalizer wins under replace; consumed owner remains consumed before payload guard.",
+        "trap": "Already-selected scalar trap uses raw cleanup and ignores returned raw payload domains while attempting remaining finalizers; no ordinary Err conversion or replacement; post-settlement traps cannot re-finalize.",
+        "compatibility": "No Core IR/instruction, native owner ABI, provider grant, cardinality/profile, policy syntax or formal theorem changes.",
+        "qualification": "Build0,129focused0,unchecked0. Runtime4adfe/toolsfd process0;242expectedstatuses,48Reference96native over12contexts,40maps,8ELFsretired/absent. Existing policy guards remain distinct from raw trap cleanup; no new full/performance/whole-agent claim.",
+        "full_regression": "The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.",
+        "observer_boundary": "Exact stack-four provider/model/native observer and ABI headers, two export-symbol macros only; pure input-only model has no physical event/count authority; native outer Result Err remains returned while trap leaves words unpublished.",
+        "preserved_adoptions": "Only old scoped-live-policy row newly adopted; ordinary two-live and prior count-four adoptions, frozen JSON and failed receipts stay separate.",
+        "limits": "Twelve contextual histories;48Reference/96native is a forecast until an actual completed report states otherwise. No broader phase/cancellation, generic native proof, speed/size/token or whole-agent result.",
+        "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+        "qualification_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+        "tools_source": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
+      },
+      "record_match_values": {
+        "rule": "S-OUTCOME-021",
+        "match_rule": "S-OUTCOME-016",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/record-match-value/QUALIFIED.md",
+        "contract": "surface/tests/record-match-value/DESIGN.md",
+        "cases": "surface/tests/record-match-value/CASES.json",
+        "origins": "surface/tests/record-match-value/ORIGINS.json",
+        "observer": "surface/tests/record-match-value/OBSERVER.json",
+        "source_maps": "surface/tests/record-match-value/SOURCE-MAPS.json",
+        "selected_api": "surface/tests/record-match-value/API-SELECTION.json",
+        "adoption": "surface/tests/record-match-value/ADOPTION.json",
+        "adoption_correction": "surface/tests/record-match-value/ADOPTION-CORRECTION.json",
+        "fences": "surface/tests/record-match-value/FENCES.json",
+        "source_tests": "surface/tests/component/test_record_match_value.py",
+        "example": "surface/spec/examples/record-match-value.vive",
+        "packet_revision": "87b9fd80e5a0a823802e55be07a2a23dc56963d1",
+        "implementation_revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+        "scope": "Known exact scalar or checked closed copyable record result; scalar/record outcome payloads, including nested records, only in Source resource/owner/private-carrier-free graphs. Outcome-valued results stay excluded.",
+        "copyability": "Exact canonical record, no Ownership.coreType? carrier and checked recordWidths entry1..256; existing layout validation/visibility/cycle budgets stay mandatory. A common width is not type identity.",
+        "lowering": "Full fresh result vector, checked scrutinee/raw/guarded arm widths, complete recursive record guard before assignWords and full operand/tail preservation; no default record or truncating zip. Scalar bounds optimization and cleanup snapshots unchanged.",
+        "evaluation": "Scrutinee once, selected arm/constructor fields once in order, payload snapshots and fresh scopes, all static arms checked, selected trap before joined read/publication.",
+        "compatibility": "No new parser/Core instruction, ownership carrier, resource certificate, ABI or grant. Existing provider-free flat record ABI remains admitted; actual provider-bound/unsupported compound S_ENTRY gates remain.",
+        "selected_api_boundary": "API-SELECTION derives only existing selected function contract roots Gate/Score; frozen CASES public inventory and both original five-command API failures remain unchanged.",
+        "observer_boundary": "Exact old word trace provider/reference stub/header/callback and two-input scalar host; pure Reference has no native trace/canary authority. Only run_effect has reachable foreign marker calls.",
+        "qualification": "Final runtime d38db6c82/tools82a:206 expected commands (205zero +1reachable-provider grant refusal),48Reference96native over12contexts,24maps,24ELFs retired/absent382408logical393216allocated bytes. Pure entries export without grant; effect entry requires the existing grant. Complete tuple comparisons pass. Original API/flat-ABI/map expectation failures remain preserved.",
+        "full_regression": "Fresh full discovery at source `e9b661f1a` / tools `82a915d0a` passes 2,973 tests with actual test/supervisor exit 0, zero failures/errors/skips, 482.534 unittest seconds and 8,919 exact start/success/stop events for 2,973 unique IDs. It includes the merged interface work and both scoped/record compiler changes; the later map-decoder fix changes only the receiver. No native theorem, controlled speed comparison or complete-language claim follows.",
+        "limits": "Twelve contextual histories. New actual runtime remains pending unless separately recorded;48Reference/96native is a forecast, not a result. No general native proof/performance/token/whole-agent gain.",
+        "evidence": "docs/research/results/record-match-values-linux-20261118.json",
+        "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+        "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
+        "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
       }
     },
     {
@@ -4150,7 +4421,55 @@
         "observer_boundary": "Exact stack-four library/model/observer/ABI headers; only two scalar export symbol macros rebind host selectors3/4 to truthful run2/run3. Actual callbacks use tmpfile/fclose; pure Core model has no physical event/count authority.",
         "limits": "Eight contextual histories over two/three owners. New actual native qualification remains pending unless specifically reported below; older S018 publication-only observations remain separate. No native theorem, general resource protocols, performance/size/token or whole-agent gain.",
         "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
-        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4"
+        "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
+        "scoped_successor": {
+          "rule": "S-OUTCOME-020",
+          "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+          "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
+        },
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
+      },
+      "scoped_duty_matches": {
+        "rule": "S-OUTCOME-020",
+        "match_rule": "S-OUTCOME-016",
+        "preserved_site_rule": "S-OUTCOME-018",
+        "ordinary_list_rule": "S-OUTCOME-019",
+        "status": "finite-source-core-reference-native-qualified",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+        "contract": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+        "cases": "surface/tests/resources/scoped-duty-matches/CASES.json",
+        "origins": "surface/tests/resources/scoped-duty-matches/ORIGINS.json",
+        "observer": "surface/tests/resources/scoped-duty-matches/OBSERVER.json",
+        "source_maps": "surface/tests/resources/scoped-duty-matches/SOURCE-MAPS.json",
+        "adoption": "surface/tests/resources/scoped-duty-matches/ADOPTION.json",
+        "fences": "surface/tests/resources/scoped-duty-matches/FENCES.json",
+        "source_tests": "surface/tests/component/test_scoped_duty_matches.py",
+        "example": "surface/spec/examples/scoped-duty-matches.vive",
+        "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+        "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "scope": "Exact checked pure scalar site preserves complete already-admitted local finalizable duties including existing keep/replace policy; no policy inference/join or other per-duty/profile relaxation.",
+        "admission": "Enclosing complete FailureScopes profile remains authoritative: uniform policy per function, private resources, exact terminal/error contracts, actual owner/count/loop/pattern limits, no incoming-owner/nested-propagation expansion.",
+        "flow": "Complete ordered sameState includes exact duty/nominal/retention/policy identities before/after scrutinee and every arm; same scalar typed certificate/callee closure and payload scopes.",
+        "emission": "Existing complete ownerScopes/ownerParent/ownerFailure comparison/restoration and arm/join bounds; no emitter change.",
+        "ordinary_error": "Reverse-order guarded terminal Results before keep discard or replace selection; Err0 is a valid primary error, last failing finalizer wins under replace; consumed owner remains consumed before payload guard.",
+        "trap": "Already-selected scalar trap uses raw cleanup and ignores returned raw payload domains while attempting remaining finalizers; no ordinary Err conversion or replacement; post-settlement traps cannot re-finalize.",
+        "compatibility": "No Core IR/instruction, native owner ABI, provider grant, cardinality/profile, policy syntax or formal theorem changes.",
+        "qualification": "Build0,129focused0,unchecked0. Runtime4adfe/toolsfd process0;242expectedstatuses,48Reference96native over12contexts,40maps,8ELFsretired/absent. Existing policy guards remain distinct from raw trap cleanup; no new full/performance/whole-agent claim.",
+        "full_regression": "The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.",
+        "observer_boundary": "Exact stack-four provider/model/native observer and ABI headers, two export-symbol macros only; pure input-only model has no physical event/count authority; native outer Result Err remains returned while trap leaves words unpublished.",
+        "preserved_adoptions": "Only old scoped-live-policy row newly adopted; ordinary two-live and prior count-four adoptions, frozen JSON and failed receipts stay separate.",
+        "limits": "Twelve contextual histories;48Reference/96native is a forecast until an actual completed report states otherwise. No broader phase/cancellation, generic native proof, speed/size/token or whole-agent result.",
+        "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+        "qualification_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+        "tools_source": "fd1922a73792696637fbef48bdbe608bdd829339",
+        "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+        "record_join_boundary": {
+          "rule": "S-OUTCOME-021",
+          "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+        }
       }
     },
     {
@@ -10665,7 +10984,7 @@
       "example": "surface/spec/examples/scalar-match-value.vive",
       "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
       "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-      "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites and S019 already-admitted unchanged ordinary duty-list sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+      "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/outcome result joins and record joins outside S021 ordinary resource-free checked layouts.",
       "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
       "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
       "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -10710,6 +11029,15 @@
       "ordinary_list_extension": {
         "rule": "S-OUTCOME-019",
         "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md"
+      },
+      "scoped_extension": {
+        "rule": "S-OUTCOME-020",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md"
+      },
+      "record_successor": {
+        "rule": "S-OUTCOME-021",
+        "guide": "surface/tests/record-match-value/QUALIFIED.md",
+        "scope": "Exact checked copyable record results/payloads in resource-free graphs only; existing scalar/resource certificate and native ABI gates preserved."
       }
     },
     "independent_scalar_match": {
@@ -10787,6 +11115,11 @@
         "rule": "S-OUTCOME-019",
         "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md",
         "scope": "Same exact site/flow machinery now permits all eligible ordinary duties in the already-admitted list; retain original zero/one cohort, pins, pure-provider limitations and preceding failures."
+      },
+      "scoped_successor": {
+        "rule": "S-OUTCOME-020",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+        "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
       }
     },
     "logical_private_word_inference": {
@@ -10853,7 +11186,88 @@
       "observer_boundary": "Exact stack-four library/model/observer/ABI headers; only two scalar export symbol macros rebind host selectors3/4 to truthful run2/run3. Actual callbacks use tmpfile/fclose; pure Core model has no physical event/count authority.",
       "limits": "Eight contextual histories over two/three owners. New actual native qualification remains pending unless specifically reported below; older S018 publication-only observations remain separate. No native theorem, general resource protocols, performance/size/token or whole-agent gain.",
       "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
-      "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4"
+      "qualification_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
+      "scoped_successor": {
+        "rule": "S-OUTCOME-020",
+        "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+        "scope": "Existing admitted keep/replace policy duties may remain exactly unchanged at the same pure site. Preserve original cohort/pins/errors and all other eligibility/profile limits; no retroactive native observer upgrade."
+      },
+      "record_join_boundary": {
+        "rule": "S-OUTCOME-021",
+        "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+      }
+    },
+    "scoped_duty_matches": {
+      "rule": "S-OUTCOME-020",
+      "match_rule": "S-OUTCOME-016",
+      "preserved_site_rule": "S-OUTCOME-018",
+      "ordinary_list_rule": "S-OUTCOME-019",
+      "status": "finite-source-core-reference-native-qualified",
+      "guide": "surface/tests/resources/scoped-duty-matches/QUALIFIED.md",
+      "contract": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+      "cases": "surface/tests/resources/scoped-duty-matches/CASES.json",
+      "origins": "surface/tests/resources/scoped-duty-matches/ORIGINS.json",
+      "observer": "surface/tests/resources/scoped-duty-matches/OBSERVER.json",
+      "source_maps": "surface/tests/resources/scoped-duty-matches/SOURCE-MAPS.json",
+      "adoption": "surface/tests/resources/scoped-duty-matches/ADOPTION.json",
+      "fences": "surface/tests/resources/scoped-duty-matches/FENCES.json",
+      "source_tests": "surface/tests/component/test_scoped_duty_matches.py",
+      "example": "surface/spec/examples/scoped-duty-matches.vive",
+      "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+      "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+      "scope": "Exact checked pure scalar site preserves complete already-admitted local finalizable duties including existing keep/replace policy; no policy inference/join or other per-duty/profile relaxation.",
+      "admission": "Enclosing complete FailureScopes profile remains authoritative: uniform policy per function, private resources, exact terminal/error contracts, actual owner/count/loop/pattern limits, no incoming-owner/nested-propagation expansion.",
+      "flow": "Complete ordered sameState includes exact duty/nominal/retention/policy identities before/after scrutinee and every arm; same scalar typed certificate/callee closure and payload scopes.",
+      "emission": "Existing complete ownerScopes/ownerParent/ownerFailure comparison/restoration and arm/join bounds; no emitter change.",
+      "ordinary_error": "Reverse-order guarded terminal Results before keep discard or replace selection; Err0 is a valid primary error, last failing finalizer wins under replace; consumed owner remains consumed before payload guard.",
+      "trap": "Already-selected scalar trap uses raw cleanup and ignores returned raw payload domains while attempting remaining finalizers; no ordinary Err conversion or replacement; post-settlement traps cannot re-finalize.",
+      "compatibility": "No Core IR/instruction, native owner ABI, provider grant, cardinality/profile, policy syntax or formal theorem changes.",
+      "qualification": "Build0,129focused0,unchecked0. Runtime4adfe/toolsfd process0;242expectedstatuses,48Reference96native over12contexts,40maps,8ELFsretired/absent. Existing policy guards remain distinct from raw trap cleanup; no new full/performance/whole-agent claim.",
+      "full_regression": "The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.",
+      "observer_boundary": "Exact stack-four provider/model/native observer and ABI headers, two export-symbol macros only; pure input-only model has no physical event/count authority; native outer Result Err remains returned while trap leaves words unpublished.",
+      "preserved_adoptions": "Only old scoped-live-policy row newly adopted; ordinary two-live and prior count-four adoptions, frozen JSON and failed receipts stay separate.",
+      "limits": "Twelve contextual histories;48Reference/96native is a forecast until an actual completed report states otherwise. No broader phase/cancellation, generic native proof, speed/size/token or whole-agent result.",
+      "evidence": "docs/research/results/scoped-duty-matches-linux-20261118.json",
+      "qualification_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+      "tools_source": "fd1922a73792696637fbef48bdbe608bdd829339",
+      "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+      "record_join_boundary": {
+        "rule": "S-OUTCOME-021",
+        "scope": "New record joins require no resource/owner/private carriers; this original resource site certificate remains scalar-only and its cohort/pins are unchanged."
+      }
+    },
+    "record_match_values": {
+      "rule": "S-OUTCOME-021",
+      "match_rule": "S-OUTCOME-016",
+      "status": "finite-source-core-reference-native-qualified",
+      "guide": "surface/tests/record-match-value/QUALIFIED.md",
+      "contract": "surface/tests/record-match-value/DESIGN.md",
+      "cases": "surface/tests/record-match-value/CASES.json",
+      "origins": "surface/tests/record-match-value/ORIGINS.json",
+      "observer": "surface/tests/record-match-value/OBSERVER.json",
+      "source_maps": "surface/tests/record-match-value/SOURCE-MAPS.json",
+      "selected_api": "surface/tests/record-match-value/API-SELECTION.json",
+      "adoption": "surface/tests/record-match-value/ADOPTION.json",
+      "adoption_correction": "surface/tests/record-match-value/ADOPTION-CORRECTION.json",
+      "fences": "surface/tests/record-match-value/FENCES.json",
+      "source_tests": "surface/tests/component/test_record_match_value.py",
+      "example": "surface/spec/examples/record-match-value.vive",
+      "packet_revision": "87b9fd80e5a0a823802e55be07a2a23dc56963d1",
+      "implementation_revision": "26602519ef1bd8ac099a41ec9126e913a1ef3c10",
+      "scope": "Known exact scalar or checked closed copyable record result; scalar/record outcome payloads, including nested records, only in Source resource/owner/private-carrier-free graphs. Outcome-valued results stay excluded.",
+      "copyability": "Exact canonical record, no Ownership.coreType? carrier and checked recordWidths entry1..256; existing layout validation/visibility/cycle budgets stay mandatory. A common width is not type identity.",
+      "lowering": "Full fresh result vector, checked scrutinee/raw/guarded arm widths, complete recursive record guard before assignWords and full operand/tail preservation; no default record or truncating zip. Scalar bounds optimization and cleanup snapshots unchanged.",
+      "evaluation": "Scrutinee once, selected arm/constructor fields once in order, payload snapshots and fresh scopes, all static arms checked, selected trap before joined read/publication.",
+      "compatibility": "No new parser/Core instruction, ownership carrier, resource certificate, ABI or grant. Existing provider-free flat record ABI remains admitted; actual provider-bound/unsupported compound S_ENTRY gates remain.",
+      "selected_api_boundary": "API-SELECTION derives only existing selected function contract roots Gate/Score; frozen CASES public inventory and both original five-command API failures remain unchanged.",
+      "observer_boundary": "Exact old word trace provider/reference stub/header/callback and two-input scalar host; pure Reference has no native trace/canary authority. Only run_effect has reachable foreign marker calls.",
+      "qualification": "Final runtime d38db6c82/tools82a:206 expected commands (205zero +1reachable-provider grant refusal),48Reference96native over12contexts,24maps,24ELFs retired/absent382408logical393216allocated bytes. Pure entries export without grant; effect entry requires the existing grant. Complete tuple comparisons pass. Original API/flat-ABI/map expectation failures remain preserved.",
+      "full_regression": "Fresh full discovery at source `e9b661f1a` / tools `82a915d0a` passes 2,973 tests with actual test/supervisor exit 0, zero failures/errors/skips, 482.534 unittest seconds and 8,919 exact start/success/stop events for 2,973 unique IDs. It includes the merged interface work and both scoped/record compiler changes; the later map-decoder fix changes only the receiver. No native theorem, controlled speed comparison or complete-language claim follows.",
+      "limits": "Twelve contextual histories. New actual runtime remains pending unless separately recorded;48Reference/96native is a forecast, not a result. No general native proof/performance/token/whole-agent gain.",
+      "evidence": "docs/research/results/record-match-values-linux-20261118.json",
+      "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+      "qualification_revision": "d38db6c8253b40a76c2bf211e5fb017fe48afa9e",
+      "focused_revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc"
     }
   }
 }
