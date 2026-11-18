@@ -104,8 +104,8 @@ structure FrameSource where
   privateTables : Surface.Frame.Tables := {}
   deriving Inhabited
 
-private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}) : Except String FrameSource := do
+private def frameHeaders (source : String) (file : Option String) (exportedOnly := false) : Except String FrameSource := do
+  let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
   let mut privateTables := {}
   let mut shapes := {}
@@ -121,6 +121,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     let slice : Substring := ⟨source,pos,stop⟩
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
+    if slice.front.isWhitespace || slice.front == '#' then continue
     if isNamespace slice then
       qualifier ← namespacePrefix (file.getD "<source>") line slice
       continue
@@ -151,7 +152,17 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
         Surface.failAt (file.getD "<source>") (Surface.Site.atPosition line 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
       signatures := signatures.insert n sig
     else if logicalHead slice then
-      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures (privateDefaults defaults privateTypes line) qualifier
+      let path := file.getD "<source>"
+      let read := fun types => Surface.Frame.Logical.header path file line slice.toString signatures
+        (privateDefaults defaults types line) qualifier
+      let h ← match read privateTypes with
+        | .ok h => pure h
+        | .error e => do
+          unless privateTypes.isEmpty && (slice.dropPrefix? "private fn ".toSubstring).isSome do throw e
+          -- The first incomplete private header requests caller evidence for
+          -- all private type holes in this file. Complete headers parse once.
+          privateTypes ← PrivateTypes.infer path source
+          read privateTypes
       if !exportedOnly then headers := headers.insert line h
       let (name, callable) ← Surface.Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
       calls := calls.declare name callable exportedOnly
@@ -196,16 +207,11 @@ private def locateExpanded (expanded : Surface.Frame.Expansion) (line : Line) : 
   | some (template,n) => {line with file := some template, number := n}
   | none => {line with number := expanded.origins[line.number-1]?.getD line.number}
 
-private def inferredTypes (path source : String) : Except String (Std.HashMap Nat Surface.Frame.PlaceTypes) :=
-  if hasHeader source (fun row => (row.dropPrefix? "private fn ".toSubstring).isSome) then
-    PrivateTypes.infer path source else pure {}
-
 private def prepareFrame (source : String) (file : Option String)
     (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false) : Except String FrameSource := do
   let expansion ← expand file source families
   let source := (expansion.map (·.source)).getD source
-  let types ← if exportsOnly then pure {} else inferredTypes (file.getD "<source>") source
-  let parsed ← frameHeaders source file exportsOnly types
+  let parsed ← frameHeaders source file exportsOnly
   let some e := expansion | return parsed
   let calls := parsed.scope.calls.mapOrigins (locateExpanded e)
   return {parsed with expansion, scope := {parsed.scope with calls}}

@@ -4,6 +4,12 @@ import Vive.Source.Visibility
 
 namespace Vive.Surface.Frame
 
+/-- Scope updates share this pair of package lookups. A function field
+    directly on the scope can capture the previous scope on each update. -/
+structure PackageResolver where
+  resolve : String → Option Callable
+  hidden : String → Option Source.Line
+
 /-- Each file has its own declarations, with one immutable index of the public
     procedures in its compilation unit. A package resolves interface names
     through its lexical import map. A private declaration shadows both. -/
@@ -12,30 +18,32 @@ structure Callables where
   shared : Std.HashMap String Callable := {}
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
-  resolver : String → Option Callable := fun _ => none
-  hiddenResolver : String → Option Source.Line := fun _ => none
+  package : Option PackageResolver := none
   deriving Inhabited
 
 namespace Callables
 
 def withResolver (s : Callables) (resolver : String → Option Callable)
     (hiddenResolver : String → Option Source.Line := fun _ => none) :=
-  {s with resolver, hiddenResolver}
+  {s with package := some ⟨resolver,hiddenResolver⟩}
 
 def find? (s : Callables) (name : String) : Option Callable :=
   let own := s.own[name]?
-  if own.any (fun c => c.origin.words.head? == some "private") then own
-  else s.resolver name <|> own <|> s.shared[name]?
+  match s.package with
+  | none => own <|> s.shared[name]?
+  | some pkg =>
+    if own.any (fun c => c.origin.words.head? == some "private") then own
+    else pkg.resolve name <|> own <|> s.shared[name]?
 
 /-- A namespace abbreviates declarations in the author's lexical scope.
     Linking another caller cannot change the expansion of a short name. -/
 def lexical (s : Callables) (name : String) :=
-  s.own.contains name || (s.resolver name).isSome ||
+  s.own.contains name || s.package.any (fun pkg => (pkg.resolve name).isSome) ||
     s.shared[name]?.any (fun c => c.modulePath.any s.directImports.contains)
 
 def contains (s : Callables) (name : String) := (s.find? name).isSome
 def get! (s : Callables) (name : String) := (s.find? name).get!
-def hidden? (s : Callables) (name : String) := s.hiddenResolver name <|> s.hidden[name]?
+def hidden? (s : Callables) (name : String) := (s.package.bind fun pkg => pkg.hidden name) <|> s.hidden[name]?
 
 def privateReason? (s : Callables) (name : String) : Option String := do
   let stem := (name.splitOn "<").head!

@@ -69,7 +69,7 @@ class LinkInputs(unittest.TestCase):
         archive = self.file('selected.a', b'!<arch>\n')
         path = self.staging / '..' / archive.name
         inputs = self.read(str(path)+'\n')
-        self.assertEqual([p.resolve() for p in inputs], [archive])
+        self.assertEqual([p.resolve() for p in inputs], [archive.resolve()])
 
     def test_incomplete_depfile_is_complemented_before_cache_publication(self):
         source = self.file('main.c', b'int main(void);\n')

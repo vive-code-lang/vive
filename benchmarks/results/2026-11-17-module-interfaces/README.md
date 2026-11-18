@@ -2,7 +2,7 @@
 
 We built the six public compiler tools on an M5 Max with Lean 4.19.0 at
 [`979bca524`](https://github.com/vive-code-lang/vive/commit/979bca524987d2b02b3f207c27b55704aa9a120e)
-and [`4056fcddb`](https://github.com/vive-code-lang/vive/commit/4056fcddbabaff6e671cd9910170e3849d945500).
+and [`67f2e8300`](https://github.com/vive-code-lang/vive/commit/67f2e8300eef0a7cdea148cdca4f447477d6f6be).
 For each source tree, we enumerated every tracked `.vive` path and ran
 `core/.lake/build/bin/vive check FILE` on each path as a root. This includes
 rejection fixtures, fragments and programs that require a package context.
@@ -30,8 +30,9 @@ table generation and one reference invocation. Of the 2,144 that originally
 succeeded, 2,143 succeeded with the new compiler on the same inputs. Migrating
 the `byte_copy` call recovered the last batch of twelve. Three requests that
 already failed used an obsolete comparison helper in FFplay or omitted edit
-modes for Snow reconstruction. Replaying those requests with the two repaired
-source modules brought the total to **2,147 successful invocations**.
+modes for Snow reconstruction. Replacing those two modules and the byte-copy caller in the
+original tree and replaying the entire capture yielded **2,147 successful
+invocations**.
 [FFplay scheduling](../../../ports/ffmpeg/play/refresh/refresh.vive) ·
 [Snow reconstruction](../../../ports/ffmpeg/snow_decoder/coefficients.vive)
 
@@ -46,6 +47,12 @@ addresses recovered its original 3,848 bytes. Runtime and rebuild measurements
 for selected workloads are in the [region](../2026-11-17-typed-regions/README.md),
 [storage](../2026-11-17-borrowed-storage/README.md) and
 [public consumer](../2026-11-17-public-consumers/README.md) studies.
+
+Removing repeated signature lookups and type inference from the frontend
+preserved every byte across the repaired capture. Comparing the final compiler
+with the preceding implementation gave 5,391 identical compiler outputs and
+5,210 identical object files under the same Clang flags.
+[Revision before the latency changes](https://github.com/vive-code-lang/vive/commit/4056fcddbabaff6e671cd9910170e3849d945500)
 
 ## Execution and package reuse
 
@@ -64,3 +71,5 @@ for selected workloads are in the [region](../2026-11-17-typed-regions/README.md
   matched an independent binary64 scheduling calculation on 40,000 calls.
   The Snow wrappers matched the underlying row operations on 8,000 calls,
   including short rows and both byte orders. These checks each exited 0.
+
+[Compiler latency and scaling](latency.md)
