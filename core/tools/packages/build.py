@@ -22,6 +22,18 @@ from manifest import encode, lock, resolve
 CORE = Path(__file__).resolve().parents[2]
 
 
+def apple_target(target):
+    return ("apple" in target or "darwin" in target) if target else sys.platform == "darwin"
+
+
+def dylib_flags(path, flags):
+    # The linker otherwise records the temporary staging path in LC_ID_DYLIB.
+    overrides = {"-install_name", "-dylib_install_name"}
+    if any(overrides.intersection(flag.split(",")) for flag in flags):
+        return flags
+    return ["-Xlinker", "-install_name", "-Xlinker", "@rpath/" + path.name, *flags]
+
+
 def exported_member(pkg, image, name):
     if '.' not in name:
         return name
@@ -229,9 +241,8 @@ def build(args, packages, store, work, compiler, compiler_id):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if not args.target or "darwin" in args.target or "linux" in args.target or "apple" in args.target:
-                apple = ("apple" in args.target or "darwin" in args.target) if args.target else sys.platform == "darwin"
                 symbols = work / "exports"
-                if apple:
+                if apple_target(args.target):
                     symbols.write_text("".join("_" + e["symbol"] + "\n" for e in exports))
                     linker_flags.extend(["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", str(symbols)])
                 elif platform.system() == "Linux" or args.target:
@@ -290,8 +301,10 @@ def main(args=None):
             raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
         outputs = {}
         if ns.action == "build":
-            suffix = ".a" if ns.kind == "static" else (".dylib" if sys.platform == "darwin" else ".so")
+            suffix = ".a" if ns.kind == "static" else (".dylib" if apple_target(ns.target) else ".so")
             out = ns.output or root.path.parent / ".vive-build" / ("lib" + root.name + suffix)
+            if ns.kind == "shared" and apple_target(ns.target):
+                ns.ldflag = dylib_flags(out, ns.ldflag)
             outputs["library"] = out
             if ns.header:
                 if ns.header.resolve() == out.resolve():

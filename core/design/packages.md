@@ -17,6 +17,8 @@ From the repository root, run the following commands. The example has a byte rea
 
 Include `readers.h` in the C client that links the library. `--header FILE` collects the declarations of the host entries selected by `[exports]` from their checked wrappers. It works for static and shared libraries and source or packaged dependencies. A build can restore the header from the same cached result as the library, including when you first request it after a build. [C client](../tests/integration/packages/check.py)
 
+On macOS a shared library carries the install name `@rpath/<output filename>`. When linking a client to a library beside the executable, pass `-Wl,-rpath,@loader_path` to Clang. Both files can then move together. To set a different install name, pass `--ldflag=-Wl,-install_name,NAME` to `vive package build`.
+
 The Core executable also accepts `vive package`. A build reports which procedures it checked, which frame proofs it reused, which native units it optimized and compiled, and which bodies it imported. `--emit-dir` writes generated C, a symbol index and byte-access remarks in `bounds.json`. Each remark identifies the original source location and whether the ordinary worker proved the access. `--profile dev` skips body imports and the more expensive Core passes and uses Clang at `-O0`. The release profile uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. Build products default to `.vive-build/` beside the manifest. Shared libraries export the requested C entries. `--kind static` produces a native archive. Admission, planning and emission reuse compiler processes; independent operations may run concurrently. Cache hits start no Core process.
 
 ## Declare dependencies and exports

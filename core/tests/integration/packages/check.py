@@ -77,7 +77,7 @@ def suite(work):
     wire = source/"wire/lib.vive"
     original = wire.read_text()
     def build(stage, *opts):
-        output = work/(stage+".so")
+        output = work / stage / "libreaders.so"
         return invoke(app, cache, "build", "-o", output, *opts), output
 
     cold, lib = build("cold", "--emit-dir", work/"c")
@@ -89,9 +89,9 @@ def suite(work):
     assert any(s["proved"] and "guarded" in s["procedure"] and "wire@1/lib.vive" in s["location"] for s in sites)
     assert any(not s["proved"] and "wire_5f_read" in s["procedure"] for s in sites)
     header = work / "readers.h"
-    clean, _ = build("clean", "--header", header)
-    lib = work / "libreaders.a"
-    invoke(app, cache, "build", "--kind", "static", "-o", lib)
+    clean, shared = build("clean", "--header", header)
+    archive = work / "libreaders.a"
+    invoke(app, cache, "build", "--kind", "static", "-o", archive)
     client = work / "client.c"
     client.write_text("""#include "readers.h"
 int main(void) {
@@ -102,8 +102,10 @@ int main(void) {
         || n != 0x04030201 || used != 4;
 }
 """)
-    subprocess.run(["cc", "-std=c11", "-Werror=implicit-function-declaration", client, lib, "-o", work/"readers"], check=True)
-    subprocess.run([work/"readers"], check=True)
+    for library in (shared, archive):
+        subprocess.run(["cc", "-std=c11", "-Werror=implicit-function-declaration", client, library,
+                        f"-Wl,-rpath,{library.parent}", "-o", work/"readers"], check=True)
+        subprocess.run([work/"readers"], check=True)
     assert not clean["plan_rebuilt"] and not clean["checked"] and not clean["linked"]
     wire.write_text(original.replace("add output a 1", "add output a 2"))
     private, _ = build("private")
