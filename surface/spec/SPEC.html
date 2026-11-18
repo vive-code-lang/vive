@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.296 / contract 308<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/4d36953ddcf0930d68d2302773187f7662d8fd90">4d36953</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.297 / contract 309<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/2a6e02076a3bf694e2b694b976d05c7369b54502">2a6e020</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3040,8 +3040,9 @@ ratio or whole-agent gain follows from these finite cases.</p>
 <p><a id="s-outcome-024"></a>
 <strong>S-OUTCOME-024 - Record values beside an ordinary resource.</strong> An internally
 certified pure match site in a resource graph MAY return a validated copyable
-record while at most one ordinary local finalizable owner remains live. Every
-live duty MUST have no failure policy. The global owner limit and existing
+record while at most one ordinary local finalizable owner remains live.
+S026 separately extends only the eligible ordered-duty count. Every live duty
+MUST have no failure policy. The global owner limit and existing
 scalar sites, including S020 keep/replace support, are unchanged. The caller
 retains value-only scalar/scalar-Result contracts and scalar scrutinee payloads.</p>
 <p>Structural shape and permission are distinct. <code>copyableRecordShape</code> requires an
@@ -3057,9 +3058,9 @@ the default numeric-template <code>checkPure</code> profile is not widened.</p>
 arm, preserving exact Source identity, nominal/finalizer origins and actual
 producer masks. Raw analysis or mapping-only environments cannot supply a
 certificate. Retained, pending, operand, product, incoming-owner, scoped-policy,
-multi-owner record and broader resource-graph outcome-result joins remain
-excluded; S025 separately permits only its checked one-owner policy-free
-copyable outcome result.
+multi-owner record joins beyond S026 and broader resource-graph outcome-result
+profiles remain excluded; S025 adds a checked copyable outcome result and S026
+separately permits only the already-admitted ordered policy-free duties.
 Existing full vacant record vectors, exact arities, recursive field guards,
 payload snapshots, complete cleanup maps and conservative bounds are reused.
 Selected traps use current cleanup and publish no caller result; settled owners
@@ -3076,7 +3077,8 @@ follows from this bounded connector.</p>
 <strong>S-OUTCOME-025 - Copyable outcome values beside an ordinary resource.</strong> An
 internally certified pure match site MAY return an exact closed copyable Result
 or named outcome while at most one ordinary local finalizable owner remains
-live, with no failure policy. This extends only S024's result shape. Existing
+live, with no failure policy. S026 separately extends only the eligible
+ordered-duty count. This extends only S024's result shape. Existing
 global owner bounds and scalar multi-owner/keep/replace profiles are unchanged.
 The caller retains its value-only scalar/scalar-payload Result contract;
 scrutinee payloads remain scalar, and the existing scalar helper pure closure
@@ -3095,7 +3097,8 @@ scrutinee and each arm, preserving exact owner identity, Source nominal/finalize
 origins, actual producer masks and complete cleanup maps. Raw analysis or mapping-
 only environments cannot supply this certificate. Scoped policies, retained or
 pending duties, operand temporaries, owner products, incoming owner boundaries
-and multiple live owners remain outside this compound-result extension. The old
+and multiple live owners beyond S026 remain outside this compound-result
+extension. The old
 S023 resource-graph refusal uses a keep scope and MUST remain refused unchanged;
 it is not adopted by this ordinary policy-free profile.</p>
 <p>Existing full vacant word-vector joins, exact arities, all-lane assignment,
@@ -3113,6 +3116,43 @@ outcome vectors or independently establish padding; those vectors remain manual
 expectations unless separately observed. This adds no grammar, Core instruction,
 provider/effect grant, native compound ABI, ownership profile or theorem beyond
 the exact site permission above, and no performance or whole-agent claim.</p>
+<p><a id="s-outcome-026"></a>
+<strong>S-OUTCOME-026 - Compound sites preserve existing ordered duties.</strong> An S024
+record or S025 copyable-outcome match site MAY preserve the current ordered list
+of already-admitted ordinary local finalizable owners. It MUST NOT reject solely
+because that list contains more than one live duty. The actual enclosing caller's
+owner limit remains mandatory; this rule introduces no global count, new owner
+profile or acquisition permission.</p>
+<p>Every duty MUST retain ordinary eligibility: its exact Source resource has its
+declared finalizer, it is local rather than retained/incoming, has no operand-
+temporary custody and carries no failure policy. The full ordered state MUST
+remain exactly equal after the scrutinee and every arm from the same entry.
+Actual Source nominal/finalizer origins and checked producer masks remain
+binding. Existing mandatory typed-site/every-node/projected-base metadata,
+scalar scrutinee payloads, caller/helper pure closure, structural result shapes
+and finite budgets do not change. Raw/mapping-only metadata, policies, pending
+or retained duties, products, incoming-owner and other excluded profiles gain
+no authority.</p>
+<p>Consumption/finalization retains newest-first duty order. An innermost owner
+explicitly settled before the match is absent from the live state at that site;
+normal continuation or selected-trap cleanup MUST NOT settle it again. Existing
+complete cleanup maps, fresh full vectors, exact arities, recursive guards,
+active/inactive outcome rules, snapshots and no-output-on-trap behavior remain.
+No Model, IR, lowerer, grammar, native ABI or provider/effect changes are required
+by this ordered-duty exception.</p>
+<p>The <a href="../tests/resources/ordered-compound-sites/README.md">independent packet</a>,
+<a href="../tests/resources/ordered-compound-sites/ADOPTION.json">adoption</a> and
+<a href="../tests/resources/ordered-compound-sites/QUALIFIED.md">qualification</a> distinguish record/two-owner,
+Result/three-owner and named-outcome/four-owner actors across twelve full-live or
+innermost-already-settled normal/trap histories. This is not a full shape/depth
+crossproduct. Observable scalar scores plus checked Source/maps establish the
+join route. Final LIFO close traces alone do not distinguish when the join ran.
+Actual callback counts/liveness remain separate from modeled custody; scalar
+wrappers still do not expose complete internal outcome vectors or padding.</p>
+<p>Only the exact S024 <code>two-live-ordinary-record-site</code> fence and S025
+<code>TWO-OWNER.json</code> refusal are adopted additively. Their original bytes, expected
+refusals and receipts remain historical; other negative actors remain refused.
+No new theorem, performance, size, token or whole-agent claim follows.</p>
 <p><a id="s-infer-007"></a>
 <strong>S-INFER-007 - Numeric predicates with intrinsic Bool results.</strong> An explicit
 numeric template MAY return unshadowed intrinsic Bool instead of its numeric
@@ -7823,5 +7863,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 4d36953ddcf0930d68d2302773187f7662d8fd90 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 2a6e02076a3bf694e2b694b976d05c7369b54502 -->
 </body></html>

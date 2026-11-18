@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.297 / contract 309.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d36953ddcf0930d68d2302773187f7662d8fd90`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.297 / contract 309.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2a6e02076a3bf694e2b694b976d05c7369b54502`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4161,6 +4161,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/outcome-match-sites/named-control.vive](../../surface/tests/resources/outcome-match-sites/named-control.vive) |
 | [surface/tests/resources/outcome-match-sites/result-candidate.vive](../../surface/tests/resources/outcome-match-sites/result-candidate.vive) |
 | [surface/tests/resources/outcome-match-sites/result-control.vive](../../surface/tests/resources/outcome-match-sites/result-control.vive) |
+| [surface/tests/resources/ordered-compound-sites/named-candidate.vive](../../surface/tests/resources/ordered-compound-sites/named-candidate.vive) |
+| [surface/tests/resources/ordered-compound-sites/named-control.vive](../../surface/tests/resources/ordered-compound-sites/named-control.vive) |
+| [surface/tests/resources/ordered-compound-sites/record-candidate.vive](../../surface/tests/resources/ordered-compound-sites/record-candidate.vive) |
+| [surface/tests/resources/ordered-compound-sites/record-control.vive](../../surface/tests/resources/ordered-compound-sites/record-control.vive) |
+| [surface/tests/resources/ordered-compound-sites/result-candidate.vive](../../surface/tests/resources/ordered-compound-sites/result-candidate.vive) |
+| [surface/tests/resources/ordered-compound-sites/result-control.vive](../../surface/tests/resources/ordered-compound-sites/result-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

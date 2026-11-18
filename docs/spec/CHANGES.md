@@ -5385,3 +5385,5 @@ contract revision remain unchanged.
 Interface review at `3b74c41b9948def9d06ca027f16f00062c48f48c`: Review ordinary std.order Source, importing client and finite source-absent/native qualification; no language/Core ABI change
 
 Interface review at `4d36953ddcf0930d68d2302773187f7662d8fd90`: Review S-OUTCOME-025 structural outcome shape, exact typed-site custody and frozen real-resource/metadata refusal fixtures
+
+Interface review at `2a6e02076a3bf694e2b694b976d05c7369b54502`: Review S-OUTCOME-026 existing ordered duty snapshot/count permission, exact two historical adoptions and frozen real-resource controls
