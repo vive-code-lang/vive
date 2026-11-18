@@ -1,4 +1,13 @@
 {
+  "interface-latency-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "module-interfaces-20261117.tar.gz",
+      "bytes": 6936,
+      "directory": "benchmarks/results/2026-11-17-module-interfaces",
+      "source_revision": "67f2e8300eef0a7cdea148cdca4f447477d6f6be"
+    }
+  ],
   "typed-storage-20261117": [
     {
       "tag": "evidence-2026-11-05",
