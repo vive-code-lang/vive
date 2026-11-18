@@ -23,7 +23,7 @@ fn fill edit dst:mutbytes, value
   byte_fill(edit dst, 0, n, value)?
 
 fn copy src:bytes edit dst:mutbytes
-  n = byte_copy(src, dst)?
+  n = byte_copy(..)?
 
 fn product count width ceiling -> size
   if width == 0 return 0
