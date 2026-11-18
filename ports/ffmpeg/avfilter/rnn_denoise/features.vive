@@ -69,7 +69,7 @@ fn rn_log_bands energies corr_dct:bytes edit logbands features:mutbytes period b
     x = narrow(real)?
     features.u32(big)[idx * 4] = x.bits
     drop x, real
-  signed = (period - 300) & 0xffffffff
+  signed = period - 300
   real = pitch_number(signed)?
   x = narrow(real)?
   features.u32(big)[160] = x.bits

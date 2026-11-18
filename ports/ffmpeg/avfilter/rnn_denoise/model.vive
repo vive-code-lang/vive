@@ -41,7 +41,9 @@ private fn number stream -> out
     rewindch stream c ?
   if sign
     n = 0 - n
-  return n & 0xffffffff
+  # fscanf stores an int, which the floating conversion reads as signed.
+  sext value n 32
+  return value
 
 private fn line stream
   next:
