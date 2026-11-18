@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.291 / contract 303.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3424,6 +3424,49 @@ No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.
 
+<a id="s-infer-005"></a>
+**S-INFER-005 - Required numeric definitions in package artifacts.** A logical
+package interface MAY carry a public numeric scheme as required authored Source
+input when it is one self-contained pure ordinary definition with one explicit
+numeric binder, every parameter a value exactly that binder, and a result
+exactly the binder. Zero-parameter definitions retain ordinary exact caller/result
+context inference and do not introduce a nominal default. Each required row MUST contain precisely that
+one definition and its canonical declaring package/module origin. Separate
+ordinary types/members and multiple scheme rows MAY coexist in the interface;
+existing finite budgets apply without a special scheme-count cap.
+
+The authored definition is semantic interface content, not optional optimization
+summary or concrete body publication. Packing without summaries or selected
+concrete bodies MUST preserve it. Scheme-free interfaces retain their existing
+wire shape. Serialization sorts scheme rows deterministically. Reload MUST use
+the ordinary Source parser and preflight, validating row name, origin/module,
+unique declaration and full supported shape before any demand. Unicode source
+coordinates MUST preserve the actual authored declaration slice. Malformed
+payloads, duplicate/conflicting names and zero-demand lexical failures refuse.
+Preflight does not choose a representative domain or prove all future instances.
+
+This profile excludes helper/import/provider/effect closures, fixed auxiliary
+parameters, non-binder results, record/outcome/owner/view contracts and bodyless
+interface scheme declarations. Existing private templates and broader Source-only
+public schemes retain their own profiles and qualification. Each downstream call
+MUST demand an ordinary fully checked instance under its exact caller nominal
+contract, including caller-private domains; equal bounds do not merge identities.
+
+The scheme's declaring identity remains canonical. Generated physical workers
+MUST additionally distinguish consumer package identity and be routed into actual
+local consumer Source units; an archived definition is not a file dependency or
+a new native generic entry. Concrete wrappers retain existing native signatures,
+guards and provider authority. Existing logical `module/*` semantic dependencies
+MUST include required definition bytes: a header-preserving body edit invalidates
+demanded instances and dependent cache output. No second cache identity algorithm
+is introduced, and optional summaries cannot authorize stale reuse.
+
+The [design](../design/package-numeric-schemes.md),
+[frozen packet](../../surface/tests/inference/package-numeric-schemes/README.md) and
+[qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) distinguish producer-without-demand admission,
+source-absent consumers, joint linking and same-cache mutation. No Core IR, ABI,
+resource permission, theorem or performance claim is added.
+
 <a id="s-infer-004"></a>
 **S-INFER-004 - Private scalar return contracts.** In scalar-0, an ordinary
 private monomorphic statement-bodied function MAY omit `-> Type` when one exact
@@ -3635,7 +3678,9 @@ provider grant, owning-duty join, native theorem or performance claim follows.
 
 The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
 and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
-without authorizing public compiled-package/interface/archive scheme transport.
+without qualifying public compiled-package/interface/archive scheme transport.
+S-INFER-005 separately adopts only the self-contained all-T artifact profile;
+other public package scheme closures remain excluded.
 The original private public-boundary refusal and all earlier receipts remain
 historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
 records the additive admission. Qualification remains separate in the
@@ -3697,7 +3742,9 @@ still selects a concrete public function and shows one authored template body.
 No edited-min Reference/native behavior is credited to this editor run.
 
 A scalar package implementation unit MAY contain the same private templates;
-interface declarations and public template signatures remain excluded. Its
+bodyless interface template declarations remain excluded. Public artifact
+definitions require the separate S-INFER-005 profile; broader public template
+signatures remain excluded from this private route. Its
 binder MUST remain lexical through headers, local annotations and conversion
 calls, including beside a global domain of the same spelling. Free names retain
 existing package resolution/privacy. The shared ordinary Pipeline checks each

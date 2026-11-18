@@ -2828,6 +2828,54 @@
     },
     {
       "path": "surface/tests/inference/private-scalar-returns/order-control.vive"
+    },
+    {
+      "path": "surface/tests/component/test_package_numeric_schemes.py"
+    },
+    {
+      "path": "surface/tests/component/test_private_numeric_template_packages.py"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/Codec.lean"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/runtime.py"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/client_byte/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/client_count/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/explicit-byte.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/explicit-count.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/free-helper.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/library-min.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/mixed-nominals.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/private-scheme.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/controls/with-effect.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/joint/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/package-numeric-schemes/library/source.vive"
     }
   ],
   "review_reason": "Reviewed private scalar result solver cells, parser eligibility, all explicit boundaries and cache/body dependencies; build0 focused54+15 and runtime270 with exact native/sentinel and package edit/restore pass at pinned sources"

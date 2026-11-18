@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.291 / contract 303.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4137,6 +4137,25 @@ client. The while control, original 32 histories, seven additions and edited
 reuse remain distinct.
 No new theorem, performance, size or token claim follows.
 
+Surface [S-INFER-005](../../surface/spec/SPEC.md#s-infer-005) transports a
+self-contained pure all-T numeric definition as required logical package
+interface content. The ordinary Source parser/preflight revalidates each row's
+name, canonical declaring origin and definition before demand; optional summaries
+or disabled concrete body publication do not remove it. Multiple rows and
+independent ordinary types/members may coexist, but each row contains only its
+one supported definition. Existing helper/import/provider/effect, auxiliary,
+non-binder result and owning/view closures remain excluded from this transport.
+
+Consumers instantiate exact checked concrete Source bodies with consumer-specific
+physical worker names in local source units. Canonical scheme identity is
+preserved; original generic definitions gain no native entry. Existing Core
+calls, guards, symbols and ABI admission remain authoritative. Required authored
+bytes participate in the existing logical module dependency/cache mechanism, so
+body-only edits refresh dependent instances despite unchanged headers. This adds
+no Core instruction, runtime generic representation, grant or theorem. The
+[qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) separates actual codec/Reference checks from
+native, joint-link and same-cache qualification.
+
 Surface [S-INFER-004](../../surface/spec/SPEC.md#s-infer-004) may also resolve
 one omitted private scalar result contract during watched signature discovery,
 before normal body checking. Eligible ordinary monomorphic bodies have scalar
@@ -4177,8 +4196,9 @@ and outcome helper parameters. Public zero-instance scheme preflight checks
 lexical/call/purity authority while dependent typing remains deferred. This
 changes no Core instruction or ABI, and does not admit generic outcome entries.
 Concrete native APIs, guards, inline/shared workers and native word
-transport are unchanged; Source scheme/header metadata grants no native entry
-or public compiled-package/archive scheme transport. This adds no Core
+transport are unchanged; Source scheme/header metadata grants no native entry.
+S-INFER-005 separately admits required self-contained all-T package definitions;
+other compiled-package/archive scheme closures remain excluded. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word
 instances and does not infer cross-nominal body sharing.

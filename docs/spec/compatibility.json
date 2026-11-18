@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.291",
+  "edition": "0.1-draft.292",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 303,
+  "contract_revision": 304,
   "core_reviewed_commit": "fd8e4ab1be9e423a9f4670804086a49fafd1c3e8",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -12086,6 +12086,154 @@
           }
         }
       }
+    },
+    "package_numeric_schemes": {
+      "rule": "S-INFER-005",
+      "status": "implemented-focused-qualified",
+      "scope": "Required self-contained public all-T package definition: one binder, value parameters all T (possibly zero), result T; no helper/import/provider/effect/closed-auxiliary/non-binder-result/owner/view closures.",
+      "transport": "Canonical declaring origin and authored definition are required logical interface semantics; ordinary parser/preflight on reload, sorted multiple rows and independent types/members, scheme-free wire shape retained. No optional-summary substitution.",
+      "compatibility": "Exact downstream instantiation keeps canonical scheme identity, consumer-specific physical workers routed into actual local Source units, existing module/* dependency freshness, existing Core/native ABI and no generic native entry.",
+      "packet_revision": "68a1fefef",
+      "implementation_revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+      "guide": "surface/tests/inference/package-numeric-schemes/QUALIFIED.md",
+      "design": "surface/design/package-numeric-schemes.md",
+      "packet": "surface/tests/inference/package-numeric-schemes/README.md",
+      "source_tests": "surface/tests/component/test_package_numeric_schemes.py",
+      "qualification": "Initial implementation e4bcf8e70 builds all five tools with exit 0 (82.704 seconds). Follow-up 9cc559a70 removes the unnecessary nonempty-input cap and rebuilds all five tools with exit 0 (25.131 seconds). At tools/source 9cc, 21 focused methods pass (6.853 unittest seconds); two subsequent exact-nominal/private-authority and codec methods pass at e1868189a (3.402 seconds). Main runtime at 518c7d641/tools9cc passes 115 expected commands (114 zero and one required native-generic export refusal), 22 package Reference / 44 native observations over eight frozen histories. Producer and consumer sources are absent for their artifact stages; no-summaries zero-demand producer has zero objects, jointly linked client archives return260, and the same consumer caches follow max/min/exact archive restoration. Actual headers, raw sentinel and canaries agree. A separate zero-argument case passes seven commands, one Reference and two native observations. The earlier raw project-context and unit toolchain-API setup failures remain preserved with corrections; original packet values are unchanged. All 34 main native outputs, four zero-case outputs, two header-probe libraries and owned caches are retired (655360 allocated native bytes). No fresh full/archive yet; previous 2981 full keeps its earlier pins. No token, performance, size or native theorem claim.",
+      "checks": {
+        "initial_build": {
+          "revision": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 82.70378162601264,
+          "head_after": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "build": {
+          "revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 25.131398651981726,
+          "head_after": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "tools_source_declared": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_numeric_schemes",
+            "surface.tests.component.test_private_numeric_template_packages",
+            "surface.tests.component.test_private_scalar_returns",
+            "surface.tests.component.test_public_numeric_schemes"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 6.999491608992685,
+          "head_after": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "methods": 21,
+          "unittest_seconds": 6.853,
+          "status": "passed"
+        },
+        "authority": {
+          "revision": "e1868189a1ba201c88334000b070c509e060cd89",
+          "tools_source_declared": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_package_numeric_schemes.PackageNumericSchemes.test_equal_range_nominals_and_private_schemes_do_not_cross_authority",
+            "surface.tests.component.test_package_numeric_schemes.PackageNumericSchemes.test_required_definition_codec_and_zero_demand_refusals"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 3.5314497359795496,
+          "head_after": "e1868189a1ba201c88334000b070c509e060cd89",
+          "methods": 2,
+          "unittest_seconds": 3.402,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 115,
+            "expected_zero": 114,
+            "expected_export_refusal": 1,
+            "Reference": 22,
+            "native": 44,
+            "native_hosts": 20,
+            "shared_libraries": 14,
+            "manual_histories": 8
+          },
+          "retired_absent": true,
+          "seconds": 19.827745596994646
+        },
+        "zero_native": {
+          "actual_exit": 0,
+          "commands": 7,
+          "Reference": 1,
+          "native": 2,
+          "source": "518c7d641a251b45eb8d2c1df0dfecc739dd90c4",
+          "tools_source": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+          "retired": [
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O0.so",
+              "bytes": 15200,
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O0",
+              "bytes": 15552,
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/zero-O2.so",
+              "bytes": 15112,
+              "allocated": 16384
+            },
+            {
+              "path": "/tmp/vive-package-scheme-zero-native-20261118/host-O2",
+              "bytes": 15552,
+              "allocated": 16384
+            }
+          ],
+          "retired_absent": true
+        },
+        "original_failures": {
+          "raw_project_context": {
+            "actual_exit": 1,
+            "reason": "Supervisor uses repository cwd; corrected lake -d Core"
+          },
+          "codec_unit_toolchain": {
+            "actual_exit": 1,
+            "reason": "lake_for helper requires Core root and requested argument; test-only correction"
+          }
+        }
+      },
+      "evidence": []
     }
   }
 }

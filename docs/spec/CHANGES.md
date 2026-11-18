@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 292 / contract 304 - required package numeric definitions
+
+S-INFER-005 transports only self-contained pure all-T public definitions in the
+required logical interface. Canonical declaring origin and authored bytes survive
+no-summary packing and are revalidated by the normal parser/preflight. Existing
+scheme-free APIs retain their shape; multiple definitions and ordinary members
+can coexist. Consumers demand exact checked instances with consumer-specific
+physical names in actual local units. Existing logical module dependencies cover
+body freshness; no new cache algorithm or generic native entry is introduced.
+Only this profile adopts the old public-package exclusion. Private/Source-only
+schemes, broader closures, Core instructions, ABI and authority remain unchanged.
+
+Initial implementation e4bcf8e70 builds all five tools with exit 0 (82.704 seconds). Follow-up 9cc559a70 removes the unnecessary nonempty-input cap and rebuilds all five tools with exit 0 (25.131 seconds). At tools/source 9cc, 21 focused methods pass (6.853 unittest seconds); two subsequent exact-nominal/private-authority and codec methods pass at e1868189a (3.402 seconds). Main runtime at 518c7d641/tools9cc passes 115 expected commands (114 zero and one required native-generic export refusal), 22 package Reference / 44 native observations over eight frozen histories. Producer and consumer sources are absent for their artifact stages; no-summaries zero-demand producer has zero objects, jointly linked client archives return260, and the same consumer caches follow max/min/exact archive restoration. Actual headers, raw sentinel and canaries agree. A separate zero-argument case passes seven commands, one Reference and two native observations. The earlier raw project-context and unit toolchain-API setup failures remain preserved with corrections; original packet values are unchanged. All 34 main native outputs, four zero-case outputs, two header-probe libraries and owned caches are retired (655360 allocated native bytes). No fresh full/archive yet; previous 2981 full keeps its earlier pins. No token, performance, size or native theorem claim.
+See [qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) for actual pins and pending results.
+
 ## Draft 291 / contract 303 - private scalar return contracts
 
 S-INFER-004 permits ordinary private monomorphic scalar result omission with
