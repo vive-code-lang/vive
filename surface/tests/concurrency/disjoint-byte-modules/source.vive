@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module disjoint_byte_modules;
+import worker as w;
+pub domain Index = 0..18446744073709551615;
+pub domain Total = 0..65535;
+pub domain Launch = 0..0;
+
+pub run(edit input:Bytes,split:Index,a:w.Value,b:w.Value,front:w.Mode,back:w.Mode)->Result[Total,Launch] !{spawn} {
+  extent:Index := Index(input.len);
+  scope jobs {
+    child := (spawn jobs { return w.paint(input[split..extent],b,back); })?;
+    foreground := w.paint(input[0..split],a,front);
+    background := await child;
+    if split<extent { input[0]=w.Value(input[split]); }
+    match foreground {
+      Ok(left) => {
+        match background {
+          Ok(right) => { return Ok(Total(left)*100+Total(right)); }
+          Err(code) => { return Ok(10000+Total(left)*100+Total(code)); }
+        }
+      }
+      Err(code) => {
+        match background {
+          Ok(right) => { return Ok(20000+Total(code)*100+Total(right)); }
+          Err(other) => { return Ok(30000+Total(code)*100+Total(other)); }
+        }
+      }
+    }
+  }
+}

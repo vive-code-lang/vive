@@ -1,0 +1,30 @@
+{
+  "schema": "disjoint-byte-module-reuse-1",
+  "original_revision": "2b9abe060a42ec48beae23c7a8805ca2325393fb",
+  "original_path": "surface/tests/concurrency/disjoint-byte-workers/CASES.json",
+  "original_sha256": "a4e5774b49cb6942f3904d4f3594d32bcd048c92bb5f587c8d9ecc4a3a8cb753",
+  "reused_main_contexts": 8,
+  "reused_native_only_denials": 1,
+  "new_independent_contexts": 0,
+  "source_step": "After immediateawait, before workerResult matches: if split<extent { input[0]=w.Value(input[split]); }",
+  "literal_final_byte_overrides": {
+    "asymmetric": [
+      33,
+      17,
+      33,
+      33,
+      33,
+      33
+    ],
+    "child-ordinary-error-after-write": [
+      33,
+      17,
+      33,
+      40,
+      50,
+      60
+    ]
+  },
+  "unchanged": "Original inputs/initial bytes/IDs/scalar results/raw words/thread counters/canaries and native denial remain exact. All other main finalbyte arrays unchanged; rawtrap and no-start paths never reach newtail.",
+  "basis": "Existing frozen literal bytes and independently reviewed Source step, never compiler/runtime outputs."
+}

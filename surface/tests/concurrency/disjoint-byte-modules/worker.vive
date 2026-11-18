@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module worker;
+pub domain Count = 0..18446744073709551615;
+pub domain Code = 0..31;
+pub domain Value = 0..511;
+pub domain Mode = 0..2;
+domain Small = 0..7;
+
+pub paint(edit lane:Bytes,value:Value,mode:Mode)->Result[Count,Code] {
+  index:Count := 0;
+  while index<Count(lane.len) {
+    lane[index] = value;
+    if mode==1 { return Err(19); }
+    if mode==2 { checked := Small(value); }
+    index=index+1;
+  }
+  return Ok(index);
+}
