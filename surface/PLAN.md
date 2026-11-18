@@ -987,16 +987,23 @@ independent histories, 16 Reference/48 native observations and its own observer,
 sanitizer and source pins. The production module/compiler/Core were unchanged
 by that coverage-only delivery; it does not qualify later resource views.
 
-## Current checkpoint: call-scoped resource views
+## Delivered: call-scoped resource views
 
-[S-LIBRARY-024 qualification](tests/stdlib/vector-views/QUALIFIED.md) records the
-resource-view adapter and std.vector len. The exact single-owner checked reference
-is temporary and immutable; both ordinary exits drop it before guards/cleanup.
-Readonly Source view identity cannot forward to edit/take. Core and native owner
-ABI stay unchanged. Draft308/contract320 retain the old split/shrink/full histories
-separately; general escaping/stored borrows and capacity/indexing remain open.
+[S024 qualification](tests/stdlib/vector-views/QUALIFIED.md) keeps the original
+length/query/readonly/drop evidence at its own pins. The same single-owner checked
+reference adapter supports later scalar queries without general escaping borrows.
 
-39 focused methods and all 12 Source/API/emit/Core admission commands exit 0. The finite matched lifecycle replay exits 0: 36 commands, 28 Reference and 56 native observations, four source maps, inline/shared calls and O0/O2. Six independent main histories repeat across two library treatments; a separate direct Count0 length-result trap contributes four Reference/eight native observations, with untouched raw outputs and actual free callbacks in reverse allocation order where applicable. The new observer distinguishes NULL frees from released backing blocks. The actual length provider always succeeds, so runtime ordinary Err remains unexecuted; Core admits both generated continuations. The original syntax-build, API-qualification expectation and clear-versus-drop failures are preserved alongside additive corrections. No full-suite rerun, sanitizer, capacity/indexing, native-owner, performance, size or theorem claim follows.
+## Current checkpoint: checked vector capacity
+
+[S025 qualification](tests/stdlib/vector-capacity/QUALIFIED.md) records the Core
+library accessor and std.vector.capacity binding. It reads element-slot capacity
+with unchanged compiler tools, Core rules, S024 readonly/drop obligations and
+native ABI. Six independent empty/reserve/spare/shrink/refusal histories retain
+their own manual expectations; older length/split/shrink/full results stay separate.
+No general indexing/escaping borrow, full allocation/exhaustion or performance
+proof is implied. Paired specifications are draft309 / contract321.
+
+All 41 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: 18 commands, 12 Reference and 24 native observations, two maps, inline/shared O0/O2. Six independent histories check empty capacities0/4, exact reserve growth1->5, retained spare4, live-element shrink floor5->2 and refused contraction retaining5 with contents intact. Source ChangeRefused publishes the actual mutation Err. Actual capacity queries add no allocation; observed raw outputs, request sizes, completed free callbacks and zero live blocks match literal expectations. The capacity getter always succeeds, so its runtime ordinary Err remains unexecuted. New contraction-aware observer preserves earlier observers; compiler binaries are unchanged. No full-suite rerun, sanitizer, indexing/escaping borrow/native owner ABI, size/performance/token/native theorem claim follows.
 
 ## Earlier batch regression
 
@@ -1008,4 +1015,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Expose checked vector capacity through this same resource-view adapter. Add a small immutable accessor beside existing Core vector len, preserve independent capacity/reserve/shrink expectations, and qualify Source/Core/Reference/native behavior. Then continue indexed/traversal resource access without weakening checked loans or public owning-entry boundaries.
+Add nonescaping indexed word reads: exactly one immutable resource view plus checked scalar value inputs, using a word-only Core helper that drops its element reference before returning a copy. Preserve empty/end/MAX-index refusal, original owner custody, later mutation and snapshot behavior; general escaping/owning-element borrows remain separate.
