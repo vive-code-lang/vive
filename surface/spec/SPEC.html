@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.290 / contract 302<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ba3b7fbc1e3a5726e3b97ed567a72a405f67809f">ba3b7fb</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.291 / contract 303<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/fd8e4ab1be9e423a9f4670804086a49fafd1c3e8">fd8e4ab</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -2894,7 +2894,9 @@ payload contracts. One bounded arm scan MAY obtain a ground type only from:</p>
 <li>A direct local name whose existing solver cell is ground, or an exact payload
   name in that arm. Payload bindings structurally shadow same-spelled outer names.</li>
 <li>An explicit declared record constructor or numeric-domain conversion.</li>
-<li>A direct non-template helper with an existing explicit ground result signature.</li>
+<li>A direct non-template helper with an existing ground result signature. Under
+  S-INFER-004, prior signature discovery may establish it; this scan does not
+  infer or revisit the helper body.</li>
 <li>An intrinsic boolean literal, whose type is already the unique builtin Bool.</li>
 </ul>
 <p>The scan MUST NOT recursively typecheck an arm, request a generic/template
@@ -3023,6 +3025,38 @@ and liveness; Reference supplies modeled values/custody. The old-gate baseline, 
 No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.</p>
+<p><a id="s-infer-004"></a>
+<strong>S-INFER-004 - Private scalar return contracts.</strong> In scalar-0, an ordinary
+private monomorphic statement-bodied function MAY omit <code>-&gt; Type</code> when one exact
+scalar result contract is determined before ordinary body checking. Every value
+parameter MUST also resolve to a scalar contract, and no authored effects are
+permitted. Declared numeric domains and intrinsic Bool are scalar; equal numeric
+ranges do not establish nominal equivalence. Public/interface/provider/generic
+contracts and non-scalar record, outcome, owner or borrowed results remain
+explicit. Existing inheritance from an explicit interface is unchanged.</p>
+<p>All calls and returns share one monomorphic result identity during the existing
+watched signature discovery. Typed callers, typed operands, independent explicit
+constructors or intrinsic Bool MAY establish the identity, including through
+acyclic private relay calls. Declaration order and branch/call occurrence order
+MUST NOT choose a different contract. Ordinary checking MUST validate every use
+and branch against the resolved exact contract; conflicting nominals refuse
+S_TYPE. An unresolved result refuses S_INFERENCE, even for an unused helper.
+A bare numeric return or a conversion around its call MUST NOT invent a nominal
+result default. Bare outcome tags likewise do not determine a complete identity.</p>
+<p>This discovery precedes the normal checked body pass; it does not add speculative
+body checking, generic requests or runtime inference. A helper result already
+ground at that point MAY supply S-OUTCOME-022 arm-root evidence. That lexical scan
+still does not infer helper bodies, and a later local use cannot rescue a local
+unanchored literal-only match binding. Existing acyclicity, finite budgets,
+guards, effects, custody, API closure and native entry rules remain unchanged.
+An edit to a private body MUST invalidate its inferred signature and dependent
+checked output even when the public header/API is unchanged.</p>
+<p>The <a href="examples/private-scalar-return.vive">complete example</a>,
+<a href="../tests/inference/private-scalar-returns/DESIGN.md">independent packet</a> and
+<a href="../tests/inference/private-scalar-returns/QUALIFIED.md">qualification</a> separate explicit controls, inferred returns,
+order metamorphs and a same-cache nominal edit/restoration. This scalar-0 adoption
+is distinct from the broader S0 candidate's omitted-result unit rules. It adds
+no Core instruction, calling convention, runtime metadata or performance claim.</p>
 <p><a id="s-infer-002"></a>
 <strong>S-INFER-002 - Exact private copyable inputs.</strong> A private Surface function with a
 body MAY omit a copyable Result, named-outcome or closed record input annotation
@@ -7568,5 +7602,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: ba3b7fbc1e3a5726e3b97ed567a72a405f67809f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: fd8e4ab1be9e423a9f4670804086a49fafd1c3e8 -->
 </body></html>

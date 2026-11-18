@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.291 / contract 303.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.291 / contract 303.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fd8e4ab1be9e423a9f4670804086a49fafd1c3e8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4042,6 +4042,15 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Protocol/Types.lean](../Vive/Protocol/Types.lean) |
 | [core/Vive/Source/Word.lean](../Vive/Source/Word.lean) |
 | [core/Vive/Surface/Syntax/Declarations.lean](../Vive/Surface/Syntax/Declarations.lean) |
+| [core/Vive/Surface/Elaboration/Statements.lean](../Vive/Surface/Elaboration/Statements.lean) |
+| [surface/tests/component/test_private_scalar_returns.py](../../surface/tests/component/test_private_scalar_returns.py) |
+| [surface/tests/inference/private-scalar-returns/runtime.py](../../surface/tests/inference/private-scalar-returns/runtime.py) |
+| [surface/tests/inference/private-scalar-returns/cache-candidate.vive](../../surface/tests/inference/private-scalar-returns/cache-candidate.vive) |
+| [surface/tests/inference/private-scalar-returns/cache-control.vive](../../surface/tests/inference/private-scalar-returns/cache-control.vive) |
+| [surface/tests/inference/private-scalar-returns/candidate.vive](../../surface/tests/inference/private-scalar-returns/candidate.vive) |
+| [surface/tests/inference/private-scalar-returns/control.vive](../../surface/tests/inference/private-scalar-returns/control.vive) |
+| [surface/tests/inference/private-scalar-returns/order-candidate.vive](../../surface/tests/inference/private-scalar-returns/order-candidate.vive) |
+| [surface/tests/inference/private-scalar-returns/order-control.vive](../../surface/tests/inference/private-scalar-returns/order-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

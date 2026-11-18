@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
+  "reviewed_commit": "fd8e4ab1be9e423a9f4670804086a49fafd1c3e8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2830,5 +2830,5 @@
       "path": "surface/tests/inference/private-scalar-returns/order-control.vive"
     }
   ],
-  "review_reason": "Reviewed merged binary16 interchange contracts and S024 record-site authority; integrated build, focused15 and runtime72 pass at ba3b7fbc1; existing full retains its pins"
+  "review_reason": "Reviewed private scalar result solver cells, parser eligibility, all explicit boundaries and cache/body dependencies; build0 focused54+15 and runtime270 with exact native/sentinel and package edit/restore pass at pinned sources"
 }
