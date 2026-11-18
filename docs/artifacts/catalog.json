@@ -4136,5 +4136,15 @@
       "inventory": "docs/artifacts/inventories/independent-scalar-match-linux-20261118.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "unchanged-scalar-match-linux-20261118": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "unchanged-scalar-match-linux-20261118.tar.gz",
+      "bytes": 586729,
+      "directory": ".research-cache/evidence/pattern-in-scope/unchanged-scalar-match-linux-20261118",
+      "inventory": "docs/artifacts/inventories/unchanged-scalar-match-linux-20261118.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
