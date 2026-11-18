@@ -9,7 +9,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from surface.tests.native import Diagnostic, Provider, check, export, load
+from surface.tests.native import Diagnostic, Provider, check, export, load, request
 
 ROOT=Path(__file__).resolve().parents[3];HERE=ROOT/'surface/tests/numeric/division'
 
@@ -20,6 +20,7 @@ class CheckedDivision(unittest.TestCase):
         cls.cases=json.loads((HERE/'CASES.json').read_text());cls.source=(HERE/'candidate.vive').read_text()
 
     def setUp(self):
+        request("lex", path="<source>", source="")
         for name in ['Popen','run','check_output']:
             guard=patch.object(subprocess,name,side_effect=AssertionError('Source-only test launched process'))
             guard.start();self.addCleanup(guard.stop)
