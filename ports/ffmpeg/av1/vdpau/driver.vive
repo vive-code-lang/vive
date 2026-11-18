@@ -12,7 +12,6 @@ extern c primary_surface job primary -> id = ff_vive_a1v_primary
 extern c put_primary job id = ff_vive_a1v_set_primary
 extern c motion job position -> present = ff_vive_a1v_motion
 extern c reference job name position invalid = ff_vive_a1v_named
-extern c coefficient job name position axis = ff_vive_a1v_coefficient
 extern c noise job = ff_vive_a1v_noise
 extern c start_picture job -> status = ff_vive_a1v_start
 extern c fragment_size job fragment -> bytes = ff_vive_a1v_fragment_size
@@ -58,11 +57,7 @@ fn av1_vdp_begin job have_format missing profile high twelve skip first second s
     present = motion(job, position)?
     invalid = present == 0
     reference .. ?
-    axis = 0
-    while axis < 6
-      coefficient .. ?
-      axis +%= 1
-    drop present, position, invalid, axis
+    drop present, position, invalid
     name +%= 1
   if grain != 0
     noise .. ?

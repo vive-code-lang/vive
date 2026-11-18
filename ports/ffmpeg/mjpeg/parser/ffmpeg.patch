@@ -20,7 +20,7 @@
   * @return the position of the first byte of the next frame, or -1
   */
 +#if CONFIG_LIBVIVE_MJPEG_PARSER
-+#include "parser_adapter.h"
++#include "mjpeg_parser_adapter.h"
 +#else
  static int find_frame_end(MJPEGParserContext *m, const uint8_t *buf, int buf_size){
      ParseContext *pc= &m->pc;

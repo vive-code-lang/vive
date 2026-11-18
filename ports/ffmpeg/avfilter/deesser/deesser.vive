@@ -10,8 +10,9 @@ private ambient less f64.lt
 private ambient minus f64.sub
 private ambient times f64.mul
 private ambient divide f64.div
-private ambient scale_intensity f64.expr x0 * (x1 / x2)
-private ambient threshold_exponent f64.expr ((x0 - x1) * x2) / x3
+private ambient intensity_gain f64.native_expr pow(x0, bits(0x4014000000000000)) * (bits(0x40c0000000000000) / x1)
+private ambient max_gain f64.native_expr bits(0x3ff0000000000000) / pow(bits(0x4024000000000000), ((x0 - bits(0x3ff0000000000000)) * bits(0x4048000000000000)) / bits(0x4034000000000000))
+private ambient filter_weight f64.native_expr pow(x0, bits(0x4000000000000000)) / x1
 private ambient curvature f64.expr x0 * (x0 / x1)
 private ambient attackspeed f64.expr x0 + x1 * x2
 private ambient sense_level f64.expr x0 + x1 * x1 * x2
@@ -23,15 +24,8 @@ private ambient attack_ratio f64.expr (x0 * x1 + x2) / (x1 + x3)
 private ambient decay_ratio f64.expr x0 + (x1 - x0) / x2
 private ambient deess f64.expr x0 + (x1 - x0) / x2
 
-extern c power base exponent -> result = vde_power
-
-private fn pow_value x exp:f64 -> result:f64
-  base, power_bits = x.bits, exp.bits
-  power base power_bits bits ?
-  fp.from_bits result bits
-
 private fn coeffs rate intensity max frequency -> deep ceiling amount:f64
-  let hz ref scale strength d limit f one five c8192 c48 c20 ten exponent peak strength5 fsq:f64
+  let hz ref scale strength limit f d cap amt:f64
   invoke as_double rate hz ?
   fp.from_bits ref 0x40e5888000000000
   if rate < 44100
@@ -42,20 +36,9 @@ private fn coeffs rate intensity max frequency -> deep ceiling amount:f64
   fp.from_bits strength intensity
   fp.from_bits limit max
   fp.from_bits f frequency
-  fp.from_bits one 0x3ff0000000000000
-  fp.from_bits five 0x4014000000000000
-  fp.from_bits ten 0x4024000000000000
-  fp.from_bits c48 0x4048000000000000
-  fp.from_bits c20 0x4034000000000000
-  fp.from_bits c8192 0x40c0000000000000
-  pow_value strength five strength5 ?
-  invoke scale_intensity strength5 c8192 scale d ?
-  invoke threshold_exponent limit one c48 c20 exponent ?
-  pow_value ten exponent peak ?
-  invoke times f f fsq ?
-  let cap amt:f64
-  invoke divide one peak cap ?
-  invoke divide fsq scale amt ?
+  invoke intensity_gain strength scale d ?
+  invoke max_gain limit cap ?
+  invoke filter_weight f scale amt ?
   return d, cap, amt
 
 # Each channel starts with unit attenuation and zero-valued IIR histories.

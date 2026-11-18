@@ -86,7 +86,7 @@ bool ff_meta_h265_put_ticks(uint64_t, uint64_t);
 bool ff_meta_h265_put_time(uint64_t, uint64_t, uint64_t);
 bool ff_meta_h265_ratios(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool ff_meta_h265_sar(uint64_t, uint64_t, uint64_t);
-bool ff_meta_h265_slice(uint64_t, uint64_t, uint64_t *);
+bool ff_meta_h265_slice(uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool ff_meta_h265_sps_info(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool ff_meta_h265_sps_level(uint64_t, uint64_t);
 bool ff_meta_h265_ticks(uint64_t, uint64_t *);

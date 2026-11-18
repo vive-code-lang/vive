@@ -1,120 +1,77 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import proc tns_accumulate
 import proc tns_reflect
+import proc tns_ma_sum
+
 import ../dsp_words.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
 
-# The fixed and floating entry modules supply tns_reflect and tns_accumulate.
-# The two symmetric LPC updates use the old front and back values, including
-# when the two indices coincide. The LPC scratch is independent of host order.
-private fn tns_lpc(edit coeffs:bytes, row order:word, scratch:mutbytes, edit fused big:word)
-  let i j at reflection r pairs front_at back_at front back left right sub:word
-  i = 0
-  sub = 0
-  step:
-  guard i < order else done
-  shl(at, i, 2)
-  at = at +% row
-  invoke aac_dsp_load32(coeffs, at, big, reflection) ?
-  invoke tns_reflect(reflection, r) ?
-  shl(at, i, 2)
-  scratch.u32le[at] = r
-  pairs = i +% 1
-  shr(pairs, pairs, 1)
-  j = 0
-  pair:
-  guard j < pairs else next
-  shl(front_at, j, 2)
-  back_at = i -% 1
-  back_at = back_at -% j
-  shl(back_at, back_at, 2)
-  front = scratch.u32le[front_at]
-  back = scratch.u32le[back_at]
-  invoke tns_accumulate(front, r, back, sub, fused, left) ?
-  invoke tns_accumulate(back, r, front, sub, fused, right) ?
-  scratch.u32le[front_at] = left
-  scratch.u32le[back_at] = right
-  j = j +% 1
-  drop(front_at)
-  drop(back_at)
-  drop(front)
-  drop(back)
-  drop(left)
-  drop(right)
-  goto pair
-  next:
-  i = i +% 1
-  drop(at)
-  drop(reflection)
-  drop(r)
-  drop(pairs)
-  drop(j)
-  goto step
-  done:
-  return
+private fn reflection_to_lpc coefficients:bytes, row order, scratch:mutbytes, big
+  for i in 0..order
+    value = aac_dsp_load32(coefficients, row + 4 * i, big)?
+    r = tns_reflect(value)?
+    scratch.u32le[i * 4] = r
+    pairs = (i + 1) >> 1
+    for j in 0..pairs
+      a = j << 2
+      b = (i - 1 - j) << 2
+      front = scratch.u32le[a]
+      back = scratch.u32le[b]
+      l = tns_accumulate(front, r, back, 0)?
+      h = tns_accumulate(back, r, front, 0)?
+      scratch.u32le[a] = l
+      scratch.u32le[b] = h
 
-# AR uses outputs already written in traversal order. LTP's moving-average
-# filter uses the untouched input band, exactly like the native saved history.
-fn aac_tns_kernel(edit src:bytes, edit staged:mutbytes, edit coeffs:bytes, desc:bytes, edit scratch:mutbytes, edit decode fused big:word) -> written:word
-  let row order base size dir m sample at current taps i prior previous weight next:word
-  row = desc.u32le[0]
-  order = desc.u32le[4]
-  base = desc.u32le[8]
-  size = desc.u32le[12]
-  dir = desc.u32le[16]
-  invoke tns_lpc(coeffs, row, order, scratch, fused, big) ?
-  m = 0
-  point:
-  guard m < size else done
-  guard dir == 0 -> forward, reverse
-  forward:
-  sample = base +% m
-  goto read_sample
-  reverse:
-  sample = base +% size
-  sample = sample -% 1
-  sample = sample -% m
-  read_sample:
-  shl(at, sample, 2)
-  invoke aac_dsp_load32(src, at, big, current) ?
-  select.lt(taps, m, order, m, order)
-  i = 1
-  tap:
-  guard i <= taps else store
-  guard dir == 0 -> behind, ahead
-  behind:
-  prior = sample -% i
-  goto previous_sample
-  ahead:
-  prior = sample +% i
-  previous_sample:
-  shl(prior, prior, 2)
-  guard decode == 0 -> from_input, from_output
-  from_input:
-  invoke aac_dsp_load32(src, prior, big, previous) ?
-  goto coefficient
-  from_output:
-  invoke aac_dsp_load32(staged, prior, big, previous) ?
-  coefficient:
-  prior = i -% 1
-  shl(prior, prior, 2)
-  weight = scratch.u32le[prior]
-  invoke tns_accumulate(current, previous, weight, decode, fused, next) ?
-  current = next
-  drop(next)
-  drop(previous)
-  drop(weight)
-  drop(prior)
-  i = i +% 1
-  goto tap
-  store:
-  invoke aac_dsp_store32(staged, at, big, current) ?
-  m = m +% 1
-  drop(sample)
-  drop(at)
-  drop(current)
-  drop(taps)
-  drop(i)
-  goto point
-  done:
-  written = size
-  return
+# The autoregressive filter reads the results already written to the spectrum.
+# Its moving-average inverse needs only the last order original samples.
+private fn apply_band spectrum scratch:mutbytes, base size reverse order decode big
+  for m in 0..size
+    sample = base + m
+    if reverse
+      sample = base + size - 1 - m
+    at = sample << 2
+    original = aac_dsp_load32(spectrum, at, big)?
+    value = original
+    count = min(m, order)
+    if decode
+      for j in 0..count
+        lag = j + 1
+        index = sample - lag
+        if reverse
+          index = sample + lag
+        previous = aac_dsp_load32(spectrum, index << 2, big)?
+        weight = scratch.u32le[j * 4]
+        value = tns_accumulate(value, previous, weight, 1)?
+    else
+      drop value
+      invoke tns_ma_sum scratch[80,80] scratch[0,80] original count value ?
+      bytes = (order - 1) << 2
+      byte_move(edit scratch, 80, 84, bytes)?
+      scratch.u32le[80] = original
+    invoke aac_dsp_store32(spectrum, at, big, value) ?
+
+fn aac_tns_filter spectrum:mutbytes, counts lengths orders directions offsets coefficients:bytes, scratch:mutbytes, windows bands tns_max max_sfb decode big
+  limit = min(tns_max, max_sfb)
+  if !limit return
+  for w in 0..windows
+    filters = aac_dsp_load32(counts, w << 2, big)?
+    bottom = bands
+    for f in 0..filters
+      top = bottom
+      row = w * 4 + f
+      at = row << 2
+      length = aac_dsp_load32(lengths, at, big)?
+      bottom = top - min(top, length)
+      order = aac_dsp_load32(orders, at, big)?
+      if order
+        start = row * 80
+        reflection_to_lpc coefficients start order scratch big ?
+        low = aac_u16_at(offsets, min(bottom, limit), big)?
+        high = aac_u16_at(offsets, min(top, limit), big)?
+        if high > low
+          reverse = aac_dsp_load32(directions, at, big)?
+          base = w * 128 + low
+          size = high - low
+          apply_band spectrum scratch base size reverse order decode big ?

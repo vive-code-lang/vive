@@ -64,16 +64,16 @@
 +#endif
      static const float float_mult = 1.0f / 255.0f;
  
-@@ -1438,4 +1452,9 @@
+@@ -1437,4 +1451,9 @@
+ 
      // hardcoded for now
-     c->gamma_value = 2.2;
 +#if CONFIG_LIBVIVE_SWSCALE_CASCADE
 +    av_assert0(vive_swk_early((uintptr_t)&stages, unscaled, (uint32_t)AVERROR(ENOMEM), &stage_result));
 +    if (stage_result != 1)
 +        return (int)stage_result;
 +#else
+     c->gamma_value = 2.2;
      tmpFmt = AV_PIX_FMT_RGBA64LE;
- 
 @@ -1526,4 +1545,5 @@
          }
      }

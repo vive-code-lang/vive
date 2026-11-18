@@ -9,6 +9,7 @@
 #include "entropy_adapter.h"
 
 static SnowContext *vsd_context(uint64_t h) { return (SnowContext *)(uintptr_t)h; }
+#include "../snow_motion/picture_adapter.h"
 #include "blocks_adapter.h"
 #undef ff_snow_pred_block
 
@@ -113,11 +114,25 @@ static int check_prediction(void)
         memcpy(residual[1], residual[0], sizeof(residual[0]));
         memset(pixels, 0xcc, sizeof(pixels)); memset(vectors, 0xa5, sizeof(vectors));
         int vector_end[2];
+        int custom = trial % 3 == 2;
+        int bw = (16 >> s.block_max_depth) >> scale, bh = bw;
+        int cols = s.b_width << s.block_max_depth, lines = s.b_height << s.block_max_depth;
+        int bx = (int)(next() % (cols+1)) - 1, by = (int)(next() % (lines+1)) - 1;
+        int sx = bx*bw+bw/2, sy = by*bh+bh/2, absolute = trial&1;
+        int rp = absolute ? (trial % 5 == 0 ? 0:w) : 2*bw;
+        uint8_t weights[4*MB_SIZE*MB_SIZE];
+        for (int k=0; k<4*bw*bw; k++) weights[k]=next();
+
         for (side = 0; side < 2; side++) {
             trace_len[side] = 0; s.avmv = trial % 5 ? vectors[side] : NULL; s.avmv_index = 0;
             frame.data[plane] = pixels[side]; s.spatial_idwt_buffer = residual[side];
             for (int y = 0; y < h; y++) rows[y] = residual[side] + (h-y-1)*w;
-            if (flat) {
+            if (custom) {
+                if (side) ff_vive_snow_predict_window(&s,residual[side],pixels[side],weights,
+                    sx,sy,bw,bh,w,h,rp,frame.linesize[plane],2*bw,bx,by,add,absolute,plane);
+                else add_yblock(&s,0,NULL,residual[side],pixels[side],weights,sx,sy,bw,bh,w,h,
+                    rp,frame.linesize[plane],2*bw,bx,by,add,absolute,plane);
+            } else if (flat) {
                 if (side) snow_predict_debug_plane(&s, plane);
                 else predict_plane(&s, residual[side], plane, add);
             } else {

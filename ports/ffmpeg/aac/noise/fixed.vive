@@ -2,6 +2,7 @@
 import seed.vive
 import apply.vive
 import ../qscale.vive
+places: word
 
 fn noise_sample(state:word) -> sample:word
   sar(sample, state, 3, 32)
@@ -62,24 +63,13 @@ private fn noise_fixed_root(x:word) -> out:word
   out = result
   return
 
-fn aac_noise_fixed(edit out:mutbytes, edit seed:word, gain:word, edit big:word) -> next_seed:word, power:word, energy:word
-  let state n at raw sample product sum dot root mantissa nlz factor scale shift step round mode sign result rem:word
+extern c noescape fixed_power job, src:bytes, state -> power = ff_vive_aac_noise_fixed_power
+
+fn aac_noise_fixed(edit out:mutbytes, edit seed:word, gain:word, edit big job:word) -> next_seed:word, power:word, energy:word
+  let state n at raw sample dot root mantissa nlz factor scale shift step round mode sign result rem:word
   invoke aac_noise_generate(out, seed, big, state) ?
   n = out.len
-  at = 0
-  sum = 0x40000000
-  dot_loop:
-  guard at < n else normalize
-  invoke aac_dsp_load32(out, at, big, raw) ?
-  sext(sample, raw, 32)
-  product = sample *% sample
-  sum = sum +% product
-  at = at +% 4
-  drop(raw)
-  goto dot_loop
-  normalize:
-  shr(dot, sum, 31)
-  dot = dot & 0xffffffff
+  invoke fixed_power job out state dot ?
   invoke noise_fixed_root(dot, root) ?
   mantissa = root
   nlz = 0

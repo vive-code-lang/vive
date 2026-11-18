@@ -11,7 +11,7 @@ from bsf import annexb_build
 FLAGS = ("--enable-parser=hevc,aac", "--enable-decoder=hevc,aac", "--enable-demuxer=hevc,mov,matroska,flv,mpegts",
          "--enable-muxer=mov,mp4,matroska,flv,hevc,framecrc,framemd5,rawvideo",
          "--enable-bsf=hevc_mp4toannexb,extract_extradata")
-RECORD = ("hevc_mux_configuration", "hevc_mux_sample", "hevc_mux_sample_buffer", "hevc_mux_units")
+RECORD = ("hevc_mux_configuration", "hevc_mux_arrays", "hevc_mux_sample", "hevc_mux_sample_buffer", "hevc_mux_units")
 WRITE = ("hevc_mux_write",)
 
 

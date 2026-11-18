@@ -1,4 +1,4 @@
-"""AltiVec and VSX plane writer conventions."""
+"""AltiVec and VSX planar and packed YUV writer conventions."""
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent

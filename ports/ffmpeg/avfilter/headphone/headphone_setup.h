@@ -35,10 +35,10 @@ static AVFilterContext *vhp_setup_context(uint64_t raw)
 
 static bool vhp_gain(float gain, int channels, float lfe, float *value)
 {
-    uint64_t exponent;
-    if (!vive_headphone_gain_exponent(av_float2int(gain), channels, av_float2int(lfe), &exponent))
+    uint64_t bits;
+    if (!vive_headphone_gain(av_float2int(gain), channels, av_float2int(lfe), &bits))
         return false;
-    *value = expf(av_int2float((uint32_t)exponent));
+    *value = av_int2float((uint32_t)bits);
     return true;
 }
 

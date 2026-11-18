@@ -3,12 +3,16 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
 
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from upstream.stream_output import run_output
+
+
 def ffmpeg(build, options, data=None):
-    return subprocess.run([build / "ffmpeg", "-v", "error", "-nostdin", "-fflags", "+bitexact",
-                           *options], input=data, capture_output=True, check=True).stdout
+    return run_output([build / "ffmpeg", "-v", "error", "-nostdin", "-fflags", "+bitexact", *options], data)
 
 
 def pcm(build, fmt, wire):
@@ -17,9 +21,8 @@ def pcm(build, fmt, wire):
 
 
 def packet_info(build, fmt, data):
-    data = subprocess.run([build / "ffprobe", "-v", "error", "-f", fmt, "-i", "pipe:0", "-show_packets",
-                           "-show_entries", "packet=pts,dts,duration,size,flags", "-of", "json"],
-                          input=data, capture_output=True, check=True).stdout
+    data = run_output([build / "ffprobe", "-v", "error", "-f", fmt, "-i", "pipe:0", "-show_packets",
+                   "-show_entries", "packet=pts,dts,duration,size,flags", "-of", "json"], data)
     return json.loads(data)["packets"]
 
 
@@ -37,8 +40,8 @@ def transport(build, source, fmt, destination):
 
 def check(stock, checked, samples):
     callers = {"libavformat/aacdec": "aacd_packet", "libavformat/loasdec": "loas_probe",
-               "libavformat/adtsenc": "adts_mux_packet", "libavformat/rawdec": "raw_partial_packet",
-               "libavcodec/aac_parser": "aacp_plan", "libavcodec/latm_parser": "loas_plan"}
+               "libavformat/adtsenc": "adts_mux_packet",
+               "libavcodec/aac_parser": "aacp_parse", "libavcodec/latm_parser": "loas_parse"}
     for build, enabled in ((stock, False), (checked, True)):
         for path, name in callers.items():
             roots = subprocess.check_output(["nm", "-u", build / (path + ".o")], text=True).split()

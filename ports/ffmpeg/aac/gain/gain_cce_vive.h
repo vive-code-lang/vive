@@ -1,17 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "vive_aac_gain.h"
 
-#if !USE_FIXED
-bool ff_vive_aac_coupling_pow(uint64_t scale, uint64_t gain, uint64_t sign, uint64_t *result)
-{
-    float value = GET_GAIN(av_int2float((uint32_t)scale), (int32_t)gain);
-    if (sign)
-        value *= (int32_t)sign;
-    *result = av_float2int(value);
-    return true;
-}
-#endif
-
 static int AAC_RENAME(vive_coupling_gains)(GetBitContext *gb, ChannelElement *che, int num,
                                          int sign, INTFLOAT scale)
 {

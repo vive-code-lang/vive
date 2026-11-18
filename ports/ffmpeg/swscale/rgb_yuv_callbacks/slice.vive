@@ -3,27 +3,28 @@ import ../planar_inverse.vive
 places: word
 arithmetic wrapping
 
-# FFmpeg prepares three signed Q15 coefficients per channel. The scalar
-# pixel writer reads full C ints; a row outside the shared worker's signed
-# 16-bit representation stays with the selected upstream implementation.
-private fn weight coeffs:bytes at big -> value
-  if big != 0
-    raw = coeffs.u32be[at]?
-  else
-    raw = coeffs.u32le[at]?
-  sext full raw 32
-  sext narrow raw 16
-  guard full == narrow
-  return raw & 65535
-
-private fn weights coeffs:bytes at big -> packed
-  red = weight(coeffs, at, big)?
-  green = weight(coeffs, at + 4, big)?
-  blue = weight(coeffs, at + 8, big)?
-  return red | green << 16 | blue << 32
+# The disjoint worker uses three signed 16-bit coefficients. Wider scalar
+# values use the same full-width dot product as overlapping rows. NEON
+# stores B/G/R directly in 16-bit lanes.
+private fn weights coeffs:bytes channel vector big -> packed
+  if vector != 0
+    base = 16 * channel
+    blue = coeffs.u16(big)[base]?
+    green = coeffs.u16(big)[base + 2]?
+    red = coeffs.u16(big)[base + 4]?
+    return red | (green << 16) | (blue << 32)
+  base = 12 * channel
+  out = 0
+  for lane in 0..3
+    raw = coeffs.u32(big)[base + 4 * lane]?
+    sext full raw 32
+    sext narrow raw 16
+    guard full == narrow
+    out |= (raw & 65535) << (lane << 4)
+  return out
 
 fn sws_bgr24_slice src:bytes edit y u v:mutbytes coeffs:bytes w h s0 y0 u0 v0 ss ys cs arithmetic big edge
-  yy = weights(coeffs, 0, big)?
-  uu = weights(coeffs, 12, big)?
-  vv = weights(coeffs, 24, big)?
+  yy = weights(coeffs, 0, arithmetic, big)?
+  uu = weights(coeffs, 1, arithmetic, big)?
+  vv = weights(coeffs, 2, arithmetic, big)?
   invoke sws_bgr24_420 src y u v w h s0 y0 u0 v0 ss ys cs cs arithmetic yy uu vv edge ?

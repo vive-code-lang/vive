@@ -75,10 +75,6 @@ bool vsdh_set_q(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vsdh_stream(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vsdh_taps(uint64_t, uint64_t, uint64_t);
 bool vsdh_traits(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-bool vsdp_blend(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-bool vsdp_export(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-bool vsdp_key_row(uint64_t, uint64_t, uint64_t, uint64_t);
-bool vsdp_predict(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 bool vive_snow_copy_samples(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
@@ -89,8 +85,6 @@ bool vive_snow_decode_header(uint64_t, uint64_t, uint64_t *);
 bool vive_snow_decoder_close(uint64_t);
 bool vive_snow_dequantize_row(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_snow_expand_row(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
-bool vive_snow_key_line(uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t);
-bool vive_snow_predict_slice(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_snow_project_band(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_snow_read_code(const uint8_t *, size_t, const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool vive_snow_scale_residual(uint8_t *, size_t, uint64_t, uint64_t);

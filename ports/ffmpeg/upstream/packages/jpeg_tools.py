@@ -9,8 +9,7 @@ from . import Package, external_archive, roots
 packages = (
     Package("jpegls-golomb", "mjpeg/jpegls_golomb/ffmpeg.patch", "libavcodec/jpeglsdec",
             ("jls_golomb_k", "jls_regular_decode"), external_archive(golomb.library),
-            ("--enable-decoder=jpegls", "--enable-encoder=jpegls"),
-            additional_callers=(("libavcodec/jpeglsenc", ("jls_golomb_k", "jls_regular_encode")),)),
+            ("--enable-decoder=jpegls", "--enable-encoder=jpegls")),
     Package("jpegls-sample", "mjpeg/jpegls_sample/ffmpeg.patch", "libavcodec/jpeglsdec",
             roots(sample.GROUPS), external_archive(sample.library), ("--enable-decoder=jpegls",)),
     Package("jpegls-state", "mjpeg/jpegls_state/ffmpeg.patch", "libavcodec/jpegls",

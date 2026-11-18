@@ -57,7 +57,7 @@ static void swoy_mono(SwsOutYuvRows s, uint8_t *dst, int width, SwsInternal *c, 
     size_t pairs = ((size_t)width + 1) & ~(size_t)1;
     int diffuse = c->opts.dither == SWS_DITHER_ED;
     size_t error_bytes = !s.mode || diffuse ? (pairs + 2) * sizeof(int) : 0;
-    av_assert0(vive_sws_yuv_mono((uintptr_t)s.l, SWOY_LW(s), ff_dither_8x8_220[row & 7], 8,
+    av_assert0(vive_sws_yuv_packed_mono((uintptr_t)s.l, SWOY_LW(s), ff_dither_8x8_220[row & 7], 8,
                                 dst, ((size_t)width + 7) / 8, (uint8_t *)c->dither_error[0], error_bytes,
                                 width, s.mode, s.yp, diffuse, invert, HAVE_BIGENDIAN));
 }

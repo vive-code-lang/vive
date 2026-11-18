@@ -1,7 +1,9 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 /* Exercise registered audio filters with a reproducible multi-source schedule. */
 #include <fenv.h>
+#include <float.h>
 #include <inttypes.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +22,11 @@ typedef struct {
     AVFilterContext *ctx;
     int length, step, offset, closed;
 } Input;
+
+enum {
+    CHANGE_WEIGHTS = 1, CHANGE_NORMALIZE = 2, WEIGHT_FLAGS = 4,
+    PADDED_FRAMES = 8, LIMITED_FRAME = 16
+};
 
 static void check(int result)
 {
@@ -83,8 +90,35 @@ static void fill_sample(uint8_t *p, int width, int stream, int channel, int pos,
     }
 }
 
-static void push(Input *in, int stream, int turn, enum AVSampleFormat fmt, const AVChannelLayout *layout,
-                 int halfway, int multiply)
+static void seed_product_padding(AVFrame *f, int stream, int planar, int width, int limited)
+{
+    int channels = f->ch_layout.nb_channels;
+    int lanes = f->nb_samples * (planar ? 1 : channels), padded = FFALIGN(lanes, 16);
+    int backed = limited ? FFMIN(lanes + 2, padded) : lanes;
+    for (int p = 0; p < (planar ? channels : 1); ++p) {
+        uint8_t *data = f->extended_data[p];
+        for (int i = lanes; i < padded; ++i) {
+            /* Two backed tail samples overflow. Beyond the advertised buffer,
+             * infinity times zero exposes a read as FE_INVALID. */
+            double value = i < backed ? (stream ? 2.0 : (width == 4 ? FLT_MAX : DBL_MAX))
+                                      : (stream ? 0.0 : INFINITY);
+            if (width == 4) {
+                float single = value;
+                memcpy(data + i * width, &single, width);
+            } else {
+                memcpy(data + i * width, &value, width);
+            }
+        }
+        if (limited) {
+            AVBufferRef *buffer = av_frame_get_plane_buffer(f, p);
+            buffer->size = (size_t)(data - buffer->data) + backed * width;
+            f->linesize[0] = backed * width;
+        }
+    }
+}
+
+static void push(Input *in, int stream, int batch, enum AVSampleFormat fmt, const AVChannelLayout *layout,
+                 int halfway, int multiply, int observe_padding)
 {
     if (in->closed)
         return;
@@ -96,7 +130,7 @@ static void push(Input *in, int stream, int turn, enum AVSampleFormat fmt, const
     AVFrame *f = av_frame_alloc();
     f->format = fmt;
     f->sample_rate = 48000;
-    f->nb_samples = FFMIN(in->step + turn % 3, in->length - in->offset);
+    f->nb_samples = FFMIN(batch, in->length - in->offset);
     f->pts = timestamp(stream, in->offset);
     f->duration = 2 * f->nb_samples;
     check(av_channel_layout_copy(&f->ch_layout, layout));
@@ -108,6 +142,8 @@ static void push(Input *in, int stream, int turn, enum AVSampleFormat fmt, const
             fill_sample(p, width, stream, ch, in->offset + i, halfway, multiply);
         }
     }
+    if (multiply && observe_padding)
+        seed_product_padding(f, stream, planar, width, observe_padding & LIMITED_FRAME);
     in->offset += f->nb_samples;
     check(av_buffersrc_add_frame_flags(in->ctx, f, 0));
     av_frame_free(&f);
@@ -125,12 +161,46 @@ static void print_frame(AVFrame *f, int turn)
     putchar('\n');
 }
 
+static void observe_weight_commands(AVFilterContext *filter)
+{
+    static const char *const weights[] = {
+        "0 -0 1 -1", "nan(0x4234567800000) 1", "-nan(0x1234567800000) 1", "0.375 -0.625 2 3"
+    };
+    fenv_t saved;
+    feholdexcept(&saved);
+    for (size_t i = 0; i < FF_ARRAY_ELEMS(weights); ++i) {
+        feclearexcept(FE_ALL_EXCEPT);
+        check(avfilter_process_command(filter, "weights", weights[i], NULL, 0, 0));
+        printf("flags weights %x\n", (unsigned)fetestexcept(FE_ALL_EXCEPT));
+    }
+    fesetenv(&saved);
+}
+
+static int receive_frame(AVFilterContext *sink, AVFrame *out, int observe)
+{
+    if (!observe)
+        return av_buffersink_get_frame(sink, out);
+    fenv_t saved;
+    feholdexcept(&saved);
+    int status = av_buffersink_get_frame(sink, out);
+    unsigned flags = fetestexcept(FE_ALL_EXCEPT);
+    fesetenv(&saved);
+    if (observe & PADDED_FRAMES)
+        printf("flags receive %x\n", flags);
+    if ((observe & LIMITED_FRAME) && ((flags & FE_INVALID) || (status >= 0 && !(flags & FE_OVERFLOW)))) {
+        fprintf(stderr, "unexpected exceptions from a short audio plane: %x\n", flags);
+        exit(1);
+    }
+    return status;
+}
+
 static int scenario(int argc, char **argv)
 {
     if (argc < 9)
         return 2;
     const char *name = argv[1], *format = argv[2], *opts = argv[4];
     int commands = atoi(argv[5]), count = argc - 8;
+    int padding = commands & (PADDED_FRAMES | LIMITED_FRAME);
     const char *control = argv[7];
     int halfway = strcmp(control, "stream") != 0;
     int rounding = !strcmp(control, "up") ? FE_UPWARD : !strcmp(control, "down") ? FE_DOWNWARD :
@@ -165,19 +235,23 @@ static int scenario(int argc, char **argv)
     check(avfilter_graph_create_filter(&sink, avfilter_get_by_name("abuffersink"), "sink", NULL, NULL, graph));
     check(avfilter_link(filter, 0, sink, 0));
     check(avfilter_graph_config(graph, NULL));
+    if (commands & WEIGHT_FLAGS)
+        observe_weight_commands(filter);
     AVFrame *out = av_frame_alloc();
     for (int turn = 0; ; ++turn) {
-        if ((commands & 1) && turn == 2)
+        if ((commands & CHANGE_WEIGHTS) && turn == 2)
             check(avfilter_process_command(filter, "weights", "-0.5 1.5 0.25", NULL, 0, 0));
-        if ((commands & 2) && turn == 4)
+        if ((commands & CHANGE_NORMALIZE) && turn == 4)
             check(avfilter_process_command(filter, "normalize", "0", NULL, 0, 0));
         int open = 0;
         for (int i = 0; i < count; ++i) {
-            push(&inputs[i], i, turn, fmt, &layout, halfway, !strcmp(name, "amultiply"));
+            /* A complete first vector gives subsequent short frames known pool padding. */
+            int batch = (padding & PADDED_FRAMES) && !inputs[i].offset ? 16 : inputs[i].step + turn % 3;
+            push(&inputs[i], i, batch, fmt, &layout, halfway, !strcmp(name, "amultiply"), padding);
             open += !inputs[i].closed;
         }
         int status;
-        while ((status = av_buffersink_get_frame(sink, out)) >= 0) {
+        while ((status = receive_frame(sink, out, padding)) >= 0) {
             print_frame(out, turn);
             av_frame_unref(out);
         }

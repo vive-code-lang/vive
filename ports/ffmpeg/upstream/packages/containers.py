@@ -8,7 +8,7 @@ from . import Package
 
 packages = (
     Package("oggopus", "ogg/registered.patch", "libavformat/oggparseopus",
-            ogg.EXPORTS, ogg.library, ("--enable-demuxer=ogg",)),
+            ogg.CALLBACKS, ogg.library, ("--enable-demuxer=ogg",)),
     Package("ogglacing", "ogg/lacing.patch", "libavformat/oggdec",
             ogg.LACING, ogg.lacing_library, ("--enable-demuxer=ogg",)),
     Package("mkvseek", "matroska/seek/registered.patch", "libavformat/matroskadec",

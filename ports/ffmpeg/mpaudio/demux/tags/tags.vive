@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Xing, Info and VBRI tags from FFmpeg's libavformat/mp3dec.c.
-import ../../frame.vive
+import ../../header/observe.vive
 import fields.vive
 places: word
 arithmetic wrapping
@@ -138,10 +138,10 @@ private fn vbri job base frames declared -> frameCount streamSize
   tag_counts(job, count, bytes)?
   return count, bytes
 
-fn vbr_tags job base, fields:mutbytes version:mutbytes -> status
+fn vbr_tags writer job base, fields:mutbytes version:mutbytes -> status
   tag_begin(job)?
   raw = tag_dword(job)?
-  invoke mpa_header_fields raw fields frame else invalid
+  invoke mpa_observed_header raw fields writer frame else invalid
   if fields.u32le[0] != 3
     goto invalid
   rate = fields.u32le[4]

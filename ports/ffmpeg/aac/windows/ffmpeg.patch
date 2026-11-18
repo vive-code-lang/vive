@@ -25,7 +25,7 @@
   * Conduct IMDCT and windowing.
   */
 +#if CONFIG_LIBVIVE_AAC_WINDOWS
-+#include "window_adapter.h"
++#include "aac_synthesis_windows.h"
 +#else
  static void AAC_RENAME(imdct_and_windowing)(AACDecContext *ac, SingleChannelElement *sce)
  {

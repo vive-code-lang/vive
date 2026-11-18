@@ -8,11 +8,11 @@ arithmetic wrapping
 private ambient not_above f32.le
 private ambient db_exponent f64.native_expr x0 * bits(0x40026bb1bbb55516) / bits(0x4034000000000000)
 private ambient gain_exp f32.exp
-extern c noescape number token:bytes -> present raw suffix = vxc_number
-extern c diagnostic ctx kind index raw = vxc_option_error
-extern c publish_count ctx splits = vxc_set_splits
-extern c append_output ctx index -> code = vxc_append_output
-extern c formats job selection -> code = vxc_formats
+extern c noescape number token:bytes -> present raw suffix = ff_vive_crossover_number
+extern c diagnostic ctx kind index raw = ff_vive_crossover_option_error
+extern c publish_count ctx splits = ff_vive_crossover_set_splits
+extern c append_output ctx index -> code = ff_vive_crossover_append_output
+extern c formats job selection -> code = ff_vive_crossover_formats
 
 # av_strtok's delimiters are space and '|'. Its caller can read the mutated
 # AVOption after init, so terminate consumed tokens in their original buffer.

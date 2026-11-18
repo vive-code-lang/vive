@@ -20,4 +20,4 @@ def library(out, compiler, cc, runtime):
     procedures[MASK[0]] = "av1_hw_feature_masks"
     return archive_exports(out, compiler, runtime, cc, "av1_vdp_api.h", "libvive_av1_vdpau.a",
                            ((driver, JOBS, (driver,)), (arrays, ARRAYS, ()), (fields, MASK, ())),
-                           procedures=procedures)
+                           procedures=procedures, generated_header=True)

@@ -40,6 +40,9 @@ static int observe_broadcast(pthread_cond_t *cond)
 }
 #define pthread_cond_wait observe_wait
 #define pthread_cond_broadcast observe_broadcast
+#if CONFIG_LIBVIVE_THREADFRAME && CONFIG_LIBVIVE_PROGRESSFRAME
+#include "libavcodec/threadprogress.c"
+#endif
 #include "libavcodec/pthread_frame.c"
 #undef pthread_cond_wait
 #undef pthread_cond_broadcast

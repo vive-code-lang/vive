@@ -2,63 +2,66 @@
 # FFmpeg libavcodec/rkmppenc.c, Copyright (c) 2025 Zhao Zhili.
 places: word
 arithmetic wrapping
-extern c dimensions job width height pitch rows = ff_vive_rke_dimensions
+extern c inputs job -> width height pixel drm nv12 planar semi planar_code bug = ff_vive_rke_inputs
+extern c remember job pitch rows = ff_vive_rke_remember
 extern c format job layout = ff_vive_rke_format
 extern c colors job -> space primaries transfer range us up ut = ff_vive_rke_colors
 extern c rates job -> num den gop mode target buffer maximum minimum drop = ff_vive_rke_rates
-extern c set_space job value = ff_vive_rke_set_space
-extern c set_primaries job value = ff_vive_rke_set_primaries
-extern c set_transfer job value = ff_vive_rke_set_transfer
-extern c set_range job value = ff_vive_rke_set_range
-extern c set_in_flex job value = ff_vive_rke_set_in_flex
-extern c set_out_flex job value = ff_vive_rke_set_out_flex
-extern c set_in_num job value = ff_vive_rke_set_in_num
-extern c set_in_den job value = ff_vive_rke_set_in_den
-extern c set_out_num job value = ff_vive_rke_set_out_num
-extern c set_out_den job value = ff_vive_rke_set_out_den
-extern c set_gop job value = ff_vive_rke_set_gop
-extern c set_mode job value = ff_vive_rke_set_mode
-extern c set_target job value = ff_vive_rke_set_target
-extern c set_seconds job value = ff_vive_rke_set_seconds
-extern c set_maximum job value = ff_vive_rke_set_maximum
-extern c set_minimum job value = ff_vive_rke_set_minimum
-extern c set_drop job value = ff_vive_rke_set_drop
+extern c noescape signed job:word key:bytes value:word = ff_vive_rke_signed
+extern c noescape unsigned job:word key:bytes value:word = ff_vive_rke_unsigned
 
-fn rke_config job width height pixel drm nv12 planar semi planar_code bug -> status
+fn rke_strides job pitch rows
+  remember(job, pitch, rows)?
+  signed(job, "prep:hor_stride\0", pitch)?
+  signed(job, "prep:ver_stride\0", rows)?
+
+private fn positive x -> yes
+  return x != 0 && (x >> 63) == 0
+
+fn rke_config job -> status
+  width, height, pixel, drm, nv12, planar, semi, planar_code, bug = inputs(job)?
+  signed(job, "prep:width\0", width)?
+  signed(job, "prep:height\0", height)?
   pitch, rows = (width + 15) & 0xfffffff0, (height + 15) & 0xfffffff0
-  dimensions job width height pitch rows?
+  rke_strides(job, pitch, rows)?
   layout = semi
   if pixel != drm && pixel != nv12
     if pixel != planar return bug
     layout = planar_code
-  format job layout?
+  format(job, layout)?
+  signed(job, "prep:format\0", layout)?
   space, primaries, transfer, range, us, up, ut = colors(job)?
   if space != us
-    set_space job space?
+    signed(job, "prep:colorspace\0", space)?
   if primaries != up
-    set_primaries job primaries?
+    signed(job, "prep:colorprim\0", primaries)?
   if transfer != ut
-    set_transfer job transfer?
-  set_range job range?
-  set_in_flex job 0?
-  set_out_flex job 0?
+    signed(job, "prep:colortrc\0", transfer)?
+  signed(job, "prep:colorrange\0", range)?
+
+  # Rate control follows frame numbers and the declared frame rate.
+  signed(job, "rc:fps_in_flex\0", 0)?
+  signed(job, "rc:fps_out_flex\0", 0)?
   num, den, gop, mode, target, buffer, maximum, minimum, drop = rates(job)?
-  if num != 0 && den != 0 && (num >> 63) == 0 && (den >> 63) == 0
-    set_in_num job num?
-    set_in_den job den?
-    set_out_num job num?
-    set_out_den job den?
+  if positive(num)? && positive(den)?
+    signed(job, "rc:fps_in_num\0", num)?
+    signed(job, "rc:fps_in_denom\0", den)?
+    signed(job, "rc:fps_out_num\0", num)?
+    signed(job, "rc:fps_out_denom\0", den)?
   if (gop >> 63) == 0
-    set_gop job gop?
-  set_mode job mode?
-  if target != 0 && (target >> 63) == 0
-    set_target job target?
-    if (buffer >> 63) == 0 && buffer >= target
-      seconds = min((2 * buffer + target) / (2 * target), 60)
-      set_seconds job seconds?
-  if maximum != 0 && (maximum >> 63) == 0
-    set_maximum job maximum?
-  if minimum != 0 && (minimum >> 63) == 0
-    set_minimum job minimum?
-  set_drop job drop?
+    signed(job, "rc:gop\0", gop)?
+  unsigned(job, "rc:mode\0", mode)?
+  if positive(target)?
+    signed(job, "rc:bps_target\0", target)?
+    if positive(buffer)? && buffer >= target
+      seconds = (buffer + target / 2) / target
+      if seconds > 60
+        seconds = 60
+      signed(job, "rc:stats_time\0", seconds)?
+  if positive(maximum)?
+    signed(job, "rc:bps_max\0", maximum)?
+  if positive(minimum)?
+    signed(job, "rc:bps_min\0", minimum)?
+  unsigned(job, "rc:drop_mode\0", drop)?
   return 0
+

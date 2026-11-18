@@ -28,8 +28,8 @@ static for (tag, F, U, width, decode, from_wide, to_wide, half_bits, eps_bits, i
   (32, f32, u32, 4, read_f32, narrow32, widen32, 0x3f000000, 0x34000000, 0x7f800000, 0x80000000),
   (64, f64, u64, 8, read_f64, keep64, keep64, 0x3fe0000000000000, 0x3cb0000000000000, 0x7ff0000000000000, 0x8000000000000000)
 ]
-  extern c sin_{tag} arg -> bits = vde_sin{tag}
-  extern c hypot_{tag} real imag -> bits = vde_hypot{tag}
+  extern c sin_{tag} arg -> bits = ff_vive_dialoguenhance_sin{tag}
+  extern c hypot_{tag} real imag -> bits = ff_vive_dialoguenhance_hypot{tag}
   private ambient add_window_{tag} F.expr x0 + x1 * x2
   private ambient center_gain_{tag} F.expr x0 + x1 * x2 * x3
 

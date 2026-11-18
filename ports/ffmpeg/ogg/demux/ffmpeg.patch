@@ -27,21 +27,7 @@
 +#include "config.h"
  #include "libavutil/avassert.h"
  #include "libavutil/intreadwrite.h"
-@@ -42,4 +43,7 @@
- #define DECODER_BUFFER_SIZE MAX_PAGE_SIZE
- 
-+#if CONFIG_LIBVIVE_OGG_DEMUX
-+#include <ogg_demux/codecs.h>
-+#else
- static const struct ogg_codec * const ogg_codecs[] = {
-     &ff_skeleton_codec,
-@@ -60,4 +64,5 @@
-     NULL
- };
-+#endif
- 
- static int64_t ogg_calc_pts(AVFormatContext *s, int idx, int64_t *dts);
-@@ -65,4 +70,7 @@
+@@ -65,4 +66,7 @@
  static int ogg_restore(AVFormatContext *s);
  
 +#if CONFIG_LIBVIVE_OGG_DEMUX
@@ -49,17 +35,10 @@
 +#else
  static void free_stream(AVFormatContext *s, int i)
  {
-@@ -989,4 +997,9 @@
+@@ -989,4 +993,6 @@
  }
  
 +#endif
 +
-+#if CONFIG_LIBVIVE_OGG_DEMUX
-+#include <ogg_demux/format.h>
-+#else
  const FFInputFormat ff_ogg_demuxer = {
      .p.name         = "ogg",
-@@ -1003,2 +1016,3 @@
-     .read_timestamp = ogg_read_timestamp,
- };
-+#endif

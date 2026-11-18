@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg audio mixer, Copyright (c) 2012 Justin Ruggles.
 private ambient parse_narrow f32.from_f64
-private ambient sum_weight f32.native_expr x0 + select(x1 >= bits(0), x1, -x1)
+private ambient sum_weight f32.region_expr x0 + select(x1 >= bits(0), x1, -x1)
 places: word
 
 extern c parse_one ctx offset -> bits tail separator = vam_parse_one
 extern c write_weight ctx index bits = vam_write_weight
-extern c store_sum ctx bits = vam_store_sum
 extern c append_pad ctx index -> code = vam_append_pad
 extern c prepare_dsp_weights ctx = vam_prepare_dsp_weights
 extern c prepare_storage ctx = vam_prepare_storage
@@ -18,12 +17,20 @@ extern c report_format ctx = vam_report_format
 extern c has_fifos ctx -> yes = vam_has_fifos
 extern c free_fifo ctx index = vam_free_fifo
 
+# Update the native binary32 weight sum in its declared storage place.
+static for (entry, layout) in [(add_weight_le, u32le), (add_weight_be, u32be)]
+  private fn entry edit total:mutbytes, edit weight:f32
+    let prior next:f32
+    rep = total.layout[0]?
+    fp.from_bits prior rep ?
+    invoke sum_weight prior weight next ?
+    total.layout[0] = next.bits
+
 # FFmpeg's numeric option parser consumes one weight; the character following
 # it separates this number from the next one. The last parsed weight repeats.
-private fn parse_weights ctx inputs
-  let value sum next narrowed zero:f32, parsed:f64
-  fp.from_bits sum 0 ?
-  fp.from_bits zero 0 ?
+private fn parse_weights ctx inputs edit total:mutbytes big
+  let value narrowed:f32, parsed:f64
+  total.u32(big)[0] = 0
   current = 0x3f800000
   offset = 0
   reading = 1
@@ -40,26 +47,20 @@ private fn parse_weights ctx inputs
       drop bits, tail, separator
     write_weight ctx index current ?
     fp.from_bits value current ?
-    if (current & 0x7fffffff) > 0x7f800000
-      # The newest NaN weight determines the running sum's payload. Adding
-      # zero still applies the caller's quieting and default-NaN mode.
-      invoke sum_weight zero value next ?
+    if big
+      invoke add_weight_be total value ?
     else
-      invoke sum_weight sum value next ?
-    sum = next
-    drop next
+      invoke add_weight_le total value ?
     index +%= 1
-  bits = sum.bits
-  store_sum ctx bits ?
 
-fn amix_init ctx inputs oom -> code
+fn amix_init ctx inputs oom edit total:mutbytes big -> code
   index = 0
   while index < inputs
     ret = append_pad(ctx, index)?
     if (ret >> 63) != 0 return ret
     index +%= 1
   prepare_dsp_weights ctx else exhausted
-  parse_weights ctx inputs ?
+  invoke parse_weights ctx inputs total big ?
   return 0
   exhausted:
   return oom
@@ -78,8 +79,8 @@ fn amix_config ctx inputs oom -> code
   exhausted:
   return oom
 
-fn amix_command ctx inputs
-  parse_weights ctx inputs ?
+fn amix_command ctx inputs edit total:mutbytes big
+  invoke parse_weights ctx inputs total big ?
   reset_scales ctx ?
   scale_inputs ctx 0 ?
 

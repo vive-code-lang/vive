@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Snow block quadtree, adapted from FFmpeg by Michael Niedermayer.
+import ../snow_motion/tree.vive
 places: word
 arithmetic wrapping
 
@@ -18,47 +19,12 @@ private fn paint ctx at stride side level rgb mx my ref kind
     for bx in 0..side
       write_node(ctx,at + by*stride + bx,mx,my,ref,rgb,kind,level)?
 
-private fn axes packed -> x y
-  sext x packed 16
-  upper = packed >> 16
-  sext y upper 16
-
-private fn scaled packed ref refs:word scales:bytes big -> x y
-  ax,ay = axes(packed)?
-  if refs == 1 return ax,ay
-  factor = scales.u32(big)[4*(8*ref + (packed >> 32))]
-  vx,vy = ax*factor + 128,ay*factor + 128
-  sar x vx 8 32
-  sar y vy 8 32
-
-private fn median a b c -> result
-  sign = 0x8000000000000000
-  x,y,z = a ^ sign,b ^ sign,c ^ sign
-  return min(max(x,y),max(min(x,y),z)) ^ sign
-
-private fn prediction left top right ref refs:word scales:bytes big -> mx my
-  a,b = scaled(left,ref,refs,scales,big)?
-  c,d = scaled(top,ref,refs,scales,big)?
-  e,f = scaled(right,ref,refs,scales,big)?
-  return median(a,c,e)?,median(b,d,f)?
-
-private fn log_context value -> size
-  n = (2*value) | 1
-  clz leading n
-  return 63 - leading
-
-private fn difference_context a b -> size
-  d = a - b
-  if d >> 63
-    d = 0 - d
-  return log_context(d)?
-
 private fn leaf ctx stride side at level left top right lattr tattr refs planes:word scales:bytes big error -> status
   kind = read_code(ctx,1 + ((lattr >> 24) & 255) + ((tattr >> 24) & 255),0,0)?
   rgb = lattr & 0xffffff
   ref = 0
   if kind
-    mx,my = prediction(left,top,right,ref,refs,scales,big)?
+    mx,my = snow_tree_prediction(left,top,right,ref,refs,scales,big)?
     ld = read_code(ctx,32,1,1)?
     if ((ld + 255) & 0xffffffff) > 510 return error
     l = ((rgb & 255) + ld) & 255
@@ -70,16 +36,16 @@ private fn leaf ctx stride side at level left top right lattr tattr refs planes:
       rgb = l | ((((rgb >> 8) + cb) & 255) << 8) | ((((rgb >> 16) + cr) & 255) << 16)
   else
     if refs > 1
-      context = log_context(left >> 32)? + log_context(top >> 32)?
+      context = snow_tree_log(left >> 32)? + snow_tree_log(top >> 32)?
       ref = read_code(ctx,1152 + 32*context,1,0)?
     if ref >= refs
       invalid_reference(ctx)?
       return error
-    lx,ly = axes(left)?
-    tx,ty = axes(top)?
-    cx = difference_context(lx,tx)?
-    cy = difference_context(ly,ty)?
-    mx,my = prediction(left,top,right,ref,refs,scales,big)?
+    lx,ly = snow_tree_axes(left)?
+    tx,ty = snow_tree_axes(top)?
+    cx = snow_tree_delta_log(lx,tx)?
+    cy = snow_tree_delta_log(ly,ty)?
+    mx,my = snow_tree_prediction(left,top,right,ref,refs,scales,big)?
     base = 128 + 512*(ref != 0)
     dx = read_code(ctx,base + 32*cx,1,1)?
     dy = read_code(ctx,base + 32*cy,1,1)?
@@ -93,19 +59,10 @@ private fn leaf ctx stride side at level left top right lattr tattr refs planes:
 private fn tree ctx root_x root_y stride depth key refs planes:word scales:bytes big error -> status
   x,y,level = root_x,root_y,0
   visit:
-  shift = depth - level
-  side = 1 << shift
-  at = (x + y*stride) << shift
+  at,side,left,top,corner,diagonal = snow_tree_location(x,y,level,stride,depth)?
   if key
     paint(ctx,at,stride,side,level,0x808080,0,0,0,1)?
     return 0
-  missing = 0xffffffffffffffff
-  left = if x then at-1 else missing
-  top = if y then at-stride else missing
-  corner = if x && y then at-stride-1 else left
-  diagonal = corner
-  if y && ((x+1) << shift) < stride && (!(x & 1) || level == 0)
-    diagonal = at - stride + side
   lm,la = neighbor(ctx,left)?
   tm,ta = neighbor(ctx,top)?
   rm,ra = neighbor(ctx,diagonal)?

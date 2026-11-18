@@ -1,6 +1,17 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_aac_sbr.h>
+#include <aac_sbr_codebooks.h>
 #include "libavcodec/aac/aacdec_tab.h"
+
+bool ff_vive_aac_sbr_install_book(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_vive_aac_sbr_install_book(uint64_t handle, uint64_t index, uint64_t offset, uint64_t count, uint64_t depth)
+{
+    FFViveAACBooks *b = (FFViveAACBooks *)(uintptr_t)handle;
+    b->dest[index] = ff_vlc_init_tables_from_lengths(b->workspace, depth, count,
+                        (const int8_t *)&b->codes[offset][1], 2, &b->codes[offset][0],
+                        2, 1, b->bias[index], 0);
+    return true;
+}
 
 bool ff_vive_aac_sbr_symbol(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool ff_vive_aac_sbr_symbol(uint64_t reader, uint64_t pos, uint64_t table, uint64_t depth,
@@ -56,7 +67,7 @@ PS_SET(is34bands_old)
 bool ff_vive_ps_bits(uint64_t, uint64_t, uint64_t *);
 bool ff_vive_ps_skip(uint64_t, uint64_t);
 bool ff_vive_ps_pos(uint64_t, uint64_t *);
-bool ff_vive_ps_vlc(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_ps_vlc(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vive_ps_report(uint64_t, uint64_t, uint64_t, uint64_t);
 bool ff_vive_ps_read_parameter(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vive_ps_write_parameter(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
@@ -80,15 +91,9 @@ bool ff_vive_ps_pos(uint64_t ctx, uint64_t *value)
     *value = get_bits_count(&ps_reader(ctx)->bits);
     return true;
 }
-bool ff_vive_ps_vlc(uint64_t ctx, uint64_t table, uint64_t *value)
+bool ff_vive_ps_vlc(uint64_t ctx, uint64_t table, uint64_t width, uint64_t depth, uint64_t *value)
 {
-    GetBitContext *gb = &ps_reader(ctx)->bits;
-    if (table < huff_icc_df)
-        *value = (int64_t)get_vlc2(gb, vlc_ps[table], 9, 3);
-    else if (table < huff_ipd_df)
-        *value = (int64_t)get_vlc2(gb, vlc_ps[table], 9, 2);
-    else
-        *value = (int64_t)get_vlc2(gb, vlc_ps[table], 5, 1);
+    *value = (int64_t)get_vlc2(&ps_reader(ctx)->bits, vlc_ps[table], width, depth);
     return true;
 }
 

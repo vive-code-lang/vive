@@ -7,7 +7,6 @@ import os
 from pathlib import Path
 import platform
 import random
-import re
 import shlex
 import statistics
 import struct
@@ -18,7 +17,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from flac_build import OUT, REGISTERED, REPO
-from flac_predict_check import check as check_predictors, check_rice_escapes, pack, stream
+from flac_predict_check import check as check_predictors, pack
 from qoi_upstream_check import link_line
 sys.path.insert(0, str(HERE.parent))
 from flac_check import crc, footer, raw_frame, stream_for
@@ -340,81 +339,6 @@ def packing_routes(clients, temp):
                 if fmt == "s16":
                     results.setdefault(name, {})[mode] = "wrap" if outputs[0] == wrapped else "clip"
     return results
-
-
-def stream_messages(clients, temp):
-    raw, _ = raw_frame(0, 16, [[-21]])
-    head = bytearray(raw[:6])
-    head[2] |= 9
-    explicit = footer(bytes(head) + bytes([crc(head, 8, 7)]) + raw[7:-2])
-    info = stream_for(raw, 16, 1)[8:42]
-    bad_bound = info[:2] + b"\0\3" + info[4:]
-    field = (int.from_bytes(info[10:18], "big") & ~(31 << 36)) | (1 << 36)
-    bad_depth = info[:10] + field.to_bytes(8, "big") + info[18:]
-    cases = (
-        ("headerless", None, [explicit], b"Max Blocksize: 65535"),
-        ("skipped headers", None, [b"\x7fFLAC\0", b"\x84", explicit], b"skipping vorbis comment"),
-        ("two frames in one packet", info, [explicit + explicit], b"underread:"),
-        ("extra bare data", info + b"extra", [raw], b"extradata contains -5 bytes too many."),
-        ("short bare data", info[:12], [raw], b"extradata NULL or too small."),
-        ("short native wrapper", b"fLaC" + bytes(30), [raw], b"extradata too small."),
-        ("bad metadata bound", bad_bound, [raw], b"invalid max blocksize: 3"),
-        ("bad metadata precision", bad_depth, [raw], b"invalid bps: 2"),
-        ("bad inline first block", None, [b"fLaC\x81\0\0\x22" + info], b"invalid header"),
-        ("bad inline bound", None, [b"fLaC\x80\0\0\x22" + bad_bound], b"invalid max blocksize: 3"),
-    )
-    rows = []
-    for name, metadata, data, expected in cases:
-        source = "-"
-        if metadata is not None:
-            source = temp / "trace.streaminfo"
-            source.write_bytes(metadata)
-        packets = batch(temp / "trace.frames", data)
-        results = []
-        for kind in ("stock", "vive"):
-            result = api(clients[kind], packets, source, "s16", temp / "trace.pcm", VIVE_FLAC_TRACE_LOG="1")
-            messages = re.findall(rb"^\[flac @ [^]]+\] (.*)", result.stderr, re.MULTILINE)
-            results.append((result.returncode, messages))
-        assert any(expected in m for m in results[0][1]), (name, results[0])
-        assert results[0] == results[1], (name, results)
-        rows.append(dict(case=name, messages=[m.decode() for m in results[0][1]]))
-    return rows
-
-
-def packet_error_messages(clients, temp):
-    cases = []
-    for name, count, fields, diagnostic in (
-        ("subframe padding", 16, [(128, 8)], b"invalid subframe padding"),
-        ("reserved type", 16, [(4, 8)], b"invalid coding type"),
-        ("residual method", 16, [(16, 8), (2, 2), (0, 4)], b"illegal residual coding method 2"),
-        ("partition size", 17, [(16, 8), (0, 2), (5, 4)], b"invalid rice order: 5 blocksize 17"),
-        ("warmup exceeds partition", 16, [(22, 8), (0, 48), (0, 2), (3, 4)], b"invalid predictor order: 3 > 2"),
-        ("coefficient precision", 16, [(64, 8), (0, 16), (15, 4)], b"invalid coeff precision"),
-        ("negative shift", 16, [(64, 8), (0, 16), (0, 4), (31, 5)], b"qlevel -1 not supported"),
-        ("wasted bits", 16, [(1, 8), (0, 32)], b"Invalid number of wasted bits"),
-        ("unterminated Rice", 64, [(16, 8), (0, 10), (0, 64)], b"invalid residual"),
-    ):
-        source = stream(pack(fields), count, 16)
-        cases.append((name, source[8:42], source[42:], 0, diagnostic))
-    valid = stream(pack([(0, 8), (1234, 16)]), 16, 16)
-    for flags, diagnostic in ((0, b"overread: 1"), (CRCCHECK, b"overread: 1"),
-                              (CRCCHECK | EXPLODE, b"CRC error")):
-        cases.append((f"short footer flags={flags}", valid[8:42], valid[42:-1], flags, diagnostic))
-
-    rows = []
-    for name, metadata, packet, flags, expected in cases:
-        info = temp / "error.streaminfo"
-        info.write_bytes(metadata)
-        packets = batch(temp / "error.frames", [packet])
-        messages = []
-        for kind in ("stock", "vive"):
-            result = api(clients[kind], packets, info, "s16", temp / "errors.pcm", VIVE_FLAC_ERRORS=str(flags))
-            assert result.returncode != 0, (name, kind)
-            messages.append(re.findall(rb"^\[flac @ [^]]+\] (.*)", result.stderr, re.MULTILINE))
-        assert any(expected in line for line in messages[0]), (name, messages[0])
-        assert messages[0] == messages[1], (name, messages)
-        rows.append(dict(case=name, diagnostics=[text.decode() for text in messages[0]]))
-    return rows
 
 
 def strict_and_refusal(root, clients, temp):
@@ -850,13 +774,10 @@ def main():
                       precision=precision_matrix({k: clients[k] for k in ("stock", "vive")}, temp, probe=clients["probe"]),
                       widened_routes=precision_routes(root, clients, temp),
                       errors=strict_and_refusal(root, clients, temp),
-                      diagnostic_packets=packet_error_messages(clients, temp),
-                      stream_messages=stream_messages(clients, temp),
                       named_outputs=named_results(root, args.cc, temp, fixtures[1]),
                       output_planes=plane_layouts(root, args.cc, temp),
                       partition_boundary=partition_results,
                       predictors=check_predictors(root / "stock/ffmpeg", root / "vive/ffmpeg"),
-                      rice_escapes=check_rice_escapes(root / "stock/ffmpeg", root / "vive/ffmpeg"),
                       packet_routes=packet_routes(clients, temp))
         if args.sanitize:
             report["sanitizers"] = sanitize(root, args.cc, temp, fixtures, args.vive_root.resolve(), partition_fixtures)

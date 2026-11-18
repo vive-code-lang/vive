@@ -21,12 +21,11 @@
                               require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
 --- a/libavcodec/ffv1.h
 +++ b/libavcodec/ffv1.h
-@@ -81,4 +81,8 @@
+@@ -81,4 +81,7 @@
      int sx, sy;
  
 +#if CONFIG_LIBVIVE_FFV1_RICE
 +    int rice_refused;
-+    int rice_bytes;
 +#endif
      int run_index;
      int slice_coding_mode;
@@ -133,8 +132,8 @@
 +#if CONFIG_LIBVIVE_FFV1_RICE
 +    if (bits >= 1 && bits <= 19) {
 +        uint64_t value, consumed, next;
-+        if (sc->rice_bytes < 0 || !vive_ffv1_rice_get(gb->buffer, sc->rice_bytes, get_bits_count(gb),
-+                                                    (uint64_t)sc->rice_bytes * 8, bits, vive_ffv1_pack_state(state),
++        if (!vive_ffv1_packet_rice_get(gb->buffer, (size_t)get_bits_bytesize(gb, 1) + AV_INPUT_BUFFER_PADDING_SIZE, get_bits_count(gb),
++                                      VIVE_FFV1_INDEX_LIMIT(gb), bits, vive_ffv1_pack_state(state),
 +                                                    &value, &consumed, &next)) {
 +            sc->rice_refused = 1;
 +            return AVERROR_INVALIDDATA;
@@ -154,15 +153,6 @@
 +    *result = ret;
 +    return 0;
  }
- 
-@@ -427,4 +445,8 @@
-                       sc->c.bytestream_start + sc->ac_byte_count,
-                       (sc->c.bytestream_end - sc->c.bytestream_start - sc->ac_byte_count) * 8);
-+#if CONFIG_LIBVIVE_FFV1_RICE
-+        /* Slice length, error status and CRC are not residual bits. */
-+        sc->rice_bytes = get_bits_bytesize(&gb, 0) - 3 * !!(si || f->version > 2) - 5 * !!f->ec;
-+#endif
-     }
  
 @@ -474,4 +496,8 @@
      }

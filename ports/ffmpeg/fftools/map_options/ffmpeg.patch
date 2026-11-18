@@ -1,7 +1,6 @@
 --- a/fftools/ffmpeg_opt.c
 +++ b/fftools/ffmpeg_opt.c
-@@ -552,151 +552,14 @@
-     return parse_option(o, "codec:d", arg, options);
+@@ -553,150 +553,13 @@
  }
  
 +#include "ffmpeg_map_option_service.h"

@@ -1,17 +1,17 @@
 # T.81 Annex K, tables K.3–K.6. Abbreviated 8-bit MJPEG can omit the
 # standard Huffman tables. A stream's DHT replaces each entry independently.
 
-private table jpeg_std_dc_luma u8
+table jpeg_std_dc_luma u8
   0 1 5 1 1 1 1 1 1 0 0 0 0 0 0 0
   0 1 2 3 4 5 6 7 8 9 10 11
 end
 
-private table jpeg_std_dc_chroma u8
+table jpeg_std_dc_chroma u8
   0 3 1 1 1 1 1 1 1 1 1 0 0 0 0 0
   0 1 2 3 4 5 6 7 8 9 10 11
 end
 
-private table jpeg_std_ac_luma u8
+table jpeg_std_ac_luma u8
   0 2 1 3 3 2 4 3 5 5 4 4 0 0 1 125
   1 2 3 0 4 17 5 18 33 49 65 6 19 81 97 7
   34 113 20 50 129 145 161 8 35 66 177 193 21 82 209 240
@@ -26,7 +26,7 @@ private table jpeg_std_ac_luma u8
   249 250
 end
 
-private table jpeg_std_ac_chroma u8
+table jpeg_std_ac_chroma u8
   0 2 1 2 4 4 3 4 7 5 4 4 0 1 2 119
   0 1 2 3 17 4 5 33 49 6 18 65 81 7 97 113
   19 34 50 129 8 20 66 145 161 177 193 9 35 51 82 240

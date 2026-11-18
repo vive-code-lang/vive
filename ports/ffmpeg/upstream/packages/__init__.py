@@ -27,6 +27,11 @@ class Package:
     caller_conditions: tuple[tuple[str, ConfigFlags], ...] = ()
     caller_features: tuple[tuple[str, ConfigFlags, tuple[str, ...]], ...] = ()
 
+    # Products bundled by several standalone builds name their common source.
+    shared_products: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
+    configure_patches: tuple[str, ...] = field(default=(), kw_only=True)
+    native_gpl_pkgconfig: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
+    additional_components: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
     shared_headers: tuple[str, ...] = field(default=(), kw_only=True)
     co_compiled: tuple[tuple[str, "NativeLibrary"], ...] = field(default=(), kw_only=True)
 
@@ -73,8 +78,8 @@ def find_package(feature, module=None):
 
 def external_archive(build):
     """Use an adapter's separately linked roots so the registered caller can be inspected."""
-    def library(link, compiler, cc, runtime):
-        return build(link, runtime.parent, compiler, cc, local_exports=False)
+    def library(link, compiler, cc, runtime, *, local_exports=False):
+        return build(link, runtime.parent, compiler, cc, local_exports=local_exports)
     return library
 
 

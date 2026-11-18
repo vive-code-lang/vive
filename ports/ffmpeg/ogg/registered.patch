@@ -21,108 +21,20 @@
  enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
 --- a/libavformat/oggparseopus.c
 +++ b/libavformat/oggparseopus.c
-@@ -20,6 +20,10 @@
-  */
+@@ -33,6 +33,12 @@
+     int64_t cur_dts;
+ };
  
- #include <string.h>
 +#include "config.h"
 +#if CONFIG_LIBVIVE_OGGOPUS
-+#include "ogg_opus_registered.h"
-+#endif
- 
- #include "libavutil/intreadwrite.h"
- #include "libavutil/mem.h"
-@@ -42,14 +46,25 @@
- {
-     int channels;
-     int ret;
-+    unsigned pre_skip;
-+#if CONFIG_LIBVIVE_OGGOPUS
-+    uint64_t ch, pre;
-+
-+    if (!vive_ogg_opus_ident(packet, psize, &ch, &pre))
-+        return AVERROR_INVALIDDATA;
-+    channels = ch;
-+    pre_skip = pre;
-+#else
- 
-     if (psize < OPUS_HEAD_SIZE || (AV_RL8(packet + 8) & 0xF0) != 0)
-         return AVERROR_INVALIDDATA;
-+    channels = AV_RL8(packet + 9);
-+    pre_skip = AV_RL16(packet + 10);
-+#endif
- 
-     st->codecpar->codec_type = AVMEDIA_TYPE_AUDIO;
-     st->codecpar->codec_id   = AV_CODEC_ID_OPUS;
- 
--    channels = AV_RL8(packet + 9);
-     if (st->codecpar->ch_layout.nb_channels &&
-         channels != st->codecpar->ch_layout.nb_channels) {
-         av_log(avf, AV_LOG_ERROR, "Channel change is not supported\n");
-@@ -58,7 +73,7 @@
- 
-     st->codecpar->ch_layout.nb_channels = channels;
- 
--    priv->pre_skip        = AV_RL16(packet + 10);
-+    priv->pre_skip        = pre_skip;
-     st->codecpar->initial_padding = priv->pre_skip;
-     os->start_trimming = priv->pre_skip;
-     /*orig_sample_rate    = AV_RL32(packet + 12);*/
-@@ -89,18 +104,31 @@
-     struct oggopus_private *priv = os->private;
-     uint8_t *packet              = os->buf + os->pstart;
- 
-+#if CONFIG_LIBVIVE_OGGOPUS
-+    uint64_t kind;
-+#endif
-+
-     if (!priv) {
-         priv = os->private = av_mallocz(sizeof(*priv));
-         if (!priv)
-             return AVERROR(ENOMEM);
-     }
- 
-+#if CONFIG_LIBVIVE_OGGOPUS
-+    if (!vive_ogg_opus_header(packet, os->psize, os->flags & OGG_FLAG_BOS,
-+                              priv->need_comments, &kind))
-+        return AVERROR_INVALIDDATA;
-+    if (kind == 1)
-+        return parse_opus_header(avf, st, os, priv, packet, os->psize);
-+    if (kind == 2) {
-+#else
-     if (os->flags & OGG_FLAG_BOS)
-         return parse_opus_header(avf, st, os, priv, packet, os->psize);
- 
-     if (priv->need_comments) {
-         if (os->psize < 8 || memcmp(packet, "OpusTags", 8))
-             return AVERROR_INVALIDDATA;
-+#endif
-         ff_vorbis_stream_comment(avf, st, packet + 8, os->psize - 8);
-         priv->need_comments--;
-         return 1;
-@@ -109,6 +137,9 @@
-     return 0;
- }
- 
-+#if CONFIG_LIBVIVE_OGGOPUS
-+#include "ogg_opus_adapter.h"
-+#else
- static int opus_duration(uint8_t *src, int size)
- {
-     unsigned nb_frames  = 1;
-@@ -217,6 +248,11 @@
-     return 0;
- }
- 
-+#endif
-+
-+#if CONFIG_LIBVIVE_OGGOPUS
++#include <ogg_opus_registered.h>
++#include <ogg_opus_adapter.h>
 +#include <opus_registry.h>
 +#else
- const struct ogg_codec ff_opus_codec = {
-     .name             = "Opus",
-     .magic            = "OpusHead",
-@@ -225,3 +261,4 @@
+ #define OPUS_SEEK_PREROLL_MS 80
+ #define OPUS_HEAD_SIZE 19
+ 
+@@ -225,3 +231,4 @@
      .packet           = opus_packet,
      .nb_header        = 1,
  };

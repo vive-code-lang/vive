@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-rkmpp-encode use checked Rockchip MPP encoding [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_rkmpp_encode"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_rkmpp_encode && { require libvive_rkmpp_encode vive_rkmpp_encode.h vive_rke_payload -lvive_rkmpp_encode;
++                            avcodec_extralibs="$avcodec_extralibs libvive_rkmpp_encode_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/rkmppenc.c
++++ b/libavcodec/rkmppenc.c
+@@ -71,6 +71,9 @@
+     AV_PIX_FMT_NONE
+ };
+ 
++#if CONFIG_LIBVIVE_RKMPP_ENCODE
++#include "rke_host.h"
++#else
+ static av_cold int rkmpp_close_encoder(AVCodecContext *avctx)
+ {
+     RKMPPEncoderContext *ctx = avctx->priv_data;
+@@ -527,6 +530,7 @@
+     ctx->mpi->reset(ctx->enc);
+     ctx->eof_sent = true;
+ }
++#endif
+ 
+ static const AVCodecHWConfigInternal *const rkmpp_hw_configs[] = {
+     HW_CONFIG_ENCODER_FRAMES(DRM_PRIME, DRM),

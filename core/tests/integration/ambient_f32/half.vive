@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+private ambient widen f32.from_f16_bits
+private ambient narrow f32.to_f16_bits
+
+fn half_bits direction bits -> encoding
+  let value:f32
+  if direction == 0
+    invoke widen bits value ?
+    return value.bits
+  fp.from_bits value bits ?
+  return narrow(value)?

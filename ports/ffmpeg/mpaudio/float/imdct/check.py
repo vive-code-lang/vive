@@ -74,6 +74,31 @@ def grade(args, work):
     subprocess.run([cc,*flags,*san,*includes,HERE/'probe.c',*objects,*libs,'-o',exe],check=True)
     fused, _ = scalar_order(cc,opts,())
     subprocess.run([exe,str(fused),*([str(args.cpu)] if args.cpu is not None else [])],check=True)
+    if args.ambient:
+        host = args.host_emitted or work/'imdct-host.c'
+        if not args.host_emitted:
+            with host.open('wb') as out:
+                port = HERE.parent
+                subprocess.run([args.native,'export',HERE/'granule.vive','mp3_imdct_host','vive_mp3_imdct_host',
+                                '--use-module',port/'arithmetic.vive',port/'host_arithmetic.vive',
+                                '--trust-foreign-module',port/'host_arithmetic.vive','--trust-foreign-module',
+                                ROOT/'core/std/ambient_f32.vive'],stdout=out,check=True)
+        host_obj = work/'host.o'
+        subprocess.run([cc,*flags,*san,'-I',args.runtime,'-c',host,'-o',host_obj],check=True)
+        ambient = work/'ambient-probe'
+        direct = [host_obj,*objects]
+        profile = []
+        if args.order_object:
+            profile = ['-DVIVE_TEST_IMDCT_ORDER=1']
+            direct.append(args.order_object.resolve())
+        subprocess.run([cc,*flags,*san,*includes,*profile,HERE/'ambient_probe.c',*direct,
+                        *libs,'-o',ambient],check=True)
+        subprocess.run([ambient,str(fused)],check=True)
+        if args.samples:
+            from ports.ffmpeg.mpaudio.float.imdct.ambient_registered import run
+            stock_fused, _ = scalar_order(cc,tuple(shlex.split(os.environ.get('CFLAGS',''))),())
+            print(run(build,work/'ambient-media',obj,host_obj,args.samples.resolve(),stock_fused,san,
+                      args.order_object.resolve() if args.order_object else None))
     if args.samples:
         from ports.ffmpeg.mpaudio.float.imdct.registered import run
         stock_fused, _ = scalar_order(cc,tuple(shlex.split(os.environ.get('CFLAGS', ''))),())
@@ -91,6 +116,9 @@ if __name__ == '__main__':
     parser.add_argument('--scalar-flags',action='append',default=[],help='additional C compiler option for the direct scalar oracle')
     parser.add_argument('--sanitize',action='store_true')
     parser.add_argument('--cpu',type=int)
+    parser.add_argument('--ambient',action='store_true',help='compare directed and subnormal arithmetic and sticky flags')
+    parser.add_argument('--order-object',type=Path,help='registered x86 object containing the callback classifier')
+    parser.add_argument('--host-emitted',type=Path,help='ambient export produced on another host')
     parser.add_argument('--samples',type=Path,help='compare every observed granule and decoded PCM against stock')
     args = parser.parse_args()
     if args.work:

@@ -8,26 +8,11 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
-from avutil.backptr.build import recipe
 from h26x.hevc_cu.build import ROOTS, library
-from h26x.hevc_scaling.check import relink
+from upstream.native_probe import compile_unit, relink
 
 
-def compile_decoder(stock, source, unit, output, flags):
-    relative = Path("libavcodec/hevc/hevcdec.c")
-    command = recipe(stock, source / relative, str(relative.with_suffix(".o")))
-    for i, arg in enumerate(command):
-        if arg.endswith("/hevc/hevcdec.c"):
-            command[i] = unit
-        elif arg.endswith("/hevc/hevcdec.o"):
-            command[i] = output
-        elif arg.endswith("/hevc/hevcdec.d"):
-            command[i] = output.with_suffix(".d")
-    command[1:1] = [*flags, "-I", source / "libavcodec/hevc", "-I", source / "libavcodec"]
-    subprocess.run(command, cwd=stock, check=True)
-
-
-def compare_blocks(stock, source, original, link, archive, out, cc):
+def compare_blocks(stock, original, link, archive, out, cc):
     text = original.read_text()
     patched = (out / "source/libavcodec/hevc/hevcdec.c").read_text()
     start = patched.index("static av_always_inline void set_ct_depth(")
@@ -46,7 +31,7 @@ def compare_blocks(stock, source, original, link, archive, out, cc):
             probe = out / (mode + "-" + label)
             obj = probe.with_suffix(".o")
             flags = ["-I", out, "-I", link, "-DVIVE_TEST_CODING_TREE=" + str(int(mode == "checked"))]
-            compile_decoder(stock, source, HERE / (label + "_probe.c"), obj, flags)
+            compile_unit(stock, "libavcodec/hevc/hevcdec.c", HERE / (label + "_probe.c"), obj, flags)
             subprocess.run([cc, obj, *([archive] if mode == "checked" else []), "-o", probe], check=True)
             results.append(subprocess.run([probe], capture_output=True, check=True))
         a, b = results
@@ -74,12 +59,12 @@ def main():
     link = out / "link"
     archive = library(link, args.native.resolve(), args.cc, PORT.parents[1] / "core/runtime")
     obj = out / "hevcdec.o"
-    compile_decoder(stock, source, changed, obj, ["-DCONFIG_LIBVIVE_HEVC_CU=1", "-I", link])
+    compile_unit(stock, rel, changed, obj, ["-DCONFIG_LIBVIVE_HEVC_CU=1", "-I", link])
     imports = subprocess.check_output(["nm", "-u", obj], text=True)
     assert all("vive_" + name in imports for name in ROOTS)
     exe = out / "ffmpeg"
     relink(stock, obj, exe, (archive,))
-    compare_blocks(stock, source, source / rel, link, archive, out, args.cc)
+    compare_blocks(stock, source / rel, link, archive, out, args.cc)
     for stream in args.streams:
         command = ["-v", "error", "-threads", "1", "-f", "hevc", "-i", stream, "-map", "0:v", "-f", "framemd5", "-"]
         a, b = (subprocess.check_output([program, *command]) for program in (stock / "ffmpeg", exe))

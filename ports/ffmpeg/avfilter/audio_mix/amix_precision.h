@@ -2,36 +2,39 @@
 #ifndef VIVE_AMIX_PRECISION_H
 #define VIVE_AMIX_PRECISION_H
 #include <fenv.h>
-#include "libavutil/common.h"
+#include "libavutil/avconfig.h"
 #include "libavutil/float_dsp.h"
 #include "libavutil/intfloat.h"
+#include "amix_samples.h"
+#include "planar_cpu.h"
 
-/* FFmpeg selects both fused and separately rounded multiply-add kernels at
- * runtime. Measure the negotiated precision once, independently of CPU names
- * and build flags: (1 + e)^2 - (1 + 2e) retains e^2 only when fused. */
-static int amix_fused(const AVFloatDSPContext *dsp, int wide)
+bool vam_probe_mac(uint64_t handle, const uint8_t *src, size_t src_bytes, uint8_t *dst, size_t dst_bytes,
+                   uint64_t width, uint64_t gain)
 {
-    fenv_t saved;
-    int fused;
-    feholdexcept(&saved);
-    if (wide) {
-        _Alignas(64) double src[16], dst[16];
-        for (int i = 0; i < 16; ++i) {
-            src[i] = 0x1.0000000000001p0;
-            dst[i] = -0x1.0000000000002p0;
-        }
-        dsp->vector_dmac_scalar(dst, src, src[0], 16);
-        fused = dst[0] == 0x1p-104;
-    } else {
-        _Alignas(64) float src[16], dst[16];
-        for (int i = 0; i < 16; ++i) {
-            src[i] = 0x1.000002p0f;
-            dst[i] = -0x1.000004p0f;
-        }
-        dsp->vector_fmac_scalar(dst, src, src[0], 16);
-        fused = dst[0] == 0x1p-46f;
-    }
-    fesetenv(&saved);
-    return fused;
+    const AVFloatDSPContext *dsp = (const AVFloatDSPContext *)(uintptr_t)handle;
+    int count = (int)(src_bytes / width);
+    if (width == sizeof(float))
+        dsp->vector_fmac_scalar((float *)dst, (const float *)src, av_int2float(gain), count);
+    else
+        dsp->vector_dmac_scalar((double *)dst, (const double *)src, av_int2double(gain), count);
+    return true;
+}
+
+static bool amix_mac_profile(const AVFloatDSPContext *dsp, int wide, uint64_t *profile)
+{
+    _Alignas(64) union { float f[16]; double d[16]; } src, dst;
+    size_t width = wide ? sizeof(double) : sizeof(float);
+    bool probe_neon = !wide && vive_arm32_neon();
+    fenv_t caller;
+    /* Observe the kernel's payload choices even if the caller currently
+     * requests a canonical NaN. Each media operation uses its caller's mode. */
+    fegetenv(&caller);
+    fesetenv(FE_DFL_ENV);
+    if (probe_neon)
+        fesetround(FE_UPWARD);
+    bool ok = vive_amix_precision((uintptr_t)dsp, (uint8_t *)&src, width * 16, (uint8_t *)&dst,
+                                  width * 16, width, AV_HAVE_BIGENDIAN, probe_neon, profile);
+    fesetenv(&caller);
+    return ok;
 }
 #endif

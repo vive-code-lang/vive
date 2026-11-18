@@ -101,12 +101,15 @@ def unix(exe, work):
         args = ['opt:listen=1', 'opt:type=' + kind, 'opt:pkt_size=37']
         proc = subprocess.Popen([exe, 'unix:' + str(path), *args, 'r22', 'r22'],
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        while not path.exists() and proc.poll() is None:
-            time.sleep(.01)
-        if not path.exists():
-            raise AssertionError((kind, proc.communicate()))
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM if kind == 'datagram' else socket.SOCK_STREAM) as client:
-            client.connect(str(path))
+            while True:
+                try:
+                    client.connect(str(path))
+                    break
+                except (FileNotFoundError, ConnectionRefusedError):
+                    if proc.poll() is not None:
+                        raise AssertionError((kind, proc.communicate()))
+                    time.sleep(.01)
             if kind == 'datagram':
                 client.send(b'')
             client.sendall(PAYLOAD)

@@ -1,5 +1,11 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
+#ifdef VIVE_AVIOBUF_LOCAL
+#include VIVE_AVIOBUF_LOCAL
+#else
 #include <vive_aviobuf.h>
+#include "value-results/vive_avio_window_prefix.h"
+#include "value-results/vive_avio_buffered_word.h"
+#endif
 typedef struct BufferIO {
     AVIOContext *s;
     const uint8_t *src;
@@ -165,9 +171,23 @@ bool ff_vive_io_set_pos(uint64_t ref,uint64_t pos,uint64_t final)
 bool ff_vive_io_output_size(uint64_t ref,uint64_t *size) { *size=ffiocontext(buf_context(ref))->written_output_size;return true; }
 
 void avio_flush(AVIOContext *s) { BufferIO op={.s=s};vive_url_buf_flush((uintptr_t)&op); }
-void avio_w8(AVIOContext *s,int b) { BufferIO op={.s=s,.byte=b};vive_url_buf_write((uintptr_t)&op,1,1); }
 void ffio_fill(AVIOContext *s,int b,int64_t count) { BufferIO op={.s=s,.byte=b};vive_url_buf_write((uintptr_t)&op,count,1); }
-void avio_write(AVIOContext *s,const uint8_t *src,int n) { BufferIO op={.s=s,.src=src};vive_url_buf_write((uintptr_t)&op,n,0); }
+static av_noinline void write_across_buffers(AVIOContext *s,const uint8_t *src,int n)
+{
+    BufferIO op={.s=s,.src=src};
+    vive_url_buf_write((uintptr_t)&op,n,0);
+}
+void avio_write(AVIOContext *s,const uint8_t *src,int n)
+{
+    struct vive_avio_window_prefix_result window =
+        vive_avio_window_prefix(s->buf_end-s->buf_ptr,n,1,s->write_flag,s->direct,s->update_checksum!=NULL);
+    if (window.ok && window.out_moved) {
+        memcpy(s->buf_ptr,src,window.out_moved);
+        s->buf_ptr+=window.out_moved;
+        return;
+    }
+    write_across_buffers(s,src,n);
+}
 int64_t avio_seek(AVIOContext *s,int64_t offset,int whence)
 {
     if(!s)return AVERROR(EINVAL);
@@ -184,13 +204,21 @@ int avio_feof(AVIOContext *s)
     if(!s)return 0;
     BufferIO op={.s=s};uint64_t rc;return vive_url_buf_feof((uintptr_t)&op,&rc)?(int)rc:0;
 }
-int avio_r8(AVIOContext *s)
+static av_noinline int read_across_buffers(AVIOContext *s,uint8_t *dst,int n)
 {
-    BufferIO op={.s=s};uint64_t rc;return vive_io_next_byte((uintptr_t)&op,&rc)?(int)rc:0;
+    BufferIO op={.s=s,.dst=dst};uint64_t rc;
+    return vive_url_buf_read((uintptr_t)&op,n,0,&rc)?(int)rc:AVERROR_BUG;
 }
 int avio_read(AVIOContext *s,uint8_t *dst,int n)
 {
-    BufferIO op={.s=s,.dst=dst};uint64_t rc;return vive_url_buf_read((uintptr_t)&op,n,0,&rc)?(int)rc:AVERROR_BUG;
+    struct vive_avio_window_prefix_result window =
+        vive_avio_window_prefix(s->buf_end-s->buf_ptr,n,0,s->write_flag,s->direct,s->update_checksum!=NULL);
+    if (window.ok && window.out_moved) {
+        memcpy(dst,s->buf_ptr,window.out_moved);
+        s->buf_ptr+=window.out_moved;
+        return window.out_moved;
+    }
+    return read_across_buffers(s,dst,n);
 }
 int avio_read_partial(AVIOContext *s,uint8_t *dst,int n)
 {

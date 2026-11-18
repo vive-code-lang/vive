@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MPEG audio demuxing from FFmpeg's libavformat/mp3dec.c.
 import probe.vive
-import ../frame.vive
+import ../header/observe.vive
 
 places: word
 arithmetic wrapping
@@ -28,27 +28,27 @@ namespace mpa_demux
 
 # A short I/O read ends the scan. An invalid or free-format header leaves
 # the following byte available as a new candidate.
-private fn check job pos, fields:mutbytes -> size header
+private fn check writer job pos, fields:mutbytes -> size header
   where = demux_jump(job, pos)?
   if where >> 63 return 0 - 2, 0
   count, raw = demux_word(job)?
   if count >> 63 || count < 4 return 0 - 2, 0
-  invoke mpa_header_fields raw fields bytes else invalid
+  invoke mpa_observed_header raw fields writer bytes else invalid
   if bytes return bytes, raw
   invalid:
   return 0 - 1, 0
 
-private fn locate job origin, fields:mutbytes -> status
+private fn locate writer job origin, fields:mutbytes -> status
   i = 0
   while i < 65536
     at = origin + i
-    invoke check job at fields length raw ?
+    invoke check writer job at fields length raw ?
     if length == (0 - 2)
       demux_log(job, 0, 0, 0)?
       return 0 - 1094995529
     if !(length >> 63)
       next = at + length
-      invoke check job next fields size other ?
+      invoke check writer job next fields size other ?
       if !(size >> 63)
         first = stream_key(raw)?
         second = stream_key(other)?
@@ -60,7 +60,7 @@ private fn locate job origin, fields:mutbytes -> status
     i += 1
   return demux_jump(job, origin)?
 
-fn open job, fields:mutbytes -> status
+fn open writer job, fields:mutbytes -> status
   # All MPEG audio sample rates divide this time base.
   rc, origin, haveTags, seekable = demux_start(job, 14112000)?
   if rc >> 63 return rc
@@ -77,7 +77,7 @@ fn open job, fields:mutbytes -> status
   rc = demux_seekback(job, 65536 + 1792 + 4)?
   if rc >> 63 return rc
   start = demux_tell(job)?
-  base = locate(job, start, fields)?
+  base = locate(writer, job, start, fields)?
   if base >> 63 return base
   count = demux_indices(job)?
   i = 0
@@ -96,7 +96,7 @@ fn packet job filesize pos -> status
 
 # Three adjacent headers establish sync. Prefer the middle frame on the
 # requested side of the timestamp, using both neighbors to verify it.
-private fn sync job target backwards, fields:mutbytes -> position
+private fn sync writer job target backwards, fields:mutbytes -> position
   window = if target > 4096 then target - 4096 else 0
   if target >> 63
     window = 0
@@ -109,7 +109,7 @@ private fn sync job target backwards, fields:mutbytes -> position
     if !(pos >> 63)
       j, score, candidate = 0, 999, 0 - 1
       while j < 3
-        invoke check job pos fields length raw ?
+        invoke check writer job pos fields length raw ?
         if length == (0 - 2)
           demux_log(job, 2, pos, 0)?
           return 0 - 22
@@ -132,7 +132,7 @@ private fn sync job target backwards, fields:mutbytes -> position
   found:
   return demux_jump(job, best)?
 
-fn seek job stamp flags backwards fast toc useToc cbr duration headerBytes dataOffset frames frameDuration, fields:mutbytes -> status
+fn seek writer job stamp flags backwards fast toc useToc cbr duration headerBytes dataOffset frames frameDuration, fields:mutbytes -> status
   filesize = headerBytes
   if !filesize
     size = demux_filesize(job)?
@@ -152,7 +152,7 @@ fn seek job stamp flags backwards fast toc useToc cbr duration headerBytes dataO
   pos += dataOffset
   scaled = 1
   seek_frame:
-  at = sync(job, pos, backwards, fields)?
+  at = sync(writer, job, pos, backwards, fields)?
   if at >> 63 return at
   if cbr && scaled && frames && headerBytes
     delta = at - dataOffset

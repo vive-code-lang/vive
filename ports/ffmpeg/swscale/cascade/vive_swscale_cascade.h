@@ -23,7 +23,8 @@ bool ff_vive_swk_initialize(uint64_t r, uint64_t child, uint64_t filters, uint64
 bool ff_vive_swk_child_options(uint64_t r, uint64_t child, uint64_t ranges);
 bool ff_vive_swk_main(uint64_t r, uint64_t index);
 bool ff_vive_swk_clear(uint64_t r, uint64_t index);
-bool ff_vive_swk_exponent(uint64_t r, uint64_t *value);
+bool ff_vive_swk_gamma_value(uint64_t r, uint64_t value);
+bool ff_vive_swk_gamma_stage(uint64_t child);
 bool ff_vive_swk_own_curve(uint64_t child, uint64_t inverse, uint64_t exponent, uint64_t *ready);
 bool ff_vive_swk_rebuild_gamma(uint64_t child, uint64_t *code);
 bool ff_vive_swk_destroy(uint64_t r, uint64_t i);

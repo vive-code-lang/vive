@@ -246,7 +246,7 @@ arithmetic wrapping
 private fn name dst edit at, id
   expand SelectName(PutName)
 
-private fn write_header edit dst edit at, w h d m id
+fn write_header edit dst edit at, w h d m id
   at = dst.write(at, "P7\nWIDTH ")?
   pnm_put_uint(.., w)?
   at = dst.write(at, "\nHEIGHT ")?
@@ -259,7 +259,7 @@ private fn write_header edit dst edit at, w h d m id
   name(dst, edit at, id)?
   at = dst.write(at, "\nENDHDR\n")?
 
-private fn unpack_mono src dst edit to, width height
+fn unpack_mono src dst edit to, width height
   y = from = 0
   repeat
     x = 0

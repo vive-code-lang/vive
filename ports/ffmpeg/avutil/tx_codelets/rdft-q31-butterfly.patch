@@ -33,9 +33,3 @@
 +        tmp[2] = TX_RDFT_MULT(fact[7], (TX_RDFT_PAIR(sf.re) - sl.re));                    \
                                                                                 \
          if (mode == AV_TX_REAL_TO_REAL) {                                      \
-@@ -1829,4 +1839,5 @@
- DECL_RDFT_HALF(r2i,      AV_TX_REAL_TO_IMAGINARY, 0)
- DECL_RDFT_HALF(r2i_mod2, AV_TX_REAL_TO_IMAGINARY, 1)
-+
- 
- static av_cold int TX_NAME(ff_tx_dct_init)(AVTXContext *s,

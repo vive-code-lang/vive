@@ -12,7 +12,6 @@ ROOTS = {
     "coefficients.vive": ("snow_unpack_coefficients", "snow_expand_row", "snow_dequantize_row",
                           "snow_correlate_row", "snow_project_band"),
     "blocks.vive": ("snow_decode_blocks",),
-    "prediction.vive": ("snow_predict_slice", "snow_key_line"),
     "frame.vive": ("snow_copy_samples", "snow_scale_residual", "snow_decode_frame", "snow_decoder_close"),
 }
 FLAGS = ("--enable-encoder=snow", "--enable-decoder=snow,rawvideo",
@@ -27,5 +26,6 @@ def library(out, core, native, cc, cflags=(), local_exports=False):
 
 
 if __name__ == "__main__":
+    from upstream.packages.snow_motion import package as motion
     args = annexb_build.options(HERE, __doc__)
-    annexb_build.registered(args, HERE, FLAGS, library, unit="snowdec", groups=ROOTS, version3=False)
+    annexb_build.registered(args, HERE, FLAGS, library, unit="snowdec", groups=ROOTS, version3=False, companions=(motion,))

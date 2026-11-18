@@ -6,6 +6,9 @@
 #include <stddef.h>
 #include <stdint.h>
 #include "config.h"
+#if CONFIG_LIBVIVE_MPAUDIO
+#include "vive_mpa_scalar_order.h"
+#endif
 #include "libavcodec/dct32.h"
 #include "libavcodec/mpegaudiodsp.h"
 
@@ -23,8 +26,13 @@ void ff_dct32_float_avx(float *, const float *);
    callback determines the coefficient set and reflected pair order. */
 static inline int mp3_dct32_profile(const MPADSPContext *dsp)
 {
-    if (dsp->dct32_float == ff_dct32_float)
+    if (dsp->dct32_float == ff_dct32_float) {
+#if CONFIG_LIBVIVE_MPAUDIO
+        return VIVE_MPA_SCALAR_DCT_PROFILE;
+#else
         return 0;
+#endif
+    }
 #if ARCH_X86 && HAVE_SSE2_EXTERNAL
     if (dsp->dct32_float == ff_dct32_float_sse2)
         return 1;

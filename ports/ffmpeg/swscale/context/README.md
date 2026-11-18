@@ -1,6 +1,8 @@
 # Scaling contexts
 
-`sws_getContext` and `sws_getCachedContext` use the same [constructor](cache.vive).
+The [constructor](cache.vive) supplies `sws_alloc_context`, the private child
+builder, `sws_getContext` and `sws_getCachedContext`. A fresh handle receives
+FFmpeg’s AVOption defaults and initialized warning flags before use.
 The cache compares image geometry, formats, flags and two floating-point
 parameters. A hit preserves any active frame. On a miss, the caller gives up
 the old context even if its replacement cannot be allocated or initialized.
@@ -10,6 +12,8 @@ and initializes each slice. [Destruction](dispose.vive) releases those owners in
 FFmpeg's order, including contexts left partially initialized by a failed call.
 FFmpeg supplies public structures, allocator and frame ownership operations,
 thread startup and the per-slice scaling machinery.
+
+The [single-context constructor](single.vive) orders format admission, chroma geometry, sample storage, cascade selection and filter installation. It binds the row callbacks after both filter axes and the workspace have been initialized. Each failure follows the recovery rule of its stage. The constructor runs when the context, grid, cascade and filter-setup providers are enabled together. Inline-MMXEXT builds also use the fast-bilinear provider for segmented horizontal scaling.
 
 The [colorspace setter and getter](colors.vive) handle range changes, adjustment
 values and live pointers to coefficient tables. Converting between two YUV

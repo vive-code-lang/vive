@@ -50,7 +50,8 @@
 +#endif /* CONFIG_LIBVIVE_FFPLAY_SESSION */
  
  static int decode_interrupt_cb(void *ctx)
-@@ -3226,3 +3234,6 @@
+@@ -3225,4 +3233,7 @@
+ }
  
 +#if CONFIG_LIBVIVE_FFPLAY_SESSION
 +#include "ffplay_session_open.h"

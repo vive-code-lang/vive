@@ -3,18 +3,6 @@ places: word
 arithmetic wrapping
 namespace vkhwo
 
-private table limit_key u8
-  "limit_queues" 0
-end
-private table linear_key u8
-  "linear_images" 0
-end
-private table multiplane_key u8
-  "disable_multiplane" 0
-end
-private table host_key u8
-  "avoid_host_import" 0
-end
 
 extern c text name -> populated = ff_vkhwo_text
 extern c decimal name -> value consumed = ff_vkhwo_decimal
@@ -27,7 +15,7 @@ extern c extensions job -> status = ff_vkhwo_extensions
 extern c features job supported = ff_vkhwo_features
 extern c inspect_features job = ff_vkhwo_inspect_features
 extern c take_features job = ff_vkhwo_take_features
-extern c option job:word key:bytes -> present value = ff_vkhwo_option
+extern c noescape option job:word key:bytes -> present value = ff_vkhwo_option
 extern c queue_limit job value = ff_vkhwo_set_limit
 extern c linear job value = ff_vkhwo_set_linear
 extern c multiplane job value = ff_vkhwo_set_multiplane
@@ -72,7 +60,7 @@ fn open job requested force_single external_error -> result
   inspect_features job ?
   features job 0 ?
   take_features job ?
-  present, value = option(job, limit_key)?
+  present, value = option(job, "limit_queues\0")?
   if present
     queue_limit job value ?
   status = queues(job)?
@@ -85,17 +73,17 @@ fn open job requested force_single external_error -> result
     log_create job vk_status ?
     free_extensions job ?
     return external_error
-  present, value = option(job, linear_key)?
+  present, value = option(job, "linear_images\0")?
   if present
     linear job value ?
   single = force_single
   if !single
-    present, value = option(job, multiplane_key)?
+    present, value = option(job, "disable_multiplane\0")?
     if present
       single = value
   multiplane job single ?
   avoid = nvidia(job)?
-  present, value = option(job, host_key)?
+  present, value = option(job, "avoid_host_import\0")?
   if present
     avoid = value
   avoid_import job avoid ?

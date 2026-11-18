@@ -23,7 +23,7 @@ def library(link,native,cc,runtime=None):
     for header in ("allocation.h","vive_core.h"):
         shutil.copyfile(runtime/header,link/header)
     objects=[]
-    for name in ("ffv1_rice_put","ffv1_rice_get"):
+    for name in ("ffv1_rice_put","ffv1_rice_get","ffv1_packet_rice_get"):
         c,obj=link/(name+".c"),link/(name+".o")
         with c.open("w") as out:
             subprocess.run([native,"export",HERE/"rice.vive",name,"vive_"+name],stdout=out,check=True)

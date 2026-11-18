@@ -6,7 +6,7 @@ places: word
 
 arithmetic wrapping
 
-private fn rat_compare an ad bn bd -> out
+fn av_cmp_q an ad bn bd -> out
   diff = an * bd - bn * ad
   if diff != 0
     diff = diff ^ ad ^ bd
@@ -39,7 +39,7 @@ fn nearer_q n d an ad bn bd -> near
     direction = 1
   if y < key
     direction -= 1
-  cmp = rat_compare(bn, bd, an, ad)?
+  cmp = av_cmp_q(bn, bd, an, ad)?
   near = direction * cmp
 
 # The public ABI uses zero-denominator termination. Its adapter borrows the

@@ -15,6 +15,7 @@ def main():
         binary = Path(work) / "probe"
         for name, root, grants in (
             ("operations", "evaluate", [CORE / "std/ambient_f32.vive"]),
+            ("half", "half_bits", [HERE / "half.vive"]),
             ("wide", "evaluate64", [CORE / "std/ambient_f32.vive", CORE / "std/ambient_f64.vive", HERE / "wide.vive"]),
         ):
             source = work / (root + ".c")
@@ -25,7 +26,7 @@ def main():
             sources.append(source)
         for flags in ([], ["-ffp-contract=off"]):
             subprocess.run([os.environ.get("CC", "clang"), "-std=c11", "-O2", "-frounding-math", *flags,
-                            "-I", CORE / "runtime", *sources, HERE / "probe.c", HERE / "wide.c",
+                            "-I", CORE / "runtime", *sources, HERE / "probe.c", HERE / "wide.c", HERE / "half.c",
                             "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         policy = HERE / "policy.vive"

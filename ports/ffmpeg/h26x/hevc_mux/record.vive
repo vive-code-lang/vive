@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # ISO/IEC 14496-15 HEVC/L-HEVC configuration and Annex B sample packaging.
 import ../mux_nal.vive
+import ../nal_headers/header.vive
+import ../../bsf/padded_bits.vive
 
 places: word
 arithmetic wrapping
@@ -8,12 +10,8 @@ arithmetic wrapping
 extern c init_record job version width compatibility constraints segment = ff_vive_hmux_init
 extern c profile job space tier id compatibility constraints level = ff_vive_hmux_profile
 extern c layout job segment parallel chroma luma depth rate constant layers nested width = ff_vive_hmux_layout
-extern c open_bits job -> status = ff_vive_hmux_bits
-extern c take_bits job width -> value = ff_vive_hmux_take
-extern c cursor job -> at signed_remaining = ff_vive_hmux_cursor
-extern c advance job bytes = ff_vive_hmux_advance
-
-extern c source_unit job pos length -> status type layer = ff_vive_hmux_open_unit
+extern c visit_arrays job flags -> status = ff_vive_hmux_arrays
+extern c source_unit job pos length header_bits -> status wire = ff_vive_hmux_open_unit
 extern c release_unit job = ff_vive_hmux_release_unit
 extern c alpha job -> layer = ff_vive_hmux_alpha
 extern c reserve job slot -> status at = ff_vive_hmux_reserve
@@ -49,8 +47,9 @@ private fn add_unit job declared pos size flags -> status
   group = hevc_mux_group(declared)?
   if group == 5
     return 0
-  ret, kind, layer = source_unit(job, pos, size)?
+  ret, wire = source_unit(job, pos, size, 16)?
   guard ret < 0x80000000 else release
+  kind, layer = hevc_wire_fields(wire)?
   if (flags & 4) == 0 && layer != 0
     alpha_layer = alpha(job)?
     guard layer == alpha_layer else release
@@ -112,24 +111,24 @@ private fn read_header src:bytes job -> arrays
   n = src[22]
   return n
 
-private fn read_arrays src:bytes job flags -> status
-  ret = open_bits(job)?
-  guard ret < 0x80000000 else done
+fn hevc_mux_arrays src:bytes job flags end cap -> status
+  ret = 0
   arrays = read_header(src, job)?
+  pos = 23 * 8
   i = 0
   while i < arrays
-    first = take_bits(job, 8)?
-    count = take_bits(job, 16)?
+    first = ff_read_capped(src, edit pos, cap, 8)?
+    count = ff_read_capped(src, edit pos, cap, 16)?
     j = 0
     while j < count
-      size = take_bits(job, 16)?
-      at, remaining = cursor(job)?
+      size = ff_read_capped(src, edit pos, cap, 16)?
+      at = pos >> 3
       # FFmpeg returns the preceding result without serializing the record
       # when a declared payload extends past the padded bit reader.
-      guard remaining < 0x80000000, size <= remaining else done
+      guard at <= end, size <= (end - at) else done
       ret = add_unit(job, first & 63, at, size, flags | 2)?
       guard ret < 0x80000000 else done
-      advance job size ?
+      pos += size << 3
       j += 1
     i += 1
   ret = finish_record(job, flags | 2)?
@@ -151,7 +150,7 @@ fn hevc_mux_configuration src:bytes job flags -> status
     goto invalid
   init_record job 1 3 0xffffffff 0xffffffffffff 4097 ?
   if first == 1
-    ret = read_arrays(src, job, flags)?
+    ret = visit_arrays(job, flags)?
   else
     ret, count = visit_converted(job, flags, 1)?
     if ret < 0x80000000

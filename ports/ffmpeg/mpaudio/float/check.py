@@ -1,5 +1,6 @@
 """Grade the registered Layer III float DSP against the pinned stock FFmpeg."""
 import argparse
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -13,13 +14,28 @@ MPA = HERE.parent
 sys.path.insert(0, str(MPA.parents[2]))
 from ports.ffmpeg.mpaudio import check as registration
 from ports.ffmpeg.mpaudio.float.antialias_check import oracle
-from ports.ffmpeg.mpaudio.float.build import REGISTERED, install_window_order, native_order, objects
+from ports.ffmpeg.mpaudio.float.build import REGISTERED, install_window_order, objects
 from ports.ffmpeg.mpaudio.float.spectrum import compare as compare_spectrum
 from ports.ffmpeg.mpaudio.scalefactors_check import intensity_fixture
 from ports.ffmpeg.mpaudio.spectral_registered_check import make_command
 
 SYMBOLS = tuple("vive_" + name for name in REGISTERED)
+OBSERVED = tuple("vive_" + name for pair in (
+    ("mp3_requant_float", "mp3_requant_host"),
+    ("mp3_stereo_registered", "mp3_stereo_host"),
+    ("mp3_antialias_float", "mp3_antialias_host"),
+    ("mp3_imdct_float", "mp3_imdct_host"),
+    ("mp3_dct32_float", "mp3_dct32_host"),
+    ("mp3_float_window", "mp3_float_window_host"),
+) for name in pair)
+STAGES = ("requant", "stereo", "antialias", "hybrid", "dct", "window")
 SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-frame-pointer"]
+
+
+def ambient_counts(trace):
+    line, = (line for line in trace.splitlines() if line.startswith("AMBIENT "))
+    return dict(zip(STAGES, map(int, line.split()[1:]), strict=True))
+
 
 
 def client(build, output, cc, observed=False, instrumented=()):
@@ -28,9 +44,9 @@ def client(build, output, cc, observed=False, instrumented=()):
     objects = list(instrumented)
     if observed:
         mode = "sanitize" if instrumented else "observed"
-        redirect = ["-D" + symbol + "=__wrap_" + symbol for symbol in SYMBOLS]
+        redirect = ["-D" + symbol + "=__wrap_" + symbol for symbol in OBSERVED]
         objects.insert(0, registration.decoder_object(build, output.parent, "float", mode, redirect))
-        flags.extend("-D__real_" + symbol + "=" + symbol for symbol in SYMBOLS)
+        flags.extend("-D__real_" + symbol + "=" + symbol for symbol in OBSERVED)
     else:
         flags.append("-DVIVE_FLOAT_CPU_ONLY")
     libs = [build / name / (name + ".a") for name in ("libavformat", "libavcodec", "libavutil")]
@@ -51,7 +67,7 @@ def direct(stock, work, core, cc):
     subprocess.run([cc, "-O3", "-fno-signed-zeros", "-fno-math-errno", "-DREF_NAME=ref_antialias",
                     "-c", reference, "-o", stock_obj], check=True)
     compiled = objects(work / "san", core, cc, sanitize=True)
-    install_window_order(work, cc)
+    install_window_order(work, cc, src)
     fused = work / "fused.c"
     with fused.open("w") as stream:
         subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "butterfly.vive",
@@ -76,20 +92,18 @@ def mutant(build, work, core, cc, filename, before, after):
     dest.mkdir(exist_ok=True)
     text = filename.read_text()
     assert text.count(before) == 1
-    source = dest / filename.name
-    if filename.name == "requant.vive":
-        tree = dest / "source"
-        module = tree / "ports/ffmpeg/mpaudio/float"
-        module.mkdir(parents=True, exist_ok=True)
-        (tree / "core").mkdir(exist_ok=True)
-        shutil.copytree(MPA.parents[2] / "core/std", tree / "core/std", dirs_exist_ok=True)
-        shutil.copyfile(HERE / "requant.vive", module / filename.name)
-        source = module.parent / filename.name
-        entry = module / filename.name
-    else:
-        entry = source
-    source.write_text(text.replace(before, after))
-    compiled = objects(dest, core, cc, **{filename.stem: entry})
+    # Build the same package as the registered decoder. A mutation then reaches
+    # every importing root, including the alternate arithmetic used on refusal.
+    tree = dest / "fixture"
+    package = tree / "ports/ffmpeg/mpaudio"
+    shutil.copytree(MPA, package, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__", "results"))
+    if not (tree / "core").exists():
+        (tree / "core").symlink_to(MPA.parents[2] / "core", target_is_directory=True)
+    (package / filename.relative_to(MPA)).write_text(text.replace(before, after))
+    spec = importlib.util.spec_from_file_location("mutated_float_build", package / "float/build.py")
+    builder = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(builder)
+    compiled = builder.objects(dest, core, cc)
     link = make_command(build, "ffmpeg_g", "-W", "libavcodec/libavcodec.a")
     exe = dest / "ffmpeg"
     link[link.index("ffmpeg_g")] = exe
@@ -147,17 +161,18 @@ def main():
                     hybrid, = (line for line in pairs[-1][-1].splitlines() if line.startswith("HYBRID "))
                     hybrid_counts = [int(word) for word in hybrid.split()[1:]]
                     assert not hybrid_counts[-1] and bool(sum(hybrid_counts[:2])) == (codec == "mp3float")
+                    ambient = ambient_counts(pairs[-1][-1])
                     if codec == "mp3float":
                         assert sum(counts[0:3]) and sum(counts[3:6])
                         assert bool(counts[3]) == (cpu == "scalar") and bool(sum(counts[4:6])) == (cpu == "default")
                     else:
-                        assert not sum(counts)
+                        assert not sum(counts) and not any(ambient.values())
                     assert counts[-2:] == [0, 0]
                     rows.append(dict(input=label, codec=codec, format=fmt, cpu=cpu, status=status, pcm_bytes=len(pcm),
                                      packet_frame_owner_end=trace[-1], requant=rq_calls, escapes=[positive, negative],
                                      antialias=counts[:3], window=counts[3:6],
                                      stereo=stereo_calls, intensity_lines=intensity, dct=dct_counts[:3],
-                                     hybrid=hybrid_counts[:2]))
+                                     hybrid=hybrid_counts[:2], ambient=ambient))
         for scalar in (False, True):
             for codec in ("mp3float", "mp3"):
                 pcm = decode(stock / "ffmpeg", path, codec, scalar)
@@ -174,20 +189,21 @@ def main():
         assert any(x.startswith("REQUANT ") and x.endswith(" 1") for x in denied[-1].splitlines())
         assert any(x.startswith("DCT ") and x.endswith(" 1") for x in denied[-1].splitlines())
         assert any(x.startswith("HYBRID ") and x.endswith(" 1") for x in denied[-1].splitlines())
+        fallback = ambient_counts(denied[-1])
+        assert all(fallback[stage] for stage in ("requant", "antialias", "hybrid", "dct", "window"))
     assert any(row["intensity_lines"] for row in rows)
     intensity_control = registration.api(stock_api, "mp3float", "fltp", authored, work)
     for exe in (observed_api, san_api):
         refusal = registration.api(exe, "mp3float", "fltp", authored, work, {"VIVE_FLOAT_REFUSE": "1"})
         assert refusal[:3] == intensity_control[:3]
         assert any(line.startswith("STEREO ") and line.endswith(" 1") for line in refusal[-1].splitlines())
+        assert ambient_counts(refusal[-1])["stereo"]
     denied = [registration.api(exe, "mp3float", "fltp", example, work, {"VIVE_MPA_DENY_FRAME": "1"})
               for exe in (stock_api, checked_api, san_api)]
     assert denied[0][:3] == denied[1][:3] == denied[2][:3] and denied[0][0] == 23 and not denied[0][2]
     stock_pcm = decode(stock / "ffmpeg", example, "mp3float")
     mutations = []
-    butterfly = ("term = -ca", "term = ca") if native_order(args.cc)[0] else (
-        "(cs, ca, sub, low)", "(cs, ca, add, low)")
-    for source, before, after in ((HERE / "butterfly.vive", *butterfly),
+    for source, before, after in ((HERE / "butterfly.vive", "fp.from_bits x upper ?", "fp.from_bits x lower ?"),
                                   (HERE / "window.vive", "pcm.u32le[sample << 2] = word",
                                    "pcm.u32le[sample << 2] = word ^ 0x100"),
                                   (MPA / "requant.vive", "fp.of_word sample magnitude",

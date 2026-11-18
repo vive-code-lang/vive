@@ -1,31 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Replicate the nearest picture sample outside the coded rectangle.
+import ../../videodsp/edge.vive
 places: word
-arithmetic wrapping
-
-private fn clipped coordinate extent -> at
-  if (coordinate >> 63) != 0
-    return 0
-  return min(coordinate, extent - 1)
 
 fn hevc_inter_edge picture:bytes edit patch:mutbytes origin stride pitch x y w h width height shift
-  unit = 1 << shift
-  row = 0
-  while row < h
-    sy = clipped(y + row, height)?
-    source = origin + sy * stride
-    target = row * pitch
-    col = 0
-    while col < w
-      sx = clipped(x + col, width)?
-      at = source + sx * unit
-      dst = target + col * unit
-      if shift == 0
-        value = picture[at]
-        patch[dst] = value
-      else
-        # Copy both native-endian bytes without changing their order.
-        value = picture.u16le[at]
-        patch.u16le[dst] = value
-      col += 1
-    row += 1
+  video_edge_copy(picture, edit patch, origin, stride, 0, pitch, x, y, w, h, width, height, shift)?

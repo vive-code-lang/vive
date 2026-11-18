@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/prores_parser.c.
 import ../../../../core/std/word_align.vive
+import ../profile.vive
 
 places: word
 
@@ -9,19 +10,16 @@ places: word
 namespace prores
 
 private fn pixel tag flags edit alpha -> pixel
+  let profile sample_bits
   chroma = flags >> 6
   guard 2 <= chroma else unchanged
   alpha &= 15
   guard alpha <= 2 else unchanged
-  guard !(tag in [0x6f637061, 0x73637061, 0x6e637061, 0x68637061]) else ten
-  guard tag != 0x68347061 else twelve
-  guard tag == 0x78347061 -> twelve, unchanged
-  ten:
+  invoke prores_decode_profile tag profile sample_bits ?
+  guard profile < 6 else unchanged
   depth = 0
-  goto format
-  twelve:
-  depth = 4
-  format:
+  if sample_bits == 12
+    depth = 4
   chroma = chroma -% 2 <<% 1
   depth +%= chroma
   if alpha == 0 return depth +% 1

@@ -5,7 +5,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-bool vive_mpa_demux_vbr_tags(uint64_t job, uint64_t base, uint8_t *header, size_t header_size,
+bool vive_mpa_demux_vbr_tags(uint64_t writer, uint64_t job, uint64_t base, uint8_t *header, size_t header_size,
                              uint8_t *version, size_t version_size, uint64_t *status);
 
 bool ff_vive_mpa_tag_begin(uint64_t job);

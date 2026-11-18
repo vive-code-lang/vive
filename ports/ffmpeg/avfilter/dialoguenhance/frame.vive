@@ -3,13 +3,13 @@
 places: word
 arithmetic wrapping
 
-extern c dimensions link size hop = vde_dimensions
-extern c reserve_frame link slot count = vde_reserve_frame
-extern c window link -> scale = vde_window
-extern c start_tx link slot scale -> status = vde_start_tx
-extern c release_window ctx = vde_free_window
-extern c release_frame ctx slot = vde_free_frame
-extern c release_tx ctx slot = vde_free_tx
+extern c dimensions link size hop = ff_vive_dialoguenhance_dimensions
+extern c reserve_frame link slot count = ff_vive_dialoguenhance_reserve_frame
+extern c window link -> scale = ff_vive_dialoguenhance_window
+extern c start_tx link slot scale -> status = ff_vive_dialoguenhance_start_tx
+extern c release_window ctx = ff_vive_dialoguenhance_free_window
+extern c release_frame ctx slot = ff_vive_dialoguenhance_free_frame
+extern c release_tx ctx slot = ff_vive_dialoguenhance_free_tx
 
 fn dialogue_geometry rate -> size hop
   if rate > 100000 return 8192, 2048
@@ -47,14 +47,14 @@ fn dialogue_close ctx
 
 resource DialogueFrame raw:word
 places frame:DialogueFrame
-extern c new_frame link hop -> target = vde_new
-extern c release raw = vde_drop
-extern c analyse link source target ch = vde_analyse
-extern c transform link slot = vde_transform
-extern c spectral link = vde_spectral
-extern c synthesize link target = vde_synthesize
-extern c properties source target = vde_properties
-extern c send link raw -> status = vde_offer
+extern c new_frame link hop -> target = ff_vive_dialoguenhance_new
+extern c release raw = ff_vive_dialoguenhance_drop
+extern c analyse link source target ch = ff_vive_dialoguenhance_analyse
+extern c transform link slot = ff_vive_dialoguenhance_transform
+extern c spectral link = ff_vive_dialoguenhance_spectral
+extern c synthesize link target = ff_vive_dialoguenhance_synthesize
+extern c properties source target = ff_vive_dialoguenhance_properties
+extern c send link raw -> status = ff_vive_dialoguenhance_offer
 
 private fn discard take frame
   unpack frame raw
@@ -91,15 +91,15 @@ private fn deliver link source hop oom bug -> status
   discard input either
   return bug
 
-extern c output_status link -> code = vde_output_status
-extern c stop_input link code = vde_stop_input
-extern c take_input link hop -> source ! why = vde_take
-extern c upstream_status link -> code pts = vde_ack
-extern c publish link code pts = vde_publish
-extern c queued link -> count = vde_queued
-extern c ready link = vde_ready
-extern c wanted link = vde_wanted
-extern c request link = vde_request
+extern c output_status link -> code = ff_vive_dialoguenhance_output_status
+extern c stop_input link code = ff_vive_dialoguenhance_stop_input
+extern c take_input link hop -> source ! why = ff_vive_dialoguenhance_take
+extern c upstream_status link -> code pts = ff_vive_dialoguenhance_ack
+extern c publish link code pts = ff_vive_dialoguenhance_publish
+extern c queued link -> count = ff_vive_dialoguenhance_queued
+extern c ready link = ff_vive_dialoguenhance_ready
+extern c wanted link = ff_vive_dialoguenhance_wanted
+extern c request link = ff_vive_dialoguenhance_request
 
 # One activation consumes exactly one hop or the final short input. The
 # original filter ends at that input's timestamp without flushing its delay.

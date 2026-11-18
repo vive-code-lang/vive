@@ -92,9 +92,6 @@ bool vvactx_dsp(uint64_t ctx, uint64_t depth, uint64_t chroma)
     H264Context *h = avc_context(ctx)->h;
     ff_h264dsp_init(&h->h264dsp, depth, chroma);
     ff_h264chroma_init(&h->h264chroma, h->ps.sps->bit_depth_chroma);
-#if CONFIG_LIBVIVE_H264_MC_CHROMA && !HAVE_BIGENDIAN
-    vive_h264_mc_chroma_init(&h->h264chroma, h->ps.sps->bit_depth_chroma);
-#endif
     ff_h264qpel_init(&h->h264qpel, depth);
     ff_h264_pred_init(&h->hpc, AV_CODEC_ID_H264, depth, chroma);
     ff_videodsp_init(&h->vdsp, depth);

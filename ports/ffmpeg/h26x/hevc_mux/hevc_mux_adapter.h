@@ -8,7 +8,7 @@ typedef struct FFViveHevcMux {
     const uint8_t *input, *data;
     int size, converted_size;
     uint8_t *converted, *rbsp;
-    GetBitContext reader, unit;
+    GetBitContext unit;
     HEVCDecoderConfigurationRecord record;
     uint16_t included[NB_ARRAYS];
 } FFViveHevcMux;
@@ -61,50 +61,31 @@ bool ff_vive_hmux_layout(uint64_t j, uint64_t segment, uint64_t parallel, uint64
     return true;
 }
 
-bool ff_vive_hmux_bits(uint64_t j, uint64_t *status)
+bool ff_vive_hmux_arrays(uint64_t job, uint64_t flags, uint64_t *status)
 {
-    FFViveHevcMux *p = hmux(j);
-    int ret = init_get_bits8(&p->reader, p->input, p->size);
-    if (ret >= 0)
-        skip_bits_long(&p->reader, 23 * 8);
-    *status = (uint32_t)ret;
-    return true;
+    FFViveHevcMux *p = hmux(job);
+    GetBitContext gb;
+    int ret = init_get_bits8(&gb, p->input, p->size);
+    if (ret < 0) {
+        *status = (uint32_t)ret;
+        return true;
+    }
+    FFViveH26xBits bits = ff_vive_h26x_bits(&gb);
+    return vive_hevc_mux_arrays(bits.data, bits.bytes, job, flags, p->size, bits.limit, status);
 }
 
-bool ff_vive_hmux_take(uint64_t j, uint64_t width, uint64_t *value)
-{
-    *value = get_bits(&hmux(j)->reader, width);
-    return true;
-}
-
-bool ff_vive_hmux_cursor(uint64_t j, uint64_t *at, uint64_t *remaining)
-{
-    GetBitContext *gb = &hmux(j)->reader;
-    *at = get_bits_count(gb) / 8;
-    *remaining = (uint32_t)(get_bits_left(gb) / 8);
-    return true;
-}
-
-bool ff_vive_hmux_advance(uint64_t j, uint64_t bytes)
-{
-    skip_bits_long(&hmux(j)->reader, bytes * 8);
-    return true;
-}
-
-bool ff_vive_hmux_open_unit(uint64_t j, uint64_t at, uint64_t size,
-                            uint64_t *status, uint64_t *type, uint64_t *layer)
+bool ff_vive_hmux_open_unit(uint64_t j, uint64_t at, uint64_t size, uint64_t header_bits,
+                            uint64_t *status, uint64_t *wire)
 {
     FFViveHevcMux *p = hmux(j);
     uint32_t len = 0;
     p->rbsp = ff_nal_unit_extract_rbsp(p->data + at, size, &len, 2);
     int ret = p->rbsp ? init_get_bits8(&p->unit, p->rbsp, len) : AVERROR(ENOMEM);
     *status = (uint32_t)ret;
-    *type = *layer = 0;
+    *wire = 0;
     if (ret >= 0) {
-        skip_bits1(&p->unit);
-        *type = get_bits(&p->unit, 6);
-        *layer = get_bits(&p->unit, 6);
-        skip_bits(&p->unit, 3);
+        *wire = AV_RB16(p->rbsp);
+        ff_vive_h26x_at(&p->unit, header_bits);
     }
     return true;
 }

@@ -69,12 +69,6 @@ static int vive_build_matrix(const AVChannelLayout *in, const AVChannelLayout *o
     return 0;
 }
 
-bool ff_vive_swr_lrintf(uint64_t bits, uint64_t *result)
-{
-    *result = (uint32_t)lrintf(av_int2float((uint32_t)bits));
-    return true;
-}
-
 static unsigned vive_width(unsigned mode)
 {
     return mode == SWR_MIX_S16 || mode == SWR_MIX_PACKED_S16 ? 2 : mode == SWR_MIX_DBL ? 8 : 4;
@@ -170,7 +164,7 @@ static int vive_prepare_matrix(SwrContext *s)
         if (!vive_swr_matrix_prepare((const uint8_t *)s->matrix[i], sizeof(s->matrix[i]),
                                      s->matrix_ch[i], sizeof(s->matrix_ch[i]),
                                      (uint8_t *)s->matrix_flt[i], sizeof(s->matrix_flt[i]),
-                                     native, count*width, count, mode, sizeof(long) < 8,
+                                     native, count*width, count, mode,
                                      HAVE_BIGENDIAN, clip, &clip, &shift) ||
             !vive_swr_matrix_plan((const uint8_t *)s->matrix[i], sizeof(s->matrix[i]),
                                   s->matrix_ch[i], sizeof(s->matrix_ch[i]), i,

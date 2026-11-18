@@ -20,7 +20,7 @@
  enabled lv2               && require_pkg_config lv2 lilv-0 "lilv/lilv.h" lilv_world_new
  enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
  enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
-+enabled libvive_aac_parser && { require libvive_aac_parser vive_aacparser.h vive_aacp_plan -lvive_aac_parser
++enabled libvive_aac_parser && { require libvive_aac_parser vive_m4a.h vive_m4a_config -lvive_aac_parser
 +                                avcodec_extralibs="$avcodec_extralibs libvive_aac_parser_extralibs"; }
  enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
  enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
@@ -118,3 +118,16 @@
  int avpriv_mpeg4audio_get_config2(MPEG4AudioConfig *c, const uint8_t *buf,
                                    int size, int sync_extension, void *logctx)
  {
+--- a/libavcodec/parser.c
++++ b/libavcodec/parser.c
+@@ -301,6 +301,10 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_AAC_PARSER
++#include "aac_parser_services.h"
++#endif
++
+ av_cold void ff_parse_close(AVCodecParserContext *s)
+ {
+     ParseContext *pc = s->priv_data;

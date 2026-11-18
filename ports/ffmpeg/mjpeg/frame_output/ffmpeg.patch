@@ -18,7 +18,7 @@
 @@ -2379,3 +2379,7 @@
  
 +#if CONFIG_LIBVIVE_MJPEG_OUTPUT
-+#include "output_adapter.h"
++#include "mjpeg_output_adapter.h"
 +#endif
 +
  static void reset_icc_profile(MJpegDecodeContext *s)

@@ -4,6 +4,9 @@
 #include "libavcodec/h264_levels.h"
 #include "libavcodec/h265_profile_level.h"
 
+int check_avc_descriptors(void);
+int check_hevc_descriptors(void);
+
 const H264LevelDescriptor *stock_avc(int, int64_t, int, int, int, int);
 const H265ProfileDescriptor *stock_profile(const H265RawProfileTierLevel *);
 const H265LevelDescriptor *stock_hevc(const H265RawProfileTierLevel *, int64_t, int, int, int, int, int, int);
@@ -22,6 +25,8 @@ static int same_name(const char *a, const char *b)
 
 int main(void)
 {
+    if (check_avc_descriptors() || check_hevc_descriptors())
+        return 4;
     const int profiles[] = { 0, 66, 77, 88, 100, 110, 122, 244, 44, 255 };
     const int sizes[] = { -16, -1, 0, 1, 16, 31, 64, 176, 720, 1080, 2048, 4320, 8192 };
     const int bitrates[] = { -1, 0, 64000, 76801, 120000, 2000000, 50000000, 360000000 };

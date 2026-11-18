@@ -1,77 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg RealVideo 3 decoder syntax, copyright 2007 Konstantin Shishkov.
 import modes.vive
-import ../bsf/padded_bits.vive
+import ../bitstream/msb_codes.vive
+import ../rv34_slice.vive
 import ../bitstream/msb_state.vive
 places: word
 arithmetic wrapping
-
-# show_bits_long(32) also refills a cached reader. The codebook only
-# needs the first nine bits of that window.
-private fn group_prefix src:bytes state:mutbytes -> prefix
-  mode = state[20]
-  ptr = state.u32le[8]
-  if (mode & 1) == 0
-    return bsf_read_padded(src, edit ptr, 9)?
-  valid = state.u32le[12]
-  cache = state.u64le[0]
-  if valid < 32
-    end = state.u32le[16]
-    if (mode & 2) != 0 || ptr < ((end + 7) >> 3)
-      add = Word(src.u32be[ptr])
-      cache |= add << (32 - valid)
-      state.u32le[8] = ptr + 4
-      state.u32le[12] = valid + 32
-      state.u64le[0] = cache
-  return cache >> 55
-
-# get_bits(1) refills 32 bits, whereas get_bits1 refills 64. Only the
-# variable-width reference-picture field can call the former with width 1.
-private fn field src:bytes state:mutbytes width -> value
-  if width == 1 && (state[20] & 1) != 0 && state.u32le[12] == 0
-    prefix = group_prefix(src, state)?
-    drop prefix
-    if state.u32le[12] == 0
-      state.u32le[12] = 1
-  return ff_msb_take(src, state, width)?
-
-# The interleaved Exp-Golomb code alternates continuation bits with payload.
-private fn interleaved src:bytes state:mutbytes -> code
-  value = 1
-  first = 1
-  chunk = group_prefix(src, state)?
-  repeat
-    for pair in 0..4
-      bit = 8 - 2 * pair
-      if (chunk >> bit) & 1
-        ff_msb_skip(src, state, 2 * pair + 1)?
-        return (value - 1) & 0xffffffff
-      value = ((value << 1) + ((chunk >> (bit - 1)) & 1)) & 0xffffffff
-    if first && (chunk & 1)
-      ff_msb_skip(src, state, 9)?
-      return value - 1
-    first = 0
-    ff_msb_skip(src, state, 8)?
-    chunk = group_prefix(src, state)?
-    mode = state[20]
-    pos = state.u32le[8]
-    end = state.u32le[16]
-    if mode & 1
-      remaining = (end + Word(state.u32le[12]) - 8 * pos) & 0xffffffff
-      done = remaining == 0 || remaining >= 0x80000000
-    else
-      done = value >= 0x08000000 || ((mode & 2) == 0 && pos >= end + 8)
-  until done
-  return (value - 1) & 0xffffffff
-
-private fn address_bits width height -> bits
-  count = ((width + 15) >> 4) * ((height + 15) >> 4)
-  if count <= 48 return 6
-  if count <= 99 return 7
-  if count <= 396 return 9
-  if count <= 1584 return 11
-  if count <= 6336 return 13
-  return 14
 
 fn rv30_slice src extra:bytes state:mutbytes orig_width orig_height max_rpr -> fault typ quant pts width height start rpr
   frame = q = stamp = w = h = offset = index = 0
@@ -89,7 +23,7 @@ fn rv30_slice src extra:bytes state:mutbytes orig_width orig_height max_rpr -> f
   if max_rpr > 1
     clz zeros max_rpr
     length = 64 - zeros
-  index = field(src, state, length)?
+  index = ff_msb_field(src, state, length)?
   if index == 0
     w, h = orig_width, orig_height
   else
@@ -97,15 +31,14 @@ fn rv30_slice src extra:bytes state:mutbytes orig_width orig_height max_rpr -> f
     if extra.len < 8 + 2 * index return 3, frame, q, stamp, w, h, offset, index
     w = Word(extra[6 + index * 2]) << 2
     h = Word(extra[7 + index * 2]) << 2
-  bits = address_bits(w, h)?
-  offset = ff_msb_take(src, state, bits)?
+  offset = rv34_slice_address(src, state, w, h)?
   ff_msb_skip(src, state, 1)?
   return 0, frame, q, stamp, w, h, offset, index
 
 fn rv30_intra src:bytes state:mutbytes edit predictors:mutbytes stride -> fault
   for y in 0..4
     for pair in 0..2
-      n = interleaved(src, state)?
+      n = ff_msb_interleaved_ue(src, state)?
       pair_code = (n << 1) & 0xffffffff
       if pair_code > 160 return 1
       for k in 0..2
@@ -126,7 +59,7 @@ private table b_type u8
 end
 
 fn rv30_mb_type src:bytes state:mutbytes backward -> kind warning
-  code = interleaved(src, state)?
+  code = ff_msb_interleaved_ue(src, state)?
   if code > 11 return 0xffffffffffffffff, 2
   warn = 0
   if code > 5

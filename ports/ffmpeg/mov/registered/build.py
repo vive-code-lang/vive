@@ -1,4 +1,4 @@
-"""Build registered MOV size-table callbacks inside pinned FFmpeg 8.1.1."""
+"""Build registered MOV sample table and packet callbacks inside pinned FFmpeg 8.1.1."""
 import argparse
 import os
 from pathlib import Path
@@ -10,26 +10,37 @@ HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[3] / "core"
 sys.path.insert(0, str(HERE.parents[1]))
 from upstream.build import prepare
+from avutil.local_exports import archive_exports
 
-NAMES = ("mov_unpack_sizes",)
+MODULES = {
+    "sizes": ("mov_unpack_sizes",),
+    "run_clock": ("mov_stts_run",),
+    "ctts_run": ("mov_ctts_run",),
+    "sync_sample": ("mov_sync_sample",),
+    "packet_flags": ("mov_packet_flags",),
+    "mp3_packet": ("mov_mp3_parser",),
+    "handbrake": ("mov_handbrake_version",),
+    "audio_group": ("mov_audio_group",),
+    "lossless": ("mov_alac_config", "mov_flac_header"),
+    "cover": ("mov_cover_type",),
+}
+NAMES = tuple(name for names in MODULES.values() for name in names)
 BASE = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
         "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-version3",
-        "--enable-protocol=file,pipe", "--enable-demuxer=mov", "--enable-muxer=data,adts",
-        "--enable-decoder=h264,aac", "--enable-parser=h264,aac"]
+        "--enable-protocol=file,pipe", "--enable-demuxer=mov,caf", "--enable-muxer=data,adts,mov,mp4,mp3,caf",
+        "--enable-decoder=h264,aac,mpeg4,mp3,mp3float,pcm_*,adpcm_ima_qt,adpcm_ima_wav,alac,flac,png,mjpeg,bmp",
+        "--enable-parser=h264,aac,mpeg4video,mpegaudio,flac"]
 
 
 def library(link, native, cc, runtime=None, source=None):
     inc = link / "include"
     inc.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(HERE / "mov_sample_sizes.h", inc / "mov_sample_sizes.h")
-    c = link / "mov_unpack_sizes.c"
-    with c.open("wb") as out:
-        subprocess.run([native, "export", source or HERE / "sizes.vive", NAMES[0], "vive_" + NAMES[0]], stdout=out, check=True)
-    obj = c.with_suffix(".o")
-    subprocess.run([cc, "-O2", "-fPIC", "-I", runtime or CORE / "runtime", "-c", c, "-o", obj], check=True)
-    lib = link / "libvive_mov.a"
-    subprocess.run(["ar", "rcs", lib, obj], check=True)
-    return lib
+    modules = {stem: HERE / (stem + ".vive") for stem in MODULES}
+    if source is not None:
+        modules["sizes"] = source
+    return archive_exports(link, native, runtime or CORE / "runtime", cc, "include/mov_sample_sizes.h",
+                           "libvive_mov.a", ((modules[stem], names, ()) for stem, names in MODULES.items()))
 
 
 def build(out, archive, mode, native, cc, runtime, jobs):
@@ -48,13 +59,13 @@ def build(out, archive, mode, native, cc, runtime, jobs):
         link = out / ("link-" + mode)
         source = HERE / "sizes.vive"
         if mode == "mutant":
-            site = "call mov_size_field src zero i bits value ?"
+            site = "    value = mov_size_field(src, 0, ..)?"
             text = source.read_text()
             if text.count(site) != 1:
                 raise ValueError("cannot identify size decoding")
             source = dest / "mutant.vive"
             text = text.replace("import ../size_field.vive", "import " + os.path.relpath(HERE.parent / "size_field.vive", dest))
-            source.write_text(text.replace(site, site + "\n  shr value value 1"))
+            source.write_text(text.replace(site, site + "\n    value >>= 1"))
         library(link, native, cc, runtime, source)
         (src / "libavformat/mov.c").touch()
         flags += ["--enable-libvive-mov", "--extra-cflags=-I" + str(link / "include"), "--extra-ldflags=-L" + str(link)]

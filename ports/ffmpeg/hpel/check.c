@@ -1,4 +1,5 @@
 /* Compare the installed HpelDSP table against every checked callback. */
+#include "config.h"
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -55,7 +56,10 @@ int main(void)
                         first[i] = second[i] = random_word(&state) >> 24;
                     }
                     const uint8_t *s = source + at + trial % 5;
-                    ref(first + at, s, stride, h); got(second + at, s, stride, h);
+                    /* Different columns in one plane have overlapping envelopes. */
+                    int shared = trial >= 48;
+                    ref(first + at, shared ? first + at + 32 : s, stride, h);
+                    got(second + at, shared ? second + at + 32 : s, stride, h);
                     if (memcmp(first, second, capacity)) {
                         unsigned i = 0; while (first[i] == second[i]) i++;
                         fprintf(stderr, "cpu=%d exact=%d op=%d width=%d phase=%d stride=%d h=%d "

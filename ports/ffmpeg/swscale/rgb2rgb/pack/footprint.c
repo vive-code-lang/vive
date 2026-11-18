@@ -97,6 +97,30 @@ static int folded(int padded, int direct)
     return rc;
 }
 
+/* A raw plane cannot lend the bytes preceding its first visible sample. */
+static int raw_origin(void)
+{
+#if ARCH_PPC && HAVE_ALTIVEC
+    if (av_get_cpu_flags() & AV_CPU_FLAG_ALTIVEC) {
+        _Alignas(32) uint8_t y[48], u[32], v[32], out[32];
+        for (int i = 0; i < 48; i++) y[i] = 15 + i;
+        for (int i = 0; i < 32; i++) { u[i] = 65 + i; v[i] = 130 + i; }
+        const uint8_t *planes[] = { y + 5, u + 3, v + 7, NULL };
+        uint8_t *dest[] = { out, NULL, NULL, NULL };
+        int ss[] = {32,16,16,0}, ds[] = {32,0,0,0};
+        SwsContext *ctx = sws_getContext(16, 1, AV_PIX_FMT_YUV420P, 16, 1,
+                                          AV_PIX_FMT_YUYV422, SWS_POINT, NULL, NULL, NULL);
+        if (!ctx || sws_scale(ctx, planes, ss, 0, 1, dest, ds) != 1) return 1;
+        sws_freeContext(ctx);
+        for (int i = 0; i < 8; i++) {
+            uint8_t expected[] = { y[5 + 2*i], u[3 + i], y[6 + 2*i], v[7 + i] };
+            if (memcmp(out + 4*i, expected, 4)) return 2;
+        }
+    }
+#endif
+    return 0;
+}
+
 static int reversed_v(void)
 {
     enum { w = 16, h = 3 };
@@ -150,14 +174,41 @@ static int padding(int backed, int reversed)
     return 0;
 }
 
+/* A full vector group reads the next aligned source vector even when its
+ * lanes are unused. End the real row at a protected page and misalign the
+ * destination by three bytes. The reference exposes extra source storage
+ * and supplies native packing an aligned destination. */
+static int altivec_edge(int reference)
+{
+    long page = sysconf(_SC_PAGESIZE);
+    uint8_t *map = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+    if (map == MAP_FAILED || mprotect(map + page, page, PROT_NONE)) return 1;
+    uint8_t *y = map + page - (reference ? 64 : 32);
+    _Alignas(16) uint8_t u[32], v[32], storage[96], packed[64];
+    for (int x = 0; x < 32; x++) { y[x] = 19 + 3*x; u[x] = 61+x; v[x] = 166-x; }
+    memset(storage, FILL, sizeof(storage));
+    const uint8_t *in[] = {y, u, v, NULL};
+    uint8_t *out[] = {reference ? packed : storage + 3, NULL, NULL, NULL};
+    int ss[] = {32, 16, 16, 0}, ds[] = {64, 0, 0, 0};
+    SwsContext *c = sws_getContext(32, 1, AV_PIX_FMT_YUV420P, 32, 1, AV_PIX_FMT_YUYV422, SWS_POINT, NULL, NULL, NULL);
+    if (!c || sws_scale(c, in, ss, 0, 1, out, ds) != 1) return 1;
+    if (reference) memcpy(storage + 3, packed, 64);
+    sws_freeContext(c);
+    munmap(map, 2 * page);
+    return fwrite(storage, sizeof(storage), 1, stdout) != 1;
+}
+
 int main(int argc,char **argv)
 {
     if (argc!=3) return 1;
+    if (!strcmp(argv[2], "altivec-edge")) return altivec_edge(0);
+    if (!strcmp(argv[2], "altivec-reference")) return altivec_edge(1);
     if (!atoi(argv[1])) av_force_cpu_flags(0);
     av_log_set_level(AV_LOG_ERROR);
     ff_sws_rgb2rgb_init();
     int direct = !strncmp(argv[2], "private-", 8);
     const char *mode = argv[2] + (direct ? 8 : 0);
+    if (!strcmp(mode, "raw-origin")) return raw_origin();
     if (!strcmp(mode, "fold-reference")) return folded(1, direct);
     if (!strcmp(mode, "fold-guard")) return folded(0, direct);
     if (!strcmp(argv[2],"raw-padding")) return padding(0,0);

@@ -16,7 +16,7 @@ COMPONENTS = (FILTERS, "--enable-filter=aformat,asetnsamples,asetpts,aresample",
 
 def build_library(out, core, native, cc, flags, local):
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("audio_quality.h", "quality_metrics.h", "audio_quality_adapter.h"):
+    for name in ("audio_quality.h", "audio_quality_adapter.h"):
         copyfile(HERE / name, out / name)
     groups = [(HERE / file, names, (HERE / file,)) for file, names in ROOTS.items()]
     return archive_exports(out, native, core / "runtime", cc, "audio_quality.h", "libvive_audio_quality.a",

@@ -15,7 +15,7 @@ bool vive_sws_yuv_full(uint64_t, uint64_t, uint64_t, uint64_t,
                        uint64_t, uint64_t, uint64_t, uint64_t);
 bool vive_sws_yuv_gray_alpha(uint64_t, uint64_t, const uint8_t *, size_t, uint8_t *, size_t,
                              uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
-bool vive_sws_yuv_mono(uint64_t, const uint8_t *, size_t, const uint8_t *, size_t,
+bool vive_sws_yuv_packed_mono(uint64_t, const uint8_t *, size_t, const uint8_t *, size_t,
                        uint8_t *, size_t, uint8_t *, size_t,
                        uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 #endif

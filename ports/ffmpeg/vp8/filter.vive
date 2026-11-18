@@ -115,8 +115,7 @@ fn filter_edge edit img edit edge, normal along length threshold interior hev si
     i += 1
   written = length
 
-private fn filter_plane(edit img, stride dim mx my level interior hev simple inner)
-  base = my * dim * stride + (mx * dim)
+fn filter_plane_at(edit img, base stride dim mx my level interior hev simple inner)
   axis = 0
   repeat
     select.eq normal axis 0 1 stride
@@ -141,6 +140,22 @@ private fn filter_plane(edit img, stride dim mx my level interior hev simple inn
     axis += 1
   until axis >= 2
   done:
+
+fn filter_interior level sharp -> interior
+  interior = level
+  if sharp != 0
+    interior >>= (sharp + 3) >> 2
+    interior = min(interior, 9 - sharp)
+  return max(interior, 1)
+
+fn filter_hev level key -> threshold
+  if level < 15 return 0
+  if key == 1
+    if level < 40 return 1
+    return 2
+  if level < 20 return 1
+  if level < 40 return 2
+  return 3
 
 arithmetic checked
 
@@ -176,28 +191,19 @@ fn filter_mb cfg mb:bytes edit yp up vp:mutbytes mx my cols key -> done
   clip(edit level, max)?
   guard level != 0 else finish
   sharp = cfg[5]
-  interior = level
-  if sharp != 0
-    interior >>%= sharp +% 3 >> 2
-    v = 9 -% sharp
-    interior = min(interior, v)
-  interior = max(interior, 1)
-  select.lt hev level 15 0 1
-  if key == 1
-    select.le hev 40 level 2 hev
-    goto filter
-  select.le hev 20 level 2 hev
-  select.le hev 40 level 3 hev
-  filter:
+  interior = filter_interior(level, sharp)?
+  hev = filter_hev(level, key)?
   simple = cfg[3]
   inner = mb[20]
   stride = cols <<% 4
   dim = 16
-  filter_plane(edit yp, ..)?
+  base = my *% dim *% stride +% (mx *% dim)
+  filter_plane_at(edit yp, ..)?
   guard simple != 1 else finish
   stride >>= 1
   dim = 8
+  base = my *% dim *% stride +% (mx *% dim)
   static for field in [up, vp]
-    filter_plane(edit field, ..)?
+    filter_plane_at(edit field, ..)?
   finish:
   done = level

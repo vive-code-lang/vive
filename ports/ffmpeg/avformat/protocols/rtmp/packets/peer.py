@@ -149,61 +149,71 @@ def serve(listener, variant, publish):
         sock.settimeout(6)
         if not handshake(sock, variant, publish):
             return (), []
-        reader = Messages(sock)
-        chunk = 128
-        def send(kind, data, *, channel=3, stream=0, stamp=0):
-            wire = encode([(channel, kind, stamp, stream, data)], chunk)
-            sock.sendall(wire)
-        history, media = [], []
-        ping = bytes.fromhex('000601020304')
-        while True:
-            try:
-                kind, timestamp, data = reader.get()
-            except (EOFError, ConnectionResetError):
-                break
-            if kind == 4:
-                if data[:2] == b'\0\x07':
-                    assert data[2:] == ping[2:]
-                    history.append('pong')
-                continue
-            if kind == 8:
-                media.append((timestamp, data))
-                continue
-            if kind != 20:
-                continue
-            name, txn = rpc_prefix(data)
-            history.append(name)
-            if name == 'connect':
+        return conversation(sock, publish)
+
+
+def conversation(sock, publish, *, change_chunk=True):
+    reader = Messages(sock)
+    chunk = 128
+    def send(kind, data, *, channel=3, stream=0, stamp=0):
+        wire = encode([(channel, kind, stamp, stream, data)], chunk)
+        sock.sendall(wire)
+    history, media = [], []
+    ping = bytes.fromhex('000601020304')
+    while True:
+        try:
+            kind, timestamp, data = reader.get()
+        except (EOFError, ConnectionResetError):
+            break
+        if kind == 4:
+            if data[:2] == b'\0\x07':
+                assert data[2:] == ping[2:]
+                history.append('pong')
+            continue
+        if kind == 8:
+            media.append((timestamp, data))
+            continue
+        if kind != 20:
+            continue
+        name, txn = rpc_prefix(data)
+        history.append(name)
+        if name == 'connect':
+            if change_chunk:
                 send(1, (256).to_bytes(4, 'big'), channel=2)
                 chunk = 256
-                send(5, (2000000).to_bytes(4, 'big'), channel=2)
-                send(6, (2000000).to_bytes(4, 'big') + b'\x02', channel=2)
-                send(4, ping, channel=2)
-                send(20, rpc('_result', txn, obj([(b'code', text(b'NetConnection.Connect.Success'))])))
-            elif name == 'createStream':
-                send(20, rpc('_result', txn, number(1)))
-            elif name == 'publish':
-                send(20, status('NetStream.Publish.Start'), stream=1)
-            elif name == 'getStreamLength':
-                send(20, rpc('_result', txn, number(0.15)))
-            elif name == 'play':
-                send(20, status('NetStream.Play.Start'), stream=1)
-                for stamp, payload in audio():
-                    send(8, payload, channel=4, stream=1, stamp=stamp)
-                send(20, status('NetStream.Play.Stop'), stream=1)
-                break
-        if not publish:
-            sock.shutdown(socket.SHUT_WR)
-            try:
-                while sock.recv(4096):
-                    pass
-            except (TimeoutError, ConnectionResetError):
+            send(5, (2000000).to_bytes(4, 'big'), channel=2)
+            send(6, (2000000).to_bytes(4, 'big') + b'\x02', channel=2)
+            send(4, ping, channel=2)
+            send(20, rpc('_result', txn, obj([(b'code', text(b'NetConnection.Connect.Success'))])))
+        elif name == 'createStream':
+            send(20, rpc('_result', txn, number(1)))
+        elif name == 'publish':
+            send(20, status('NetStream.Publish.Start'), stream=1)
+        elif name == 'getStreamLength':
+            send(20, rpc('_result', txn, number(0.15)))
+        elif name == 'play':
+            send(20, status('NetStream.Play.Start'), stream=1)
+            for stamp, payload in audio():
+                send(8, payload, channel=4, stream=1, stamp=stamp)
+            send(20, status('NetStream.Play.Stop'), stream=1)
+            break
+    if not publish:
+        sock.shutdown(socket.SHUT_WR)
+        try:
+            while sock.recv(4096):
                 pass
-        assert 'connect' in history and 'createStream' in history and 'pong' in history, history
-        assert ('publish' if publish else 'play') in history, history
-        if publish:
-            assert 'releaseStream' in history and 'FCPublish' in history, history
-        return tuple(history), media
+        except (TimeoutError, ConnectionResetError):
+            pass
+    assert 'connect' in history and 'createStream' in history and 'pong' in history, history
+    assert ('publish' if publish else 'play') in history, history
+    if publish:
+        assert 'releaseStream' in history and 'FCPublish' in history, history
+    return tuple(history), media
+
+
+def media_args(url, publish, source):
+    return ['-f', 'flv', '-i', source, '-map', '0:a', '-c', 'copy', '-f', 'flv', url] if publish else [
+        '-analyzeduration', '1', '-probesize', '32', '-f', 'flv', '-i', url, '-map', '0:a', '-frames:a', '15', '-c', 'copy', '-f', 'data', 'pipe:1']
 
 
 def trial(exe, variant, publish, source):
@@ -211,8 +221,7 @@ def trial(exe, variant, publish, source):
         listener.settimeout(7)
         serving = threads.submit(serve, listener, variant, publish)
         url = f'rtmp://127.0.0.1:{listener.getsockname()[1]}/live/audio'
-        args = ['-f', 'flv', '-i', source, '-map', '0:a', '-c', 'copy', '-f', 'flv', url] if publish else [
-            '-analyzeduration', '1', '-probesize', '32', '-f', 'flv', '-i', url, '-map', '0:a', '-frames:a', '15', '-c', 'copy', '-f', 'data', 'pipe:1']
+        args = media_args(url, publish, source)
         try:
             run = subprocess.run([exe, '-nostdin', '-v', 'error', *args], capture_output=True, timeout=12)
         except subprocess.TimeoutExpired:

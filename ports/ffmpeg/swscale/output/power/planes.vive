@@ -51,9 +51,8 @@ fn plane rows weights dither edit dst, width prefix vector_end bits mode before 
     in_vector = (x >= prefix) && (x < vector_end)
     to = before + x * bytes
     if in_vector != 0 && bits != 8
-      # VSX's AltiVec store ignores the four low address bits. Input is
-      # loaded at the exact source address. The ABI supplies the row's
-      # displacement to that 16-byte boundary in before.
+      # VSX uses the containing 16-byte destination. The wrapper borrows
+      # its permitted prefix. Float vector loads also align the source.
       if to < align_correction
         continue
       to -= align_correction

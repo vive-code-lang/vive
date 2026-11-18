@@ -11,7 +11,7 @@ FLOAT, FIXED = ("aac_window_float", "aac_eld_float"), ("aac_window_fixed", "aac_
 
 def library(out, compiler, cc, runtime):
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("vive_aac_windows.h", "window_adapter.h"):
+    for name in ("vive_aac_windows.h", "aac_synthesis_windows.h"):
         copyfile(HERE / name, out / name)
     groups = [(HERE / "overlap.vive", ("aac_window_stride",), ())]
     for name, roots in (("float", FLOAT), ("fixed", FIXED)):

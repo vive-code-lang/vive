@@ -15,7 +15,7 @@
 @@ -7342,4 +7344,6 @@
  enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
  enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
-+enabled libvive_headphone && { require libvive_headphone headphone_scalar.h vive_headphone_gain_exponent -lvive_headphone;
++enabled libvive_headphone && { require libvive_headphone headphone_scalar.h vive_headphone_gain -lvive_headphone $libm_extralibs;
 +                               avfilter_extralibs="$avfilter_extralibs libvive_headphone_extralibs"; }
  enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
                                 { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }

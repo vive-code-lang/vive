@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # H.264 CABAC macroblock decode controller. The slice and picture are borrowed
 # FFmpeg structures. Surface selects syntax, handles errors and orders writes.
-import ../avc_macroblock.vive
 places: word
 arithmetic wrapping
 
@@ -35,10 +34,14 @@ extern c clear_plane job plane = ff_vive_avc_mb_clear
 extern c no_delta job = ff_vive_avc_mb_no_delta
 extern c finish job = ff_vive_avc_mb_finish
 
+private table pcm_samples u16
+  256 384 512 768
+end
+
 private fn pcm job mode chroma depth -> status
-  guard chroma < 4
-  bits = avc_pcm_bits(chroma, depth)?
-  bytes = bits >> 3
+  samples = chroma
+  invoke pcm_samples samples ?
+  bytes = (samples * depth) >> 3
   low, left, precision = pcm_position(job)?
   back = low & 1
   if precision == 16

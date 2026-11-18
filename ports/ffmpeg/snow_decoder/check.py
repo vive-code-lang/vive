@@ -8,10 +8,10 @@ from tempfile import TemporaryDirectory
 HERE = Path(__file__).resolve().parent
 
 
-def probe(build, archive, name, exe):
+def probe(build, archive, name, exe, companions=()):
     subprocess.run(["make", "-s", "-f", "Makefile", "-f", HERE.parent / "h26x/service_check.mk",
                     f"CHECK_SOURCE={HERE / (name + '_check.c')}", f"CHECK_LIB={archive}",
-                    f"CHECK_OUT={exe}", exe], cwd=build, check=True)
+                    f"CHECK_EXTRA_LIBS={' '.join(map(str, companions))}", f"CHECK_OUT={exe}", exe], cwd=build, check=True)
     if name != "packet":
         subprocess.run([exe], check=True)
     return exe
@@ -47,10 +47,15 @@ def packets(stock, candidate, file, case):
     return frames, errors, mvs
 
 
-def check(stock, candidate, archive):
+def check(stock, candidate, archive, motion_archive=None):
     with TemporaryDirectory(prefix="ffmpeg-snow-decoder-") as tmp, ThreadPoolExecutor() as pool:
         work = Path(tmp)
-        unit = [pool.submit(probe, stock, archive, name, work / name) for name in ("entropy", "syntax", "blocks")]
+        if motion_archive is None:
+            motion_archive = archive.with_name("libvive_snow_motion.a")
+            if not motion_archive.is_file():
+                motion_archive = archive.parent.parent / "snow-motion" / motion_archive.name
+        unit = [pool.submit(probe, stock, archive, name, work / name,
+                            (motion_archive,) if name == "blocks" else ()) for name in ("entropy", "syntax", "blocks")]
         public = [pool.submit(probe, build, archive, "packet", work / name)
                   for build, name in ((stock, "stock-packets"), (candidate, "vive-packets"))]
         modes = (("yuv420p", 0, "4"), ("yuv420p", 1, ".001"), ("yuv444p", 1, "4"),
@@ -85,5 +90,6 @@ if __name__ == "__main__":
     parser.add_argument("stock", type=Path)
     parser.add_argument("candidate", type=Path)
     parser.add_argument("archive", type=Path)
+    parser.add_argument("--motion-archive", type=Path, help="shared Snow picture library when built separately")
     args = parser.parse_args()
-    check(args.stock.resolve(), args.candidate.resolve(), args.archive.resolve())
+    check(args.stock.resolve(), args.candidate.resolve(), args.archive.resolve(), args.motion_archive)

@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <stdio.h>
 #include "libavcodec/mjpegdec.c"
-#include "output_adapter.h"
+#include "mjpeg_output_adapter.h"
 
 static int stock_output(MJpegDecodeContext *s, AVFrame *frame)
 {

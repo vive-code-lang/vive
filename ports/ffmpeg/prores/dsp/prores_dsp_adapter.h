@@ -5,6 +5,13 @@
 #include "prores_dsp_vive.h"
 #endif
 
+/* The standalone DCT comparison includes proresdsp.c for this transform. */
+static inline void prores_idct_10(int16_t *block, const int16_t *qmat)
+{
+    av_assert0(vive_prores_dsp_transform((uint8_t *)block, 128, (const uint8_t *)qmat,
+                                         128, 10, HAVE_BIGENDIAN));
+}
+
 static bool prores_vive_put(uint16_t *out, ptrdiff_t linesize, int16_t *block,
                             const int16_t *qmat, unsigned depth, bool bayer)
 {

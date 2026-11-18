@@ -14,11 +14,13 @@ fn clip(edit value, maximum)
 signature vp8_signature src:bytes cfg:mutbytes edit state
 arithmetic wrapping
 
-private fn segments: vp8_signature
+fn segments: vp8_signature
   p = 128
   enabled = bit(.., p)?
   cfg[0] = enabled
-  guard enabled != 0 else done
+  if enabled == 0
+    cfg[1] = 0
+    goto done
   map = bit(.., p)?
   cfg[1] = map
   change = bit(.., p)?
@@ -49,7 +51,7 @@ private fn segments: vp8_signature
   until i >= 3
   done:
 
-private fn filter_header: vp8_signature
+fn filter_header: vp8_signature
   static for (source, offset, target, width) in [(p, 128, vp8_bit, 3), (width, 6, vp8_literal, 4), (width, 3, vp8_literal, 5)]
     source = offset
     v = target(src, edit state, source)?
@@ -62,15 +64,20 @@ private fn filter_header: vp8_signature
   guard flag != 0 else done
   i, width = 0, 6
   repeat
-    drop(v)
-    v = optional_signed(..)?
-    v &= 65535
-    cfg.u16le[(i << 1) + 36] = v
+    present = bit(.., p)?
+    if present != 0
+      mag = literal(..)?
+      sign = bit(.., p)?
+      negative = 0 - mag
+      select.eq v sign 0 mag negative
+      cfg.u16le[(i << 1) + 36] = v & 65535
+      drop mag, sign
+    drop(present)
     i += 1
   until i >= 8
   done:
 
-private fn quantizers: vp8_signature
+fn quantizers: vp8_signature
   let ydc y2dc y2ac uvdc uvac
   base = literal(.., 7)?
   width = 4
@@ -118,18 +125,19 @@ private fn quantizers: vp8_signature
 
 # The first 128 bytes hold frame parameters; the next 1056 are token-tree
 # probabilities. The returned packed range state continues at macroblock modes.
-fn key_config src:bytes edit cfg:mutbytes zero_tail -> next parts
+fn read_key_config src:bytes edit cfg:mutbytes zero_tail absolute -> next parts
   guard 1184 <= cfg.len
   i = 0
   repeat
     write cfg[edit i] u64le(0)
   until i >= 128
-  cfg[2] = 1
+  cfg[2] = absolute
   cfg.u24le[32] = 0xffffff
   start .. ?
   state |= zero_tail
   width = 2
   v = literal(..)?
+  cfg[55] = v
   segments(..)?
   filter_header(..)?
   drop(v)
@@ -142,22 +150,44 @@ fn key_config src:bytes edit cfg:mutbytes zero_tail -> next parts
   v = bit(.., p)?
   cfg[10] = v
   drop(v)
-  i, width = 0, 8
+  token_header(src, cfg, edit state, 1)?
+  return state, count
+
+# WebP starts with absolute segment values. FFmpeg's VP8 video decoder
+# clears segmentation on each key picture, selecting relative values.
+fn key_config src:bytes edit cfg:mutbytes zero_tail -> next parts
+  invoke vp8_read_key_config src cfg zero_tail 1 next parts ?
+
+fn video_key_config src:bytes cfg:mutbytes -> next parts
+  invoke vp8_read_key_config src cfg 0 0 next parts ?
+
+# Token probabilities persist on inter pictures unless explicitly replaced.
+fn token_header src:bytes cfg:mutbytes edit state, key
+  i, width, p = 0, 8, 128
   repeat
     probability = vp8_update_coeff[i]
     flag = bit(.., probability)?
-    if flag == 0
-      v = vp8_default_coeff[i]
-      goto write
-    v = literal(..)?
-    write:
-    cfg[i + 128] = v
-    drop v, flag
+    if flag != 0
+      value = literal(..)?
+      cfg[i + 128] = value
+      drop(value)
+      goto advance
+    if key != 0
+      cfg[i + 128] = vp8_default_coeff[i]
+    advance:
+    drop(flag)
     i += 1
   until i >= 1056
   flag = bit(.., p)?
   cfg[7] = flag
   if flag != 0
-    v = literal(..)?
-    cfg[8] = v
-  return state, count
+    value = literal(..)?
+    cfg[8] = value
+
+# Thresholds for FFmpeg's discard_frame and discard_loop_filter policies.
+fn discard_threshold cfg:bytes key -> threshold
+  if key != 0 return 48
+  if cfg[13] != 0 return 32
+  if cfg[11] == 0 return 32
+  if cfg[12] == 0 return 32
+  return 8

@@ -2,6 +2,7 @@
 # FFmpeg concat and concatf protocols, Copyright (c) 2006 Steve Lhomme,
 # 2007 Wolfram Gloger and 2010 Michele Orrù.
 import ../../../../core/std/byte_search.vive
+import ../../avutil/text/token.vive
 
 places: word
 arithmetic wrapping
@@ -33,41 +34,12 @@ private fn space c -> yes
   if c == 32 || c == 9 || c == 13 || c == 10 return 1
   return 0
 
-# Mirrors av_get_token's protected trailing whitespace after escaping or a
-# closed quote. A quoted newline belongs to the filename, not the separator.
+# av_get_token leaves the cursor on the delimiter; concatf consumes one.
 fn url_concat_token src:bytes at edit dst:mutbytes -> next length
-  pos, used, preserve = at, 0, 0
-  more:
-  guard pos < src.len else trim
-  if src[pos] == 13 || src[pos] == 10
-    goto trim
-  read src[edit pos] u8(c)
-  if c == 92 && pos < src.len
-    read src[edit pos] u8(c)
-    write dst[edit used] u8(c)
-    preserve = used
-    goto more
-  if c == 39
-    while pos < src.len
-      read src[edit pos] u8(ch)
-      if ch == 39
-        preserve = used
-        goto more
-      write dst[edit used] u8(ch)
-    goto trim
-  write dst[edit used] u8(c)
-  goto more
-  trim:
-  while preserve < used
-    is_space = space(dst[used - 1])?
-    if is_space == 0
-      goto done
-    used -= 1
-  done:
-  dst[used] = 0
-  if pos < src.len
-    pos += 1
-  return pos, used
+  end, used = ff_token_copy(src, at, 0x2400, 0, 0, 0, edit dst)?
+  if end < src.len
+    end += 1
+  return end, used
 
 fn url_concat_close job length -> status
   index, errors = 0, 0

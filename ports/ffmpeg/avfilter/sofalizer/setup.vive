@@ -154,7 +154,6 @@ fn sofalizer_init host has_file normalize minphase interpolate invalid oom -> st
   invoke report host 2 ?
   return code
 
-extern c exponent bits -> result = vso_expf
 extern c begin_data job channels length padded frames lfe_gain = vso_begin
 extern c custom_layout job = vso_parse_layout
 extern c channel_data job ch -> id set azim elev = vso_channel
@@ -168,10 +167,8 @@ extern c response_fft job ch ear = vso_response_fft
 
 fn sofalizer_config job rate channels length block frequency gain low_gain rotation elevation interpolate invalid oom -> status
   padded = sofalizer_above(length)?
-  g = headphone_gain_exponent(gain, channels, low_gain)?
-  low = exponent(g)?
-  g = headphone_gain_exponent(gain, channels, 0)?
-  amplitude = exponent(g)?
+  low = headphone_gain(gain, channels, low_gain)?
+  amplitude = headphone_gain(gain, channels, 0)?
   frames = if frequency then block else 0
   begin_data job channels length padded frames low else short
   if channels > 64

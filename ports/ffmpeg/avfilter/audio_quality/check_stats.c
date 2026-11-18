@@ -8,19 +8,23 @@
 #include "libavfilter/filters.h"
 #include "libavutil/avconfig.h"
 #include "libavutil/log.h"
-#include "quality_metrics.h"
+#include "audio_quality.h"
 
 /* The pinned af_asdr.c exposes its chosen format-specific callback through
  * the filter's private context. Calling it preserves the stock compilation
  * unit, including the actual compiler's vector body and scalar tail. */
-typedef struct {
+typedef struct ChanStats {
+    double u, v, uv;
+} ChanStats;
+
+typedef struct AudioSDRContext {
     int channels;
-    uint64_t samples;
+    uint64_t nb_samples;
     double max;
-    double (*stats)[3];
-    AVFrame *frames[2];
-    int (*slice)(AVFilterContext *, void *, int, int);
-} QualityContext;
+    ChanStats *chs;
+    AVFrame *cache[2];
+    int (*filter)(AVFilterContext *, void *, int, int);
+} AudioSDRContext;
 
 static uint64_t reported;
 static unsigned reports;
@@ -44,8 +48,8 @@ static uint64_t next_word(uint64_t *state)
 }
 
 typedef union {
-    uint32_t f[155];
-    uint64_t d[155];
+    float f[155];
+    double d[155];
 } Samples;
 
 static void fill(Samples *plane, int n, int width, bool nonfinite, uint64_t *rng)
@@ -54,11 +58,13 @@ static void fill(Samples *plane, int n, int width, bool nonfinite, uint64_t *rng
         uint64_t bits = next_word(rng);
         if (width == 4) {
             uint32_t sample = bits & UINT32_MAX;
-            plane->f[i] = nonfinite ? UINT32_C(0x7f800001) | (sample & UINT32_C(0x804000ff))
-                                    : UINT32_C(0x3f000000) | (sample & UINT32_C(0x807fffff));
+            sample = nonfinite ? UINT32_C(0x7f800001) | (sample & UINT32_C(0x804000ff))
+                               : UINT32_C(0x3f000000) | (sample & UINT32_C(0x807fffff));
+            memcpy(&plane->f[i], &sample, sizeof(sample));
         } else {
-            plane->d[i] = nonfinite ? UINT64_C(0x7ff0000000000001) | (bits & UINT64_C(0x80080000000000ff))
-                                    : UINT64_C(0x3fe0000000000000) | (bits & UINT64_C(0x800fffffffffffff));
+            bits = nonfinite ? UINT64_C(0x7ff0000000000001) | (bits & UINT64_C(0x80080000000000ff))
+                             : UINT64_C(0x3fe0000000000000) | (bits & UINT64_C(0x800fffffffffffff));
+            memcpy(&plane->d[i], &bits, sizeof(bits));
         }
     }
 }
@@ -73,9 +79,10 @@ static int compare(const char *name, int mode, int width, int rounding, bool non
     AVFilterLink in = {.ch_layout.nb_channels=1}, out = {.ch_layout.nb_channels=1};
     AVFilterLink *inputs[] = {&in};
     const AVFilter *filter = avfilter_get_by_name(name);
-    QualityContext s = {.frames={&frames[0], &frames[1]}};
+    AudioSDRContext s = {.cache={&frames[0], &frames[1]}};
     AVFilterContext ctx = {.filter=filter, .priv=&s, .inputs=inputs};
-    uint8_t stats[24] = {0};
+    /* FFmpeg stores these lanes in the aligned ChanStats array from av_calloc. */
+    _Alignas(double) uint8_t stats[24] = {0};
     uint64_t rng = 19;
     if (!filter) {
         fprintf(stderr, "missing stock filter %s\n", name);
@@ -94,25 +101,25 @@ static int compare(const char *name, int mode, int width, int rounding, bool non
         size_t bytes = (size_t)n * width;
         for (int input = 0; input < 2; ++input)
             fill(&data[input], n, width, nonfinite && batch > 0 && n <= 2, &rng);
-        if (s.slice(&ctx, NULL, 0, 1)) {
+        if (s.filter(&ctx, NULL, 0, 1)) {
             fprintf(stderr, "%s/%d-byte: stock slice failed\n", name, width);
             return 1;
         }
         if (!vive_quality_accumulate(planes[0], bytes, planes[1], bytes, stats, sizeof(stats),
                                      width, mode, AV_HAVE_BIGENDIAN) ||
-            memcmp(stats, s.stats, sizeof(stats)) != 0) {
+            memcmp(stats, s.chs, sizeof(stats)) != 0) {
             fprintf(stderr, "%s/%d-byte, rounding %d, %d samples: channel statistics differ\n",name,width,rounding,n);
             return 1;
         }
-        s.samples += n;
+        s.nb_samples += n;
     }
 
     uint64_t maximum, expected;
     memcpy(&maximum, &s.max, sizeof(maximum));
-    if (!vive_quality_metric(stats, sizeof(stats), mode, maximum, s.samples, AV_HAVE_BIGENDIAN, &expected))
+    if (!vive_quality_metric(stats, sizeof(stats), mode, maximum, s.nb_samples, AV_HAVE_BIGENDIAN, &expected))
         return 1;
     /* Our stack frames stay owned by this fixture. Stock uninit owns stats. */
-    s.frames[0] = s.frames[1] = NULL;
+    s.cache[0] = s.cache[1] = NULL;
     reports = 0;
     fffilter(filter)->uninit(&ctx);
     if (reports != 1 || reported != expected) {

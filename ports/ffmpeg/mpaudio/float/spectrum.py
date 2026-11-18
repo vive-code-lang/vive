@@ -8,14 +8,24 @@ from ports.ffmpeg.mpaudio.registered_quantized import replace
 
 
 def before_stereo(source):
-    source = replace(source, "/* main layer3 decoding function */",
-                     '#include "reference_float.h"\n\n/* main layer3 decoding function */')
-    stock = "            huffman_decode(s, g, exponents, bits_pos + g->part2_3_length);"
-    registered = """            ret = huffman_decode(s, g, exponents, bits_pos + g->part2_3_length, use_vive);
-            if (ret < 0)
-                return ret;"""
-    call = registered if registered in source else stock
-    return replace(source, call, call + '\n            record_spectrum("pre_stereo",s,g,gr,ch,exponents,g->sb_hybrid);')
+    # The registered decoder routes the same entropy call through its Surface
+    # host adapter. Observe the return before either profile consumes the plane.
+    marker = "#define ISQRT2 FIXR(0.70710678118654752440)"
+    observer = r'''#include "reference_float.h"
+
+static int record_entropy_return(MPADecodeContext *s, GranuleDef *g, const int16_t *exp, int result)
+{
+    if (result >= 0) {
+        int ch = g == &s->granules[1][0] || g == &s->granules[1][1];
+        int gr = g == &s->granules[ch][1];
+        record_spectrum("pre_stereo", s, g, gr, ch, exp, g->sb_hybrid);
+    }
+    return result;
+}
+#define huffman_decode(s, g, exp, ...) \
+    record_entropy_return((s), (g), (exp), huffman_decode((s), (g), (exp), __VA_ARGS__))
+'''
+    return replace(source, marker, observer + marker)
 
 
 def capture(exe, path):

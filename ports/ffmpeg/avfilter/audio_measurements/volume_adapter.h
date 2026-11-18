@@ -28,12 +28,6 @@ bool vmd_release(uint64_t raw)
     return true;
 }
 
-bool vmd_log10(uint64_t bits, uint64_t *result)
-{
-    *result = av_double2int(log10(av_int2double(bits)));
-    return true;
-}
-
 bool vmd_samples(uint64_t key, uint64_t total)
 {
     av_log(vmd_context(key), AV_LOG_INFO, "n_samples: %"PRId64"\n", (int64_t)total);

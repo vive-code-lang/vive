@@ -21,10 +21,10 @@ def diagnostic(checked,tmp):
     original=link_line(checked)
     cc=original[0]
     objects=[]
-    for suffix in ("put","get"):
+    for suffix, source in (("put","ffv1_rice_put"),("get","ffv1_packet_rice_get")):
         obj=tmp/("actual_"+suffix+".o")
         subprocess.run([cc,"-O3","-std=c11","-fPIC",
-                        "-Dvive_ffv1_rice_"+suffix+"=ffv1_actual_"+suffix,"-c",linkdir/("ffv1_rice_"+suffix+".c"),"-o",obj],check=True)
+                        "-Dvive_"+source+"=ffv1_actual_"+suffix,"-c",linkdir/(source+".c"),"-o",obj],check=True)
         objects.append(obj)
     shim=tmp/"dispatch.o"
     subprocess.run([cc,"-O2","-std=c11","-I",HERE,"-c",HERE/"dispatch.c","-o",shim],check=True)
@@ -197,10 +197,7 @@ def version2_edge(stock,checked,tmp):
             frames=[read.stdout[i:i+n] for i in range(0,len(read.stdout),n)]
             matching=[frame==original for frame,original in zip(frames,images)]
             assert matching[:2]==[True,True]
-            if name=="stock":
-                assert read.returncode==0 and matching[3:]==[False,False,False]
-            else:
-                assert read.returncode and len(frames)==3 and b"FFV1 Rice symbol read refused" in read.stderr
+            assert read.returncode==0 and matching[3:]==[False,False,False]
             result[name].append({"exit":read.returncode,"emitted_frames":len(frames),"matches_authored_frame":matching})
     return {"format":"yuv420p","width":w,"height":h,"version":2,"context":1,"slices":4,
             "stock_and_checked_packet_bytes_equal":True,"per_packet_sizes":[int(p["size"]) for p in packets],"readers":result}
@@ -237,10 +234,11 @@ def truncated_slice(stock,checked):
         for name,build in (("stock",stock),("checked",checked)):
             args=["-v","error","-xerror","-err_detect","explode","-threads","1","-i","pipe:0","-f","rawvideo","pipe:1"]
             p,_=observed(build/"ffmpeg",args,damaged,success=False)
+            assert p.returncode==0 and len(p.stdout)==len(frame) and p.stdout!=frame
             if name=="stock":
-                assert p.returncode==0 and len(p.stdout)==len(frame) and p.stdout!=frame
+                reference=p.stdout
             else:
-                assert p.returncode and not p.stdout and b"FFV1 Rice symbol read refused" in p.stderr
+                assert p.stdout==reference,(cut,name)
             row[name]={"exit":p.returncode,"emitted_pixel_bytes":len(p.stdout),"matches_original":p.stdout==frame}
         rows.append(row)
     source=[images[i] for i in (0,4,5)]
@@ -261,8 +259,7 @@ def truncated_slice(stock,checked):
             decoded=[p.stdout[i:i+len(frame)] for i in range(0,len(p.stdout),len(frame))]
             assert all(len(x)==len(frame) for x in decoded)
             identity=[next((i for i,original in enumerate(source) if x==original),None) for x in decoded]
-            assert identity==([0,None,2] if name=="stock" else [0,2]),(name,threads,identity)
-            if name=="checked": assert b"FFV1 Rice symbol read refused" in p.stderr
+            assert identity==[0,None,2],(name,threads,identity)
             recovery[name][threads]={"exit":p.returncode,"authored_frame_ordinals":identity}
     return {"format":"gray","native_frame_bytes":len(frame),"original_packet_bytes":len(packet),
             "original_entropy_and_header_bytes":len(packet)-3,"slice_crc":False,"rows":rows,
@@ -321,10 +318,10 @@ def main():
         imports={}
         for mode,build in (("stock",stock),("checked",checked)):
             imports[mode]={}
-            for unit,suffix in (("ffv1enc","put"),("ffv1dec","get")):
+            for unit,entry in (("ffv1enc","vive_ffv1_rice_put"),("ffv1dec","vive_ffv1_packet_rice_get")):
                 data=subprocess.check_output(["nm","-u",build/"libavcodec"/(unit+".o")],text=True)
                 symbols=[s for ln in data.splitlines() if ln.split() and (s:=ln.split()[-1].lstrip("_")).startswith("vive_ffv1_")]
-                assert symbols==(["vive_ffv1_rice_"+suffix] if mode=="checked" else []),(mode,unit,symbols)
+                assert symbols==([entry] if mode=="checked" else []),(mode,unit,symbols)
                 imports[mode][unit]=symbols
         result={"ffmpeg":PIN,"imports":imports,"profiles":[v[0] for v in cases.values()],"forced_refusal":refs,
                 "experimental_v2_flat_transition":version2_edge(stock,checked,tmp),

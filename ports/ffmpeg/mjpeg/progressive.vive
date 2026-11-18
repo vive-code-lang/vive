@@ -23,8 +23,7 @@ private fn eob src shift edit pos byte left extra
     bits <<= 1
     bits += bit
     n += 1
-  extra = (1 << shift) + bits
-  extra -= 1 # current block belongs to the run
+  extra = jpeg_eob_remaining(bits, shift)?
 
 private fn progress_dc src edit state coeff, base start edit pos byte left
   precision = state[11]?

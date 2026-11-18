@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shlex
 import subprocess
+import sys
 import tempfile
 
 HERE = Path(__file__).resolve().parent
@@ -32,8 +33,21 @@ def verify_callbacks(build, callers):
         for mode in ('stock', 'vive'):
             output = subprocess.check_output(['nm', '-u', build / mode / 'libavformat' / (unit + '.o')], text=True)
             actual = wanted & {row.split()[-1].lstrip('_') for row in output.splitlines() if row.split()}
-            if actual != (wanted if mode == 'vive' else set()):
-                raise ValueError(f'{mode}/{unit}.o has {sorted(actual)} of {sorted(wanted)}')
+            required = wanted if mode == 'vive' else set()
+            if actual != required and mode == 'vive':
+                # A locally embedded procedure has no required linker import.
+                # Qualify its actual compiler inputs and retained call before
+                # allowing it to satisfy this observer's requested roots.
+                sys.path.insert(0, str(HERE.parents[1]))
+                from upstream.provider_delivery import installed_manifest
+                if manifest := installed_manifest(build / mode, 'libavformat/' + unit):
+                    from upstream.media_build import symbols
+                    local = {}
+                    caller = 'libavformat/' + unit
+                    symbols(build / mode, mode, callers=[caller], manifest=manifest, local_evidence=local)
+                    required = wanted - set(local.get(caller, {}).get('roots', ()))
+            if actual != required:
+                raise ValueError(f'{mode}/{unit}.o imports {sorted(actual)}, expected {sorted(required)}')
 
 
 def main():

@@ -18,7 +18,7 @@ def install(out, native, runtime, cc):
     for header in ("swr_rematrix_vive.h", "swr_rematrix_adapter.h"):
         shutil.copyfile(HERE / header, out / header)
     objects = []
-    std = Path(runtime).parent / "std"
+    std = HERE.parents[3] / "core/std"
     for module, roots in ROOTS.items():
         source = HERE / (module + ".vive")
         names = ["swr_matrix_" + root for root in roots]
@@ -29,9 +29,6 @@ def install(out, native, runtime, cc):
         if module in ("samples", "coefficients"):
             owners.append(std / "ambient_f32.vive")
         grants = [word for owner in owners for word in ("--trust-foreign-module", owner)]
-        if module == "coefficients":
-            conversions = std / "native/float_to_int.vive"
-            grants.extend(("--trust-asm-module", conversions, "--trust-foreign-module", conversions))
         subprocess.run([native, "export-many", source, out, *entries, *grants], check=True)
         for name in names:
             unit = out / ("vive_" + name + ".c")

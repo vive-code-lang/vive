@@ -14,7 +14,7 @@ NAMES = ("vp8_motion", "vp8_filter_edge", "vp8_residual_add", "vp8_scatter_dc")
 FLAGS = (
     "--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
     "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
-    "--enable-demuxer=ivf,webp_pipe,rawvideo", "--enable-muxer=rawvideo,framemd5",
+    "--enable-demuxer=ivf,image_webp_pipe,rawvideo", "--enable-muxer=rawvideo,framemd5",
     "--enable-decoder=vp8,webp,rawvideo", "--enable-encoder=rawvideo", "--enable-parser=vp8",
     "--enable-filter=format,scale,null",
 )

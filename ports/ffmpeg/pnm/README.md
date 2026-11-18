@@ -1,4 +1,18 @@
-# Portable bitmap, graymap and pixmap
+# Netpbm image codecs
+
+## Registered FFmpeg codecs
+
+FFmpeg’s PBM, PGM, PPM, PAM, PGMYUV, PFM and PHM codecs and its incremental PNM parser use checked Surface workers with `--enable-libvive-pnm`. The workers parse P1–P7 and the float variants, normalize integer samples, transpose RGB between packed and planar storage, convert half precision, and choose the packet boundary for partial and concatenated images. The adapters bind signed FFmpeg frame strides and packet buffers. FFmpeg publishes stream parameters and allocates packets and frames. Its scanner and the host C library supply the public decoder’s floating scale conversion and the encoder’s locale-dependent scale spelling. [Header and packet boundaries](header.vive) · [Frame layout](layout.vive) · [Decode](decode.vive) · [Encode](encode.vive)
+
+Use the FFmpeg 8.1.1 source archive pinned by the upstream build. The differential suite exercises registered codecs through files, pipes and public libavcodec calls. It compares packet bytes, pixels, refusal statuses, parser consumption and stream state at each chunk size, plus native floating values and exception flags in all four rounding modes.
+
+```sh
+python3 ports/ffmpeg/pnm/build.py stock --out "$build" --archive "$archive"
+python3 ports/ffmpeg/pnm/build.py vive --out "$build" --archive "$archive"
+python3 ports/ffmpeg/pnm/registered_check.py "$build"
+```
+
+## Standalone P1–P6 command
 
 The standalone image command decodes plain P1, P2 and P3 and raw P4, P5 and P6. It encodes the three raw formats.
 

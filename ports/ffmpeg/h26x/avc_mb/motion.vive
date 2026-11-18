@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # AVC motion compensation, FFmpeg libavcodec/h264_mb.c and h264_mc_template.c.
 # Copyright (c) 2003 Michael Niedermayer.
-import partition.vive
+import ../partition_cache.vive
 places: word
 arithmetic wrapping
 
@@ -151,7 +151,7 @@ private fn amc_part job kind part n px py width height
   amc_view .. ?
   let mode chroma_weight
   amc_weights .. ?
-  cell = avc_mb_cell(n)?
+  cell = avc_partition_slot(n)?
   use0 = kind & (4096 << part)
   use1 = kind & (16384 << part)
   both = if use0 && use1 then 1 else 0
@@ -187,9 +187,9 @@ private fn amc_part job kind part n px py width height
     amc_apply_weights job both mode list r0 r1 implicit cbank width height ?
 
 private fn amc_rectangle job kind base x y size step
-  cols, rows = avc_mb_grid(kind)?
-  width = size / cols
-  height = size / rows
+  cell_w, cell_h = avc_sub_dimensions(kind)?
+  cols, rows = 2 / cell_w, 2 / cell_h
+  width, height = size / cols, size / rows
   j = 0
   while j < rows
     i = 0

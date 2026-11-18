@@ -1,7 +1,6 @@
 --- a/fftools/ffmpeg_opt.c
 +++ b/fftools/ffmpeg_opt.c
-@@ -901,147 +901,14 @@
-     return av_dict_set(&o->streamid, idx_str, p, 0);
+@@ -902,146 +902,13 @@
  }
  
 +#include "ffmpeg_target_service.h"

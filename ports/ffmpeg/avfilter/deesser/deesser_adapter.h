@@ -3,12 +3,6 @@
 #include "amplitude_adapter.h"
 #include "deesser.h"
 
-bool vde_power(uint64_t base, uint64_t exponent, uint64_t *bits)
-{
-    *bits = av_double2int(pow(av_int2double(base), av_int2double(exponent)));
-    return true;
-}
-
 static int config_input(AVFilterLink *in)
 {
     DeesserContext *s = in->dst->priv;

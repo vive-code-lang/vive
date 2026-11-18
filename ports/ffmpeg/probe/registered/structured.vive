@@ -71,6 +71,31 @@ fn json_section out tmp, name:bytes, open level depth flags parent_flags prior c
 
 fn json_field out tmp, key value:bytes, integer number depth prior parent_flags compact
   comma = prior || (parent_flags & 16)
+  # A six-byte escape is the longest possible rendering of one byte.
+  # An entire small field can be written directly from the caller's scratch.
+  if tmp.len >= 32
+    n = probe_json_token(tmp, 7, depth, comma, compact)?
+    remaining = tmp.len - n
+    if remaining >= 26
+      capacity = (remaining - 26) / 6
+      if key.len <= capacity && (integer || value.len <= capacity - key.len)
+        write tmp[edit n] u8(34)
+        room = tmp.len - n
+        invoke probe_escape_bytes key tmp[n,room] 0 1 0 0 0 stop width ?
+        n += width
+        write tmp[edit n] u8(34, 58, 32)
+        if integer
+          sign = number >> 63
+          mag = if sign then 0 - number else number
+          n = ff_decimal(tmp, n, mag, sign)?
+        else
+          write tmp[edit n] u8(34)
+          room = tmp.len - n
+          invoke probe_escape_bytes value tmp[n,room] 0 1 0 0 0 last used ?
+          n += used
+          write tmp[edit n] u8(34)
+        chunk(out, tmp, n)?
+        return
   token(out, tmp, 7, depth, comma, compact)?
   quoted(out, tmp, key)?
   literal(out, ": ")?
@@ -122,6 +147,28 @@ fn xml_section out tmp, name kind:bytes, open level depth flags parent_flags pri
   return d, 1
 
 fn xml_field out tmp, element key value:bytes, integer number depth prior variable
+  # Scalar XML fields are attributes. Emit common short fields as one span;
+  # arbitrary metadata keys and longer values retain the streaming path.
+  if !variable && key.len + 25 <= tmp.len
+    room = tmp.len - key.len - 25
+    if integer || value.len <= room / 6
+      pos = 0
+      if prior
+        write tmp[edit pos] u8(32)
+      for c in key
+        write tmp[edit pos] u8(c)
+      write tmp[edit pos] u8(61, 34)
+      if integer
+        sign = number >> 63
+        mag = if sign then 0 - number else number
+        pos = ff_decimal(tmp, pos, mag, sign)?
+      else
+        left = tmp.len - pos
+        invoke probe_escape_bytes value tmp[pos,left] 0 5 0 0 0 stop used ?
+        pos += used
+      write tmp[edit pos] u8(34)
+      chunk(out, tmp, pos)?
+      return
   if variable
     token(out, tmp, 2, depth + 1, 0, 0)?
     literal(out, "<")?

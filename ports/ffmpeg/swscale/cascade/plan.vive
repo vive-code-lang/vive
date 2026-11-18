@@ -13,7 +13,8 @@ extern c initialize request child filters -> status = ff_vive_swk_initialize
 extern c child_options request child ranges = ff_vive_swk_child_options
 extern c main_stage request index = ff_vive_swk_main
 extern c clear_child request stage = ff_vive_swk_clear
-extern c gamma_exponent request -> exponent = ff_vive_swk_exponent
+extern c gamma_value request bits = ff_vive_swk_gamma_value
+extern c gamma_stage child = ff_vive_swk_gamma_stage
 extern c own_curve child inverse exponent -> ready = ff_vive_swk_own_curve
 extern c rebuild_gamma child -> status = ff_vive_swk_rebuild_gamma
 extern c destroy request stage = ff_vive_swk_destroy
@@ -34,7 +35,7 @@ private fn split request sw sh sf dw dh df w h format nomem -> status
   if !second return nomem
   return 0
 
-private fn gamma request sw sh sf dw dh df rgba nomem -> status
+private fn gamma request sw sh sf dw dh df rgba nomem power -> status
   invoke clear_child request 0 ?
   ret = image(request,0,sw,sh,rgba)?
   if (ret & 0x80000000) != 0 return ret
@@ -42,7 +43,7 @@ private fn gamma request sw sh sf dw dh df rgba nomem -> status
   if !first return nomem
   middle = open(request,1,sw,sh,rgba,dw,dh,rgba,3)?
   if !middle return nomem
-  power = gamma_exponent(request)?
+  gamma_stage middle ?
   let e inv:f64
   fp.from_bits e power
   inv = inverse_power(e)?
@@ -63,12 +64,14 @@ private fn gamma request sw sh sf dw dh df rgba nomem -> status
 
 # One resumes ordinary filter construction. Zero installs a child pipeline.
 fn early request unscaled nomem -> status
+  power = 0x400199999999999a
+  gamma_value request power ?
   sw, sh, dw, dh, sf, df, bits = properties(request)?
   if !unscaled
     if (bits & 256) != 0
       rgba = wire(24)?
       if (sf ^ rgba) | (df ^ rgba)
-        return gamma(request,sw,sh,sf,dw,dh,df,rgba,nomem)?
+        return gamma(request,sw,sh,sf,dw,dh,df,rgba,nomem,power)?
   if (bits & 4) == 0 return 1
   rgb = wire(1)?
   rgb48 = wire(3)?

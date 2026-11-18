@@ -72,7 +72,7 @@
  #define PAR (AV_OPT_FLAG_DECODING_PARAM | AV_OPT_FLAG_VIDEO_PARAM)
  
 +#if CONFIG_LIBVIVE_HEVC_FRAME
-+#include <frame_adapter.h>
++#include <hevc_frame_adapter.h>
 +#endif
 +
  static const AVOption options[] = {

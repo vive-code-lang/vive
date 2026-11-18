@@ -50,7 +50,11 @@ static void scenario(int sf,int df,int sw,int sh,int dw,int dh,int gamma,int ble
     av_max_alloc(SIZE_MAX);
     printf("result %d",ret);tree(s,curves);putchar('\n');
     if(pixels && ret>=0){
-        AVFrame *a=sws_test_picture(sf,sw,sh,0,0),*b=sws_test_picture(df,dw,dh,0,1);
+        AVFrame *a=sws_test_picture(sf,sw,sh,0,0);
+        /* FFmpeg's direct Bayer YUV writer advances both chroma planes
+         * by U's pitch. The Bayer module checks its independent V fix. */
+        enum SwsTestPitch pitch=(isBayer(sf) && df==AV_PIX_FMT_YUV420P)?SWS_TEST_EQUAL:SWS_TEST_INDEPENDENT;
+        AVFrame *b=sws_test_picture_layout(df,dw,dh,0,1,pitch);
         int n=sws_scale(s,(const uint8_t * const*)a->data,a->linesize,0,sh,b->data,b->linesize);
         printf("pixels %d ",n);
         const AVPixFmtDescriptor *desc=av_pix_fmt_desc_get(df);

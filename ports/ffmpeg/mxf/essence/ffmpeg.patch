@@ -33,11 +33,10 @@
  static int mxf_get_eia608_packet(AVFormatContext *s, AVStream *st, AVPacket *pkt, int64_t length)
  {
      int count = avio_rb16(s->pb);
-@@ -722,6 +725,8 @@
+@@ -722,6 +725,7 @@
      avio_skip(pb, end - avio_tell(pb));
      return 0;
  }
-+
 +#endif
  
  static int mxf_read_primer_pack(void *arg, AVIOContext *pb, int tag, int size, UID uid, int64_t klv_offset)

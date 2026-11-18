@@ -71,6 +71,21 @@ def rewrite(data,trail,operation):
     return bytes(out),matched
 
 
+def relocate_chunks(data, growth, tracks):
+    """Adjust the prepare-time offsets when a front moov changes size."""
+    if not growth:
+        return data
+
+    def relocate(body):
+        count = int.from_bytes(body[4:8], "big")
+        offsets = struct.unpack_from(f">{count}I", body, 8)
+        return box(b"stco", body[:8] + struct.pack(f">{count}I", *(pos + growth for pos in offsets)))
+
+    data, count = rewrite(data, [b"moov", b"trak", b"mdia", b"minf", b"stbl", b"stco"], relocate)
+    assert count == tracks
+    return data
+
+
 def wide_offsets(body):
     version_flags,count=struct.unpack_from(">II",body)
     if version_flags or len(body)!=8+count*4:raise ValueError("unexpected stco")

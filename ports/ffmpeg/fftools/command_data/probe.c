@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-int ffmpeg_cli_main(int argc, char **argv);
-#define main ffmpeg_cli_main
-#include FFMPEG_COMMAND_SOURCE
+int original_command_main(int, char **);
+#define main original_command_main
+#include FFTOOLS_FIXTURE_UNIT
 #undef main
 
 #define expect(expr) do { if (!(expr)) { fprintf(stderr, "line %d: %s\n", __LINE__, #expr); return 1; } } while (0)

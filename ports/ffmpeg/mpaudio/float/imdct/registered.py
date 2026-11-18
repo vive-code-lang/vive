@@ -37,7 +37,7 @@ static void compare_imdct(MPADecodeContext *s, GranuleDef *g, float *out, float 
 '''
 
 
-def run(build, work, checked, samples, fused, sanitizer):
+def build_observer(build, work, objects, fused, sanitizer, comparator=COMPARE):
     src = (build/'src/libavcodec').resolve()
     template = (src/'mpegaudiodec_template.c').read_text()
     call = 'compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);'
@@ -46,7 +46,7 @@ def run(build, work, checked, samples, fused, sanitizer):
     template = before + f'compare_imdct({call_args}, 1);' + bypass + f'compare_imdct({call_args}, 0);' + after
     marker = '/* main layer3 decoding function */'
     traced = work/'observed.c'
-    traced.write_text(template.replace(marker,COMPARE+'\n'+marker))
+    traced.write_text(template.replace(marker,comparator+'\n'+marker))
     entry = work/'mpegaudiodec_float.c'
     entry.write_text((src/entry.name).read_text().replace('"mpegaudiodec_template.c"',f'"{traced}"'))
     unit = 'libavcodec/mpegaudiodec_float'
@@ -60,8 +60,13 @@ def run(build, work, checked, samples, fused, sanitizer):
     exe = work/'ffmpeg-shadow'
     link[link.index('-o')+1] = exe
     pos = link.index('-lavcodec') if '-lavcodec' in link else link.index('libavcodec/libavcodec.a')
-    link[pos:pos] = [obj,checked]
+    link[pos:pos] = [obj,*objects]
     subprocess.run([*link,*sanitizer],cwd=build,check=True)
+    return exe
+
+
+def run(build, work, checked, samples, fused, sanitizer):
+    exe = build_observer(build, work, [checked], fused, sanitizer)
     authored = work/'intensity-8khz.mp3'
     authored.write_bytes(intensity_fixture())
     inputs = sorted(samples.rglob('*.mp3')) + sorted(samples.rglob('*.bit')) + [authored]

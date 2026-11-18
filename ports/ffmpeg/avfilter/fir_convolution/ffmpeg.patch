@@ -60,22 +60,3 @@
 +#endif
  
  #define AF AV_OPT_FLAG_AUDIO_PARAM|AV_OPT_FLAG_FILTERING_PARAM
---- a/libavfilter/x86/Makefile
-+++ b/libavfilter/x86/Makefile
-@@ -4,5 +4,7 @@
- X86ASM-OBJS-$(CONFIG_SCENE_SAD)              += x86/scene_sad.o x86/scene_sad_init.o
- 
-+ifneq ($(CONFIG_LIBVIVE_FIR_CONVOLUTION),yes)
- X86ASM-OBJS-$(CONFIG_AFIR_FILTER)            += x86/af_afir.o x86/af_afir_init.o
-+endif
- X86ASM-OBJS-$(CONFIG_ANLMDN_FILTER)          += x86/af_anlmdn.o x86/af_anlmdn_init.o
- X86ASM-OBJS-$(CONFIG_ATADENOISE_FILTER)      += x86/vf_atadenoise.o           \
---- a/libavfilter/riscv/Makefile
-+++ b/libavfilter/riscv/Makefile
-@@ -1,4 +1,6 @@
-+ifneq ($(CONFIG_LIBVIVE_FIR_CONVOLUTION),yes)
- OBJS-$(CONFIG_AFIR_FILTER)                   += riscv/af_afir_init.o
- RVV-OBJS-$(CONFIG_AFIR_FILTER)               += riscv/af_afir_rvv.o
-+endif
- OBJS-$(CONFIG_BLACKDETECT_FILTER) += riscv/vf_blackdetect_init.o
- RVV-OBJS-$(CONFIG_BLACKDETECT_FILTER) += riscv/vf_blackdetect_rvv.o

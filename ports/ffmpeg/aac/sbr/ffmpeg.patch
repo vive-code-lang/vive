@@ -21,15 +21,26 @@
                                 require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
 --- a/libavcodec/aacsbr_template.c
 +++ b/libavcodec/aacsbr_template.c
-@@ -120,4 +120,7 @@
- }
+@@ -56,4 +56,7 @@
  
+ /** Places SBR in pure upsampling mode. */
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_channel_adapter.h>
++#else
+ static void sbr_turnoff(SpectralBandReplication *sbr) {
+     sbr->start = 0;
+@@ -119,5 +122,9 @@
+     av_tx_uninit(&sbr->mdct_ana);
+ }
+-
++#endif
++
 +#if CONFIG_LIBVIVE_AAC_SBR
 +#include <aac_sbr_bands_adapter.h>
 +#else
  static int qsort_comparison_function_int16(const void *a, const void *b)
  {
-@@ -185,5 +188,9 @@
+@@ -185,5 +192,9 @@
      }
  }
 -
@@ -40,7 +51,7 @@
 +#else
  static unsigned int read_sbr_header(SpectralBandReplication *sbr,
                                      GetBitContext *gb, int is_usac)
-@@ -246,4 +253,7 @@
+@@ -246,4 +257,7 @@
      return get_bits_count(gb) - cnt;
  }
 +
@@ -48,7 +59,7 @@
 +#endif
  
  static int array_min_int16(const int16_t *array, int nel)
-@@ -621,5 +631,9 @@
+@@ -621,5 +635,9 @@
      return 0;
  }
 -
@@ -59,7 +70,7 @@
 +#else
  static av_always_inline void get_bits1_vector(GetBitContext *gb, uint8_t *vec,
                                                int elements)
-@@ -963,5 +977,9 @@
+@@ -963,5 +981,9 @@
      return 0;
  }
 -
@@ -70,12 +81,50 @@
 +#else
  static void read_sbr_extension(AACDecContext *ac, SpectralBandReplication *sbr,
                                 GetBitContext *gb,
-@@ -1354,4 +1372,5 @@
+@@ -1354,4 +1376,5 @@
  }
  #endif
 +#endif
  
  /**
+@@ -1361,4 +1384,7 @@
+  * @param   W       array of complex-valued samples split into subbands
+  */
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_filterbank_adapter.h>
++#else
+ #ifndef sbr_qmf_analysis
+ #if USE_FIXED
+@@ -1557,8 +1583,12 @@
+     return 0;
+ }
++#endif
+ 
+ /** High Frequency Adjustment (14496-3 sp04 p217) and Mapping
+  * (14496-3 sp04 p217)
+  */
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_energy_adapter.h>
++#else
+ static int sbr_mapping(AACDecContext *ac, SpectralBandReplication *sbr,
+                         SBRData *ch_data, int e_a[2])
+@@ -1680,5 +1710,9 @@
+     }
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_apply_adapter.h>
++#else
+ void AAC_RENAME(ff_aac_sbr_apply)(AACDecContext *ac, ChannelElement *che,
+                                   int id_aac, void *L_, void *R_)
+@@ -1776,4 +1810,5 @@
+                           downsampled);
+ }
++#endif
+ 
+ static void aacsbr_func_ptr_init(AACSBRContext *c)
 --- a/libavcodec/aacps_common.c
 +++ b/libavcodec/aacps_common.c
 @@ -61,4 +61,7 @@
@@ -92,6 +141,19 @@
 +#endif
  
  av_cold void ff_ps_init_common(void)
+@@ -294,4 +298,7 @@
+                            (544 + 544) + (32 + 32 + 32 + 32)];
+     VLCInitState state = VLC_INIT_STATE(vlc_buf);
++#if CONFIG_LIBVIVE_AAC_SBR
++    ff_vive_aac_books(&state, vlc_ps, aacps_huff_tabs, huff_offset, huff_sizes, FF_ARRAY_ELEMS(huff_sizes), 1);
++#else
+     const uint8_t (*tab)[2] = aacps_huff_tabs;
+ 
+@@ -304,3 +311,4 @@
+         tab += huff_sizes[i];
+     }
++#endif
+ }
 --- a/libavcodec/aacsbr.c
 +++ b/libavcodec/aacsbr.c
 @@ -65,4 +65,5 @@
@@ -120,3 +182,29 @@
 +#endif
  
  /// Dequantization and stereo decoding (14496-3 sp04 p203)
+--- a/libavcodec/aac/aacdec_tab.c
++++ b/libavcodec/aac/aacdec_tab.c
+@@ -262,4 +262,8 @@
+ const VLCElem *ff_aac_sbr_vlc[10];
+ 
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_codebooks.h>
++#endif
++
+ static av_cold void init_sbr_tables(void)
+ {
+@@ -267,4 +271,8 @@
+                             1052 +  544 + 544 +  592 + 512)];
+     VLCInitState state = VLC_INIT_STATE(vlc_buf);
++#if CONFIG_LIBVIVE_AAC_SBR
++    ff_vive_aac_books(&state, ff_aac_sbr_vlc, sbr_huffman_tab, sbr_vlc_offsets, sbr_huffman_nb_codes,
++                      FF_ARRAY_ELEMS(sbr_huffman_nb_codes), 0);
++#else
+     const uint8_t (*tab)[2] = sbr_huffman_tab;
+ 
+@@ -278,4 +286,5 @@
+         tab += sbr_huffman_nb_codes[i];
+     }
++#endif
+ }
+ 

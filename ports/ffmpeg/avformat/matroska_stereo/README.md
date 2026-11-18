@@ -7,8 +7,8 @@ then side data. A recognized metadata name wins over the numeric interpretation.
 FFmpeg supplies dictionaries, C string and integer conversion functions, the
 EBML writer and the public side-data allocator.
 
-Configure the pinned build with `--enable-libvive-mkv-stereo`. Compare original
-callbacks, held-out Matroska and WebM files, and decoded video with:
+Configure the pinned build with `--enable-libvive-mkv-stereo`. This command
+compares original callbacks, held-out Matroska and WebM files, and decoded video.
 
 ```sh
 python3 ports/ffmpeg/avformat/matroska_stereo/check.py STOCK VIVE --samples FATE_SAMPLES

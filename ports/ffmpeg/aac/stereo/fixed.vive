@@ -4,7 +4,10 @@ import layout.vive
 
 import ../qscale.vive
 
-fn stereo_span(edit left right:mutbytes, intensity polarity raw_scale:word, edit big:word)
+places: word
+extern c overflow_span job = ff_aac_stereo_overflow
+
+fn stereo_span(job:word, edit left right:mutbytes, intensity polarity raw_scale:word, edit big:word)
   let i n x y sum diff scale mode sign c shift round offset out:word
   i = 0
   n = left.len
@@ -39,6 +42,6 @@ fn stereo_span(edit left right:mutbytes, intensity polarity raw_scale:word, edit
   drop(out)
   goto intensity_loop
   overflow:
-  fail
+  invoke overflow_span(job) ?
   done:
   return

@@ -4,12 +4,20 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-bool vive_latmd_start(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,
-                      uint64_t *,uint64_t *,uint64_t *,uint64_t *);
-bool vive_latmd_tail(const uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
-                     uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *,uint64_t *);
-bool vive_latmd_copy_config(const uint8_t *,size_t,uint64_t,uint64_t,uint8_t *,size_t,uint64_t *);
-bool vive_latmd_asc_window(uint64_t,uint64_t,uint64_t,uint64_t *);
-bool vive_latmd_asc_update(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,
-                           uint64_t *,uint64_t *,uint64_t *);
+
+bool vive_latmd_transport(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_latmd_prefix(uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_latmd_position(uint64_t, uint64_t *);
+bool ff_latmd_parse_asc(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_latmd_config(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool ff_latmd_frame_state(uint64_t, uint64_t *, uint64_t *);
+bool ff_latmd_message(uint64_t, uint64_t, uint64_t, uint64_t);
+bool ff_latmd_reset(uint64_t);
+bool ff_latmd_capacity(uint64_t, uint64_t *);
+bool ff_latmd_reserve(uint64_t, uint64_t);
+bool ff_latmd_begin_copy(uint64_t, uint64_t);
+bool ff_latmd_copy_octet(uint64_t, uint64_t);
+bool ff_latmd_pad(uint64_t, uint64_t);
+bool ff_latmd_advance(uint64_t, uint64_t);
+bool ff_latmd_finish(uint64_t, uint64_t, uint64_t, uint64_t);
 #endif

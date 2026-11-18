@@ -1,12 +1,8 @@
 import entropy.vive
 import lossless.vive
 
-private table jpeg_rgb_ids u8
-  "RGB"
-end
-private table jpeg_cmyk_ids u8
-  "CMYK"
-end
+import component_ids.vive
+import marker_names.vive
 
 places: word
 
@@ -232,12 +228,7 @@ private fn color_names(edit state, count profile)
   repeat
     invoke component i base ?
     id = state[base]?
-    expected = i
-    if count == 3
-      invoke jpeg_rgb_ids expected ?
-      goto compare
-    invoke jpeg_cmyk_ids expected ?
-    compare:
+    expected = expected_component(count, i)?
     guard id == expected else done
     i += 1
   until i >= count
@@ -614,9 +605,8 @@ arithmetic wrapping
 
 private fn adobe src edit state, pos end
   n = end - pos
-  guard n >= 5 else done
-  guard src.u32be[pos] == 0x41646f62 else done
-  guard src[pos + 4] == 101 else done
+  invoke jpeg_marker_adobe_name src[pos,n] is_adobe ?
+  guard is_adobe else done
   guard 12 <= n
   value = src[pos + 11]
   value += 1
@@ -630,16 +620,8 @@ private fn comment src edit state, pos end
   guard state[8] == 0 -> read, done # Stock chooses native color range at SOF.
   read:
   n = end - pos
-  guard n >= 9 else done
-  guard src.u64be[pos] == 0x43533d4954553630 else done
-  at = pos + 8
-  guard src[at] == 49 else done
-  guard n != 9 else limited
-  at += 1
-  byte = src[at]
-  guard byte != 0 else limited
-  guard n == 10, byte == 10 else done
-  limited:
+  invoke jpeg_marker_limited_range src[pos,n] limited ?
+  guard limited else done
   state[87] = 1
   done:
 

@@ -1,32 +1,59 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Layer III antialias butterfly, adapted from FFmpeg 8.1.1 mpegaudiodec_template.c.
 
+import arithmetic.vive
+
 places: word
 
 # GCC's baseline x86-64 object rounds both products before the add/subtract.
 namespace mp3_aa_pair
 
-fn split upper lower cosine sine -> low high
-  let x y cs ca p q z:f32
+private fn inputs upper lower cosine sine -> top bottom c s:f32
+  let x y cs ca:f32
   fp.from_bits x upper ?
   fp.from_bits y lower ?
   fp.from_bits cs cosine ?
   fp.from_bits ca sine ?
-  static for (source, target, value, field) in [(cs, ca, sub, low), (ca, cs, add, high)]
-    p = x * source
-    q = y * target
-    fp.value z p q
+  return x, y, cs, ca
+
+fn split upper lower cosine sine -> low high
+  let x y cs ca p q z:f32
+  invoke inputs upper lower cosine sine x y cs ca ?
+  static for (source, target, value, field) in [(cs, ca, mp3_math_sub, staged_low), (ca, cs, mp3_math_add, staged_high)]
+    p = mp3_math_mul(x, source)?
+    q = mp3_math_mul(y, target)?
+    z = value(p, q)?
     field = z.bits
+  return staged_low, staged_high
+
+# A split vector butterfly can fold the subtraction into its constant sine
+# before multiplication. Directed rounding observes which product was rounded.
+# Both sums in this schedule retain the upper product if both are quiet NaNs.
+private fn sum_upper a b:f32 -> value:f32
+  x = a.bits & 0x7fffffff
+  y = b.bits & 0x7fffffff
+  if x > 0x7f800000
+    if y > 0x7f800000 return a
+  value = mp3_math_add(a, b)?
+
+fn add_split upper lower cosine sine -> low high
+  let x y cs ca positive_sine a b result:f32
+  invoke inputs upper lower cosine sine x y cs ca ?
+  positive_sine = mp3_math_neg(ca)?
+  static for (left_gain, right_gain, output) in [(cs, positive_sine, lo), (ca, cs, hi)]
+    a = mp3_math_mul(x, left_gain)?
+    b = mp3_math_mul(y, right_gain)?
+    result = sum_upper(a, b)?
+    output = result.bits
+  return lo, hi
 
 # The recorded Apple arm64 object rounds the right product and fuses the left.
 fn fused upper lower cosine sine -> low high
   let x y cs ca term z:f32
-  fp.from_bits x upper ?
-  fp.from_bits y lower ?
-  fp.from_bits cs cosine ?
-  fp.from_bits ca sine ?
-  term = -ca
-  static for (source, target, value) in [(term, cs, low), (cs, ca, high)]
-    term = y * source
-    fp.fma z x target term
+  invoke inputs upper lower cosine sine x y cs ca ?
+  term = mp3_math_neg(ca)?
+  static for (source, target, value) in [(term, cs, staged_low), (cs, ca, staged_high)]
+    term = mp3_math_mul(y, source)?
+    z = mp3_math_fma(x, target, term)?
     value = z.bits
+  return staged_low, staged_high

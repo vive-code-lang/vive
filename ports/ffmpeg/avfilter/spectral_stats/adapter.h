@@ -7,7 +7,7 @@ static AVFilterContext *ss_ctx(uint64_t raw) { return (AVFilterContext *)(uintpt
 static AVFrame *ss_frame(uint64_t raw) { return (AVFrame *)(uintptr_t)raw; }
 static AudioSpectralStatsContext *ss_state(uint64_t raw) { return ss_ctx(raw)->priv; }
 
-bool vss_window(uint64_t ctx, uint64_t *hop)
+bool ff_vive_spectral_stats_window(uint64_t ctx, uint64_t *hop)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     uint64_t overlap;
@@ -21,7 +21,7 @@ bool vss_window(uint64_t ctx, uint64_t *hop)
     return true;
 }
 
-bool vss_tables(uint64_t ctx)
+bool ff_vive_spectral_stats_tables(uint64_t ctx)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     s->stats = av_calloc(s->nb_channels, sizeof(*s->stats));
@@ -33,7 +33,7 @@ bool vss_tables(uint64_t ctx)
     return s->stats && s->fft && s->magnitude && s->prev_magnitude && s->fft_in && s->fft_out;
 }
 
-bool vss_allocate_channel(uint64_t ctx, uint64_t ch, uint64_t *result)
+bool ff_vive_spectral_stats_allocate_channel(uint64_t ctx, uint64_t ch, uint64_t *result)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     float scale = 1.f;
@@ -50,14 +50,14 @@ bool vss_allocate_channel(uint64_t ctx, uint64_t ch, uint64_t *result)
     return true;
 }
 
-bool vss_history(uint64_t ctx)
+bool ff_vive_spectral_stats_history(uint64_t ctx)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     s->window = ff_get_audio_buffer(ss_ctx(ctx)->outputs[0], s->win_size);
     return s->window != NULL;
 }
 
-bool vss_free_channel(uint64_t ctx, uint64_t ch)
+bool ff_vive_spectral_stats_free_channel(uint64_t ctx, uint64_t ch)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     if (s->fft) av_tx_uninit(&s->fft[ch]);
@@ -68,7 +68,7 @@ bool vss_free_channel(uint64_t ctx, uint64_t ch)
     return true;
 }
 
-bool vss_free_storage(uint64_t ctx)
+bool ff_vive_spectral_stats_free_storage(uint64_t ctx)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     av_freep(&s->fft);
@@ -97,7 +97,7 @@ static av_cold void uninit(AVFilterContext *ctx)
     vive_spectral_stats_uninit((uintptr_t)ctx, s->nb_channels);
 }
 
-bool vss_prepare(uint64_t ctx, uint64_t input, uint64_t ch)
+bool ff_vive_spectral_stats_prepare(uint64_t ctx, uint64_t input, uint64_t ch)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     AVFrame *in = ss_frame(input);
@@ -108,14 +108,14 @@ bool vss_prepare(uint64_t ctx, uint64_t input, uint64_t ch)
                                        s->hop_size, HAVE_BIGENDIAN);
 }
 
-bool vss_transform(uint64_t ctx, uint64_t ch)
+bool ff_vive_spectral_stats_transform(uint64_t ctx, uint64_t ch)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     s->tx_fn(s->fft[ch], s->fft_out[ch], s->fft_in[ch], sizeof(AVComplexFloat));
     return true;
 }
 
-bool vss_analyze(uint64_t ctx, uint64_t input, uint64_t ch)
+bool ff_vive_spectral_stats_analyze(uint64_t ctx, uint64_t input, uint64_t ch)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     size_t bytes = (s->win_size / 2) * sizeof(float);
@@ -143,21 +143,21 @@ static int run_slice(AVFilterContext *ctx, void *raw, int index, int jobs)
     return AVERROR_BUG;
 }
 
-bool vss_execute(uint64_t ctx, uint64_t input, uint64_t jobs)
+bool ff_vive_spectral_stats_execute(uint64_t ctx, uint64_t input, uint64_t jobs)
 {
     SpectralStatsJob job = { .input = ss_frame(input) };
     ff_filter_execute(ss_ctx(ctx), run_slice, &job, NULL, jobs);
     return !atomic_load_explicit(&job.refused, memory_order_relaxed);
 }
 
-bool vss_report(uint64_t ctx, uint64_t output, uint64_t ch)
+bool ff_vive_spectral_stats_report(uint64_t ctx, uint64_t output, uint64_t ch)
 {
     AudioSpectralStatsContext *s = ss_state(ctx);
     return vive_spectral_stats_report(output, ch + 1, (const uint8_t *)&s->stats[ch], sizeof(s->stats[ch]),
                                       s->measure, HAVE_BIGENDIAN);
 }
 
-bool vss_write_tag(uint64_t output, uint64_t channel, const uint8_t *key, size_t bytes, uint64_t value)
+bool ff_vive_spectral_stats_write_tag(uint64_t output, uint64_t channel, const uint8_t *key, size_t bytes, uint64_t value)
 {
     char name[128], text[128];
     snprintf(name, sizeof(name), "lavfi.aspectralstats.%u.%.*s", (unsigned)channel, (int)bytes, (const char *)key);
@@ -166,56 +166,56 @@ bool vss_write_tag(uint64_t output, uint64_t channel, const uint8_t *key, size_t
     return true;
 }
 
-bool vss_copy_props(uint64_t input, uint64_t output, uint64_t *code)
+bool ff_vive_spectral_stats_copy_props(uint64_t input, uint64_t output, uint64_t *code)
 {
     *code = av_frame_copy_props(ss_frame(output), ss_frame(input));
     return true;
 }
 
-bool vss_copy_samples(uint64_t input, uint64_t output, uint64_t *code)
+bool ff_vive_spectral_stats_copy_samples(uint64_t input, uint64_t output, uint64_t *code)
 {
     *code = av_frame_copy(ss_frame(output), ss_frame(input));
     return true;
 }
 
-bool vss_writable(uint64_t frame, uint64_t *value)
+bool ff_vive_spectral_stats_writable(uint64_t frame, uint64_t *value)
 {
     *value = av_frame_is_writable(ss_frame(frame));
     return true;
 }
 
-bool vss_allocate(uint64_t ctx, uint64_t input, uint64_t *output)
+bool ff_vive_spectral_stats_allocate(uint64_t ctx, uint64_t input, uint64_t *output)
 {
     *output = (uintptr_t)ff_get_audio_buffer(ss_ctx(ctx)->outputs[0], ss_frame(input)->nb_samples);
     return *output != 0;
 }
 
-bool vss_release(uint64_t raw)
+bool ff_vive_spectral_stats_release(uint64_t raw)
 {
     AVFrame *frame = ss_frame(raw);
     av_frame_free(&frame);
     return true;
 }
 
-bool vss_forward(uint64_t ctx, uint64_t frame, uint64_t *code)
+bool ff_vive_spectral_stats_forward(uint64_t ctx, uint64_t frame, uint64_t *code)
 {
     *code = ff_filter_frame(ss_ctx(ctx)->outputs[0], ss_frame(frame));
     return true;
 }
 
-bool vss_back_status(uint64_t ctx, uint64_t *code)
+bool ff_vive_spectral_stats_back_status(uint64_t ctx, uint64_t *code)
 {
     *code = ff_outlink_get_status(ss_ctx(ctx)->outputs[0]);
     return true;
 }
 
-bool vss_stop(uint64_t ctx, uint64_t code)
+bool ff_vive_spectral_stats_stop(uint64_t ctx, uint64_t code)
 {
     ff_inlink_set_status(ss_ctx(ctx)->inputs[0], code);
     return true;
 }
 
-bool vss_consume(uint64_t ctx, uint64_t step, uint64_t *raw, uint64_t *code)
+bool ff_vive_spectral_stats_consume(uint64_t ctx, uint64_t step, uint64_t *raw, uint64_t *code)
 {
     AVFrame *frame = NULL;
     *code = ff_inlink_consume_samples(ss_ctx(ctx)->inputs[0], step, step, &frame);
@@ -223,19 +223,19 @@ bool vss_consume(uint64_t ctx, uint64_t step, uint64_t *raw, uint64_t *code)
     return true;
 }
 
-bool vss_queued(uint64_t ctx, uint64_t *count)
+bool ff_vive_spectral_stats_queued(uint64_t ctx, uint64_t *count)
 {
     *count = ff_inlink_queued_samples(ss_ctx(ctx)->inputs[0]);
     return true;
 }
 
-bool vss_ready(uint64_t ctx)
+bool ff_vive_spectral_stats_ready(uint64_t ctx)
 {
     ff_filter_set_ready(ss_ctx(ctx), 10);
     return true;
 }
 
-bool vss_ack(uint64_t ctx, uint64_t *present, uint64_t *code, uint64_t *pts)
+bool ff_vive_spectral_stats_ack(uint64_t ctx, uint64_t *present, uint64_t *code, uint64_t *pts)
 {
     int status = 0;
     int64_t stamp = 0;
@@ -245,19 +245,19 @@ bool vss_ack(uint64_t ctx, uint64_t *present, uint64_t *code, uint64_t *pts)
     return true;
 }
 
-bool vss_finish(uint64_t ctx, uint64_t code, uint64_t pts)
+bool ff_vive_spectral_stats_finish(uint64_t ctx, uint64_t code, uint64_t pts)
 {
     ff_outlink_set_status(ss_ctx(ctx)->outputs[0], code, pts);
     return true;
 }
 
-bool vss_wanted(uint64_t ctx, uint64_t *yes)
+bool ff_vive_spectral_stats_wanted(uint64_t ctx, uint64_t *yes)
 {
     *yes = ff_outlink_frame_wanted(ss_ctx(ctx)->outputs[0]);
     return true;
 }
 
-bool vss_request(uint64_t ctx)
+bool ff_vive_spectral_stats_request(uint64_t ctx)
 {
     ff_inlink_request_frame(ss_ctx(ctx)->inputs[0]);
     return true;

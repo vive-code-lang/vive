@@ -117,8 +117,8 @@ def run(build,requests):
     return events(proc.stdout,len(requests)),logs
 
 
-def decode(build,data):
-    r=subprocess.run([build/'ffmpeg','-nostdin','-hide_banner','-v','error','-threads','1','-f','hevc','-i','pipe:0',
+def decode(build,data,codec="hevc"):
+    r=subprocess.run([build/'ffmpeg','-nostdin','-hide_banner','-v','error','-threads','1','-f',codec,'-i','pipe:0',
                       '-map','0:v:0','-f','framemd5','pipe:1'],input=data,capture_output=True,check=True)
     return r.stdout
 

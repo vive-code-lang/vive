@@ -8,7 +8,7 @@ private fn consume take owned
   unpack owned raw
   unref raw either
 
-fn null_sink_frame raw -> status
+fn null_sink_frame take raw -> status
   let frame:Frame
   pack frame raw
   consume frame either

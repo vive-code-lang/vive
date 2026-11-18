@@ -16,7 +16,7 @@ def load(stock,checked,work):
         subprocess.run([cc,"-I",stock,"-I",stock/"src","-O2","-std=c11","-fPIC",*flags,"-c",HERE/"row_ref.c","-o",obj],check=True)
     subprocess.run([cc,"-shared",*objs,stock/"libavcodec/libavcodec.a",stock/"libavutil/libavutil.a","-lm","-lz","-pthread","-o",work/"ref.so"],check=True)
     link=checked.parent/"link"
-    exports=("ffv1_line_put","ffv1_line_get","ffv1_slice_crc","ffv1_slice_tail","ffv1_slice_seal","ffv1_slice_count","ffv1_rice_get")
+    exports=("ffv1_line_put","ffv1_line_get","ffv1_slice_crc","ffv1_slice_tail","ffv1_slice_seal","ffv1_slice_count","ffv1_packet_slice_count","ffv1_packet_slice","ffv1_rice_get")
     subprocess.run([cc,"-O2","-std=c11","-shared","-fPIC",*[link/(x+".c") for x in exports],"-o",work/"checked.so"],check=True)
     ref=C.CDLL(str(work/"ref.so")); lib=C.CDLL(str(work/"checked.so"))
     ref.ffv1_reference_row_put.argtypes=[P]*5+[I,P,I,I,I,I,I,I,C.POINTER(I)]
@@ -118,6 +118,39 @@ def scalar_controls(ref,lib):
         "last_code_bit_cleared":{"bytes_hex":flipped.hex(),"stock":second,"checked":other}}}
 
 
+def packet_slices(lib):
+    count = lib.vive_ffv1_packet_slice_count
+    count.argtypes = [P, S, U, U, C.POINTER(U)]
+    count.restype = C.c_bool
+    extract = lib.vive_ffv1_packet_slice
+    extract.argtypes = [P, S, U, U, U, C.POINTER(U), C.POINTER(U)]
+    extract.restype = C.c_bool
+    cases = 0
+    for ec in (0, 1, 2, 3):
+        status_crc = bytes(5) if ec else b""
+        empty = bytes(3) + status_crc
+        short = empty[:-1]
+        suffix = b"ab" + bytes.fromhex("000002") + status_crc
+        packet = short + suffix
+        for src, limit, expected in ((short, 10, 0), (empty, 10, 0), (packet, 10, 1),
+                                     (b"x" + empty, 10, 1), (suffix * 3, 2, 2),
+                                     (b"abc" + bytes.fromhex("ffffff") + status_crc, 10, 0)):
+            n = U(99)
+            assert count(src, len(src), ec, limit, C.byref(n)) and n.value == expected
+            cases += 1
+        for src, index, version, expected in ((packet, 0, 3, (0, len(suffix))),
+                                              (packet, 1, 3, (len(short), len(suffix))),
+                                              (empty, 0, 3, (0, len(empty))),
+                                              (short, 0, 2, (0, len(short))),
+                                              (short, 1, 2, None)):
+            pos, size = U(99), U(99)
+            ok = extract(src, len(src), index, version, ec, C.byref(pos), C.byref(size))
+            assert ok == (expected is not None)
+            assert (pos.value, size.value) == (expected if ok else (99, 99))
+            cases += 1
+    return cases
+
+
 def slices(ref,lib):
     crc=lib.vive_ffv1_slice_crc;crc.argtypes=[P,S,U,U,C.POINTER(U)];crc.restype=C.c_bool
     ref.ffv1_reference_crc.argtypes=[P,S,C.c_uint32];ref.ffv1_reference_crc.restype=C.c_uint32
@@ -160,7 +193,7 @@ def slices(ref,lib):
                         number=U(0xb123);limit=4 if broken==packet else 5
                         assert not count(broken,len(broken),ver,ec,limit,C.byref(number)) and number.value==0xb123
                     chains+=1
-    return {"compared_footers":accepts,"preserving_short_sinks":short,"backward_chains":chains}
+    return {"compared_footers":accepts,"preserving_short_sinks":short,"backward_chains":chains,"registered_packet_cases":packet_slices(lib)}
 
 
 def main():

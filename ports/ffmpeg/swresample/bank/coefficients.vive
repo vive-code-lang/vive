@@ -6,15 +6,15 @@ import window.vive
 places: word
 
 private ambient sine f64.sin
-extern c round_single bits -> integer = vswr_bank_near_f32
-extern c round_double bits -> integer = vswr_bank_near_f64
+private ambient round_single f32.lrint
+private ambient round_double f64.llrint
 
 private fn bank_encode format, value:f64 -> raw
   let narrow:f32
   bits = value.bits
   if format == 9 return bits
   if format == 7
-    n = round_double(bits)?
+    n = round_double(value)?
     signed_key = n ^ 0x8000000000000000
     if signed_key > 0x800000007fffffff return 0x7fffffff
     if signed_key < 0x7fffffff80000000 return 0x80000000
@@ -22,7 +22,7 @@ private fn bank_encode format, value:f64 -> raw
   narrow = swr_f32_from_f64(value)?
   bits = narrow.bits
   if format == 8 return bits
-  n = round_single(bits)?
+  n = round_single(narrow)?
   # av_clip_int16 takes a signed int. A zero normalization sum can make lrintf
   # return a full-width exceptional value before that intermediate narrowing.
   sext n n 32

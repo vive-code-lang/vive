@@ -5254,3 +5254,7 @@ Interface review at `25a9184eff344e1c787f4657aee3a311a4df56ac`: Review model/syn
 Interface review at `88e69f665b2f9d968420ac0b96258533b1498e09`: Review S023 shared field/result copyability and four aligned elaboration/lowering paths;164focused,92Reference/native commands and fresh2981 full pass, with original API/parser-import failures retained
 
 Interface review at `58db098a5b9c91a4214d0bf4ae55936e6c11f94c`: Review S024 structural record shape and mandatory one-owner policy-free site certificate; source/Core/raw baseline and corrected targeted/native lifecycle checks pass, full/archive refresh deferred
+
+Interface review at `3ffeb36316af56f841a105a5dcaa862af6dfe60d`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references
+
+Interface review at `8a0941daf8cde106486f1cf1356be6a76d09c8de`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references

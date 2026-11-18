@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <stdatomic.h>
 #include "audio_quality.h"
-#include "quality_metrics.h"
 #include "libavutil/intfloat.h"
 
 static AVFilterContext *vqa_ctx(uint64_t h) { return (AVFilterContext *)(uintptr_t)h; }

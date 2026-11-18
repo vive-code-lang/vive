@@ -28,8 +28,7 @@
 +#include "planar_adapter.h"
 +#else
  /* Handles 1 to 4 components */
-@@ -1410,2 +1414,4 @@
+@@ -1410,2 +1414,3 @@
  }
-+
 +#endif
  

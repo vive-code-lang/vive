@@ -1,6 +1,25 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "tx_plan_vive.h"
 
+typedef struct ViveTxMatches {
+    TXCodeletMatch *rows;
+    unsigned capacity;
+} ViveTxMatches;
+
+bool ff_vive_tx_append_match(uint64_t frame, uint64_t index, uint64_t token,
+                             uint64_t priority, uint64_t *placed)
+{
+    ViveTxMatches *table = (ViveTxMatches *)(uintptr_t)frame;
+    TXCodeletMatch *rows = av_fast_realloc(table->rows, &table->capacity,
+                                          (index + 1) * sizeof(*table->rows));
+    *placed = rows != NULL;
+    if (rows) {
+        table->rows = rows;
+        rows[index] = (TXCodeletMatch){ (const FFTXCodelet *)(uintptr_t)token, (int32_t)priority };
+    }
+    return true;
+}
+
 typedef struct ViveTxAttempt {
     AVTXContext *parent;
     TXCodeletMatch *matches;

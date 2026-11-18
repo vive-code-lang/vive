@@ -2,6 +2,18 @@
 places: word
 arithmetic wrapping
 
+# RFC 9639 metadata headers carry a LAST bit, a seven-bit type and a 24-bit size.
+fn flac_metadata_header src:bytes at -> last kind size
+  header = src.u32be[at]
+  return (header >> 31), ((header >> 24) & 127), (header & 0xffffff)
+
+# The first FLAC metadata block is STREAMINFO and its payload is 34 bytes.
+fn flac_streaminfo_header src:bytes at -> last
+  let marker kind size
+  invoke flac_metadata_header src at marker kind size ?
+  guard kind == 0 && size == 34
+  return marker
+
 # RFC 9639 STREAMINFO for a fixed-block stream. The total sample count is a
 # 36-bit field even when the host maintains a wider running counter.
 fn flac_enc_streaminfo dst:mutbytes digest:bytes block minFrame maxFrame rate channels bits total

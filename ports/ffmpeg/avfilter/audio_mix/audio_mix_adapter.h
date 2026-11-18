@@ -1,10 +1,13 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "audio_mix.h"
+#include "audio_planes.h"
+#include "float_dsp_features.h"
 
 typedef struct MultiplyFrame {
     AVFilterContext *ctx;
     AudioMultiplyContext *s;
     AVFrame *out;
+    _Alignas(16) uint8_t lane[128];
 } MultiplyFrame;
 
 static MultiplyFrame *vml_run(uint64_t raw)
@@ -69,10 +72,12 @@ bool vml_channel(uint64_t raw, uint64_t i)
 {
     MultiplyFrame *run = vml_run(raw);
     AVFrame *a = run->s->frames[0], *b = run->s->frames[1], *out = run->out;
-    size_t stride = run->s->stride;
-    return vive_amultiply_row(a->extended_data[i], a->nb_samples * stride,
-                              b->extended_data[i], b->nb_samples * stride,
-                              out->extended_data[i], out->nb_samples * stride, run->s->width == 8, HAVE_BIGENDIAN);
+    AVFrame *frames[] = {a, b, out};
+    size_t bytes = mix_plane_bytes(frames, FF_ARRAY_ELEMS(frames), i,
+                                   (size_t)a->nb_samples * run->s->stride, run->s->width);
+    return vive_amultiply_row(a->extended_data[i], bytes, b->extended_data[i], bytes,
+                              out->extended_data[i], bytes, run->lane, sizeof(run->lane),
+                              run->s->width == 8, run->s->product_profile, HAVE_BIGENDIAN);
 }
 
 bool vml_release(uint64_t raw, uint64_t i)
@@ -125,7 +130,7 @@ bool vml_request(uint64_t raw, uint64_t index)
 
 static int activate(AVFilterContext *ctx)
 {
-    MultiplyFrame run = { ctx, ctx->priv, NULL };
+    MultiplyFrame run = { .ctx = ctx, .s = ctx->priv };
     uint64_t status;
     return vive_amultiply_activate((uintptr_t)&run, AVERROR(ENOMEM), &status)
            ? (int)(int64_t)status : AVERROR_BUG;
@@ -139,7 +144,8 @@ static int config_output(AVFilterLink *out)
     s->planes = planar ? in->ch_layout.nb_channels : 1;
     s->width = av_get_bytes_per_sample(in->format);
     s->stride = s->width * (planar ? 1 : in->ch_layout.nb_channels);
-    return 0;
+    return vive_amultiply_profile(FF_VIVE_FLOAT_NATIVE, ff_vive_float_dsp_features(av_get_cpu_flags()),
+                                  s->width, &s->product_profile) ? 0 : AVERROR_BUG;
 }
 
 static av_cold void uninit(AVFilterContext *ctx)

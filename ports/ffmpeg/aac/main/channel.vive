@@ -17,8 +17,8 @@ import read.vive
 
 # The six evolving fields are correlation, variance and delay pairs. Native
 # PredictorState has two other fields. Neither prediction nor reset owns them.
-private fn main_step(edit state coefficient:mutbytes, edit enabled:word, present:word, edit big profile:word)
-  let field a alpha one c0 c1 v0 v1 r0 r1 k0 k1 predicted pv raw next_raw e0 e1 p round t nc0 nc1 nv0 nv1 nr0 nr1 side residual_mode needed:word
+private fn main_step(edit state coefficient:mutbytes, edit enabled big:word)
+  let field a alpha one c0 c1 v0 v1 r0 r1 k0 k1 predicted pv raw next_raw e0 e1 p round t nc0 nc1 nv0 nv1 nr0 nr1 needed:word
   field = 0
   invoke main_load(state, field, big, c0) ?
   field = 1
@@ -39,8 +39,7 @@ private fn main_step(edit state coefficient:mutbytes, edit enabled:word, present
   guard needed == 0 -> silent, predict
   predict:
   invoke main_gain(c1, v1, a, k1) ?
-  side = 1
-  invoke main_dot(k0, r0, k1, r1, profile, side, predicted) ?
+  invoke main_dot(k0, r0, k1, r1, predicted) ?
   round = 1
   invoke main_quant(predicted, round, pv) ?
   guard enabled == 0 -> silent, add_prediction
@@ -51,27 +50,21 @@ private fn main_step(edit state coefficient:mutbytes, edit enabled:word, present
   invoke main_add_output(raw, pv, next_raw) ?
   residual:
   invoke main_coef(next_raw, e0) ?
-  residual_mode = 0
-  guard profile == 2 -> contracted_arm, after_mode
-  contracted_arm:
-  select.eq(residual_mode, present, 0, 1, 0)
-  after_mode:
-  invoke main_submul(e0, k0, r0, residual_mode, e1) ?
+  invoke main_submul(e0, k0, r0, e1) ?
   round = 0
-  side = 0
-  invoke main_dot(alpha, c1, r1, e1, profile, side, t) ?
+  invoke main_dot(alpha, c1, r1, e1, t) ?
   invoke main_quant(t, round, nc1) ?
   drop(t)
-  invoke main_var(alpha, v1, r1, e1, profile, t) ?
+  invoke main_var(alpha, v1, r1, e1, t) ?
   invoke main_quant(t, round, nv1) ?
   drop(t)
-  invoke main_dot(alpha, c0, r0, e0, profile, side, t) ?
+  invoke main_dot(alpha, c0, r0, e0, t) ?
   invoke main_quant(t, round, nc0) ?
   drop(t)
-  invoke main_var(alpha, v0, r0, e0, profile, t) ?
+  invoke main_var(alpha, v0, r0, e0, t) ?
   invoke main_quant(t, round, nv0) ?
   drop(t)
-  invoke main_submul(r0, k0, e0, profile, p) ?
+  invoke main_submul(r0, k0, e0, p) ?
   invoke main_mul(a, p, t) ?
   invoke main_quant(t, round, nr1) ?
   drop(t)
@@ -130,63 +123,26 @@ private fn main_reset(states:mutbytes, group:word, edit big:word)
   done:
   return
 
-# An exceptional floating bin is left untouched. The original instruction can
-# finish that bin, then resume here without processing earlier bins twice.
-fn aac_main_apply(edit states:mutbytes, coeffs:mutbytes, edit offsets:bytes, used:bytes, rate seq initialized:word, edit present group:word, start_band start_bin:word, edit big profile:word) -> band_out:word, bin_out:word, add_out:word, complete:word
-  let zero bands band bin finish at stride idx pos take:word
-  zero = 0
-  guard initialized == 0 -> initialize, clean
-  initialize:
-  invoke main_reset(states, zero, big) ?
-  clean:
-  guard seq == 2 -> reset_full, long
-  reset_full:
-  invoke main_reset(states, zero, big) ?
-  goto done
-  long:
+places: word
+arithmetic wrapping
+
+fn aac_main_apply states coeffs:mutbytes, offsets used:bytes, rate seq initialized present group big
+  if !initialized || seq == 2
+    invoke main_reset(states, 0, big) ?
+  if seq == 2 return
   bands = rate
   invoke aac_main_sfb(bands) ?
-  invoke main_stride(stride) ?
-  band = start_band
-  bin = start_bin
-  bands_loop:
-  guard band < bands else group_reset
-  idx = band +% 1
-  invoke aac_swb_offset(offsets, idx, big, finish) ?
-  guard present == 0 -> muted, active
-  active:
-  take = used[band]
-  goto bins_loop
-  muted:
-  take = 0
-  bins_loop:
-  guard bin < finish else next_band
-  at = bin *% stride
-  shl(pos, bin, 2)
-  invoke main_step(states[at,stride], coeffs[pos,4], take, present, big, profile) else native_bin
-  bin = bin +% 1
-  drop(at)
-  drop(pos)
-  goto bins_loop
-  next_band:
-  band = band +% 1
-  drop(finish)
-  drop(idx)
-  drop(take)
-  goto bands_loop
-  native_bin:
-  band_out = band
-  bin_out = bin
-  add_out = take
-  complete = 0
-  return
-  group_reset:
-  guard group == 0 -> done, reset_group
-  reset_group:
-  invoke main_reset(states, group, big) ?
-  done:
-  band_out = 0
-  bin_out = 0
-  add_out = 0
-  complete = 1
-  return
+  stride = main_stride()?
+  first = 0
+  for band in 0..bands
+    last = aac_u16_at(offsets, band + 1, big)?
+    active = 0
+    if present
+      active = used[band]
+    for bin in first..last
+      at = bin * stride
+      pos = bin << 2
+      invoke main_step states[at,stride] coeffs[pos,4] active big ?
+    first = last
+  if group
+    invoke main_reset(states, group, big) ?

@@ -10,21 +10,22 @@ sys.path.insert(0, str(HERE.parent))
 from upstream.avclient import client_link
 
 
-def compile_client(source, build, work):
+def compile_client(source, build, work, *, object_name="libavutil/vulkan", ldflags=()):
     work.mkdir(parents=True, exist_ok=True)
-    lines = subprocess.check_output(["make", "-snW", "src/libavutil/vulkan.c", "V=1",
-                                     "libavutil/vulkan.o"], cwd=build, text=True).splitlines()
-    command, = [shlex.split(line) for line in lines if " -c " in line and "vulkan.c" in line]
+    target = object_name + ".c"
+    lines = subprocess.check_output(["make", "-snW", "src/" + target, "V=1",
+                                     object_name + ".o"], cwd=build, text=True).splitlines()
+    command, = [shlex.split(line) for line in lines if " -c " in line and target in line]
     obj = work / "client.o"
     command[command.index("-o") + 1] = obj
-    command[next(i for i, v in enumerate(command) if str(v).endswith("/vulkan.c"))] = source
+    command[next(i for i, v in enumerate(command) if str(v).endswith(target))] = source
     if "-MF" in command:
         command[command.index("-MF") + 1] = work / "client.d"
     subprocess.run(command, cwd=build, check=True)
     exe = work / "client"
     link = client_link(build)
     link[link.index("-o") + 1] = exe
-    link.insert(1, obj)
+    link[1:1] = [obj, *ldflags]
     subprocess.run(link, cwd=build, check=True)
     return exe
 

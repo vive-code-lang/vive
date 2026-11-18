@@ -114,3 +114,5 @@ static void ff_vive_snow_add(const uint8_t *weights, int os, uint8_t **blocks, i
     FFViveSnowOverlap b = {weights, blocks, slices, dst, w, os, x, y, stride, add};
     av_assert0(vive_snow_overlap((uintptr_t)&b, h));
 }
+
+#include "picture_adapter.h"

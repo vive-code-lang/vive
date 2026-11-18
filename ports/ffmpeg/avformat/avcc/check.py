@@ -80,7 +80,9 @@ def check(stock, vive, source):
     args = ["-v", "error", "-fflags", "+genpts+bitexact", "-f", "h264", "-i", source,
             "-map", "0:v", "-c:v", "copy", "-movflags", "empty_moov+frag_keyframe", "-f", "mp4", "pipe:1"]
     outputs = [subprocess.check_output([b / "ffmpeg", *args]) for b in (stock, vive)]
-    assert b"avcC" in outputs[0] and outputs[0] == outputs[1]
+    atom = outputs[0].index(b"avcC")
+    assert int.from_bytes(outputs[0][atom - 4:atom], "big") > 8
+    assert outputs[0] == outputs[1]
     print(f"Fragmented AVC MP4 matched all {len(outputs[0])} bytes")
 
 

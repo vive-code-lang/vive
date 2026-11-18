@@ -19,12 +19,10 @@ bool ff_vive_skeleton_clock(uint64_t context, uint64_t numerator, uint64_t denom
     return true;
 }
 
-bool ff_vive_skeleton_find(uint64_t context, uint64_t serial, uint64_t *index, uint64_t *prior)
+bool ff_vive_skeleton_prior(uint64_t context, uint64_t index, uint64_t *prior)
 {
     struct ogg *ogg = ((SkeletonStream *)(uintptr_t)context)->format->priv_data;
-    int target = ogg_find_stream(ogg, serial);
-    *index = target;
-    *prior = target < 0 ? OGG_NOGRANULE_VALUE : ogg->streams[target].start_granule;
+    *prior = ogg->streams[index].start_granule;
     return true;
 }
 
@@ -52,5 +50,8 @@ static int skeleton_header(AVFormatContext *s, int idx)
     SkeletonStream job = { s, s->streams[idx], &ogg->streams[idx] };
     uint64_t result;
     return vive_ogg_skeleton_read((uintptr_t)&job, job.ogg->buf + job.ogg->pstart, job.ogg->psize,
-                                  job.ogg->flags & OGG_FLAG_EOS, &result) ? (int)result : -1;
+                                  job.ogg->flags & OGG_FLAG_EOS, (const uint8_t *)ogg->streams,
+                                  (size_t)ogg->nstreams * sizeof(*ogg->streams), ogg->nstreams,
+                                  sizeof(*ogg->streams), offsetof(struct ogg_stream, serial),
+                                  offsetof(struct ogg_stream, got_data), HAVE_BIGENDIAN, &result) ? (int)result : -1;
 }

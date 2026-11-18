@@ -4,23 +4,23 @@ resource CrossoverInput raw:word
 places: word
 arithmetic wrapping
 
-extern c storage splits order width -> coeff history = vxc_storage
-extern c allocate ctx coeff history channels = vxc_allocate
-extern c prepare ctx rate order big = vxc_prepare
-extern c close ctx = vxc_close
-extern c downstream ctx output -> code = vxc_downstream
-extern c stop ctx status = vxc_stop
-extern c receive ctx -> input samples pts code = vxc_receive
-extern c issue ctx index count pts = vxc_issue
-extern c process ctx frame workers = vxc_process
-extern c render job channel = vxc_render
-extern c drop_output ctx index = vxc_drop_out
-extern c forward ctx index -> code = vxc_forward
-extern c drop_input frame = vxc_drop_in
-extern c acknowledge ctx -> acknowledged status pts = vxc_ack
-extern c finish ctx index status pts = vxc_finish
-extern c wanted ctx index -> yes = vxc_wanted
-extern c request ctx = vxc_request
+extern c storage splits order width -> coeff history = ff_vive_crossover_storage
+extern c allocate ctx coeff history channels = ff_vive_crossover_allocate
+extern c prepare ctx rate order big = ff_vive_crossover_prepare
+extern c close ctx = ff_vive_crossover_close
+extern c downstream ctx output -> code = ff_vive_crossover_downstream
+extern c stop ctx status = ff_vive_crossover_stop
+extern c receive ctx -> input samples pts code = ff_vive_crossover_receive
+extern c issue ctx index count pts = ff_vive_crossover_issue
+extern c process ctx frame workers = ff_vive_crossover_process
+extern c render job channel = ff_vive_crossover_render
+extern c drop_output ctx index = ff_vive_crossover_drop_out
+extern c forward ctx index -> code = ff_vive_crossover_forward
+extern c drop_input frame = ff_vive_crossover_drop_in
+extern c acknowledge ctx -> acknowledged status pts = ff_vive_crossover_ack
+extern c finish ctx index status pts = ff_vive_crossover_finish
+extern c wanted ctx index -> yes = ff_vive_crossover_wanted
+extern c request ctx = ff_vive_crossover_request
 
 fn cx_setup ctx splits order width rate channels big oom -> code
   storage splits order width coeff history ?

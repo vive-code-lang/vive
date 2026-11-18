@@ -21,6 +21,7 @@ int ff_mpa_decode_header(uint32_t header, int *rate, int *channels, int *samples
     uint64_t size;
     if (!vive_mpa_header_fields(header, (uint8_t *)&info, sizeof(info), &size) || !size)
         return -1;
+    vive_mpa_trace_fields(&info);
     unsigned layer = AV_RL32(info.layer);
     if (layer != 3 || *codec != AV_CODEC_ID_MP3ADU)
         *codec = types[layer];

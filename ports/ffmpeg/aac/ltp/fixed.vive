@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import predict.vive
+instantiate AACLongPrediction(fixed)
 
 fn ltp_product(x y fraction:word) -> out:word
   let a b product rounding bits:word

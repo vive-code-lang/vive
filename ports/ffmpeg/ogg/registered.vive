@@ -3,7 +3,23 @@ import ../opus/packet.vive
 
 places: word
 
-places packet:bytes
+places packet data laces:bytes
+
+extern c allocate_private job -> state = ff_vive_ogg_opus_allocate
+extern c classify_stream job = ff_vive_ogg_opus_classify
+extern c refuse_channels job = ff_vive_ogg_opus_channels_warning
+extern c set_identification job channels pre = ff_vive_ogg_opus_fields
+extern c noescape set_extra job packet -> code = ff_vive_ogg_opus_extra
+extern c set_clock job rate preroll = ff_vive_ogg_opus_rate
+extern c need_comments job value = ff_vive_ogg_opus_need_comments
+extern c noescape read_comment job packet = ff_vive_ogg_opus_comment
+extern c noescape replace_comment job packet -> code = ff_vive_ogg_opus_update
+extern c huge_granule job granule = ff_vive_ogg_opus_granule_warning
+extern c mark_corrupt job = ff_vive_ogg_opus_corrupt
+extern c start_time job value = ff_vive_ogg_opus_start
+extern c timestamps job value = ff_vive_ogg_opus_timestamps
+extern c duration job cursor visible = ff_vive_ogg_opus_duration
+extern c end_trim job trim visible = ff_vive_ogg_opus_trim
 
 # The registered reader accepts all 0.x headers with at least 19 bytes.
 # The Opus decoder interprets any multichannel mapping in the extradata.
@@ -105,3 +121,70 @@ fn clock anchor current coded granule eos pre start -> pts next visible trim ori
   guard coded != 0 else done
   trim, visible = coded, 1
   done:
+
+# Both an initial BOS and an in-band OpusHead use the same stream update.
+private fn install_header job packet previous invalid unsupported -> status
+  ident packet channels pre else rejected
+  classify_stream job ?
+  if previous
+    if channels != previous
+      refuse_channels job ?
+      return unsupported
+  set_identification job channels pre ?
+  invoke set_extra job packet code ?
+  if code >> 63 return code
+  set_clock job 48000 3840 ?
+  need_comments job 1 ?
+  return 1
+  rejected:
+  return invalid
+
+fn read_header job packet bos present pending previous invalid unsupported oom -> status
+  if !present
+    allocate_private job address ?
+    if !address return oom
+  header packet bos pending which else rejected
+  if which == 1
+    install_header job packet previous invalid unsupported result ?
+    return result
+  if which == 2
+    count = packet.len - 8
+    invoke read_comment job packet[8,count] ?
+    next = pending - 1
+    need_comments job next ?
+    return 1
+  return 0
+  rejected:
+  return invalid
+
+fn read_packet job data size laces granule last eos current pre start previous invalid unsupported bug -> status
+  invoke kind data[0,size] granule which else broken
+  if which == 1
+    invoke install_header job data[0,size] previous invalid unsupported result ?
+    return result
+  if which == 2
+    count = size - 8
+    invoke replace_comment job data[8,count] code ?
+    if code >> 63 return code
+    need_comments job 0 ?
+    return 1
+  if which == 4
+    huge_granule job granule ?
+    return invalid
+  if which == 3 return invalid
+  anchor data size laces granule last eos coded pagePts corrupt else rejected
+  if corrupt
+    mark_corrupt job ?
+    return 0
+  clock pagePts current coded granule eos pre start pts cursor visible trim origin else broken
+  start_time job origin ?
+  if pagePts != 0x8000000000000000
+    timestamps job pts ?
+  duration job cursor visible ?
+  if trim
+    end_trim job trim visible ?
+  return 0
+  broken:
+  return bug
+  rejected:
+  return invalid

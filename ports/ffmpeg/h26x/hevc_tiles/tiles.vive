@@ -18,7 +18,7 @@ private fn put dst:mutbytes i big value
 
 # A tile axis consists of its widths and their prefix sums. For uniformly
 # spaced tiles, round each boundary in the full picture coordinate system.
-fn hevc_tile_axis extent uniform big edit widths bounds:mutbytes
+private fn hevc_tile_axis extent uniform big edit widths bounds:mutbytes
   count = widths.len >> 2
   boundary = i = 0
   put bounds 0 big 0 ?
@@ -34,7 +34,7 @@ fn hevc_tile_axis extent uniform big edit widths bounds:mutbytes
     put bounds i big boundary ?
 
 # FFmpeg indexes columns by the first boundary at or beyond x.
-fn hevc_tile_column_index bounds:bytes big edit index:mutbytes
+private fn hevc_tile_column_index bounds:bytes big edit index:mutbytes
   width = index.len >> 2
   x = col = 0
   while x < width
@@ -43,6 +43,11 @@ fn hevc_tile_column_index bounds:bytes big edit index:mutbytes
       col += 1
     put index x big col ?
     x += 1
+
+fn hevc_tile_axes width height uniform big edit columns rows col_bounds row_bounds index:mutbytes
+  hevc_tile_axis(width, uniform, big, edit columns, edit col_bounds)?
+  hevc_tile_axis(height, uniform, big, edit rows, edit row_bounds)?
+  hevc_tile_column_index(col_bounds, big, edit index)?
 
 # Visiting tiles in bitstream order gives both inverse permutations and the
 # tile identity without searching all tile boundaries for every raster cell.

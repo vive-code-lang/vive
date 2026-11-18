@@ -30,7 +30,6 @@ bool vam_wanted(uint64_t h, uint64_t *yes);
 bool vam_request(uint64_t h, uint64_t index);
 bool vam_parse_one(uint64_t h, uint64_t offset, uint64_t *bits, uint64_t *tail, uint64_t *separator);
 bool vam_write_weight(uint64_t h, uint64_t index, uint64_t bits);
-bool vam_store_sum(uint64_t h, uint64_t bits);
 bool vam_append_pad(uint64_t h, uint64_t index, uint64_t *code);
 bool vam_prepare_dsp_weights(uint64_t h);
 bool vam_prepare_storage(uint64_t h);
@@ -43,8 +42,8 @@ bool vam_free_fifo(uint64_t h, uint64_t i);
 
 bool vive_amix_activate(uint64_t ctx, uint64_t inputs, uint64_t mode, uint64_t eof, uint64_t oom, uint64_t *code);
 bool vive_amix_clear_time(uint64_t ctx);
-bool vive_amix_init(uint64_t ctx, uint64_t inputs, uint64_t oom, uint64_t *code);
+bool vive_amix_init(uint64_t ctx, uint64_t inputs, uint64_t oom, uint8_t *total, size_t bytes, uint64_t big, uint64_t *code);
 bool vive_amix_config(uint64_t ctx, uint64_t inputs, uint64_t oom, uint64_t *code);
-bool vive_amix_command(uint64_t ctx, uint64_t inputs);
+bool vive_amix_command(uint64_t ctx, uint64_t inputs, uint8_t *total, size_t bytes, uint64_t big);
 bool vive_amix_release_fifos(uint64_t ctx, uint64_t inputs);
 #endif
