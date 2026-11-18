@@ -42,7 +42,7 @@ def isModule (source : String) := (preambleName? source).isSome
 def moduleName (path source : String) : Except String String :=
   match preambleName? source with
   | some name => pure name
-  | none => failAt path (Site.atPosition 1 1) "S_SYNTAX" "expected a frame module preamble"
+  | none => pure (((_root_.System.FilePath.mk path).fileStem).getD path)
 
 private def stringValue (t : Token) (raw : String) : Parse String := do
   match (Lean.Json.parse raw).bind Lean.Json.getStr? with
