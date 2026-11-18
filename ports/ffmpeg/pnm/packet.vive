@@ -102,7 +102,7 @@ private fn plain_end src at eof edit stop closed comment
 
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
-private fn digit src edit at, stop k limit closed edit value got
+fn digit src edit at, stop k limit closed edit value got
   got = value = 0
   skip:
   guard at < stop else done
@@ -121,7 +121,10 @@ private fn digit src edit at, stop k limit closed edit value got
     read src[edit at] u8(byte)
     guard digits != 5, 48 <= byte else ready
     guard byte <= 57 -> decimal, ready
-  guard closed == 1 else done
+  guard closed != 0 else done
+  # The registered decoder consumes one byte of AVPacket's zero padding.
+  if closed == 2
+    at += 1
   ready:
   got = 1
   done:
