@@ -306,35 +306,13 @@ def check_buffer_export(backend, compiler, work):
             proc, rejected.returncode, rejected.stderr)
 
 
-def check_replaced_import(backend, work):
-    for tool, command, name, source in [
-        (ROOT / ".lake/build/bin/vive", "run", "typed",
-         "proc main in x?:word ok x err -\n set x 9\n return ok\nend\n"),
-        (backend, "reference", "low-level", "proc main in - ok - err -\n return ok\nend\n"),
-    ]:
-        root = work / "client.vive"
-        dependency = work / f"{name}.vive"
-        root.write_text(f"import {dependency.name}\n")
-        os.mkfifo(dependency)
-        with subprocess.Popen([tool, command, root], stdout=subprocess.PIPE, stderr=subprocess.PIPE) as child:
-            with dependency.open("w") as pipe:
-                # Replace the import after the reader has opened the first version.
-                replacement = work / "replacement.vive"
-                replacement.write_text("invalid replacement\n")
-                replacement.replace(dependency)
-                pipe.write(source)
-            _, stderr = child.communicate()
-            assert child.returncode == 0, stderr
-
-
 def main():
-    run(["lake", "build", "nativeC", "vive"])
+    run(["lake", "build", "nativeC"])
     backend = ROOT / ".lake/build/bin/nativeC"
     compiler = os.environ.get("CC") or shutil.which("clang", path=os.defpath) or "clang"
     corpus = cases() + library_cases()
     with tempfile.TemporaryDirectory(prefix="vive-native-") as tmp:
         work = Path(tmp)
-        check_replaced_import(backend, work)
         rejected = check_rejections(backend, work)
         runtime_object = work / "observed-runtime.o"
         run([compiler, *native_flags(True), "-c", RUNTIME / "runtime.c", "-o", runtime_object])

@@ -186,8 +186,7 @@ def main():
         snap, changed = tmp/'input.vir', tmp/'changed.vir'
         opt('repro', src, 'apply', '--out', snap)
         original = opt('inspect', src, 'apply', '--through', 'input', '--proc', 'plus')
-        src.unlink()
-        dep.unlink()
+        dep.write_text("invalid replacement\n")
         assert opt('replay', snap, 'apply', '--through', 'input', '--proc', 'plus') == original
         opt('edit', snap, 'apply', '--proc', 'plus', '--at', 'add y x', '--replace', 'add y x 11', '--out', changed)
         probe = json.loads(opt('probe', changed, 'apply', '--', '3'))
