@@ -32,9 +32,9 @@ fn packed_from edit src, offset count -> out:PackedBytes
   tail = count & 7
   select.eq words tail 0 0 1
   words +%= full
-  owner.new data words else refused
+  owner.new data words ?
+  on fail drop(data)
   at = i = 0
-  on fail goto invalid
   while i < full
     bytes.read value part at u64be ?
     owner.store data i value ?
@@ -45,11 +45,6 @@ fn packed_from edit src, offset count -> out:PackedBytes
     owner.store data i last ?
   size = count
   pack out ..
-  return
-  invalid:
-  drop(data)
-  refused:
-  fail
 
 fn packed_len edit key -> size
   set size key.size

@@ -15,23 +15,23 @@ private fn tree_words cap edit words
   guard words <= 922337203685477580
   words *%= 20
 
-fn btree_init<K,V> ?tree:BTreeMap<K,V> reserve -> tree
-  let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root, top_node, free_node, top, free, cap, words
-  cap = max(reserve, 4)
-  words = 0
-  tree_words cap words else refused
-  owner.new nodes words else refused
-  owner.new links cap else drop_nodes
-  slots.init entries cap else drop_links
-  root, top_node, free_node, top, free = 20, 40, 0, 0, 0
+# With zero capacity the first insertion grows the arenas and installs a root.
+private fn tree_alloc<K,V> val cap -> tree:BTreeMap<K,V>
+  let nodes links:owner, entries:slots<KeyValue<K,V>>
+  words = root = top_node = 0
+  if cap
+    invoke tree_words cap words ?
+    root, top_node = 20, 40
+  owner.new nodes words ?
+  on fail drop(nodes)
+  owner.new links cap ?
+  on fail drop(links)
+  slots.init entries cap ?
+  free_node = top = free = 0
   pack tree ..
-  return
-  drop_links:
-  drop(links)
-  drop_nodes:
-  drop(nodes)
-  refused:
-  fail
+
+fn btree_init<K,V> ?tree:BTreeMap<K,V> reserve -> tree
+  return tree_alloc(max(reserve, 4))?
 
 places cur:BTreeCursor<K,V>
 places iter:BTreeIntoIter<K,V>
@@ -979,19 +979,15 @@ private fn side_try_clone edit side -> copy:TreeSide
   let other:owner, frame
   with edit side as ..
     size = path.len
-    owner.new other size else refused
+    owner.new other size ?
+    on fail drop(other)
     i = 0
     while i < depth
-      owner.load frame path i else bad
-      owner.store other i frame else bad
+      owner.load frame path i ?
+      owner.store other i frame ?
       i +%= 1
     copied = depth
     pack copy other copied
-    return
-    bad:
-    drop(other)
-    refused:
-    fail
 
 private fn side_next edit nodes:ref<owner> edit side, reverse edit handle
   with edit side as ..
@@ -1579,25 +1575,10 @@ fn btree_into_reuse_empty<K,V> take iter -> tree:BTreeMap<K,V> ! iter
     free = top = free_node = 0
     pack tree nodes entries path ..
 
-# Its first insertion grows the arenas and installs a root.
-private fn tree_empty<K,V>() -> tree:BTreeMap<K,V>
-  let nodes links, entries
-  owner.new nodes 0 ?
-  owner.new links 0 else drop_nodes
-  slots.init entries 0 else drop_links
-  free = top = free_node = top_node = root = 0
-  pack tree ..
-  return
-  drop_links:
-  drop(links)
-  drop_nodes:
-  drop(nodes)
-  fail
-
 # A cleared tree releases its storage. Empty iterator recovery retains capacity.
 fn btree_clear<K,V>(edit tree:BTreeMap<K,V>)
   let empty:BTreeMap<K,V>, iter
-  tree_empty(empty)?
+  empty = tree_alloc(0)?
   btree_into_iter .. else drop_empty
   move empty tree
   invoke btree_into_drop iter ?
@@ -2112,7 +2093,7 @@ fn split_off<K,V> edit tree:BTreeMap<K,V> edit query -> upper:BTreeMap<K,V>
   view = &tree
   tree_split_count view .. else close_view
   if count == 0
-    tree_empty small else refused
+    tree_alloc 0 small else refused
     goto partition
   init small count else refused
   guard count >= 64 else incremental
