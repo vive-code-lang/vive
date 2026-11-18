@@ -23,7 +23,7 @@ class DisjointByteWorkers(unittest.TestCase):
         model = self.checked()
         fn = model.api('run')['functions']['run']
         self.assertEqual(fn['access'], {'input': 'edit'})
-        self.assertEqual(fn['result'], {'Result': ['disjoint_byte_tasks.Total', 'disjoint_byte_tasks.Launch']})
+        self.assertEqual(fn['result'], {'Result': ['Total', 'Launch']})
         with tempfile.TemporaryDirectory() as temporary:
             for mode in ('inline', 'shared'):
                 core, mapping = export(model, 'run', calls=mode)
@@ -57,7 +57,7 @@ class DisjointByteWorkers(unittest.TestCase):
 
     def test_mutable_access_is_confined_to_workers_and_settled_tail(self):
         postjoin = self.source.replace('background := await child;',
-            'background := await child; if input.len>0 { input[0]=a; }')
+            'background := await child; if Index(input.len)>0 { input[0]=a; }')
         model = self.checked(postjoin)
         with tempfile.TemporaryDirectory() as temporary:
             for mode in ('inline', 'shared'):
