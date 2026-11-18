@@ -9,7 +9,7 @@ owns the buffered AVIO and EBML writers, side-data storage, logging and libm.
 
 Build pinned FFmpeg with the `sphere-mux` package. Enable `sphere-formats` and
 `spherical` in the same build to use the Surface readers and public mapping
-helpers. Compare a stock build with that candidate using:
+helpers. This command compares the candidate with a stock build.
 
 ```sh
 python3 ports/ffmpeg/avformat/spherical_mux/check.py STOCK VIVE --samples FATE_SAMPLES

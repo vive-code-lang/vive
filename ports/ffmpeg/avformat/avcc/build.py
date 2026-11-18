@@ -10,7 +10,7 @@ from bsf import annexb_build
 RECORD = ("avcc_convert", "avcc_annexb_plan", "avcc_annexb_write", "avcc_write_record")
 ROOTS = (*RECORD, "avcc_sps")
 FLAGS = ("--enable-muxer=mov,mp4,matroska,flv", "--enable-demuxer=h264,mov",
-         "--enable-decoder=h264", "--enable-parser=h264")
+         "--enable-decoder=h264", "--enable-parser=h264", "--enable-bsf=extract_extradata")
 
 
 def library(out, native, cc, runtime, flags=()):

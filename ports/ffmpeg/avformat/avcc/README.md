@@ -10,4 +10,4 @@ python3 ports/ffmpeg/avformat/avcc/build.py vive --archive "$ARCHIVE" --out "$BU
 python3 ports/ffmpeg/avformat/avcc/check.py "$BUILD/stock" "$BUILD/vive" "$FATE/h264/bbc2.sample.h264"
 ```
 
-On Apple arm64, 1,188 configuration writes, 874 Annex B conversions and 1,194 SPS projections matched stock on return codes, allocation failures, retained output and metadata. The registered MOV muxer produced the same 1,772,117-byte fragmented AVC movie. [Direct probe and muxer comparison](check.py)
+On Apple arm64, 1,188 configuration writes, 874 Annex B conversions and 1,194 SPS projections matched stock on return codes, allocation failures, retained output and metadata. The registered MOV muxer produced the same 1,772,172-byte fragmented AVC movie. [Direct probe and muxer comparison](check.py)
