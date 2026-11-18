@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.298 / contract 310.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.299 / contract 311.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -557,7 +557,8 @@ provider/effect permission, theorem or performance result is added.
 Surface [S-OUTCOME-027](../../surface/spec/SPEC.md#s-outcome-027) carries the
 existing successful standalone marked FailureScopes profile through Frontend,
 Pipeline and Ownership, defaulting to no compound-policy permission elsewhere.
-Its module/count/loop flags must exclude those broader routes. This provenance
+Its original cohort excludes module/count/loop flags; S028 separately extends
+only modular scopes while retaining count/loop denial. This provenance
 is trusted internal data, not an unforgeable certificate or native theorem;
 per-function/site/type/purity, ordinary-duty, nominal/finalizer, producer-map,
 owner-limit and complete ordered-state checks remain the actual site authority.
@@ -568,11 +569,33 @@ keep/replace ordering, raw-trap cleanup and fresh vectors retain their semantics
 A malformed ordinary terminal payload traps even under keep; an already trapped
 cleanup does not acquire new ignored-payload guards. Consumed duties cannot be
 finalized again. Lexical policy/error/resource restrictions and all pending,
-retained, operand, carrier, module/count/loop and helper exclusions remain.
+retained, operand, carrier, module profiles beyond S028, count/loop and helper
+exclusions remain.
 No Model, lowerer, Core instruction, ABI, provider schema or theorem changes.
 The [qualification](../../surface/tests/resources/compound-failure-scopes/QUALIFIED.md) preserves the two exact old keep actors
 and separates finite actual finalization/liveness from modeled custody and
 unobserved internal padding. No performance or whole-agent result is added.
+
+Surface [S-OUTCOME-028](../../surface/spec/SPEC.md#s-outcome-028) drops only
+the module-scope route exclusion from S027. The same original successfully
+admitted marked graph Profile, default denial elsewhere and false count/loop
+flags remain. This metadata is trusted internal provenance, not an unforgeable
+certificate; exact checked site/purity/duty/state, nominal/finalizer/producer
+origins and actual caller bounds remain the authority.
+
+Canonical worker resource/finalizer identities survive linking independently
+of a root same-named Bool helper or shared physical carrier. Closed scalar
+wrapper APIs do not expose private owners, finalizers or aggregate types.
+The existing linked function and complete cleanup stack retain guarded ordinary
+errors, keep/replace precedence, raw traps, snapshots and graph freshness.
+Direct/package/default and count/loop compound routes gain no admission, and
+public owning ABI remains unchanged. A separate lowerer constructor-identity fix
+restores qualified ordinary Err cleanup for already-admitted modular controls
+before the Check-only permission extension. Model, Core instructions, grammar,
+native ABI, provider dependencies and theorem boundaries remain unchanged. The separate
+[qualification](../../surface/tests/resources/modular-compound-scopes/QUALIFIED.md) distinguishes eight inherited literals
+from fresh modular observations and excludes scalar-padding proof or performance
+claims. Earlier standalone S027 evidence keeps its original pins.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

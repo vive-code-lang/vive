@@ -1,5 +1,23 @@
 # Specification changes
 
+## Draft 299 / contract 311 - admitted modular compound scopes
+
+S-OUTCOME-028 removes only S027's module-scope route fence. The same admitted
+original marked graph Profile, trusted provenance/default denial, false count/
+loop flags and all exact site/duty/purity/state/nominal/finalizer checks remain.
+Canonical private worker cleanup is not redirected by a root Bool finish decoy;
+closed scalar public APIs grant no owner/private-helper/package authority.
+Existing cleanup semantics, graph freshness and expansion budgets remain. A
+separate lowerer fix recognizes qualified ordinary Err constructors and restores
+already-admitted control cleanup before the Check-only permission extension.
+Model, Core IR, grammar, native ABI, provider dependency and theorem boundaries
+do not change. The lowerer repair retains its own pin and control qualification.
+Eight inherited expectations remain distinct from new qualification;
+standalone S027 receipts retain their earlier pins.
+
+The original14-file packet33b70a86a remains immutable. Its first ordinary control admits Source/API but emitted Core rejects a live owner: linked worker.Err bypassed the raw-text Err check. Separate lowerer fix188326e2d uses preserved constructor identity; all-five build0/100.545s, corrected23 baseline expected statuses0 and14 focus0/4.598s precede module permission. Check-only permission/tools6c407d5e5 build0/100.603s. Corrected37 focus0/11.240s atc08ceee16 includes actual default/count/while refusals; first37 fixture-only missing-do compilation failure stays preserved with original RawRoute and additive CheckedRoute adoption. At source0d0eaf052 with unchanged tools, integration receiver/supervisor0 checks246 expected statuses:245 exit0 and one expected missing-foreign-grant exit1,32 Reference/64 native observations,48 maps/eight inherited manual histories/three input-only provider configurations. Two actual inspections preserve canonical worker.Lease/worker.finish and exclude caller private Bool finish as a provider. Whole outputs, raw sentinels, real B/A closure/finalizer counts/no live files pass, and16 owned ELF hosts retire. The lowerer repair and permission have separate pins; no Model/Core IR/ABI/schema change or new full, archive, browser, performance or native theorem claim.
+See [qualification](../../surface/tests/resources/modular-compound-scopes/QUALIFIED.md) for exact pins and pending checks.
+
 ## Draft 298 / contract 310 - compound joins in admitted failure scopes
 
 S-OUTCOME-027 carries the successful same-graph standalone marked FailureScopes

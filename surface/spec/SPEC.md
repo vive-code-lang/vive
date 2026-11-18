@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.298 / contract 310.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.299 / contract 311.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3578,7 +3578,8 @@ No new theorem, performance, size, token or whole-agent claim follows.
 **S-OUTCOME-027 - Compound joins in admitted failure scopes.** Existing certified
 record/Result/named-outcome match sites MAY preserve keep/replace duties only
 through the successfully admitted standalone marked FailureScopes profile whose
-module-scope, count and loop-scope flags are false. The compiler MUST carry the
+module-scope, count and loop-scope flags are false. S028 separately extends
+only the module-scope flag while retaining count/loop denial. The compiler MUST carry the
 profile returned for that same original lexical graph from Frontend through
 Pipeline to Ownership. Every other entry route defaults to no permission;
 direct/package checks MUST retain the compound-policy fence without that route.
@@ -3598,8 +3599,8 @@ are introduced.
 Existing lexical admission remains mandatory: uniform policy within a function,
 private resource declarations, an enclosing exact Result error contract and the
 current no-incoming-owner/complete-propagation rules. Mixed policies, public
-resource graphs, excluded operation units and module/count/loop profiles gain
-no permission. Existing retained/pending/operand/product/owning/nested-outcome
+resource graphs, excluded operation units, modular profiles beyond S028 and
+count/loop profiles gain no permission. Existing retained/pending/operand/product/owning/nested-outcome
 restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
 and every-node/projected-base certificate remain unchanged. Pure aggregate-
 returning or record-argument helpers inside the subtree gain no authority.
@@ -3627,6 +3628,54 @@ admission only; the new actors supply observable aggregate computations.
 Actual finalizer/liveness observations remain distinct from modeled custody,
 and scalar totals do not independently observe full tagged padding. No native
 correctness theorem, performance, token or whole-agent claim follows.
+
+<a id="s-outcome-028"></a>
+**S-OUTCOME-028 - Compound joins in admitted modular failure scopes.** The S027
+route MAY retain its already-admitted marked profile when the original Source
+graph is modular. Only the additional module-scope exclusion is removed; count
+and loop-scope flags MUST still be false. The same successfully admitted original
+lexical Profile MUST travel through Frontend, Pipeline and Ownership. Direct or
+package routes without it continue to default deny. This trusted internal route
+fact is not an unforgeable token or independently validated certificate.
+
+All existing function/site/type/purity, ordinary finalizable-duty, exact nominal
+error/finalizer/producer-mask, actual caller limit and full ordered sameState
+checks remain mandatory. Whole-graph lexical validation still covers every
+loaded declaration, privacy, uniform policy per function, incoming-owner and
+operation exclusions, complete propagation and current budgets. This grants no
+public owning boundary, imported private-helper access, package artifact route,
+count/loop compound permission or new pending/retained/product/helper profile.
+
+Linked worker resource/finalizer identities MUST remain canonical to their
+actual defining module. A same-spelled root helper or a shared physical carrier
+MUST NOT retarget finalization or imply nominal equivalence. Selected public
+wrapper APIs expose only their closed scalar contracts; private Lease, finalizer,
+record and outcome declarations receive no public authority. Actual source maps
+MUST retain worker origins for its compound sites and private finalizers.
+
+An import boundary creates no second cleanup stack. Existing linked checked
+functions use complete failure/parent/ordered-scope snapshots, guarded ordinary
+Err/terminal `?`, keep/replace precedence and already-trapped raw cleanup.
+Settled duties cannot be finalized again. Frontend graph freshness and whole-
+unit expansion charging remain unchanged. The permission change itself is
+Check-only. A separate lowerer repair MUST recognize a resolved ordinary Err
+constructor by its constructor identity, including a qualified worker.Err, so
+already-admitted modular error returns take their intended cleanup path. This
+restores control behavior rather than granting new scope permission. Model,
+Core instructions, Source grammar, native ABI and provider dependencies do not
+change.
+
+The [proposal](../../surface/tests/resources/modular-compound-scopes/PROPOSAL.md),
+[selected API literals](../../surface/tests/resources/modular-compound-scopes/API-SELECTION.json),
+[route controls](../../surface/tests/resources/modular-compound-scopes/ROUTE-NOTES.md) and
+[qualification](../../surface/tests/resources/modular-compound-scopes/QUALIFIED.md) keep eight inherited manual expectations
+separate from new modular observations. Source-based default/count/loop controls
+must admit their own ordinary controls before candidate refusal is credited;
+they do not supply forged Profiles or qualify loop execution. The root Bool
+`finish` decoy must remain distinct from worker Lease cleanup. Scalar scores
+observe compound use but do not independently expose every inactive padding
+word. Standalone S027 receipts retain their original scope. No theorem,
+performance, size, token or whole-agent result follows.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit

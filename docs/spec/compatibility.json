@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.298",
+  "edition": "0.1-draft.299",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 310,
+  "contract_revision": 311,
   "core_reviewed_commit": "f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13034,6 +13034,130 @@
       },
       "evidence": [
         ".research-cache/evidence/compound-failure-scopes-linux-20261118-local"
+      ]
+    },
+    "modular_compound_scopes": {
+      "rule": "S-OUTCOME-028",
+      "status": "bounded-modular-source-core-reference-native-qualified",
+      "implementation_revision": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+      "packet_revision": "33b70a86ad18f4b170d7c855f66a0cd179b61009",
+      "guide": "surface/tests/resources/modular-compound-scopes/QUALIFIED.md",
+      "packet": "surface/tests/resources/modular-compound-scopes/PROPOSAL.md",
+      "selected_api": "surface/tests/resources/modular-compound-scopes/API-SELECTION.json",
+      "route_notes": "surface/tests/resources/modular-compound-scopes/ROUTE-NOTES.md",
+      "raw_route": "surface/tests/resources/modular-compound-scopes/CheckedRoute.lean",
+      "original_raw_route": "surface/tests/resources/modular-compound-scopes/RawRoute.lean",
+      "fixture_adoption": "surface/tests/resources/modular-compound-scopes/FIXTURE-ADOPTION.json",
+      "scope": "Remove only S027 !moduleScope route fence; same-graph admitted marked Profile, trusted provenance/default denial, !usesCount and !loopScope retained. All exact typed-site/duty/purity/sameState and caller limits unchanged.",
+      "compatibility": "Canonical worker private Lease/finalizer and Source/maps survive root Bool finish decoy and physical-carrier reuse. No public owner ABI/private helper/package/Model/Core/grammar/native ABI/provider changes. Permission Check-only; separate lowerer constructor-identity fix restores qualified Err cleanup for existing controls. Frozen old Lower origin and failed baseline preserved; separate transition recorded additively. Existing graph/cache/expansion freshness retained.",
+      "observations": "Eight inherited manual expectations, not new histories; raw default/count/loop overlays use genuine Source admission and no forged Profile. Scalar scores do not independently observe full inactive padding. S027 standalone evidence retains its own pins.",
+      "qualification": "The original14-file packet33b70a86a remains immutable. Its first ordinary control admits Source/API but emitted Core rejects a live owner: linked worker.Err bypassed the raw-text Err check. Separate lowerer fix188326e2d uses preserved constructor identity; all-five build0/100.545s, corrected23 baseline expected statuses0 and14 focus0/4.598s precede module permission. Check-only permission/tools6c407d5e5 build0/100.603s. Corrected37 focus0/11.240s atc08ceee16 includes actual default/count/while refusals; first37 fixture-only missing-do compilation failure stays preserved with original RawRoute and additive CheckedRoute adoption. At source0d0eaf052 with unchanged tools, integration receiver/supervisor0 checks246 expected statuses:245 exit0 and one expected missing-foreign-grant exit1,32 Reference/64 native observations,48 maps/eight inherited manual histories/three input-only provider configurations. Two actual inspections preserve canonical worker.Lease/worker.finish and exclude caller private Bool finish as a provider. Whole outputs, raw sentinels, real B/A closure/finalizer counts/no live files pass, and16 owned ELF hosts retire. The lowerer repair and permission have separate pins; no Model/Core IR/ABI/schema change or new full, archive, browser, performance or native theorem claim.",
+      "checks": {
+        "lowerer_build": {
+          "revision": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 100.54460049699992,
+          "head_after": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "corrected_baseline": {
+          "actual_exit": 0,
+          "commands": 23,
+          "source": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "tools_source": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "packet": "33b70a86ad18f4b170d7c855f66a0cd179b61009"
+        },
+        "lowerer_focused": {
+          "revision": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "tools_source_declared": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 4.7946360759669915,
+          "head_after": "188326e2d55508feda5a67864aa790c66bb394ef",
+          "methods": 14,
+          "unittest_seconds": 4.598,
+          "status": "passed"
+        },
+        "build": {
+          "revision": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 100.6027886220254,
+          "head_after": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "first_focused": {
+          "revision": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "tools_source_declared": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 11.313960422994569,
+          "head_after": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "methods": 37,
+          "unittest_seconds": 11.1,
+          "status": "failed"
+        },
+        "focused": {
+          "revision": "c08ceee169116c1488b030d208c558bb4b120d54",
+          "tools_source_declared": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 11.416288123000413,
+          "head_after": "c08ceee169116c1488b030d208c558bb4b120d54",
+          "methods": 37,
+          "unittest_seconds": 11.24,
+          "status": "passed"
+        },
+        "runtime": {
+          "revision": "0d0eaf0527f5b597b34afca7c71b50a0116e5efc",
+          "tools_source_declared": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 232.28282543696696,
+          "head_after": "0d0eaf0527f5b597b34afca7c71b50a0116e5efc",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "original_baseline": {
+          "actual_exit": 1,
+          "commands_completed": 5,
+          "failure": "record_keep inline emitted Core refuses live _s8 at return ok; preceding Source/API admit",
+          "preserved": true
+        },
+        "runtime_counts": {
+          "commands": 246,
+          "exit0": 245,
+          "expected_exit1": 1,
+          "Reference": 32,
+          "native": 64,
+          "ELFs": 16,
+          "maps": 48,
+          "provider_configs": 3,
+          "contextual_histories": 8
+        },
+        "retirement": {
+          "count": 16,
+          "allocated_bytes": 405504,
+          "logical_bytes": 355936
+        },
+        "lowerer_revision": "188326e2d55508feda5a67864aa790c66bb394ef",
+        "fixture_adoption": {
+          "revision": "c08ceee169116c1488b030d208c558bb4b120d54",
+          "original": "RawRoute.lean",
+          "corrected": "CheckedRoute.lean",
+          "edits": "Only add explicit do at two multiline error branches; Sources/manual expectations unchanged"
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/modular-compound-scopes-linux-20261118-local"
       ]
     }
   }
