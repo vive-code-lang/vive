@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
+  "reviewed_commit": "c12a744038964640a0ee3bf30e80981ebeb1152a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2779,5 +2779,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Review exact private formal-cell inference, lazy relay collection, demand-driven Source header caching and shared call resolution; preserve explicit modes, readonly effects, both exits and pinned native/full qualifications"
+  "review_reason": "Reviewed S-OUTCOME-019 per-duty list eligibility, exact ordered state and unchanged emitter snapshots; preserved existing count-four adoption and actual independent native module exports"
 }
