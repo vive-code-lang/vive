@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.290 / contract 302.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.291 / contract 303.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3277,7 +3277,9 @@ payload contracts. One bounded arm scan MAY obtain a ground type only from:
 - A direct local name whose existing solver cell is ground, or an exact payload
   name in that arm. Payload bindings structurally shadow same-spelled outer names.
 - An explicit declared record constructor or numeric-domain conversion.
-- A direct non-template helper with an existing explicit ground result signature.
+- A direct non-template helper with an existing ground result signature. Under
+  S-INFER-004, prior signature discovery may establish it; this scan does not
+  infer or revisit the helper body.
 - An intrinsic boolean literal, whose type is already the unique builtin Bool.
 
 The scan MUST NOT recursively typecheck an arm, request a generic/template
@@ -3421,6 +3423,42 @@ and liveness; Reference supplies modeled values/custody. The old-gate baseline, 
 No parser/Core instruction, public owner/record ABI, provider grant or theorem
 is added. No new full, performance, deployment-size, token or whole-agent claim
 follows from this bounded connector.
+
+<a id="s-infer-004"></a>
+**S-INFER-004 - Private scalar return contracts.** In scalar-0, an ordinary
+private monomorphic statement-bodied function MAY omit `-> Type` when one exact
+scalar result contract is determined before ordinary body checking. Every value
+parameter MUST also resolve to a scalar contract, and no authored effects are
+permitted. Declared numeric domains and intrinsic Bool are scalar; equal numeric
+ranges do not establish nominal equivalence. Public/interface/provider/generic
+contracts and non-scalar record, outcome, owner or borrowed results remain
+explicit. Existing inheritance from an explicit interface is unchanged.
+
+All calls and returns share one monomorphic result identity during the existing
+watched signature discovery. Typed callers, typed operands, independent explicit
+constructors or intrinsic Bool MAY establish the identity, including through
+acyclic private relay calls. Declaration order and branch/call occurrence order
+MUST NOT choose a different contract. Ordinary checking MUST validate every use
+and branch against the resolved exact contract; conflicting nominals refuse
+S_TYPE. An unresolved result refuses S_INFERENCE, even for an unused helper.
+A bare numeric return or a conversion around its call MUST NOT invent a nominal
+result default. Bare outcome tags likewise do not determine a complete identity.
+
+This discovery precedes the normal checked body pass; it does not add speculative
+body checking, generic requests or runtime inference. A helper result already
+ground at that point MAY supply S-OUTCOME-022 arm-root evidence. That lexical scan
+still does not infer helper bodies, and a later local use cannot rescue a local
+unanchored literal-only match binding. Existing acyclicity, finite budgets,
+guards, effects, custody, API closure and native entry rules remain unchanged.
+An edit to a private body MUST invalidate its inferred signature and dependent
+checked output even when the public header/API is unchanged.
+
+The [complete example](examples/private-scalar-return.vive),
+[independent packet](../../surface/tests/inference/private-scalar-returns/DESIGN.md) and
+[qualification](../../surface/tests/inference/private-scalar-returns/QUALIFIED.md) separate explicit controls, inferred returns,
+order metamorphs and a same-cache nominal edit/restoration. This scalar-0 adoption
+is distinct from the broader S0 candidate's omitted-result unit rules. It adds
+no Core instruction, calling convention, runtime metadata or performance claim.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

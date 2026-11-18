@@ -47,6 +47,21 @@ class PrivateScalarReturns(unittest.TestCase):
                             load(path, source=row['candidate'].replace(old, new, 1))
                         self.assertEqual(grounded.exception.code, adoption['additional_expected'])
 
+    def test_discovered_helper_result_supplies_a_ground_match_anchor(self):
+        source = """module ground_helper; pub domain N=0..9; domain Code=0..0;
+        leaf() { return N(3); }
+        probe(n:N)->Result[N,Code] { return Ok(n); }
+        pub run(n:N)->N {
+          picked := match probe(n) { Ok(_) => leaf(); Err(_) => 4; };
+          return picked;
+        }
+        """
+        with tempfile.TemporaryDirectory() as directory:
+            checked = load(Path(directory) / 'anchor.vive', source=source)
+            self.assertEqual(checked.functions['leaf']['result'], 'N')
+            for mode in ('inline', 'shared'):
+                self.assertTrue(export(checked, 'run', calls=mode)[0])
+
     def test_body_edit_changes_exact_private_result_without_public_API_drift(self):
         source = (PACKET / 'cache-candidate.vive').read_text()
         states = json.loads((PACKET / 'CACHE.json').read_text())

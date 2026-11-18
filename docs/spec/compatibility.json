@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.290",
+  "edition": "0.1-draft.291",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 302,
+  "contract_revision": 303,
   "core_reviewed_commit": "ba3b7fbc1e3a5726e3b97ed567a72a405f67809f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -11945,6 +11945,147 @@
       "focused_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
       "qualification_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
       "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7"
+    },
+    "private_scalar_returns": {
+      "rule": "S-INFER-004",
+      "status": "implemented-focused-qualified",
+      "scope": "Ordinary private monomorphic statement bodies; inferred scalar return and scalar value parameters only; no authored effects or numeric nominal default.",
+      "discovery": "One watched signature result identity shared by calls/returns before normal checking; exact nominal conflicts and unresolved results refuse. Existing explicit interface inheritance and template/ownership/native profiles unchanged.",
+      "compatibility": "Ground discovered helper result may serve S022 lookup without recursive body scanning; local literal-only match ambiguity remains. Body changes refresh private/dependent contracts despite stable public API. S0 candidate omitted-result/unit rules remain distinct.",
+      "packet_revision": "1e492f5a1394bfd6e20a9377148dd8cff828da00",
+      "implementation_revision": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+      "guide": "surface/tests/inference/private-scalar-returns/QUALIFIED.md",
+      "cases": "surface/tests/inference/private-scalar-returns/CASES.json",
+      "fences": "surface/tests/inference/private-scalar-returns/FENCES.json",
+      "selected_api": "surface/tests/inference/private-scalar-returns/API-SELECTION.json",
+      "cache": "surface/tests/inference/private-scalar-returns/CACHE.json",
+      "source_tests": "surface/tests/component/test_private_scalar_returns.py",
+      "example": "surface/spec/examples/private-scalar-return.vive",
+      "qualification": "Implementation/tools acf336315 builds all five tools with exit 0 (130.090 seconds). All 54 inference-focused methods pass at 5cf2ecc69 (7.190 unittest seconds); 15 resource/record methods pass at dfdfc4f65 (13.647 seconds). Runtime at dfdfc4f65 / tools acf336315 passes all 270 commands, 48 Reference / 96 native observations over the same six manual main contexts, plus four package runs qualifying the route and original/edit/restore on one cache (two distinct states). Exact private types, selected APIs, checked Core, raw trap sentinel and canaries agree. All 48 native outputs and owned package cache are retired. Original diagnostic/setup/receiver failures are preserved with additive explanations; frozen controls/values remain unchanged. Previous 2,981-test full retains earlier pins; new full/archive deferred to stable batch. No compiler-speed, binary-size or whole-agent token gain is claimed.",
+      "evidence": [],
+      "checks": {
+        "baseline": {
+          "reported_by": "Root",
+          "actual_exit": 0,
+          "commands": 14,
+          "tools_prefix": "ba3",
+          "scope": "Expected old-gate controls and refusals; not a post-change qualification"
+        },
+        "build": {
+          "revision": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 130.08973783900728,
+          "head_after": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "5cf2ecc6933bf18b88f338130d4dbc19e463924f",
+          "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_private_scalar_returns",
+            "surface.tests.component.test_inference_contexts",
+            "surface.tests.component.test_inference_indices",
+            "surface.tests.component.test_record_input_inference",
+            "surface.tests.component.test_outcome_inference",
+            "surface.tests.component.test_match_result_inference",
+            "surface.tests.component.test_private_numeric_templates",
+            "surface.tests.component.test_private_numeric_template_context",
+            "surface.tests.component.test_private_numeric_template_auxiliaries",
+            "surface.tests.component.test_public_numeric_schemes"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 7.372240087017417,
+          "head_after": "5cf2ecc6933bf18b88f338130d4dbc19e463924f",
+          "methods": 54,
+          "unittest_seconds": 7.19,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "revision": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
+          "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "counts": {
+            "commands": 270,
+            "main": {
+              "commands": 260,
+              "Reference": 48,
+              "native": 96,
+              "cells": 24,
+              "ELFs": 48
+            },
+            "cache_commands": 10,
+            "cache_runs": 4,
+            "cache_distinct_states": 2,
+            "histories": 8
+          },
+          "cache_route_qualified": true,
+          "retired_absent": true,
+          "seconds": 216.26274803100387
+        },
+        "same_cache": {
+          "status": "passed",
+          "route": "Existing Package.Command run / Opt.ProbeABI scalar wire; exact status/result expected from frozen bool/words. One persistent owned package cache, control first, N3 -> Other7 -> restore3. Private signatures refresh and selected API remains exact."
+        },
+        "full": {
+          "status": "not run for this extension"
+        },
+        "resources": {
+          "revision": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
+          "tools_source_declared": "acf336315cc0a6602af25b69b6dc61d433bbfe4c",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_resource_record_sites",
+            "surface.tests.component.test_ordinary_duty_matches",
+            "surface.tests.component.test_scoped_duty_matches",
+            "surface.tests.component.test_record_match_value",
+            "surface.tests.component.test_outcome_match_value"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 13.99659817898646,
+          "head_after": "dfdfc4f65a4f3fb998e0ea73e711a777c7c47317",
+          "methods": 15,
+          "unittest_seconds": 13.647,
+          "status": "passed"
+        },
+        "original_failures": {
+          "focused_first": {
+            "actual_exit": 1,
+            "reason": "Recursive actor grounded result only, input unknown; additive diagnostic review preserves original packet"
+          },
+          "focused_adoption": {
+            "actual_exit": 1,
+            "reason": "Test replacement annotated call as well as declaration; test-only count=1 correction"
+          },
+          "runtime_first": {
+            "actual_exit": 1,
+            "commands": 1,
+            "reason": "Existing package scalar status/result schema differs from HostReference bool/words; receiver-only conversion preserves literal values"
+          },
+          "direct_lean_probe": {
+            "actual_exit": 1,
+            "reason": "Direct lean used old imported Signature before rebuilding dependencies"
+          }
+        }
+      }
     }
   }
 }

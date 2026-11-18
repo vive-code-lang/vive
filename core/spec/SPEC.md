@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.290 / contract 302.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.291 / contract 303.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ba3b7fbc1e3a5726e3b97ed567a72a405f67809f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4127,6 +4127,23 @@ plus admitted wrong-Core controls and a separately classified exact edited
 client. The while control, original 32 histories, seven additions and edited
 reuse remain distinct.
 No new theorem, performance, size or token claim follows.
+
+Surface [S-INFER-004](../../surface/spec/SPEC.md#s-infer-004) may also resolve
+one omitted private scalar result contract during watched signature discovery,
+before normal body checking. Eligible ordinary monomorphic bodies have scalar
+value parameters and no authored effects. Every caller/return retains one exact
+nominal identity; unresolved, conflicting and recursive cases still refuse.
+Public/provider/generic and non-scalar contracts remain explicit, and existing
+explicit interface inheritance is unchanged. Numeric literals and a surrounding
+conversion cannot invent an omitted private result domain.
+
+A ground result discovered before checking may serve the existing bounded
+S-OUTCOME-022 helper lookup; the match scan does not infer or revisit that body.
+Edits must refresh private signatures/dependents despite an unchanged public
+API. Fully resolved Source signatures lower through existing concrete Core
+calls, word guards and admission. No Core instruction, ABI, grant, ownership
+profile, theorem or performance guarantee changes. See the separate
+[qualification](../../surface/tests/inference/private-scalar-returns/QUALIFIED.md) for actual pins and unrun work.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 

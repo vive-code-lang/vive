@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 291 / contract 303 - private scalar return contracts
+
+S-INFER-004 permits ordinary private monomorphic scalar result omission with
+scalar value parameters and no authored effects. Calls and returns share one
+watched signature cell before normal checking. Exact nominal identity, conflicts,
+acyclicity and no numeric default remain; public/provider/generic/non-scalar
+contracts remain explicit. Existing explicit interface inheritance is preserved.
+Already discovered ground helper results can serve S022 lookup without scanning
+helper bodies. Same-cache body edits must refresh private/dependent signatures
+while the public API remains stable. Broader S0 omitted-result/unit rules are
+separate. Both references advance together; Core instructions, ABI, ownership,
+templates and native trust boundaries do not change.
+
+Implementation/tools acf336315 builds all five tools with exit 0 (130.090 seconds). All 54 inference-focused methods pass at 5cf2ecc69 (7.190 unittest seconds); 15 resource/record methods pass at dfdfc4f65 (13.647 seconds). Runtime at dfdfc4f65 / tools acf336315 passes all 270 commands, 48 Reference / 96 native observations over the same six manual main contexts, plus four package runs qualifying the route and original/edit/restore on one cache (two distinct states). Exact private types, selected APIs, checked Core, raw trap sentinel and canaries agree. All 48 native outputs and owned package cache are retired. Original diagnostic/setup/receiver failures are preserved with additive explanations; frozen controls/values remain unchanged. Previous 2,981-test full retains earlier pins; new full/archive deferred to stable batch. No compiler-speed, binary-size or whole-agent token gain is claimed.
+See [qualification](../../surface/tests/inference/private-scalar-returns/QUALIFIED.md) for actual receipts and pending work.
+
 ## Draft 290 / contract 302 - records at certified ordinary resource sites
 
 S024 separates structural copyable-record shape from mandatory checked-site

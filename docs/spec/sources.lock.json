@@ -2801,6 +2801,33 @@
     },
     {
       "path": "core/Vive/Surface/Syntax/Declarations.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Elaboration/Statements.lean"
+    },
+    {
+      "path": "surface/tests/component/test_private_scalar_returns.py"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/runtime.py"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/cache-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/cache-control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/order-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-scalar-returns/order-control.vive"
     }
   ],
   "review_reason": "Reviewed merged binary16 interchange contracts and S024 record-site authority; integrated build, focused15 and runtime72 pass at ba3b7fbc1; existing full retains its pins"
