@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9505751efc8986b7a226692738ea52de1217ca94",
+  "reviewed_commit": "2d6fdf41741ca636706b25575a80bdff8a9844a7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3230,7 +3230,13 @@
     },
     {
       "path": "surface/tests/stdlib/vector-mutations/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/nominal-views/candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/nominal-views/control.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-028 three existing Core word-instance aliases, scalar snapshots across edit/take inputs, fresh removal outputs and twelve independent mutation/refusal histories"
+  "review_reason": "Review S-LIBRARY-029 catalog-revalidated ordinary nominal resource references, exact Source identities, preserved no-loan/readonly/drop gates and matched deque/fence histories"
 }
