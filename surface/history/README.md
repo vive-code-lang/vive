@@ -93,3 +93,16 @@ Current STATE replaces those superseded next steps; fixtures, qualifications,
 original failures and exact raw-evidence pins remain at their existing paths.
 
 The active-work archive at [`432bf8f4c`](https://github.com/vive-code-lang/vive/blob/432bf8f4c/surface/PROGRESS.json) retains the complete earlier owning-product/result and task checkpoint fields. Its nested next steps are historical. The maintained PROGRESS active_work now lists current gates and the next unimplemented packet.
+
+## Completed context through returned-match qualification
+
+The complete prior active checkpoint is retained at
+[`da63b3f91a44b6cf33d8a93fa37c28d347cf081f`](https://github.com/vive-code-lang/vive/blob/da63b3f91a44b6cf33d8a93fa37c28d347cf081f/surface/PROGRESS.json),
+under `/active_work`. Retrieve its exact contents with
+`git show da63b3f91a44b6cf33d8a93fa37c28d347cf081f:surface/PROGRESS.json`.
+The current JSON lists every archived key under
+`history.active_work_checkpoints`; its active section retains the current
+compiler, returned-match gates, unresolved broad regression and next action.
+All earlier owning, concurrency, inference, Fable and integration records remain
+in that snapshot and their owning guides. This is a context reorganization,
+not a new qualification, deletion of features or disposal of raw evidence.
