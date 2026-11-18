@@ -173,7 +173,7 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
     let done_ ← fresh
     for (ok,idx,label) in [(true,0,yes),(false,1,no)] do
       mark s label
-      for index in p.ownerViews.reverse do emit s ["clear",homes[index]!]
+      for index in p.ownerViews.reverse do emit s ["drop",homes[index]!]
       let (tag,expected) := alts[idx]!
       let actual := physicalEdge p homes ok c.types expected
       if linear then
