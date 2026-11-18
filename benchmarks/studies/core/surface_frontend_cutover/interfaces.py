@@ -22,6 +22,16 @@ def call_graph(count, directory):
     return caller
 
 
+def private_scope(count, directory):
+    provider = directory / f"provider{count}.vive"
+    provider.write_text("fn add(x:word) -> y:word = x +% 1\n" + "".join(
+        f"private fn id{i}(x:word) -> y:word = x\n" for i in range(count)))
+    caller = directory / f"caller{count}.vive"
+    caller.write_text(f"import {provider.name}\nfn start(x:word) -> out:word\n  out = x\n"
+                      + "  out = add(out)?\n" * count)
+    return caller
+
+
 def cases(sources, directory, stage):
     ffmpeg = sources / "ports/ffmpeg"
     if stage == "check":
@@ -43,6 +53,9 @@ fn invalid(edit n, src) -> dst
     yield "B-tree", sources / "core/std/btree.vive", 0
     for n in (16, 64, 256):
         yield f"{n} imports", call_graph(n, directory), 0
+    if stage == "load":
+        for n in (128, 512, 1024):
+            yield f"{n} private helpers", private_scope(n, directory), 0
 
 
 def compare(programs, stage, path, status, pairs):
