@@ -1,0 +1,112 @@
+{
+  "schema": "resource-independent-scalar-match-1",
+  "status": "prospective independent observations; all targets unrun",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "surface/tests/resources/finalizer-owned-results/provider.vive",
+  "entry": "run",
+  "rows": [
+    {
+      "id": "owner-caller-helper-success",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ]
+      }
+    },
+    {
+      "id": "owner-caller-helper-trap",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321,
+          123456789
+        ]
+      }
+    }
+  ],
+  "scope": {
+    "histories": 2,
+    "treatments": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "0",
+      "2"
+    ],
+    "prospective_Reference_observations": 8,
+    "prospective_native_observations": 16,
+    "prospective_owned_ELFs": 8
+  },
+  "limits": [
+    "The match expression has no live duty inside the pure scalar helper. Its caller already holds R; helper failure uses the ordinary pre-existing caller cleanup edge.",
+    "The pure Core provider produces/repackages/finalizes its typed R; Reference held0 and Core admission are finite custody observations, not physical C finalizer event counts.",
+    "No new owner-return ABI, ownership-producing match arm, pending-duty join, lifetime inference or generic resource cleanup permission.",
+    "Repack/finish binding targets, exact Source R identity and physical provider input/output masks remain unchanged; sharing carriers proves no nominal equivalence."
+  ],
+  "api_entry": "run",
+  "api_literal": {
+    "module": "finalizer_owned_results",
+    "profile": "scalar-0",
+    "domains": {
+      "Gate": [
+        0,
+        1
+      ],
+      "Done": [
+        0,
+        0
+      ],
+      "Code": [
+        0,
+        63
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Done",
+            "Code"
+          ]
+        }
+      }
+    }
+  }
+}
