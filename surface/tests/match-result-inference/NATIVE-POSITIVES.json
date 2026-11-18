@@ -1,0 +1,287 @@
+{
+  "schema": "grounded-match-native-positive-literals-1",
+  "basis": "Prospective native observations for pure programs. Values/ordinary status use the independently frozen POSITIVES Reference literals, never actual execution; host raw sentinel and empty marker trace are independently fixed by the exact unchanged provider-free host contract. No callback appears in these pure source programs.",
+  "rows": {
+    "scalar-payload-anchor-forward": [
+      {
+        "inputs": [
+          0,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            2
+          ],
+          "raw_words": [
+            2
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            3
+          ],
+          "raw_words": [
+            3
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ],
+    "scalar-payload-anchor-reversed": [
+      {
+        "inputs": [
+          0,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            2
+          ],
+          "raw_words": [
+            2
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            3
+          ],
+          "raw_words": [
+            3
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ],
+    "explicit-helper-result-anchor": [
+      {
+        "inputs": [
+          0,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            7
+          ],
+          "raw_words": [
+            7
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            3
+          ],
+          "raw_words": [
+            3
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ],
+    "payload-shadows-outer-nominal": [
+      {
+        "inputs": [
+          0,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            27
+          ],
+          "raw_words": [
+            27
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            37
+          ],
+          "raw_words": [
+            37
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ],
+    "nested-context-forward": [
+      {
+        "inputs": [
+          0,
+          1
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            3
+          ],
+          "raw_words": [
+            3
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            7
+          ],
+          "raw_words": [
+            7
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ],
+    "nested-context-reversed": [
+      {
+        "inputs": [
+          0,
+          1
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            3
+          ],
+          "raw_words": [
+            3
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            7
+          ],
+          "raw_words": [
+            7
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ],
+    "intrinsic-Bool-anchor": [
+      {
+        "inputs": [
+          0,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            1
+          ],
+          "raw_words": [
+            1
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      },
+      {
+        "inputs": [
+          1,
+          0
+        ],
+        "native": {
+          "ok": true,
+          "words": [
+            0
+          ],
+          "raw_words": [
+            0
+          ],
+          "trace": {
+            "tags": [],
+            "overflow": false
+          }
+        }
+      }
+    ]
+  },
+  "limits": "14new scalar contextual histories; repetitions are not new histories. No new expected numeric value, provider permission, performance or whole-agent claim."
+}

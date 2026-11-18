@@ -1,0 +1,16 @@
+{
+  "schema": "match-result-inference-source-transitions-1",
+  "reason": "Frozen ORIGINS retains the pre-change elaborator. Only this named implementation path changes; every provider/model/header/host and all other reviewed origins remain unchanged.",
+  "paths": {
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "before": {
+        "sha256": "7e5e5ae2e7b2bb9ecbfb2853c21596edb0fe032a17dcdcc312814f84a1e3b517",
+        "git_blob": "cf08489e66399f261d3b41815756bbcf9e02908d"
+      },
+      "implementation_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
+      "git_blob": "c4eb5f1365f5623727bfb8a452087683c92cb677",
+      "sha256": "6a2f60164efedad9136571cb04faf4c865c05d82aef7fad95001606df11fe342",
+      "scope": "One ground arm-root scan for unknown result context; preserve exact known-context fast path, monomorphic signatures, payload shadowing, nominal/type/resource/purity and native gates."
+    }
+  }
+}
