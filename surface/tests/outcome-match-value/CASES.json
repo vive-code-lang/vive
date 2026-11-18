@@ -1,0 +1,768 @@
+{
+  "schema": "copyable-outcome-match-manual-1",
+  "status": "independent prospective before any controls/compiler/targets run",
+  "actors": {
+    "named": {
+      "control": "named-control.vive",
+      "candidate": "named-candidate.vive",
+      "module": "named_outcome_match",
+      "scalar_entry": "run",
+      "raw_entry": "produce"
+    },
+    "result": {
+      "control": "result-control.vive",
+      "candidate": "result-candidate.vive",
+      "module": "result_outcome_match",
+      "scalar_entry": "run",
+      "raw_entry": "produce"
+    }
+  },
+  "api_selection": {
+    "named": {
+      "run": {
+        "profile": "scalar-0",
+        "module": "named_outcome_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Score": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "fail",
+                "Gate"
+              ]
+            ],
+            "result": "Score"
+          }
+        }
+      },
+      "produce": {
+        "profile": "scalar-0",
+        "module": "named_outcome_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Positive": [
+            2,
+            9
+          ]
+        },
+        "records": {
+          "Pair": [
+            [
+              "left",
+              "Positive"
+            ],
+            [
+              "right",
+              "Positive"
+            ]
+          ]
+        },
+        "record_words": {
+          "Pair": [
+            [
+              "left",
+              0,
+              1
+            ],
+            [
+              "right",
+              1,
+              1
+            ]
+          ]
+        },
+        "functions": {
+          "produce": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "fail",
+                "Gate"
+              ]
+            ],
+            "result": "Choice",
+            "native_words": {
+              "carrier": "word-leaves-v1",
+              "parameters": [
+                [
+                  "gate",
+                  0,
+                  1
+                ],
+                [
+                  "fail",
+                  1,
+                  1
+                ]
+              ],
+              "result_words": 3,
+              "input_formals": [
+                "v3",
+                "v4"
+              ],
+              "output_formals": [
+                "v0",
+                "v1",
+                "v2"
+              ]
+            }
+          }
+        },
+        "sums": {
+          "Choice": [
+            [
+              "Empty",
+              []
+            ],
+            [
+              "Have",
+              [
+                "Pair"
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    "result": {
+      "run": {
+        "profile": "scalar-0",
+        "module": "result_outcome_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Score": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "fail",
+                "Gate"
+              ]
+            ],
+            "result": "Score"
+          }
+        }
+      },
+      "produce": {
+        "profile": "scalar-0",
+        "module": "result_outcome_match",
+        "domains": {
+          "Gate": [
+            0,
+            1
+          ],
+          "Positive": [
+            2,
+            9
+          ],
+          "Code": [
+            0,
+            0
+          ]
+        },
+        "records": {
+          "Pair": [
+            [
+              "left",
+              "Positive"
+            ],
+            [
+              "right",
+              "Positive"
+            ]
+          ]
+        },
+        "record_words": {
+          "Pair": [
+            [
+              "left",
+              0,
+              1
+            ],
+            [
+              "right",
+              1,
+              1
+            ]
+          ]
+        },
+        "functions": {
+          "produce": {
+            "parameters": [
+              [
+                "gate",
+                "Gate"
+              ],
+              [
+                "fail",
+                "Gate"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "Pair",
+                "Code"
+              ]
+            },
+            "native_words": {
+              "carrier": "word-leaves-v1",
+              "parameters": [
+                [
+                  "gate",
+                  0,
+                  1
+                ],
+                [
+                  "fail",
+                  1,
+                  1
+                ]
+              ],
+              "result_words": 3,
+              "input_formals": [
+                "v3",
+                "v4"
+              ],
+              "output_formals": [
+                "v0",
+                "v1",
+                "v2"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "named-have-snapshot",
+      "actor": "named",
+      "inputs": [
+        0,
+        0
+      ],
+      "scalar_reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          29
+        ],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": true,
+        "words": [
+          29
+        ],
+        "raw_words": [
+          29
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          2,
+          9
+        ],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          9
+        ]
+      },
+      "producer_value_root": {
+        "ok": true,
+        "words": [
+          1,
+          2,
+          9
+        ]
+      },
+      "reason": "Have snapshots Pair2/9 before original becomes Empty."
+    },
+    {
+      "id": "named-selected-field-trap",
+      "actor": "named",
+      "inputs": [
+        0,
+        1
+      ],
+      "scalar_reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": false,
+        "words": [
+          987654321,
+          987654322,
+          987654323
+        ]
+      },
+      "producer_value_root": {
+        "ok": false,
+        "words": [
+          0,
+          0,
+          0
+        ]
+      },
+      "reason": "Selected Have second field traps; no scalar or producer output publishes."
+    },
+    {
+      "id": "named-empty-canonical-padding",
+      "actor": "named",
+      "inputs": [
+        1,
+        0
+      ],
+      "scalar_reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          17
+        ],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "raw_words": [
+          17
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ]
+      },
+      "producer_value_root": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ]
+      },
+      "reason": "Empty has tag0 and two inactive zero lanes; Positive excludes0 only for active fields."
+    },
+    {
+      "id": "named-empty-skips-trap",
+      "actor": "named",
+      "inputs": [
+        1,
+        1
+      ],
+      "scalar_reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          17
+        ],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "raw_words": [
+          17
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ]
+      },
+      "producer_value_root": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0
+        ]
+      },
+      "reason": "Unselected copy_choice has safe(...,1); Empty must not execute it."
+    },
+    {
+      "id": "result-Ok-snapshot",
+      "actor": "result",
+      "inputs": [
+        0,
+        0
+      ],
+      "scalar_reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          73
+        ],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": true,
+        "words": [
+          73
+        ],
+        "raw_words": [
+          73
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          7,
+          3
+        ],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": true,
+        "words": [
+          0,
+          7,
+          3
+        ]
+      },
+      "producer_value_root": {
+        "ok": true,
+        "words": [
+          0,
+          7,
+          3
+        ]
+      },
+      "reason": "Ok Pair7/3 snapshot survives original becoming Pair2/9."
+    },
+    {
+      "id": "result-selected-field-trap",
+      "actor": "result",
+      "inputs": [
+        0,
+        1
+      ],
+      "scalar_reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          0,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": false,
+        "words": [
+          987654321,
+          987654322,
+          987654323
+        ]
+      },
+      "producer_value_root": {
+        "ok": false,
+        "words": [
+          0,
+          0,
+          0
+        ]
+      },
+      "reason": "Selected Ok second field traps; all output sentinels remain."
+    },
+    {
+      "id": "result-ordinary-Err0",
+      "actor": "result",
+      "inputs": [
+        1,
+        0
+      ],
+      "scalar_reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          1,
+          0
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ]
+      },
+      "producer_value_root": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ]
+      },
+      "reason": "Err0 is outer true with active Code0 and one inactive padding0."
+    },
+    {
+      "id": "result-Err0-skips-trap",
+      "actor": "result",
+      "inputs": [
+        1,
+        1
+      ],
+      "scalar_reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          0
+        ],
+        "fault": null
+      },
+      "scalar_native": {
+        "ok": true,
+        "words": [
+          0
+        ],
+        "raw_words": [
+          0
+        ]
+      },
+      "producer_reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "producer_pointer": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ]
+      },
+      "producer_value_root": {
+        "ok": true,
+        "words": [
+          1,
+          0,
+          0
+        ]
+      },
+      "reason": "Unselected Ok construction does not run its failing field guard."
+    }
+  ],
+  "layouts": {
+    "named": {
+      "width": 3,
+      "tags": {
+        "Empty": 0,
+        "Have": 1
+      },
+      "active_words": {
+        "Empty": [],
+        "Have": [
+          1,
+          2
+        ]
+      },
+      "padding_words": {
+        "Empty": [
+          1,
+          2
+        ],
+        "Have": []
+      }
+    },
+    "result": {
+      "width": 3,
+      "tags": {
+        "Ok": 0,
+        "Err": 1
+      },
+      "active_words": {
+        "Ok": [
+          1,
+          2
+        ],
+        "Err": [
+          1
+        ]
+      },
+      "padding_words": {
+        "Ok": [],
+        "Err": [
+          2
+        ]
+      }
+    }
+  },
+  "limits": [
+    "Eight independent tuples total; scalar and raw observations repeat the same inputs, not new histories.",
+    "Scalar wrappers cannot validate inactive padding. Public provider-free produce entries and full three-word observations are required before padding credit.",
+    "The actual control API/hostEntry/Core/native prototype must admit before this source-reviewed flat producer route is treated as available. No provider, foreign grant, callback or new ABI is proposed.",
+    "Outcome-valued result context is explicit; no bare-tag type inference, ownership/resource/host/view/task permission or performance/whole-agent claim."
+  ]
+}

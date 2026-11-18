@@ -1,0 +1,145 @@
+{
+  "schema": "copyable-outcome-match-fences-1",
+  "status": "prospective; actual valid controls must admit first",
+  "rows": [
+    {
+      "id": "same-layout-wrong-outcome-nominal",
+      "control": {
+        "base": "named-control.vive",
+        "edits": [
+          {
+            "old": "pub sum Choice { Empty, Have(Pair) }",
+            "new": "pub sum Choice { Empty, Have(Pair) }\nsum OtherChoice { Empty, Have(Pair) }",
+            "count": 1
+          },
+          {
+            "old": "original:Choice := Have(Pair(2,9));",
+            "new": "original:Choice := Have(Pair(2,9));\n  other:OtherChoice := Have(Pair(7,3));",
+            "count": 1
+          }
+        ]
+      },
+      "candidate": {
+        "base": "named-candidate.vive",
+        "edits": [
+          {
+            "old": "pub sum Choice { Empty, Have(Pair) }",
+            "new": "pub sum Choice { Empty, Have(Pair) }\nsum OtherChoice { Empty, Have(Pair) }",
+            "count": 1
+          },
+          {
+            "old": "original:Choice := Have(Pair(2,9));",
+            "new": "original:Choice := Have(Pair(2,9));\n  other:OtherChoice := Have(Pair(7,3));",
+            "count": 1
+          },
+          {
+            "old": "Ok(_) => copy_choice(original,fail);",
+            "new": "Ok(_) => other;",
+            "count": 1
+          }
+        ]
+      },
+      "expected_code": "S_TYPE",
+      "reason": "Choice and OtherChoice are distinct despite identical tag/layout. Valid control uses its existing statement helper."
+    },
+    {
+      "id": "bare-tags-do-not-infer-result",
+      "control": {
+        "base": "named-control.vive",
+        "edits": []
+      },
+      "candidate": {
+        "base": "named-candidate.vive",
+        "edits": [
+          {
+            "old": "picked:Choice := match",
+            "new": "picked := match",
+            "count": 1
+          },
+          {
+            "old": "Ok(_) => copy_choice(original,fail);",
+            "new": "Ok(_) => Have(Pair(2,9));",
+            "count": 1
+          }
+        ]
+      },
+      "expected_code": "S_INFERENCE",
+      "reason": "Neither Have nor Empty names an independent result type; do not infer a sum from alternative spelling."
+    },
+    {
+      "id": "missing-scrutinee-arm",
+      "control": {
+        "base": "named-control.vive",
+        "edits": []
+      },
+      "candidate": {
+        "base": "named-candidate.vive",
+        "edits": [
+          {
+            "old": "    Err(_) => Empty();\n",
+            "new": "",
+            "count": 1
+          }
+        ]
+      },
+      "expected_code": "S_MATCH",
+      "reason": "Exact known outcome result does not excuse missing scrutinee alternatives."
+    },
+    {
+      "id": "duplicate-scrutinee-arm",
+      "control": {
+        "base": "named-control.vive",
+        "edits": []
+      },
+      "candidate": {
+        "base": "named-candidate.vive",
+        "edits": [
+          {
+            "old": "    Err(_) => Empty();",
+            "new": "    Ok(_) => Empty();",
+            "count": 1
+          }
+        ]
+      },
+      "expected_code": "S_MATCH",
+      "reason": "Duplicate Ok arm still refuses before selecting behavior."
+    },
+    {
+      "id": "invalid-unselected-active-field",
+      "control": {
+        "base": "named-control.vive",
+        "edits": []
+      },
+      "candidate": {
+        "base": "named-candidate.vive",
+        "edits": [
+          {
+            "old": "Ok(_) => copy_choice(original,fail);",
+            "new": "Ok(_) => Have(Pair(Positive(0),9));",
+            "count": 1
+          }
+        ]
+      },
+      "expected_code": "S_CONSTANT",
+      "reason": "An invalid positive field must refuse statically even when runtime gate selects Empty."
+    },
+    {
+      "id": "resource-graph-outcome-result",
+      "control": {
+        "source": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nsum WordChoice { Empty, Have(WordPair) }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordChoice := Have(WordPair(0,0));\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n"
+      },
+      "candidate": {
+        "source": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nsum WordChoice { Empty, Have(WordPair) }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordChoice := match scalar_probe(gate) { Ok(value) => Have(WordPair(value,0)); Err(error) => Empty(); };\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n"
+      },
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "New copyable outcome joins remain resource/owner/private-carrier-free; existing scalar resource certificate is not broadened.",
+      "provider": "surface/tests/resources/finalizer-owned-results/provider.vive"
+    }
+  ],
+  "pre_permission": "Explicit known-context outcome-result candidates currently expected S_UNSUPPORTED at the shape gate; bare-tag no-context case remains S_INFERENCE. Post-permission specific codes above are unrun forecasts.",
+  "preserved_boundaries": [
+    "Nested outcome payloads remain excluded by existing declaration validation.",
+    "No owning result, resource/owner/private carrier, host/view/task profile or native grant expansion.",
+    "Scalar/native record entry rules remain unchanged; provider-bound or otherwise unsupported compound entry still refuses under its actual gate."
+  ]
+}

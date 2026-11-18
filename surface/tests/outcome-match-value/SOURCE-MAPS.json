@@ -1,0 +1,106 @@
+{
+  "schema": "copyable-outcome-match-sites-1",
+  "status": "authored source positions only; emitted maps unrun",
+  "sites": [
+    {
+      "file": "named-control.vive",
+      "line": 33,
+      "column": 1,
+      "authored": "pub produce(gate:Gate,fail:Gate)->Choice {"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 35,
+      "column": 3,
+      "authored": "picked:Choice := pick_choice(original,gate,fail);"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 36,
+      "column": 3,
+      "authored": "original = Empty();"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 39,
+      "column": 1,
+      "authored": "pub run(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 26,
+      "column": 1,
+      "authored": "pub produce(gate:Gate,fail:Gate)->Choice {"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 28,
+      "column": 3,
+      "authored": "picked:Choice := match probe(gate) {"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 32,
+      "column": 3,
+      "authored": "original = Empty();"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 35,
+      "column": 1,
+      "authored": "pub run(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 30,
+      "column": 1,
+      "authored": "pub produce(gate:Gate,fail:Gate)->Result[Pair,Code] {"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 32,
+      "column": 3,
+      "authored": "picked:Result[Pair,Code] := pick_result(original,gate,fail);"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 33,
+      "column": 3,
+      "authored": "original = Pair(2,9);"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 36,
+      "column": 1,
+      "authored": "pub run(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 23,
+      "column": 1,
+      "authored": "pub produce(gate:Gate,fail:Gate)->Result[Pair,Code] {"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 25,
+      "column": 3,
+      "authored": "picked:Result[Pair,Code] := match probe(gate) {"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 29,
+      "column": 3,
+      "authored": "original = Pair(2,9);"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 32,
+      "column": 1,
+      "authored": "pub run(gate:Gate,fail:Gate)->Score {"
+    }
+  ],
+  "requirements": [
+    "Retain exact produce/run source paths and selected match/assignment origins in inline/shared emission.",
+    "No generated Core/C instruction count or location is predicted by these authored sites."
+  ]
+}
