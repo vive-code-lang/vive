@@ -50,7 +50,10 @@ class StandardVectorMutations(unittest.TestCase):
             self.assertEqual(row['parameters'], parameters)
 
     def test_new_vendor_public_APIs_and_genuine_provider_mapping(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'std/vector.vive').read_bytes())
+        addition = b'\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n'
+        production = LIBRARY.read_bytes()
+        self.assertEqual(production.count(addition), 1)
+        self.assertEqual(production.replace(addition, b''), (PACKET/'std/vector.vive').read_bytes())
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(CORE, Path(temporary))
             checked = load(LIBRARY, provider)

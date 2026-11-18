@@ -34,6 +34,7 @@ class StandardVector(unittest.TestCase):
             'pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];\n',
             'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
             'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
+            '\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n',
         ]
         production = LIBRARY.read_text()
         for added in additions:
