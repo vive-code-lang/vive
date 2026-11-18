@@ -45,7 +45,7 @@ private fn quality_factor iteration iterations bits target -> factor
 
 # Finer quantization tries the next scale with the current codebook. Even
 # the zero book participates in this trial and tightens the allowed maximum.
-private fn finer job:word, work:mutbytes, w g start size group id scale low peak depth windows limit energy_lim energy factor big -> result
+private fn finer job:word, work scales:mutbytes, w g start size group id scale low peak depth windows limit energy_lim energy factor big -> result
   expanded = psy_mul(limit, factor)?
   goal = lower_limit(expanded, energy_lim)?
   sf = scale
@@ -68,7 +68,7 @@ private fn finer job:word, work:mutbytes, w g start size group id scale low peak
         tl_store(work, 2, id, big, min(sf, ceiling))?
     bits, dist, quantized = tl_group_cost(job, w, g, start, size, group, candidate, book)?
     sf = candidate
-    tl_set_scale(job, id, sf)?
+    scales.u32(big)[id*4] = sf
     tl_store(work, 3, id, big, dist)?
     tl_store(work, 4, id, big, quantized)?
     if next_book
@@ -81,7 +81,7 @@ private fn finer job:word, work:mutbytes, w g start size group id scale low peak
 
 # Coarser quantization commits only trials whose distortion remains under
 # both limits. A missing codebook bounds future searches for this band.
-private fn coarser job:word, work:mutbytes, w g start size group id scale high peak depth goal big -> result
+private fn coarser job:word, work scales:mutbytes, w g start size group id scale high peak depth goal big -> result
   sf = scale
   i = 0
   while i < depth && sf < high
@@ -95,13 +95,13 @@ private fn coarser job:word, work:mutbytes, w g start size group id scale high p
     within = below(dist, goal)?
     if !within return sf
     sf = candidate
-    tl_set_scale(job, id, sf)?
+    scales.u32(big)[id*4] = sf
     tl_store(work, 3, id, big, dist)?
     tl_store(work, 4, id, big, quantized)?
     i += 1
   return sf
 
-private fn refine_band job:word, work:mutbytes, w g start size group id prev scale depth windows surplus factor big -> new_scale
+private fn refine_band job:word, work scales:mutbytes, w g start size group id prev scale depth windows surplus factor big -> new_scale
   low = max(prev, 60) - 60
   high = min(219, prev + 60)
   peak = tl_load(work, 8, id, big)?
@@ -115,7 +115,7 @@ private fn refine_band job:word, work:mutbytes, w g start size group id prev sca
   excess = below(limit, dist)?
   sf = scale
   if (!book || excess) && scale > max(low, floor)
-    sf = finer(job, work, w, g, start, size, group, id, scale, low, peak, depth, windows, limit, energy_lim, energy, factor, big)?
+    sf = finer(job, work, scales, w, g, start, size, group, id, scale, low, peak, depth, windows, limit, energy_lim, energy, factor, big)?
   else if surplus && scale < min(high, ceiling)
     goal = lower_limit(energy_lim, limit)?
     within = below(dist, goal)?
@@ -123,14 +123,16 @@ private fn refine_band job:word, work:mutbytes, w g start size group id prev sca
       quantized = tl_load(work, 4, id, big)?
       close = close_energy(quantized, energy, energy_lim)?
       if close
-        sf = coarser(job, work, w, g, start, size, group, id, scale, high, peak, depth, goal, big)?
+        sf = coarser(job, work, scales, w, g, start, size, group, id, scale, high, peak, depth, goal, big)?
   sf = max(low, min(sf, high))
-  tl_set_scale(job, id, sf)?
+  scales.u32(big)[id*4] = sf
   next_book = tl_book(peak, sf)?
   tl_set_book(job, id, next_book)?
   return sf
 
-fn tl_refine job:word, work:mutbytes, windows bands its maxits tbits destbits toofewbits big -> changed
+fn tl_refine job:word, layout:BandLayout, work scales:mutbytes, zeroes:bytes, its maxits tbits destbits toofewbits big -> changed
+  windows = layout.windows
+  widths = layout.widths
   depth = 10
   if its > maxits / 2
     depth = if its > maxits * 2 / 3 then 1 else 3
@@ -138,18 +140,18 @@ fn tl_refine job:word, work:mutbytes, windows bands its maxits tbits destbits to
   surplus = (tbits ^ 0x8000000000000000) > (toofewbits ^ 0x8000000000000000)
   seen, prev, w, modified = 0, 0, 0, 0
   while w < windows
-    group = tl_group(job, w)?
+    group = layout.groups[w].value
     start = w * 128
-    for g in 0..bands
+    for g in 0..widths.len
       id = w * 16 + g
-      size = tl_width(job, g)?
-      zero = tl_zero(job, id)?
+      size = widths[g].value
+      zero = zeroes[id]
       if !zero
         if !seen
-          prev = tl_scale(job, 0)?
+          prev = scales.u32(big)[0]
           seen = 1
-        scale = tl_scale(job, id)?
-        prev = refine_band(job, work, w, g, start, size, group, id, prev, scale, depth, windows, surplus, factor, big)?
+        scale = scales.u32(big)[id*4]
+        prev = refine_band(job, work, scales, w, g, start, size, group, id, prev, scale, depth, windows, surplus, factor, big)?
         modified |= prev != scale
       start += size
     w += group
@@ -161,32 +163,32 @@ fn tl_refine job:word, work:mutbytes, windows bands its maxits tbits destbits to
 # The following band must still be encodable as a delta from the previous
 # scale after removal. Future bands are unmodified, so their original chain
 # can be walked on demand without materializing a separate map.
-private fn next_band job windows bands w g fallback -> index
+private fn next_band job:word, layout:BandLayout, zeroes:bytes, w g fallback -> index
   row = w
   col = g + 1
-  while row < windows
-    while col < bands
+  while row < layout.windows
+    while col < layout.widths.len
       at = row * 16 + col
-      zero = tl_zero(job, at)?
+      zero = zeroes[at]
       if !zero
         book = tl_get_book(job, at)?
         if book < 12 return at
       col += 1
-    group = tl_group(job, row)?
+    group = layout.groups[row].value
     row += group
     col = 0
   return fallback
 
-fn tl_finish job:word, work:mutbytes, windows bands big
+fn tl_finish job:word, layout:BandLayout, work:bytes, scales zeroes:mutbytes, big
   prior, seen, w = 0, 0, 0
-  while w < windows
-    group = tl_group(job, w)?
-    for g in 0..bands
+  while w < layout.windows
+    group = layout.groups[w].value
+    for g in 0..layout.widths.len
       id = w * 16 + g
-      zero = tl_zero(job, id)?
+      zero = zeroes[id]
       book = 0
       if !zero
-        sf = tl_scale(job, id)?
+        sf = scales.u32(big)[id*4]
         peak = tl_load(work, 8, id, big)?
         book = tl_book(peak, sf)?
         if !book
@@ -195,19 +197,19 @@ fn tl_finish job:word, work:mutbytes, windows bands big
             next = id
             stored = tl_get_book(job, id)?
             if stored < 12
-              next = next_band(job, windows, bands, w, g, id)?
-            next_scale = tl_scale(job, next)?
+              next = next_band(job, layout, zeroes, w, g, id)?
+            next_scale = scales.u32(big)[next*4]
             remove = next_scale + 60 >= prior && next_scale <= prior + 60
           if remove
-            tl_set_zero(job, id, 1)?
+            zeroes[id] = 1
             zero = 1
           else
             book = 1
         if !zero
           if !seen
-            first_zero = tl_zero(job, 0)?
+            first_zero = zeroes[0]
             if first_zero
-              tl_set_scale(job, 0, sf)?
+              scales.u32(big)[0] = sf
           prior, seen = sf, 1
       tl_set_book(job, id, book)?
     w += group

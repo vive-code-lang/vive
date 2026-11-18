@@ -4,31 +4,32 @@ import state.vive
 places: word
 arithmetic wrapping
 
-private fn noise_bits zero ok:bytes, g id -> bits
+private fn noise_bits layout:BandLayout, zeroes:bytes, g id -> bits
   if !g return 9
-  previous = zero[id-1]
+  previous = zeroes[id-1]
   if !previous return 9
-  allowed = ok[id-1]
+  allowed = layout.can_pns[id-1].value
   return if allowed then 5 else 9
 
 # Each trial updates the distortion and energy used by the quality loop.
 # The previous scalefactor spans window group boundaries.
-fn aac_twoloop_measure job:word, work:mutbytes, scales groups widths zero ok:bytes, windows bands big -> total
+fn aac_twoloop_measure job:word, layout:BandLayout, work:mutbytes, scales zeroes:bytes, big -> total
+  widths = layout.widths
   bits = 0
   previous = 256
   w = 0
-  while w < windows
-    group = groups[w]
+  while w < layout.windows
+    group = layout.groups[w].value
     start = w*128
-    for g in 0..bands
+    for g in 0..widths.len
       id = w*16+g
-      width = widths[g]
-      is_zero = zero[id]
+      width = widths[g].value
+      is_zero = zeroes[id]
       sf = scales.u32(big)[id*4]
       if is_zero || sf >= 218
-        allowed = ok[id]
+        allowed = layout.can_pns[id].value
         if allowed
-          extra = noise_bits(zero,ok,g,id)?
+          extra = noise_bits(layout,zeroes,g,id)?
           bits += extra
       else
         peak = tl_load(work,8,id,big)?
@@ -64,12 +65,12 @@ private fn shift_scales work:bytes, scales:mutbytes, bits upper lower step big -
       changed = 1
   return changed
 
-fn aac_twoloop_rate job:word, work scales:mutbytes, groups widths zero ok:bytes, windows bands iteration upper lower big -> bits_out dirty_out
+fn aac_twoloop_rate job:word, layout:BandLayout, work scales:mutbytes, zeroes:bytes, iteration upper lower big -> bits_out dirty_out
   step = if iteration then 1 else 32
   tbits = 0
   dirty = 0
   while step
-    tbits = aac_twoloop_measure(job,work,scales,groups,widths,zero,ok,windows,bands,big)?
+    tbits = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
     dirty = tbits > upper || tbits < lower
     changed = 0
     if dirty

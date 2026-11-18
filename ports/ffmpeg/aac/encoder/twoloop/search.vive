@@ -4,6 +4,7 @@ import ../bandwidth.vive
 import ../psy/math.vive
 import state.vive
 import thresholds.vive
+import budget.vive
 import pressure.vive
 import quality.vive
 places: word
@@ -13,10 +14,8 @@ extern c quality_settings job -> qscale quality allocation stereo pns intensity 
 extern c set_cutoff job cutoff = ff_vive_aactl_set_cutoff
 private ambient zeros_threshold f32.native_expr pow(bits(0x42f00000)/x0,bits(0x3e800000))
 
-extern c noescape budget_pass job:word, work:mutbytes, iteration upper lower -> bits dirty = ff_vive_aactl_rate_pass
-extern c noescape measure_pass job:word, work:mutbytes -> bits = ff_vive_aactl_measure_pass
-
-fn aac_twoloop_search job:word, work:mutbytes windows bands lambda_bits big
+fn aac_twoloop_search job:word, layout:BandLayout, work scales zeroes:mutbytes, lambda_bits big
+  windows = layout.windows
   bitrate,rate,channels,cut = rate_settings(job)?
   qscale,quality,allocated,stereo,pns,intensity = quality_settings(job)?
   let lambda zero_f:f32
@@ -60,23 +59,23 @@ fn aac_twoloop_search job:word, work:mutbytes windows bands lambda_bits big
   budget = min(budget,5800)
   upper = min(upper,5800)
   lower = min(lower,5800)
-  active,initial,spread_lo,spread_hi = aac_twoloop_thresholds(job,work,windows,bands,limit,qscale,zero_scale,offset,rd,big)?
+  active,initial,spread_lo,spread_hi = aac_twoloop_thresholds(job,layout,work,scales,zeroes,limit,qscale,zero_scale,offset,rd,big)?
   if !active return
   run = 1
   i = 0
   while run && i < iters
-    total,dirty = budget_pass(job,work,i,upper,lower)?
+    total,dirty = aac_twoloop_rate(job,layout,work,scales,zeroes,i,upper,lower,big)?
     run = total < lower
     if dirty
-      total = measure_pass(job,work)?
+      total = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
     if pns && i > iters/2 && total > lower
-      removed = tl_pressure(job,work,windows,bands,i,iters,total,upper,lower,pns_start,spread_lo,spread_hi,big)?
+      removed = tl_pressure(job,layout,work,scales,zeroes,i,iters,total,upper,lower,pns_start,spread_lo,spread_hi,big)?
       dirty = removed != 0
       if removed
         run = 1
     if dirty
-      total = measure_pass(job,work)?
-    changed = tl_refine(job,work,windows,bands,i,iters,total,budget,lower,big)?
+      total = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
+    changed = tl_refine(job,layout,work,scales,zeroes,i,iters,total,budget,lower,big)?
     run = run || changed
     i += 1
-  tl_finish(job,work,windows,bands,big)?
+  tl_finish(job,layout,work,scales,zeroes,big)?

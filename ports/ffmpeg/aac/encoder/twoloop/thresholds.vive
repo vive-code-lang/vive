@@ -190,7 +190,7 @@ fn aac_twoloop_minsf peak -> scale
   if raw & 0x80000000 return 0
   return min(raw,255)
 
-private fn masking job group id cutoff zero_scale -> nz upper total density
+private fn masking job:word, zeroes:mutbytes, group id cutoff zero_scale -> nz upper total density
   n = u = e = spread = 0
   for j in 0..group
     at = id + j*16
@@ -206,7 +206,7 @@ private fn masking job group id cutoff zero_scale -> nz upper total density
         spread = psy_add(spread,spectral_spread)?
         n += 1
     if inaudible
-      tl_set_zero job at 1 ?
+      zeroes[at] = 1
   return n,u,e,spread
 
 private fn adjust_form job start group width upper denom slope depsy qscale -> value
@@ -218,21 +218,23 @@ private fn adjust_form job start group width upper denom slope depsy qscale -> v
   high = minimum(0x3f800000,adjusted)?
   return psy_max(0x3c800000,high)?
 
-private fn scale_limits job:word, work:mutbytes, windows bands cutoff qscale rd big
+private fn scale_limits job:word, layout:BandLayout, work:mutbytes, cutoff qscale rd big
+  windows = layout.windows
+  widths = layout.widths
   cutoff_value = psy_number(cutoff)?
   cutoff_scale = psy_mul(cutoff_value,0x3f400000)?
   w = 0
   while w < windows
-    group = tl_group(job,w)?
+    group = layout.groups[w].value
     gw = psy_number(group)?
     depsy = 0x3f800000
     if windows > 1
       depsy = psy_div(0x41000000,gw)?
-    first_width = tl_width(job,w)?
+    first_width = widths[w].value
     start = w*128
-    for g in 0..bands
+    for g in 0..widths.len
       id = w*16+g
-      width = tl_width(job,g)?
+      width = widths[g].value
       upper = tl_load(work,5,id,big)?
       original = upper
       # The first window's active count determines whether this frequency
@@ -261,28 +263,31 @@ private fn scale_limits job:word, work:mutbytes, windows bands cutoff qscale rd 
     w += group
   return
 
-fn aac_twoloop_thresholds job:word, work:mutbytes, windows bands cutoff qscale zero_scale offset rd big -> active minscale low_spread high_spread
+fn aac_twoloop_thresholds job:word, layout:BandLayout, work scales zeroes:mutbytes, cutoff qscale zero_scale offset rd big -> active minscale low_spread high_spread
+  windows = layout.windows
+  groups = layout.groups
+  widths = layout.widths
   any = w = 0
   lo = hi = 0xbf800000
   min_sf = 65535
   while w < windows
-    group = tl_group(job,w)?
+    group = groups[w].value
     start = 0
-    for g in 0..bands
+    for g in 0..widths.len
       id = w*16+g
-      width = tl_width(job,g)?
-      nz,upper,total,density = masking(job,group,id,start >= cutoff,zero_scale)?
+      width = widths[g].value
+      nz,upper,total,density = masking(job,zeroes,group,id,start >= cutoff,zero_scale)?
       tl_store work 0 id big nz ?
       tl_store work 5 id big upper ?
       tl_store work 7 id big total ?
       zero = !nz
-      tl_set_zero job id zero ?
+      zeroes[id] = zero
       sf = 140
       if nz
         any |= nz
         sf = initial_gain(upper,width,offset)?
         min_sf = min(min_sf,sf)
-        pns = tl_can_pns(job,id)?
+        pns = layout.can_pns[id].value
         if pns
           lanes = psy_number(nz)?
           num = psy_mul(total,lanes)?
@@ -295,7 +300,7 @@ fn aac_twoloop_thresholds job:word, work:mutbytes, windows bands cutoff qscale z
           else
             lo = minimum(lo,relative)?
             hi = psy_max(hi,relative)?
-      tl_set_scale job id sf ?
+      scales.u32(big)[id*4] = sf
       start += width
     w += group
 
@@ -303,14 +308,14 @@ fn aac_twoloop_thresholds job:word, work:mutbytes, windows bands cutoff qscale z
   if !any return 0,min_sf,lo,hi
   w = 0
   while w < windows
-    group = tl_group(job,w)?
-    for g in 0..bands
+    group = groups[w].value
+    for g in 0..widths.len
       id = w*16+g
-      zero = tl_zero(job,id)?
+      zero = zeroes[id]
       if !zero
-        sf = tl_scale(job,id)?
+        sf = scales.u32(big)[id*4]
         sf = min(min_sf+59,max(min_sf,sf))
-        tl_set_scale job id sf ?
+        scales.u32(big)[id*4] = sf
     w += group
   prepare_search job ?
   for i in 0..128
@@ -318,11 +323,11 @@ fn aac_twoloop_thresholds job:word, work:mutbytes, windows bands cutoff qscale z
     tl_store work 2 i big 255 ?
   w = 0
   while w < windows
-    group = tl_group(job,w)?
+    group = groups[w].value
     start = w*128
-    for g in 0..bands
+    for g in 0..widths.len
       id = w*16+g
-      width = tl_width(job,g)?
+      width = widths[g].value
       peak = window_peak(job,start,group,width)?
       tl_store work 8 id big peak ?
       positive = psy_lt(0,peak)?
@@ -332,5 +337,5 @@ fn aac_twoloop_thresholds job:word, work:mutbytes, windows bands cutoff qscale z
           tl_store(work,1,id+j*16,big,floor)?
       start += width
     w += group
-  scale_limits job work windows bands cutoff qscale rd big ?
+  scale_limits job layout work cutoff qscale rd big ?
   return any,min_sf,lo,hi
