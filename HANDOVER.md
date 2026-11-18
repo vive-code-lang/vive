@@ -7,26 +7,25 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-INFER-008 now determines one omitted private readonly resource input type
-from exact checked monomorphic constraints before body inference/defaults.
-The explicit view mode and scalar Result remain mandatory; other inputs resolve
-to scalar values. Prepared Source nominal/finalizer authority, original public
-visibility and the omitted-type AST remain intact. No mode/return/public
-inference, count-profile widening, Core/grammar/lowering/ABI or production
-std.vector change. Paired draft315 / contract327.
+S-LIBRARY-030 delivers the public word `std.deque` module: init, push/pop at
+either end, retained readonly len/capacity and release. Its opaque Source Deque
+and full-word Count/Value remain distinct nominals. Existing Core ring operations
+provide power-of-two capacity, ordering, refused-growth preservation and ordinary
+finalization. Source scalar inputs stay snapshots. Compiler, Core producer and
+ABI remain unchanged; paired draft316 / contract328.
 
 | Material | Revision |
 | --- | --- |
-| Frozen behavior packet | `edbc258c6342988ee789fc5c272d88c35008fd8a` |
-| Implementation / tools | `1e85866d26c577c99f945b7b81ad7dda46ea2899` |
-| Qualification source | `4fe7de7cb27df93accca3fc676412f88ba6c5aa4` |
-| Unchanged vector library | `cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7` |
+| Frozen behavior packet | `f3ebb3319d05a19f61fc61fb08c379eea3a50952` |
+| Production module / runtime source | `770011919bc24c4a63f360cccbe172830cb40f4b` |
+| Focused test source | `d87a5a07cc8d5088aeaa7bdfa6aca9bc868ea493` |
+| Existing compiler tools | `1e85866d26c577c99f945b7b81ad7dda46ea2899` |
 
-Build and 60 focused methods exit 0. Initial 59-method focus exits 1 only for a new missing-result diagnostic expectation; corrected test preserves the original receipt, isolates the exact nominal conflict and adds the explicit count-profile fence. Runtime and supervisor exit 0: all 36 commands, 32 Reference and 64 native observations over eight independent histories repeated across explicit/inferred treatments and inline/shared O0/O2. Empty and populated reads, actual get refusal, denied initial/growth allocation, preserved contents, later mutation and release match independent complete output/raw/free-callback/live tuples. Exact private Vector type/view mode and public API match the explicit edition. Distinct Source nominals conflict; unresolved/scalar view holes, edit/default/public/return inference and readonly mutation/consumption remain refused. Original omitted-type AST cannot admit counted helpers. Core, grammar, lowering, ABI and production std.vector remain unchanged. No full/sanitizer, performance/size/token or native-theorem claim follows.
+The public eight-operation std.deque module passes 43 focused methods with exit 0. All eight actual Core frame queries exit 0. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported application, eight independent histories and inline/shared O0/O2. Empty/rounded capacity, mixed front/back order, wrapped storage, growth, refused wrapped growth, reverse pops and denied initial allocation match exact independent output/raw/allocation/free-callback/live tuples. The direct Source item remains available after physical take; refused growth preserves four resident words. Native owner entries, cross-Source resource/equal-range domain substitution, external binding authority and readonly mutation remain refused. The existing compiler, Core producer and ABI stay unchanged; no rebuild is needed. Query ordinary Err, MAX extent/ring limit, generic/owning elements, iterators and clear are not newly qualified. No full/sanitizer, performance/size/token or native-theorem claim follows.
 
-All eight owned ELF hosts retired, recovering 180224 allocated bytes (151760 logical bytes). No Cargo output was created; the active Lean cache is retained for ongoing development.
+All four owned ELF hosts retired, recovering 114688 allocated bytes (103008 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing development.
 
-[Private resource-view inference qualification](surface/tests/inference/private-resource-views/QUALIFIED.md) records exact scope and retained failures. Earlier count, nominal-view and collection cohorts retain their own pins. The accumulated full below predates these gates.
+[Deque qualification](surface/tests/stdlib/deque/QUALIFIED.md) records exact scope and independent ring histories. Prior private-view inference, count and collection cohorts retain their own pins; the accumulated full below predates these additions.
 
 The latest accumulated vector-access batch passes 3062 discovered
 methods with no failures, errors or skips. The inspected run exits 0 at source
@@ -116,11 +115,11 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate.
+Add a word-only std.vector.replace operation through a tiny checked Core adapter that exchanges a local scalar and publishes the displaced word in a fresh success output. Preserve Source index/item snapshots and refusal contents; do not widen live-input publication, generic ownership or escaping-reference permissions.
 
-Root owns tracked writes, builds and publication. Helpers prepare scratch only.
-Keep small cohesive commits and independent expectations; use broader checks at
-stable accumulated checkpoints rather than after every library alias.
+Root owns tracked writes, builds and publication. Helpers remain scratch-only.
+Keep small cohesive commits, independent expectations and focused checks; reserve
+broader regression for stable accumulated checkpoints.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

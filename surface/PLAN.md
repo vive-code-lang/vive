@@ -1028,19 +1028,22 @@ at original pins. Physical carrier sharing never merges resource contracts.
 
 [S-ITER-004 qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md) preserves the exact lexical count gate, endpoint snapshot and independent prefix histories at original pins. Production find remains while-based.
 
-## Current checkpoint: private readonly resource type inference
+## Delivered: private readonly resource type inference
 
-S-INFER-008 now determines one omitted private readonly resource input type
-from exact checked monomorphic constraints before body inference/defaults.
-The explicit view mode and scalar Result remain mandatory; other inputs resolve
-to scalar values. Prepared Source nominal/finalizer authority, original public
-visibility and the omitted-type AST remain intact. No mode/return/public
-inference, count-profile widening, Core/grammar/lowering/ABI or production
-std.vector change. Paired draft315 / contract327.
+[S-INFER-008 qualification](tests/inference/private-resource-views/QUALIFIED.md) retains exact prebody nominal facts, explicit modes/results and original lexical/profile guards at its original pins.
 
-Build and 60 focused methods exit 0. Initial 59-method focus exits 1 only for a new missing-result diagnostic expectation; corrected test preserves the original receipt, isolates the exact nominal conflict and adds the explicit count-profile fence. Runtime and supervisor exit 0: all 36 commands, 32 Reference and 64 native observations over eight independent histories repeated across explicit/inferred treatments and inline/shared O0/O2. Empty and populated reads, actual get refusal, denied initial/growth allocation, preserved contents, later mutation and release match independent complete output/raw/free-callback/live tuples. Exact private Vector type/view mode and public API match the explicit edition. Distinct Source nominals conflict; unresolved/scalar view holes, edit/default/public/return inference and readonly mutation/consumption remain refused. Original omitted-type AST cannot admit counted helpers. Core, grammar, lowering, ABI and production std.vector remain unchanged. No full/sanitizer, performance/size/token or native-theorem claim follows.
+## Current checkpoint: public word deque
 
-[Qualification](tests/inference/private-resource-views/QUALIFIED.md) retains exact pins, independent histories and the corrected diagnostic expectation.
+S-LIBRARY-030 delivers the public word `std.deque` module: init, push/pop at
+either end, retained readonly len/capacity and release. Its opaque Source Deque
+and full-word Count/Value remain distinct nominals. Existing Core ring operations
+provide power-of-two capacity, ordering, refused-growth preservation and ordinary
+finalization. Source scalar inputs stay snapshots. Compiler, Core producer and
+ABI remain unchanged; paired draft316 / contract328.
+
+The public eight-operation std.deque module passes 43 focused methods with exit 0. All eight actual Core frame queries exit 0. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported application, eight independent histories and inline/shared O0/O2. Empty/rounded capacity, mixed front/back order, wrapped storage, growth, refused wrapped growth, reverse pops and denied initial allocation match exact independent output/raw/allocation/free-callback/live tuples. The direct Source item remains available after physical take; refused growth preserves four resident words. Native owner entries, cross-Source resource/equal-range domain substitution, external binding authority and readonly mutation remain refused. The existing compiler, Core producer and ABI stay unchanged; no rebuild is needed. Query ordinary Err, MAX extent/ring limit, generic/owning elements, iterators and clear are not newly qualified. No full/sanitizer, performance/size/token or native-theorem claim follows.
+
+[Qualification](tests/stdlib/deque/QUALIFIED.md) records the eight independent histories and current public module.
 
 ## Current accumulated regression
 
@@ -1063,4 +1066,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate.
+Add a word-only std.vector.replace operation through a tiny checked Core adapter that exchanges a local scalar and publishes the displaced word in a fresh success output. Preserve Source index/item snapshots and refusal contents; do not widen live-input publication, generic ownership or escaping-reference permissions.
