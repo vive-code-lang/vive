@@ -1,0 +1,38 @@
+{
+  "schema": "compound-failure-scope-additive-adoption-proposal-1",
+  "status": "prospective; exact original rows copied for review, no targets run",
+  "rows": [
+    {
+      "source_file": "surface/tests/record-match-value/FENCES.json",
+      "original_row": "resource-graph-compound-join",
+      "original_status_preserved": "S_UNSUPPORTED",
+      "proposed_new_admission": "admit only after exact provider-bound control and candidate baseline; no historical rewrite",
+      "exact_original_row": {
+        "id": "resource-graph-compound-join",
+        "control": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordPair := WordPair(0,0);\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n",
+        "candidate": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordPair := match scalar_probe(gate) { Ok(value) => WordPair(value,0); Err(error) => WordPair(0,error); };\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n",
+        "expected_code": "S_UNSUPPORTED",
+        "reason": "Existing resourcegraph site/caller certificate stays scalar-only even after scoped scalar adoption.",
+        "provider": "surface/tests/resources/finalizer-owned-results/provider.vive"
+      }
+    },
+    {
+      "source_file": "surface/tests/outcome-match-value/FENCES.json",
+      "original_row": "resource-graph-outcome-result",
+      "original_status_preserved": "S_UNSUPPORTED",
+      "proposed_new_admission": "admit only after exact provider-bound control and candidate baseline; no historical rewrite",
+      "exact_original_row": {
+        "id": "resource-graph-outcome-result",
+        "control": {
+          "source": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nsum WordChoice { Empty, Have(WordPair) }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordChoice := Have(WordPair(0,0));\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n"
+        },
+        "candidate": {
+          "source": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nsum WordChoice { Empty, Have(WordPair) }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordChoice := match scalar_probe(gate) { Ok(value) => Have(WordPair(value,0)); Err(error) => Empty(); };\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n"
+        },
+        "expected_code": "S_UNSUPPORTED",
+        "reason": "New copyable outcome joins remain resource/owner/private-carrier-free; existing scalar resource certificate is not broadened.",
+        "provider": "surface/tests/resources/finalizer-owned-results/provider.vive"
+      }
+    }
+  ]
+}
