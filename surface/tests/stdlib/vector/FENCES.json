@@ -1,0 +1,66 @@
+{
+  "schema": "std-vector-source-fences-1",
+  "rule": "Copy complete original application+byte-identical production std/vector module for each side, apply exact-count edits sequentially, and admit actual control before refusal credit. No runtime histories are added; preserve any earlier contradictory setup failure.",
+  "refusals": [
+    {
+      "id": "wrong-resource-nominal",
+      "base": "application.vive",
+      "control_edits": [
+        {
+          "old": "pub run(",
+          "new": "resource Other using release_other;\nother_init(cap:vector.Count)->Result[Other,vector.Refused] = vector_init[word];\nrelease_other(take vec:Other)->Result[vector.Done,vector.Done] = vector_drop[word];\nnominal_probe()->vector.Done {\n  match other_init(0) {\n    Err(_) => { return 0; }\n    Ok(alien) => { closed := release_other(alien); return 0; }\n  }\n}\n\npub run(",
+          "count": 1
+        }
+      ],
+      "candidate_edits": [
+        {
+          "old": "pub run(",
+          "new": "resource Other using release_other;\nother_init(cap:vector.Count)->Result[Other,vector.Refused] = vector_init[word];\nrelease_other(take vec:Other)->Result[vector.Done,vector.Done] = vector_drop[word];\nnominal_probe()->vector.Done {\n  match other_init(0) {\n    Err(_) => { return 0; }\n    Ok(alien) => { closed := vector.release(alien); return 0; }\n  }\n}\n\npub run(",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_TYPE",
+      "claim": "distinct Source Other cannot be released as vector.Vector even though both map to Vector<word>"
+    },
+    {
+      "id": "private-append-implementation",
+      "base": "application.vive",
+      "control_edits": [
+        {
+          "old": "        Ok(suffix) => {",
+          "new": "        Ok(suffix) => {\n          checked_append := vector.append(vec,suffix);",
+          "count": 1
+        }
+      ],
+      "candidate_edits": [
+        {
+          "old": "        Ok(suffix) => {",
+          "new": "        Ok(suffix) => {\n          checked_append := vector.append_impl(vec,suffix);",
+          "count": 1
+        }
+      ],
+      "expected_code": "S_VISIBILITY",
+      "claim": "public strict wrapper does not export its private provider; control is Source-only, not a runtime-value mutation"
+    },
+    {
+      "id": "missing-checked-library",
+      "base": "application.vive",
+      "control_edits": [],
+      "candidate_edits": [],
+      "control_cli": "check application with absolute core/std/vector_transfer.vive and existing --core-query compiled --lake flags",
+      "candidate_cli": "check application with NO core-library/core-query/lake CLI flags; normal runtime environment still locates built tools",
+      "expected_code": "S_LIBRARY",
+      "claim": "resource module import needs explicit checked provider authority"
+    },
+    {
+      "id": "native-owner-entry",
+      "base": "application.vive",
+      "control_edits": [],
+      "candidate_edits": [],
+      "control_cli": "emit-core-export application entry run with actual checked library",
+      "candidate_cli": "emit-core-export vendored std/vector.vive entry append with actual checked library",
+      "expected_code": "S_ENTRY",
+      "claim": "public Source edit owners are not native public owner ABI"
+    }
+  ]
+}

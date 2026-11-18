@@ -1,0 +1,83 @@
+"""The maintained word-vector library uses existing checked owner bindings."""
+import json
+from pathlib import Path
+import shutil
+import tempfile
+import unittest
+
+from surface.tests.native import Diagnostic, export, load
+from surface.tests.component import test_unchanged_scalar_match as previous
+
+ROOT = Path(__file__).resolve().parents[3]
+PACKET = ROOT / 'surface/tests/stdlib/vector'
+LIBRARY = ROOT / 'surface/std/vector.vive'
+
+
+def edited(text, edits):
+    for item in edits:
+        if text.count(item['old']) != item['count']:
+            raise AssertionError('frozen edit occurrence count differs')
+        text = text.replace(item['old'], item['new'])
+    return text
+
+
+class StandardVector(unittest.TestCase):
+    provider = previous.UnchangedScalarMatch.provider
+    core_admits = previous.UnchangedScalarMatch.core_admits
+
+    def test_public_library_and_vendored_bytes_have_exact_contracts(self):
+        self.assertEqual(LIBRARY.read_bytes(), (PACKET / 'std/vector.vive').read_bytes())
+        with tempfile.TemporaryDirectory() as temporary:
+            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', Path(temporary))
+            api = load(LIBRARY, provider).api()
+            self.assertEqual(set(api['functions']), {'init', 'push', 'pop', 'release',
+                'reserve', 'reserve_exact', 'shrink_to', 'shrink_to_fit', 'split_off', 'append'})
+            for name in ('Count', 'Value'):
+                self.assertEqual(api['domains']['std.vector.' + name], [0, '18446744073709551615'])
+            self.assertEqual(api['functions']['append']['access'], {'vec': 'edit', 'donor': 'edit'})
+            self.assertEqual(api['functions']['split_off']['result'],
+                {'Result': ['std.vector.Vector', 'std.vector.Refused']})
+            self.assertEqual(api['functions']['release']['access'], {'vec': 'take'})
+            self.assertTrue(api['functions']['append']['surface_only'])
+
+    def test_split_application_emits_admitted_Core_in_both_modes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', directory)
+            checked = load(PACKET / 'application.vive', provider)
+            self.assertEqual(checked.api('run')['domains']['vector_split_client.Index'],
+                [0, '18446744073709551615'])
+            for mode in ('inline', 'shared'):
+                core, mapping = export(checked, 'run', calls=mode)
+                self.assertTrue(mapping)
+                target = directory / (mode + '.vive')
+                target.write_text(core)
+                self.core_admits(target)
+
+    def test_nominal_private_provider_and_native_entry_boundaries(self):
+        fences = json.loads((PACKET / 'FENCES.json').read_text())
+        base = (PACKET / 'application.vive').read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            shutil.copytree(PACKET / 'std', directory / 'std')
+            provider = self.provider(ROOT / 'core/std/vector_transfer.vive', directory)
+            for row in fences['refusals']:
+                with self.subTest(case=row['id']):
+                    path = directory / (row['id'] + '.vive')
+                    checked = load(path, provider, source=edited(base, row['control_edits']))
+                    if row['id'] == 'native-owner-entry':
+                        export(checked, 'run')
+                        owner = load(LIBRARY, provider)
+                        with self.assertRaises(Diagnostic) as caught:
+                            export(owner, 'append')
+                    elif row['id'] == 'missing-checked-library':
+                        with self.assertRaises(Diagnostic) as caught:
+                            load(path, source=base)
+                    else:
+                        with self.assertRaises(Diagnostic) as caught:
+                            load(path, provider, source=edited(base, row['candidate_edits']))
+                    self.assertEqual(caught.exception.code, row['expected_code'])
+
+
+if __name__ == '__main__':
+    unittest.main()
