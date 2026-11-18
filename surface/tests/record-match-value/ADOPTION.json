@@ -1,0 +1,16 @@
+{
+  "schema": "record-match-value-adoption-1",
+  "status": "prospective exact named Source-only adoption; preserve old JSON",
+  "historical_fixture": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+  "historical_sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9",
+  "rows": [
+    {
+      "id": "copyable-record-result",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "expected": "admit Source only",
+      "native_export_code": "S_ENTRY"
+    }
+  ],
+  "limits": "Do not adopt copyable-Result-result or owning-record/result rows. No resourcegraph certificate or compound native ABI change."
+}

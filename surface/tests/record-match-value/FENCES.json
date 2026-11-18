@@ -1,0 +1,73 @@
+{
+  "schema": "record-match-value-fences-1",
+  "status": "prospective; every control must actually admit before refusal is credited",
+  "rows": [
+    {
+      "id": "same-layout-wrong-record-nominal",
+      "control": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "candidate": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Other(7,3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "expected_code": "S_TYPE",
+      "reason": "Exact nominal Pair is required despite equal width/fields."
+    },
+    {
+      "id": "arm-payload-escapes",
+      "control": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "candidate": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  return Score(value);\n}\n",
+      "expected_code": "S_NAME",
+      "reason": "The Ok payload local is unavailable after the join."
+    },
+    {
+      "id": "missing-result-context",
+      "control": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "candidate": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "expected_code": "S_INFERENCE",
+      "reason": "Arm constructors do not retroactively infer the missing contextual result type."
+    },
+    {
+      "id": "static-invalid-unselected-arm",
+      "control": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(7,3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "candidate": "module record_match_fence;\npub domain Gate=0..1;\npub domain Positive=2..9;\npub domain Code=0..0;\npub domain Score=0..9999;\nrecord Pair { left:Positive; right:Positive; }\nrecord Other { left:Positive; right:Positive; }\nprobe(gate:Gate)->Result[Positive,Code] { if gate==0 { return Ok(2); } return Err(0); }\npub run(gate:Gate)->Score {\n  picked:Pair := match probe(gate) { Ok(value) => Pair(value,9); Err(error) => Pair(Positive(0),3); };\n  return Score(picked.left)*10+Score(picked.right);\n}\n",
+      "expected_code": "S_CONSTANT",
+      "reason": "All arms are checked even if runtime input would select Ok."
+    },
+    {
+      "id": "preserved-copyable-Result-result",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N,work:Result[N,N])->Result[N,N] { return work; }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(n:N,work:Result[N,N])->Result[N,N] { return (match probe(n) { Ok(_) => work; Err(_) => work; }); }",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Original frozen boundary remains outside record-valued successor."
+    },
+    {
+      "id": "preserved-readonly-byte-view",
+      "control": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(view input:Bytes,n:N)->N { return n; }",
+      "candidate": "module match_fence; pub domain N=0..9; probe(n:N)->Result[N,N] { return Ok(n); } pub run(view input:Bytes,n:N)->N { picked:N := match probe(n) { Ok(value) => value; Err(code) => code; }; return picked; }",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Original frozen boundary remains outside record-valued successor."
+    },
+    {
+      "id": "preserved-task-context",
+      "control": "module scalar_pair_candidate;\ndomain Wide = 0..63;\ndomain Small = 0..2;\ndomain SpawnError = 0..0;\n\nleft(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }\nright(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }\n\npub run(n:Wide,m:Wide,seed:Wide)->Result[Wide,SpawnError] !{spawn} {\n    scope jobs {\n        child := (spawn jobs { return right(m,seed); })?;\n        foreground := left(n,seed);\n        background := await child;\n        return Ok(foreground+background);\n    }\n}\n\nleft_result(n:Wide,seed:Wide)->Result[Wide,SpawnError] { return Ok(left(n,seed)); }\n",
+      "candidate": "module scalar_pair_candidate;\ndomain Wide = 0..63;\ndomain Small = 0..2;\ndomain SpawnError = 0..0;\n\nleft(n:Wide,seed:Wide)->Wide { return Wide(Small(n))+seed; }\nright(m:Wide,seed:Wide)->Wide { return Wide(Small(m))+seed+1; }\n\npub run(n:Wide,m:Wide,seed:Wide)->Result[Wide,SpawnError] !{spawn} {\n    scope jobs {\n        child := (spawn jobs { return right(m,seed); })?;\n        foreground:Wide := match left_result(n,seed) { Ok(value) => value; Err(_) => Wide(0); };\n        background := await child;\n        return Ok(foreground+background);\n    }\n}\n\nleft_result(n:Wide,seed:Wide)->Result[Wide,SpawnError] { return Ok(left(n,seed)); }\n",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Original frozen boundary remains outside record-valued successor.",
+      "origin": "surface/tests/concurrency/scalar-pair/source.vive",
+      "origin_sha256": "b4dba148c06f406253bbac5a253b43295db222ca17bba302fe0d92c128e736bd"
+    },
+    {
+      "id": "resource-graph-compound-join",
+      "control": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordPair := WordPair(0,0);\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n",
+      "candidate": "module finalizer_owned_results;\npub domain Gate = 0..1;\npub domain Done = 0..0;\npub domain Code = 0..63;\ndomain Payload = 0..7;\ndomain Tiny = 0..0;\nrecord WordPair { left:Tiny; right:Tiny; }\nresource R using good_stop;\nacquire()->Result[R,Code] = acquire;\ngood_stop(take owner:R)->Result[Done,Code] = good_stop;\nrepack(take owner:R)->Result[R,Code] = repack_ok;\npub run(gate:Gate)->Result[Done,Code] {\n  using keep held := acquire();\n  picked:WordPair := match scalar_probe(gate) { Ok(value) => WordPair(value,0); Err(error) => WordPair(0,error); };\n  match good_stop(held) {\n    Ok(_) => { return Ok(0); }\n    Err(code) => { return Err(code); }\n  }\n}\nscalar_probe(gate:Gate)->Result[Tiny,Tiny] {\n  if gate==0 { return Ok(0); }\n  return Err(0);\n}\n",
+      "expected_code": "S_UNSUPPORTED",
+      "reason": "Existing resourcegraph site/caller certificate stays scalar-only even after scoped scalar adoption.",
+      "provider": "surface/tests/resources/finalizer-owned-results/provider.vive"
+    }
+  ],
+  "native_boundary": {
+    "historical_fixture": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+    "row": "copyable-record-result",
+    "Source_expected": "admit under the proposed exact record-result adoption",
+    "native_export_expected_code": "S_ENTRY",
+    "reason": "Existing compound native entry refusal remains; Source record join does not add public native transport."
+  },
+  "limits": "Wrong nominal, scope, inference and static errors stay specific. Outcome-valued results, resources/private carriers, host/view/task graphs and compound native exports are not adopted."
+}

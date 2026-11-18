@@ -1,0 +1,106 @@
+{
+  "schema": "record-match-value-authored-sites-1",
+  "status": "authored positions only; actual emitted maps unrun",
+  "sites": [
+    {
+      "file": "control.vive",
+      "line": 69,
+      "column": 1,
+      "authored": "pub run_pair(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "control.vive",
+      "line": 71,
+      "column": 3,
+      "authored": "picked:Pair := select_pair(gate,fail,outer);"
+    },
+    {
+      "file": "control.vive",
+      "line": 72,
+      "column": 3,
+      "authored": "outer = Pair(9,2);"
+    },
+    {
+      "file": "control.vive",
+      "line": 75,
+      "column": 1,
+      "authored": "pub run_nested(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "control.vive",
+      "line": 76,
+      "column": 3,
+      "authored": "picked:Nest := select_nested(gate,fail);"
+    },
+    {
+      "file": "control.vive",
+      "line": 79,
+      "column": 1,
+      "authored": "pub run_effect(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "control.vive",
+      "line": 80,
+      "column": 3,
+      "authored": "picked:Pair := select_effect(gate,fail);"
+    },
+    {
+      "file": "control.vive",
+      "line": 81,
+      "column": 3,
+      "authored": "after := mark(40);"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 50,
+      "column": 1,
+      "authored": "pub run_pair(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 52,
+      "column": 3,
+      "authored": "picked:Pair := match probe(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 56,
+      "column": 3,
+      "authored": "outer = Pair(9,2);"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 59,
+      "column": 1,
+      "authored": "pub run_nested(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 60,
+      "column": 3,
+      "authored": "picked:Nest := match probe_nested(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 66,
+      "column": 1,
+      "authored": "pub run_effect(gate:Gate,fail:Gate)->Score {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 67,
+      "column": 3,
+      "authored": "picked:Pair := match probe_effect(gate) {"
+    },
+    {
+      "file": "candidate.vive",
+      "line": 71,
+      "column": 3,
+      "authored": "after := mark(40);"
+    }
+  ],
+  "requirements": [
+    "Validate actual selected-entry maps retain marker/call/match origins in inline/shared emission; do not predict generated instruction or line counts.",
+    "Retain exact canonical payload token/type and snapshots, including nested record lanes."
+  ]
+}
