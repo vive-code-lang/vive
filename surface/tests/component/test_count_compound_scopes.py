@@ -44,7 +44,7 @@ class CountCompoundScopes(unittest.TestCase):
             ROOT / 'surface/tests/resources/stack-four/library.vive'],
             capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('PASS count compound route: real profile only; no fabricated Profile', result.stdout)
+        self.assertIn('PASS exact outer-count route: no Profile constructed or supplied', result.stdout)
 
     def test_header_control_correction_preserves_all_other_frozen_recipes(self):
         original = json.loads((PACKET / 'ROUTE-CASES.json').read_text())
