@@ -7,45 +7,26 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-OUTCOME-031 (#483) admits already closed-copyable value parameters in pure
-resource-match helper closures. ParameterAllowed is independent from permitted
-result/local values: None remains exactly env.isScalar, never scalarOrResult.
-Some opt-in requires ALL actual FunctionDecl parameter modes .value. Copyable
-types alone do not imply snapshot/alias permission. Existing Source composite
-actual and assigned-parameter snapshots are reused; no lowerer change. Numeric/
-public defaults and diagnostics, caller/public ABI, caller-own-expression-match,
-effect/provider/body/annotation boundaries remain. No Model/CoreIR/schema change.
+S-OUTCOME-032 (#484) admits actual private value-mode closed caller headers.
+Only newly admitted non-scalar headers self-seed the existing whole-body pure
+traversal, including unused helpers. Old scalar resource callers remain unseeded.
+Local joined values can be saved, overwritten and returned as independent copies;
+bare return-match controls already normalize to statement matches.
 
-Original10-file packet `145b21dc1` and5 API/model/map contracts `4acef40f4` stay
-unchanged. Old25 expected statuses,5 paired mode/caller controls/refusals and
-exact prior S030 record-argument control/refusal pass before permission. Only
-that exact value-record actor is additively adopted by its current receiver;
-its Source bytes/old code stay historical. Record edit/view/take remain refused
-at the new purity mode guard. Named edit retains its higher Elaboration refusal.
+| Pin | Revision |
+| --- | --- |
+| Packet | `7c84800141678b0d23b93f3f0aaa9200282b3525` |
+| Additive contracts | `d088e1769eb549b99fc3036b6f9f3fb7c102d55a` |
+| Implementation/tools | `ea4798f351a85cf51fb2db4c9b2f102f6763087d` |
+| Runtime source | `19b46952403463181ca75c84ac43d05818b27ffd` |
 
-Implementation/tools `80123b41232955cfa75bb2a0ef85596ba91cc95b` passes all-five
-build0/72.832s and56 focused methods0/32.428s. Actual RawDefault admits four real
-Frontend treatments, observes8 refusals (fullNone and allowed values/OMITTED
-parameter opt-in),4 scalar positives, and one parsed ordinary edit-record overlay
-with transitive full-opt-in mode refusal. Old S030 true-default fixture remains
-unchanged. No checked metadata is fabricated by these component fixtures.
+All-five build and 58 focused tests exit 0. Before implementation, 25 old-gate commands, four paired boundaries and two exact historical adoption pairs match their expected statuses. Both current adoption receivers pass.
 
-At source `68753599e4372d4513c0b15c10d049c1ac7b0be4` with unchanged tools,
-integration receiver/supervisor0/261.321s checks310 expected statuses:309 exit0
-and one expected missing-grant exit1. Sixteen independent histories/three
-input-only configurations yield64 Reference/128 native observations/48maps.
-Repeated SAME aggregate actuals, saved callee data after whole-parameter overwrite
-and independent caller copies/reassignments produce record216/304 and named
-213/301. Unselected invalid work/selected traps/keep terminal Err4 preserve full
-results/sentinels and actual B/A finalizers/liveness. All16 owned ELF hosts retire
-397312 allocated/348616 logical bytes. Scalar totals do not independently expose
-every vector/padding word or helper call count. No native refinement theorem.
+The integration runner and supervisor exit 0 in 300.524 seconds: 310 expected command statuses (309 exit 0 and one expected grant refusal), 64 Reference and 128 native observations, 48 maps, 16 independent histories and three input configurations. Saved joined values survive later reassignment; branch guards, trap sentinels, keep Err4 and actual B/A finalization/liveness match the frozen expectations. All 16 owned ELF hosts retire, recovering 393216 allocated bytes. The active 2.7 GiB Lean cache is retained for ongoing compilation; no Cargo output was created.
 
-[Qualification](surface/tests/resources/copyable-helper-parameters/QUALIFIED.md) and
-`.research-cache/evidence/copyable-helper-parameters-linux-20261118-local` retain
-actual pins and summaries. Paired D302/C314 static0:1038 reviewed paths/28
-candidate grammar examples. No new full/browser/archive/performance/size/token
-or database parity claim. No own Cargo output created; retain active2.7GiB Lean.
+Public aggregate expression-match ABI, Result-record caller headers, record-payload expression scrutinees, numeric/public defaults and effect/owner/provider boundaries remain unchanged. No new full, performance, token, native theorem or database-parity claim.
+
+[Qualification](surface/tests/resources/private-match-callers/QUALIFIED.md) records exact receipts and preserved histories.
 
 The accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
 errors/skips at source `074cdd394bfd6538d37af829bbd14064b521c2a7` /
@@ -60,6 +41,9 @@ performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
+
+S031 closed-copyable helper parameters remain separately qualified at their
+[original pins](surface/tests/resources/copyable-helper-parameters/QUALIFIED.md); scalar defaults and explicit value-mode guards stay.
 
 S030 pure aggregate results (#482), published4f5246410, keeps53 focus and352
 expected runtime statuses/64 Reference/128 native/56maps/16histories/two configs,
@@ -89,16 +73,11 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Continue PRIVATE closed-copyable caller contracts with local expression-match
-bindings. Existing bare `return match` is already statement-normalized and is
-a valid control; do not claim that spelling is missing. Preserve public ABI,
-actual value modes and current scalar-payload scrutinee restrictions. Self-seed
-only newly admitted private caller signatures into the existing whole-helper
-purity traversal, preventing unused helpers from hiding resource/provider work
-outside the match subtree. Do not self-seed old valid scalar/Result resource
-callers or narrow their existing behavior. Freeze matched statement/local-match
-actors and independent cases before permission. This next slice is proposed,
-not implemented/run. Keep focused feature delivery; no repeated broad audits.
+Proposed next slice S033: pure library consumers of record-bearing Result/named payloads under live owners, not new caller headers. Independent packet freeze, valid controls and qualification are still required; no permission is selected by this checkpoint.
+
+Keep small cohesive commits, preserve independent controls and first failures,
+and use targeted checks before broader stable checkpoints. Root owns tracked
+writes, builds, publication and coordination; helpers remain scratch-only.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

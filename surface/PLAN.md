@@ -950,11 +950,16 @@ retire. Eight actual default refusals/four scalar positives and parsed edit-mode
 refusal stay separate. Only the exact old value-record helper actor is adopted;
 original bytes/codes stay. No Model/lowerer/CoreIR/ABI or new full/native theorem.
 
-Next allow bounded PRIVATE closed-copyable caller signatures with local aggregate
-expression-match bindings. Bare return-match already normalizes to statements;
-use it as the control. Self-seed only newly admitted private signatures into
-whole-helper purity to prevent hidden external/resource work. Old scalar resource
-callers, public ABI, actual value modes and scalar-payload scrutinees remain.
-Freeze the proposal/independent cases before permission and qualify focused flow.
-This next extension is proposed only; keep implementation moving without another
-broad audit at each small feature.
+## Implemented: private closed expression-match callers
+
+S-OUTCOME-032 uses private closed value-mode headers and self-seeds only new
+non-scalar callers into the existing whole-body purity traversal. Old scalar
+resource callers retain their behavior. Joined snapshots survive later whole-
+value overwrite; public ABI, Result-record headers and scalar-payload expression
+scrutinees remain separate. [Qualification](tests/resources/private-match-callers/QUALIFIED.md)
+records actual feature checks and the exact two historical caller adoptions;
+original source/codes/receipts remain. Earlier3028 full keeps its older scope.
+
+## Proposed next slice
+
+Proposed next slice S033: pure library consumers of record-bearing Result/named payloads under live owners, not new caller headers. Independent packet freeze, valid controls and qualification are still required; no permission is selected by this checkpoint.
