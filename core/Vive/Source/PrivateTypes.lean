@@ -197,8 +197,8 @@ private def constraints (path source : String) (hs : Array Header) (names : Std.
     let words := Source.tokens text
     if words.isEmpty then continue
     let line := index+1
-    let raw := if ["private","policy"].contains words.head! then words.drop 1 else words
-    if top text && (["import","include","extern"].contains words.head! || raw.head? == some "foreign") then
+    let raw := if ["private","policy","pub"].contains words.head! then words.drop 1 else words
+    if top text && (["import","include"].contains words.head! || raw.head?.any (["extern","foreign"].contains ·)) then
       let ts ← lexFrame path text line
       failAt path ts[0]!.toSite "S_UNSUPPORTED" "private type inference requires local call metadata without imports or foreign declarations"
     if top text && logical words then

@@ -319,10 +319,11 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
     | "private" :: "asm" :: args =>
       let decl ← problemAt loc (RawProc.assembly ln args body)
       doc := {doc with procs := doc.procs.push decl}
-    | "private" :: "foreign" :: args =>
-      let raw ← problemAt loc (RawProc.foreign ln args)
-      -- Logical extern headers retain their mode obligations; plain Core does not invent them.
-      doc := { doc with procs := doc.procs.push {raw with frame := decl.procedure.map (·.frame)} }
+    | "foreign" :: _ | "private" :: "foreign" :: _ =>
+      let binding ← decl.foreignBinding
+      doc := {doc with procs := doc.procs.push {
+        header := ln, name := binding.procedure.name, sig := [], frame := some binding.procedure.frame,
+        isPrivate := decl.isPrivate, nativeLeaf := some (.external binding.symbol), foreignMode := binding.mode }}
     | "method" :: name :: sig =>
       doc := { doc with procs := doc.procs.push { header := ln, name, sig, isPrivate := false, isMethod := true } }
     | "private" :: "method" :: name :: sig =>

@@ -245,13 +245,37 @@ def host_grants(work):
     provider.mkdir()
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
-    (provider/"lib.vive").write_text("private foreign trusted nounwind proc leaf c external_provider in n:word out?:word ok = out err =\nproc public_leaf in n:word out?:word ok = out err =\n  call leaf n out ?\n  return ok\nend\n")
+    (provider/"lib.vive").write_text("""places: word
+pub extern c read_pair n -> first second = external_provider
+fn public_leaf n -> out
+  a,b = read_pair(n)?
+  return a +% b
+""")
     (app/"vive.toml").write_text('[package]\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
     (app/"lib.vive").write_text("proc call_leaf in n:word out?:word ok = out err =\n  call public_leaf n out ?\n  return ok\nend\n")
     cache = work/"provider-cache"
     invoke(provider,cache,"pack","-o",work/"provider.vpkg")
     reason = invoke(app,cache,"build",success=False)
     assert "requires host grant" in reason and "provider@1/lib.vive" in reason, reason
+    # Export the packed provider directly and through the archived caller.
+    with (app/"vive.toml").open("a") as manifest:
+        manifest.write('read_pair="vive_read_pair"\n[native]\ntrust=["provider@1/lib.vive"]\n')
+    obj = work/"provider.o"
+    subprocess.run(["cc", "-fPIC", "-x", "c", "-c", "-", "-o", obj], check=True, text=True, input="""#include <stdint.h>
+_Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
+    *a = n;
+    *b = n + 1;
+    return n != 0;
+}
+""")
+    lib = ctypes.CDLL(invoke(app,cache,"build","--provider-object",obj)["output"])
+    word = ctypes.c_uint64
+    a, b = word(), word()
+    lib.vive_read_pair.restype = lib.vive_call_leaf.restype = ctypes.c_bool
+    pair = ctypes.byref(a), ctypes.byref(b)
+    assert lib.vive_read_pair(word(5), *pair) and (a.value, b.value) == (5, 6)
+    assert not lib.vive_read_pair(word(0), *pair) and (a.value, b.value) == (5, 6)
+    assert lib.vive_call_leaf(word(5), ctypes.byref(a)) and a.value == 11
 
 
 def propagated_effect(work):

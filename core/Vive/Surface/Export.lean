@@ -83,7 +83,7 @@ def render (entry : String) (declarations : Array Declaration) (selection : Opti
       if !op.isEmpty && op.head? != some "locals" then
         let row := [("core_line",Lean.toJson text.size),("line",Lean.toJson ln.number),("column",Lean.toJson ln.column)]
         mapping := mapping.push (Lean.Json.mkObj (row ++ (if sourceFiles then ln.file.toList else []).map fun f => ("source",Lean.toJson f)))
-    if d.procedure.isSome || !d.body.isEmpty || ["frame","table","asm"].contains (d.words.headD "") then
+    if !d.body.isEmpty || ["proc","frame","table","asm"].contains (d.words.headD "") then
       text := text.push "end"
   return ⟨entry,declarations,String.intercalate "\n" (text.push "").toList,mapping,selection⟩
 

@@ -56,14 +56,14 @@ private def transportShape (d : Proc) : Bool := Id.run do
 
 /-- Check the declaration and transfer rules for a foreign leaf. -/
 def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
-  let declaration := d.isPrivate && d.keyParams.isEmpty && d.orderParams.isEmpty &&
+  let declaration := d.keyParams.isEmpty && d.orderParams.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
   if d.foreignMode == .transport then
     unless declaration && !d.floatFamily && transportShape d do
-      throw "descriptor transfer requires private words and whole buffers with one common element type"
+      throw "descriptor transfer requires words and whole buffers with one common element type"
   else if d.foreignMode == .noescape then
     unless declaration && d.params.isEmpty do
-      throw "noescape leaves must be private, non-generic declarations without a body"
+      throw "noescape leaves must be non-generic declarations without a body"
     for s in d.args do
       discard <| checkedParam d s
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
@@ -71,7 +71,7 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
     if d.args.any (fun s => s.ty matches .named ..) then
       throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
     if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"
-    throw "foreign leaves must be private, non-generic declarations of words or owned word buffers without a body"
+    throw "foreign leaves must be non-generic declarations of words or owned word buffers without a body"
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
     throw s!"a {kind} must transfer on success and keep its entry occupancy on refusal"

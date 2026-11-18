@@ -49,23 +49,6 @@ def RawProc.table (ln : Line) (isPrivate : Bool) (args : List String) : Result R
   let [name, width] := args | throw "expected 'table name u8|u16|u32|u64'"
   return { header := ln, name := ← identifier name, sig := [], isPrivate, tableWidth := some (← Core.tableWidth width) }
 
-def RawProc.foreign (header : Line) (args : List String) : Result RawProc :=
-  match args with
-  | "trusted" :: contract :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig => do
-    let mode ← match contract with
-      | "threadsafe" => pure ForeignMode.threadSafe
-      | "transfer" => pure ForeignMode.transport
-      | _ => throw "expected threadsafe or transfer foreign contract"
-    return make name symbol sig mode
-  | "trusted" :: "nounwind" :: "noescape" :: "proc" :: name :: "c" :: symbol :: sig =>
-    pure (make name symbol sig .noescape)
-  | "trusted" :: "nounwind" :: "proc" :: name :: "c" :: symbol :: sig =>
-    pure (make name symbol sig .localCall)
-  | _ => throw expectedDeclaration
-where
-  make (name symbol : String) (sig : List String) (mode : ForeignMode) : RawProc :=
-    { header, name, sig, isPrivate := true, nativeLeaf := some (.external symbol), foreignMode := mode }
-
 def RawProc.ambient (header : Line) (name spelling : String) (expr : List String) : Result RawProc := do
   let op ← Source.Ambient.operation spelling expr
   return { header, name := ← identifier name, sig := ← Source.Ambient.signature op,

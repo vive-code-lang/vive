@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.ABI
+import Vive.Source.Procedure
 import Vive.Source.Targets
 import Vive.ControlFlow
 
@@ -132,7 +133,7 @@ def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result
       if d.isPrivate then return {d with body}
       let n := Source.Targets.name p.name
       let symbol := (ctx.local n) ++ p.name.drop n.length
-      return {d with body,procedure := some {p with name := symbol},header := {d.header with words := d.header.words.set (if d.header.words.head? == some "policy" then 2 else 1) symbol}}
+      return {d.renameProcedure symbol with body}
     return {d with header := ← calls d.header,body}
   return {unit with declarations := ds}
 

@@ -6,11 +6,12 @@ import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
+import Vive.Source.Procedure
 
 namespace Vive.Source
 
 private def logicalHead (s : Substring) :=
-  ["fn ","private fn ","policy fn ","extern "].any fun k => (s.dropPrefix? k.toSubstring).isSome
+  ["fn ","private fn ","policy fn ","extern ","pub extern "].any fun k => (s.dropPrefix? k.toSubstring).isSome
 
 /-- Plain files avoid signature collection entirely. A logical procedure may
     call a later definition, so bind its frame before lowering its body. -/
@@ -108,12 +109,12 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{file.getD "<source>"}:{line}: {msg}"
       let frame ← Signature.parse (← Ambient.signature op)
       calls := calls.insert name ⟨[],frame,some [],[],some op.outputNames⟩
-    else if ["proc ","private proc ","policy proc "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
-      let raw := lineTokens slice
-      let "proc" :: n :: args := (if raw.head? == some "proc" then raw else raw.drop 1) | continue
-      let frame ← Signature.parse (if args.head? == some "cold" then args.drop 1 else args)
-      let d ← Core.declaredProc n
-      calls := calls.insert d.name ⟨d.params,frame,none,[],none⟩
+    else if ["proc ","private proc ","policy proc ","foreign ","private foreign "].any
+        (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
+      let header : Line := ⟨line,lineTokens slice,file,1⟩
+      let proc ← Declaration.parseProcedure {header}
+      let d ← Core.declaredProc proc.name
+      calls := calls.insert d.name ⟨d.params,proc.frame,none,[],none⟩
   return {calls, shapes, tables}
 
 /-- Offset zero begins the first row. Each endpoint counts elements of the
@@ -205,7 +206,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
     if current.isNone && logicalHead slice then
       let header ← Surface.Frame.Logical.header path file number slice.toString signatures (privateDefaults defaults privateTypes number) qualifier
       if header.declaration.words.head? == some "foreign" then
-        result := {result with declarations := result.declarations.push {header.declaration with procedure := none}}
+        result := {result with declarations := result.declarations.push header.declaration}
         continue
       let start := pos
       let first := number + 1
@@ -232,11 +233,11 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
       let d : Declaration := { header := line }
       shapes := shapes.add words
       match d.words with
-      | "proc" :: name :: raw =>
-        let cold := raw.head? == some "cold"
-        let signature := if cold then raw.drop 1 else raw
-        let frame ← (Signature.parse signature).mapError fun e => s!"{line.location}: {name}: {e}"
-        current := some {d with procedure := some ⟨name, frame, cold⟩}
+      | "foreign" :: _ =>
+        let proc ← d.parseProcedure
+        result := {result with declarations := result.declarations.push {d with procedure := some proc}}
+      | "proc" :: _ =>
+        current := some {d with procedure := some (← d.parseProcedure)}
       | "frame" :: name :: fields =>
         let places ← fields.mapM fun text => do
           let field ← SourceSlots.parse text

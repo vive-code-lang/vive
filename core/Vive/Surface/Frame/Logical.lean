@@ -204,6 +204,9 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
   let mut tokens ← lexFrame path text line
   let mut provider := none
+  let exported := tokens[0]!.text == "pub"
+  if exported then tokens := tokens.extract 1 tokens.size
+  let visibility := if exported then [] else ["private"]
   if tokens[0]!.text == "extern" then
     let site := tokens[0]!
     unless tokens[1]!.text == "c" do failAt path site.toSite "S_SIGNATURE" "expected extern c"
@@ -216,7 +219,7 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
       | "threadsafe" | "transfer" => (3, [mode, "nounwind"])
       | _ => (2, ["nounwind"])
     provider := some (contract, tokens[binding+1]!.text)
-    tokens := #[site.toSite.token "private", site.toSite.token "fn"] ++
+    tokens := #[site.toSite.token "fn"] ++
       tokens.extract start binding ++ #[tokens.back!]
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
   if tokens[i]?.any (·.text == ":") then
@@ -231,8 +234,8 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
   let proc := h.declaration.procedure.get!
   if proc.cold || !h.expression.isEmpty then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
-  let words := ["private","foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
-    h.declaration.header.words.drop 3
+  let words := visibility ++ ["foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
+    h.declaration.header.words.drop 2
   return {h with declaration := {h.declaration with header := {h.declaration.header with words}}}
 
 /-- Skip delimiters belonging to conditionals nested inside this statement. -/
