@@ -1,0 +1,22 @@
+{
+  "schema": "ordinary-duty-match-fence-corrections-1",
+  "status": "Existing earlier adoption; no compiler change or output-oracle change",
+  "frozen_fences": "surface/tests/resources/ordinary-duty-matches/FENCES.json",
+  "row": "count-two-owners",
+  "historical_expected": "S_RESOURCE in original stack-four neighbor",
+  "current_expected": "admit through the existing count-four adoption, not a new match permission",
+  "prior_adoption": {
+    "path": "surface/tests/resources/count-four/ADOPTION.json",
+    "git_blob": "dab532dc27ef3582d5a254e2945da8663711bb50",
+    "sha256": "b82851e242922f1581950be78e8ae3332acf8b3a93d081ed2a95763944c6412b"
+  },
+  "existing_executable_control": "surface/tests/component/test_owner_stack.py: OrdinaryOwnerStack.test_new_refusals_keep_their_specific_boundaries",
+  "first_focused": {
+    "source_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
+    "tools_source": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
+    "methods": 94,
+    "actual_exit": 1,
+    "failure": "Expected Diagnostic for already-adopted count-two-owners, but admission succeeded"
+  },
+  "scope": "That old actor contains no scalar expression match. New live.all changes only expression-match eligibility; existing ownerLimit/count rules are unchanged. Six other profile refusals remain checked. Preserve original frozen JSON and first failure; no Reference/native qualification of the old count actor is added."
+}

@@ -46,7 +46,7 @@ class OrdinaryDutyMatches(unittest.TestCase):
         # The original cohort test executes every exact control/candidate with
         # its row-specific provider composition and the one explicit adoption.
 
-    def test_owner_limit_LIFO_copy_count_and_helper_fences_still_refuse(self):
+    def test_owner_limit_LIFO_copy_and_helper_fences_keep_count_adoption(self):
         spec=FENCES['ordinary_profile_fences'];neighbors=ROOT/spec['fixture']
         rows=json.loads(neighbors.read_text())['negative']
         expected=['five-live-owners','wrong-order-outer-close','copy-live-owner',
@@ -59,6 +59,17 @@ class OrdinaryDutyMatches(unittest.TestCase):
                 with self.subTest(case=ident):
                     path=neighbors.parent/row['provider']
                     if path not in providers:providers[path]=self.provider(path,directory)
+                    if ident=='count-two-owners':
+                        # This exact old row was already adopted by count-four;
+                        # ordinary-list matches do not change its count profile.
+                        adoption=json.loads((ROOT/'surface/tests/resources/count-four/ADOPTION.json').read_text())
+                        self.assertEqual((neighbors.parent/row['source']).read_text(),adoption['original_source'])
+                        checked=load(neighbors.parent/row['source'],providers[path])
+                        for mode in ('inline','shared'):
+                            core,_=export(checked,'probe',calls=mode)
+                            emitted=directory/('count-adopted-'+mode+'.vive')
+                            emitted.write_text(core);self.core_admits(emitted)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(neighbors.parent/row['source'],providers[path])
                     self.assertEqual(caught.exception.code,row['expected_diagnostic'])
