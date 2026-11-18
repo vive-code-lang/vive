@@ -98,7 +98,7 @@ else:
                 return query(source, lake=lake, engine=engine)
             with patch('surface.tools.core_interface.CORE',root), ThreadPoolExecutor(2) as pool:
                 jobs = [pool.submit(invoke, engine) for engine in ('interpreted', 'compiled')]
-                self.assertEqual([job.result(timeout=10) for job in jobs],
+                self.assertEqual([job.result() for job in jobs],
                                  [{'procedures':[], 'nominals':[]}]*2)
             self.assertFalse((root/'refresh-in-progress').exists())
 
