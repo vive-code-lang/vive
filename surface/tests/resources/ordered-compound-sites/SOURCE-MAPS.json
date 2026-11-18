@@ -1,0 +1,1064 @@
+{
+  "schema": "multi-duty-aggregate-authored-sites-proposal-1",
+  "status": "source literal/line review only; actual maps unrun",
+  "sites": [
+    {
+      "file": "record-candidate.vive",
+      "line": 18,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 22,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 24,
+      "column": 13,
+      "authored": "match open_b() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 26,
+      "column": 21,
+      "authored": "if gate==0 {",
+      "role": "full versus partial route"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 27,
+      "column": 25,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 28,
+      "column": 25,
+      "authored": "picked:Pair := match probe(gate) {",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 29,
+      "column": 29,
+      "authored": "Ok(a) => Pair(a,safe(original.right,fail));",
+      "role": "inner Positive payload shadows outer Lease A"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 30,
+      "column": 29,
+      "authored": "Err(error) => Pair(7,safe(3,fail));",
+      "role": "selected alternative payload and guard"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 32,
+      "column": 25,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 33,
+      "column": 25,
+      "authored": "computed := Score(picked.left)*10+Score(picked.right);",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 34,
+      "column": 25,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 36,
+      "column": 33,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 38,
+      "column": 41,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 57,
+      "column": 21,
+      "authored": "match finish(b) {",
+      "role": "newest terminal full/partial split"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 59,
+      "column": 29,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 60,
+      "column": 29,
+      "authored": "picked:Pair := match probe(gate) {",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 61,
+      "column": 33,
+      "authored": "Ok(a) => Pair(a,safe(original.right,fail));",
+      "role": "inner Positive payload shadows outer Lease A"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 62,
+      "column": 33,
+      "authored": "Err(error) => Pair(7,safe(3,fail));",
+      "role": "selected alternative payload and guard"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 64,
+      "column": 29,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 65,
+      "column": 29,
+      "authored": "computed := Score(picked.left)*10+Score(picked.right);",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 66,
+      "column": 29,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "record-candidate.vive",
+      "line": 68,
+      "column": 37,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 18,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 22,
+      "column": 5,
+      "authored": "match probe(gate) {",
+      "role": "statement control helper selection"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 28,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 30,
+      "column": 13,
+      "authored": "match open_b() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 32,
+      "column": 21,
+      "authored": "if gate==0 {",
+      "role": "full versus partial route"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 33,
+      "column": 25,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 34,
+      "column": 25,
+      "authored": "picked:Pair := select_value(original.right,gate,fail);",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 35,
+      "column": 25,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 36,
+      "column": 25,
+      "authored": "computed := Score(picked.left)*10+Score(picked.right);",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 37,
+      "column": 25,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 39,
+      "column": 33,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 41,
+      "column": 41,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 60,
+      "column": 21,
+      "authored": "match finish(b) {",
+      "role": "newest terminal full/partial split"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 62,
+      "column": 29,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 63,
+      "column": 29,
+      "authored": "picked:Pair := select_value(original.right,gate,fail);",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 64,
+      "column": 29,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 65,
+      "column": 29,
+      "authored": "computed := Score(picked.left)*10+Score(picked.right);",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 66,
+      "column": 29,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "record-control.vive",
+      "line": 68,
+      "column": 37,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 19,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 23,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 27,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 29,
+      "column": 13,
+      "authored": "match open_b() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 31,
+      "column": 21,
+      "authored": "match open_c() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 33,
+      "column": 29,
+      "authored": "if gate==0 {",
+      "role": "full versus partial route"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 34,
+      "column": 33,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 35,
+      "column": 33,
+      "authored": "picked:Result[Pair,Code] := match probe(gate) {",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 36,
+      "column": 37,
+      "authored": "Ok(a) => Ok(Pair(a,safe(original.right,fail)));",
+      "role": "inner Positive payload shadows outer Lease A"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 37,
+      "column": 37,
+      "authored": "Err(error) => Err(safe_error(error,fail));",
+      "role": "selected alternative payload and guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 39,
+      "column": 33,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 42,
+      "column": 37,
+      "authored": "Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 43,
+      "column": 37,
+      "authored": "Err(code) => { computed = Score(code)+17; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 45,
+      "column": 33,
+      "authored": "match finish(c) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 47,
+      "column": 41,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 49,
+      "column": 49,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 51,
+      "column": 57,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 96,
+      "column": 29,
+      "authored": "match finish(c) {",
+      "role": "newest terminal full/partial split"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 98,
+      "column": 37,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 99,
+      "column": 37,
+      "authored": "picked:Result[Pair,Code] := match probe(gate) {",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 100,
+      "column": 41,
+      "authored": "Ok(a) => Ok(Pair(a,safe(original.right,fail)));",
+      "role": "inner Positive payload shadows outer Lease A"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 101,
+      "column": 41,
+      "authored": "Err(error) => Err(safe_error(error,fail));",
+      "role": "selected alternative payload and guard"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 103,
+      "column": 37,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 106,
+      "column": 41,
+      "authored": "Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 107,
+      "column": 41,
+      "authored": "Err(code) => { computed = Score(code)+17; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 109,
+      "column": 37,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 111,
+      "column": 45,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-candidate.vive",
+      "line": 113,
+      "column": 53,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 19,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 23,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 27,
+      "column": 5,
+      "authored": "match probe(gate) {",
+      "role": "statement control helper selection"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 33,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 35,
+      "column": 13,
+      "authored": "match open_b() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 37,
+      "column": 21,
+      "authored": "match open_c() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 39,
+      "column": 29,
+      "authored": "if gate==0 {",
+      "role": "full versus partial route"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 40,
+      "column": 33,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 41,
+      "column": 33,
+      "authored": "picked:Result[Pair,Code] := select_value(original.right,gate,fail);",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 42,
+      "column": 33,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 45,
+      "column": 37,
+      "authored": "Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 46,
+      "column": 37,
+      "authored": "Err(code) => { computed = Score(code)+17; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 48,
+      "column": 33,
+      "authored": "match finish(c) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 50,
+      "column": 41,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 52,
+      "column": 49,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 54,
+      "column": 57,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 99,
+      "column": 29,
+      "authored": "match finish(c) {",
+      "role": "newest terminal full/partial split"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 101,
+      "column": 37,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 102,
+      "column": 37,
+      "authored": "picked:Result[Pair,Code] := select_value(original.right,gate,fail);",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 103,
+      "column": 37,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 106,
+      "column": 41,
+      "authored": "Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 107,
+      "column": 41,
+      "authored": "Err(code) => { computed = Score(code)+17; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 109,
+      "column": 37,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 111,
+      "column": 45,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "result-control.vive",
+      "line": 113,
+      "column": 53,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 21,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 25,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 27,
+      "column": 13,
+      "authored": "match open_b() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 29,
+      "column": 21,
+      "authored": "match open_c() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 31,
+      "column": 29,
+      "authored": "match open_d() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 33,
+      "column": 37,
+      "authored": "if gate==0 {",
+      "role": "full versus partial route"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 34,
+      "column": 41,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 35,
+      "column": 41,
+      "authored": "picked:Choice := match probe(gate) {",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 36,
+      "column": 45,
+      "authored": "Ok(a) => Have(Pair(a,safe(original.right,fail)));",
+      "role": "inner Positive payload shadows outer Lease A"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 37,
+      "column": 45,
+      "authored": "Err(error) => Short(safe(7,fail));",
+      "role": "selected alternative payload and guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 39,
+      "column": 41,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 42,
+      "column": 45,
+      "authored": "Short(value) => { computed = Score(value)*10+3; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 43,
+      "column": 45,
+      "authored": "Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 45,
+      "column": 41,
+      "authored": "match finish(d) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 47,
+      "column": 49,
+      "authored": "match finish(c) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 49,
+      "column": 57,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 51,
+      "column": 65,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 53,
+      "column": 73,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 152,
+      "column": 37,
+      "authored": "match finish(d) {",
+      "role": "newest terminal full/partial split"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 154,
+      "column": 45,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 155,
+      "column": 45,
+      "authored": "picked:Choice := match probe(gate) {",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 156,
+      "column": 49,
+      "authored": "Ok(a) => Have(Pair(a,safe(original.right,fail)));",
+      "role": "inner Positive payload shadows outer Lease A"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 157,
+      "column": 49,
+      "authored": "Err(error) => Short(safe(7,fail));",
+      "role": "selected alternative payload and guard"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 159,
+      "column": 45,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 162,
+      "column": 49,
+      "authored": "Short(value) => { computed = Score(value)*10+3; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 163,
+      "column": 49,
+      "authored": "Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 165,
+      "column": 45,
+      "authored": "match finish(c) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 167,
+      "column": 53,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 169,
+      "column": 61,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-candidate.vive",
+      "line": 171,
+      "column": 69,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 21,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(fail);",
+      "role": "selected payload guard"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 25,
+      "column": 5,
+      "authored": "match probe(gate) {",
+      "role": "statement control helper selection"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 31,
+      "column": 5,
+      "authored": "match open_a() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 33,
+      "column": 13,
+      "authored": "match open_b() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 35,
+      "column": 21,
+      "authored": "match open_c() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 37,
+      "column": 29,
+      "authored": "match open_d() {",
+      "role": "ordered acquisition"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 39,
+      "column": 37,
+      "authored": "if gate==0 {",
+      "role": "full versus partial route"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 40,
+      "column": 41,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 41,
+      "column": 41,
+      "authored": "picked:Choice := select_value(original.right,gate,fail);",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 42,
+      "column": 41,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 45,
+      "column": 45,
+      "authored": "Short(value) => { computed = Score(value)*10+3; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 46,
+      "column": 45,
+      "authored": "Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 48,
+      "column": 41,
+      "authored": "match finish(d) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 50,
+      "column": 49,
+      "authored": "match finish(c) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 52,
+      "column": 57,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 54,
+      "column": 65,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 56,
+      "column": 73,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 155,
+      "column": 37,
+      "authored": "match finish(d) {",
+      "role": "newest terminal full/partial split"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 157,
+      "column": 45,
+      "authored": "original := Pair(2,9);",
+      "role": "owned record source before snapshot"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 158,
+      "column": 45,
+      "authored": "picked:Choice := select_value(original.right,gate,fail);",
+      "role": "full or partial typed aggregate selection"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 159,
+      "column": 45,
+      "authored": "original = Pair(9,2);",
+      "role": "post-selection record mutation"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 162,
+      "column": 49,
+      "authored": "Short(value) => { computed = Score(value)*10+3; }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 163,
+      "column": 49,
+      "authored": "Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }",
+      "role": "aggregate-dependent observed score"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 165,
+      "column": 45,
+      "authored": "match finish(c) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 167,
+      "column": 53,
+      "authored": "match finish(b) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 169,
+      "column": 61,
+      "authored": "match finish(a) {",
+      "role": "remaining ordinary finalizer after aggregate site"
+    },
+    {
+      "file": "named-control.vive",
+      "line": 171,
+      "column": 69,
+      "authored": "return Ok(computed);",
+      "role": "successful scalar wrapper publication"
+    }
+  ],
+  "requirements": ["Freeze independent Source sites before targets. Each actual native/model map preserves authored filename/line, positive source column and bounded Core position in both treatments/call modes.", "Whole-statement starting columns bind the frozen authored text; actual expression-token columns may differ.", "Two picked sites are semantically distinct: full ordinary stack and after explicit lawful newest-first settlement. Route-dependent aggregate scores plus Source/maps select the lifetime phase.", "The eventual close order can be identical across full/partial routes. Physical events/finalization/live assert exactly-once LIFO cleanup; their order alone does not identify join timing.", "Inner Positive a bindings must not alias the outer acquired Lease a duty by spelling. Native full event tuples remain independent expectations.", "Scalar wrapper observations do not directly expose internal complete aggregate vectors or padding; those remain separate existing structural guarantees."]
+}

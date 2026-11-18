@@ -1,0 +1,24 @@
+{
+  "schema": "multi-ordinary-compound-cap-additive-adoption-1",
+  "status": "Proposed new admission only after narrow implementation and actual current checks; preserve original status/bytes/receipts",
+  "rows": [
+    {
+      "file": "surface/tests/resources/record-match-sites/FENCES.json",
+      "sha256": "a5ad387f76c8c977f7f74a79bf566420bef6bb9b1381edaaeb3346526a5564a9",
+      "row_field": "rows",
+      "row": "two-live-ordinary-record-site",
+      "old_expected_code": "S_UNSUPPORTED",
+      "new_expected": "admit the complete unchanged row candidate over ordinary policy-free duties; all other existing requirements still check"
+    },
+    {
+      "file": "surface/tests/resources/outcome-match-sites/TWO-OWNER.json",
+      "sha256": "b299e779eaf55499ce0b5b3262e97346ebf2c254596e643d485c0b8c5502e3a6",
+      "schema": "resource-outcome-two-owner-refusal-1",
+      "old_expected_code": "S_UNSUPPORTED",
+      "new_expected": "admit its exact private TinyChoice first-run2 replacement, using the literal base control/declaration/site/count recorded in this unchanged file"
+    }
+  ],
+  "not_adopted": ["Any other record/outcome policy/owner/helper/carrier/caller/raw metadata refusal", "Global owner limit or explicit LIFO settlement rule", "Historical failed runs, frozen source bytes or golden JSON expected codes"],
+  "implementation": "Check-only removal of live.length>1 while preserving compound policy fence",
+  "commit_subject": "feat(surface): preserve ordinary duty lists at aggregate joins"
+}
