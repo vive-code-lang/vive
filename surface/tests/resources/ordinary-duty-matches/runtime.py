@@ -1,0 +1,190 @@
+"""Ordinary duty-list matches: frozen values plus real file-event observations.
+Prepare only unless --execute is supplied. No callback/header/source rewriting.
+"""
+import argparse
+import hashlib
+import importlib.util
+import itertools
+import json
+import os
+from pathlib import Path
+import re
+import signal
+import subprocess
+import sys
+import time
+
+HERE=Path(__file__).resolve().parent
+ROOT=HERE.parents[3]
+STACK=HERE.parent/'stack-four'
+sys.dont_write_bytecode=True
+_spec=importlib.util.spec_from_file_location('_ordinary_stack_helpers',STACK/'check.py')
+stack=importlib.util.module_from_spec(_spec);sys.modules[_spec.name]=stack;_spec.loader.exec_module(stack)
+require=stack.require
+FROZEN=['ADOPTION.json','candidate.vive','CASES.json','control.vive','DESIGN.md','FENCES.json','OBSERVER.json','ORIGINS.json']
+
+
+def exact(a,b):return json.dumps(a,sort_keys=True,allow_nan=False)==json.dumps(b,sort_keys=True,allow_nan=False)
+
+
+def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    for name in ['output','lake','cc']:parser.add_argument('--'+name,type=Path,required=True)
+    for name in ['revision','tools-source','packet-revision']:parser.add_argument('--'+name,required=True)
+    parser.add_argument('--execute',action='store_true')
+    args=parser.parse_args();out=args.output.resolve()
+    require(args.output.is_absolute() and out!=Path('/tmp') and out.is_relative_to('/tmp'),'fresh absolute /tmp child required')
+    out.mkdir(parents=True,exist_ok=False)
+    report=dict(status='preparing',commands=[],apis={},reference=[],native=[],provider_models=[],native_exports=[],retired=[]);owned=[];code=1
+    def save():
+        temporary=out/'report.tmp';temporary.write_text(json.dumps(report,indent=2)+'\n');temporary.replace(out/'report.json')
+    def git(*argv):return subprocess.check_output(['git',*argv],cwd=ROOT,text=True).strip()
+    try:
+        require(all(re.fullmatch('[0-9a-f]{40}',v) for v in [args.revision,args.tools_source,args.packet_revision]),'full source/tool/packet commits required')
+        require(git('rev-parse','HEAD')==args.revision and git('rev-parse',args.tools_source)==args.tools_source,'source/tool pin differs')
+        require(all(p.is_absolute() and p.is_file() for p in [args.lake,args.cc]),'absolute prebuilt Lake/system CC required')
+        require(not args.cc.resolve().is_relative_to(ROOT),'system CC required outside repository outputs')
+        cases=json.loads((HERE/'CASES.json').read_text());origins=json.loads((HERE/'ORIGINS.json').read_text());observer=json.loads((HERE/'OBSERVER.json').read_text())
+        require(cases['schema']=='ordinary-duty-scalar-match-cases-1' and cases['treatments']=={'control':'control.vive','candidate':'candidate.vive'},'exact frozen Source treatments required')
+        require(observer['exports']=={'run2':{'core_export':'ordinary_run2','c_symbol':'vive_ordinary_run2'},'run3':{'core_export':'ordinary_run3','c_symbol':'vive_ordinary_run3'}},'two exact native exports required')
+        require(observer['compile_defines']==['vive_stack408_run3=vive_ordinary_run2','vive_stack408_run4=vive_ordinary_run3'],'only documented legacy symbol substitutions are allowed')
+        provider=ROOT/cases['provider'];host=ROOT/observer['observer'];headers=[ROOT/observer['provider_header'],ROOT/observer['caller_header']]
+        require(provider==STACK/'library.vive' and observer['trust_foreign_module']==cases['provider'] and host==STACK/'observer.c' and headers==[STACK/'PROVIDERS.h',STACK/'CALLER.h'],'exact unchanged provider/host/header paths required')
+        roots,modules,sdk=stack.lean_project_closure()
+        native_dependencies=stack.lean_native_dependencies(modules)
+        selected=[HERE/name for name in [*FROZEN,'runtime.py']]+[STACK/'check.py',ROOT/'surface/tools/provider_snapshot.py',ROOT/'surface/vive',stack.REFERENCE,ROOT/'core/lean-toolchain',*sorted((ROOT/'core/runtime').rglob('*.h'))]
+        selected += [ROOT/path for path in origins['references']]+[row['source'] for row in modules.values()]+[p for p in native_dependencies if '.lake' not in p.parts]
+        selected=list(dict.fromkeys(selected));blobs={}
+        for path in selected:
+            rel=path.relative_to(ROOT).as_posix();require(path.read_bytes()==subprocess.check_output(['git','show',args.revision+':'+rel],cwd=ROOT),'tracked input differs: '+rel);blobs[rel]=git('rev-parse',args.revision+':'+rel)
+        for name in FROZEN:
+            rel=(HERE/name).relative_to(ROOT).as_posix();require((HERE/name).read_bytes()==subprocess.check_output(['git','show',args.packet_revision+':'+rel],cwd=ROOT),'frozen packet changed: '+name)
+        for rel,expected in origins['references'].items():require(hashlib.sha256((ROOT/rel).read_bytes()).hexdigest()==expected['sha256'] and blobs[rel]==expected['git_blob'],'unchanged origin differs: '+rel)
+        model_spec=importlib.util.spec_from_file_location('_ordinary_provider_model',ROOT/observer['pure_model'])
+        model=importlib.util.module_from_spec(model_spec);model_spec.loader.exec_module(model)
+        rows=cases['rows'];entries=list(observer['exports']);treatments=list(cases['treatments']);modes=['inline','shared'];opts=['0','2']
+        require(len(rows)==len({row['id'] for row in rows})==8,'eight contextual histories required')
+        for row in rows:
+            require(row['entry'] in entries and row['owner_count']=={'run2':2,'run3':3}[row['entry']] and row['observer_selector']=={'run2':3,'run3':4}[row['entry']],'legacy selector is not an owner-count assertion')
+            require(row['reference']['inputs']==row['inputs'] and len(row['inputs'])==2 and len(model.native_args(row['provider']))==28,'provider-only controls and exact inputs required')
+            require(row['native']['raw_words']==(row['native']['words'] if row['native']['status']=='returned' else [987654321,987654322]),'frozen two-word publication/sentinels differ')
+        providers={json.dumps(row['provider'],sort_keys=True,separators=(',',':')):row['provider'] for row in rows}
+        models={};groups=[]
+        for serialized,inputs in providers.items():
+            key=hashlib.sha256(serialized.encode()).hexdigest();directory=out/'models'/key;directory.mkdir(parents=True)
+            path=directory/'library.vive';path.write_text(model.core(inputs));models[serialized]=dict(key=key,path=path,inputs=inputs)
+        for entry in entries:
+            for serialized in providers:
+                group=[row for row in rows if row['entry']==entry and json.dumps(row['provider'],sort_keys=True,separators=(',',':'))==serialized]
+                if group:groups.append((entry,serialized,group))
+        clients={}
+        for treatment,file in cases['treatments'].items():
+            source=out/'sources'/(treatment+'.vive');source.parent.mkdir(exist_ok=True);source.write_bytes((HERE/file).read_bytes());clients[treatment]=source
+        cells=list(itertools.product(treatments,modes));tools={name:ROOT/'core/.lake/build/bin'/name for name in ['vive','surfaceCompiler','nativeC','declarations']}
+        tools.update(lake=args.lake,lean=args.lake.parent/'lean',cc=args.cc,python=Path(sys.executable).resolve())
+        artifacts=[row['artifact'] for row in modules.values()]+[p for p in native_dependencies if '.lake' in p.parts]
+        watched=list(dict.fromkeys([*selected,*tools.values(),*artifacts,*[p for p in out.rglob('*') if p.is_file()]]))
+        identities={str(path):stack.guarded_identity(path) for path in watched};stats={path:stack.stat_identity(path) for path in watched}
+        def register(path):stats[path]=stack.stat_identity(path)
+        def guard():
+            require(git('rev-parse','HEAD')==args.revision,'HEAD changed')
+            require(not git('status','--porcelain','--untracked-files=no','--','core','surface/compiler','surface/tools','surface/vive',*blobs),'guarded tracked inputs changed')
+            require(all(stack.stat_identity(path)==before for path,before in stats.items()),'guarded tool/input/artifact changed')
+        environment=dict(os.environ,PYTHONDONTWRITEBYTECODE='1',PATH=os.environ.get('PATH','')+os.pathsep+str(args.lake.parent))
+        def run(label,argv,expected=0):
+            guard();command=list(map(str,argv));started=time.monotonic();row=dict(label=label,argv=command,cwd=str(ROOT/'core'),expected_exit=expected)
+            with subprocess.Popen(command,cwd=ROOT/'core',env=environment,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True) as child:
+                try:stdout,stderr=child.communicate(timeout=600)
+                except (subprocess.TimeoutExpired,KeyboardInterrupt) as error:
+                    try:os.killpg(child.pid,signal.SIGKILL)
+                    except ProcessLookupError:pass
+                    stdout,stderr=child.communicate();row['timeout_or_interrupt']=type(error).__name__
+                row.update(exit=child.returncode,stdout=stdout,stderr=stderr,seconds=time.monotonic()-started)
+            report['commands'].append(row);(out/(label+'.stdout')).write_text(stdout);(out/(label+'.stderr')).write_text(stderr);save()
+            require(not row.get('timeout_or_interrupt') and row['exit']==expected,label+': actual exit '+str(row['exit']));guard();return stdout
+        def snapshot(label,path):return stack.decode(path,json.loads(run(label,[tools['declarations'],'--snapshot',path])))
+        def emit(label,source,library,entry,calls,path):
+            export=observer['exports'][entry]['core_export']
+            run(label+'-emit',[ROOT/'surface/vive','emit-core-export',source,'--entry',entry,'--export-name',export,'--calls',calls,'--core-library',library,'--core-query','compiled','--lake',args.lake,'--output',path]);register(path)
+            run(label+'-Core',[tools['vive'],'check',path])
+        expected_api=dict(cases['api_literal']);expected_api['fingerprint']=hashlib.sha256(json.dumps(cases['api_literal'],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
+        # Count the exact enumerated commands, including one explicit missing-grant refusal.
+        planned=3+2*len(models)+(1+len(entries))*len(clients)+len(cells)*(3*len(entries)+3*len(groups)+len(opts)*(1+len(rows)))+1
+        limits=['Eight contextual histories repeated across treatments/call modes/optimizations give32Reference/64native observations, not more independent histories.',
+            'Pure provider Core is rendered from provider inputs only and checked against ordinary public native provider shapes. It supplies values/faults, not physical event/count evidence.',
+            'Exact existing observer performs real tmpfile/fclose callbacks; compare complete frozen events/finalizations/live/raw-word arrays. Legacy selectors3/4 name slots, not actual owner counts2/3.',
+            'Only documented compile-time symbol substitutions are used; both exact ABI headers are force-included across every generated/host translation unit. Existing foreign-module trust is denied once then explicitly supplied, never broadened.',
+            'Finite ordinary local finalizable duty lists only. No pending/retained/scoped/borrowed/concurrency grant, novel owner ABI, generic native proof, performance/size/token or whole-agent claim.',
+            'Project Lean source/artifact and native dependency identities are cooperative provenance, not compiled-freshness or SDK attestation.']
+        plan=dict(revision=args.revision,tools_source_declared=args.tools_source,packet_revision=args.packet_revision,input_blobs=blobs,inputs=identities,frozen_cases=cases,observer=observer,origins=origins,expected_api=expected_api,
+            enumerated_counts=dict(commands=planned,expected_exit0=planned-1,expected_exit1=1,contextual_histories=len(rows),Reference=len(cells)*len(rows),native=len(cells)*len(opts)*len(rows),combined_cells=len(cells),entry_call_cells=len(cells)*len(entries),ELFs=len(cells)*len(opts)),
+            reference_groups=[dict(entry=e,provider_input=inputs,ids=[r['id'] for r in group]) for e,inputs,group in groups],lean_project_roots=roots,lean_sdk_boundaries=sdk,limits=limits)
+        (out/'plan.json').write_text(json.dumps(plan,indent=2)+'\n');report.update(status='prepared',revision=args.revision,tools_source_declared=args.tools_source,packet_revision=args.packet_revision,input_blobs=blobs,inputs=identities,limits=limits);save()
+        if not args.execute:code=0;return code
+        report['status']='running';save();run('native-provider-Core',[tools['vive'],'check',provider]);before=snapshot('native-provider-before',provider)
+        require({row['name'] for row in before.interface['procedures']}=={'open_a','open_b','open_c','open_d','read','finish'},'unexpected ordinary native provider surface')
+        for serialized,item in models.items():
+            label='model-'+item['key'];run(label+'-Core',[tools['vive'],'check',item['path']]);captured=snapshot(label+'-snapshot',item['path'])
+            require(stack.public_shape(captured.interface)==stack.public_shape(before.interface),'pure model changed ordinary provider contracts')
+            report['provider_models'].append(dict(provider_inputs=item['inputs'],provider=str(item['path']),identity=stack.identity(item['path']),snapshot_revision=captured.revision));save()
+        for treatment,source in clients.items():
+            options=['--core-library',provider,'--core-query','compiled','--lake',args.lake]
+            checked=json.loads(run(treatment+'-Source',[ROOT/'surface/vive','check',source,*options]));require(checked['status']=='checked','missing Source admission summary')
+            report['apis'][treatment]={}
+            for entry in entries:
+                literal={**cases['api_literal'],'functions':{entry:cases['api_literal']['functions'][entry]}}
+                expected={**literal,'fingerprint':hashlib.sha256(json.dumps(literal,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()}
+                api=json.loads(run(treatment+'-'+entry+'-API',[ROOT/'surface/vive','api',source,'--entry',entry,*options]));report['apis'][treatment][entry]=api;save();require(exact(api,expected),'entire frozen selected-entry API differs')
+        denied=False
+        for treatment,calls in cells:
+            label=treatment+'-'+calls;directory=out/'native'/treatment/calls;directory.mkdir(parents=True)
+            for entry in entries:emit(label+'-'+entry,clients[treatment],provider,entry,calls,directory/(entry+'.vive'))
+            exports=directory/'exports';generated=[]
+            # Each emitted module owns private variants. Admit and export it
+            # independently; never merge or rewrite compiler-generated types.
+            for entry in entries:
+                symbol=observer['exports'][entry]['c_symbol'];destination=exports/entry
+                arguments=[tools['nativeC'],'export-many',directory/(entry+'.vive'),destination,observer['exports'][entry]['core_export'],symbol]
+                if not denied:
+                    refusal=[*arguments];refusal[3]=directory/'refused-exports';run('missing-existing-foreign-grant',refusal,expected=1)
+                    diagnostic=report['commands'][-1]['stdout']+'\n'+report['commands'][-1]['stderr']
+                    require('requires host trust for declaring module' in diagnostic and str(provider) in diagnostic and 'vstack408_' in diagnostic,'wrong missing-grant refusal');denied=True
+                run(label+'-'+entry+'-native-export',[*arguments,'--trust-foreign-module',provider])
+                path=destination/(symbol+'.c');generated.append(path)
+                require(re.search(r'bool\s+'+re.escape(symbol)+r'\s*\(\s*(?:uint64_t\s+\w+\s*,\s*){2}(?:uint64_t\s*\*\s*\w+\s*,\s*)uint64_t\s*\*\s*\w+\s*\)\s*\{',path.read_text()),'actual two-input/two-output C definition differs')
+            for path in exports.rglob('*'):
+                if path.is_file():register(path)
+            report['native_exports'].append(dict(treatment=treatment,calls=calls,independent_modules=[str(directory/(entry+'.vive')) for entry in entries],files={str(path.relative_to(out)):stack.identity(path) for path in directory.rglob('*') if path.is_file()}));save()
+            for entry,serialized,group in groups:
+                item=models[serialized];work=out/'reference'/treatment/calls/entry/item['key'];work.mkdir(parents=True)
+                path=work/'program.vive';emit(label+'-'+entry+'-'+item['key'],clients[treatment],item['path'],entry,calls,path)
+                output=run(label+'-'+entry+'-'+item['key']+'-Reference',[args.lake,'env','lean','--run',stack.REFERENCE,path,observer['exports'][entry]['core_export'],*[','.join(map(str,row['inputs'])) for row in group]])
+                actuals=[json.loads(line) for line in output.splitlines()];require(len(actuals)==len(group),'incomplete Reference batch')
+                for literal,actual in zip(group,actuals):
+                    report['reference'].append(dict(treatment=treatment,calls=calls,id=literal['id'],observed=actual));save();require(exact(actual,literal['reference']),'whole frozen Reference value/refusal/fault tuple differs')
+            for opt in opts:
+                binary=directory/('native-O'+opt);owned.append(binary)
+                run(label+'-cc-O'+opt,[args.cc,'-std=c11','-O'+opt,'-Werror=incompatible-pointer-types','-Werror=implicit-function-declaration','-I',ROOT/'core/runtime',*['-D'+value for value in observer['compile_defines']],*itertools.chain.from_iterable(('-include',header) for header in headers),*generated,host,'-o',binary]);register(binary)
+                for literal in rows:
+                    report['active_native']=dict(treatment=treatment,calls=calls,opt=opt,id=literal['id']);save()
+                    actual=json.loads(run(label+'-O'+opt+'-'+literal['id'],[binary,literal['observer_selector'],*literal['inputs'],*model.native_args(literal['provider'])]))
+                    report['native'].append(dict(treatment=treatment,calls=calls,opt=opt,id=literal['id'],observed=actual));save();require(exact(actual,literal['native']),'whole native words/events/finalizations/live/sentinels differ')
+        after=snapshot('native-provider-after',provider);require(exact(before.interface,after.interface) and before.revision==after.revision,'provider changed during execution')
+        require(len(report['commands'])==planned and sum(row['exit']==0 for row in report['commands'])==planned-1 and sum(row['exit']==1 for row in report['commands'])==1,'actual command stream differs from enumerated loops')
+        require((len(report['reference']),len(report['native']),len(owned))==(len(cells)*len(rows),len(cells)*len(opts)*len(rows),len(cells)*len(opts)),'incomplete observation/ELF matrix');guard()
+        report.update(status='passed',active_native=None,counts=dict(commands=len(report['commands']),exit0=planned-1,expected_exit1=1,Reference=len(report['reference']),native=len(report['native']),ELFs=len(owned),contextual_histories=len(rows)));code=0
+    except (Exception,KeyboardInterrupt) as error:report.update(status='failed',failure=str(error),failure_type=type(error).__name__)
+    finally:
+        if report['status']=='passed':
+            try:
+                for path in owned:
+                    require(path.is_file() and path.resolve().is_relative_to(out) and not path.is_symlink(),'owned ELF boundary changed');report['retired'].append(dict(path=str(path),**stack.identity(path)));path.unlink()
+                report['retired_absent']=all(not path.exists() for path in owned);require(report['retired_absent'],'owned ELF remains')
+            except Exception as error:report.update(status='failed',retirement_failure=str(error));code=1
+        elif owned:report['retained_outputs']=[str(path) for path in owned if path.exists()]
+        save();(out/'actual.exit').write_text(str(code)+'\n')
+        print(json.dumps({key:report.get(key) for key in ['status','failure','counts']}))
+    return code
+
+
+if __name__=='__main__':raise SystemExit(main())

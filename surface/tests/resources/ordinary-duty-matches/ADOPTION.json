@@ -1,0 +1,15 @@
+{
+  "schema": "ordinary-duty-scalar-match-adoption-1",
+  "status": "prospective exact named override; preserve historical bytes and failed receipts",
+  "historical_fixture": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+  "historical_sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+  "rows": [
+    {
+      "id": "two-live-ordinary-duties",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "expected": "admit",
+      "reason": "The already-admitted ordered list consists entirely of ordinary local finalizable duties; pure checked expression preserves it exactly. No global owner limit change."
+    }
+  ]
+}

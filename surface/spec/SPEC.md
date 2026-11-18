@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.283 / contract 295.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.284 / contract 296.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c12a744038964640a0ee3bf30e80981ebeb1152a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2835,15 +2835,16 @@ conservative rather than inherited from the last emitted arm.
 
 The original profile excludes graphs containing resources, owned products or
 private owner carriers; S-OUTCOME-017 preserves the duty-free scalar helper
-cohort and S-OUTCOME-018 separately admits certified expression sites with zero
-or one exactly unchanged ordinary duty in an otherwise admitted resource graph. Host schemas, host/view/text
+cohort, S-OUTCOME-018 preserves the certified zero/one-duty site cohort, and
+S-OUTCOME-019 admits already-authorized ordinary duty lists at those pure sites. Host schemas, host/view/text
 signatures, task contexts and spawn effects remain excluded. Logical/physical
 frame expressions, numeric
 templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
 outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
-result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies the
-bounded expression proof for zero or one unchanged ordinary duty. Broader
-resource-bearing joins require a separate checked contract and qualification.
+result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies exact
+expression-site proof, and S-OUTCOME-019 applies its unchanged-state check to an
+already-admitted ordinary duty list. Other resource-bearing joins require a
+separate checked contract and qualification.
 
 S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
 S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
@@ -2939,8 +2940,10 @@ efficiency claim follows.
 **S-OUTCOME-018 - Site-pure scalar matches with unchanged ordinary duties.**
 A scalar match MAY appear directly in a resource-producing ordinary Source
 caller when its exact checked expression site is pure and every ordinary
-continuation preserves zero or one eligible local resource duty. No helper
-wrapper is required solely because the surrounding function manages resources.
+continuation preserves zero or one eligible local resource duty. This original
+cohort and its evidence remain preserved; S-OUTCOME-019 separately extends the
+same per-duty and exact-flow mechanism to already-admitted ordinary lists. No
+helper wrapper is required solely because the surrounding function manages resources.
 
 With one eligible `held:R` already live, the value may be selected directly:
 
@@ -2981,8 +2984,9 @@ are not expression-purity roots; they remain subject to their existing checks.
 Source operators, exact nominals, constants, result context and all original
 parser, semantic, call and emission budgets remain.
 
-At the site, the live-duty list MUST be empty or contain exactly one ordinary
-locally acquired finalizable resource. A nonempty duty MUST be non-retained,
+For this original zero/one cohort, the live-duty list MUST be empty or contain
+exactly one ordinary locally acquired finalizable resource. S-OUTCOME-019 is the
+separate successor permission for longer already-admitted ordinary lists. A nonempty duty MUST be non-retained,
 unscoped by failure policy, non-pending, and not an operand temporary, product or
 owning envelope. The checker MUST evaluate the scrutinee for flow analysis,
 require ordered exact state equality with the input, inspect every arm from
@@ -3006,8 +3010,10 @@ This expression-site certificate is the unified successor authority for both
 the preserved S-OUTCOME-017 empty helpers and these broader caller contexts.
 Typed closed instances also receive the ownership walk. Raw unchecked metadata,
 resource-empty mapping-only environments, nonempty pending/scoped/retained/
-temporary duties, multiple owners, owner mutation/transfer and owner-return ABI
-extensions remain excluded. Actual producer input/exit/output mappings and
+temporary duties, owner mutation/transfer and owner-return ABI extensions remain
+excluded. Multiple duties receive no permission from this original zero/one
+scope alone; S-OUTCOME-019 admits only longer lists satisfying every unchanged
+per-duty restriction and the surrounding profile limits. Actual producer input/exit/output mappings and
 Source nominal/finalizer origins remain authoritative; a common carrier grants
 no nominal equivalence.
 
@@ -3024,6 +3030,61 @@ C finalizer event trace. These results establish no measured finalizer count or
 order, generic native proof, broader resource join, binary/compile/runtime
 performance or whole-agent gain. Core instructions, native owner ABI, provider
 grants and formal theorem boundaries are unchanged.
+
+<a id="s-outcome-019"></a>
+**S-OUTCOME-019 - Pure scalar sites preserve ordinary duty lists.** A checked
+S-OUTCOME-018 pure scalar expression site MAY preserve the complete ordered list
+of already-admitted ordinary local resource duties. There is no additional
+match-specific zero/one count cap. This does not authorize new acquisitions or
+raise a surrounding profile's owner limit: ordinary admission remains capped at
+four simultaneous owners, with its actual existing profile-specific limits and
+already-qualified adoptions unchanged. In particular, the earlier count-four
+adoption is not reverted by an old count-two refusal label.
+
+Every duty in the list MUST independently be a locally acquired finalizable
+ordinary resource with exact checked nominal identity. A duty MUST NOT be
+retained, scoped by a failure policy, pending, an operand temporary, an owned
+product or an owning envelope. Empty lists remain eligible. All S-OUTCOME-018
+caller, checked-metadata and expression-purity restrictions remain: value-only
+scalar/Result caller boundaries, all typed subtree nodes and arms, actual pure
+Source callee closure, no owner references or resource/provider/view/task/
+propagation operations inside the subtree. The caller's unrelated resource
+operations remain separately checked and do not become purity roots.
+
+The checker MUST compare the whole ordered duty list before the scrutinee,
+after it, and after each separately scoped arm from that same entry state.
+It MUST retain exact duty identities, nominal types, retention and policy facts;
+list length, carrier similarity or shared finalizer spelling is insufficient.
+No owner state is synthesized or merged. Existing fresh exact scalar payload
+bindings, generated-instance walking, raw/unchecked refusal and mapping-only
+fail-closed behavior are unchanged.
+
+The shared scalar emitter retains S-OUTCOME-018's complete cleanup-state
+compatibility checks and snapshot/restoration of ownerFailure, ownerParent and
+ownerScopes, with common arm bounds and conservative joined bounds. This
+successor requires no emitter change. Normal traps use the current LIFO cleanup
+chain; a previously settled resource MUST NOT be finalized again. Actual
+producer input/output masks and Source nominal/finalizer origins retain their
+authority. No Core instruction, owner ABI, foreign grant or proof changes.
+
+The [complete two/three-duty example](examples/ordinary-duty-matches.vive),
+[frozen design](../tests/resources/ordinary-duty-matches/DESIGN.md) and
+[qualification guide](../../surface/tests/resources/ordinary-duty-matches/QUALIFIED.md) distinguish eight contextual histories:
+success, all-live trap, innermost-settled trap and fully settled trap at each of
+two and three owners. Both treatments retain identical acquisition, settlement,
+explicit refusal paths and provider boundaries. The existing stack-four file
+callbacks and pure model remain exact; compile-time host symbol rebinding only
+selects the new scalar exports. The pure model observes values/custody, while
+only actual native callbacks can establish physical event/count observations.
+
+The eight-file packet at `11702a171` passes its 16-status old-tools baseline. Implementation/tools `7cc997c4c` passes the all-five build and explicit unchecked/mapping-only rejection. The corrected 94-method focused run at `20445bb86` exits 0 after recognizing the earlier count-four adoption; its original failed expectation remains preserved. At source `e51c7eb42` / tools `7cc997c4c`, the runtime exits 0 with 132 commands: 131 admissions/executions and one required missing-foreign-grant refusal. Across the same eight contextual histories, both treatments and call modes produce 32 Reference and 64 native observations at O0/O2. Complete frozen values, trap raw sentinels, ordered close events, finalization counts and live arrays agree. All eight owned ELFs are retired and absent. Two earlier receiver failures remain separate: a module-wide API query against a selected-entry literal, then duplicate private generated variants when importing independently emitted modules together. Receiver-only fixes query each exact entry and export each independently admitted module without rewriting generated code or output oracles. The earlier 2964-method full pass at source `f456bc5b3` / tools `99d3ae6a1` predates this feature, lazy header collection and the later Core integration; it is not a fresh full pass for ordinary duty-list matches.
+The original S-OUTCOME-018 provider had no physical lifecycle observer; its
+publication/held0 evidence and pins remain historical and are not retroactively
+upgraded by this separate observer. Only the exact historical two-live row is
+adopted here; the separately preserved count-two correction follows the prior
+count-four adoption. Broader resource protocols, owner mutation/transfer,
+concurrency, native theorem, size/speed/token and whole-agent gains remain
+outside this rule.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

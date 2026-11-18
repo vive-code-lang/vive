@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.283 / contract 295<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f6fba125aacc7475566da9dd2f1879ec5fb1f2b8">f6fba12</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.284 / contract 296<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/c12a744038964640a0ee3bf30e80981ebeb1152a">c12a744</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -265,7 +265,8 @@ Existing checked dispatch, guards, moves, labels and jumps suffice; Core needs
 no instruction, frame syntax, representation, ABI, grant or theorem extension.
 Initial resource/owner/private-carrier contexts remain excluded except for
 the preserved duty-free helpers in S-OUTCOME-017 and bounded unchanged-duty
-expression sites in S-OUTCOME-018. Host/view/text and task
+expression sites in S-OUTCOME-018 and the already-admitted ordinary-list
+extension in S-OUTCOME-019. Host/view/text and task
 contexts remain excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
 inside numeric templates, with unchanged exact scalar result and template
 signatures. Other template outcomes remain excluded. This is not a general
@@ -292,19 +293,20 @@ require S-OUTCOME-018; no owning return ABI, grant, instruction or theorem is ad
 Finite observations include no physical C finalizer event trace, general native
 refinement or performance/whole-agent gain.
 <a href="../../surface/tests/resources/independent-scalar-match/QUALIFIED.md">Qualification</a>.</p>
-<p>Surface <a href="../../surface/spec/SPEC.html#s-outcome-018">S-OUTCOME-018</a> permits a
-checked pure scalar match site in an otherwise resource-producing caller.
+<p>Surface <a href="../../surface/spec/SPEC.html#s-outcome-018">S-OUTCOME-018</a> records the
+zero/one-duty pure scalar match cohort in an otherwise resource-producing caller.
+S-OUTCOME-019 extends the same exact proof to already-admitted ordinary lists.
 The caller has value-only scalar/Result contracts without owning inputs/results.
 The checker derives exact function/site certificates from all typed subtree
 nodes, arms and nested matches, resolves actual procedure callees and validates
 their complete pure Source scalar/Result closure. The caller's unrelated
 resource operations remain separately checked. Owner references, propagation
 and provider/view/host/task authority receive no subtree permission.</p>
-<p>Zero or one local ordinary finalizable duty MUST remain exactly unchanged
+<p>For that original cohort, zero or one local ordinary finalizable duty MUST remain exactly unchanged
 across the scrutinee and every arm. Ordered Source equality preserves duty and
 nominal identities, retained/policy facts and operand identity. Nonempty scoped,
-retained, pending, temporary, product/envelope and multiple-duty states remain
-excluded. Actual producer physical exit masks and nominal/finalizer origins
+retained, pending, temporary and product/envelope states remain excluded.
+Multiple-duty lists require the separate S-OUTCOME-019 permission below. Actual producer physical exit masks and nominal/finalizer origins
 are still required; Source equality is not physical carrier equivalence.</p>
 <p>The common scalar lowering snapshots, compares and restores the three cleanup
 fields around each evaluation/arm/join, restores common bounds per arm and joins
@@ -318,6 +320,24 @@ Reference publication/held0 and native publication/sentinel/canary checks are
 finite; the pure provider has no physical C lifecycle observer. No finalizer
 event-count/order, general native refinement, performance or whole-agent claim
 follows. <a href="../../surface/tests/resources/unchanged-scalar-match/QUALIFIED.md">Qualification</a>.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-outcome-019">S-OUTCOME-019</a> removes only
+the scalar match's additional zero/one count fence. Every duty in the complete
+already-admitted ordered list must be an ordinary locally acquired finalizable
+resource, without retained/scoped/pending/temporary/product/envelope permission.
+The actual surrounding owner limits, LIFO and call rules remain unchanged,
+including the prior count-four adoption. This is not unbounded acquisition.</p>
+<p>The existing typed site-purity certificate and full pure Source callee closure
+exclude resource operations from the subtree. The mandatory checker compares
+exact ordered Source state before/after the scrutinee and every arm; the common
+emitter retains complete cleanup-map/list/continuation compatibility and bounds
+restoration. Core still checks actual concrete frames, nominal producer origins
+and both exits. No Core instruction, emitter change, owner ABI, foreign grant or
+formal theorem is added. Settled owners must not reappear in trap cleanup.</p>
+<p>The eight-file packet at <code>11702a171</code> passes its 16-status old-tools baseline. Implementation/tools <code>7cc997c4c</code> passes the all-five build and explicit unchecked/mapping-only rejection. The corrected 94-method focused run at <code>20445bb86</code> exits 0 after recognizing the earlier count-four adoption; its original failed expectation remains preserved. At source <code>e51c7eb42</code> / tools <code>7cc997c4c</code>, the runtime exits 0 with 132 commands: 131 admissions/executions and one required missing-foreign-grant refusal. Across the same eight contextual histories, both treatments and call modes produce 32 Reference and 64 native observations at O0/O2. Complete frozen values, trap raw sentinels, ordered close events, finalization counts and live arrays agree. All eight owned ELFs are retired and absent. Two earlier receiver failures remain separate: a module-wide API query against a selected-entry literal, then duplicate private generated variants when importing independently emitted modules together. Receiver-only fixes query each exact entry and export each independently admitted module without rewriting generated code or output oracles. The earlier 2964-method full pass at source <code>f456bc5b3</code> / tools <code>99d3ae6a1</code> predates this feature, lazy header collection and the later Core integration; it is not a fresh full pass for ordinary duty-list matches.
+The exact stack-four callbacks can observe physical file closure when actually
+run; their reuse does not itself qualify this extension or strengthen older
+publication-only evidence. <a href="../../surface/tests/resources/ordinary-duty-matches/QUALIFIED.md">Qualification</a> preserves the
+separate native boundary, historical row adoption and earlier count correction.</p>
 <p>Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
 call continuations and explicit settlement. Source qualification and finalizer
@@ -5980,5 +6000,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f6fba125aacc7475566da9dd2f1879ec5fb1f2b8 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: c12a744038964640a0ee3bf30e80981ebeb1152a -->
 </body></html>

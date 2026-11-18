@@ -1,73 +1,78 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index and
-compiler qualifications. No active build/runtime hold. `.local/LOCAL_AGENTS.md`
-is a non-secret pointer to external private instructions; credentials, sensitive
-settings and coordination history must remain outside the repository.
+Continue autonomously on shared main. Root Shahzad/Codex owns the index, HEAD,
+builds and qualification runs. No active hold. Helpers prepare scratch patches;
+they do not mutate tracked files or run compiler targets. Private machine state
+and credentials stay outside the repository; local adapters contain references
+only. Read the external instructions through `.local/LOCAL_AGENTS.md`.
 
 ## Current language work
 
-Private word-input inference now crosses a local acyclic helper chain (#434).
-One cell per exact formal receives ground evidence only from explicit headers,
-declared defaults and typed physical callers. Direct private calls add cell
-constraints. Both cached header paths preserve source, access modes, readonly
-effects, outputs and both exits. Typed intermediate anchors participate; conflicts,
-cycles and unresolved cells refuse. New edges remain word-only. Public, imported,
-foreign, generic, owner and result/exit contracts receive no new inference.
-Read [qualification](surface/tests/inference/private-call-graph/QUALIFIED.md).
+Pure scalar expression matches now preserve the complete ordered list of already
+admitted ordinary local finalizable resource duties (#466). Only the old
+match-specific zero/one pattern changed to the existing per-duty predicate.
+The ordinary four-owner bound, narrower profiles, exact typed site/callee purity,
+ordered state equality and cleanup snapshots remain. No new scoped, retained,
+pending, temporary, product or owner-input/output permission is granted.
+See [qualification](surface/tests/resources/ordinary-duty-matches/QUALIFIED.md).
 
-Packet `ecefa8fe3` keeps the exact EBML leaf/eight recipes behind two relays.
-Its eight baseline statuses meet expectations. Implementation/tools `99d3ae6a1`
-build0/75.679958s and91focused0/11.970s. Explicit/default/inferred lanes each
-pass6commands,24Reference/48native observations, O0/O2. At each optimization
-level all three complete ELFs are byte-identical. Accessor success is distinct
-from the helper-refusal status word and full partial-write marker/width values.
-Eleven cache steps match7admissions/4semantic refusals. Logical calls, generic/
-loan frames and package integration scripts pass separately.
+Frozen packet11702a171 has two/three-owner statement controls and expression
+candidates. Its16-status old-tools baseline meets expectations. Compiler/tools
+7cc997c4c passes all-five build0/80.320323s and raw/unchecked refusal0. Corrected
+focused tests at20445bb86 pass94methods0/13.025s. The first94failure remains:
+an old count-two row had already been admitted by count-four; the test-only
+correction preserves the old JSON and does not grant new count permission.
 
-Lazy collection `35157a9c4` preserves the old typed/default parser work path,
-collecting typed relay metadata only when holes exist. It separately passes
-build0,91focused0 and the same runtime/cache/integration matrix. Peer Core
-changes through `d3d53a8b3` are preserved in merge `9289fd876`: demand-driven
-headers, shared package resolution and output-slot inference. The merged build
-passes0/177.332810s,91focused0/10.838s; runtime/cache/three integrations repeat
-successfully, and native-link parser7/consumer1 tests pass. No repeated run adds
-independent input histories or a performance claim.
+Runtime sourcee51c7eb42/tools7cc passes132commands:131zero and one required
+missing-foreign-grant refusal. Across eight contextual histories, both treatments,
+call modes and O0/O2 yield32Reference/64native observations. Unchanged real-file
+callbacks match complete ordered closes, finalization counts, live flags, values
+and raw trap sentinels. Both exact ABI headers are enforced. All8owned ELFs are
+retired and absent:171768logical/196608allocated bytes. No Cargo outputs created;
+the active2.7GiB Lean cache remains useful.
 
-## Full regression and evidence
+Two receiver failures precede that pass and remain preserved: a module-wide API
+query against a selected-entry literal (6commands), then duplicate private types
+when importing independently emitted modules together (15commands). Receiver-only
+fixes query each entry and export each already-admitted module independently.
+No generated source, provider or independent behavior expectation was rewritten.
+This does not qualify merging those independent generated modules.
 
-The completed full at source `f456bc5b3` / tools `99d3ae6a1` passes2,964methods:
-actual test/supervisor0, zero failures/errors/skips,659.158unittest seconds and
-8,892durable start/success/stop events. It precedes lazy351 and merged928; no
-fresh full at those followups is claimed. Original first4/31-method full setup
-failures remain, plus the separate120-second incomplete journal attempt.
-Test-only scratch fixes and targeted12/8passes preserve artifact-location guards.
-No language/runtime result was changed by those fixes.
+## Previous full and inference work
 
-D283/C295 describes the production private-header connector and its unchanged
-Core obligations. [Verified retained evidence](docs/research/results/private-call-graph-linux-20261118.json) contains446raw captures,
-335selected Git objects and distinct initial/lazy/intake phases. Upload/fresh
-download/all-member/standard isolated restore/optimized saved inspection exit0.
-Retain original preparation/inspection/script failures separately from language
-results. No new native theorem, minimum2x whole-agent, compile/runtime speed,
-smaller deployment or database parity claim follows.
+Private call-graph inference and lazy header collection are published at3446b1316
+with their three distinct compiler phases and retained evidence. The completed
+full atf456bc5b3/tools99d3ae6a1 passes2964methods0/659.158test seconds with zero
+failures/errors/skips. It precedes lazy351, intake928 and current ordinary-duty
+changes; do not label it a fresh full for those followups. Focused runtime/cache/
+integration checks retain their own source/tool pins. See
+[earlier qualification](surface/tests/inference/private-call-graph/QUALIFIED.md).
 
-Across the three phases18owned ELFs retire294912allocated bytes and runtime
-package caches1695744allocated bytes; mutation caches are also retired. No owned
-Cargo target was created. Keep the active2.7GiB Lean cache. The75MB partial
-synthetic journal remains outside the repository, excluded from the release.
+Paired D284/C296 now records S-OUTCOME-019, preserves S018's original cohort and
+native-observer limits, and retains the SSH and broader resource catalogue.
+Static checks pass20contracts/42features/24profiles/925reviewed sources and22
+candidate grammar examples. No reader styling changed. No new native theorem,
+whole-agent2x, speed, deployment-size or database-parity claim follows.
+
+## Retained evidence
+
+[Ordinary-duty evidence](docs/research/results/ordinary-duty-matches-linux-20261118.json) is verified through upload, fresh download,
+all9members/modes/hashes, standard isolated restore and optimized saved inspection,
+each exit0. Catalog group384 preserves all383earlier groups. The immutable asset
+contains3051976payload bytes,2575346compressed bytes; SHA256
+`0082ce30fe07fdacbcbff27d5e8c2def45308a9a6353658f830699caa0af289b`.
+Selected415raw captures and935Git objects preserve failures and exact origins.
+No binaries, private state, credentials or build caches are bundled.
 
 ## Next
 
-Publish this checkpoint with small Conventional Commits, verify upstream and
-announce the push. Continue #434 broader inference/task-cost goals afterward.
-Next resource planning removes only the match-specific zero/one fence: retain
-per-duty eligibility over the entire already-admitted ordered ordinary list,
-with existing ownerLimit4 and narrower profiles intact. A two/three-Lease packet
-with real ordered native open/close events is prepared under /tmp only; review,
-freeze and baseline valid controls before implementation. No new resource
-permission or target qualification exists for that next packet yet.
+Publish the bounded ordinary-duty checkpoint with verified retained evidence,
+fetch/reconcile any peer main changes and announce every push. Jeff/Interfaces
+reserved D285/C297 for lexical bindings and driver work; avoid overlapping paths.
+Continue with a frozen feasibility packet for pure sites inside existing
+keep/replace failure scopes. Exact policy state and cleanup snapshots are present,
+but raw guard traps and ordinary policy-sensitive Err settlement must remain
+distinct. No scoped-match permission or actual target qualification exists yet.
 
-Coordinate overlapping paths with Jeff. Preserve all published history and
-identities, SSH and wider resource examples, independent expectations and prior
-failed receipts. Keep working after this checkpoint; no owner pause is active.
+Preserve small Conventional Commits, original failures, source/tool pins and both
+teams' history. Continue after publication; no owner pause is active.

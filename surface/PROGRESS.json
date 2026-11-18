@@ -84,7 +84,8 @@
     "explicit public spawn authority with transitive private checking and API fingerprints (S-EFFECT-001)",
     "one joined pure scalar child plus foreground with explicit launch refusal, real Core workers and both call modes (S-TASK-001)",
     "structured file bodies with retained Core frames, modular word arithmetic and packed byte projections",
-    "Public Source-only same-module ordinary owner/outcome contracts with explicit provider targets, private finalizers, named-payload origin authority and unchanged native owning-entry refusal (S-MODULE-013)."
+    "Public Source-only same-module ordinary owner/outcome contracts with explicit provider targets, private finalizers, named-payload origin authority and unchanged native owning-entry refusal (S-MODULE-013).",
+    "Pure scalar match sites preserve complete already-admitted ordered ordinary duty lists, with existing owner limits and exact cleanup maps unchanged (S-OUTCOME-019)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -97,7 +98,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
+  "reviewed_core_revision": "c12a744038964640a0ee3bf30e80981ebeb1152a",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Publish current private-call graph checkpoint; then review/freeze ordinary-duty match packet and baseline its already-admitted two/three-owner controls before changing eligibility.",
   "milestones": [
@@ -257,15 +258,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.283",
-    "contract_revision": 295,
+    "edition": "0.1-draft.284",
+    "contract_revision": 296,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "f6fba125aacc7475566da9dd2f1879ec5fb1f2b8",
+    "reviewed_core_revision": "c12a744038964640a0ee3bf30e80981ebeb1152a",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,20 +603,17 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Private call-graph inference, lazy collection and merged Core integration qualify at distinct pins; paired D283/C295/evidence checkpoint publication pending, then continue ordinary-duty composition.",
+    "status": "Ordinary duty-list scalar matches and paired D284/C296 qualify; evidence upload/download/standard restore/saved inspection verified0. Publish checkpoint then continue scoped pure-site packet.",
     "current_Core": {
-      "source_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e",
+      "source_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
       "build_exit": 0,
-      "build_seconds": 177.3328102339874,
-      "focused_methods": 91,
+      "build_seconds": 80.32032262597932,
+      "focused_source": "20445bb86cdd26ad2c63fb686101d162e09603b3",
+      "focused_methods": 94,
       "focused_exit": 0,
-      "focused_seconds": 10.838,
-      "native_parser_methods": 7,
-      "native_parser_exit": 0,
-      "native_consumer_exit": 0,
-      "logical_calls_exit": 0,
-      "frame_places_exit": 0,
-      "package_exit": 0
+      "focused_seconds": 13.025,
+      "unchecked_exit": 0,
+      "scope": "Focused/build/raw qualification; preceding merged integration retains its own pins."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -646,13 +644,12 @@
       "stable_head": true,
       "durable_events": 8892,
       "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
-      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations."
+      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations. It also precedes ordinary-duty list matches."
     },
     "next": {
-      "task": "Publish current private-call graph checkpoint; then review/freeze ordinary-duty match packet and baseline its already-admitted two/three-owner controls before changing eligibility.",
-      "proposed_packet": "surface/tests/resources/ordinary-duty-matches/",
-      "scope": "Preserve the entire already-admitted ordered list with per-duty eligibility; existing ownerLimit4 and narrower count/single-owner profiles remain. No arbitrary/unbounded acquisition, pending/scoped/retained/temporary/product or owning caller-ABI permission.",
-      "state": "Packet/design prepared in /tmp only; not yet frozen, implemented or target-qualified."
+      "task": "Review and freeze pure scalar matches inside already-admitted keep/replace failure scopes, then baseline controls before permission changes.",
+      "scope": "Exact existing policy identity and duty state, raw trap cleanup distinct from policy-sensitive ordinary Err cleanup; preserve actual profile limits, pending/retained/product/owner-input exclusions.",
+      "state": "Source feasibility reviewed; independent packet in preparation only. No scoped-match permission or target qualification."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -677,9 +674,9 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "Private upload, fresh download, every member, isolated standard restore and optimized saved reader each exit0",
-      "group": "private-call-graph-linux-20261118",
-      "summary": "docs/research/results/private-call-graph-linux-20261118.json"
+      "status": "Private upload, fresh download, all nine members/modes/hashes, standard isolated restore and optimized saved inspection each exit0",
+      "group": "ordinary-duty-matches-linux-20261118",
+      "summary": "docs/research/results/ordinary-duty-matches-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
@@ -688,7 +685,9 @@
       "runtime_package_cache_allocated_bytes_recovered": 1695744,
       "mutation_caches": "All three phase caches retired after final consumers, with exact receipts",
       "Lean_cache": "2.7 GiB retained for active compilation",
-      "partial_synthetic_journal": "75 MB retained outside repository with the original timed-out test receipt; excluded from release payload"
+      "partial_synthetic_journal": "75 MB retained outside repository with the original timed-out test receipt; excluded from release payload",
+      "latest_ordinary_match_ELFs_retired": 8,
+      "latest_allocated_bytes_recovered": 196608
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
@@ -731,6 +730,44 @@
       "cause": "Synthetic scratch-parent prerequisites after private-state migration; test-only fixes and targeted12/8 passes preserved. Separate120-second journal attempt remains incomplete; no compiler change from these fixes.",
       "edition": "0.1-draft.283",
       "contract_revision": 295
+    },
+    "previous_Core_intake": {
+      "source_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e",
+      "build_exit": 0,
+      "build_seconds": 177.3328102339874,
+      "focused_methods": 91,
+      "focused_exit": 0,
+      "focused_seconds": 10.838,
+      "native_parser_methods": 7,
+      "native_parser_exit": 0,
+      "native_consumer_exit": 0,
+      "logical_calls_exit": 0,
+      "frame_places_exit": 0,
+      "package_exit": 0
+    },
+    "ordinary_duty_matches": {
+      "issue": 466,
+      "guide": "surface/tests/resources/ordinary-duty-matches/QUALIFIED.md",
+      "evidence": "docs/research/results/ordinary-duty-matches-linux-20261118.json",
+      "packet_revision": "11702a171b438a1fe7ddf13c30410b99d2042297",
+      "implementation_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
+      "runtime_revision": "e51c7eb42e50102996c51120a506a51142910ce4",
+      "actual_exit": 0,
+      "commands": 132,
+      "exit0": 131,
+      "expected_missing_grant_exit1": 1,
+      "Reference": 32,
+      "native": 64,
+      "contextual_histories": 8,
+      "ELFs_retired": 8,
+      "elf_bytes": 171768,
+      "elf_allocated_bytes": 196608,
+      "corrections": [
+        "Original94 failure preserved: exact old count-two actor already admitted by count-four, test-only20445 correction.",
+        "First runtime6commands/API1; entry API receiver correction52389.",
+        "Second runtime15commands/combinedCore1: duplicate generated private variant; independent module export receiver e51. No output-oracle/provider/compiler changes."
+      ],
+      "scope": "Existing ordinary ownerLimit4 and narrower profiles; ordered exact list equality and original purity/cleanup snapshots. No scoped/pending/retained/product/temporary or caller-owner permission. No new full/native theorem/performance/whole-agent gain."
     }
   },
   "history": {

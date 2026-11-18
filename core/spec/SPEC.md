@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.283 / contract 295.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.284 / contract 296.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c12a744038964640a0ee3bf30e80981ebeb1152a`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -279,7 +279,8 @@ Existing checked dispatch, guards, moves, labels and jumps suffice; Core needs
 no instruction, frame syntax, representation, ABI, grant or theorem extension.
 Initial resource/owner/private-carrier contexts remain excluded except for
 the preserved duty-free helpers in S-OUTCOME-017 and bounded unchanged-duty
-expression sites in S-OUTCOME-018. Host/view/text and task
+expression sites in S-OUTCOME-018 and the already-admitted ordinary-list
+extension in S-OUTCOME-019. Host/view/text and task
 contexts remain excluded. S-INFER-003 separately permits the pure scalar-payload Result slice
 inside numeric templates, with unchanged exact scalar result and template
 signatures. Other template outcomes remain excluded. This is not a general
@@ -310,8 +311,9 @@ Finite observations include no physical C finalizer event trace, general native
 refinement or performance/whole-agent gain.
 [Qualification](../../surface/tests/resources/independent-scalar-match/QUALIFIED.md).
 
-Surface [S-OUTCOME-018](../../surface/spec/SPEC.md#s-outcome-018) permits a
-checked pure scalar match site in an otherwise resource-producing caller.
+Surface [S-OUTCOME-018](../../surface/spec/SPEC.md#s-outcome-018) records the
+zero/one-duty pure scalar match cohort in an otherwise resource-producing caller.
+S-OUTCOME-019 extends the same exact proof to already-admitted ordinary lists.
 The caller has value-only scalar/Result contracts without owning inputs/results.
 The checker derives exact function/site certificates from all typed subtree
 nodes, arms and nested matches, resolves actual procedure callees and validates
@@ -319,11 +321,11 @@ their complete pure Source scalar/Result closure. The caller's unrelated
 resource operations remain separately checked. Owner references, propagation
 and provider/view/host/task authority receive no subtree permission.
 
-Zero or one local ordinary finalizable duty MUST remain exactly unchanged
+For that original cohort, zero or one local ordinary finalizable duty MUST remain exactly unchanged
 across the scrutinee and every arm. Ordered Source equality preserves duty and
 nominal identities, retained/policy facts and operand identity. Nonempty scoped,
-retained, pending, temporary, product/envelope and multiple-duty states remain
-excluded. Actual producer physical exit masks and nominal/finalizer origins
+retained, pending, temporary and product/envelope states remain excluded.
+Multiple-duty lists require the separate S-OUTCOME-019 permission below. Actual producer physical exit masks and nominal/finalizer origins
 are still required; Source equality is not physical carrier equivalence.
 
 The common scalar lowering snapshots, compares and restores the three cleanup
@@ -339,6 +341,27 @@ Reference publication/held0 and native publication/sentinel/canary checks are
 finite; the pure provider has no physical C lifecycle observer. No finalizer
 event-count/order, general native refinement, performance or whole-agent claim
 follows. [Qualification](../../surface/tests/resources/unchanged-scalar-match/QUALIFIED.md).
+
+Surface [S-OUTCOME-019](../../surface/spec/SPEC.md#s-outcome-019) removes only
+the scalar match's additional zero/one count fence. Every duty in the complete
+already-admitted ordered list must be an ordinary locally acquired finalizable
+resource, without retained/scoped/pending/temporary/product/envelope permission.
+The actual surrounding owner limits, LIFO and call rules remain unchanged,
+including the prior count-four adoption. This is not unbounded acquisition.
+
+The existing typed site-purity certificate and full pure Source callee closure
+exclude resource operations from the subtree. The mandatory checker compares
+exact ordered Source state before/after the scrutinee and every arm; the common
+emitter retains complete cleanup-map/list/continuation compatibility and bounds
+restoration. Core still checks actual concrete frames, nominal producer origins
+and both exits. No Core instruction, emitter change, owner ABI, foreign grant or
+formal theorem is added. Settled owners must not reappear in trap cleanup.
+
+The eight-file packet at `11702a171` passes its 16-status old-tools baseline. Implementation/tools `7cc997c4c` passes the all-five build and explicit unchecked/mapping-only rejection. The corrected 94-method focused run at `20445bb86` exits 0 after recognizing the earlier count-four adoption; its original failed expectation remains preserved. At source `e51c7eb42` / tools `7cc997c4c`, the runtime exits 0 with 132 commands: 131 admissions/executions and one required missing-foreign-grant refusal. Across the same eight contextual histories, both treatments and call modes produce 32 Reference and 64 native observations at O0/O2. Complete frozen values, trap raw sentinels, ordered close events, finalization counts and live arrays agree. All eight owned ELFs are retired and absent. Two earlier receiver failures remain separate: a module-wide API query against a selected-entry literal, then duplicate private generated variants when importing independently emitted modules together. Receiver-only fixes query each exact entry and export each independently admitted module without rewriting generated code or output oracles. The earlier 2964-method full pass at source `f456bc5b3` / tools `99d3ae6a1` predates this feature, lazy header collection and the later Core integration; it is not a fresh full pass for ordinary duty-list matches.
+The exact stack-four callbacks can observe physical file closure when actually
+run; their reuse does not itself qualify this extension or strengthen older
+publication-only evidence. [Qualification](../../surface/tests/resources/ordinary-duty-matches/QUALIFIED.md) preserves the
+separate native boundary, historical row adoption and earlier count correction.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

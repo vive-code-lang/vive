@@ -1,0 +1,37 @@
+{
+  "schema": "ordinary-duty-scalar-match-observer-1",
+  "status": "prospective exact reuse; no native build run",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {
+    "run2": {
+      "core_export": "ordinary_run2",
+      "c_symbol": "vive_ordinary_run2"
+    },
+    "run3": {
+      "core_export": "ordinary_run3",
+      "c_symbol": "vive_ordinary_run3"
+    }
+  },
+  "compile_defines": [
+    "vive_stack408_run3=vive_ordinary_run2",
+    "vive_stack408_run4=vive_ordinary_run3"
+  ],
+  "selector_mapping": {
+    "3": "run2 (two actual owners)",
+    "4": "run3 (three actual owners)"
+  },
+  "prototype": "bool entry(uint64_t flow, uint64_t gate, uint64_t *tag, uint64_t *payload)",
+  "invoke": "observer selector flow gate + model.native_args(case.provider) (28 provider-only controls)",
+  "notes": [
+    "Observer/header/callback source files are reused byte-identically; compile-time symbol substitution only rebinds the two checked scalar exports. Legacy numeric selector is not a resource-count assertion.",
+    "No new provider operation, effect fact, foreign grant or ownership ABI is added. Force-include both existing headers; type mismatches must fail compilation.",
+    "Expected output and native input-memory controls remain separate; provider callbacks use provider data only, never expected events.",
+    "Every native callback performs actual tmpfile/fclose operations and records actual identity events, finalization counts and live flags. Duplicate/unavailable handles abort; leaks remain failures.",
+    "The pure Core model supplies checked values/custody only; it does not supply physical file events or close-count evidence."
+  ]
+}

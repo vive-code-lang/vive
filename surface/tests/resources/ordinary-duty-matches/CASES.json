@@ -1,0 +1,826 @@
+{
+  "schema": "ordinary-duty-scalar-match-cases-1",
+  "status": "prospective independent literals; no new targets run",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "rows": [
+    {
+      "id": "two-success",
+      "entry": "run2",
+      "owner_count": 2,
+      "observer_selector": 3,
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "A/B are live at the selected scalar site, then explicitly settle B/A."
+    },
+    {
+      "id": "two-live-trap",
+      "entry": "run2",
+      "owner_count": 2,
+      "observer_selector": 3,
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Tiny(1) traps while A/B remain; cleanup must settle B/A once."
+    },
+    {
+      "id": "two-partial-settlement-trap",
+      "entry": "run2",
+      "owner_count": 2,
+      "observer_selector": 3,
+      "inputs": [
+        2,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          2,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "B is explicitly consumed before Tiny(1); only A remains to clean."
+    },
+    {
+      "id": "two-full-settlement-trap",
+      "entry": "run2",
+      "owner_count": 2,
+      "observer_selector": 3,
+      "inputs": [
+        3,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "B/A are consumed before Tiny(1); no stale cleanup may repeat either close."
+    },
+    {
+      "id": "three-success",
+      "entry": "run3",
+      "owner_count": 3,
+      "observer_selector": 4,
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          0,
+          0
+        ],
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "open:C:ok:3",
+          "close:C:ok:0",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "A/B/C are live at the selected site, then explicitly settle C/B/A."
+    },
+    {
+      "id": "three-live-trap",
+      "entry": "run3",
+      "owner_count": 3,
+      "observer_selector": 4,
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          1,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "open:C:ok:3",
+          "close:C:ok:0",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "Tiny(1) traps while A/B/C remain; cleanup must settle C/B/A once."
+    },
+    {
+      "id": "three-partial-settlement-trap",
+      "entry": "run3",
+      "owner_count": 3,
+      "observer_selector": 4,
+      "inputs": [
+        2,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          2,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "open:C:ok:3",
+          "close:C:ok:0",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "C is explicitly consumed before Tiny(1); exactly B/A remain to clean."
+    },
+    {
+      "id": "three-full-settlement-trap",
+      "entry": "run3",
+      "owner_count": 3,
+      "observer_selector": 4,
+      "inputs": [
+        3,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [
+          3,
+          1
+        ],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "open:C:ok:3",
+          "close:C:ok:0",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "reason": "C/B/A are consumed before Tiny(1); no stale finalizer may run."
+    }
+  ],
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "ordinary_duty_matches",
+    "domains": {
+      "Flow": [
+        0,
+        3
+      ],
+      "Gate": [
+        0,
+        1
+      ],
+      "Done": [
+        0,
+        0
+      ],
+      "Code": [
+        0,
+        63
+      ]
+    },
+    "functions": {
+      "run2": {
+        "parameters": [
+          [
+            "flow",
+            "Flow"
+          ],
+          [
+            "gate",
+            "Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Done",
+            "Code"
+          ]
+        }
+      },
+      "run3": {
+        "parameters": [
+          [
+            "flow",
+            "Flow"
+          ],
+          [
+            "gate",
+            "Gate"
+          ]
+        ],
+        "result": {
+          "Result": [
+            "Done",
+            "Code"
+          ]
+        }
+      }
+    }
+  },
+  "scope": {
+    "contextual_histories": 8,
+    "treatments": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "0",
+      "2"
+    ],
+    "reference_observations_if_complete": 32,
+    "native_observations_if_complete": 64,
+    "limits": "Eight contextual histories, not new histories per treatment/mode/optimization. No new commands/results are measured here."
+  }
+}
