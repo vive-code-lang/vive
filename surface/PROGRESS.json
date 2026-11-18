@@ -105,7 +105,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "3b74c41b9948def9d06ca027f16f00062c48f48c",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Deliver maintained std.order with reusable exact-nominal numeric algorithms and importing application tests.",
+  "next_milestone": "Qualify next bounded resource/outcome join composition without duplicating vector lowering.",
   "milestones": [
     {
       "id": "S0",
@@ -608,62 +608,56 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-INFER-007 numeric Bool results focused/reference/native qualified; D295/C307. Publish then implement maintained std.order.",
-    "implementation_revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-    "frozen_packet_revision": "777e99ffa082c99f92c069a3d85804b47d6988fd",
+    "status": "Ordinary std.order finite application qualification complete; publish then continue resource/outcome join implementation.",
+    "implementation_revision": "42a0296d5d68a3d086fcdb359074f15301082b6c",
+    "frozen_packet_revision": "ca644b862dc76b92aaee16640097b0b632f4879d",
     "checks": {
-      "build": {
-        "revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "tools_source_declared": null,
-        "argv": [
-          ".venv/bin/python",
-          "dev",
-          "--lake",
-          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
-          "build"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 123.88981817703461,
-        "head_after": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "passed"
-      },
       "focused": {
-        "revision": "1d057daceccf9c4f08099f98df7a01163067f561",
+        "revision": "f08802a46a7e51feb75de5a195a7fdc547a03444",
         "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
         "argv": [
           ".venv/bin/python",
           "-m",
           "unittest",
-          "surface.tests.component.test_numeric_predicates",
-          "surface.tests.component.test_package_bool_auxiliaries",
-          "surface.tests.component.test_private_numeric_template_auxiliaries",
-          "surface.tests.component.test_private_numeric_template_syntax",
-          "surface.tests.component.test_private_numeric_template_context",
-          "surface.tests.component.test_public_numeric_schemes",
-          "surface.tests.component.test_package_signatures"
+          "surface.tests.component.test_std_order",
+          "surface.tests.component.test_numeric_predicates"
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 20.970522019953933,
-        "head_after": "1d057daceccf9c4f08099f98df7a01163067f561",
-        "methods": 34,
-        "unittest_seconds": 20.835,
+        "seconds": 5.039171334996354,
+        "head_after": "f08802a46a7e51feb75de5a195a7fdc547a03444",
+        "methods": 8,
+        "unittest_seconds": 4.922,
         "status": "passed"
       },
-      "main": {
+      "first_focused": {
+        "revision": "42a0296d5d68a3d086fcdb359074f15301082b6c",
+        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "surface.tests.component.test_std_order",
+          "surface.tests.component.test_numeric_predicates"
+        ],
+        "actual_exit": 1,
+        "timeout_or_interrupt": false,
+        "seconds": 6.402121368970256,
+        "head_after": "42a0296d5d68a3d086fcdb359074f15301082b6c",
+        "methods": 8,
+        "unittest_seconds": 6.229,
+        "status": "failed"
+      },
+      "runtime": {
         "status": "passed",
         "actual_exit": 0,
         "counts": {
-          "commands": 79,
-          "Reference": 56,
-          "native": 112,
-          "manual_histories": 8,
-          "native_hosts": 14,
-          "shared_libraries": 4,
-          "Source_treatments": 3,
+          "commands": 45,
+          "Reference": 42,
+          "native": 84,
+          "manual_histories": 14,
+          "native_hosts": 6,
+          "shared_libraries": 2,
           "Source_calls": [
             "inline",
             "shared"
@@ -671,113 +665,14 @@
           "package_calls": "fixed incumbent lowering"
         },
         "retired_absent": true,
-        "seconds": 43.33065272402018
-      },
-      "direct": {
-        "actual_exit": 0,
-        "source": "53d80526f03f774654a42308488a2008d116dac9",
-        "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "commands": 14,
-        "Reference": 3,
-        "native": 6,
-        "new_independent_histories": 0,
-        "source_absent": true,
-        "retired": [
-          {
-            "path": "/tmp/vive-direct-predicate-runtime-20261118/lib-O0.so",
-            "allocated": 16384
-          },
-          {
-            "path": "/tmp/vive-direct-predicate-runtime-20261118/host-O0",
-            "allocated": 16384
-          },
-          {
-            "path": "/tmp/vive-direct-predicate-runtime-20261118/lib-O2.so",
-            "allocated": 16384
-          },
-          {
-            "path": "/tmp/vive-direct-predicate-runtime-20261118/host-O2",
-            "allocated": 16384
-          }
-        ],
-        "headers": [
-          "#pragma once\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\nbool vive_direct_predicate(uint64_t x0, uint64_t x1, uint64_t *result);\n",
-          "#pragma once\n#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\nbool vive_direct_predicate(uint64_t x0, uint64_t x1, uint64_t *result);\n"
-        ],
-        "seconds": 2.311175007955171
-      },
-      "final_focused": {
-        "revision": "51d6c07ad6b54dd3c6878c09779185cc46d40e9f",
-        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_numeric_predicates"
-        ],
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 4.675980777014047,
-        "head_after": "51d6c07ad6b54dd3c6878c09779185cc46d40e9f",
-        "methods": 5,
-        "unittest_seconds": 4.55,
-        "status": "passed"
-      },
-      "first_focused": {
-        "revision": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_numeric_predicates",
-          "surface.tests.component.test_package_bool_auxiliaries",
-          "surface.tests.component.test_private_numeric_template_auxiliaries",
-          "surface.tests.component.test_private_numeric_template_syntax",
-          "surface.tests.component.test_private_numeric_template_context",
-          "surface.tests.component.test_public_numeric_schemes",
-          "surface.tests.component.test_package_signatures"
-        ],
-        "actual_exit": 1,
-        "timeout_or_interrupt": false,
-        "seconds": 16.09268029400846,
-        "head_after": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "methods": 34,
-        "unittest_seconds": 15.906,
-        "status": "failed"
-      },
-      "diagnostic_receiver_first": {
-        "revision": "5bfa3c45b0f5639c5887e5dbfa1418538a697d34",
-        "tools_source_declared": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_numeric_predicates"
-        ],
-        "actual_exit": 1,
-        "timeout_or_interrupt": false,
-        "seconds": 4.8704664100077935,
-        "head_after": "5bfa3c45b0f5639c5887e5dbfa1418538a697d34",
-        "methods": 5,
-        "unittest_seconds": 4.717,
-        "status": "failed"
-      },
-      "same_cache": {
-        "status": "cold/warm admission and physical exact nominal instance checks only; no mutation study for this extension"
-      },
-      "full": {
-        "status": "not rerun for this extension",
-        "tests": 2995,
-        "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
-        "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        "seconds": 24.17073574796086
       }
     },
-    "guide": "surface/tests/inference/numeric-predicates/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/numeric-predicates-linux-20261118-local",
-    "next": "Maintained ordinary std.order numeric algorithms through existing Source/package paths; freeze behavior first.",
+    "guide": "surface/tests/stdlib/order/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/std-order-linux-20261118-local",
+    "next": "Proposed copyable outcome joins beside one ordinary policy-free owner, using existing structural join/certificate; scratch review underway, independent behavior packet before permission.",
     "limits": [
-      "No new full/archive/browser/performance/native theorem claim.",
+      "No compiler change/rebuild, new full/archive/browser/performance/native theorem claim.",
       "Exact nominal authority, keys/budgets, Core ABI and private state boundaries remain unchanged."
     ]
   },
@@ -1345,6 +1240,10 @@
       {
         "checkpoint": "08f4d5362bd4aa29453bbe6e67374dd36bc89db4",
         "status": "Intrinsic Bool package auxiliaries delivered with159-command qualification; original receipts retained."
+      },
+      {
+        "checkpoint": "1e12bbf0422da9ca5acc51e40f8e6480a1922320",
+        "status": "Numeric Bool predicate results delivered at D295/C307 with79-command main/14-command direct supplement and preserved original failures."
       }
     ]
   },
