@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "167a3e36ece450636c3d6aaa369eedf2d09d1757",
+  "reviewed_commit": "145b0ba3bea0446dc72f905c82b84be30f82fbe4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3149,7 +3149,28 @@
     },
     {
       "path": "surface/tests/collections/retained-pair/control.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/alias/bag.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/alias/bridge.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/alias/entry.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/control/bag.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/control/entry.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/wrapper/bag.vive"
+    },
+    {
+      "path": "surface/tests/collections/retained-forwarders/wrapper/entry.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-021 exact checked pair mapping, local Duty alias guards and unchanged single-owner defaults"
+  "review_reason": "Review S-LIBRARY-022 typed forwarder closure, exact retained-formal origins and existing export aliases"
 }

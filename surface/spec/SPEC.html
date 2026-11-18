@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.305 / contract 317<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/167a3e36ece450636c3d6aaa369eedf2d09d1757">167a3e3</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.306 / contract 318<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/145b0ba3bea0446dc72f905c82b84be30f82fbe4">145b0ba</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -4176,7 +4176,8 @@ acquisition carries no owner and is not an application payload.</p>
 <p>Private Core prototypes use <code>edit handle:Handle</code> to retain that exact owner on
 both ordinary exits, or <code>take handle:Handle</code> to consume it on both. Each call
 admits exactly one owner except for S-LIBRARY-021's private checked retained
-word-buffer pair; ordinary Source-body helpers retain their one-owner cap. Exact
+word-buffer pair and S-LIBRARY-022's strict certified forwarders. Other ordinary
+Source-body helpers retain their one-owner cap. Exact
 nominal identity is preserved. In the original one-owner path, its Surface
 parameter name may differ: that sole checked nominal/mode identifies the Core
 owner formal unambiguously. Scalar inputs still use the existing exact-name
@@ -6860,14 +6861,58 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
+<p><a id="s-library-022"></a>
+<strong>S-LIBRARY-022 - Strict checked retained-pair Source forwarders.</strong> An ordinary
+Source wrapper MAY forward a checked S021 pair only when its typed body is exactly
+one return of one direct procedure call. It MUST declare two explicit edit
+ordinary finalizable resource formals and the identical singleton numeric-domain
+Result contract of its target. Both declared and inferred SOURCE effect sets
+MUST be empty; this does not imply read-only Core behavior or absence of edit
+mutation. No binds, assignments, branches, constructors, arithmetic, acquisition,
+cleanup, retries, scalar extras or other body statements enter this exception.</p>
+<p>Certification MUST use the actual checked CallInfo procedure/type and origins:
+arguments are the two distinct original formal tokens, each with the exact target
+Source nominal type. Spellings, shared carriers and copied/shadowed names do not
+supply authority. A formal permutation is allowed only when target types admit
+that order. A seeded reverse work list admits wrapper chains reaching an actual
+typed private S021 provider already prepared against its checked Core Catalog.
+Each candidate edge is processed once (O(V+E) for this derivation); no compile-time
+performance guarantee follows. Prototypes and unseeded cycles gain no authority;
+existing call-cycle/depth checks also remain. The scalar/resource-free early
+return remains unchanged.</p>
+<p>Only a derived wrapper skips the ordinary two-owner Source-body cap. At its exact
+immediate target AND source call site, the existing pair guard MAY use live
+retained duties only when their identities equal the captured original formal
+origins. At every external/other call site, both actuals still must be distinct
+locally owned ordinary named duties, not Source retained formals or staged
+operands. No duty is removed or reordered. These facts are trusted internal typed
+route metadata, not an unforgeable capability or a caller-supplied bypass set;
+raw compiler integrations must supply authentic checked data and provider order.</p>
+<p>The existing imported export shorthand retains its meaning. The defining module
+may expose a public explicit wrapper around its private provider, and a downstream
+<code>pub append = bag.append();</code> expands through its immediate wrapper target with
+distinct generated formal origins. Public contracts still require public resource/
+domain closure. Provider authority remains in its defining module; public Source
+owner wrappers are not native owner entries and retain S_ENTRY at that boundary.
+No Provider/Pipeline/Model/lowerer/Core/ABI/grammar/schema or new grant changes.</p>
+<p>The <a href="../tests/collections/retained-forwarders/PROPOSAL.md">packet</a>,
+<a href="../tests/collections/retained-forwarders/CASE-REF.json">exact reused cases</a>,
+<a href="../tests/collections/retained-forwarders/FENCES.json">refusals</a> and
+<a href="../tests/collections/retained-forwarders/QUALIFIED.md">qualification</a> distinguish direct, wrapper and alias routes.
+All ten literal histories are reused unchanged from S021, not new independent
+behavioral cases. Existing single-owner/default and non-forwarding body gates
+remain. No public owning ABI, arbitrary retained-borrow calls, owner-result/take
+transition, foreign-disjointness proof, new scope/count/loan profile or native
+theorem/performance/size/token result follows.</p>
 <p><a id="s-library-021"></a>
 <strong>S-LIBRARY-021 - Two retained word-collection calls.</strong> A private explicit Core
 provider prototype MAY declare exactly two edit parameters, each an ordinary
 synchronous finalizable Source resource. Its result MUST be Result of two scalar
 numeric domains each containing exactly one value, allowing existing singleton
 reconstruction. Nonempty Source effects are not admitted. This is Source header
-eligibility only; ordinary Source-body helpers and all other one-owner mappings
-retain their existing cap and behavior.</p>
+eligibility only; ordinary Source-body helpers retain their cap except for
+S-LIBRARY-022's strict typed forwarding sites. All other one-owner mappings
+retain their existing behavior.</p>
 <p>Binding MUST use the actual checked Catalog procedure and explicit instantiation.
 The physical frame MUST contain exactly two incoming word-buffer formals, both
 present on success and refusal, with no loan dependencies, scalar extras,
@@ -6883,7 +6928,8 @@ Both duties MUST have the exact Source nominal type and ordinary finalizer, be
 locally owned rather than retained incoming Source duties, and have no staged
 operand custody. Duplicate identities and rebinding aliases do not qualify.
 Core both-exit retention is distinct from Source Duty.retained: borrowed incoming
-edit/view formals are excluded as pair actuals in this first profile. Ordinary
+edit/view formals are excluded as pair actuals except at S-LIBRARY-022's exact
+certified forwarding site. Ordinary
 local keep/replace policy remains as previously admitted. No duty is removed or
 reordered by the edit call; content changes follow the actual checked operation,
 not an implied read-only or rollback promise.</p>
@@ -6899,8 +6945,9 @@ and raw trap paths. Existing take semantics and single-owner transitions remain.
 <a href="../tests/collections/retained-pair/CASES.json">manual cases</a>,
 <a href="../tests/collections/retained-pair/FENCES.json">refusals</a> and
 <a href="../tests/collections/retained-pair/QUALIFIED.md">qualification</a> distinguish binding/query admission from
-actual collection results and cleanup. No public owner ABI, two-incoming-owner
-Source body, owner result, take transition, general loan/anchored/host/pending
+actual collection results and cleanup. S-LIBRARY-022 separately permits only
+strict certified Source forwarders. No public owner ABI, arbitrary two-incoming-
+owner Source body, owner result, take transition, general loan/anchored/host/pending
 carrier, owned-element transport, new scope/count permission, lowerer, Core IR,
 grammar, schema, ABI or provider grant is added. Finite collection observations
 establish no native theorem, performance, size, token or database parity result.</p>
@@ -8258,5 +8305,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 167a3e36ece450636c3d6aaa369eedf2d09d1757 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 145b0ba3bea0446dc72f905c82b84be30f82fbe4 -->
 </body></html>

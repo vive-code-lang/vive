@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.306 / contract 318.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `167a3e36ece450636c3d6aaa369eedf2d09d1757`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.306 / contract 318.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `145b0ba3bea0446dc72f905c82b84be30f82fbe4`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4392,6 +4392,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/record-payload-consumers/result-control.vive](../../surface/tests/resources/record-payload-consumers/result-control.vive) |
 | [surface/tests/collections/retained-pair/candidate.vive](../../surface/tests/collections/retained-pair/candidate.vive) |
 | [surface/tests/collections/retained-pair/control.vive](../../surface/tests/collections/retained-pair/control.vive) |
+| [surface/tests/collections/retained-forwarders/alias/bag.vive](../../surface/tests/collections/retained-forwarders/alias/bag.vive) |
+| [surface/tests/collections/retained-forwarders/alias/bridge.vive](../../surface/tests/collections/retained-forwarders/alias/bridge.vive) |
+| [surface/tests/collections/retained-forwarders/alias/entry.vive](../../surface/tests/collections/retained-forwarders/alias/entry.vive) |
+| [surface/tests/collections/retained-forwarders/control/bag.vive](../../surface/tests/collections/retained-forwarders/control/bag.vive) |
+| [surface/tests/collections/retained-forwarders/control/entry.vive](../../surface/tests/collections/retained-forwarders/control/entry.vive) |
+| [surface/tests/collections/retained-forwarders/wrapper/bag.vive](../../surface/tests/collections/retained-forwarders/wrapper/bag.vive) |
+| [surface/tests/collections/retained-forwarders/wrapper/entry.vive](../../surface/tests/collections/retained-forwarders/wrapper/entry.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
