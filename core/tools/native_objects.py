@@ -1,4 +1,5 @@
 """Incremental C object and archive builds within a locked consumer build."""
+from contextlib import nullcontext
 import os
 from pathlib import Path
 import re
@@ -19,7 +20,7 @@ def read_dependencies(path):
     return [Path(re.sub(r"\\([\s#])", r"\1", word).replace("$$", "$")) for word in words]
 
 
-def _build(output, command, dependencies, lookup=stamp, *, cwd=None):
+def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None):
     output = Path(output).absolute()
     cwd = Path(cwd or ".").absolute()
     argv = list(map(str, command(output)))
@@ -35,9 +36,11 @@ def _build(output, command, dependencies, lookup=stamp, *, cwd=None):
     started = time.time_ns()
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         fresh = Path(staging) / output.name
-        subprocess.run(command(fresh), cwd=cwd, env={**os.environ, "TMPDIR": staging}, check=True)
+        with stdout(fresh).open("wb") if stdout else nullcontext() as stream:
+            subprocess.run(command(fresh), cwd=cwd, env={**os.environ, "TMPDIR": staging},
+                           stdout=stream, check=True)
         inputs = [cwd / executable, *(cwd / p for p in dependencies(fresh)
-                                      if not (cwd / p).is_relative_to(fresh.parent))]
+                                      if not (cwd / p).resolve().is_relative_to(fresh.parent.resolve()))]
         if not output.exists() or fresh.read_bytes() != output.read_bytes():
             fresh.replace(output)
     remember(receipt, recipe, inputs, [output], started)
@@ -62,22 +65,85 @@ def _link_dependencies(depfile):
     return read_dependencies(depfile)
 
 
-def build_client(output, command, *, cwd):
-    """Build a single C source with a project's link recipe and track both depfiles.
+def _trace_dependencies(path, *, cwd, temporary):
+    """Read GNU/LLD trace paths; an unknown format must not create a cache hit.
 
-    The linker records the actual archives and libraries selected by -L and -l.
-    Clang's temporary object lives in the staging directory.
+    Spaces belong to a filename. GNU's second --trace includes archive members
+    as (archive)member; LLD prints archive(member). Thin members are real inputs,
+    unlike embedded members of an ordinary archive. Only known staging files
+    may disappear before the driver returns.
     """
-    linker = "-dependency_info" if sys.platform == "darwin" else "--dependency-file"
+    inputs = []
+    lines = os.fsdecode(path.read_bytes()).splitlines()
+    if not any(lines):
+        raise ValueError("linker produced no input trace; cannot cache the client")
+    for name in lines:
+        if not name:
+            continue
+        direct = cwd / name
+        pairs = []
+        if name.startswith("("):
+            pairs.extend((name[1:i], name[i+1:]) for i, c in enumerate(name)
+                         if c == ")" and name[i+1:])
+        if name.endswith(")"):
+            pairs.extend((name[:i], name[i+1:-1]) for i, c in enumerate(name)
+                         if c == "(" and i and name[i+1:-1])
+        archives = []
+        for archive, member in pairs:
+            archive = cwd / archive
+            if archive.is_file():
+                with archive.open("rb") as stream:
+                    kind = stream.read(8)
+                if kind in (b"!<arch>\n", b"!<thin>\n"):
+                    archives.append((archive, member, kind))
+        if direct.is_file():
+            if archives:
+                raise ValueError(f"ambiguous linker input trace: {name!r}")
+            if not direct.resolve().is_relative_to(temporary.resolve()):
+                inputs.append(direct)
+            continue
+        if not pairs and direct.resolve().is_relative_to(temporary.resolve()):
+            continue
+        if len(archives) != 1:
+            raise ValueError(f"unsupported linker input trace: {name!r}")
+        archive, member, kind = archives[0]
+        inputs.append(archive)
+        if kind == b"!<thin>\n":
+            member = archive.parent / member
+            if not member.resolve().is_relative_to(temporary.resolve()):
+                if not member.is_file():
+                    raise ValueError(f"missing thin archive input in linker trace: {name!r}")
+                inputs.append(member)
+    return list(dict.fromkeys(inputs))
+
+
+def build_client(output, command, *, cwd):
+    """Track compiler headers and the linker's actual selected inputs.
+
+    GNU ld dependency files can omit archives/startup objects. On ELF, capture
+    --trace as well; passing it twice includes GNU archive members. These flags
+    also invalidate recipes recorded before complete input tracking. ld64 keeps
+    its existing dependency_info path. Unsupported trace output fails closed.
+    """
+    cwd = Path(cwd).absolute()
+    darwin = sys.platform == "darwin"
+    linker = "-dependency_info" if darwin else "--dependency-file"
 
     def compile_and_link(binary):
+        trace = [] if darwin else ["-Xlinker", "--trace", "-Xlinker", "--trace"]
         return [*command(binary), "-MD", "-MF", f"{binary}.d", "-MT", "client",
-                "-Xlinker", linker, "-Xlinker", f"{binary}.ld"]
+                "-Xlinker", linker, "-Xlinker", f"{binary}.ld", *trace]
 
     def dependencies(binary):
-        return [*read_dependencies(Path(f"{binary}.d")), *_link_dependencies(Path(f"{binary}.ld"))]
+        inputs = [*read_dependencies(Path(f"{binary}.d")),
+                  *_link_dependencies(Path(f"{binary}.ld"))]
+        if not darwin:
+            inputs += _trace_dependencies(Path(f"{binary}.trace"), cwd=cwd,
+                                          temporary=binary.parent)
+        return inputs
 
-    return _build(output, compile_and_link, dependencies, cwd=cwd)
+    return _build(output, compile_and_link, dependencies, cwd=cwd,
+                  stdout=None if darwin else lambda binary: Path(f"{binary}.trace"))
 
 
 def assemble_archive(output, objects):
