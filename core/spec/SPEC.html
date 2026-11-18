@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.288 / contract 300<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/25a9184eff344e1c787f4657aee3a311a4df56ac">25a9184</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.289 / contract 301<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/88e69f665b2f9d968420ac0b96258533b1498e09">88e69f6</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -388,8 +388,9 @@ only when Source resources, owner mappings and private carriers are absent.
 S-OUTCOME-022 may derive that same exact result context from ground arms; all
 S021 shape and layout requirements remain unchanged.
 The checked record-width table must contain a positive width at most256 words,
-and the type must have no physical owning carrier. Outcome-valued results and
-resource-graph compound joins remain excluded.</p>
+and the type must have no physical owning carrier. Outcome-valued results need
+the separate S-OUTCOME-023 shape permission; resource-graph compound joins remain
+excluded. The original S021 cohort and its pins are unchanged.</p>
 <p>The frontend allocates all result words fresh, checks exact operand arities,
 recursively guards the selected complete record and assigns every lane before
 continuation. Existing snapshots preserve record payloads and overlapping
@@ -424,6 +425,27 @@ actual provider-bound/unsupported compound gates retain their prior behavior.</p
 annotation-only cohort and separates the new scalar/Bool/order probes. The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
 Earlier runtime/full results keep their own pins; no native refinement theorem,
 performance or whole-agent result follows from this annotation inference.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-outcome-023">S-OUTCOME-023</a> adds closed
+copyable Result/named-outcome match results only in resource/owner/private-carrier-
+free graphs. Existing scalar/validated-record payload fields remain; each result
+alternative is checked before computing its tagged width 1..256. Nested outcome
+payloads and physical owner carriers receive no permission. Known context or the
+existing exact S022 anchor may provide the result type; bare tags cannot.</p>
+<p>The frontend shares one result predicate across elaboration, aggregate emission
+and guarding. It uses the existing full vacant word-vector join, exact arities,
+canonical tagged constructors and active-alternative recursive guard. Active
+fields retain nominal contracts; inactive zero padding is checked independently.
+All arms are statically checked, one dynamic arm executes, snapshots retain all
+words and traps publish no caller outputs. Core still admits the same concrete
+word initialization, moves, calls and control flow. No instruction, owner ABI,
+provider grant or theorem changes.</p>
+<p>Existing provider-free flat record-bearing producers can expose the full tag/
+payload/padding vector under their admitted ABI. Scalar wrapper totals alone
+cannot establish canonical inactive words. The <a href="../../surface/tests/outcome-match-value/QUALIFIED.md">qualification</a>
+separates pre-change control observations from expression-candidate results and
+pointer exports from the unrun value-root route. The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
+All prior native gates, resource certificates and S022 inference semantics stay;
+no native refinement or performance/whole-agent claim follows.</p>
 <p>Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
 call continuations and explicit settlement. Source qualification and finalizer
@@ -6110,5 +6132,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 25a9184eff344e1c787f4657aee3a311a4df56ac -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 88e69f665b2f9d968420ac0b96258533b1498e09 -->
 </body></html>
