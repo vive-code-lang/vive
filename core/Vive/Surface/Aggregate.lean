@@ -122,11 +122,9 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
     (keyword : Token) (value : Expr) (branches : Array (Token × Array Token × Token × Expr))
     (resultTy : Ty) : Emit Value := do
   let types ← env
-  let records := types.resources.isEmpty && types.ownerTypes.isEmpty && types.privateCarriers.isEmpty
-  let copyable := fun ty => types.isScalar ty ||
-    (records && types.isRecord ty && (Ownership.coreType? types ty).isNone &&
-      (types.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
-  unless copyable resultTy do problem keyword.toSite "S_TYPE" "expected scalar or closed copyable record match result"
+  let copyable := Ownership.copyableMatchField types
+  unless Ownership.copyableMatchResult types resultTy do
+    problem keyword.toSite "S_TYPE" "expected a closed copyable match result"
   let inputTy ← typeOf value
   let variants := arms types inputTy
   unless types.isOutcome inputTy && !variants.isEmpty &&

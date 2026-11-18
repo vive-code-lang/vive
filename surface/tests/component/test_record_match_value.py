@@ -51,6 +51,13 @@ class RecordMatchValue(unittest.TestCase):
                 path = directory / (row['id'] + '.vive')
                 with self.subTest(case=row['id']):
                     load(path, library, source=row['control'])
+                    if row['id'] == 'preserved-copyable-Result-result':
+                        adoption = json.loads((ROOT / 'surface/tests/outcome-match-value/ADOPTION.json').read_text())
+                        item = next(r for r in adoption['rows'] if r['id'] == row['id'])
+                        self.assertEqual(item['historical_code'], row['expected_code'])
+                        self.assertIsNone(item['current_code'])
+                        load(path, library, source=row['candidate'])
+                        continue
                     if row['id'] == 'missing-result-context':
                         adoption = json.loads((ROOT / 'surface/tests/match-result-inference/ADOPTION.json').read_text())
                         self.assertEqual([r['id'] for r in adoption['rows']], [row['id']])
