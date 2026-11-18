@@ -189,8 +189,7 @@ private def mutableArm (site : Site) (a : Arm) (side : String) : Emit SpanArm :=
       actuals := actuals.push home
       formals := formals.push name
     | _ => problem site "S_VIEW" "mutable tasks require one edit Bytes window and word captures per worker"
-  return {normalized := {a with inputs,outputs := (Array.range a.outputs.size).map fun i => s!"{side}_out{i}"},
-    scalarActuals := actuals, scalarFormals := formals}
+  return SpanArm.mk {a with inputs,outputs := (Array.range a.outputs.size).map fun i => s!"{side}_out{i}"} actuals formals
 
 /-- Keep one exact mutable root and its cut together until Core checks the
     call windows. The inner dispatch sees distinct incoming mutable roots.

@@ -29,9 +29,9 @@ structure Partition where
 def partition? (s : Scope) : Option Partition := do
   let .call _ left := s.foreground | none
   let .call _ right := s.child | none
-  let #[.window (.name l) _ (.literal _ 0) (.name p)] := left.filter fun e => e matches .window .. | none
-  let #[.window (.name r) _ (.name q) (.name n)] := right.filter fun e => e matches .window .. | none
-  return {leftRoot := l, rightRoot := r, leftPivot := p, rightPivot := q, extent := n}
+  let #[.window (.name l) _ (.literal _ 0) (.name p)] := left.filter (fun e => e matches .window ..) | none
+  let #[.window (.name r) _ (.name q) (.name n)] := right.filter (fun e => e matches .window ..) | none
+  return Partition.mk l r p q n
 
 mutual
   private partial def occurrence (name : String) : Expr → Option Site
@@ -88,8 +88,7 @@ def scope (path : String) (group : Token) (body : Array Stmt) : Except String Sc
   if obs.text == fg.text || obs.text == bg.text || fg.text == bg.text then
     failAt path bg.toSite "S_DUPLICATE" "the observation and worker result bindings must be distinct"
   let tail := body.extract 3 body.size
-  let parsed : Scope := {observation := obs, foregroundName := fg, childName := bg,
-    foregroundAnnotation := fgAnn, childAnnotation := bgAnn, foreground, child, tail}
+  let parsed : Scope := Scope.mk obs fg bg fgAnn bgAnn foreground child tail
   let partitioned := (partition? parsed).isSome
   checkCall path obs child partitioned
   checkCall path obs foreground partitioned
