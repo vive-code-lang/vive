@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+  "reviewed_commit": "3ffeb36316af56f841a105a5dcaa862af6dfe60d",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2803,5 +2803,5 @@
       "path": "core/Vive/Surface/Syntax/Declarations.lean"
     }
   ],
-  "review_reason": "Review model/syntax/import split through0c8e1108e merged25a with unchanged S022 semantics; all-five build160focused and three-cell Reference/native intake pass at25a; retain the seven extracted Lean interface/model paths in the reviewed source inventory"
+  "review_reason": "Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references"
 }
