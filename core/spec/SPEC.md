@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.296 / contract 308.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3b74c41b9948def9d06ca027f16f00062c48f48c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.296 / contract 308.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d36953ddcf0930d68d2302773187f7662d8fd90`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4134,6 +4134,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/inference/numeric-predicates/library/source.vive](../../surface/tests/inference/numeric-predicates/library/source.vive) |
 | [surface/std/order.vive](../../surface/std/order.vive) |
 | [surface/tests/stdlib/order/client.vive](../../surface/tests/stdlib/order/client.vive) |
+| [surface/tests/resources/outcome-match-sites/Unchecked.lean](../../surface/tests/resources/outcome-match-sites/Unchecked.lean) |
+| [surface/tests/resources/outcome-match-sites/named-candidate.vive](../../surface/tests/resources/outcome-match-sites/named-candidate.vive) |
+| [surface/tests/resources/outcome-match-sites/named-control.vive](../../surface/tests/resources/outcome-match-sites/named-control.vive) |
+| [surface/tests/resources/outcome-match-sites/result-candidate.vive](../../surface/tests/resources/outcome-match-sites/result-candidate.vive) |
+| [surface/tests/resources/outcome-match-sites/result-control.vive](../../surface/tests/resources/outcome-match-sites/result-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

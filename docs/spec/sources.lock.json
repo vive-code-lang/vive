@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3b74c41b9948def9d06ca027f16f00062c48f48c",
+  "reviewed_commit": "4d36953ddcf0930d68d2302773187f7662d8fd90",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3002,7 +3002,22 @@
     },
     {
       "path": "surface/tests/stdlib/order/client.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/Unchecked.lean"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/result-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/outcome-match-sites/result-control.vive"
     }
   ],
-  "review_reason": "Review ordinary std.order Source, importing client and finite source-absent/native qualification; no language/Core ABI change"
+  "review_reason": "Review S-OUTCOME-025 structural outcome shape, exact typed-site custody and frozen real-resource/metadata refusal fixtures"
 }
