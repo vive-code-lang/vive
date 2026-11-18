@@ -89,7 +89,8 @@
     "Pure scalar sites preserve admitted keep/replace policy duties without changing ordinary-error versus raw-trap cleanup (S-OUTCOME-020).",
     "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021).",
     "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification).",
-    "Closed copyable Result/named-outcome match joins share exact field/result predicates, complete vacant vectors, active-field and zero-padding guards; resource graphs and nested outcomes remain excluded (S-OUTCOME-023)."
+    "Closed copyable Result/named-outcome match joins share exact field/result predicates, complete vacant vectors, active-field and zero-padding guards; resource graphs and nested outcomes remain excluded (S-OUTCOME-023).",
+    "Internally certified copyable record match results beside at most one ordinary policy-free local owner; complete snapshots and actual file cleanup qualify in four contexts, while larger/scoped/tagged-resource profiles remain excluded (S-OUTCOME-024)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -607,20 +608,20 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S023 closed copyable outcome joins qualify through baseline/build164focused/raw/runtime92 and freshfull2981, pairedD289/C301 and verified retained evidence. Next resource-site record packet is source-only.",
+    "status": "S024 record-site implementation has focused Source/Core/raw/native qualification; paired D290/C302 updated. Broad full/archive refresh deferred until a stable batch per owner steering.",
     "current_Core": {
-      "source_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "source_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
       "build_exit": 0,
-      "build_seconds": 118.25614505098201,
-      "focused_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
-      "focused_methods": 164,
-      "focused_exit": 0,
-      "focused_seconds": 20.701,
-      "focused_supervisor_seconds": 21.010964958986733,
-      "unchecked_corrected_source": "89ddb5960b3162c86975872811c4fb946319e3d4",
-      "unchecked_corrected_exit": 0,
-      "unchecked_seconds": 0.5175642279791646,
-      "scope": "Source/Core/Reference/native and freshfull evidence; no fresh formal/native theorem or controlled speed claim."
+      "build_seconds": 88.53480843699072,
+      "focused_initial_methods": 167,
+      "focused_initial_exit": 1,
+      "focused_initial_reason": "Reused borrow fixture provider context missing",
+      "focused_correction_revision": "37bc744704399d505b3dd2eed5bbb56260300d1c",
+      "focused_corrected_methods": 15,
+      "focused_corrected_exit": 0,
+      "focused_corrected_unittest_seconds": 4.862,
+      "focused_environment_attempt_exit": 1,
+      "scope": "No broad rerun after test-only fixture/environment correction; native four-context integration passes separately."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -650,13 +651,12 @@
       "durable_events": 8943,
       "unique_ids": 2981,
       "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
-      "scope": "Includes S022/S023 and earlier compiler import/model intake. LaterFFmpeg-only merge changes no compiler paths or watched tools; its app results stay separate. No native theorem or controlled performance comparison."
+      "scope": "Includes S022/S023 and earlier compiler import/model intake. LaterFFmpeg-only merge changes no compiler paths or watched tools; its app results stay separate. No native theorem or controlled performance comparison. This full predates S024; do not relabel it as a new record-site full."
     },
     "next": {
-      "task": "Freeze record-valued matches at internally certified resource sites before implementation.",
-      "design": "surface/design/resource-copyable-matches.md",
-      "scope": "One ordinary owner, scalar scrutinee payloads; structural copyability distinct from purity/custody authority. Preserve exact duties, origins, owner limits and raw metadata refusal.",
-      "state": "Source-only next candidate; no new permission or target result."
+      "task": "Publish S024 focused checkpoint, then continue unblocked main features from maintained plan/source; keep targeted checks during implementation.",
+      "scope": "Batch broad full/archive work at stable checkpoints; preserve current bounded authority and prior receipts.",
+      "state": "Build, corrected15targeted and native72 pass; pairedD290/C302 generated."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -1011,6 +1011,27 @@
       "compiler_source_changes": 0,
       "watched_tool_hashes_equal": 3,
       "scope": "No repeated full/build/app baseline; prior full/native keep exact source pins."
+    },
+    "resource_record_sites": {
+      "packet_revision": "c5398c63b246cf9fd1e740d5c3f6642c22d7acd7",
+      "implementation_revision": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+      "runtime_revision": "b09afb4db8f8aafc94cf53a59bbeea35a780adcc",
+      "tools_source": "be9905d6c0345f03d71e780b368d744f8c51ef17",
+      "guide": "surface/tests/resources/record-match-sites/QUALIFIED.md",
+      "runtime": {
+        "actual_exit": 0,
+        "commands": 72,
+        "Reference": 16,
+        "native": 32,
+        "maps": 8,
+        "histories": 4,
+        "ELFs_retired": 8,
+        "retired_allocated_bytes": 180224,
+        "seconds": 40.27362092898693
+      },
+      "local_receipts": ".research-cache/evidence/resource-record-sites-linux-20261118-local",
+      "scope": "At most one ordinary local live duty, policy None, checked site/purity/custody authority. Scalar helpers/caller/payloads unchanged. Old scalar multi-owner/policy support unchanged; resource outcomes remain excluded.",
+      "full_archive": "Deferred to stable batch; previous full2981 predates S024."
     }
   },
   "history": {

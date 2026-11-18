@@ -748,3 +748,14 @@ actual once-only finalization and raw metadata refusals. Retain existing owner
 limits and all pending/retained/product/caller-owner exclusions. Broader result
 shapes and policy combinations receive separate gates. No permission or target
 result follows from this next plan alone.
+
+## Delivered: records at a certified ordinary resource site
+
+S-OUTCOME-024 reuses the shared record shape and existing lowering at internally
+certified sites. The first profile permits at most one ordinary policy-free
+local duty, scalar scrutinee/caller contracts and existing scalar helper roots.
+The [qualification](tests/resources/record-match-sites/QUALIFIED.md) records the
+old-gate control, corrected targeted checks and 72 successful integration commands
+with actual file cleanup over four manual contexts. Previous full/archive work
+keeps its own pins; the next broad refresh is batched after more main features.
+Continue main feature delivery without adding redundant audits at each step.

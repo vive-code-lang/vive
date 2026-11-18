@@ -23,7 +23,28 @@ The root Python numeric prototype remains independent. No production compiler,
 full language/database parity, native refinement theorem or minimum whole-agent
 2x gain follows from these finite checks.
 
-## Latest checked checkpoint
+## Current focused implementation
+
+S024 adds record-valued matches at internally certified resource sites with at
+most one ordinary local live duty and no duty policy. Scalar caller/scrutinee
+contracts and scalar helper roots stay unchanged; default numeric-template
+purity and resource-graph outcome refusals remain. Only Model/Check and focused
+tests changed; existing lowering is reused.
+
+Implementation/tools `be9905d6c` build all five tools with exit 0 (88.535 seconds).
+The initial 167-method run exposed a missing provider in a reused test fixture;
+a targeted rerun then lacked configured Lake. Test/context fixes preserve those
+failures; all 15 corrected targeted methods pass. Runtime at `b09afb4db` / those
+tools passes 72 commands, 16 Reference / 32 native observations and eight maps
+over four frozen contexts. Every native case closes A exactly once and leaves
+no live files; full words/trap sentinels agree. All eight ELFs are retired.
+Read the [qualification](surface/tests/resources/record-match-sites/QUALIFIED.md).
+Selected receipts persist in `.research-cache/evidence/` under
+`resource-record-sites-linux-20261118-local`. New full/archive refresh is deferred
+to a stable batch checkpoint, following the owner's implementation-first request.
+Paired D290/C302 static checks pass; no reader styling changed.
+
+## Previous broad checkpoint
 
 Implementation/tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` builds all five
 tools with exit 0 in 118.256 seconds. All 164 focused methods pass (exit 0) in 20.701 unittest
@@ -71,12 +92,9 @@ no compiler rebuild or application-baseline repeat was needed for that merge.
 
 ## Next
 
-Finish the static/checkpoint publication, fetch/reconcile, inspect all outgoing
-Conventional Commit subjects, push normally and read back its board notice.
-Close bounded issue #470 with exact pins. Then freeze the next record-valued
-match packet for internally certified resource sites, before widening admission.
-Read the [next design](surface/design/resource-copyable-matches.md): structural copyability is not custody/site
-authority. Preserve checked helper purity, nominal origins, whole-duty equality,
-raw metadata refusals and actual selected/once-only cleanup. Begin with one
-ordinary owner and scalar scrutinee payloads; broader profiles need their own
-qualification. Continue after publication; full feature completion remains open.
+Publish the focused S024 checkpoint and verified board notice, close bounded
+issue #471, then continue main feature implementation. Use targeted checks while
+building; group broad regressions and archive work at stable checkpoints. Keep
+the previous 2,981-test full at its own pins, not as a new S024 result. Larger
+owner/policy/result profiles require their own independent controls. No owner
+pause is active; continue autonomously.
