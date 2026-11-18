@@ -105,8 +105,9 @@ private def bindOwnerView (callee : String) (p : Procedure) (env : TypeEnv)
     if outputs.isEmpty then
       if let some value := singleton env #[ty] then return ({singleton := some value} : EdgePlan)
     throw s!"{callee}: resource view exit requires one word or a declared singleton"
-  return {callee,formals := fs,inputs := indices,ownerViews := indices,
-    ok := <- edge true good,err := <- edge false bad}
+  let ok <- edge true good
+  let err <- edge false bad
+  return {callee,formals := fs,inputs := indices,ownerViews := indices,ok,err}
 
 /-- Build the ownership-aware mapping of a checked frame, including acquisition, ordinary
     read/take and transitions returning either a new owner or the original on refusal. -/
