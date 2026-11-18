@@ -24,6 +24,25 @@ AVIAMFAudioElement *__wrap_av_iamf_audio_element_alloc(void) { return refuse() ?
 AVIAMFMixPresentation *__wrap_av_iamf_mix_presentation_alloc(void) { return refuse() ? NULL : __real_av_iamf_mix_presentation_alloc(); }
 void __wrap_avformat_free_context(AVFormatContext *s) { ++contexts_freed; __real_avformat_free_context(s); }
 
+static int retry_group(AVFormatContext *s, enum AVStreamGroupParamsType type, int at)
+{
+    AVStreamGroup *first = avformat_stream_group_create(s, type, NULL);
+    if (!first) return 0;
+    first->id = 37;
+
+    calls = 0;
+    fail_at = at;
+    AVStreamGroup *next = avformat_stream_group_create(s, type, NULL);
+    fail_at = 0;
+    if (!next) {
+        if (s->nb_stream_groups != 1 || s->stream_groups[0] != first || first->id != 37)
+            return 0;
+        next = avformat_stream_group_create(s, type, NULL);
+    }
+    return next && next->index == 1 && s->nb_stream_groups == 2 &&
+           s->stream_groups[0] == first && first->id == 37 && s->stream_groups[1] == next;
+}
+
 int main(int argc, char **argv)
 {
     const int one = argc > 2 ? atoi(argv[1]) : -1;
@@ -53,6 +72,8 @@ int main(int argc, char **argv)
             fail_at = 0;
             printf("%d %d %d %d %d %u %u\n",kind,n,success,calls,contexts_freed,
                    s ? s->nb_streams : 0, s ? s->nb_stream_groups : 0);
+            if (kind > 3 && !success && !retry_group(s, kind - 3, n))
+                return 2;
             avformat_free_context(s);
         }
     }
