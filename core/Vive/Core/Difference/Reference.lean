@@ -74,11 +74,9 @@ private theorem operation_valid (names : Names) (old : Values) (ran : runOp poli
     obtain ⟨parent,_,raw⟩ := Result.bind_ok ran
     obtain ⟨n,read,raw⟩ := Result.bind_ok raw
     obtain ⟨selected,_,raw⟩ := Result.bind_ok raw
-    cases selected with
-    | none => cases raw; cases count <;> exact True.intro
-    | some _ => ?_
-    rename_i start
-    simp only [Option.bind_some] at raw
+    rcases selected with _ | start
+    · cases raw; cases count <;> exact True.intro
+    dsimp only [Option.bind] at raw
     by_cases outside : start.toNat + n.toNat > parent.length
     · simp only [ByteView.window,if_pos outside] at raw
       cases raw; cases count <;> exact True.intro
