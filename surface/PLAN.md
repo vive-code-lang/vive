@@ -890,9 +890,24 @@ ELFs retire. The first retained-receiver failure remains separately preserved.
 Only two exact old keep actors are adopted, without changing frozen goldens.
 No Model/lowerer/Core/ABI or new full/performance/theorem claim.
 
-Next compose the same mechanism with already admitted modular non-count/non-loop
-scopes. Freeze paired entry/worker controls, public canonical APIs and a caller
-finalizer decoy before changing only the module exclusion. Preserve default
-pipeline/package, count and while boundaries and exact typed-site/duty checks.
-This modular extension is proposed, not implemented or run. Continue focused
-implementation and reserve broad regression for stable integration batches.
+## Delivered: compound values across module scopes
+
+S-OUTCOME-028 removes only the compound module exclusion after a separate
+qualified-Err lowerer repair. The [qualification](tests/resources/modular-compound-scopes/QUALIFIED.md)
+keeps the original Core-vacancy failure, separate repair build/baseline14-focus,
+module build, first fixture syntax failure and corrected37 focused methods.
+The246-command receiver passes245zero/one expected grant refusal,32 Reference/
+64 native/48maps/two actual linked inspections over eight inherited histories
+and three input-only provider configurations. Actual worker finalizer identity,
+caller decoy separation, values/raw guards/LIFO finalizers/liveness pass; all16
+owned ELFs retire. Default/count/while routes still refuse. No Model/IR/ABI or
+new full/performance/native theorem claim.
+
+Next qualify standalone outer count-body compound matches using actual admitted
+count metadata plus an independent per-body Walk context. Graph-wide usesCount
+must not authorize unrelated while functions. Initially exclude headers, nested
+loops, while bodies and post-loop sites, preserving all custody/budget checks.
+Four Source drafts and16 independent histories cover zero/repeat/break/continue,
+selected traps and both ordinary/propagated error cleanup. This next extension
+is proposed, not implemented or run. Keep focused implementation moving and
+reserve broad regression for stable batches.

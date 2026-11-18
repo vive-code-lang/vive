@@ -91,7 +91,8 @@
     "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification).",
     "Closed copyable Result/named-outcome match joins share exact field/result predicates, complete vacant vectors, active-field and zero-padding guards; resource graphs and nested outcomes remain excluded (S-OUTCOME-023).",
     "Internally certified copyable record match results beside at most one ordinary policy-free local owner; complete snapshots and actual file cleanup qualify in four contexts, while larger/scoped/tagged-resource profiles remain excluded (S-OUTCOME-024).",
-    "Closed compound match joins retain already admitted standalone non-count/non-loop keep/replace scopes using the existing checked profile and cleanup machinery (S-OUTCOME-027)."
+    "Closed compound match joins retain already admitted standalone non-count/non-loop keep/replace scopes using the existing checked profile and cleanup machinery (S-OUTCOME-027).",
+    "Modular closed compound match values retain canonical private resources/finalizers and checked keep/replace scopes, with separate qualified-Err cleanup repair and exact default/count/while fences (S-OUTCOME-028)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -106,7 +107,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "b406e97c0f79ce8c64a208442599f151012accfc",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Compose compound joins with already admitted modular non-count/non-loop failure scopes, retaining exact canonical origins and default-route denial.",
+  "next_milestone": "Compose compound joins with exact outermost standalone count bodies while preserving while/nested/header/post-loop and default-route exclusions.",
   "milestones": [
     {
       "id": "S0",
@@ -609,122 +610,129 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S027 standalone compound failure scopes qualified; D298/C310. Continue modular composition with focused checks.",
-    "implementation_revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
-    "frozen_packet_revision": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
-    "additive_contract_revision": "a13cabbefda33268b64182b189600a60ac1f09cc",
-    "qualification_source_revision": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
+    "status": "S028 modular compound failure scopes qualified; D299/C311. Continue exact outer count-body composition.",
+    "implementation_revision": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+    "lowerer_revision": "188326e2d55508feda5a67864aa790c66bb394ef",
+    "frozen_packet_revision": "33b70a86ad18f4b170d7c855f66a0cd179b61009",
+    "additive_lowering_contract": "9620a46587eff49542ec88df30e71057e5826e15",
+    "fixture_adoption": "c08ceee169116c1488b030d208c558bb4b120d54",
+    "qualification_source_revision": "0d0eaf0527f5b597b34afca7c71b50a0116e5efc",
     "checks": {
-      "baseline": {
-        "actual_exit": 0,
-        "commands": 25,
-        "source": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
-        "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015"
-      },
-      "adoption_baseline": {
-        "actual_exit": 0,
-        "rows": [
-          {
-            "id": "resource-graph-compound-join",
-            "control": "admit",
-            "candidate": "S_UNSUPPORTED"
-          },
-          {
-            "id": "resource-graph-outcome-result",
-            "control": "admit",
-            "candidate": "S_UNSUPPORTED"
-          }
-        ],
-        "source": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
-        "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "source_working_patch_present_but_targets_unrebuilt": true
-      },
-      "build": {
-        "revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
+      "lowerer_build": {
+        "revision": "188326e2d55508feda5a67864aa790c66bb394ef",
         "tools_source_declared": null,
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 103.45276971202111,
-        "head_after": "f536b14a56d68b408a6f28dc52177428eae663fc",
+        "seconds": 100.54460049699992,
+        "head_after": "188326e2d55508feda5a67864aa790c66bb394ef",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
-      "focused_first": {
-        "revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
-        "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+      "corrected_baseline": {
+        "actual_exit": 0,
+        "commands": 23,
+        "source": "188326e2d55508feda5a67864aa790c66bb394ef",
+        "tools_source": "188326e2d55508feda5a67864aa790c66bb394ef",
+        "packet": "33b70a86ad18f4b170d7c855f66a0cd179b61009"
+      },
+      "lowerer_focused": {
+        "revision": "188326e2d55508feda5a67864aa790c66bb394ef",
+        "tools_source_declared": "188326e2d55508feda5a67864aa790c66bb394ef",
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 4.7946360759669915,
+        "head_after": "188326e2d55508feda5a67864aa790c66bb394ef",
+        "methods": 14,
+        "unittest_seconds": 4.598,
+        "status": "passed"
+      },
+      "build": {
+        "revision": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+        "tools_source_declared": null,
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 100.6027886220254,
+        "head_after": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+        "methods": null,
+        "unittest_seconds": null,
+        "status": "passed"
+      },
+      "first_focused": {
+        "revision": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+        "tools_source_declared": "6c407d5e5f52d2d4714372e73a4031e96423d835",
         "actual_exit": 1,
         "timeout_or_interrupt": false,
-        "seconds": 17.68390665098559,
-        "head_after": "f536b14a56d68b408a6f28dc52177428eae663fc",
-        "methods": 47,
-        "unittest_seconds": 17.449,
+        "seconds": 11.313960422994569,
+        "head_after": "6c407d5e5f52d2d4714372e73a4031e96423d835",
+        "methods": 37,
+        "unittest_seconds": 11.1,
         "status": "failed"
       },
       "focused": {
-        "revision": "a13cabbefda33268b64182b189600a60ac1f09cc",
-        "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+        "revision": "c08ceee169116c1488b030d208c558bb4b120d54",
+        "tools_source_declared": "6c407d5e5f52d2d4714372e73a4031e96423d835",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 15.90917278098641,
-        "head_after": "a13cabbefda33268b64182b189600a60ac1f09cc",
-        "methods": 47,
-        "unittest_seconds": 15.734,
+        "seconds": 11.416288123000413,
+        "head_after": "c08ceee169116c1488b030d208c558bb4b120d54",
+        "methods": 37,
+        "unittest_seconds": 11.24,
         "status": "passed"
       },
       "runtime": {
-        "revision": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
-        "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+        "revision": "0d0eaf0527f5b597b34afca7c71b50a0116e5efc",
+        "tools_source_declared": "6c407d5e5f52d2d4714372e73a4031e96423d835",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 338.9879913960467,
-        "head_after": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
+        "seconds": 232.28282543696696,
+        "head_after": "0d0eaf0527f5b597b34afca7c71b50a0116e5efc",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
-      "runtime_counts": {
-        "commands": 360,
-        "exit0": 359,
-        "expected_exit1": 1,
-        "Reference": 64,
-        "native": 128,
-        "ELFs": 16,
-        "maps": 64,
-        "provider_configs": 4,
-        "contextual_histories": 16
+      "original_baseline": {
+        "actual_exit": 1,
+        "commands_completed": 5,
+        "failure": "record_keep inline emitted Core refuses live _s8 at return ok; preceding Source/API admit",
+        "preserved": true
       },
-      "maps": 64,
+      "runtime_counts": {
+        "commands": 246,
+        "exit0": 245,
+        "expected_exit1": 1,
+        "Reference": 32,
+        "native": 64,
+        "ELFs": 16,
+        "maps": 48,
+        "provider_configs": 3,
+        "contextual_histories": 8
+      },
       "retirement": {
         "count": 16,
-        "allocated_bytes": 393216,
-        "logical_bytes": 343184
+        "allocated_bytes": 405504,
+        "logical_bytes": 355936
+      },
+      "lowerer_revision": "188326e2d55508feda5a67864aa790c66bb394ef",
+      "fixture_adoption": {
+        "revision": "c08ceee169116c1488b030d208c558bb4b120d54",
+        "original": "RawRoute.lean",
+        "corrected": "CheckedRoute.lean",
+        "edits": "Only add explicit do at two multiline error branches; Sources/manual expectations unchanged"
       }
     },
-    "guide": "surface/tests/resources/compound-failure-scopes/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/compound-failure-scopes-linux-20261118-local",
-    "previous_checkpoint": "ca474f5462e9c7cd512bb824b8eb9ed4692e8ae6",
+    "guide": "surface/tests/resources/modular-compound-scopes/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/modular-compound-scopes-linux-20261118-local",
+    "previous_checkpoint": "1b89630a3e5bf1e1b5b7975c24fff213a4b7915d",
     "next": [
-      "Freeze modular entry/worker actors and literal APIs before candidate permission.",
-      "Baseline old controls and expected candidate refusals, then remove only moduleScope exclusion.",
-      "Qualify worker origins/finalizer decoy, full flow and default/count/while fences."
+      "Freeze outer count-body actors/APIs/independent cases before permission.",
+      "Use actual profile plus per-body context; graph-wide usesCount cannot authorize while sites.",
+      "Qualify zero/repeated/break/continue/trap/error cleanup and unchanged route fences."
     ],
     "limits": [
-      "No module/count/loop permission in S027; trusted internal provenance is not an unforgeable proof.",
+      "No count/while permission in S028; same-graph provenance is trusted internal metadata.",
       "No new full, archive, browser, performance, size, token, native theorem or database parity."
-    ],
-    "integration": {
-      "revision": "8ccab68ea8d4b3a79068425c916a626f21e49c34",
-      "peer": "9e60115d7",
-      "paths": 11,
-      "scope": "artifact catalog and FFmpeg port qualification only; no compiler/package/Surface-std/spec overlap",
-      "checks": {
-        "actual_exit": 0,
-        "methods": 3,
-        "unittest_seconds": 3.246,
-        "tools_source": "f536b14a56d68b408a6f28dc52177428eae663fc"
-      }
-    }
+    ]
   },
   "history": {
     "index": "surface/history/README.md",
