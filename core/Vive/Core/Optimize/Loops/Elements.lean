@@ -238,16 +238,27 @@ private def mapperSummary (p : CheckedProc) (spec : MapSpec) :
     guarded := StoredWord.transfer guarded op.op true
   return (values[0]!,specialized[0]!,StoredWord.argBound ranges (.reg 0),StoredWord.argBound guarded (.reg 0))
 
+private structure Endpoints where
+  read : Nat
+  length : Nat
+  first : Nat
+  finish : Nat
+  written : Nat
+
+@[noinline] private def loopEndpoints? (p : CheckedProc) (head : Nat) : Option Endpoints := do
+  let .step (.cmp .lt (.reg read) (.reg length)) first finish ← p.code[head]? | none
+  let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
+  guard ((p.code[ret]? matches some (.ret true)) && out+1 == p.decl.args.length &&
+    [read,written,length].Nodup)
+  return ⟨read,length,first,finish,written⟩
+
 /-- Follow checked success edges through one lap. Abstract words distinguish
     byte positions and cursor origins, so copies, folded zero shifts and
     reordered independent increments have the same meaning. -/
 def elements? (program : Checked) (p : CheckedProc) (head : Nat) : Option Elements := do
   let spec ← p.decl.byteMap
   guard (!spec.reverseInput)
-  let .step (.cmp .lt (.reg read) (.reg length)) first finish ← p.code[head]? | none
-  let .step (.set out (.reg written)) ret _ ← p.code[finish]? | none
-  guard ((p.code[ret]? matches some (.ret true)) && out+1 == p.decl.args.length &&
-    [read,written,length].Nodup)
+  let ⟨read,length,first,finish,written⟩ ← loopEndpoints? p head
   let src := 0
   let dst := if spec.inPlace then 0 else 1
   let occupied := p.occupiedAt head
