@@ -1,0 +1,44 @@
+{
+  "schema": "retained-forwarder-extra-bind-adoption-1",
+  "original_file": "surface/tests/collections/retained-forwarders/FENCES.json",
+  "original_sha256": "5cb7c574bb8d451fd4b00fd3c19fcdc7fe227e74c8f673ca24f367f98aced096",
+  "exact_original_row": {
+    "id": "extra-wrapper-body-statement",
+    "base": "wrapper",
+    "control_edits": [],
+    "candidate_edits": [
+      {
+        "file": "bag.vive",
+        "old": "  return append_impl(vec,donor);",
+        "new": "  extra := 0;\n  return append_impl(vec,donor);",
+        "count": 1
+      }
+    ],
+    "expected": "refuse uncertified two-owner Source body; only singleton return-call qualifies",
+    "expected_codes": [
+      "S_RESOURCE"
+    ]
+  },
+  "original_expected_codes_preserved": [
+    "S_RESOURCE"
+  ],
+  "original_observed_code": "S_INFERENCE",
+  "replacement_row": {
+    "id": "extra-wrapper-body-statement",
+    "base": "wrapper",
+    "control_edits": [],
+    "candidate_edits": [
+      {
+        "file": "bag.vive",
+        "old": "  return append_impl(vec,donor);",
+        "new": "  extra:Done := 0;\n  return append_impl(vec,donor);",
+        "count": 1
+      }
+    ],
+    "expected": "refuse uncertified two-owner Source body; only singleton return-call qualifies",
+    "expected_codes": [
+      "S_RESOURCE"
+    ]
+  },
+  "reason": "Uncontextualized unused literal fails inference before ownership. An explicitly typed singleton Done binding reaches the intended unchanged body cap. Original frozen row and failed receipt remain unchanged."
+}

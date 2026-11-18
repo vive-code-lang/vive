@@ -1,5 +1,6 @@
 """Checked pair aliases preserve exact formal identity and opaque library use."""
 import json
+import hashlib
 from pathlib import Path
 import shutil
 import tempfile
@@ -62,6 +63,16 @@ class RetainedPairForwarders(unittest.TestCase):
                     load(control, provider)
                     with self.assertRaises(Diagnostic) as caught:
                         load(candidate, provider)
+                    if row['id'] == 'extra-wrapper-body-statement':
+                        adoption = json.loads((PACKET / 'FENCE-ADOPTION.json').read_text())
+                        self.assertEqual(adoption['exact_original_row'], row)
+                        self.assertEqual(adoption['original_expected_codes_preserved'], row['expected_codes'])
+                        self.assertEqual(adoption['original_sha256'], hashlib.sha256((PACKET / 'FENCES.json').read_bytes()).hexdigest())
+                        self.assertEqual(caught.exception.code, adoption['original_observed_code'])
+                        row = adoption['replacement_row']
+                        corrected = edited_tree(base, directory / 'extra-wrapper-typed-candidate', row['candidate_edits'])
+                        with self.assertRaises(Diagnostic) as caught:
+                            load(corrected, provider)
                     self.assertIn(caught.exception.code, row['expected_codes'])
                     if row['id'] == 'duplicate-caller-actual':
                         self.assertIn('must be distinct', caught.exception.message)
