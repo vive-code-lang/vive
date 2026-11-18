@@ -1,0 +1,43 @@
+{
+  "schema": "ordinary-duty-scalar-match-origins-1",
+  "source_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e",
+  "references": {
+    "surface/tests/resources/stack-four/library.vive": {
+      "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03",
+      "git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5"
+    },
+    "surface/tests/resources/stack-four/model.py": {
+      "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457",
+      "git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4"
+    },
+    "surface/tests/resources/stack-four/observer.c": {
+      "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901",
+      "git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3"
+    },
+    "surface/tests/resources/stack-four/CALLER.h": {
+      "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf",
+      "git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168"
+    },
+    "surface/tests/resources/stack-four/PROVIDERS.h": {
+      "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744",
+      "git_blob": "a3f202475b366705de43b33acb653a58c2c31913"
+    },
+    "surface/tests/resources/stack-four/CONTRACT.md": {
+      "sha256": "7975b870f65f92b8dcd8d4a3a28942d2bd499a928647ee88f927b811c7d5ab95",
+      "git_blob": "d36720648853fb0f2a81a9e186caed044fbe2b3e"
+    },
+    "surface/tests/resources/stack-four/NEIGHBORS.json": {
+      "sha256": "be56d94e3d6b4700ea2a9aa985b5d8755e6f941c6b2d7a13d717bf8f77310a0d",
+      "git_blob": "605f3fa8009e2853e768d6d05331ac2307a8c5a9"
+    },
+    "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json": {
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "git_blob": "d46309fb9c075e1114473d419c7860b7f0c96308"
+    },
+    "surface/tests/resources/finalizer-owned-results/provider.vive": {
+      "sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3",
+      "git_blob": "21307a118ee21f906ce96f4c8eafa36eac61db6c"
+    }
+  },
+  "claim": "Read-only file identities; not target execution or qualification."
+}

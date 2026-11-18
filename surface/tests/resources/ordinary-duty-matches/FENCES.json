@@ -1,0 +1,71 @@
+{
+  "schema": "ordinary-duty-scalar-match-fences-1",
+  "status": "prospective reuse of immutable accepted/rejected actor pairs",
+  "scalar_site_fences": {
+    "fixture": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+    "provider": "surface/tests/resources/finalizer-owned-results/provider.vive",
+    "rows": [
+      {
+        "id": "owner-reference-through-borrow",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "hidden-resource-callee",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "hidden-external-provider",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "propagation-in-expression",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "scoped-live-policy",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "private-pending-role-boundary",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "same-range-wrong-nominal",
+        "expected": "refuse",
+        "expected_code": "S_TYPE"
+      },
+      {
+        "id": "cross-arm-payload-escape",
+        "expected": "refuse",
+        "expected_code": "S_NAME"
+      },
+      {
+        "id": "wrong-payload-arity",
+        "expected": "refuse",
+        "expected_code": "S_MATCH"
+      }
+    ],
+    "instruction": "Use each row exact control/candidate and provider origin composition; external-provider row keeps its existing exact provider origins and native_probe(x:Gate) contract. Only the named adoption changes."
+  },
+  "ordinary_profile_fences": {
+    "fixture": "surface/tests/resources/stack-four/NEIGHBORS.json",
+    "provider": "surface/tests/resources/stack-four/library.vive",
+    "ids": [
+      "five-live-owners",
+      "wrong-order-outer-close",
+      "copy-live-owner",
+      "double-close-d",
+      "two-owner-helper",
+      "two-owner-provider-call",
+      "count-two-owners"
+    ],
+    "instruction": "Preserve the existing row-specific actual provider and expected S_RESOURCE. No native runs for refused actors; no new owner/count/helper limit permission."
+  },
+  "unchecked": "Retain existing unchecked/mapping-only scalar-site failure test; no caller-supplied certificate is introduced."
+}

@@ -1,0 +1,184 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module ordinary_duty_matches;
+pub domain Flow = 0..3;
+pub domain Gate = 0..1;
+pub domain Done = 0..0;
+pub domain Code = 0..63;
+domain Tiny = 0..0;
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+open_c()->Result[Lease,Code];
+open_d()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+
+scalar_probe(gate:Gate)->Result[Tiny,Tiny] {
+  if gate==0 { return Ok(0); }
+  return Err(0);
+}
+
+pub run2(flow:Flow,gate:Gate)->Result[Done,Code] {
+  match open_a() {
+    Err(code) => {
+      return Err(code);
+    }
+    Ok(a) => {
+      match open_b() {
+        Err(code) => {
+          match finish(a) {
+            Ok(_) => {
+              return Err(code);
+            }
+            Err(_) => {
+              return Err(code);
+            }
+          }
+        }
+        Ok(b) => {
+          if flow < 2 {
+            live_checked:Tiny := Tiny(gate);
+          }
+          match finish(b) {
+            Ok(_) => {
+              if flow == 2 {
+                partial_checked:Tiny := Tiny(gate);
+              }
+              match finish(a) {
+                Ok(_) => {
+                  if flow == 3 {
+                    settled_checked:Tiny := Tiny(gate);
+                  }
+                  return Ok(0);
+                }
+                Err(code) => {
+                  return Err(code);
+                }
+              }
+            }
+            Err(code) => {
+              match finish(a) {
+                Ok(_) => {
+                  return Err(code);
+                }
+                Err(_) => {
+                  return Err(code);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub run3(flow:Flow,gate:Gate)->Result[Done,Code] {
+  match open_a() {
+    Err(code) => {
+      return Err(code);
+    }
+    Ok(a) => {
+      match open_b() {
+        Err(code) => {
+          match finish(a) {
+            Ok(_) => {
+              return Err(code);
+            }
+            Err(_) => {
+              return Err(code);
+            }
+          }
+        }
+        Ok(b) => {
+          match open_c() {
+            Err(code) => {
+              match finish(b) {
+                Ok(_) => {
+                  match finish(a) {
+                    Ok(_) => {
+                      return Err(code);
+                    }
+                    Err(_) => {
+                      return Err(code);
+                    }
+                  }
+                }
+                Err(_) => {
+                  match finish(a) {
+                    Ok(_) => {
+                      return Err(code);
+                    }
+                    Err(_) => {
+                      return Err(code);
+                    }
+                  }
+                }
+              }
+            }
+            Ok(c) => {
+              if flow < 2 {
+                live_checked:Tiny := Tiny(gate);
+              }
+              match finish(c) {
+                Ok(_) => {
+                  if flow == 2 {
+                    partial_checked:Tiny := Tiny(gate);
+                  }
+                  match finish(b) {
+                    Ok(_) => {
+                      match finish(a) {
+                        Ok(_) => {
+                          if flow == 3 {
+                            settled_checked:Tiny := Tiny(gate);
+                          }
+                          return Ok(0);
+                        }
+                        Err(code) => {
+                          return Err(code);
+                        }
+                      }
+                    }
+                    Err(code) => {
+                      match finish(a) {
+                        Ok(_) => {
+                          return Err(code);
+                        }
+                        Err(_) => {
+                          return Err(code);
+                        }
+                      }
+                    }
+                  }
+                }
+                Err(code) => {
+                  match finish(b) {
+                    Ok(_) => {
+                      match finish(a) {
+                        Ok(_) => {
+                          return Err(code);
+                        }
+                        Err(_) => {
+                          return Err(code);
+                        }
+                      }
+                    }
+                    Err(_) => {
+                      match finish(a) {
+                        Ok(_) => {
+                          return Err(code);
+                        }
+                        Err(_) => {
+                          return Err(code);
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
