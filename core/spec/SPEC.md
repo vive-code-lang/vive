@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.285 / contract 297.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `232ccb688946e775bffa1212875009db01bfff3d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.286 / contract 298.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `232ccb688946e775bffa1212875009db01bfff3d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -361,7 +361,8 @@ follows. [Qualification](../../surface/tests/resources/unchanged-scalar-match/QU
 Surface [S-OUTCOME-019](../../surface/spec/SPEC.md#s-outcome-019) removes only
 the scalar match's additional zero/one count fence. Every duty in the complete
 already-admitted ordered list must be an ordinary locally acquired finalizable
-resource, without retained/scoped/pending/temporary/product/envelope permission.
+resource, without retained/scoped/pending/temporary/product/envelope permission
+from S019 alone. S-OUTCOME-020 separately composes existing checked failure scopes.
 The actual surrounding owner limits, LIFO and call rules remain unchanged,
 including the prior count-four adoption. This is not unbounded acquisition.
 
@@ -378,6 +379,39 @@ The exact stack-four callbacks can observe physical file closure when actually
 run; their reuse does not itself qualify this extension or strengthen older
 publication-only evidence. [Qualification](../../surface/tests/resources/ordinary-duty-matches/QUALIFIED.md) preserves the
 separate native boundary, historical row adoption and earlier count correction.
+
+Surface [S-OUTCOME-020](../../surface/spec/SPEC.md#s-outcome-020) separately
+admits existing checked `keep`/`replace` duties at the same pure scalar sites.
+The complete Source failure-scope profile validates the enclosing graph first;
+its uniform per-function policies, private resources, error/terminal contracts
+and actual acquisition/count/loop/pattern limits remain. The successor does not
+infer a policy or alter mixed-policy, pending, retained, temporary, product,
+owner-input/output or transfer permission.
+
+Exact ordered Source equality includes policy identity. The pure subtree and
+actual pure callee closure cannot perform resource/provider/scope/propagation
+operations. Existing emitter snapshots compare and restore all cleanup scopes,
+parent links and failure continuations around the scrutinee, every arm and join.
+Core still checks concrete frames, producer/finalizer origins and both exits.
+No instruction, emitter, owner ABI, provider grant or theorem changes.
+
+Ordinary `Err` settlement uses guarded policy-sensitive terminal calls: keep
+retains the primary error and replace selects the last failing finalizer in
+reverse acquisition order. Already-selected guard traps use the existing raw
+cleanup chain, ignore returned raw payload domains and remain traps with no
+caller publication. A terminal's consumed owner cannot be resurrected by a
+payload guard, and a post-settlement trap cannot finalize it again. These are
+existing distinct paths; a pure expression join grants no conversion between them.
+
+The frozen packet at `40490188b` passes all 16 expected pre-change statuses. Compiler/tools `fd1922a73` passes the all-five build; 129 focused/profile tests and unchecked controls exit 0 at `ddf03372e`. Runtime source `4adfe177f` / tools `fd1922a73` exits 0 with 242 expected commands: 241 successes and one required missing-grant refusal. Across twelve frozen contexts, both treatments and call modes yield 48 Reference / 96 native observations at O0/O2, with 40 checked source maps. Complete values, raw trap sentinels, actual file-finalization order/counts and live flags match. All eight owned ELFs are retired and absent. Receiver preparation/source-map corrections remain separate from compiler behavior; frozen expectations and provider bytes are unchanged. See the qualification guide for exact pins and original receipts.
+
+The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.
+
+The [twelve-case packet](../../surface/tests/resources/scoped-duty-matches/CASES.json)
+and [qualification](../../surface/tests/resources/scoped-duty-matches/QUALIFIED.md) retain exact ordinary-error, malformed
+payload, raw-trap and physical observer boundaries. Previous S018/S019 cohorts
+and named adoptions retain their own pins; no broader native refinement,
+resource protocol, performance or whole-agent result follows.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
