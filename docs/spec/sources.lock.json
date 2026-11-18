@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7dd48a32f46b1506efc5e3c151a78ded80170a17",
+  "reviewed_commit": "68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2782,5 +2782,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed S021 closed record layouts, full vacant vector joins, exact arities and recursive selected-value guards; preserved provider-free flat ABI, provider-bound gates and scalar resource-site certificates"
+  "review_reason": "Review S022 exact arm anchors, known-context preservation and unchanged Core joins after finite Source/Core/Reference/native qualification"
 }
