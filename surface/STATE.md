@@ -7,34 +7,35 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-026 adds nonescaping std.vector.get over a word-only checked
-Core helper. The provider adapter admits scalar value inputs beside one ordinary
-resource view, matching their exact Core names and retaining every input on both
-ordinary exits. ownerViews contains only the mapped reference index. The helper
-borrows/copies/drops a local cell; the existing outer-reference drop and readonly
-rules remain. A missing live index returns ordinary Empty(0), not an owner transfer.
-No lowerer, Core primitive/checker or native ABI change; paired draft310/contract322.
+S-LIBRARY-027 adds ordinary Source std.vector.find and Search with Found(Count),
+Missing and ReadRefused. Existing len/get and while/statement matches implement
+first-match search while retaining the caller's owner and readonly authority,
+without allocation or changes to contents/capacity. No Core, compiler, grammar,
+ABI, provider or capability changes; paired specifications are draft311/contract323.
+
+Index starts at zero and increments only under index<length, which bounds the
+increment within Count. This is arithmetic reasoning, not a new compiler theorem.
+The ordinary while path is reused; the count-loop resource gate is unchanged.
 
 | Pin | Revision |
 | --- | --- |
-| Frozen indexed-read packet | `014c612d9292d053939077fb7f19e5c094f2f200` |
-| Compiler/provider implementation | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
-| Core word helper | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
-| Source binding | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
-| Compiler tools | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
-| Qualification source | `03fd08dc0753d9a95e776c9200f23dd5bfc90bf8` |
+| Frozen search packet | `abcf16edc1f704f9db7aaec280b190b77964fd9d` |
+| Source library helper | `e819ab568497f889a50103bf5b1092a1425192a6` |
+| Compiler tools, unchanged | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
+| Qualification source | `3ff689ea54da982e688a8f6171f35e7dfc0a1b8b` |
 
-Build, 45 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 12 Reference and 24 native observations, two maps, both call modes and O0/O2. Six independent histories cover empty and uninitialized-spare refusal, a copied first word surviving replacement of that exact resident11->33, last/repeated reads, exact-end and UINT64_MAX ordinary Result Err with later mutation/drain/finalization. Actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations; queries add no allocation. Reordered Source inputs map as [1,0] while ownerViews remains physical [0], with both emitted Core modes admitted. The original missing scalar-input bridge rejection remains retained. Optional GUARD-CONTROL is unexecuted; no new sanitizer/full-suite, escaping/generic owning-element, native owner ABI, size/performance/token or theorem claim follows.
+All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; accumulated full regression is the next checkpoint.
 
-All four owned ELF hosts retired, recovering 98304 allocated bytes (84032 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
+All four owned ELF hosts retired, recovering 98304 allocated bytes (83992 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
-One ordinary finalized resource view plus exactly named scalar value inputs; every checked input both-exit retained/no loans; ownerViews only the mapped ref index. Word-only local borrow/copy/drop and both-exit outer drop, no owner transfer. No escaping/stored/general borrow, generic/owning-element copy, native owner ABI or performance/theorem claim.
+Ordinary Source search over existing len/get/while; no Core/compiler/grammar/ABI/provider/capability changes. ReadRefused remains unexecuted under normal checked providers. Full-word finite key is not MAX extent/allocation exhaustion. No escaping/generic/owning borrow/native owner ABI/performance/theorem claim.
 
-[Indexed-read qualification](tests/stdlib/vector-get/QUALIFIED.md) records exact checked headers, cases and actual gates.
-Earlier [capacity](tests/stdlib/vector-capacity/QUALIFIED.md),
+[Search qualification](tests/stdlib/vector-find/QUALIFIED.md) records eight literal histories, exact gates and ReadRefused noncoverage.
+Earlier [indexed reads](tests/stdlib/vector-get/QUALIFIED.md),
+[capacity](tests/stdlib/vector-capacity/QUALIFIED.md),
 [length](tests/stdlib/vector-views/QUALIFIED.md),
 [split](tests/stdlib/vector/QUALIFIED.md) and
-[shrink](tests/stdlib/vector-shrink/QUALIFIED.md) observations retain their own pins.
+[shrink](tests/stdlib/vector-shrink/QUALIFIED.md) retain separate pins.
 
 The latest accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
@@ -111,7 +112,7 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Author a reusable Source-only vector search helper over len/get and existing while loops, keeping Found/Missing/read-refusal outcomes explicit, original owner custody and exact nominal contracts. Qualify it without adding another Core algorithm or compiler special case; run the accumulated broad suite at the next stable integration checkpoint.
+Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.

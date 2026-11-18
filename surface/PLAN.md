@@ -999,17 +999,23 @@ reference adapter supports later scalar queries without general escaping borrows
 independent histories and exact library/tools pins. Its no-extra-scalar S024
 resource-view mapping stays unchanged by the indexed-read extension.
 
-## Current checkpoint: nonescaping indexed word reads
+## Delivered: nonescaping indexed word reads
 
-[S026 qualification](tests/stdlib/vector-get/QUALIFIED.md) records the provider
-scalar-input extension and std.vector.get. Complete input names/maps, both-exit
-retention, readonly authority and local/outer reference drop are mandatory. A
-copied word or ordinary Empty(0) leaves Source owner custody intact; spare capacity
-is not initialized length. Older length/capacity/split/shrink/full pins stay
-separate. No lowerer/Core primitive/checker/native ABI or generic/escaping-borrow
-permission is added. Paired specifications are draft310 / contract322.
+[S026 qualification](tests/stdlib/vector-get/QUALIFIED.md) keeps its exact scalar
+input mapping, retained-reference-only ownerViews and local/outer drop checks at
+their original pins. Its concrete word copy does not expose a Source reference.
 
-Build, 45 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 12 Reference and 24 native observations, two maps, both call modes and O0/O2. Six independent histories cover empty and uninitialized-spare refusal, a copied first word surviving replacement of that exact resident11->33, last/repeated reads, exact-end and UINT64_MAX ordinary Result Err with later mutation/drain/finalization. Actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations; queries add no allocation. Reordered Source inputs map as [1,0] while ownerViews remains physical [0], with both emitted Core modes admitted. The original missing scalar-input bridge rejection remains retained. Optional GUARD-CONTROL is unexecuted; no new sanitizer/full-suite, escaping/generic owning-element, native owner ABI, size/performance/token or theorem claim follows.
+## Current checkpoint: ordinary Source vector search
+
+[S027 qualification](tests/stdlib/vector-find/QUALIFIED.md) records find and exact
+Search outcomes: first Found(Count), Missing and ReadRefused. Eight independent
+finite histories keep normal-provider refusal noncoverage explicit; a full-word
+key is not a MAX-extent/exhaustion test. The Source while helper adds no mutation,
+allocation, owner transfer or compiler/Core/grammar/ABI/provider permission.
+Index bounds are local arithmetic reasoning; the count-loop gate stays unchanged.
+Paired specifications are draft311 / contract323.
+
+All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; accumulated full regression is the next checkpoint.
 
 ## Earlier batch regression
 
@@ -1021,4 +1027,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Author a reusable Source-only vector search helper over len/get and existing while loops, keeping Found/Missing/read-refusal outcomes explicit, original owner custody and exact nominal contracts. Qualify it without adding another Core algorithm or compiler special case; run the accumulated broad suite at the next stable integration checkpoint.
+Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes.

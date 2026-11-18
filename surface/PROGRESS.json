@@ -104,7 +104,8 @@
     "Existing std.vector shrink_to/shrink_to_fit have a separate eight-history contraction/refusal/no-op/floor/growth/raw-trap runtime cohort with actual raw resize observations and O1 ASan+UBSan in both call modes; existing S-LIBRARY-023 contract unchanged.",
     "Call-scoped immutable resource queries adapt one ordinary finalized word-buffer owner to an exact checked retained reference, drop the temporary before both-exit guards, reject incoming view-to-edit/take forwarding and provide std.vector.len; general escaping borrows/native owner ABI remain excluded (S-LIBRARY-024).",
     "Ordinary Core vector capacity accessor and std.vector.capacity word binding read element-slot capacity using unchanged S024 immutable resource-view/drop authority and compiler tools; general indexing/escaping borrows/native owner ABI stay excluded (S-LIBRARY-025).",
-    "Nonescaping std.vector.get uses one immutable resource view plus exact named scalar value inputs, checked retained reference-only ownerViews mapping and word-only local borrow/copy/drop; ordinary bounds Err leaves custody intact and no Source element reference escapes (S-LIBRARY-026)."
+    "Nonescaping std.vector.get uses one immutable resource view plus exact named scalar value inputs, checked retained reference-only ownerViews mapping and word-only local borrow/copy/drop; ordinary bounds Err leaves custody intact and no Source element reference escapes (S-LIBRARY-026).",
+    "Ordinary Source std.vector.find composes len/get/while to return exact Search first Found(Count), Missing or ReadRefused, preserving owner/contents/capacity without allocation; normal-provider refusal noncoverage and finite full-word-key scope stay explicit, with no compiler/Core/count-loop gate change (S-LIBRARY-027)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -119,7 +120,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Author a reusable Source-only vector search helper over len/get and existing while loops, keeping Found/Missing/read-refusal outcomes explicit, original owner custody and exact nominal contracts. Qualify it without adding another Core algorithm or compiler special case; run the accumulated broad suite at the next stable integration checkpoint.",
+  "next_milestone": "Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes.",
   "milestones": [
     {
       "id": "S0",
@@ -622,47 +623,40 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-026 indexed word reads qualified",
-    "implementation_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
-    "core_library_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
-    "surface_library_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+    "status": "S-LIBRARY-027 ordinary Source vector search qualified",
+    "library_revision": "e819ab568497f889a50103bf5b1092a1425192a6",
     "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
-    "frozen_packet_revision": "014c612d9292d053939077fb7f19e5c094f2f200",
-    "qualification_source_revision": "03fd08dc0753d9a95e776c9200f23dd5bfc90bf8",
+    "frozen_packet_revision": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+    "qualification_source_revision": "3ff689ea54da982e688a8f6171f35e7dfc0a1b8b",
     "checks": {
-      "build": {
-        "actual_exit": 0,
-        "seconds": 76.89053529000375
-      },
       "focused": {
         "actual_exit": 0,
-        "methods": 45,
-        "unittest_seconds": 3.179,
-        "supervised_seconds": 3.3522486890433356,
-        "note": "Includes reordered Source scalar/resource arguments through unchanged genuine Core provider."
+        "methods": 47,
+        "unittest_seconds": 3.4,
+        "supervised_seconds": 3.5371342099970207
       },
       "admission": {
         "actual_exit": 0,
         "commands": 6,
-        "seconds": 0.7837983529898338
+        "seconds": 0.8783759300131351
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 21.25671903602779,
+        "seconds": 22.6726667790208,
         "counts": {
           "commands": 18,
-          "Reference": 12,
-          "native": 24,
+          "Reference": 16,
+          "native": 32,
           "maps": 2,
           "ELFs": 4
         },
-        "note": "Six independent main histories; actual ordinary Err, no optional raw guard or sanitizer run."
+        "note": "Eight independent main histories, actual full-word element/key/output. ReadRefused unexecuted; no sanitizer or compiler rebuild."
       }
     },
-    "guide": "surface/tests/stdlib/vector-get/QUALIFIED.md",
+    "guide": "surface/tests/stdlib/vector-find/QUALIFIED.md",
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/vector-capacity/QUALIFIED.md",
-      "qualification_source_revision": "17d9ad474b9b2fdbdc2f4a04902d39ad73fcff9f"
+      "guide": "surface/tests/stdlib/vector-get/QUALIFIED.md",
+      "qualification_source_revision": "03fd08dc0753d9a95e776c9200f23dd5bfc90bf8"
     },
     "batch_full": {
       "actual_exit": 0,
@@ -700,12 +694,12 @@
       ]
     },
     "next": [
-      "Author a reusable Source-only vector search helper over len/get and existing while loops, keeping Found/Missing/read-refusal outcomes explicit, original owner custody and exact nominal contracts. Qualify it without adding another Core algorithm or compiler special case; run the accumulated broad suite at the next stable integration checkpoint."
+      "Run one frozen accumulated full Surface regression for the completed collection/view/library batch, preserving exact discovery and lifecycle events. Prepare the next indexed insert/remove/swap_remove Source aliases against actual checked Core signatures in scratch while the suite runs; do not mutate tracked source, HEAD or tools until the guard finishes."
     ],
     "limits": [
-      "One ordinary finalized resource view plus exactly named scalar value inputs; every checked input both-exit retained/no loans; ownerViews only the mapped ref index. Word-only local borrow/copy/drop and both-exit outer drop, no owner transfer. No escaping/stored/general borrow, generic/owning-element copy, native owner ABI or performance/theorem claim."
+      "Ordinary Source search over existing len/get/while; no Core/compiler/grammar/ABI/provider/capability changes. ReadRefused remains unexecuted under normal checked providers. Full-word finite key is not MAX extent/allocation exhaustion. No escaping/generic/owning borrow/native owner ABI/performance/theorem claim."
     ],
-    "receipt_directory": ".research-cache/evidence/vector-get-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/vector-find-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",
