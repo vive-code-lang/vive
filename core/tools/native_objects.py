@@ -20,6 +20,27 @@ def read_dependencies(path):
     return [Path(re.sub(r"\\([\s#])", r"\1", word).replace("$$", "$")) for word in words]
 
 
+def response_inputs(argv, cwd):
+    """GNU-style driver and linker response files, including nested @files."""
+    files = set()
+    pending = list(argv)
+    while pending:
+        arg = pending.pop()
+        if arg.startswith("-Wl,"):
+            pending.extend(arg[4:].split(","))
+        elif arg.startswith("@"):
+            path = cwd / arg[1:]
+            if path in files:
+                continue
+            files.add(path)
+            try:
+                pending.extend(shlex.split(path.read_text()))
+            except (OSError, UnicodeError, ValueError):
+                # Let the driver interpret spellings we cannot track.
+                return None
+    return sorted(files)
+
+
 def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None):
     output = Path(output).absolute()
     cwd = Path(cwd or ".").absolute()
@@ -29,11 +50,14 @@ def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None
                    "MACOSX_DEPLOYMENT_TARGET", "SOURCE_DATE_EPOCH", "ZERO_AR_DATE")
     recipe = [str(cwd), executable, argv, {key: os.environ.get(key) for key in environment}]
     receipt = output.parent / ".vive" / (output.name + ".build.json")
-    if current(receipt, recipe, lookup=lookup):
+    started = time.time_ns()
+    responses = response_inputs(argv, cwd)
+    if responses:
+        recipe.append(list(map(str, responses)))
+    if responses is not None and current(receipt, recipe, lookup=lookup):
         return False
 
     output.parent.mkdir(parents=True, exist_ok=True)
-    started = time.time_ns()
     with tempfile.TemporaryDirectory(dir=output.parent) as staging:
         fresh = Path(staging) / output.name
         with stdout(fresh).open("wb") if stdout else nullcontext() as stream:
@@ -43,7 +67,10 @@ def _build(output, command, dependencies, lookup=stamp, *, cwd=None, stdout=None
                                       if not (cwd / p).resolve().is_relative_to(fresh.parent.resolve()))]
         if not output.exists() or fresh.read_bytes() != output.read_bytes():
             fresh.replace(output)
-    remember(receipt, recipe, inputs, [output], started)
+    if responses is None:
+        receipt.unlink(missing_ok=True)
+    else:
+        remember(receipt, recipe, inputs + responses, [output], started)
     return True
 
 
