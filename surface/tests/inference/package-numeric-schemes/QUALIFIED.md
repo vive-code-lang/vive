@@ -44,3 +44,18 @@ Selected receipts persist in `.research-cache/evidence/` under
 accumulated features follows this stable checkpoint; release retention remains
 a separate batch operation. Package lowering has one incumbent route, without
 a `--calls` selector. Joint prebuilt objects retain their original pack settings.
+
+## Completed combined checkpoint
+
+Corrected full at `d3454abe8173ffbdedfb1c515220a6128e858a29` / tools
+`81baeb9179b27bad09e6b788fbd44e7c522b8bc1` passes all2,995 tests with zero
+failures/errors/skips and actual suite/supervisor exit0. The8,985 durable events
+are exactly start/success/stop for2,995 unique IDs. Timings:637.084 unittest,
+638.816 suite and641.045 supervised seconds. No Cargo target was created.
+The first1816-test failed run remains separate. Selected receipts persist under
+`surface-batch-full-linux-20261118-local`; release retention is pending. This
+completes the accumulated regression, not an end-to-end proof or performance gate.
+
+Continue implementation: compact checked package callable queries (#473) and a
+separate shared document-index refactor. Their scratch proposals are ready; no
+post-change build or new feature result is claimed yet.

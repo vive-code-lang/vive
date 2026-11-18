@@ -608,7 +608,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Package/private-return/resource features focused-qualified. First accumulated full1816 exits1 on old owner diagnostic;81baeb917 restores it, build0 and35focus0. Corrected complete full queued.",
+    "status": "Accumulated full2995 passes, original failed1816 preserved; D292/C304 static pass. Continue main package signature query and independent indexed document refactor.",
     "current_Core": {
       "source_revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
       "initial_build": {
@@ -703,24 +703,24 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "source_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
-      "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "source_revision": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+      "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
       "actual_exit": 0,
-      "methods": 2981,
+      "methods": 2995,
       "failures": 0,
       "errors": 0,
       "skips": 0,
-      "unittest_seconds": 443.614,
-      "supervisor_seconds": 446.88320698798634,
-      "durable_events": 8943,
-      "unique_ids": 2981,
-      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
-      "scope": "Includes S022/S023 and earlier compiler import/model intake. LaterFFmpeg-only merge changes no compiler paths or watched tools; its app results stay separate. No native theorem or controlled performance comparison. This full predates S024; do not relabel it as a new record-site full."
+      "unittest_seconds": 637.084,
+      "supervisor_seconds": 641.0448978439672,
+      "durable_events": 8985,
+      "unique_ids": 2995,
+      "evidence": "Local selected receipts surface-batch-full-linux-20261118-local; release retention pending",
+      "scope": "Fresh complete combined batch including S024, private scalar results, package numeric definitions and corrected access-mode diagnostic; original failed1816 run preserved separately"
     },
     "next": {
-      "task": "Publish focused package checkpoint and run one accumulated full; then continue implementation",
-      "scope": "Prepare scratch indexed document sharing while revision-guarded full is active. Broader package closures remain future work.",
-      "state": "Full original failure preserved; compatibility fix/build35focused pass, corrected complete full queued"
+      "task": "Deliver compact checked package callable signatures; share source document index as separate refactor",
+      "scope": "Freeze expected query reports, baseline old CLI, ordinary admission/fromApi/SignatureJson; source-absent parity and private/malformed/Core-only controls. Index preserves payload and authoring semantics.",
+      "state": "Scratch proposals ready, not implemented or compiled yet"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -1265,7 +1265,22 @@
         "unittest_seconds": 8.136,
         "status": "passed"
       },
-      "corrected_full": "Queued; no pass claimed"
+      "corrected_full": {
+        "actual_exit": 0,
+        "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+        "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+        "methods": 2995,
+        "failures": 0,
+        "errors": 0,
+        "skips": 0,
+        "events": 8985,
+        "unique_ids": 2995,
+        "unittest_seconds": 637.084,
+        "suite_seconds": 638.8155023499858,
+        "supervisor_seconds": 641.0448978439672,
+        "cargo_target_created": false,
+        "ledger_sha256": "2c3218728c05c74ac2a3be0aac975cc5ecc47865d438e6e129db50e08930efd7"
+      }
     }
   },
   "history": {

@@ -12099,7 +12099,7 @@
       "design": "surface/design/package-numeric-schemes.md",
       "packet": "surface/tests/inference/package-numeric-schemes/README.md",
       "source_tests": "surface/tests/component/test_package_numeric_schemes.py",
-      "qualification": "Initial implementation e4bcf8e70 builds all five tools with exit 0 (82.704 seconds). Follow-up 9cc559a70 removes the unnecessary nonempty-input cap and rebuilds all five tools with exit 0 (25.131 seconds). At tools/source 9cc, 21 focused methods pass (6.853 unittest seconds); two subsequent exact-nominal/private-authority and codec methods pass at e1868189a (3.402 seconds). Main runtime at 518c7d641/tools9cc passes 115 expected commands (114 zero and one required native-generic export refusal), 22 package Reference / 44 native observations over eight frozen histories. Producer and consumer sources are absent for their artifact stages; no-summaries zero-demand producer has zero objects, jointly linked client archives return260, and the same consumer caches follow max/min/exact archive restoration. Actual headers, raw sentinel and canaries agree. A separate zero-argument case passes seven commands, one Reference and two native observations. The earlier raw project-context and unit toolchain-API setup failures remain preserved with corrections; original packet values are unchanged. All 34 main native outputs, four zero-case outputs, two header-probe libraries and owned caches are retired (655360 allocated native bytes). No fresh full/archive yet; previous 2981 full keeps its earlier pins. No token, performance, size or native theorem claim.",
+      "qualification": "Initial implementation e4bcf8e70 builds all five tools with exit 0 (82.704 seconds). Follow-up 9cc559a70 removes the unnecessary nonempty-input cap and rebuilds all five tools with exit 0 (25.131 seconds). At tools/source 9cc, 21 focused methods pass (6.853 unittest seconds); two subsequent exact-nominal/private-authority and codec methods pass at e1868189a (3.402 seconds). Main runtime at 518c7d641/tools9cc passes 115 expected commands (114 zero and one required native-generic export refusal), 22 package Reference / 44 native observations over eight frozen histories. Producer and consumer sources are absent for their artifact stages; no-summaries zero-demand producer has zero objects, jointly linked client archives return260, and the same consumer caches follow max/min/exact archive restoration. Actual headers, raw sentinel and canaries agree. A separate zero-argument case passes seven commands, one Reference and two native observations. The earlier raw project-context and unit toolchain-API setup failures remain preserved with corrections; original packet values are unchanged. All 34 main native outputs, four zero-case outputs, two header-probe libraries and owned caches are retired (655360 allocated native bytes). The later combined full at d3454abe8/tools81baeb917 passes2995 tests, zero failures/errors/skips and8985 complete events; original1816 diagnostic failure remains separate. Release archive pending; native cohorts retain their recorded pins. No token, performance, size or native theorem claim.",
       "checks": {
         "initial_build": {
           "revision": "e4bcf8e70d02bff30dbfb6aa6114544ff4f06a68",
@@ -12231,6 +12231,22 @@
             "actual_exit": 1,
             "reason": "lake_for helper requires Core root and requested argument; test-only correction"
           }
+        },
+        "combined_full": {
+          "actual_exit": 0,
+          "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
+          "tools_source": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+          "methods": 2995,
+          "failures": 0,
+          "errors": 0,
+          "skips": 0,
+          "events": 8985,
+          "unique_ids": 2995,
+          "unittest_seconds": 637.084,
+          "suite_seconds": 638.8155023499858,
+          "supervisor_seconds": 641.0448978439672,
+          "cargo_target_created": false,
+          "ledger_sha256": "2c3218728c05c74ac2a3be0aac975cc5ecc47865d438e6e129db50e08930efd7"
         }
       },
       "evidence": []

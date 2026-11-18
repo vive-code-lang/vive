@@ -67,7 +67,7 @@ public API. S019-S024 resource/match features retain independent guides; S024 wa
 published at `be0a379fc`. Merge `ba3b7fbc1` preserves Jeff's binary16/FFmpeg
 history through `e62b9fd94` with its separate integration checks.
 
-Latest completed broad full still predates S024/private returns/package schemes:
+The previous broad full predates S024/private returns/package schemes:
 source `ecce7949b` / tools `ba910a149`, 2,981 tests, zero failures/errors/skips,
 8,943 complete events, actual suite/supervisor exit0. Its verified retained
 [copyable-outcome group](docs/research/results/copyable-outcome-matches-linux-20261118.json)
@@ -75,15 +75,12 @@ keeps original failures/corrections. Do not relabel it as a later full.
 
 ## Next
 
-Publish this focused checkpoint and verified board notice. Run one combined
-regression for the accumulated features now that this compiler batch is stable;
-keep its source/tool pins and actual outcome distinct. This is queued, not a
-passing full. While it runs, prepare only scratch changes. A small next compiler
-implementation can share the existing indexed source document slicer with package
-definition extraction, preserving authoring APIs and Unicode guards; its scratch
-proposal is uncompiled/unrun and establishes no speed claim. Continue unblocked
-main language work after the stable regression checkpoint. Group broader retention
-rather than repeating archive/audit campaigns for every small change.
+The corrected accumulated full is complete, as recorded below. Continue with
+compact checked package callable queries (#473) and the separate indexed source
+document refactor. Both scratch proposals are ready; freeze query expectations
+and verify the old CLI before new permission. Keep required definitions and
+ordinary admission/cache authority. Use focused checks for these next changes;
+the completed full retains its exact source/tool pins.
 
 No production compiler, full language/database parity, native refinement theorem,
 performance/size improvement or minimum whole-agent 2x gain is established. The
@@ -98,6 +95,21 @@ owner program. Parser correction `81baeb917` excludes non-value access modes
 before result inference and adds direct view/edit/take regression cases. All
 five tools rebuild with exit0 (76.996 seconds); all35 focused original owner,
 private inference, package and template-syntax methods pass (8.136 seconds).
-The original full log, ledger and suite summary remain. A corrected complete
-run is queued; it will also record subtest failures explicitly. No fresh full
-pass is claimed. Keep the previous native cohorts at their original tool pins.
+The original full log, ledger and suite summary remain. The corrected complete
+run below passes and records subtest outcomes explicitly; this initial failure
+remains preserved. Keep the previous native cohorts at their original tool pins.
+
+## Completed combined checkpoint
+
+Corrected full at `d3454abe8173ffbdedfb1c515220a6128e858a29` / tools
+`81baeb9179b27bad09e6b788fbd44e7c522b8bc1` passes all2,995 tests with zero
+failures/errors/skips and actual suite/supervisor exit0. The8,985 durable events
+are exactly start/success/stop for2,995 unique IDs. Timings:637.084 unittest,
+638.816 suite and641.045 supervised seconds. No Cargo target was created.
+The first1816-test failed run remains separate. Selected receipts persist under
+`surface-batch-full-linux-20261118-local`; release retention is pending. This
+completes the accumulated regression, not an end-to-end proof or performance gate.
+
+Continue implementation: compact checked package callable queries (#473) and a
+separate shared document-index refactor. Their scratch proposals are ready; no
+post-change build or new feature result is claimed yet.
