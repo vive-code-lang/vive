@@ -28,7 +28,16 @@ One larger worker exposed a cost of the extra proof coverage. The optimizer init
 
 ## Correctness and replay
 
-The public planar check matched 30,212 stock frames on M5 and 45,360 on Xeon. These include both conversion directions and the supported policy variants on each host. AddressSanitizer and UndefinedBehaviorSanitizer covered 144 and 216 frames respectively. The allocation probes covered 406 and 609 refusals. At the private row boundary, 4,160 M5 cases matched an independent integer model, including 2,916 failures with visible partial output. A separate set of 14,454 sampled-access cases on each host exercised clipping, wrapping indices and overlapping buffers. The checked interpreter also replayed 225 of these cases.
+The public planar check exercised both conversion directions across the supported policies. Every admitted frame matched FFmpeg byte for byte.
+
+| Host | Frames tested | Matched | Expected refusals | Unexpected mismatches |
+|---|---:|---:|---:|---:|
+| M5 Max | 30,240 | 30,212 | 28 | 0 |
+| Xeon | 45,360 | 45,360 | 0 | 0 |
+
+The 28 expected refusals were reverse conversions from RGB to YUV under the AArch64 policy. Stock reads outside the active image in those cases. Changing only source padding for 32 × 17 and 34 × 21 frames changed 32 visible chroma bytes in each stock output. Vive refused the conversion and preserved the destination bytes and result words. All 15,120 forward conversions on M5 and 22,680 on Xeon matched, including the RGB path measured here. [Padding experiment](../../../ports/ffmpeg/swscale/planar.md)
+
+AddressSanitizer and UndefinedBehaviorSanitizer covered 144 and 216 frames respectively. The allocation probes covered 406 and 609 refusals. At the private row boundary, 4,160 M5 cases matched an independent integer model, including 2,916 failures with visible partial output. A separate set of 14,454 sampled-access cases on each host exercised clipping, wrapping indices and overlapping buffers. The checked interpreter also replayed 225 of these cases.
 
 The focused arithmetic tests compared mixed integer/float expressions, ordered scalar and memory folds, all four rounding modes, flags, callback refusal, aliasing and partial publication against native controls. The typed-lane tests exposed a discarded square root whose exception flag Clang dropped. The [runtime fix](https://github.com/vive-code-lang/vive/commit/2703b4308) selects a constrained square root when math errno is disabled and preserves the library's domain-error behavior when enabled. Typed lanes, ordered loops, host views and arithmetic regions passed on both machines with that header.
 
