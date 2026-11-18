@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.305",
+  "edition": "0.1-draft.306",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 317,
+  "contract_revision": 318,
   "core_reviewed_commit": "167a3e36ece450636c3d6aaa369eedf2d09d1757",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13766,6 +13766,95 @@
       },
       "evidence": [
         ".research-cache/evidence/retained-collection-pair-linux-20261118-local"
+      ]
+    },
+    "retained_pair_forwarders": {
+      "rule": "S-LIBRARY-022",
+      "status": "qualified",
+      "implementation_revision": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+      "packet_revision": "d983931f7e7eee6428ebcb381f061adeced831c2",
+      "fence_revision": "3536d6661f2ce3665f0e00e264e6e0569b6693c9",
+      "guide": "surface/tests/collections/retained-forwarders/QUALIFIED.md",
+      "packet": "surface/tests/collections/retained-forwarders/PROPOSAL.md",
+      "cases": "surface/tests/collections/retained-forwarders/CASE-REF.json",
+      "fences": "surface/tests/collections/retained-forwarders/FENCES.json",
+      "fence_adoption": "surface/tests/collections/retained-forwarders/FENCE-ADOPTION.json",
+      "scope": "Exactly typed1returncall,2explicit edit ordinary resources, identical singleton numeric Result, empty declared/inferred SOURCE effects. Exact procedure/type/formal origins and seeded O(V+E) reverse closure ending at checked private providers.",
+      "authority": "Only exact certified target/site may use original live retained formal IDs; all external calls keep local-owned/distinct/no-operand requirements. Internal typed metadata, not unforgeable/user knob. Public Source wrappers/export aliases retain native owner S_ENTRY.",
+      "compatibility": "Existing export shorthand/scalar-resourcefree/one-owner/arbitrary-body gates and edit mutation unchanged. No Provider/Pipeline/Model/lowerer/Core/ABI/schema/grant changes. Exact10oldcases reused, no new independent histories.",
+      "qualification": "S-LIBRARY-022 qualifies strict checked two-owner Source forwarders and existing export aliases. All-five build exits 0; the corrected 60-method focus exits 0, with six admitted-control/refusal pairs and native owner-entry S_ENTRY. The original extra-bind negative stopped at S_INFERENCE because its unused literal lacked context; its exact row/hash and failed receipt remain, while an additive Done-typed binding reaches the intended unchanged body cap. At source 53ef6f221 with tools a97e3f1f6, runtime receiver/supervisor exit 0 in 45.914 seconds: 54 commands, 60 Reference and 120 native observations, six maps and 12 retired ELF hosts. Manual library control, explicit wrapper and imported alias reuse the SAME ten independent histories from 7ed9ce706 without changing outputs; they are composition treatments, not new independent inputs. Actual sequence fingerprints, allocation/refusal contents, donor reuse and zero live blocks agree; the unchanged C observer asserts raw trap sentinels without printing raw arrays or finalizer order. Typed immediate target/site/formal origins grant retained-formal permission only inside certified forwarders; external calls retain the distinct locally owned-duty guard. Existing Source-effect sets remain distinct from Core edit mutation. Resource-free fast path, arbitrary-body/cycle/private/native-owner boundaries, Provider/Pipeline/Model/lowerer/Core/ABI stay unchanged. Prior accumulated full keeps its earlier pins; no new full/performance/size/token/native theorem claim.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 9,
+          "source": "d983931f7e7eee6428ebcb381f061adeced831c2",
+          "tools_source": "6d25bb1f68620508b8f85dcde789173b8bc0b386"
+        },
+        "build": {
+          "revision": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 110.48629293596605,
+          "head_after": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "original_focused_failure": {
+          "revision": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "tools_source_declared": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 19.800594026048202,
+          "head_after": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "methods": 60,
+          "unittest_seconds": 19.608,
+          "status": "failed"
+        },
+        "focused": {
+          "revision": "871c2d7d3080e14c0e13137de763a8d0e5487388",
+          "tools_source_declared": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 18.006373389973305,
+          "head_after": "871c2d7d3080e14c0e13137de763a8d0e5487388",
+          "methods": 60,
+          "unittest_seconds": 17.793,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 54,
+            "Reference": 60,
+            "native": 120,
+            "maps": 6,
+            "ELFs": 12
+          },
+          "retired_absent": true
+        },
+        "runtime_supervised": {
+          "revision": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
+          "tools_source_declared": "a97e3f1f6af263b251e9a2ad17c7e2f222f9dd3a",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 45.91406717302743,
+          "head_after": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "retirement": {
+          "ELFs": 12,
+          "allocated_bytes": 294912,
+          "logical_bytes": 251008,
+          "absent": true
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/retained-pair-forwarders-linux-20261118-local"
       ]
     }
   }

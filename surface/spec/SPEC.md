@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.305 / contract 317.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `167a3e36ece450636c3d6aaa369eedf2d09d1757`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.306 / contract 318.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `167a3e36ece450636c3d6aaa369eedf2d09d1757`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4743,7 +4743,8 @@ acquisition carries no owner and is not an application payload.
 Private Core prototypes use `edit handle:Handle` to retain that exact owner on
 both ordinary exits, or `take handle:Handle` to consume it on both. Each call
 admits exactly one owner except for S-LIBRARY-021's private checked retained
-word-buffer pair; ordinary Source-body helpers retain their one-owner cap. Exact
+word-buffer pair and S-LIBRARY-022's strict certified forwarders. Other ordinary
+Source-body helpers retain their one-owner cap. Exact
 nominal identity is preserved. In the original one-owner path, its Surface
 parameter name may differ: that sole checked nominal/mode identifies the Core
 owner formal unambiguously. Scalar inputs still use the existing exact-name
@@ -7885,14 +7886,63 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-022"></a>
+**S-LIBRARY-022 - Strict checked retained-pair Source forwarders.** An ordinary
+Source wrapper MAY forward a checked S021 pair only when its typed body is exactly
+one return of one direct procedure call. It MUST declare two explicit edit
+ordinary finalizable resource formals and the identical singleton numeric-domain
+Result contract of its target. Both declared and inferred SOURCE effect sets
+MUST be empty; this does not imply read-only Core behavior or absence of edit
+mutation. No binds, assignments, branches, constructors, arithmetic, acquisition,
+cleanup, retries, scalar extras or other body statements enter this exception.
+
+Certification MUST use the actual checked CallInfo procedure/type and origins:
+arguments are the two distinct original formal tokens, each with the exact target
+Source nominal type. Spellings, shared carriers and copied/shadowed names do not
+supply authority. A formal permutation is allowed only when target types admit
+that order. A seeded reverse work list admits wrapper chains reaching an actual
+typed private S021 provider already prepared against its checked Core Catalog.
+Each candidate edge is processed once (O(V+E) for this derivation); no compile-time
+performance guarantee follows. Prototypes and unseeded cycles gain no authority;
+existing call-cycle/depth checks also remain. The scalar/resource-free early
+return remains unchanged.
+
+Only a derived wrapper skips the ordinary two-owner Source-body cap. At its exact
+immediate target AND source call site, the existing pair guard MAY use live
+retained duties only when their identities equal the captured original formal
+origins. At every external/other call site, both actuals still must be distinct
+locally owned ordinary named duties, not Source retained formals or staged
+operands. No duty is removed or reordered. These facts are trusted internal typed
+route metadata, not an unforgeable capability or a caller-supplied bypass set;
+raw compiler integrations must supply authentic checked data and provider order.
+
+The existing imported export shorthand retains its meaning. The defining module
+may expose a public explicit wrapper around its private provider, and a downstream
+`pub append = bag.append();` expands through its immediate wrapper target with
+distinct generated formal origins. Public contracts still require public resource/
+domain closure. Provider authority remains in its defining module; public Source
+owner wrappers are not native owner entries and retain S_ENTRY at that boundary.
+No Provider/Pipeline/Model/lowerer/Core/ABI/grammar/schema or new grant changes.
+
+The [packet](../../surface/tests/collections/retained-forwarders/PROPOSAL.md),
+[exact reused cases](../../surface/tests/collections/retained-forwarders/CASE-REF.json),
+[refusals](../../surface/tests/collections/retained-forwarders/FENCES.json) and
+[qualification](../../surface/tests/collections/retained-forwarders/QUALIFIED.md) distinguish direct, wrapper and alias routes.
+All ten literal histories are reused unchanged from S021, not new independent
+behavioral cases. Existing single-owner/default and non-forwarding body gates
+remain. No public owning ABI, arbitrary retained-borrow calls, owner-result/take
+transition, foreign-disjointness proof, new scope/count/loan profile or native
+theorem/performance/size/token result follows.
+
 <a id="s-library-021"></a>
 **S-LIBRARY-021 - Two retained word-collection calls.** A private explicit Core
 provider prototype MAY declare exactly two edit parameters, each an ordinary
 synchronous finalizable Source resource. Its result MUST be Result of two scalar
 numeric domains each containing exactly one value, allowing existing singleton
 reconstruction. Nonempty Source effects are not admitted. This is Source header
-eligibility only; ordinary Source-body helpers and all other one-owner mappings
-retain their existing cap and behavior.
+eligibility only; ordinary Source-body helpers retain their cap except for
+S-LIBRARY-022's strict typed forwarding sites. All other one-owner mappings
+retain their existing behavior.
 
 Binding MUST use the actual checked Catalog procedure and explicit instantiation.
 The physical frame MUST contain exactly two incoming word-buffer formals, both
@@ -7910,7 +7960,8 @@ Both duties MUST have the exact Source nominal type and ordinary finalizer, be
 locally owned rather than retained incoming Source duties, and have no staged
 operand custody. Duplicate identities and rebinding aliases do not qualify.
 Core both-exit retention is distinct from Source Duty.retained: borrowed incoming
-edit/view formals are excluded as pair actuals in this first profile. Ordinary
+edit/view formals are excluded as pair actuals except at S-LIBRARY-022's exact
+certified forwarding site. Ordinary
 local keep/replace policy remains as previously admitted. No duty is removed or
 reordered by the edit call; content changes follow the actual checked operation,
 not an implied read-only or rollback promise.
@@ -7928,8 +7979,9 @@ The [proposal](../../surface/tests/collections/retained-pair/PROPOSAL.md),
 [manual cases](../../surface/tests/collections/retained-pair/CASES.json),
 [refusals](../../surface/tests/collections/retained-pair/FENCES.json) and
 [qualification](../../surface/tests/collections/retained-pair/QUALIFIED.md) distinguish binding/query admission from
-actual collection results and cleanup. No public owner ABI, two-incoming-owner
-Source body, owner result, take transition, general loan/anchored/host/pending
+actual collection results and cleanup. S-LIBRARY-022 separately permits only
+strict certified Source forwarders. No public owner ABI, arbitrary two-incoming-
+owner Source body, owner result, take transition, general loan/anchored/host/pending
 carrier, owned-element transport, new scope/count permission, lowerer, Core IR,
 grammar, schema, ABI or provider grant is added. Finite collection observations
 establish no native theorem, performance, size, token or database parity result.

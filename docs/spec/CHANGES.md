@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 306 / contract 318 - strict retained-pair Source forwarders
+
+S-LIBRARY-022 derives strict typed return-call wrapper/alias paths from actual
+checked private pair providers. Empty declared/inferred Source effects, exact
+types/formal origins and target/site-local retained-duty permission are mandatory;
+external callers keep distinct local ownership. Existing Source export shorthand
+is unchanged. No arbitrary body or native owner entry is admitted, and no
+Provider/Pipeline/Model/lowerer/Core/ABI/schema/grant changes. Ten existing S021
+histories are reused unchanged; earlier full and cleanup focus stay separate.
+
+S-LIBRARY-022 qualifies strict checked two-owner Source forwarders and existing export aliases. All-five build exits 0; the corrected 60-method focus exits 0, with six admitted-control/refusal pairs and native owner-entry S_ENTRY. The original extra-bind negative stopped at S_INFERENCE because its unused literal lacked context; its exact row/hash and failed receipt remain, while an additive Done-typed binding reaches the intended unchanged body cap. At source 53ef6f221 with tools a97e3f1f6, runtime receiver/supervisor exit 0 in 45.914 seconds: 54 commands, 60 Reference and 120 native observations, six maps and 12 retired ELF hosts. Manual library control, explicit wrapper and imported alias reuse the SAME ten independent histories from 7ed9ce706 without changing outputs; they are composition treatments, not new independent inputs. Actual sequence fingerprints, allocation/refusal contents, donor reuse and zero live blocks agree; the unchanged C observer asserts raw trap sentinels without printing raw arrays or finalizer order. Typed immediate target/site/formal origins grant retained-formal permission only inside certified forwarders; external calls retain the distinct locally owned-duty guard. Existing Source-effect sets remain distinct from Core edit mutation. Resource-free fast path, arbitrary-body/cycle/private/native-owner boundaries, Provider/Pipeline/Model/lowerer/Core/ABI stay unchanged. Prior accumulated full keeps its earlier pins; no new full/performance/size/token/native theorem claim.
+See [qualification](../../surface/tests/collections/retained-forwarders/QUALIFIED.md) for exact pins and observed scope.
+
 ## Draft 305 / contract 317 - two retained word collections
 
 S-LIBRARY-021 adds only a private explicit two-edit ordinary-resource provider
