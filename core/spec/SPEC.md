@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.296 / contract 308.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d36953ddcf0930d68d2302773187f7662d8fd90`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.297 / contract 309.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d36953ddcf0930d68d2302773187f7662d8fd90`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -425,8 +425,9 @@ and the type must have no physical owning carrier. Outcome-valued results need
 the separate S-OUTCOME-023 shape permission. S024 separately permits only a
 certified record result beside at most one ordinary policy-free local owner.
 S025 separately permits a copyable outcome result at the same bounded certified
-site; other resource-graph outcome profiles stay excluded. Original S021 pins
-remain.
+site. S026 separately preserves already-admitted ordered policy-free duties
+within the actual caller limit; other resource-graph profiles stay excluded.
+Original S021 pins remain.
 
 The frontend allocates all result words fresh, checks exact operand arities,
 recursively guards the selected complete record and assigns every lane before
@@ -497,7 +498,8 @@ no native refinement or performance/whole-agent claim follows.
 Surface [S-OUTCOME-024](../../surface/spec/SPEC.md#s-outcome-024) separates a
 structural finite copyable record shape from mandatory checked resource-site
 authority. A record result may preserve at most one ordinary policy-free local
-owner; scalar caller/scrutinee/helper boundaries and the default numeric-template
+owner in its original cohort; S026 separately extends only eligible ordered
+duties. Scalar caller/scrutinee/helper boundaries and the default numeric-template
 pure closure remain. Every typed node and projected base is checked, exact
 ordered custody stays unchanged, and raw/mapping-only metadata is insufficient.
 
@@ -506,19 +508,21 @@ cleanup state. Actual producer masks and Source nominal/finalizer origins retain
 authority; a shared carrier establishes no nominal equivalence. Existing scalar
 multi-owner/policy admission is unchanged. S025 separately adds only a copyable
 outcome result under the same one-owner policy-free certificate. Scoped record
-and outcome, multiple-owner compound joins and other ownership-profile
-expansions remain excluded. No instruction, ABI, grant
+and outcome, multiple-owner compound joins beyond S026 and other ownership-
+profile expansions remain excluded. No instruction, ABI, grant
 or theorem changes. [Qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) separates modeled
 outputs from actual file closure/liveness. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
 
 Surface [S-OUTCOME-025](../../surface/spec/SPEC.md#s-outcome-025) extends only
 the S024 certified result shape to a closed copyable Result or named outcome,
 with scalar/validated scalar-leaf record fields and checked tagged width1..256.
-At most one ordinary policy-free local finalizable owner may remain; scalar
+At most one ordinary policy-free local finalizable owner may remain in the
+original cohort; S026 separately preserves eligible ordered duties. Scalar
 scrutinee payloads, caller/helper pure closure, every-node/field-base certificate,
 exact ordered custody and actual nominal/finalizer/producer mappings remain.
 Nested outcomes, physical/private owning carriers, policies, pending/retained/
-operand/product/incoming-owner and multiple-owner compound joins gain no grant.
+operand/product/incoming-owner and multiple-owner compound joins beyond S026
+gain no grant.
 The old S023 resource-graph keep-scope refusal stays negative without adoption.
 
 Core reuses existing complete fresh word vectors, exact arities, recursive active
@@ -528,6 +532,24 @@ cannot be finalized again. The [qualification](../../surface/tests/resources/out
 Reference state from actual file close count/liveness. Its scalar wrapper does
 not expose internal outcome words or certify padding by observation. No Core
 instruction, parser form, ABI, provider/effect authority or theorem changes.
+
+Surface [S-OUTCOME-026](../../surface/spec/SPEC.md#s-outcome-026) removes only
+the additional one-live-duty fence at existing certified record/outcome sites.
+The actual caller owner limit, every-duty ordinary local finalizable eligibility,
+no-policy gate, complete ordered sameState and newest-first consumption remain.
+Scalar scrutinee/caller/helper profiles, typed-site certificate, result shapes,
+actual producer maps and exact nominal/finalizer origins retain their authority.
+An owner settled before the join is absent from subsequent live cleanup.
+
+Core reuses existing ordered cleanup state, fresh word vectors, guards and
+snapshots; Model, IR, lowerer and native ABI need no new mechanism. Policy,
+pending/retained/operand/product/incoming-owner and raw metadata exclusions stay.
+The [qualification](../../surface/tests/resources/ordered-compound-sites/QUALIFIED.md) separates actual callback/liveness
+from modeled custody and Source/map/score evidence for the join. A final LIFO
+trace alone does not establish join timing, and its three shape/depth actor pairs
+are not a full crossproduct. Only the two named former owner-count refusals are
+adopted without rewriting their histories. No Core instruction, grant, ABI,
+provider/effect permission, theorem or performance result is added.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

@@ -859,10 +859,29 @@ wrappers; structural checks and previous S023 evidence keep their separate scope
 Old keep-policy, raw metadata, mapping-only and two-owner outcome refusals stay.
 No grammar, Core instruction, helper closure, ABI or theorem change is added.
 
-Next run one accumulated broad regression for the query/Bool/stdlib/resource
-batch. During that stable-source run, inspect whether existing complete ordered
-duty snapshots suffice for record/outcome joins with multiple already admitted
-ordinary owners. Prepare independent two/three/four-owner close/trap expectations
-before any relaxation. This later extension is proposed, not implemented;
-policies, pending/owning carriers and broader public owner ABI remain separate.
-Continue focused checks while implementing; batch broad regression/retention.
+The accumulated query/Bool/stdlib/S025 batch subsequently passes3016 tests,
+zero failures/errors/skips with stable tools at84a5c7127/tools474f4763e. Its9048
+exact lifecycle events and original receipts are retained separately; it predates
+the following S026 extension.
+
+## Delivered: complete ordered ordinary duties at compound joins
+
+S-OUTCOME-026 removes only the extra compound one-owner count fence. Existing
+complete ordered duty snapshots, sameState, policy exclusions, actual caller
+bounds and newest-first consumption remain. The [gate](tests/resources/ordered-compound-sites/QUALIFIED.md)
+passes all-five build0,18 focused methods and208 all-zero commands:48Reference/
+96native observations,24maps over12 record2/Result3/named4 full-live/partial-
+settlement normal/trap histories. Aggregate scores and Source/maps identify the
+route; final LIFO traces alone do not show timing. Whole values, raw sentinels,
+close/finalization/live state pass, and24 owned ELFs retire. Exactly two old
+count-only refusals are adopted through additive metadata, with their original
+bytes/codes and failures intact. No Model/lowerer/IR/ABI or global-limit change.
+This finite cohort is not a shape/depth crossproduct or new full/theorem result.
+
+Next inspect compound joins under already admitted keep/replace FailureScopes.
+Reuse existing scope validation and complete policy-bearing snapshots only if
+ordinary Err versus raw-trap cleanup/publication remain exact. Prepare compact
+using actors with observable aggregate scores, selected traps and finalizer
+success/refusal before any relaxation. That extension is proposed, not delivered;
+no scope/count/loop/pending/caller/helper/provider/public-owner widening follows.
+Continue implementation with focused checks and batched broad regression.

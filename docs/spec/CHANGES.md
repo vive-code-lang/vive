@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 297 / contract 309 - compound sites preserve ordered duties
+
+S-OUTCOME-026 removes only the extra compound one-live-duty fence. Eligible
+ordinary policy-free duties keep their actual caller limit, complete ordered
+sameState and newest-first settlement. Existing typed certificate, result shapes,
+caller/helper profiles, policy/pending exclusions and actual producer/finalizer
+origins remain. The two exact old owner-count refusals are adopted additively;
+other negatives and all frozen histories remain. No Model, IR, lowerer, grammar,
+ABI or provider/effect changes. Twelve histories over three distinct shape/depth
+actors are not a full crossproduct; final LIFO traces alone do not show timing.
+
+Implementation/tools46208c656d8fc77ebbd54a2dfaa309392b116015 builds all five tools with exit0 in88.111s. Eighteen focused methods pass (10.790 unittest seconds), including three exact actor/API/Core controls, two historical positive adoptions with unchanged original JSON/code bytes, raw/mapping/policy/helper fences and explicit global-bound/LIFO/copy/double-close neighbors. Main208 commands all exit0 in154.390s:48 Reference/96 native observations over12 frozen record2/Result3/named4 full-live/innermost-settled normal/trap histories,24 maps and actual producer/model nominal/formal masks. Complete scores, raw sentinels, LIFO events, finalizations and no live files match; Source/maps/distinct scores establish route, final event order alone does not prove join timing. This finite cohort is not a shape/depth crossproduct or direct internal-vector/padding observation. All24 owned ELFs retire,606208 allocated/527296 logical bytes recovered. Separate five-command record2 trap smoke passes one reused history and retires24576 allocated bytes. Old22 expected baseline statuses passed before Check-only change; no Model/IR/lowerer/ABI/global owner-limit/policy widening. Prior3016 full at84a/tools474 predates this extension, and no new full/archive/browser/performance/theorem claim follows.
+See [qualification](../../surface/tests/resources/ordered-compound-sites/QUALIFIED.md) for exact pins and pending checks.
+
 ## Draft 296 / contract 308 - copyable outcomes at ordinary resource sites
 
 S-OUTCOME-025 extends the S024 exact typed-site certificate to Result/named
