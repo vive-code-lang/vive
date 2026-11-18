@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.307 / contract 319.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d8081e84e80f4ad0cec78ae0825148475480b87e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.307 / contract 319.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `280f02752a2c59a40f93cb477dbe83644d1f7642`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4430,6 +4430,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/std/vector.vive](../../surface/std/vector.vive) |
 | [surface/tests/stdlib/vector/application.vive](../../surface/tests/stdlib/vector/application.vive) |
 | [surface/tests/stdlib/vector/std/vector.vive](../../surface/tests/stdlib/vector/std/vector.vive) |
+| [surface/tests/stdlib/vector-shrink/application.vive](../../surface/tests/stdlib/vector-shrink/application.vive) |
+| [surface/tests/stdlib/vector-shrink/std/vector.vive](../../surface/tests/stdlib/vector-shrink/std/vector.vive) |
+| [surface/tests/stdlib/vector-shrink/observer.c](../../surface/tests/stdlib/vector-shrink/observer.c) |
 <!-- sources:end -->
 
 ## Qualification notes

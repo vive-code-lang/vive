@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d8081e84e80f4ad0cec78ae0825148475480b87e",
+  "reviewed_commit": "280f02752a2c59a40f93cb477dbe83644d1f7642",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3179,7 +3179,16 @@
     },
     {
       "path": "surface/tests/stdlib/vector/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-shrink/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-shrink/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-shrink/observer.c"
     }
   ],
-  "review_reason": "Review std.vector public word/resource contracts and qualified split scope over existing Core"
+  "review_reason": "Review separate vector shrink Source/observer evidence without changing the S023 contract"
 }
