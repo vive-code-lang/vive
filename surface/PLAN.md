@@ -564,3 +564,14 @@ is only119/120 tokens in both encodings, with byte-identical emitted C in each
 mode. Treat this as a bounded structured return form, not the mechanism for the
 minimum2x whole-agent target; that gate needs broader reusable mechanisms and
 failure-inclusive comparisons. Do not promote one-token savings into a gain.
+
+## Next: nonterminal scalar match values
+
+The [bounded join design](design/scalar-match-values.md) reserves a vacant result
+slot and writes it only from the selected arm, then continues common computation.
+The frozen Positive2..9 packet and helper control forbid any fabricated default
+initializer. Require a known exact scalar context, preserve scopes/static checks
+and conservative branch bounds, and keep custody-changing profiles excluded until
+an unchanged-duty join is qualified. AST/frontend, every visitor and branch-local
+lowering must agree. Bool initially has Source/API coverage only. No code, speed,
+size or whole-agent improvement is claimed before its separate observations.
