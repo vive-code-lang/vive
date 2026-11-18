@@ -120,3 +120,8 @@ including contraction refusal, minimum floors, no-op and raw-trap cleanup.
 It uses a new contraction-aware observer and both call modes with O0/O2 plus
 O1 AddressSanitizer/UndefinedBehaviorSanitizer. Reserve and append gain no runtime
 credit from that cohort; previous append evidence remains separate. That historical shrink cohort adds no credit for the later length connector.
+
+The [length-query qualification](../tests/stdlib/vector-views/QUALIFIED.md) covers
+call-scoped immutable reads between mutations, across append/split and before a
+trapping result guard. Its six main histories and separate raw guard keep their
+own Source/tool pins; runtime length refusal remains unexecuted.

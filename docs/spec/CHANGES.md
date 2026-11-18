@@ -1,5 +1,23 @@
 # Specification changes
 
+## Draft 308 / contract 320 - call-scoped resource views
+
+S-LIBRARY-024 bridges exactly one finalized Source word-buffer resource view to
+an existing checked Core immutable reference, dropping its temporary on both
+ordinary exits before guards/publication/cleanup. Exact checked reference masks,
+no-loan/no-extra-input and scalar word/singleton result gates remain mandatory.
+The Source std.vector module gains len via existing vector_len[word]. Neither
+Core nor the native owner ABI changes; general borrowed-resource values and
+capacity/indexing APIs remain separate.
+
+This also fixes readonly Source forwarding: an incoming view formal's original
+identity cannot be passed for edit/take. Code relying on that gap must make a
+mutating helper explicitly edit and supply actual edit authority; readonly
+view-to-view helpers continue to work. No spelling change grants authority.
+
+39 focused methods and all 12 Source/API/emit/Core admission commands exit 0. The finite matched lifecycle replay exits 0: 36 commands, 28 Reference and 56 native observations, four source maps, inline/shared calls and O0/O2. Six independent main histories repeat across two library treatments; a separate direct Count0 length-result trap contributes four Reference/eight native observations, with untouched raw outputs and actual free callbacks in reverse allocation order where applicable. The new observer distinguishes NULL frees from released backing blocks. The actual length provider always succeeds, so runtime ordinary Err remains unexecuted; Core admits both generated continuations. The original syntax-build, API-qualification expectation and clear-versus-drop failures are preserved alongside additive corrections. No full-suite rerun, sanitizer, capacity/indexing, native-owner, performance, size or theorem claim follows.
+See [qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md) for exact pins, gates and limits.
+
 ## Draft 307 / contract 319 - separate shrink qualification
 
 Editorial coverage update only: S-LIBRARY-023 and the paired edition/revision stay

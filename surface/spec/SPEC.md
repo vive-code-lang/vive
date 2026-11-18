@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.307 / contract 319.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `280f02752a2c59a40f93cb477dbe83644d1f7642`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.308 / contract 320.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `280f02752a2c59a40f93cb477dbe83644d1f7642`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4741,7 +4741,9 @@ An acquisition refusal creates no owner. An unused scalar success word from an
 acquisition carries no owner and is not an application payload.
 
 Private Core prototypes use `edit handle:Handle` to retain that exact owner on
-both ordinary exits, or `take handle:Handle` to consume it on both. Each call
+both ordinary exits, or `take handle:Handle` to consume it on both.
+S-LIBRARY-024 separately admits one call-scoped immutable view over an ordinary
+word-buffer owner; its temporary reference is dropped on both ordinary exits. Each call
 admits exactly one owner except for S-LIBRARY-021's private checked retained
 word-buffer pair and S-LIBRARY-022's strict certified forwarders. Other ordinary
 Source-body helpers retain their one-owner cap. Exact
@@ -7886,6 +7888,45 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-024"></a>
+**S-LIBRARY-024 - Call-scoped immutable resource queries.** An explicit checked
+Core binding MAY accept exactly one ordinary finalized Source resource in view
+mode and return Result with scalar arms. The exact nominal/finalizer-derived
+carrier MUST be a word buffer. The checked frame MUST have exactly one incoming
+reference to that carrier, retained on both ordinary exits, and no loan, alternate
+origin or paired-origin metadata. All other formals MUST be initially vacant
+word outputs; each exit MUST select exactly one word or reconstruct its exact
+declared scalar singleton. Additional inputs, owning/borrowed outputs, stored
+variants and owner transitions remain outside this adapter. Checked provider-plan
+queries expose ownerViews only when nonempty; empty plans retain their encoding.
+
+Lowering MUST open one temporary immutable reference over the evaluated original
+owner home, pass that reference to the checked callee, and preserve the parent's
+Source custody. It MUST drop the reference on BOTH ordinary continuations,
+before payload guards, publication, subsequent owner mutation or finalization.
+The temporary cannot be named, stored, returned or captured by Source. Complete
+emitted Core MUST admit: Source checking and exit masks alone do not establish
+loan closure, global purity or callee-fault unwinding. Core reference access is
+immutable; its existing checker, effects/grants and trusted host boundary remain
+authoritative. No new Core operation, public native owner ABI or general lifetime
+proof is introduced.
+
+The original-token identity of an incoming Source view resource MUST NOT be
+forwarded for edit or take. View-to-view forwarding remains permitted; ordinary
+owned callers may query without surrendering their owner. This fixes an earlier
+readonly enforcement gap. A helper that intentionally mutates MUST declare edit
+and be called with actual edit authority; changing the spelling of its local
+binding does not grant that authority.
+
+The ordinary std.vector module adds
+`len(view vec:Vector)->Result[Count,Refused] = vector_len[word]` using this adapter.
+Count/Refused retain their existing exact public nominals. The binding is an
+explicit call through the checked library, not an implicit property or a new
+capacity, indexing, iterator, generic-element or escaping-borrow API. Its resource
+contract does not admit a standalone native owner entry. The earlier S023 split
+and shrink cohorts retain their separate pins; only the
+[resource-view qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md) credits the new query.
+
 <a id="s-library-023"></a>
 **S-LIBRARY-023 - The checked std.vector Source module.** The maintained
 [std.vector](../std/vector.vive) module is ordinary Source over the existing
@@ -7913,9 +7954,10 @@ These definitions retain their exact checked Core contracts, Source nominal/
 finalizer origins, both-exit maps and existing acquisition/edit/take/error rules.
 Private append_impl uses S021's two-buffer binding; public append uses S022's
 strict Source forwarding exception. Other members use their existing explicit
-word bindings. No len/capacity, indexing, Source borrow, generic/owned-element or
-native owner-entry API is introduced. Source library owner contracts do not
-become public native owner entries.
+word bindings. S-LIBRARY-024 separately adds len through one call-scoped resource
+view; S023 alone adds no length/capacity, indexing, general Source borrow,
+generic/owned-element or native owner-entry API. Source library owner contracts
+do not become public native owner entries.
 
 The [packet](../../surface/tests/stdlib/vector/README.md),
 [ten independent histories](../../surface/tests/stdlib/vector/CASES.json) and

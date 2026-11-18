@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.307 / contract 319.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `280f02752a2c59a40f93cb477dbe83644d1f7642`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.308 / contract 320.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `280f02752a2c59a40f93cb477dbe83644d1f7642`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2401,6 +2401,25 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LIBRARY-024](../../surface/spec/SPEC.md#s-library-024) adapts one
+ordinary finalized word-buffer Source owner to an existing call-scoped immutable
+Core reference. The checked frame has exactly one incoming reference retained
+on both ordinary exits, no loan/origin metadata or other inputs, and only vacant
+word outputs or scalar singleton reconstruction. Lowering uses existing ref.local
+and drop, preserving the parent's home and Source custody. Both ordinary
+continuations drop the temporary before payload guards, publication or cleanup;
+complete generated Core must satisfy the existing loan checker. No Core checker,
+operation, IR, native owner ABI or foreign grant changes are introduced.
+
+The Source std.vector len binding selects existing vector_len[word]. Source view
+formals retain readonly authority: forwarding the same original formal for edit
+or take now rejects; view-to-view remains available. Mutating helpers must declare
+edit and receive edit authority. Existing reference typing does not establish
+global purity, arbitrary lifetime safety or callee-fault unwinding. The
+[dedicated qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md) records actual query and cleanup
+coverage separately from the earlier split/shrink cohorts. Generic, stored or
+escaping resource borrows and capacity/indexing APIs remain separate work.
 
 Surface [S-LIBRARY-023](../../surface/spec/SPEC.md#s-library-023) supplies the
 ordinary [std.vector](../../surface/std/vector.vive) module over existing checked

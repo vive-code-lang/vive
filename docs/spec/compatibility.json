@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.307",
+  "edition": "0.1-draft.308",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 319,
+  "contract_revision": 320,
   "core_reviewed_commit": "280f02752a2c59a40f93cb477dbe83644d1f7642",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13978,6 +13978,67 @@
         "qualification": "The existing std.vector shrink_to/shrink_to_fit operations now have a separate finite execution cohort. Six Source/API/emit/Core checks exit 0. At source f4f12db79 with unchanged tools 6b7743067, runtime receiver/supervisor exit 0 in 17.694 seconds: 22 commands, 16 Reference and 48 native observations, two maps, six retired ELF hosts and eight NEW independent contraction/refusal/no-op/floor/growth/raw-trap histories. Both call modes run O0/O2 plus O1 AddressSanitizer/UndefinedBehaviorSanitizer; all actual compiler/process exits are zero and sanitizer stderr is empty. The new contraction-aware observer reports actual raw words and completed resize events, copies min(old,new) and preserves old storage on refusal. Exact contents/counts, allocation requests, min-copy events and zero live blocks match the manual literals; direct empty free and same/above-capacity no-op retain distinct events. Original growth-only observer bytes and seven implementation-source origins stay exact. This is new shrink evidence, not a relabeled split result. Production library/compiler/Core/ABI do not change; no generic/owning-element/borrowed view, capacity-query, backing-address/finalizer-order, performance/size/token/full/native theorem claim.",
         "limits": "No reserve/append execution credit from this cohort; no len/capacity/borrow connector, full-word element/exhaustion, backing-address/finalizer-order, performance/size/token/native theorem claim. Original split and append histories retain separate pins."
       }
+    },
+    "resource_view_queries": {
+      "rule": "S-LIBRARY-024",
+      "status": "qualified",
+      "packet_revision": "02619e7048cae15b4d718647937b5c4773f508f3",
+      "implementation_revision": "4cd3c5fa3d1a37a42e592ef036f5a1ff9e6a367d",
+      "library_revision": "82241094d72e3fedadcf604b1a22db99c6eb593a",
+      "qualification_source_revision": "40fd5e348e133fb37124a4bcb82aa7db05c3865a",
+      "tools_source": "4cd3c5fa3d1a37a42e592ef036f5a1ff9e6a367d",
+      "guide": "surface/tests/stdlib/vector-views/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/vector-views/README.md",
+      "cases": "surface/tests/stdlib/vector-views/CASES.json",
+      "library": "surface/std/vector.vive",
+      "scope": "One ordinary finalizable Source word-buffer resource in view mode; one checked immutable reference retained on both ordinary exits, no loans/additional inputs; scalar Result word/singleton outputs. Drop temporary before both-exit guards/publication/cleanup. Original view formal identity cannot forward to edit/take. std.vector.len binds existing vector_len[word].",
+      "migration": "An incoming Source view resource previously forwarded for edit/take now rejects. A mutating helper must explicitly declare edit and receive edit authority; view-to-view forwarding remains permitted.",
+      "exclusions": [
+        "General/escaping/stored resource borrows, additional inputs or borrowed/owning outputs",
+        "New Core rules, native owner ABI or host/provider grants",
+        "Capacity/indexing/generic-element APIs",
+        "Global purity, callee-fault unwinding, performance/size/token/native theorem claims"
+      ],
+      "qualification": "39 focused methods and all 12 Source/API/emit/Core admission commands exit 0. The finite matched lifecycle replay exits 0: 36 commands, 28 Reference and 56 native observations, four source maps, inline/shared calls and O0/O2. Six independent main histories repeat across two library treatments; a separate direct Count0 length-result trap contributes four Reference/eight native observations, with untouched raw outputs and actual free callbacks in reverse allocation order where applicable. The new observer distinguishes NULL frees from released backing blocks. The actual length provider always succeeds, so runtime ordinary Err remains unexecuted; Core admits both generated continuations. The original syntax-build, API-qualification expectation and clear-versus-drop failures are preserved alongside additive corrections. No full-suite rerun, sanitizer, capacity/indexing, native-owner, performance, size or theorem claim follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 103.25406302901683,
+          "note": "Earlier unknown-target and syntax failures preserved."
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 39,
+          "unittest_seconds": 2.822,
+          "supervised_seconds": 2.9512054980150424,
+          "note": "Earlier two failed focused runs preserved; corrected public qualification then reference disposal."
+        },
+        "admission": {
+          "actual_exit": 0,
+          "commands": 12,
+          "seconds": 1.6813856459921226
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 73.25488069100538,
+          "counts": {
+            "commands": 36,
+            "Reference": 28,
+            "native": 56,
+            "main_Reference": 24,
+            "guard_Reference": 4,
+            "main_native": 48,
+            "guard_native": 8,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "note": "Six main histories; separate raw provider-payload guard. No runtime ordinary Err or sanitizer run."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/vector-resource-views-linux-20261118-local/vive-vector-resource-views-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/vector-resource-views-linux-20261118-local/vive-vector-resource-views-focused-loan-drop-20261118/summary.json"
+      ]
     }
   }
 }
