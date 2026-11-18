@@ -61,7 +61,7 @@ private def matchArmAnchor (payloads : Std.HashMap String Ty) (arm : Expr) : Sol
   | .call name _ =>
     let ty := q.env.asType name.text
     if q.env.isRecord ty || (q.env.domain ty).isSome then return some ty
-    if q.templates.contains name.text then return none
+    if let some template := q.templates[name.text]? then return template.resultType
     if let some f := q.signatures[name.text]? then return ← typeOf f.result
     return none
   | _ => return none
@@ -249,8 +249,8 @@ mutual
         atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
       -- Reserve before recursively checking actuals, which may request templates.
       modify fun st => {st with templateRequestCount := st.templateRequestCount+1}
-      -- Binder actuals and this result share one fresh cell. Closed auxiliary
-      -- contracts remain exact and cannot choose or absorb the binder's type.
+      -- Only binder actuals and a binder-valued result share this numeric cell.
+      -- A fixed Bool result cannot choose the numeric specialization from context.
       let v ← fresh
       require (.numeric t.toSite v)
       for (a,closed) in args.zip template.parameterTypes do
@@ -263,7 +263,10 @@ mutual
         site := t.toSite
         «variable» := v}
       modify fun st => {st with templateCalls := st.templateCalls.push request, calls := st.calls.insert t.text}
-      return ← note t.toSite v (some (.procedure t.text))
+      let result <- match template.resultType with
+        | none => pure v
+        | some ty => fresh (some ty)
+      return <- note t.toSite result (some (.procedure t.text))
     let some f := q.signatures[t.text]? | do
       if q.tags.contains t.tagName then
         if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"

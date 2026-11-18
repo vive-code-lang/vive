@@ -48,7 +48,7 @@ class PackageBoolAuxiliaries(unittest.TestCase):
             old = ROOT / 'surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive'
             source.write_bytes(old.read_bytes())
             self.invoke(root, 'check', source.parent)
-            for name in ('closed-domain-aux', 'aux-mode', 'result-widening'):
+            for name in ('closed-domain-aux', 'aux-mode'):
                 with self.subTest(name=name):
                     source.write_bytes((PACKET / 'controls' / (name + '.vive')).read_bytes())
                     self.invoke(root, 'check', source.parent, expected=1)

@@ -33,6 +33,9 @@ structure NumericTemplate where
   arity : Nat := 0
   /-- None names this call's binder; some is an already validated closed scalar. -/
   parameterTypes : Array (Option Ty) := #[]
+  /-- None shares the numeric binder; some is the validated fixed Bool result.
+      Lexical binder identity takes precedence over the spelling Bool. -/
+  resultType : Option Ty := none
   deriving Inhabited
 
 /-- Retarget only after this occurrence's numeric cell is known. Site alone is

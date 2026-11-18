@@ -98,13 +98,17 @@ private partial def probe (expr : Expr) (expected : Option Var := none) (deferTa
       for a in args do discard <| probe a
       return ← attach (← cell (some ty)) expected
     if let some template := (← get).templates[n.text]? then
-      -- Discovery propagates the same binder/closed split as real Solve.
-      -- Only the binder positions/result share a fresh per-occurrence cell.
-      let v ← attach (← cell) expected
+      -- Discovery follows the same independent binder/result plan as Solve.
+      -- A fixed Bool context must never flow backwards into numeric actuals.
+      let v <- cell
+      let result <- match template.resultType with
+        | none => pure v
+        | some ty => cell (some ty)
+      discard <| attach result expected
       for (a,closed) in args.zip template.parameterTypes do
         let formal ← match closed with | none => pure v | some ty => cell (some ty)
         discard <| probe a (some formal) true
-      return v
+      return result
     if let some f := (← get).signatures[n.text]? then
       for (a,(_,v,_)) in args.zip f.params do discard <| probe a (some v) true
       return ← attach f.result expected
