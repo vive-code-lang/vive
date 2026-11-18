@@ -7,28 +7,33 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-023 (#490) now has a separate shrink execution qualification.
-The production std.vector module, compiler, Core, ABI and public contracts are
-unchanged; the paired specification remains draft307 / contract319.
+S-LIBRARY-024 (#491) adds a call-scoped immutable resource-query adapter and
+std.vector len over existing vector_len[word]. Source ownership and the original
+physical home stay intact. Both ordinary continuations drop the temporary
+reference before payload guards, publication or owner cleanup. Core, its checker
+and native owner ABI do not change; paired specs are draft308 / contract320.
+
+The readonly fix rejects forwarding an incoming Source view resource's original
+formal identity for edit/take. A mutating helper must declare edit and receive
+edit authority; view-to-view forwarding remains permitted.
 
 | Pin | Revision |
 | --- | --- |
-| New frozen shrink packet | `e0201d9fb1bdc251d5eb88619bc934ca78bfc7b1` |
-| Production library, unchanged | `3bf317fa2198c9ce73a0871caaf5322913111abd` |
-| Compiler tools, unchanged | `6b77430670fcbb7c0833d8335b5fed51344b7909` |
-| Runtime source | `f4f12db79ca360511e2268e9ae82104c3460850b` |
+| Frozen resource-view packet | `02619e7048cae15b4d718647937b5c4773f508f3` |
+| Compiler implementation | `4cd3c5fa3d1a37a42e592ef036f5a1ff9e6a367d` |
+| Source module | `82241094d72e3fedadcf604b1a22db99c6eb593a` |
+| Compiler tools | `4cd3c5fa3d1a37a42e592ef036f5a1ff9e6a367d` |
+| Qualification source | `40fd5e348e133fb37124a4bcb82aa7db05c3865a` |
 
-The separate contraction cohort passes six Source/API/emit/Core checks. Runtime receiver and supervisor exit 0 in 17.694 seconds: 22 commands, 16 Reference and 48 native observations, two maps and eight new independent histories. O0/O2 and mandatory O1 AddressSanitizer/UndefinedBehaviorSanitizer run under both call modes, with zero exits and empty sanitizer diagnostics.
+39 focused methods and all 12 Source/API/emit/Core admission commands exit 0. The finite matched lifecycle replay exits 0: 36 commands, 28 Reference and 56 native observations, four source maps, inline/shared calls and O0/O2. Six independent main histories repeat across two library treatments; a separate direct Count0 length-result trap contributes four Reference/eight native observations, with untouched raw outputs and actual free callbacks in reverse allocation order where applicable. The new observer distinguishes NULL frees from released backing blocks. The actual length provider always succeeds, so runtime ordinary Err remains unexecuted; Core admits both generated continuations. The original syntax-build, API-qualification expectation and clear-versus-drop failures are preserved alongside additive corrections. No full-suite rerun, sanitizer, capacity/indexing, native-owner, performance, size or theorem claim follows.
 
-The new observer records real raw outputs and completed old/new/min-copy/acceptance events. Contents/counts, refused contraction, no-op/minimum floors, direct empty free, growth then shrink and raw trap cleanup match literal expectations. Original growth observer and production module/compiler/Core remain unchanged.
+All eight owned ELF hosts retired, recovering 225280 allocated bytes (197536 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
-All six owned ELF hosts retired, recovering 303104 allocated bytes (286432 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
+One ordinary finalizable word-buffer resource in view mode, exact retained checked reference and scalar Result only. Temporary references drop on both ordinary exits before guards/cleanup. No stored/escaping/general resource borrows, native owner ABI, generic/owning elements, global purity, callee-fault unwinding or performance/theorem claim.
 
-Eight finite contraction/refusal/no-op/floor/growth/raw-trap histories. This adds coverage for existing shrink_to/shrink_to_fit and their construction/drain/cleanup paths, not a language permission. Reserve/append execution and older full/split results retain separate pins; no len/capacity/borrow/generic/native-owner/performance/theorem claim.
-
-[Shrink qualification](tests/stdlib/vector-shrink/QUALIFIED.md) records the new observer and sanitizer results.
-The [original std.vector split cohort](tests/stdlib/vector/QUALIFIED.md)
-keeps its ten histories, 20 Reference/40 native observations and exact original pins.
+[Resource-view qualification](tests/stdlib/vector-views/QUALIFIED.md) records exact gates, original failed attempts and runtime scope.
+The [split](tests/stdlib/vector/QUALIFIED.md) and
+[shrink](tests/stdlib/vector-shrink/QUALIFIED.md) cohorts retain their separate pins and original observations.
 
 The latest accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
@@ -105,7 +110,7 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Continue useful collection access and borrowing over checked Core. Inspect the existing ref<Vector<word>> len/capacity interfaces before choosing a narrow Source connector; do not copy buffers or add unchecked aliases to avoid the missing provider-view bridge. Keep targeted checks and small commits between stable accumulated regressions.
+Expose checked vector capacity through this same resource-view adapter. Add a small immutable accessor beside existing Core vector len, preserve independent capacity/reserve/shrink expectations, and qualify Source/Core/Reference/native behavior. Then continue indexed/traversal resource access without weakening checked loans or public owning-entry boundaries.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.
