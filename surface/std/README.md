@@ -15,6 +15,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
+| [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries and release |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -152,3 +153,19 @@ gap with the last element. Source index/item values remain available after calls
 The [indexed-mutation qualification](../tests/stdlib/vector-mutations/QUALIFIED.md)
 records twelve finite order/refusal/snapshot histories under both call modes.
 It remains separate from the accumulated regression that precedes these aliases.
+
+## Owned word deque
+
+Vendor `deque.vive` as `std/deque.vive` beside your entry file. Its eight
+operations bind existing checked procedures in `core/std/owned_deque.vive`:
+`init`, `push_front`, `push_back`, `pop_front`, `pop_back`, `len`, `capacity`
+and `release`. Use `--core-library core/std/owned_deque.vive` when checking or
+emitting the client. Both pops report `Empty`; refused growth preserves the
+existing sequence. Source item arguments are copied scalar snapshots.
+
+`len` and `capacity` borrow the live deque for the call. They do not consume it
+or expose a resident reference. A positive requested capacity rounds up to a
+power of two, bounded by the Core ring representation; `Count` does not promise
+that every representable request can allocate. Finish every live deque with
+`release`, including refusal paths. Generic/owning elements and iterators are
+outside this module.
