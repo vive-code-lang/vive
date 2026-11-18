@@ -66,9 +66,9 @@ class ResourceViewAdapter(unittest.TestCase):
         checked = self.checked(HEADER+RUN)
         api = checked.api('measure')
         fn = api['functions']['measure']
-        self.assertEqual(fn['parameters'], [['renamed', 'Numbers']])
+        self.assertEqual(fn['parameters'], [['renamed', 'resource_view.Numbers']])
         self.assertEqual(fn['access'], {'renamed': 'view'})
-        self.assertEqual(fn['result'], {'Result': ['Count', 'Done']})
+        self.assertEqual(fn['result'], {'Result': ['resource_view.Count', 'resource_view.Done']})
         binding = checked.observation['providers']['measure']
         self.assertEqual(binding['callee'], 'vector_len<word>')
         self.assertEqual(binding['inputs'], [0])
