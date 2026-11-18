@@ -21,15 +21,16 @@
      enabled libvpx_vp8_decoder && {
 --- a/libavfilter/af_amultiply.c
 +++ b/libavfilter/af_amultiply.c
-@@ -32,4 +32,7 @@
+@@ -32,4 +32,8 @@
  
      AVFrame *frames[2];
 +#if CONFIG_LIBVIVE_AUDIO_MIX
 +    int planes, width, stride;
++    uint64_t product_profile;
 +#else
      int planes;
      int channels;
-@@ -37,6 +40,10 @@
+@@ -37,6 +41,10 @@
  
      AVFloatDSPContext *fdsp;
 +#endif
@@ -40,14 +41,14 @@
 +#else
  static int activate(AVFilterContext *ctx)
  {
-@@ -151,4 +158,6 @@
+@@ -151,4 +159,6 @@
  }
  
 +#endif
 +
  static const AVFilterPad inputs[] = {
      {
-@@ -174,5 +183,7 @@
+@@ -174,5 +184,7 @@
      .p.description  = NULL_IF_CONFIG_SMALL("Multiply two audio streams."),
      .priv_size      = sizeof(AudioMultiplyContext),
 +#if !CONFIG_LIBVIVE_AUDIO_MIX
@@ -74,7 +75,7 @@
      const AVClass *class;       /**< class for AVOptions */
      AVFloatDSPContext *fdsp;
 +#if CONFIG_LIBVIVE_AUDIO_MIX
-+    int fused;
++    uint64_t mac_profile;
 +#endif
  
      int nb_inputs;              /**< number of inputs */

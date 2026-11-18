@@ -1,37 +1,19 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg's amultiply filter (Paul B Mahol, 2018).
-import ../../../../core/std/ambient_f32.vive
-import ../../../../core/std/ambient_f64.vive
+import ../../avutil/float_dsp/maps.vive
+import ../../avutil/float_dsp/selection.vive
 places: word
 
-private fn to_f32 bits -> value:f32
-  fp.from_bits value bits ?
+fn amultiply_profile native features width -> profile
+  wide = width == 8
+  return dsp_product_profile(native, features, wide)?
 
-private fn to_f64 bits -> value:f64
-  fp.from_bits value bits
-
-static for (name, precision, width, layout, convert, multiply) in [
-  (mul_f32, f32, 4, u32, to_f32, ambient_f32_mul),
-  (mul_f64, f64, 8, u64, to_f64, ambient_f64_mul)
-]
-  private fn name left right:bytes edit dst:mutbytes big
-    let a b product:precision
-    at = 0
-    while at < dst.len
-      av = left.layout(big)[at]?
-      bv = right.layout(big)[at]?
-      convert av a ?
-      convert bv b ?
-      multiply a b product ?
-      dst.layout(big)[at] = product.bits
-      drop a, b, product
-      at +%= width
-
-fn amultiply_row left right:bytes edit dst:mutbytes wide big:word
-  guard dst.len <= left.len, dst.len <= right.len
+fn amultiply_row left right:bytes edit dst lane:mutbytes wide profile big
+  size = dst.len
+  guard size <= left.len, size <= right.len
   if wide
-    guard dst.len & 7 == 0
-    mul_f64 .. ?
+    guard !(size & 7)
+    invoke dsp_multiply_f64(left[0,size], right[0,size], dst, lane, profile, big) ?
     return
-  guard dst.len & 3 == 0
-  mul_f32 .. ?
+  guard !(size & 3)
+  invoke dsp_multiply_f32(left[0,size], right[0,size], dst, lane, profile, big) ?

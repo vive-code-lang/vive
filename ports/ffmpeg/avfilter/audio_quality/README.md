@@ -7,8 +7,10 @@ report one measurement per channel when FFmpeg releases the filter.
 [The sample procedures](metrics.vive) accumulate each channel's powers,
 cross-products or squared errors and calculate the displayed decibel value.
 The float path rounds its input products at float precision before adding
-them to the double accumulator. Scalar logarithms and `fmax` use the
-platform math library that FFmpeg uses.
+them to the double accumulator. The checked loops preserve the order of
+each reduction. The peak measure keeps the native compiler's multiplication
+and summation policy. Surface calculates the final measures using `log`,
+`log10` and `fmax` through the target math library.
 
 [The frame procedures](frames.vive) pair samples, partition work among
 FFmpeg slice jobs, pass through disabled frames and release cached frames

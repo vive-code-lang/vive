@@ -8,7 +8,6 @@
 bool vmd_visit_plane(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool vmd_forward(uint64_t, uint64_t, uint64_t *);
 bool vmd_release(uint64_t);
-bool vmd_log10(uint64_t, uint64_t *);
 bool vmd_samples(uint64_t, uint64_t);
 bool vmd_volume(uint64_t, uint64_t, uint64_t);
 bool vmd_bin(uint64_t, uint64_t, uint64_t);

@@ -4,32 +4,32 @@ arithmetic wrapping
 resource SpectralFrame raw:word
 places owned:SpectralFrame
 
-extern c window ctx -> hop = vss_window
-extern c tables ctx = vss_tables
-extern c allocate_channel ctx ch -> status = vss_allocate_channel
-extern c history ctx = vss_history
-extern c free_channel ctx ch = vss_free_channel
-extern c free_storage ctx = vss_free_storage
-extern c prepare ctx input ch = vss_prepare
-extern c transform ctx ch = vss_transform
-extern c analyze ctx input ch = vss_analyze
-extern c execute ctx input jobs = vss_execute
-extern c report ctx output ch = vss_report
-extern c writable input -> yes = vss_writable
-extern c allocate ctx input -> output = vss_allocate
-extern c copy_props input output -> status = vss_copy_props
-extern c copy_samples input output -> status = vss_copy_samples
-extern c release raw = vss_release
-extern c forward ctx raw -> status = vss_forward
-extern c back_status ctx -> status = vss_back_status
-extern c stop ctx status = vss_stop
-extern c consume ctx hop -> input status = vss_consume
-extern c queued ctx -> count = vss_queued
-extern c ready ctx = vss_ready
-extern c ack ctx -> known status pts = vss_ack
-extern c finish ctx status pts = vss_finish
-extern c wanted ctx -> yes = vss_wanted
-extern c request ctx = vss_request
+extern c window ctx -> hop = ff_vive_spectral_stats_window
+extern c tables ctx = ff_vive_spectral_stats_tables
+extern c allocate_channel ctx ch -> status = ff_vive_spectral_stats_allocate_channel
+extern c history ctx = ff_vive_spectral_stats_history
+extern c free_channel ctx ch = ff_vive_spectral_stats_free_channel
+extern c free_storage ctx = ff_vive_spectral_stats_free_storage
+extern c prepare ctx input ch = ff_vive_spectral_stats_prepare
+extern c transform ctx ch = ff_vive_spectral_stats_transform
+extern c analyze ctx input ch = ff_vive_spectral_stats_analyze
+extern c execute ctx input jobs = ff_vive_spectral_stats_execute
+extern c report ctx output ch = ff_vive_spectral_stats_report
+extern c writable input -> yes = ff_vive_spectral_stats_writable
+extern c allocate ctx input -> output = ff_vive_spectral_stats_allocate
+extern c copy_props input output -> status = ff_vive_spectral_stats_copy_props
+extern c copy_samples input output -> status = ff_vive_spectral_stats_copy_samples
+extern c release raw = ff_vive_spectral_stats_release
+extern c forward ctx raw -> status = ff_vive_spectral_stats_forward
+extern c back_status ctx -> status = ff_vive_spectral_stats_back_status
+extern c stop ctx status = ff_vive_spectral_stats_stop
+extern c consume ctx hop -> input status = ff_vive_spectral_stats_consume
+extern c queued ctx -> count = ff_vive_spectral_stats_queued
+extern c ready ctx = ff_vive_spectral_stats_ready
+extern c ack ctx -> known status pts = ff_vive_spectral_stats_ack
+extern c finish ctx status pts = ff_vive_spectral_stats_finish
+extern c wanted ctx -> yes = ff_vive_spectral_stats_wanted
+extern c request ctx = ff_vive_spectral_stats_request
 
 fn spectral_stats_config ctx channels oom invalid -> status
   window ctx hop else refused

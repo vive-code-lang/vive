@@ -2,11 +2,11 @@
 #include "numeric_adapter.h"
 #include "libavutil/intfloat.h"
 
-static AVFilterContext *vxc_ctx(uint64_t raw) { return (AVFilterContext *)(uintptr_t)raw; }
-static AudioCrossoverContext *vxc_priv(uint64_t raw) { return vxc_ctx(raw)->priv; }
-static AVFrame *vxc_frame(uint64_t raw) { return (AVFrame *)(uintptr_t)raw; }
+static AVFilterContext *ff_vive_crossover_ctx(uint64_t raw) { return (AVFilterContext *)(uintptr_t)raw; }
+static AudioCrossoverContext *ff_vive_crossover_priv(uint64_t raw) { return ff_vive_crossover_ctx(raw)->priv; }
+static AVFrame *ff_vive_crossover_frame(uint64_t raw) { return (AVFrame *)(uintptr_t)raw; }
 
-bool vxc_number(const uint8_t *token, size_t length, uint64_t *present, uint64_t *raw, uint64_t *suffix)
+bool ff_vive_crossover_number(const uint8_t *token, size_t length, uint64_t *present, uint64_t *raw, uint64_t *suffix)
 {
     float f = 0;
     char unit[3] = {0};
@@ -15,9 +15,9 @@ bool vxc_number(const uint8_t *token, size_t length, uint64_t *present, uint64_t
     *suffix = (uint8_t)unit[0] | (uint16_t)(uint8_t)unit[1] << 8;
     return true;
 }
-bool vxc_option_error(uint64_t raw, uint64_t type, uint64_t n, uint64_t value)
+bool ff_vive_crossover_option_error(uint64_t raw, uint64_t type, uint64_t n, uint64_t value)
 {
-    AVFilterContext *ctx = vxc_ctx(raw);
+    AVFilterContext *ctx = ff_vive_crossover_ctx(raw);
     if (type == 0 || type == 3)
         av_log(ctx, AV_LOG_ERROR, "Invalid syntax for %s[%d].\n", type ? "gain" : "frequency", (int)n);
     else
@@ -25,18 +25,18 @@ bool vxc_option_error(uint64_t raw, uint64_t type, uint64_t n, uint64_t value)
                type == 1 ? "positive number" : "in increasing order");
     return true;
 }
-bool vxc_set_splits(uint64_t raw, uint64_t count) { vxc_priv(raw)->nb_splits = count; return true; }
-bool vxc_append_output(uint64_t raw, uint64_t index, uint64_t *status)
+bool ff_vive_crossover_set_splits(uint64_t raw, uint64_t count) { ff_vive_crossover_priv(raw)->nb_splits = count; return true; }
+bool ff_vive_crossover_append_output(uint64_t raw, uint64_t index, uint64_t *status)
 {
     AVFilterPad pad = { .type = AVMEDIA_TYPE_AUDIO, .name = av_asprintf("out%d", (int)index) };
-    *status = pad.name ? ff_append_outpad_free_name(vxc_ctx(raw), &pad) : AVERROR(ENOMEM);
+    *status = pad.name ? ff_append_outpad_free_name(ff_vive_crossover_ctx(raw), &pad) : AVERROR(ENOMEM);
     return true;
 }
 typedef struct {
     const AVFilterContext *ctx;
     AVFilterFormatsConfig **in, **out;
 } VCrossFormats;
-bool vxc_formats(uint64_t raw, uint64_t selected, uint64_t *status)
+bool ff_vive_crossover_formats(uint64_t raw, uint64_t selected, uint64_t *status)
 {
     static const enum AVSampleFormat options[][3] = {
         {AV_SAMPLE_FMT_FLTP, AV_SAMPLE_FMT_DBLP, AV_SAMPLE_FMT_NONE},
@@ -47,53 +47,53 @@ bool vxc_formats(uint64_t raw, uint64_t selected, uint64_t *status)
     *status = ff_set_sample_formats_from_list2(f->ctx,f->in,f->out,options[selected]);
     return true;
 }
-bool vxc_storage(uint64_t splits, uint64_t order, uint64_t width, uint64_t *coeff, uint64_t *history)
+bool ff_vive_crossover_storage(uint64_t splits, uint64_t order, uint64_t width, uint64_t *coeff, uint64_t *history)
 {
     return vive_cx_storage(splits, order, width, coeff, history);
 }
-bool vxc_allocate(uint64_t raw, uint64_t coeff, uint64_t history, uint64_t channels)
+bool ff_vive_crossover_allocate(uint64_t raw, uint64_t coeff, uint64_t history, uint64_t channels)
 {
-    AudioCrossoverContext *s = vxc_priv(raw);
+    AudioCrossoverContext *s = ff_vive_crossover_priv(raw);
     s->coeff_bytes = coeff;
     s->stride = history;
     s->coeff = coeff ? av_calloc(1, coeff) : NULL;
     s->history = history ? av_calloc(channels, history) : NULL;
     return (!coeff || s->coeff) && (!history || s->history);
 }
-bool vxc_prepare(uint64_t raw, uint64_t rate, uint64_t order, uint64_t big)
+bool ff_vive_crossover_prepare(uint64_t raw, uint64_t rate, uint64_t order, uint64_t big)
 {
-    AudioCrossoverContext *s = vxc_priv(raw);
+    AudioCrossoverContext *s = ff_vive_crossover_priv(raw);
     return vive_cx_coefficients(s->split_bits, s->nb_splits * 4, s->coeff, s->coeff_bytes, rate, order, big);
 }
-bool vxc_close(uint64_t raw)
+bool ff_vive_crossover_close(uint64_t raw)
 {
-    AudioCrossoverContext *s = vxc_priv(raw);
+    AudioCrossoverContext *s = ff_vive_crossover_priv(raw);
     av_freep(&s->fdsp);
     av_freep(&s->coeff);
     av_freep(&s->history);
     return true;
 }
-bool vxc_downstream(uint64_t raw, uint64_t index, uint64_t *status)
+bool ff_vive_crossover_downstream(uint64_t raw, uint64_t index, uint64_t *status)
 {
-    *status = ff_outlink_get_status(vxc_ctx(raw)->outputs[index]);
+    *status = ff_outlink_get_status(ff_vive_crossover_ctx(raw)->outputs[index]);
     return true;
 }
-bool vxc_stop(uint64_t raw, uint64_t status) { ff_inlink_set_status(vxc_ctx(raw)->inputs[0],status); return true; }
-bool vxc_receive(uint64_t raw, uint64_t *input, uint64_t *samples, uint64_t *pts, uint64_t *status)
+bool ff_vive_crossover_stop(uint64_t raw, uint64_t status) { ff_inlink_set_status(ff_vive_crossover_ctx(raw)->inputs[0],status); return true; }
+bool ff_vive_crossover_receive(uint64_t raw, uint64_t *input, uint64_t *samples, uint64_t *pts, uint64_t *status)
 {
     AVFrame *in = NULL;
-    *status = ff_inlink_consume_frame(vxc_ctx(raw)->inputs[0],&in);
+    *status = ff_inlink_consume_frame(ff_vive_crossover_ctx(raw)->inputs[0],&in);
     *input = (uintptr_t)in;
     *samples = in ? in->nb_samples : 0;
     *pts = in ? in->pts : AV_NOPTS_VALUE;
     return true;
 }
-bool vxc_issue(uint64_t raw, uint64_t index, uint64_t count, uint64_t pts)
+bool ff_vive_crossover_issue(uint64_t raw, uint64_t index, uint64_t count, uint64_t pts)
 {
-    AVFrame *f = ff_get_audio_buffer(vxc_ctx(raw)->outputs[index], count);
+    AVFrame *f = ff_get_audio_buffer(ff_vive_crossover_ctx(raw)->outputs[index], count);
     if (!f) return false;
     f->pts = pts;
-    vxc_priv(raw)->frames[index] = f;
+    ff_vive_crossover_priv(raw)->frames[index] = f;
     return true;
 }
 typedef struct {
@@ -101,56 +101,56 @@ typedef struct {
     AudioCrossoverContext *settings;
     unsigned bands;
 } VCrossJob;
-bool vxc_render(uint64_t key, uint64_t ch)
+bool ff_vive_crossover_render(uint64_t key, uint64_t ch)
 {
     VCrossJob *j = (VCrossJob *)(uintptr_t)key;
     AudioCrossoverContext *s = j->settings;
     return vive_cx_channel((uintptr_t)&j->audio, ch, s->gain_bits, 4*j->bands,
                            av_float2int(s->level_in), s->order_opt, HAVE_BIGENDIAN);
 }
-static int vxc_worker(AVFilterContext *ctx, void *arg, int index, int workers)
+static int ff_vive_crossover_worker(AVFilterContext *ctx, void *arg, int index, int workers)
 {
     VCrossJob *job = arg;
     return vive_cx_slice((uintptr_t)job, job->audio.input->ch_layout.nb_channels, index, workers) ? 0 : AVERROR_BUG;
 }
-bool vxc_process(uint64_t raw, uint64_t input, uint64_t workers)
+bool ff_vive_crossover_process(uint64_t raw, uint64_t input, uint64_t workers)
 {
-    AVFilterContext *ctx = vxc_ctx(raw);
+    AVFilterContext *ctx = ff_vive_crossover_ctx(raw);
     AudioCrossoverContext *s = ctx->priv;
-    VCrossJob j = { .audio = {vxc_frame(input), s->frames, s->coeff, s->history, s->stride, s->fdsp},
+    VCrossJob j = { .audio = {ff_vive_crossover_frame(input), s->frames, s->coeff, s->history, s->stride, s->fdsp},
                     .settings = s, .bands = ctx->nb_outputs };
-    return ff_filter_execute(ctx, vxc_worker, &j, NULL, workers) >= 0;
+    return ff_filter_execute(ctx, ff_vive_crossover_worker, &j, NULL, workers) >= 0;
 }
-bool vxc_drop_out(uint64_t raw, uint64_t index) { av_frame_free(&vxc_priv(raw)->frames[index]); return true; }
-bool vxc_forward(uint64_t raw, uint64_t index, uint64_t *status)
+bool ff_vive_crossover_drop_out(uint64_t raw, uint64_t index) { av_frame_free(&ff_vive_crossover_priv(raw)->frames[index]); return true; }
+bool ff_vive_crossover_forward(uint64_t raw, uint64_t index, uint64_t *status)
 {
-    AudioCrossoverContext *s = vxc_priv(raw);
+    AudioCrossoverContext *s = ff_vive_crossover_priv(raw);
     AVFrame *f = s->frames[index];
     s->frames[index] = NULL;
-    *status = ff_filter_frame(vxc_ctx(raw)->outputs[index], f);
+    *status = ff_filter_frame(ff_vive_crossover_ctx(raw)->outputs[index], f);
     return true;
 }
-bool vxc_drop_in(uint64_t raw) { AVFrame *f = vxc_frame(raw); av_frame_free(&f); return true; }
-bool vxc_ack(uint64_t raw, uint64_t *done, uint64_t *status, uint64_t *time)
+bool ff_vive_crossover_drop_in(uint64_t raw) { AVFrame *f = ff_vive_crossover_frame(raw); av_frame_free(&f); return true; }
+bool ff_vive_crossover_ack(uint64_t raw, uint64_t *done, uint64_t *status, uint64_t *time)
 {
     int rc = 0;
     int64_t pts = AV_NOPTS_VALUE;
-    *done = ff_inlink_acknowledge_status(vxc_ctx(raw)->inputs[0], &rc, &pts);
+    *done = ff_inlink_acknowledge_status(ff_vive_crossover_ctx(raw)->inputs[0], &rc, &pts);
     *status = rc;
     *time = pts;
     return true;
 }
-bool vxc_finish(uint64_t raw, uint64_t index, uint64_t status, uint64_t pts)
+bool ff_vive_crossover_finish(uint64_t raw, uint64_t index, uint64_t status, uint64_t pts)
 {
-    ff_outlink_set_status(vxc_ctx(raw)->outputs[index], status, pts);
+    ff_outlink_set_status(ff_vive_crossover_ctx(raw)->outputs[index], status, pts);
     return true;
 }
-bool vxc_wanted(uint64_t raw, uint64_t index, uint64_t *yes)
+bool ff_vive_crossover_wanted(uint64_t raw, uint64_t index, uint64_t *yes)
 {
-    *yes = ff_outlink_frame_wanted(vxc_ctx(raw)->outputs[index]);
+    *yes = ff_outlink_frame_wanted(ff_vive_crossover_ctx(raw)->outputs[index]);
     return true;
 }
-bool vxc_request(uint64_t raw) { ff_inlink_request_frame(vxc_ctx(raw)->inputs[0]); return true; }
+bool ff_vive_crossover_request(uint64_t raw) { ff_inlink_request_frame(ff_vive_crossover_ctx(raw)->inputs[0]); return true; }
 
 static av_cold int init(AVFilterContext *ctx)
 {

@@ -8,8 +8,8 @@ places dst history:mutbytes
 places: word
 arithmetic wrapping
 
-extern c gain_plane job channel source target gain negate = vxc_gain_plane
-extern c filter_plane job channel source target bank pair stages = vxc_filter_plane
+extern c gain_plane job channel source target gain negate = ff_vive_crossover_gain_plane
+extern c filter_plane job channel source target bank pair stages = ff_vive_crossover_filter_plane
 
 fragment Decode32(value, bits)
   fp.from_bits value bits ?
