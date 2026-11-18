@@ -11,7 +11,7 @@ ROOTS = (*PIXELS, "mjpeg_output_frame")
 
 def library(link, compiler, cc, runtime):
     link.mkdir(parents=True, exist_ok=True)
-    for header in ("mjpeg_output.h", "output_adapter.h"):
+    for header in ("mjpeg_output.h", "mjpeg_output_adapter.h"):
         shutil.copyfile(HERE / header, link / header)
     render = HERE / "render.vive"
     return archive_exports(link, compiler, runtime, cc, "mjpeg_output.h", "libvive_mjpeg_output.a",

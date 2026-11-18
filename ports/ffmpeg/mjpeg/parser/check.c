@@ -4,7 +4,7 @@
 #include "libavutil/mem.h"
 #include "libavcodec/mjpeg_parser.c"
 #define jpeg_parse selected_parse
-#include "parser_adapter.h"
+#include "mjpeg_parser_adapter.h"
 #undef jpeg_parse
 
 static unsigned seed = 0x4652414d;

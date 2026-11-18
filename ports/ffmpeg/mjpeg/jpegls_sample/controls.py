@@ -11,8 +11,9 @@ from mjpeg.jpegls_state.controls import compare
 from mjpeg.jpegls_state.media import decode, reference
 from mjpeg.registered_control import changed_binary
 
-EDITS = {"gradient": ("mul value q0 81", "mul value q0 9"),
-         "run-interruption": ("lt b a -> negate positive", "lt a b -> negate positive")}
+PREDICTION = "../jpegls_decode/rows/prediction.vive"
+EDITS = {"gradient": (PREDICTION, "value = q0 * 81", "value = q0 * 9"),
+         "run-interruption": ("sample.vive", "error = if b < a", "error = if a < b")}
 
 
 if __name__ == "__main__":
@@ -28,7 +29,7 @@ if __name__ == "__main__":
     result={}
     for name,change in EDITS.items():
         mutant=changed_binary(a.product.resolve(),a.source.resolve(),a.core.resolve(),(a.work/name).resolve(),
-                              GROUPS,("sample.vive",*change),"jpeglsdec",a.cc,a.local,a.sanitize)
+                              GROUPS,change,"jpeglsdec",a.cc,a.local,a.sanitize,imports=(PREDICTION,))
         rows={}
         for film in films:
             info,error,oracle=reference(a.reference,film)

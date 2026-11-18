@@ -1,173 +1,38 @@
-# The AArch64 simple-IDCT constants and narrowing/rounding rules come from
-# FFmpeg 8.1.1 simple_idct_template.c and aarch64/simple_idct_neon.S.
-# Copyright (c) 2001 Michael Niedermayer, 2008 Mans Rullgard,
-# and 2017 Matthieu Bouron. The x86 12-bit profile follows simple_idct10.asm
-# and simple_idct10_template.asm, copyright 2011 Ronald S. Bultje.
-# LGPL-2.1-or-later; see ../upstream/licenses/.
-
-# FFmpeg 8.1.1 simple 8-bit IDCT: the seven documented Q14 constants,
-# arrayed by output position. W4=16383 applies to both k=0 and k=4.
-private table jpeg_stock_basis u16
-  16383 22725 21407 19266 16383 12873 8867 4520
-  16383 19266 8867 61016 49153 42811 44129 52663
-  16383 12873 56669 42811 49153 4520 21407 19266
-  16383 4520 44129 52663 16383 19266 56669 42811
-  16383 61016 44129 12873 16383 46270 56669 22725
-  16383 52663 56669 22725 49153 61016 21407 46270
-  16383 46270 8867 4520 49153 22725 44129 12873
-  16383 42811 21407 46270 16383 52663 8867 61016
-end
-
-private table jpeg_stock12_basis u32
-  32767 45451 42813 38531 32767 25746 17734 9041
-  32767 38531 17734 4294958255 4294934529 4294921845 4294924483 4294941550
-  32767 25746 4294949562 4294921845 4294934529 9041 42813 38531
-  32767 9041 4294924483 4294941550 32767 38531 4294949562 4294921845
-  32767 4294958255 4294924483 25746 32767 4294928765 4294949562 45451
-  32767 4294941550 4294949562 45451 4294934529 4294958255 42813 4294928765
-  32767 4294928765 17734 9041 4294934529 45451 4294924483 25746
-  32767 4294921845 42813 4294928765 32767 4294941550 17734 4294958255
-end
-
-# Q14 x86 high-depth basis. W3=19265 and W4=16384 in both passes.
-private table jpeg_x86_12_basis u16
-  16384 22725 21407 19265 16384 12873 8867 4520
-  16384 19265 8867 61016 49152 42811 44129 52663
-  16384 12873 56669 42811 49152 4520 21407 19265
-  16384 4520 44129 52663 16384 19265 56669 42811
-  16384 61016 44129 12873 16384 46271 56669 22725
-  16384 52663 56669 22725 49152 61016 21407 46271
-  16384 46271 8867 4520 49152 22725 44129 12873
-  16384 42811 21407 46271 16384 52663 8867 61016
-end
-
+# JPEG applies its level shift before the common inverse cosine transform
+# and stores unsigned samples in the standalone decoder's coefficient owner.
+import ../idctdsp/basis.vive
+import ../idctdsp/layout.vive
 places: word
-
 namespace jpeg
-
-private fn weight(edit index, weights)
-  if weights == 0
-    invoke jpeg_x86_12_basis index ?
-    sext index index 16
-    return
-  if weights == 8
-    invoke jpeg_stock_basis index ?
-    sext index index 16
-    return
-  invoke jpeg_stock12_basis index ?
-  sext index index 32
-
 arithmetic wrapping
 
-private fn saturate16(edit value)
-  if (value + 32768) < 65536
-    value = value
-    return
-  if value < 0x8000000000000000
-    value = 32767
-    return
-  value = 0xffffffffffff8000
-  return
-
-# In mode 0, AArch64's simple-IDCT widens each multiply, narrows the rounded row to an
-# int16, then uses the 32*W4 column bias and clips storage to an unsigned byte.
-# Mode 2 reproduces the scalar simple-IDCT row shortcut and widened column bias.
-# Mode 3 follows x86 SSE2/AVX, including signed row saturation and a
-# wrapping word-sized column bias. JPEG supplies its level shift before IDCT.
 fn idct_stock edit block:owner method precision
-  weights, rowshift, colshift, colbias, rowround, maximum = precision, 11, 20, 32, 1024, 255
-  guard precision != 8 else offsets
-  maximum, colbias = 4095, 2
+  profile = 0
   if method == 3
-    weights, rowshift, colshift, rowround = 0, 15, 16, 16384
-    goto offsets
-  rowshift, colshift, rowround = 16, 17, 32768
-  offsets:
-  value = block[0]?
-  value += 4 << precision
-  invoke saturate16 value ?
-  block[0] = value
-  y = 0
-  repeat
-    x = 0
-    guard weights != 0 else row_x
-    if precision != 12
-      guard method != 0 else row_x
-    first = y << 3
-    k = 1
-    repeat
-      value = block[first + k]?
-      sext value value 16
-      guard value == 0 else row_x
-      k += 1
-    until k >= 8
-    value = block[first]?
-    sext value value 16
-    if precision == 8
-      value <<= 3
-      goto sparse_value
-    value += 1
-    sar value value 1 32
-    sparse_value:
-    sext value value 16
-    first += 64
-    sparse_copy:
-    block[first + x] = value
-    x += 1
-    guard x < 8 -> sparse_copy, next_row
-    row_x:
-    k, sum = 0, rowround
-    repeat
-      value = block[(y << 3) + k]?
-      sext value value 16
-      basis = (x << 3) + k
-      weight(edit basis, weights)?
-      value *= basis
-      sum += value
-      k += 1
-    until k >= 8
-    sar sum sum rowshift 32
-    if method == 3
-      invoke saturate16 sum ?
-      goto row_store
-    sext sum sum 16
-    row_store:
-    at = y << 3
-    block[at + x + 64] = sum
-    x += 1
-    guard x >= 8 else row_x
-    next_row:
-    y += 1
-  until y >= 8
-  y = 0
-  repeat
-    x = 0
-    repeat
-      sum = k = 0
-      repeat
-        value = block[(k << 3) + x + 64]?
-        guard k == 0 else multiply
-        value += colbias
-        if method != 3
-          guard precision != 12, method != 2 else multiply
-        sext value value 16
-        multiply:
-        basis = (y << 3) + k
-        weight(edit basis, weights)?
-        value *= basis
-        sum += value
-        k += 1
-      until k >= 8
-      sar sum sum colshift 32
-      guard sum > maximum else publish
-      if sum < 0x8000000000000000
-        sum = maximum
-        goto publish
-      sum = 0
-      publish:
-      i = (y << 3) + x
-      block[i] = sum
-      x += 1
-    until x >= 8
-    y += 1
-  until y >= 8
+    profile = 2
+  else
+    if method == 0 && precision == 8
+      profile = 1
+  weights,row_shift,col_shift,bias = idct_basis_plan(precision,0,profile)?
+  dc = block[0]?
+  dc += 4 << precision
+  idct_basis_saturate16(edit dc)?
+  block[0] = dc
+  for y in 0..8
+    let a b c d e f g h
+    static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+      v = block[y*8+k]?
+      sext v v 16
+    p,q,r,s,t,u,v,w = idct_basis_row(precision,0,profile,weights,row_shift,a,b,c,d,e,f,g,h)?
+    static for (x,value) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
+      block[64+y*8+x] = value
+  maximum = (1 << precision) - 1
+  for x in 0..8
+    let a b c d e f g h
+    static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+      v = block[64+k*8+x]?
+    a = idct_basis_dc(precision,profile,bias,a)?
+    p,q,r,s,t,u,v,w = idct_basis_column(weights,col_shift,0,a,b,c,d,e,f,g,h)?
+    static for (y,value) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
+      pixel = idct_clip(value,maximum)?
+      block[y*8+x] = pixel

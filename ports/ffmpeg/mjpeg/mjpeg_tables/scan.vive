@@ -25,9 +25,10 @@ private fn scan_tag src edit pos byte
 
 # MJPEG and MXPEG both call this on the remaining packet. An absent marker
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
-fn find_marker src -> used marker
+fn find_marker_from src offset -> used marker
   n = src.len
-  tag = start = 0
+  start = offset
+  tag = 0
   search:
   hit = byte_find(.., 255)?
   pos = hit
@@ -42,6 +43,9 @@ fn find_marker src -> used marker
   return
   absent:
   marker, used = 0, n
+
+fn find_marker src -> used marker
+  used, marker = find_marker_from(src, 0)?
 
 # A stuffed FF00 emits one FF. A restart marker is consumed, while the
 # following ordinary marker is left for the outer frame parser.
