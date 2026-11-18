@@ -712,7 +712,19 @@
     "limits": [
       "No module/count/loop permission in S027; trusted internal provenance is not an unforgeable proof.",
       "No new full, archive, browser, performance, size, token, native theorem or database parity."
-    ]
+    ],
+    "integration": {
+      "revision": "8ccab68ea8d4b3a79068425c916a626f21e49c34",
+      "peer": "9e60115d7",
+      "paths": 11,
+      "scope": "artifact catalog and FFmpeg port qualification only; no compiler/package/Surface-std/spec overlap",
+      "checks": {
+        "actual_exit": 0,
+        "methods": 3,
+        "unittest_seconds": 3.246,
+        "tools_source": "f536b14a56d68b408a6f28dc52177428eae663fc"
+      }
+    }
   },
   "history": {
     "index": "surface/history/README.md",

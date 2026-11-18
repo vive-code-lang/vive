@@ -62,6 +62,12 @@ It predates S026/S027. Receipts remain in
 `.research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local`.
 Do not relabel that earlier full as a fresh qualification of later features.
 
+
+Peer integration `8ccab68ea` preserves Jeff FFmpeg qualification through
+`9e60115d7` (11 artifact/port paths, no compiler/package/Surface-std/spec
+changes). Three affected component methods pass exit0/3.246s with unchanged
+f536 tools. Peer performance evidence retains its own scope.
+
 ## Next executable work
 
 Continue modular non-count/non-loop compound failure scopes. Existing graph
