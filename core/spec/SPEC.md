@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.299 / contract 311.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b406e97c0f79ce8c64a208442599f151012accfc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.300 / contract 312.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b406e97c0f79ce8c64a208442599f151012accfc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -558,7 +558,8 @@ Surface [S-OUTCOME-027](../../surface/spec/SPEC.md#s-outcome-027) carries the
 existing successful standalone marked FailureScopes profile through Frontend,
 Pipeline and Ownership, defaulting to no compound-policy permission elsewhere.
 Its original cohort excludes module/count/loop flags; S028 separately extends
-only modular scopes while retaining count/loop denial. This provenance
+only modular scopes while retaining count/loop denial. S029 separately permits
+only an exact standalone outer count body. This provenance
 is trusted internal data, not an unforgeable certificate or native theorem;
 per-function/site/type/purity, ordinary-duty, nominal/finalizer, producer-map,
 owner-limit and complete ordered-state checks remain the actual site authority.
@@ -569,8 +570,8 @@ keep/replace ordering, raw-trap cleanup and fresh vectors retain their semantics
 A malformed ordinary terminal payload traps even under keep; an already trapped
 cleanup does not acquire new ignored-payload guards. Consumed duties cannot be
 finalized again. Lexical policy/error/resource restrictions and all pending,
-retained, operand, carrier, module profiles beyond S028, count/loop and helper
-exclusions remain.
+retained, operand, carrier, module profiles beyond S028, count/loop outside
+S029 and helper exclusions remain.
 No Model, lowerer, Core instruction, ABI, provider schema or theorem changes.
 The [qualification](../../surface/tests/resources/compound-failure-scopes/QUALIFIED.md) preserves the two exact old keep actors
 and separates finite actual finalization/liveness from modeled custody and
@@ -588,14 +589,35 @@ of a root same-named Bool helper or shared physical carrier. Closed scalar
 wrapper APIs do not expose private owners, finalizers or aggregate types.
 The existing linked function and complete cleanup stack retain guarded ordinary
 errors, keep/replace precedence, raw traps, snapshots and graph freshness.
-Direct/package/default and count/loop compound routes gain no admission, and
-public owning ABI remains unchanged. A separate lowerer constructor-identity fix
+Direct/package/default and modular count/loop compound routes gain no admission;
+S029 separately qualifies only its exact standalone count body. Public owning
+ABI remains unchanged. A separate lowerer constructor-identity fix
 restores qualified ordinary Err cleanup for already-admitted modular controls
 before the Check-only permission extension. Model, Core instructions, grammar,
 native ABI, provider dependencies and theorem boundaries remain unchanged. The separate
 [qualification](../../surface/tests/resources/modular-compound-scopes/QUALIFIED.md) distinguishes eight inherited literals
 from fresh modular observations and excludes scalar-padding proof or performance
 claims. Earlier standalone S027 evidence keeps its original pins.
+
+Surface [S-OUTCOME-029](../../surface/spec/SPEC.md#s-outcome-029) combines
+trusted admitted standalone marked count provenance with a separate local fact
+true only inside an outermost count BODY. Global usesCount alone grants no loop
+authority. Both headers, nested loop bodies, unrelated while bodies and sites outside/after the
+outermost count remain excluded. A sibling statement after an inner loop retains
+its enclosing outer-count-body context; this is structural, not a mutable runtime
+flag. Existing iterationBody acquisition meaning is unchanged,
+as are default denial, scalar caller/helper profiles, typed-site authority,
+ordinary duties, exact origins/masks, owner limits and ordered loop-edge custody.
+
+Core reuses existing count control flow, vectors, complete cleanup state and
+keep/replace/raw-trap behavior. No Model, lowerer, Core instruction, Profile
+schema, grammar, ABI or provider grant changes. The old modular empty-count/
+post-outermost-count refusal remains unchanged. The [qualification](../../surface/tests/resources/count-compound-scopes/QUALIFIED.md)
+preserves the first endpoint fixture failure and two additive Count conversions,
+separating static route controls, sixteen manual runtime histories, actual
+callback/liveness and modeled custody. Scalar totals do not expose all inactive
+padding; terminal-tail planning supplies no new counted-compound theorem or
+required rewrite. Earlier module/standalone receipts retain their original pins.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

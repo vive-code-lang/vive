@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 300 / contract 312 - compound scopes in outer count bodies
+
+S-OUTCOME-029 requires both admitted standalone marked count provenance and an
+independent local fact true only inside the actual outermost count BODY. It does
+not repurpose iterationBody or infer local permission from global usesCount.
+Headers, nested/while bodies, sites outside/after the outermost count and
+modular count sites stay excluded. Later sibling statements inside the outer
+count body retain its enclosing structural context after nested loops. Existing
+exact duties/custody/loop edges, caller limits, profiles and budgets remain.
+The old modular empty-count/post-outermost-count negative is unchanged. Two Count(endpoint)
+fixture corrections and the first S_TYPE baseline remain separate from permission
+and frozen runtime expectations. Model, lowerer, Core IR, grammar, Profile schema,
+ABI and provider authority are unchanged.
+
+The original11-file packetb9b440f15 remains unchanged. Main25 old-gate statuses pass withtools6c407; an extra boundary baseline first passes the unrelated-while pair then rejects its invalid Positive-domain header control with S_TYPE. Additive Count(endpoint) conversions on both sides of exactly two header recipes preserve five other rows; correctedseven paired boundary checks pass before permission at83cd40865. Firstbuild34ab exits1/9.406s on a Lean record-update layout; source-only78826afa8 flattens that update with unchanged predicates. Corrected all-five build at7a4b6cc17 exits0/71.896s and40 focused methods pass0/16.143s, including genuine default/profile/header/nested/while/post-outer-count guards and unchanged modular route fixture. At source3a195d472/tools7a4, runtime receiver/supervisor0 checks334 expected statuses:333zero and one expected missing-grant refusal,64 Reference/128 native observations and56 maps over16 independent manual histories/three input-only provider configurations. Zero/repeated iterations, break/continue, selected raw traps, in-loop/after-loop ordinary errors and terminal propagation preserve exact results/sentinels, B/A closure once, finalizer counts and no live resources. All16 owned ELF hosts retire. The count-profile fact and local structural body fact grant no general loop authority; Model/lowerer/CoreIR/grammar/Profile schema/ABI/provider stay unchanged. Prior3016 full retains its older pins; no new full/archive/browser/performance/size/token/native theorem claim.
+See [qualification](../../surface/tests/resources/count-compound-scopes/QUALIFIED.md) for exact pins and pending checks.
+
 ## Draft 299 / contract 311 - admitted modular compound scopes
 
 S-OUTCOME-028 removes only S027's module-scope route fence. The same admitted

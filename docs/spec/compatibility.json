@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.299",
+  "edition": "0.1-draft.300",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 311,
+  "contract_revision": 312,
   "core_reviewed_commit": "b406e97c0f79ce8c64a208442599f151012accfc",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13158,6 +13158,108 @@
       },
       "evidence": [
         ".research-cache/evidence/modular-compound-scopes-linux-20261118-local"
+      ]
+    },
+    "count_compound_scopes": {
+      "rule": "S-OUTCOME-029",
+      "status": "bounded-outer-count-source-core-reference-native-qualified",
+      "implementation_revision": "78826afa8982e181707067ad58a167904cd6b39f",
+      "packet_revision": "b9b440f15578cff3ddba678218328cd0df124c22",
+      "guide": "surface/tests/resources/count-compound-scopes/QUALIFIED.md",
+      "packet": "surface/tests/resources/count-compound-scopes/PROPOSAL.md",
+      "cases": "surface/tests/resources/count-compound-scopes/CASES.json",
+      "selected_api": "surface/tests/resources/count-compound-scopes/API-SELECTION.json",
+      "route_cases": "surface/tests/resources/count-compound-scopes/ROUTE-ADOPTION.json",
+      "original_route_cases": "surface/tests/resources/count-compound-scopes/ROUTE-CASES.json",
+      "raw_route": "surface/tests/resources/count-compound-scopes/RawRouteAdopted.lean",
+      "original_raw_route": "surface/tests/resources/count-compound-scopes/RawRoute.lean",
+      "route_notes": "surface/tests/resources/count-compound-scopes/ROUTE-NOTES.md",
+      "scope": "Standalone marked usesCount/loopScope !module provenance plus private local fact true only actual outermost .count BODY (no enclosing loop). Headers/nested-loop bodies/while contexts, sites outside or after the outermost count and unrelated functions remain denied. Later sibling statements still inside the outer count body retain its immutable structural context; iterationBody acquisition authority is independent.",
+      "compatibility": "Check-context only; no Model/lowerer/Core/grammar/Profile/ABI/provider/owner-phase/budget change. Existing exact typed-site/duty/origin/mask/ordered loop-edge checks and helper/caller profiles retained. Old modular empty-count/post-outermost-count negative unchanged, no language adoption.",
+      "observations": "Sixteen manual record/named histories, zero/repeated iterations, break/continue, selected later-lap trap and ordinary terminal cleanup. Two Count(endpoint) fixture repairs preserve original rows, Source/runtime expectations and first failure. Scalar totals do not prove full padding.",
+      "qualification": "The original11-file packetb9b440f15 remains unchanged. Main25 old-gate statuses pass withtools6c407; an extra boundary baseline first passes the unrelated-while pair then rejects its invalid Positive-domain header control with S_TYPE. Additive Count(endpoint) conversions on both sides of exactly two header recipes preserve five other rows; correctedseven paired boundary checks pass before permission at83cd40865. Firstbuild34ab exits1/9.406s on a Lean record-update layout; source-only78826afa8 flattens that update with unchanged predicates. Corrected all-five build at7a4b6cc17 exits0/71.896s and40 focused methods pass0/16.143s, including genuine default/profile/header/nested/while/post-outer-count guards and unchanged modular route fixture. At source3a195d472/tools7a4, runtime receiver/supervisor0 checks334 expected statuses:333zero and one expected missing-grant refusal,64 Reference/128 native observations and56 maps over16 independent manual histories/three input-only provider configurations. Zero/repeated iterations, break/continue, selected raw traps, in-loop/after-loop ordinary errors and terminal propagation preserve exact results/sentinels, B/A closure once, finalizer counts and no live resources. All16 owned ELF hosts retire. The count-profile fact and local structural body fact grant no general loop authority; Model/lowerer/CoreIR/grammar/Profile schema/ABI/provider stay unchanged. Prior3016 full retains its older pins; no new full/archive/browser/performance/size/token/native theorem claim.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 25,
+          "source": "b9b440f15578cff3ddba678218328cd0df124c22",
+          "tools_source": "6c407d5e5f52d2d4714372e73a4031e96423d835"
+        },
+        "boundary_baseline": {
+          "actual_exit": 0,
+          "rows": 7,
+          "source": "83cd40865630b2cb943de200571f048bc398f29f",
+          "tools_source": "6c407d5e5f52d2d4714372e73a4031e96423d835"
+        },
+        "build_first": {
+          "revision": "34ab89c11a5fb8370f5c6a246c9d076d9f546c7c",
+          "tools_source_declared": null,
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 9.406390301999636,
+          "head_after": "34ab89c11a5fb8370f5c6a246c9d076d9f546c7c",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "failed"
+        },
+        "build": {
+          "revision": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 71.89590868103551,
+          "head_after": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "tools_source_declared": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 16.33210528997006,
+          "head_after": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "methods": 40,
+          "unittest_seconds": 16.143,
+          "status": "passed"
+        },
+        "runtime": {
+          "revision": "3a195d472863a1b96da7f005ef4b37037850fe4f",
+          "tools_source_declared": "7a4b6cc1755fe3646e842ed2a66f4a45448c571b",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 237.26154530304484,
+          "head_after": "3a195d472863a1b96da7f005ef4b37037850fe4f",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "first_boundary_baseline": {
+          "actual_exit": 1,
+          "preserved": true,
+          "partial": "unrelated while pair passed; next count-header control failed S_TYPE because Positive endpoint has lower2",
+          "correction": "ROUTE-ADOPTION adds Count(endpoint) to both sides of exactly two header recipes; all other5 rows and Source histories unchanged"
+        },
+        "runtime_counts": {
+          "commands": 334,
+          "exit0": 333,
+          "expected_exit1": 1,
+          "Reference": 64,
+          "native": 128,
+          "ELFs": 16,
+          "maps": 56,
+          "provider_configs": 3,
+          "contextual_histories": 16
+        },
+        "retirement": {
+          "count": 16,
+          "allocated_bytes": 430080,
+          "logical_bytes": 380272
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/count-compound-scopes-linux-20261118-local"
       ]
     }
   }

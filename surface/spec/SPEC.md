@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.299 / contract 311.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b406e97c0f79ce8c64a208442599f151012accfc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.300 / contract 312.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b406e97c0f79ce8c64a208442599f151012accfc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3579,7 +3579,8 @@ No new theorem, performance, size, token or whole-agent claim follows.
 record/Result/named-outcome match sites MAY preserve keep/replace duties only
 through the successfully admitted standalone marked FailureScopes profile whose
 module-scope, count and loop-scope flags are false. S028 separately extends
-only the module-scope flag while retaining count/loop denial. The compiler MUST carry the
+only the module-scope flag while retaining count/loop denial. S029 separately
+permits only its exact standalone outer count-body context. The compiler MUST carry the
 profile returned for that same original lexical graph from Frontend through
 Pipeline to Ownership. Every other entry route defaults to no permission;
 direct/package checks MUST retain the compound-policy fence without that route.
@@ -3600,7 +3601,8 @@ Existing lexical admission remains mandatory: uniform policy within a function,
 private resource declarations, an enclosing exact Result error contract and the
 current no-incoming-owner/complete-propagation rules. Mixed policies, public
 resource graphs, excluded operation units, modular profiles beyond S028 and
-count/loop profiles gain no permission. Existing retained/pending/operand/product/owning/nested-outcome
+count/loop profiles outside S029 gain no permission. Existing
+retained/pending/operand/product/owning/nested-outcome
 restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
 and every-node/projected-base certificate remain unchanged. Pure aggregate-
 returning or record-argument helpers inside the subtree gain no authority.
@@ -3633,7 +3635,8 @@ correctness theorem, performance, token or whole-agent claim follows.
 **S-OUTCOME-028 - Compound joins in admitted modular failure scopes.** The S027
 route MAY retain its already-admitted marked profile when the original Source
 graph is modular. Only the additional module-scope exclusion is removed; count
-and loop-scope flags MUST still be false. The same successfully admitted original
+and loop-scope flags MUST still be false for this modular route. S029 grants no
+modular count composition. The same successfully admitted original
 lexical Profile MUST travel through Frontend, Pipeline and Ownership. Direct or
 package routes without it continue to default deny. This trusted internal route
 fact is not an unforgeable token or independently validated certificate.
@@ -3676,6 +3679,59 @@ they do not supply forged Profiles or qualify loop execution. The root Bool
 observe compound use but do not independently expose every inactive padding
 word. Standalone S027 receipts retain their original scope. No theorem,
 performance, size, token or whole-agent result follows.
+
+<a id="s-outcome-029"></a>
+**S-OUTCOME-029 - Compound scopes in an exact outer count body.** A previously
+admitted standalone marked count profile MAY preserve policy-bearing compound
+match sites only inside the actual body of an outermost count statement. The
+same original Profile MUST be marked, use count and loop scope, and not be
+modular. That trusted graph provenance is necessary but insufficient: a separate
+local checking fact MUST start false and become true only for a `.count` body
+entered with no enclosing loop context. These are trusted internal checking
+facts, not unforgeable tokens or formal theorems. No public option creates them;
+direct/package checks without admitted provenance default deny.
+
+This local fact MUST remain independent of the existing iteration-body fact
+that controls acquisition. It is cleared in every count/while header, nested
+count body, count inside while and while inside count. Unrelated while functions,
+sites outside/after the outermost count and nested count endpoints receive no
+permission from graph-wide usesCount. After a nested loop finishes checking, a
+later sibling statement still lexically inside the outermost count body uses
+that enclosing body context and remains eligible. This is an immutable structural
+checking context, not a runtime flag that remains cleared after an inner loop.
+Branches and ordinary statement-match arms inside the eligible body may retain
+its local fact. The S027/S028 non-loop route stays unchanged; this
+rule introduces no general loop capability or modular count composition.
+
+Every existing typed function/site/subtree proof, ordinary local finalizable
+duty check, exact nominal/error/finalizer/producer mask, caller owner limit and
+ordered sameState remains mandatory. Loop headers, backedges, break/continue and
+returns retain their current custody checks and scope budgets. No acquisition,
+owner phase, retained/pending/operand/product/carrier, aggregate-helper or nested-
+outcome permission is added. Pure helpers and caller/scrutinee/result profiles
+remain unchanged. Count endpoints keep their existing once-only evaluation and
+zero-based domain contract; explicit numeric conversion does not authorize a
+compound expression inside an otherwise excluded header.
+
+Existing complete vector snapshots/guards, cleanup maps, selected-arm execution,
+ordinary guarded Err/terminal `?`, keep/replace order and raw-trap cleanup remain.
+Zero iterations, repeated assignment, break/continue and a selected later-lap
+trap MUST preserve the same duties and no double finalization. The local body
+rule changes only checking context: no Model, lowerer, Core instruction, grammar,
+ABI, provider grant or new Profile field is added. Existing terminal-tail
+planning is not a new counted-compound rewrite requirement or proof.
+
+The [proposal](../../surface/tests/resources/count-compound-scopes/PROPOSAL.md),
+[manual cases](../../surface/tests/resources/count-compound-scopes/CASES.json),
+[route notes](../../surface/tests/resources/count-compound-scopes/ROUTE-NOTES.md) and
+[qualification](../../surface/tests/resources/count-compound-scopes/QUALIFIED.md) distinguish sixteen record/named histories
+from static route exclusions. The old modular empty-count/post-outermost-count candidate
+remains negative unchanged; its earlier contrary forecast is corrected additively,
+not adopted. Two endpoint-control Count conversions are fixture repairs, not new
+header permission or runtime-oracle calibration. Scalar scores observe aggregate
+use across iterations, not every internal padding word. Actual callback/liveness
+remains separate from modeled custody. No native theorem, performance, token,
+size or whole-agent result follows.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit
