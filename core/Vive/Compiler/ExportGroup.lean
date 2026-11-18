@@ -55,7 +55,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
   let symbols := entries.map Prod.snd
   options.validate symbols
   let emit ← IO.ofExcept (exporter graph symbols options.trusted options.valueRoots (← loopPolicy)
-    options.optimizer options.workspaceRoots binding (withInterface := withInterface))
+    options.optimizer options.workspaceRoots binding options.cBinding withInterface)
   if !withInterface then return ⟨entries, emit, path, #[], false⟩
   let mut sources := input.sourcePaths ++ options.inputs
   if let some file ← IO.getEnv "VIVE_LOOP_PROFILE" then

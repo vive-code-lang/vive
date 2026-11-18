@@ -82,11 +82,16 @@ structure Native.Callable where
 
 /-- Prepare workers for the specialized program after checking its foreign grants. -/
 def Native.prepareCallable (p : Checked) (proc symbol : String) (embedded byValue : Bool)
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none) : Result Native.Callable := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
+    (cBinding : Option HostView.C.Binding := none) : Result Native.Callable := do
   let decl ← Native.lookupProc p proc
   let namePrefix := if embedded then embeddedPrefix symbol else "vv_"
+  let viewABI ← match binding, cBinding with
+    | some _, some _ => throw "C host projections and Rust host bindings require separate exports"
+    | some _, none => pure HostView.ABI.callbacks
+    | none, c => pure (.direct c)
   let copied := binding.isNone && decl.decl.args.head?.any (fun s => s.live && s.ty == .owner)
-  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true) (policy := policy) (options := options) (projectedHost := binding.isSome)
+  let l ← Native.Lowering.prepare p proc namePrefix copied (admittedByteLoans := true) (policy := policy) (options := options) (viewABI := viewABI)
   if copied then
     let libs := Vive.Std.Native.link ⟨0, {}, false, false⟩ l.protocolOps
     unless libs.linked.isEmpty do throw s!"word-buffer export cannot call library operations ({String.intercalate ", " (libs.linked.map (·.name))})"
@@ -109,13 +114,14 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
     (placement : C.Placement) (tables : PreparedTables := .empty)
     (prepared : LinearByteFold.PreparedKernels := fun _ => none) (byValue := false)
     (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspace := false) (binding : Option Native.BorrowedABI.Request := none)
+    (cBinding : Option HostView.C.Binding := none)
     (describe : Native.Lowering → List C.Worker := fun _ => []) : Result C.Export := do
   checkForeignOrigins p trustedModules
   checkNativeOrigins p trustedModules
   let (embedded, inlineRoot) := match placement with
     | .external => (false, none)
     | .embedded requested => (true, if requested then some proc else none)
-  let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace binding
+  let entry ← Native.prepareCallable p proc symbol embedded byValue policy options workspace binding cBinding
   -- Scalar results are committed by the public wrapper. Keep that ABI
   -- adapter and its worker together so the temporaries can become SSA.
   let inlineRoot := if entry.fuseResultAdapter then some proc else inlineRoot
@@ -135,7 +141,8 @@ def renderExport (p : Checked) (proc symbol : String) (trustedModules : List Str
 
 /-- Check a source once and retain that origin for its subsequent exports. -/
 def prepareExports (p : Checked) (trusted : List String) (shareTables := false) (valueRoots : List String := [])
-    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) (binding : Option Native.BorrowedABI.Request := none) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
+    (policy : Loops.PolicyFile := {}) (options : Optimizer.Options := {}) (workspaceRoots : List String := []) (binding : Option Native.BorrowedABI.Request := none)
+    (cBinding : Option HostView.C.Binding := none) (withInterface := false) : Result (String → String → C.Placement → Result C.Export) := do
   let tables := PreparedTables.forExports p shareTables
   let prepared := tables.mapSuccess LinearByteFold.Analysis.ofWords
   let program := if shareTables then p.prepareRoots else p.reachableNamed
@@ -143,7 +150,7 @@ def prepareExports (p : Checked) (trusted : List String) (shareTables := false) 
   return fun proc symbol placement => do
     let (graph,named) ← program proc
     let describe := if withInterface then Native.workerProvenance originals named graph else fun _ => []
-    renderSpecialized graph proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding describe
+    renderSpecialized graph proc symbol trusted placement tables prepared.find? (valueRoots.contains symbol) policy options (workspaceRoots.contains symbol) binding cBinding describe
 
 def emitExport (p : Checked) (proc symbol : String) (trustedModules : List String := []) : Result String := do
   return (← renderExport p proc symbol trustedModules .external).code

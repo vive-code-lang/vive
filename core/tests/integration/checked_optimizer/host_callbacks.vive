@@ -1,0 +1,54 @@
+import member_fields.vive
+
+private foreign trusted nounwind proc replace c replace_rows in mode:word ok = err =
+private foreign trusted nounwind proc touch c touch_cache in key:word ok = err =
+
+private proc edit in val mode:word ok = err =
+  call replace mode else refused
+  return ok
+refused:
+  return err
+end
+
+proc after_edit in val group:Group val i:word val mode:word result?:word ok = result err =
+  locals rows:slice.Row count:word row:Row
+  field rows group Group.rows
+  len count rows
+  lt i count else refused
+  call edit mode -> refresh refresh
+refresh:
+  field rows group Group.rows
+  get row rows i else refused
+  field result row Row.visits
+  return ok
+refused:
+  return err
+end
+
+proc missed_refresh in val group:Group val mode:word result?:word ok = result err =
+  locals rows:slice.Row
+  field rows group Group.rows
+  call edit mode -> refresh read
+refresh:
+  field rows group Group.rows
+read:
+  len result rows
+  return ok
+end
+
+private proc read_cached in val row:Row val key:word result?:word ok = result err =
+  call touch key -> read read
+read:
+  field result row Row.visits
+  return ok
+end
+
+proc cached in val group:Group val key:word result?:word ok = result err =
+  locals rows:slice.Row row:Row
+  field rows group Group.rows
+  get row rows key else refused
+  call read_cached row key result else refused
+  return ok
+refused:
+  return err
+end

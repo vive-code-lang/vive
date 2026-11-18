@@ -194,23 +194,15 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     match h with
     | .field dst src record member _ =>
       let ty ← e.typeAt dst
-      let expr := if e.layout.projectedHost then HostView.Projection.readField e.layout.hostViews (r src) record member ty
-        else s!"{r src}->{HostView.C.member member}"
+      let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
     | .get dst src idx =>
-      let cell ← match ← e.typeAt dst with
-        | .host (.record name) => do
-          if e.layout.projectedHost then pure (HostView.Projection.element e.layout.hostViews (r src) (a idx) (.record name))
-          else pure (s!"&((const struct {HostView.C.tag e.layout.namePrefix name} *){r src}.data)[{a idx}]")
-        | .host .text => pure (if e.layout.projectedHost then HostView.Projection.element e.layout.hostViews (r src) (a idx) .text
-          else s!"((const vv_bytes *){r src}.data)[{a idx}]")
-        | _ => throw "expected a host slice element"
+      let .host (.slice elem) ← e.typeAt src | throw "expected a host slice"
+      let cell := e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews (r src) (a idx) elem
       let assign := s!"{r dst} = {cell};"
       return if bounded then success assign else guarded (s!"{a idx} < {r src}.len") assign
     | .textEq x y =>
-      let left := r x; let right := r y
-      if e.layout.projectedHost then return cond (s!"vv_host_text_equal({left}, {right})") yes no
-      return cond (s!"{left}.len == {right}.len && (!{left}.len || !memcmp({left}.data, {right}.data, {left}.len))") yes no
+      return cond (e.layout.viewABI.textEq (r x) (r y)) yes no
   | .scalar i instr =>
     let assign := r i ++ " = " ++ scalarExpression e.place e.arg instr ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign

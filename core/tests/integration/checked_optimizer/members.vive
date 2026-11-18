@@ -1,6 +1,4 @@
-host Detail amount:word ready:bool
-host Row label:str detail:Detail visits:word
-host Group rows:slice.Row
+import member_fields.vive
 
 proc inspect in val group:Group val groups:slice.Group val needle:str val index:word result?:word ok = result err = result
   locals alternate:Group count:word rows:slice.Row row:Row detail:Detail label:str ready:bool visits:word flag:word

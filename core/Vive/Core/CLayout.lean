@@ -71,6 +71,6 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let drops ← dropTypes.mapM (emitDrop p l plans)
   let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
   return String.intercalate "\n" ((if l.hosts.isEmpty then [] else ["#include \"host_owned_storage.h\""]) ++
-    (if l.projectedHost then HostView.Projection.declarations l.hostViews else HostView.C.declarations l.namePrefix l.hostViews) ++ hostDeclarations ++ declarations ++ prototypes ++ walk ++ drops)
+    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ declarations ++ prototypes ++ walk ++ drops)
 
 end Vive.Core.Native

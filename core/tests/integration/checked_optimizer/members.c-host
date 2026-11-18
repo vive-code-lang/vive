@@ -1,0 +1,11 @@
+include members.h
+type Group struct batch
+type Row struct sample
+type Detail struct payload
+borrow Group active
+Group.rows active.data count active.size
+Row.label name array
+Row.detail values address
+Row.visits hits
+Detail.amount amount
+Detail.ready ready

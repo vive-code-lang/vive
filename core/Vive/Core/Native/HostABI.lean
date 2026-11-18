@@ -33,12 +33,12 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if s.ty.isByteView then some (.bytes i (s.ty == .mutbytes))
   else some (.word i)
 
-private def Input.cParameters (namePrefix : String) : Input → List String
+private def Input.cParameters (layout : Layout) : Input → List String
   | .boolean i => [s!"bool x{i}"]
-  | .host i (.record name) => [s!"const struct {HostView.C.tag namePrefix name} *x{i}"]
+  | .host i (.record name) => [s!"{layout.ctype (.host (.record name))}x{i}"]
   | .host i .text => [s!"const uint8_t *p{i}", s!"size_t n{i}"]
   | .host i (.slice elem) =>
-    let element := match elem with | .record n => "struct " ++ HostView.C.tag namePrefix n | .text => "vv_bytes"
+    let element := HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?
     [s!"const {element} *p{i}", s!"size_t n{i}"]
   | .word i => [s!"uint64_t x{i}"]
   | .span i => [s!"const uint64_t *p{i}", s!"size_t n{i}"]
@@ -50,7 +50,7 @@ structure ValueSignature where
 
 /-- The caller owns the supplied storage. Each result is a writable word,
     so it must be disjoint from every other result and every nonempty view. -/
-private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
+private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (results : List String)
     (fixedReads : Bool) (minimum : Option (LoadRuns.EntryMinimum proc)) (failure : String) : List String := Id.run do
   if views.isEmpty && results.length == 1 then return []
   let wordRange := fun n => n ++ ", sizeof *" ++ n
@@ -60,21 +60,34 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
   let resultRows := ByteRanges.guardRows (fun _ => true) results
   let guards := resultRows.flatMap fun (n, rest) =>
     reject (invalid (wordRange n)) :: rest.map (fun b => reject (overlaps (wordRange n) (wordRange b)))
-  let spanSizes := views.flatMap fun (s, i) =>
-    if s.ty matches .host (.slice _) then
-      [reject (s!"n{i} > SIZE_MAX / sizeof *p{i}")]
-    else if s.ty != .span then [] else
-      let n := toString i
+  let mut sizeGuards := #[]
+  let mut footprints := #[]
+  for (s,i) in views do
+    let p := s!"p{i}"
+    let n := s!"n{i}"
+    let x := s!"x{i}"
+    match s.ty with
+    | .host (.record name) =>
+      let root := x ++ ", sizeof *" ++ x
+      let footprint := layout.viewABI.cBinding?.bind (HostView.C.footprint? · layout.hostViews name x)
+      if let some fp := footprint then
+        sizeGuards := sizeGuards.push (reject (invalid root))
+        for test in fp.invalid do sizeGuards := sizeGuards.push (reject test)
+        for range in fp.ranges do footprints := footprints.push (false, range)
+      else footprints := footprints.push (false, root)
+    | .host (.slice _) =>
+      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p}")
+      footprints := footprints.push (false, s!"{p}, {n} * sizeof *{p}")
+    | .span =>
       let (helper, bound) := match minimum.filter (·.source == i) with
         | some m => ("vv_word_span_required", ", UINT64_C(" ++ toString (LoadRuns.maximum m.group.reads) ++ ")")
         | none => ("vv_word_span_size", "")
-      ["  size_t b" ++ n ++ ";", reject ("!" ++ helper ++ "(p" ++ n ++ ", n" ++ n ++ bound ++ ", &b" ++ n ++ ")")]
-  let rows := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views
-  let viewRange := fun (s : Slot) (i : Nat) => match s.ty with
-    | .host (.record _) => s!"x{i}, sizeof *x{i}"
-    | .host (.slice _) => s!"p{i}, n{i} * sizeof *p{i}"
-    | .span => s!"p{i}, b{i}"
-    | _ => s!"p{i}, n{i}"
+      sizeGuards := (sizeGuards.push s!"  size_t b{i};").push (reject s!"!{helper}({p}, {n}{bound}, &b{i})")
+      footprints := footprints.push (false, s!"{p}, b{i}")
+    | _ => footprints := footprints.push (s.ty == .mutbytes, s!"{p}, {n}")
+  let spanSizes := sizeGuards.toList
+  let regions := footprints.toList
+  let rows := ByteRanges.guardRows Prod.fst regions
   let pairs := resultRows.foldl (fun n row => n + row.2.length) 0 +
     rows.foldl (fun n row => n + results.length + row.2.length) 0
   let cached := fun (_ : Unit) =>
@@ -86,27 +99,26 @@ private def guardHostRanges (views : List (Slot × Nat)) (results : List String)
     let viewName := fun (i : Nat) => "p" ++ toString i
     -- Validate each pair as soon as both endpoints are available.
     let words := ByteRanges.guardRows (fun _ => true) results.reverse
-    let inputs := ByteRanges.guardRows (fun (s, _) => s.ty == .mutbytes) views.reverse
+    let inputs := ByteRanges.guardRows (fun (r, _) => r.1) regions.zipIdx.reverse
     let wordChecks := words.reverse.flatMap fun (name, prior) =>
       openRange name (wordRange name) ++ prior.map (checkPair name)
-    let inputChecks := inputs.reverse.flatMap fun ((s, i), prior) =>
+    let inputChecks := inputs.reverse.flatMap fun (((_, range), i), prior) =>
       let name := viewName i
-      openRange name (viewRange s i) ++ results.map (checkPair name) ++
+      openRange name range ++ results.map (checkPair name) ++
         prior.map fun (_, j) => checkPair name (viewName j)
     spanSizes ++ wordChecks ++ inputChecks
   let viewGuards := fun (outRanges : List String) => Id.run do
-    let checks := spanSizes ++ rows.flatMap fun ((s, i), partners) =>
-      let r := viewRange s i
+    let checks := spanSizes ++ rows.flatMap fun ((_, r), partners) =>
       let bounds := invalid r :: outRanges.map (overlaps r)
-      reject (String.intercalate " || " bounds) :: partners.map (fun (t, j) => reject (overlaps r (viewRange t j)))
+      reject (String.intercalate " || " bounds) :: partners.map (fun (_, other) => reject (overlaps r other))
     if fixedReads && minimum.isNone then
       if let [(arg, i)] := views then
         if arg.ty == .span then
           return ["  if (n" ++ toString i ++ ") {"] ++ checks.map ("  " ++ ·) ++ ["  }"]
     return checks
   let separate := guards ++ viewGuards (results.map wordRange)
-  if views.length ≥ 2 && pairs > views.length + results.length then return cached ()
-  let [_] := views | return separate
+  if regions.length ≥ 2 && pairs > regions.length + results.length then return cached ()
+  let [_] := regions | return separate
   if results.length < 3 then return separate
   let some bytes := byteExtent? (8 * results.length) | return separate
   let contiguous := fun (first : String) (rest : List String) =>
@@ -256,7 +268,7 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     if Identifier.valid s.name then "out_" ++ s.name else "out" ++ toString i) else []
   let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
   let stateArg := if state.isSome then ["vv_slot_state *state"] else []
-  let params := stateArg ++ inputs.flatMap (Input.cParameters layout.namePrefix) ++ pointers.map ("uint64_t *" ++ ·)
+  let params := stateArg ++ inputs.flatMap (Input.cParameters layout) ++ pointers.map ("uint64_t *" ++ ·)
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbol ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
     resultType symbol (fields.map fun f => "  uint64_t " ++ f ++ ";")
@@ -277,14 +289,14 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
   let guards := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
-    guardHostRanges views pointers module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure
+    guardHostRanges layout views pointers module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
   let code := typeDecl ++ signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
   let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
   let typedHeader := if byValue || needsHostTypes then
     let hostIncludes := if needsHostTypes then
-      let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews
+      let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
     let header := resultIncludes ++ typeDecl ++ hostIncludes ++ signature ++ ";\n"

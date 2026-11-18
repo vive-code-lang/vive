@@ -1,0 +1,3 @@
+host Detail amount:word ready:bool
+host Row label:str detail:Detail visits:word
+host Group rows:slice.Row
