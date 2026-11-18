@@ -1,0 +1,43 @@
+import ../../std/cursor.vive
+
+places: word
+
+# The driver supplies 81 a5 ef 42. Both fields span byte boundaries.
+private fn check_fields<Unit> data:bytes take cursor:Cursor<Unit>@data, low high
+  on fail drop(cursor)
+  guard bit_cursor_peek_back(.., 13)? == high
+  invoke bit_cursor_read data cursor 25 unused else refused
+  drop(cursor)
+  fail
+  refused:
+  guard bit_cursor_read(.., 11)? == low
+  guard bit_cursor_read_back(.., 13)? == high
+  guard cursor_len(..)? == 0
+  guard bit_cursor_read_back(.., 0)? == 0
+  drop(cursor)
+
+private fn check_trial data:bytes edit cursor:Cursor<Octets>@data
+  invoke cursor_fork<Octets> data cursor trial ?
+  on fail drop(trial)
+  invoke byte_cursor_read_back data trial 2 suffix ?
+  guard suffix.u16be[0] == 0xef42
+  drop(suffix)
+  # The parent advances independently. Its trial must catch up before commit.
+  cursor_consume(.., 1)?
+  invoke cursor_commit data cursor trial else stale
+  fail
+  stale:
+  guard cursor_len(..)? == 2, trial.first == 1
+  invoke cursor_consume data trial 1 ?
+  invoke cursor_commit data cursor trial ?
+
+fn check_cursor data:bytes
+  invoke bit_cursor_open_be data 3 27 msb ?
+  invoke check_fields data msb 0x69 0xf7a ?
+  invoke bit_cursor_open_le data 3 27 lsb ?
+  invoke check_fields data lsb 0x4b0 0xbbe ?
+  invoke byte_cursor_open data 1 4 octets ?
+  on fail drop(octets)
+  invoke check_trial data octets ?
+  guard octets.first == 2, octets.stop == 2
+  drop(octets)
