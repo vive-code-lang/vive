@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg vf_identity.c, Copyright (c) 2021 Paul B Mahol.
+import ../../../../../core/std/byte_plane.vive
 places: word
 arithmetic wrapping
 
@@ -131,18 +132,18 @@ private fn abs_word x y -> value
   mag = min(delta, (65536 - delta) & 65535)
   return (mag ^ 32768) - 32768
 
-private fn vector16 a b:bytes, ai bi size big -> result
+private fn vector16 a b:bytes, base size big -> result
   total = 0
   half = size / 2
   for lane in 0..(size / 8)
     group = 0
     for offset in 0..2
       pos = lane*4 + offset*2
-      x = read_sample(a,ai + pos,1,big)?
-      y = read_sample(b,bi + pos,1,big)?
+      x = read_sample(a,base + pos,1,big)?
+      y = read_sample(b,base + pos,1,big)?
       group += abs_word(x,y)?
-      x = read_sample(a,ai + half + pos,1,big)?
-      y = read_sample(b,bi + half + pos,1,big)?
+      x = read_sample(a,base + half + pos,1,big)?
+      y = read_sample(b,base + half + pos,1,big)?
       group += abs_word(x,y)?
     total += group & 0xffffffff
   return total
@@ -153,27 +154,33 @@ private fn word_stride pitch -> step
 
 fn identity_pixels a b:bytes, start_a start_b step_a step_b rows width wide big msad vector -> score
   total = 0
-  ai = start_a
-  bi = start_b
   unit = 1 + wide
   used = width * unit
   prefix = 0
   if vector
     prefix = used & (0 - vector)
-    stop = max(prefix, vector)
+    blocks = max(prefix / vector, 1)
+    stop = blocks * vector
+    active = min(used, stop)
+    invoke byte_plane_padded a start_a step_a active stop rows pa ?
+    on fail drop(pa)
+    invoke byte_plane_padded b start_b step_b active stop rows pb ?
+    on fail drop(pb)
     for row in 0..rows
-      for block in 0..(stop / vector)
-        offset = block * vector
-        if wide
-          piece = vector16(a,b,ai + offset,bi + offset,vector,big)?
+      invoke byte_plane_readable a pa row ra ?
+      invoke byte_plane_readable b pb row rb ?
+      if wide
+        for block in 0..blocks
+          offset = block * vector
+          piece = vector16(ra, rb, offset, vector, big)?
           total += piece
-        else
-          for i in 0..vector
-            x = a[ai + offset + i]?
-            y = b[bi + offset + i]?
-            total += max(x,y) - min(x,y)
-      ai += step_a
-      bi += step_b
+      else
+        for i in 0..stop
+          x = ra[i]
+          y = rb[i]
+          gap = max(x, y) - min(x, y)
+          total += gap & 255
+    drop pa, pb
   ai = start_a + prefix
   bi = start_b + prefix
   da = step_a
