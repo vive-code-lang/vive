@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module worker;
+pub domain Flow = 0..2;
+pub domain Gate = 0..2;
+pub domain Score = 0..99;
+pub domain Code = 0..63;
+domain Done = 0..0;
+domain Positive = 2..9;
+record Pair { left:Positive; right:Positive; }
+sum Choice { Short(Positive), Have(Pair) }
+
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(gate:Gate)->Result[Positive,Code] {
+  if gate==0 { return Ok(2); }
+  return Err(0);
+}
+select_pair(gate:Gate)->Pair {
+  match probe(gate) {
+    Ok(value) => { return Pair(value,9); }
+    Err(error) => { return Pair(Positive(gate),3); }
+  }
+}
+
+select_choice(gate:Gate)->Choice {
+  match probe(gate) {
+    Ok(value) => { return Have(Pair(value,9)); }
+    Err(error) => { return Short(Positive(gate)); }
+  }
+}
+
+pub record_keep(flow:Flow,gate:Gate)->Result[Score,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  picked:Pair := select_pair(gate);
+  computed := Score(picked.left)*10+Score(picked.right);
+  if flow==0 { return Err(Code(computed)); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(computed);
+}
+
+pub record_replace(flow:Flow,gate:Gate)->Result[Score,Code] {
+  using replace a := open_a();
+  using replace b := open_b();
+  picked:Pair := select_pair(gate);
+  computed := Score(picked.left)*10+Score(picked.right);
+  if flow==0 { return Err(Code(computed)); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(computed);
+}
+
+pub named_keep(flow:Flow,gate:Gate)->Result[Score,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  picked:Choice := select_choice(gate);
+  computed:Score := 0;
+  match picked {
+    Short(value) => { computed = Score(value)*10+3; }
+    Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }
+  }
+  if flow==0 { return Err(Code(computed)); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(computed);
+}
+
+pub named_replace(flow:Flow,gate:Gate)->Result[Score,Code] {
+  using replace a := open_a();
+  using replace b := open_b();
+  picked:Choice := select_choice(gate);
+  computed:Score := 0;
+  match picked {
+    Short(value) => { computed = Score(value)*10+3; }
+    Have(pair) => { computed = Score(pair.left)*10+Score(pair.right); }
+  }
+  if flow==0 { return Err(Code(computed)); }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(computed);
+}

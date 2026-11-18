@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module entry;
+import worker as w;
+pub record_keep(flow:w.Flow,gate:w.Gate)->Result[w.Score,w.Code] {
+  return w.record_keep(flow,gate);
+}
+pub record_replace(flow:w.Flow,gate:w.Gate)->Result[w.Score,w.Code] {
+  return w.record_replace(flow,gate);
+}
+pub named_keep(flow:w.Flow,gate:w.Gate)->Result[w.Score,w.Code] {
+  return w.named_keep(flow,gate);
+}
+pub named_replace(flow:w.Flow,gate:w.Gate)->Result[w.Score,w.Code] {
+  return w.named_replace(flow,gate);
+}
+finish()->Bool { return true; }
