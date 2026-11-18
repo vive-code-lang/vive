@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.278 / contract 290<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f46413bb6f1f6f7833ece434d4833d5b2d2778dc">f46413b</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.279 / contract 291<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ccf82ac86e3df71936778f7e828b95639bd794e3">ccf82ac</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -2386,8 +2386,9 @@ scope, including arms not dynamically selected. Static constant validity,
 nominal identity, call/effect discovery, expression/block budgets and authored
 match/arrow/payload/expression sites remain checked; payload names MUST NOT
 escape their arm. Existing limits of 48 parser-expression levels, 64 semantic
-expression levels and 32 logical block levels apply. Numeric schemes gain no
-match-body permission from this rule.</p>
+expression levels and 32 logical block levels apply. Numeric schemes MAY use
+this expression under the narrower pure scalar/Result computation conditions
+of S-INFER-003; that extension grants no general outcome generic signature.</p>
 <p>The scrutinee executes once, then only the selected expression executes. Lowering
 MUST reserve a vacant scalar result place, write it after that arm's ordinary
 result guard succeeds, and continue through the join. It MUST NOT fabricate a
@@ -2398,10 +2399,11 @@ conservative rather than inherited from the last emitted arm.</p>
 <p>The initial profile excludes graphs containing resources, owned products,
 private owner carriers, host schemas or host/view/text signatures, and excludes
 task contexts or spawn effects. Logical/physical frame expressions, numeric
-templates, owning/pending/record/outcome-result joins and non-scalar outcome
-payloads are not admitted. A scalar result is not evidence of unchanged resource
-duties. Extending those contexts requires a separate checked duty-join contract
-and qualification, not a syntax-only permission.</p>
+templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
+outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
+result is not evidence of unchanged resource duties. Extending resource-bearing
+contexts requires a separate checked duty-join contract and qualification, not
+a syntax-only permission.</p>
 <p>S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
 S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
 scalar match uses this separate expression rule when its result context is
@@ -2451,7 +2453,7 @@ scalar ABI nor private word transport and adds no runtime inference metadata.</p
 function MAY explicitly declare one lexical numeric-domain binder with <code>[T]</code>. Every
 parameter MUST have an explicit value contract: the binder, Bool or a closed
 declared numeric domain. Its result MUST be exactly the binder. The body MUST
-be ordinary pure scalar Source code.
+be ordinary pure Source code within the scalar/Result computation profile below.
 Templates MAY be private or canonically public Source definitions. They MUST
 NOT be provider, framed or forwarding declarations and MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
 boundaries receive no permission. Existing signed-domain/profile restrictions
@@ -2490,15 +2492,23 @@ instance. An unused public Source scheme MAY remain explicitly deferred after
 the preflight below; dependent body typing is not universally established.
 Direct ordinary callees MUST have explicit parameter contracts; instantiation
 MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
-callees MUST be checked pure scalar Source bodies, with no external provider,
-framed, host, ownership or task effect authority. Empty inferred effects alone
-MUST NOT excuse an explicit nonempty effect annotation.</p>
+callees MUST be checked pure ordinary Source bodies with scalar parameters.
+Intermediate expression types and ordinary helper results MAY additionally be
+<code>Result[A,B]</code> when both exact payload contracts are scalar numeric domains or
+Bool. Named sums, records, nested or owning Result payloads and outcome helper
+parameters remain outside this template computation profile. Template parameters
+and the exact binder result remain scalar; this is no outcome generic signature.
+Reachable bodies MUST have no external provider, framed, host, ownership or task
+effect authority. Empty inferred effects alone MUST NOT excuse an explicit
+nonempty effect annotation. Inspect the complete transitive callee closure,
+including calls in every dynamically unselected match arm.</p>
 <p>Public scheme authority MUST come from the canonical public declaration in the
 resolved Source graph, including imported declarations whose local visibility
 flag is hidden. Before admitting an unused public scheme, validate lexical
-formals/locals, assignment targets, duplicate names and branch/loop scopes;
+formals/locals, assignment targets, duplicate names, branch/loop scopes and
+separate match-arm payload scopes;
 resolve free calls and closed annotations in the defining module; require public
-closure of fixed auxiliary contracts; and check supported scalar shape, purity
+closure of fixed auxiliary contracts; and check supported scalar/Result shape, purity
 and the original acyclic/depth-limited call graph. An unused definition MUST NOT
 bypass unknown-name/type, visibility, provider or effect checks. This preflight
 MUST NOT invent a representative domain or claim universal dependent typing.
@@ -2509,8 +2519,11 @@ nominal identities or export the caller-private type as a library contract.</p>
 <p>The original resolved callable/template graph MUST be acyclic before expansion
 and satisfy existing depth 12. At most 16 instances per template and 64 across the
 checked graph, 16384 cumulative cloned syntax nodes and 4096 call requests are
-admitted. Charge each request before allocating its cell/evaluating nested
-actuals, and each instance before cloning/checking. Existing emission expansion,
+admitted. Charge every match scrutinee, arm expression, arm and payload binding
+toward cloned syntax, including dynamically unselected arms; discover their
+calls and check their lexical scopes as well. Charge each request before
+allocating its cell/evaluating nested actuals, and each instance before
+cloning/checking. Existing emission expansion,
 slot and instruction budgets remain. These are bounded safety policies, not
 measured optima or compile-time guarantees.</p>
 <p>Generated names MUST be unspellable as authored identifiers and MUST retain the
@@ -2532,6 +2545,29 @@ generated code is not authored source. Normal authored-body editing and the boun
 route follow the separate qualifications below; generated clones gain neither
 authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
 provider grant, semantic cross-nominal code sharing or proof is introduced.</p>
+<p>The typed local below supplies its already known closed T context after ordinary
+specialization. Its scrutinee has a closed scalar-payload Result contract;
+matching does not infer T from an arm or identify equal-range domains:</p>
+<pre><code class="language-vive">pick[T](a:T,b:T,flag:Flag)-&gt;T {
+  picked:T := match decide(flag) {
+    Ok(value) =&gt; a;
+    Err(error) =&gt; b;
+  };
+  return picked;
+}
+</code></pre>
+<p>All arms MUST retain exact nominal, tag, arity, constant and scope checking in
+each demanded closed instance. Existing S-OUTCOME-016 selected-arm execution,
+vacant result place and conservative join apply. An unused public scheme still
+has deferred dependent body typing after its lexical/call/purity preflight;
+preflight neither chooses a representative T nor proves every future instance.
+The <a href="examples/numeric-template-matches.vive">complete example</a>,
+<a href="../tests/inference/numeric-template-matches/RECOMMENDATION.md">frozen packet</a>
+and <a href="../tests/inference/numeric-template-matches/QUALIFIED.md">qualification guide</a> retain the bounded extension
+separately from the original template and match-value studies.</p>
+<p>At implementation/tools <code>e0d146031</code>, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source <code>5b8a7974d</code> with the same tools and frozen packet <code>4fb0b92e7</code>, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at <code>5b8a7974d</code> with compiled <code>e0d146031</code> passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
+No new Core instruction, generic runtime representation, native entry, ABI,
+provider grant, owning-duty join, native theorem or performance claim follows.</p>
 <p>The <a href="../tests/inference/public-numeric-schemes/CONTRACT.md">public Source scheme packet</a>
 and <a href="../design/public-numeric-schemes.md">design</a> extend canonical Source reuse
 without authorizing public compiled-package/interface/archive scheme transport.
@@ -6853,5 +6889,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f46413bb6f1f6f7833ece434d4833d5b2d2778dc -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: ccf82ac86e3df71936778f7e828b95639bd794e3 -->
 </body></html>
