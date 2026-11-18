@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5",
+  "reviewed_commit": "9505751efc8986b7a226692738ea52de1217ca94",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3224,7 +3224,13 @@
     },
     {
       "path": "surface/tests/stdlib/vector-find/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-mutations/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-mutations/std/vector.vive"
     }
   ],
-  "review_reason": "Review S-LIBRARY-027 Source-only readonly first-match search, explicit failure outcomes, existing while custody, eight independent histories and finite full-word key coverage"
+  "review_reason": "Review S-LIBRARY-028 three existing Core word-instance aliases, scalar snapshots across edit/take inputs, fresh removal outputs and twelve independent mutation/refusal histories"
 }

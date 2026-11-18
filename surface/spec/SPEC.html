@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.311 / contract 323<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5">7d4fc47</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.312 / contract 324<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/9505751efc8986b7a226692738ea52de1217ca94">9505751</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -6863,6 +6863,55 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
+<p><a id="s-library-028"></a>
+<strong>S-LIBRARY-028 - Existing indexed word-vector mutations.</strong> The ordinary
+std.vector module adds explicit word-instance bindings over existing checked
+Core procedures, retaining its exact Vector/Count/Value/Done/Refused/Empty nominals:</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Source operation</th>
+<th>Checked binding and outcome</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>insert(edit vec:Vector,index:Count,item:Value)</td>
+<td>vector_insert[word]; Result[Done,Refused]</td>
+</tr>
+<tr>
+<td>remove(edit vec:Vector,index:Count)</td>
+<td>vector_remove[word]; Result[Value,Empty]</td>
+</tr>
+<tr>
+<td>swap_remove(edit vec:Vector,index:Count)</td>
+<td>vector_swap_remove[word]; Result[Value,Empty]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Insert accepts an index through the live end and preserves element order. An
+index beyond the live end refuses before growth; refused growth preserves the
+original live contents. Remove accepts only a live index, returns that word and
+closes its gap in order. Swap_remove instead fills the selected position with
+the previous last element and removes that last position. Empty or out-of-live-
+range removals return ordinary Err(0). All calls retain the same edited owner;
+no owned or borrowed element is published.</p>
+<p>Source scalar arguments remain ordinary value snapshots. Insert's taking Core
+word consumes only its private snapshot on success and retains that snapshot on
+refusal; Source item remains reusable. Remove/swap_remove may edit their Core
+index slot, but MUST NOT change the caller's Source index. Existing checked
+formal/value-input metadata, scalar snapshot handling, exact owner map and vacant
+success-word projection provide this boundary. Done/Refused remain declared
+singleton payloads rather than publication of a live Core input word. View
+resource formals gain no edit authority from these bindings.</p>
+<p>The <a href="../tests/stdlib/vector-mutations/QUALIFIED.md">mutation qualification</a> keeps twelve manual histories,
+query masks, remaining-content order and scalar-reuse observations distinct from
+earlier find/read/query evidence. This adds three Source aliases, not compiler,
+Core, grammar, lowerer, ABI, provider or owner-count authority changes. Finite
+MAX-index and denied-growth cases do not prove full extent or allocation
+exhaustion. Exchange/replacement, generic/owning elements, escaping borrows and
+native owner entries remain separate work; no performance/size/token/native
+proof claim follows.</p>
 <p><a id="s-library-027"></a>
 <strong>S-LIBRARY-027 - Ordinary Source vector search.</strong> The std.vector module declares
 <code>pub sum Search { Found(Count), Missing, ReadRefused }</code> and
@@ -8513,5 +8562,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 7d4fc470d34bb30602a9bf31cfec2ab41a3be9c5 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 9505751efc8986b7a226692738ea52de1217ca94 -->
 </body></html>
