@@ -1,53 +1,58 @@
 # Vive recovery checkpoint
 
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index.
-No active build or target qualification hold. Helpers use scratch-only patches.
-Read `.local/LOCAL_AGENTS.md` for private transport and process details.
+No active compiler build or runtime hold. Helpers prepare scratch-only patches.
+Read `.local/LOCAL_AGENTS.md` for private transport and current process details.
 
-## Current feature
+## Delivered feature
 
-Explicit returned-match statements are implemented at748d3543e, with the Lean
-metadata-layout correction atb87ba9fbe. `return match value { Tag(x) => expr; ... };`
-normalizes to existing match/return nodes. Every derived return keeps its own
-actual arrow site; outer marker/match and expression origins remain. Existing
-scope/depth/type/effect/custody checks apply. No general Expr.match, new Core IR,
-ABI or owning profile follows. Read[qualification](tests/returned-match/QUALIFIED.md) and[design](design/returned-match.md).
+Known-context scalar match values (#461) are implemented at `e3bd3309b`.
+A typed binding can select an exhaustive scalar-payload outcome, then continue
+common computation. The result slot is vacant until the selected arm writes it;
+no fake zero/default is introduced. Every arm keeps static checks and payload
+scope. [Qualification](tests/scalar-match-value/QUALIFIED.md) records the
+exact pins, profile refusals, old-fixture adoption and independent expectations.
 
-Packetb513 precedes implementation. Seven old-tool baseline commands meet their
-forecasts. First748d build exits1/8.568309s; correctedb87 all-five build passes0/
-163.294033s. Atb87,65focused methods pass0/1.960s, including six new methods and
-actual emitted Core in both call modes. Runtime3672021ab/toolb87 passes76commands0,
-24Reference/48native observations over six histories and four cells. Eight ELF
-outputs retire131072allocatedbytes and every path is absent. Source-site/AST
-checks establish no temporal effect counter or new owning-return qualification.
+All-five build exits 0/200.250588 s; 72 focused methods exit 0/2.075 s.
+Numeric runtime `569221f64` / tools `e3bd3309b` passes 76 commands all 0,
+24 Reference / 48 native observations over six histories. Separate observable
+effects `c6dbc3a2d` / same tools meet 71 expected statuses (70 exit 0 and one
+missing-native-grant exit 1), 16 Reference publications / 32 native traces over
+four histories. Both call modes and O0/O2 pass. All 16 owned ELFs are retired,
+recovering 262144 allocated bytes. Bool remains Source/API-only.
 
-D277/C289 generated/static checks pass0/887reviewed paths/16grammar examples.
-The Source-only119/120-token comparison is a one-token change with byte-identical
-emitted C per mode, not a direct-Core or whole-agent gain. Verified evidence371
-metadata is integrated, with original failed/fixed builds and exact runtime pins.
+Paired D278/C290 defines S-OUTCOME-016 with unchanged Core IR/ABI. Generated
+static check at `10721fd82` exits 0/19.547209 s: 887 reviewed paths, 17 grammar
+examples. The first generation check exposed stale checkpoint edition metadata;
+synchronizing that metadata repaired parity without changing compiler semantics.
+No reader CSS/JS changed and no new browser coverage is claimed.
 
-## Earlier checkpoint and open gate
+## Remaining gates
 
-Public numeric Source schemes (#458) and evidence370 are published at5af0ac092.
-Every demanded nominal body checks; uninstantiated public schemes retain explicit
-deferred typing/preflight, separate API/context and concrete native entry limits.
-The companion guide retains75focused/216runtime/2Sourceeditor observations.
+The combined scalar-match evidence release is being prepared and verified;
+publication/restore status must be inspected before claiming durable retention.
+It includes the separately pinned IEEE transport smoke at `2f52782fd` / `b87`,
+exit 0/3.151300 s. Last verified pushed revision remains `979bca524` until the
+next checkpoint push and Discord readback. Preserve all peer history.
 
-The broad fulla1a8/tools c702 is INCOMPLETE at1200second supervisor exit1. Normal
-test-completion exit and final failure traceback are unavailable. The inferred
-IO-method replay passes unchanged0/1.476s; it does not establish the original
-cause or repair the full. Follow[#459](https://github.com/vive-code-lang/vive/issues/459).
-Earlier2917full remains757f1c83f/tools45a7. No blind full rerun for each syntax
-slice. No owned Cargo output exists; retain Lean2.7GiB for continued work.
+Broad full regression #459 remains INCOMPLETE: its original 1200-second
+supervisor failure has no normal completion status or final failure traceback.
+An unchanged narrow IO replay passed but did not establish that failure's cause.
+Last completed full remains 2917 at `757f1c83f` / tools `45a7`, before newer work.
+Do not relabel it or repeatedly run blind full discovery.
 
 ## Next
 
-Publish D277 and close bounded#460 with exact limits. Incoming88cc1c5e6
-Vorbis/FFmpeg work and363f floating transport are preserved at merge2f52782fd;
-the affected local ambient integration exits0/3.151300s with compiledb87.
-That smoke receipt remains local pending the next combined evidence checkpoint. Preserve
-published history and mandatory push/readback. Continue features autonomously;
-value-producing match/join feasibility is being inspected in scratch only, with
-no implementation or selected default. Never introduce a fake zero initializer
-for a domain that excludes zero. General resource/concurrency/deployment and
-minimum2x whole-agent gates remain open. No active FFmpeg/performance work here.
+Finish evidence/publication for #461, notify the board, then continue the plan.
+The next candidate is pure scalar-outcome intermediates in numeric templates;
+it requires deliberate purity-profile design and frozen independent examples,
+not merely removing a syntax fence. Unchanged resource-duty joins remain separate.
+Jeff/Interfaces owns typed host projections, shared framed visibility/call checks,
+storage views, owner publication, optimizer regions and native package metadata.
+Coordinate paired spec revisions and overlapping compiler paths.
+
+Resources/owner carriers, host/view/text signatures, tasks, numeric templates,
+frames and nonscalar result joins remain excluded from S-OUTCOME-016. No new
+performance, binary-size, universal native proof, complete language or minimum
+2x whole-agent claim follows. No owned Cargo output was created; retain the
+active Lean cache for continuing compilation.

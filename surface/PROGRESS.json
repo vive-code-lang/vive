@@ -602,29 +602,14 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Returned-match finite gates, D277 static checks and verified evidence371 ready for publication. Broad incomplete regression459 remains open.",
+    "status": "Scalar match values and finite numeric/effect gates pass; D278/C290 generated check0. Combined evidence/publication pending.",
     "current_Core": {
-      "source_revision": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+      "source_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
       "build_exit": 0,
-      "build_seconds": 163.29403254401404,
-      "focused_methods": 65,
+      "build_seconds": 200.25058830500348,
+      "focused_methods": 72,
       "focused_exit": 0,
-      "focused_seconds": 1.96,
-      "first_build": {
-        "revision": "748d3543ecbe086ca5bad5afdeb071fa796784a0",
-        "actual_exit": 1,
-        "seconds": 8.568309318972751,
-        "correction": "Lean record-layout formatting only"
-      },
-      "post_intake": {
-        "revision": "2f52782fd60907863114e48cd68e123b80f192a7",
-        "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
-        "ambient_f32_exit": 0,
-        "seconds": 3.151299613993615,
-        "scope": "Incoming363f floating bit-transport/embedding fix; affected local integration check only, no new returned-match/full/cross-target qualification",
-        "local_receipt": "/tmp/vive-fp-transport-intake-20261117",
-        "retention": "Local smoke receipt pending next combined evidence checkpoint; peer source/history preserved"
-      }
+      "focused_seconds": 2.075
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -654,32 +639,8 @@
       "scope": "Before later auxiliary package/native gates and stdlib merge; warnings retained, no Cargo target created."
     },
     "next": {
-      "task": "Publish D277/verified371, then evaluate real value-producing match joins with no fabricated initializer and a separately frozen packet. Avoid another blind broad full;459 remains open.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/460",
-      "constraints": "Preserve all baseline/failed-build receipts, custody/source identities and oldS014refusals; no new owning profile or token-performance claim."
-    },
-    "returned_match": {
-      "issue": "https://github.com/vive-code-lang/vive/issues/460",
-      "packet": "b5137e231ca4ed54b876fc7c837d55faaaa76a49",
-      "runtime_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
-      "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
-      "runtime_exit": 0,
-      "commands": 76,
-      "Reference": 24,
-      "native": 48,
-      "native_true_false": [
-        32,
-        16
-      ],
-      "histories": 6,
-      "cells": 4,
-      "retired_ELFs": 8,
-      "retired_allocated_bytes": 131072,
-      "guide": "surface/tests/returned-match/QUALIFIED.md",
-      "Source_cost": "surface/tests/returned-match/SOURCE-COST.json",
-      "limits": "Statement normalization only; no Expr.match/typejoin/IR/ABI/newowning/nativeproof/wholeagent gain. Distinct arrow return sites and original logical scopes retained.",
-      "evidence": "docs/research/results/returned-match-linux-20261117.json",
-      "retention_group": 371
+      "task": "Finish combined evidence/publication461, then freeze pure scalar-outcome numeric-template candidate; preserve incomplete459 and broader duty-join boundaries.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/461"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -703,23 +664,35 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "returned_match": 371,
-      "public_numeric_schemes": 370,
-      "catalog": "docs/artifacts/catalog.json"
+      "status": "pending combined release/fresh-download/standard-restore verification",
+      "group": "scalar-match-value-linux-20261118"
     },
     "cleanup": {
-      "owned_Rust_outputs": "none created",
-      "returned_match_native_ELFs": 8,
-      "returned_match_allocated_bytes_retired": 131072,
-      "public_schemes_native_ELFs": 48,
-      "public_schemes_allocated_bytes_retired": 786432,
-      "Lean_cache": "approximately2.7GiB retained for continued compiler work"
+      "owned_Cargo_outputs": false,
+      "owned_ELFs_retired": 16,
+      "allocated_bytes_recovered": 262144,
+      "Lean_cache": "Retained for active compiler development"
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
       "path": "surface/PROGRESS.json",
       "pointer": "/active_work",
       "index": "surface/history/README.md"
+    },
+    "scalar_match_value": {
+      "issue": 461,
+      "guide": "surface/tests/scalar-match-value/QUALIFIED.md",
+      "numeric_revision": "569221f644f5a4014ea4aaf1e93ab43bb84005d2",
+      "numeric_commands": 76,
+      "Reference": 24,
+      "native": 48,
+      "effects_revision": "c6dbc3a2d582f14a903c24fe45b572a271102c80",
+      "effects_expected_commands": 71,
+      "effects_Reference": 16,
+      "effects_native": 32,
+      "Bool_scope": "Source/API only",
+      "edition": "0.1-draft.278",
+      "contract_revision": 290
     }
   },
   "history": {
