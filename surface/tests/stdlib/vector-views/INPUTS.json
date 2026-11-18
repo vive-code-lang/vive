@@ -1,0 +1,17 @@
+{
+  "schema": "vector-resource-view-source-inputs-1",
+  "production_base_revision": "a4741c735667e9318d16e7083a6954221fc0bc9e",
+  "production_base_sha256": "22f45f3bab4c0c3c9e541bc1779c395f18b9832a5948f0f20c15f1a15954a1b5",
+  "original_growth_observer_sha256": "37812484fe7c16801434cda4c21a418d681e7b69f7b8b666e044ce50f2f5f526",
+  "source_files": {
+    "candidate/application.vive": "784605b8ca2350a17606fdeb08e4a21600b952568f2841ca6938325fb62e910a",
+    "control/application.vive": "784605b8ca2350a17606fdeb08e4a21600b952568f2841ca6938325fb62e910a",
+    "candidate/std/vector.vive": "de8696dba868c39581b673baeea9830b5a81d5212ee7793db50c6a1aed59f237",
+    "control/std/vector.vive": "483781055dd5eefcde0378ab1b739e4455f9643fbad3755014881508ca02f386"
+  },
+  "observer_sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+  "cases_sha256": "f8d8c456c9719a4fd75da1d25c4eebdf9148ba484fe756863201367dfa5d8fe9",
+  "view_declaration": "pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];",
+  "raw_declaration": "pub len_zero(view vec:Vector)->Result[Count0,Refused] = vector_len[word];",
+  "no_compiler_execution": true
+}

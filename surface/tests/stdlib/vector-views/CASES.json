@@ -1,0 +1,78 @@
+{
+  "schema": "vector-resource-view-cases-1",
+  "status": "six independent manual main histories and one additive raw payload guard; no targets",
+  "treatments": {
+    "control": "control/application.vive",
+    "candidate": "candidate/application.vive"
+  },
+  "provider": "core/std/vector_transfer.vive",
+  "observer": "observer.c",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "native_symbol": "vive_vector",
+  "inputs": [
+    "mode",
+    "first",
+    "second",
+    "raw"
+  ],
+  "free_event_fields": [
+    "allocation_attempt_or_minus1_for_NULL",
+    "bytes",
+    "from_observer_resize"
+  ],
+  "logical_custody_limit": "live_after_read in original plan is Source custody, not native live_blocks. Core admission and later mutation/finalization exercise that custody; allocator observes actual backing frees including NULL callbacks.",
+  "runtime_Err_limit": "vector_len always succeeds; no runtime Err-edge claim. Both declared ordinary edges still require real checked Core frame and admitted loan closure.",
+  "guard_controls": [
+    {
+      "id": "direct-Count0-provider-payload-trap",
+      "inputs": [
+        2,
+        11,
+        22,
+        1
+      ],
+      "deny_allocation": -1,
+      "expected": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322,
+          987654323,
+          987654324
+        ],
+        "allocation_attempts": 1,
+        "requested_bytes": [
+          16
+        ],
+        "free_calls": 1,
+        "free_events": [
+          [
+            0,
+            16,
+            false
+          ]
+        ],
+        "successful_allocations": 1,
+        "released_blocks": 1,
+        "live_blocks": 0
+      },
+      "reference_expected": {
+        "status": "trap",
+        "words": [],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ],
+  "cases": [
+    {"id":"empty-zero-capacity","inputs":[0,11,22,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,0,0,1],"raw_words":[0,0,0,1],"allocation_attempts":0,"requested_bytes":[],"free_calls":1,"free_events":[[-1,0,false]],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,0,1],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"empty-reserved","inputs":[1,11,22,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,0,0,1],"raw_words":[0,0,0,1],"allocation_attempts":1,"requested_bytes":[32],"free_calls":1,"free_events":[[0,32,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,0,1],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"push-read-then-mutate","inputs":[2,11,22,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,1,2,71714],"raw_words":[0,1,2,71714],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,2,71714],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"pop-read-then-push","inputs":[3,11,22,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,1,2233,268],"raw_words":[0,1,2233,268],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,2233,268],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"append-both-roots-retained","inputs":[4,11,22,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,2,0,71714000001],"raw_words":[0,2,0,71714000001],"allocation_attempts":2,"requested_bytes":[16,8],"free_calls":2,"free_events":[[1,8,false],[0,16,false]],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,2,0,71714000001],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"split-both-roots-retained","inputs":[5,11,22,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,1,1,268000279],"raw_words":[0,1,1,268000279],"allocation_attempts":2,"requested_bytes":[16,8],"free_calls":2,"free_events":[[1,8,false],[0,16,false]],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,1,268000279],"allocation_attempts":2,"elements_held":0,"fault":null}}
+  ]
+}

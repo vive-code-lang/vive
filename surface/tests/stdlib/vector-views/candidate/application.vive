@@ -1,0 +1,54 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_view_client;
+import std.vector as vector;
+pub domain Mode = 0..5;
+pub domain Item = 0..63;
+pub domain Code = 0..1099511627775;
+pub sum Report { Complete(Code,Code,Code), OpenRefused, OperationRefused }
+pub run(mode:Mode,first:Item,second:Item,raw:Bool)->Report {
+  capacity:vector.Count := 2;
+  if mode==0 { capacity = 0; }
+  if mode==1 { capacity = 4; }
+  match vector.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      if mode>=2 { match vector.push(vec,vector.Value(first)) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(_) => {} } }
+      if mode==3 || mode==5 { match vector.push(vec,vector.Value(second)) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(_) => {} } }
+      removed:vector.Value := 0;
+      if mode==3 { match vector.pop(vec) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { removed = value; } } }
+      a:Code := 0;
+      b:Code := 0;
+      if raw { match vector.len_zero(vec) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { a = Code(value); } } } else { match vector.len(vec) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { a = Code(value); } } }
+      if mode==2 { match vector.push(vec,vector.Value(second)) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(_) => {} } match vector.len(vec) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { b = Code(value); } } }
+      if mode==3 { match vector.push(vec,vector.Value(first)+vector.Value(second)) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(_) => {} } match vector.pop(vec) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { b = Code(removed)*100+Code(value); } } }
+      if mode==4 {
+        match vector.init(1) {
+          Err(_) => { closed_vec := vector.release(vec); return OpenRefused(); }
+          Ok(donor) => {
+      match vector.push(donor,vector.Value(second)) { Err(_) => { closed_donor := vector.release(donor); closed_vec := vector.release(vec); return OperationRefused(); } Ok(_) => {} }
+      match vector.append(vec,donor) { Err(_) => { closed_donor := vector.release(donor); closed_vec := vector.release(vec); return OperationRefused(); } Ok(_) => {} }
+      match vector.len(vec) { Err(_) => { closed_donor := vector.release(donor); closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { a = Code(value); } }
+      match vector.len(donor) { Err(_) => { closed_donor := vector.release(donor); closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { b = Code(value); } }
+      left_code:Code := 1;
+      while true { match vector.pop(vec) { Err(_) => { break; } Ok(value) => { left_code = left_code*257+Code(value); } } }
+      right_code:Code := 1;
+      while true { match vector.pop(donor) { Err(_) => { break; } Ok(value) => { right_code = right_code*257+Code(value); } } }
+      closed_donor := vector.release(donor); closed_vec := vector.release(vec); return Complete(a,b,left_code*1000000+right_code);
+          }
+        }
+      }
+      if mode==5 { match vector.split_off(vec,1) { Err(_) => { closed_vec := vector.release(vec); return OperationRefused(); } Ok(tail) => {
+      match vector.len(vec) { Err(_) => { closed_tail := vector.release(tail); closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { a = Code(value); } }
+      match vector.len(tail) { Err(_) => { closed_tail := vector.release(tail); closed_vec := vector.release(vec); return OperationRefused(); } Ok(value) => { b = Code(value); } }
+      left_code:Code := 1;
+      while true { match vector.pop(vec) { Err(_) => { break; } Ok(value) => { left_code = left_code*257+Code(value); } } }
+      right_code:Code := 1;
+      while true { match vector.pop(tail) { Err(_) => { break; } Ok(value) => { right_code = right_code*257+Code(value); } } }
+      closed_tail := vector.release(tail); closed_vec := vector.release(vec); return Complete(a,b,left_code*1000000+right_code);
+      } } }
+      code:Code := 1;
+      while true { match vector.pop(vec) { Err(_) => { break; } Ok(value) => { code = code*257+Code(value); } } }
+      closed_vec := vector.release(vec); return Complete(a,b,code);
+    }
+  }
+}

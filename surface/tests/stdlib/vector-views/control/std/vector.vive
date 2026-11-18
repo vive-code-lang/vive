@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module std.vector;
+pub domain Count = 0..18446744073709551615;
+pub domain Value = 0..18446744073709551615;
+pub domain Done = 0..0;
+pub domain Refused = 0..0;
+pub domain Empty = 0..0;
+pub resource Vector using release;
+
+pub init(cap:Count)->Result[Vector,Refused] = vector_init[word];
+pub push(edit vec:Vector,item:Value)->Result[Done,Refused] = vector_push[word];
+pub pop(edit vec:Vector)->Result[Value,Empty] = vector_pop[word];
+pub release(take vec:Vector)->Result[Done,Done] = vector_drop[word];
+pub reserve(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve[word];
+pub reserve_exact(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve_exact[word];
+pub shrink_to(edit vec:Vector,minimum:Count)->Result[Done,Refused] = vector_shrink_to[word];
+pub shrink_to_fit(edit vec:Vector)->Result[Done,Refused] = vector_shrink_to_fit[word];
+pub split_off(edit vec:Vector,at:Count)->Result[Vector,Refused] = vector_split_off[word];
+
+append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_append[word];
+pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
+  return append_impl(vec,donor);
+}
+
+// Bounded fixture witness: the six actors never hold more than two live words.
+pub domain Count0 = 0..0;
+pub len(edit vec:Vector)->Result[Count,Refused] {
+  match pop(vec) {
+    Err(_) => { return Ok(0); }
+    Ok(first) => {
+      match pop(vec) {
+        Err(_) => {
+          match push(vec,first) { Err(code) => { return Err(code); } Ok(_) => { return Ok(1); } }
+        }
+        Ok(second) => {
+          match push(vec,second) {
+            Err(code) => { return Err(code); }
+            Ok(_) => { match push(vec,first) { Err(code) => { return Err(code); } Ok(_) => { return Ok(2); } } }
+          }
+        }
+      }
+    }
+  }
+}
+pub len_zero(edit vec:Vector)->Result[Count0,Refused] {
+  match len(vec) { Err(code) => { return Err(code); } Ok(count) => { return Ok(Count0(count)); } }
+}
