@@ -5105,3 +5105,5 @@ Interface review at `68d06c8a295fe95e6f6af6526170b2aca3c8d11b`: Reconcile S018 w
 Interface review at `67f2e8300eef0a7cdea148cdca4f447477d6f6be`: Reviewed package lookups shared across signature scopes and demand-driven inference for incomplete frame headers and fresh call destinations. Complete declarations carry their existing modes and ordered exits through package expansion.
 
 Interface review at `f279772d50cbcfd61c9dd3a6711014d4227dba3f`: Reviewed the merged D282/C294 admission rules for pure scalar matches with unchanged duties alongside demand-driven framed call inference and shared package lookups.
+
+Interface review at `f6fba125aacc7475566da9dd2f1879ec5fb1f2b8`: Review exact private formal-cell inference, lazy relay collection, demand-driven Source header caching and shared call resolution; preserve explicit modes, readonly effects, both exits and pinned native/full qualifications
