@@ -1,0 +1,23 @@
+{
+  "schema": "copyable-helper-parameter-observer-1",
+  "status": "source-reviewed unchanged adapter reuse; no targets",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {"run_plain": {"core_export": "parameter_plain", "c_symbol": "vive_parameter_plain"}, "run_keep": {"core_export": "parameter_keep", "c_symbol": "vive_parameter_keep"}},
+  "selector_mapping": {"plain-keep": {"3": "run_plain", "4": "run_keep"}},
+  "prototype": "bool entry(uint64_t gate, uint64_t mode, uint64_t *tag, uint64_t *payload)",
+  "invoke": "observer selector gate mode + model.native_args(case.provider) (28 provider-only controls)",
+  "notes": [
+    "Provider, input-only pure model, physical file observer and both headers remain byte-identical. Only compile-time symbols bind plain/keep wrappers to original selectors3/4.",
+    "Both independently generated exports are linked into one host per cell/optimization; exact authored headers are forced into each translation unit. No dispatcher or provider argument rewrite.",
+    "Selected aggregate-parameter helper guard traps preserve raw outputs; raw cleanup ignores malformed Code64/Done1 terminal payloads while closing B then A once.",
+    "A distinct ordinary keep question-finalizer row publishes BErr4, then closes AErr3. Complete actual status, words, sentinels, events, finalizations and liveness are compared.",
+    "Reference uses provider input data only, not expected physical events. Internal aggregate words/padding and exact time of snapshot are not directly observed; aggregate-derived scalar scores constrain value behavior."
+  ],
+  "host_groups": [{"name": "plain-keep", "entries": ["run_plain", "run_keep"], "compile_defines": ["vive_stack408_run3=vive_parameter_plain", "vive_stack408_run4=vive_parameter_keep"]}],
+  "selectors": {"run_plain": 3, "run_keep": 4}
+}
