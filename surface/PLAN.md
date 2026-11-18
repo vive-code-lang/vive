@@ -794,3 +794,22 @@ implementation; the existing indexed authoring document slicer can be shared
 with required-definition extraction to avoid repeated source walks. Preserve
 exact APIs, Unicode/raw bytes and guards; measure before claiming compile gains.
 Broader artifact closures remain future independent features.
+
+## Delivered: compact checked package callable queries
+
+S-TOOL-002 provides source-directory and root-artifact signature queries through
+normal admission and complete required-definition validation. Reports preserve
+public logical Surface contracts, binder/mode/result/import hints and nonempty
+checked effects without source-body/native-symbol dumps or private finalizers.
+Source reports now expose existing public declared/private transitive effects;
+canonical omitted/empty bounds remain distinct. [Qualification](tests/queries/package-signatures/QUALIFIED.md)
+records build0,46 focused methods and a strengthened5-method freshness/privacy
+gate, with a separate port-only merge smoke. The previous2,995 full retains its
+earlier source/tool pins. A separate indexed-document refactor preserves raw
+Unicode/editor/package payloads without a performance claim.
+
+Next extend required numeric package definitions with intrinsic Bool auxiliary
+parameters using the existing closed-aux template checker. Freeze a useful
+boolean-directed algorithm, exact nominal clients, guards and invalid argument
+controls first. No arbitrary declared-type/helper closure, effects, owning/view
+transport, new cache identity or native generic ABI follows from this proposal.
