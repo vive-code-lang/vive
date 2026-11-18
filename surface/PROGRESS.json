@@ -733,6 +733,23 @@
         "cargo_target_created": false,
         "cargo_target": "/tmp/vive-surface-batch-full-numeric-outcome-20261118/cargo-target",
         "ledger_sha256": "6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec"
+      },
+      "intake": {
+        "revision": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
+        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "surface.tests.component.test_ordered_compound_sites"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 1.8949802460265346,
+        "head_after": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
+        "methods": 3,
+        "unittest_seconds": 1.768,
+        "status": "passed"
       }
     },
     "guide": "surface/tests/resources/ordered-compound-sites/QUALIFIED.md",
@@ -742,7 +759,13 @@
       "Finite shape/depth cohort, Source/maps/scores establish route; close order alone does not prove join timing or internal vectors.",
       "Full3016 at84a/tools474 predates S026; no new full/archive/browser/performance/native-theorem claim.",
       "Exact custody, nominal/finalizer authority, caller bounds, policies and private state boundaries remain unchanged."
-    ]
+    ],
+    "integration": {
+      "merge": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
+      "peer_tip": "451d9f652deca892c712e3b9ecdf8dcef554b2b9",
+      "changed_paths": 55,
+      "compiler_changes": false
+    }
   },
   "history": {
     "index": "surface/history/README.md",

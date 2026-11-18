@@ -62,6 +62,12 @@ release retention pending. Published full checkpoint `af7edb5c3`. It predates
 S026, and no new full pass is claimed for this extension. Older2995 full and
 original1816 diagnostic failure remain separately preserved.
 
+Integration merge `2c283043f` preserves Jeff port/SHA work through
+`451d9f652` (55 paths), with no compiler/package infrastructure/Surface-std/spec
+changes. Three ordered-compound intake methods pass at the merge with unchanged
+46208 tools (1.768s). No compiler rebuild or application-baseline repeat was
+needed. Peer performance work remains separate from this finite qualification.
+
 ## Next executable work
 
 Publish this checkpoint with verified board notice and close bounded #478.
