@@ -101,7 +101,7 @@ def main():
             ("shifted-reset", family.replace(reset, "    pos = blockAt + 1\n", 1)),
             ("observable-write", family.replace(reset, reset + "    context.u32be[countAt] = 235\n", 1)),
         ):
-            (port / "sha_stream.vive").write_text(body)
+            (port / "sha_stream.vive").write_text(body.replace("import byte_copy.vive", "import ../../core/std/byte_copy.vive"))
             traces.append(check_stream(directory, variant, stream, args.native_c.resolve(), args.cc))
         if len(set(traces)) != 3:
             raise ValueError("the stream controls must produce distinct observed frame states")

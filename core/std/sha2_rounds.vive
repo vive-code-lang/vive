@@ -32,23 +32,10 @@ family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rota
     static if !wide
       view.u32be[at] = value & mask
 
-  private fn {prefix}_schedule ring:mutbytes, i -> value
-    at = (i & 15) <<% shift
-    w = {prefix}_get(ring, at)?
-    if i < 16 return w
-    old = ((i -% 15) & 15) <<% shift
-    x = {prefix}_get(ring, old)?
-    s = {prefix}_sigma(x, 2)?
-    w +%= s
-    old = ((i -% 7) & 15) <<% shift
-    x = {prefix}_get(ring, old)?
-    w +%= x
-    old = ((i -% 2) & 15) <<% shift
-    x = {prefix}_get(ring, old)?
-    s = {prefix}_sigma(x, 3)?
-    w = (w +% s) & mask
-    invoke {prefix}_put ring at w ?
-    return w
+  private fn {prefix}_schedule w a b c -> value
+    early = {prefix}_sigma(a, 2)?
+    late = {prefix}_sigma(c, 3)?
+    return (w +% early +% b +% late) & mask
 
   private fn {prefix}_round kw a b c edit d, e f g edit h
     s1 = {prefix}_sigma(e, 1)?
@@ -63,21 +50,37 @@ family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rota
     static for (index, field) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
       offset = index <<% shift
       field = {prefix}_get(state, offset)?
+    # Expand one complete rotation of the schedule. The next sixteen
+    # rounds consume the updated words in the same register order.
+    static for (index, field) in [
+      (0,w0), (1,w1), (2,w2), (3,w3), (4,w4), (5,w5), (6,w6), (7,w7),
+      (8,w8), (9,w9), (10,w10), (11,w11), (12,w12), (13,w13), (14,w14), (15,w15)
+    ]
+      offset = index <<% shift
+      field = {prefix}_get(ring, offset)?
     i = 0
     while i < rounds
-      w = {prefix}_schedule(ring, i)?
-      k = constants[i]
-      kw = w +% k
-      invoke {prefix}_round kw a b c d e f g h ?
-      i +%= 1
-      w = {prefix}_schedule(ring, i)?
-      k = constants[i]
-      kw = w +% k
-      invoke {prefix}_round kw h a b c d e f g ?
-      i +%= 1
-      w, g, e, c = g, e, c, a
-      a, w, h, f, d = w, h, f, d, b
-      b = w
+      if i >= 16
+        # Recurrence uses lags 16, 15, 7 and 2.
+        static for (current, early, middle, late) in [
+          (w0,w1,w9,w14), (w1,w2,w10,w15), (w2,w3,w11,w0), (w3,w4,w12,w1),
+          (w4,w5,w13,w2), (w5,w6,w14,w3), (w6,w7,w15,w4), (w7,w8,w0,w5),
+          (w8,w9,w1,w6), (w9,w10,w2,w7), (w10,w11,w3,w8), (w11,w12,w4,w9),
+          (w12,w13,w5,w10), (w13,w14,w6,w11), (w14,w15,w7,w12), (w15,w0,w8,w13)
+        ]
+          current = {prefix}_schedule(current, early, middle, late)?
+      static for message in [w0,w1,w2,w3,w4,w5,w6,w7,w8,w9,w10,w11,w12,w13,w14,w15]
+        k = constants[i]
+        kw = message +% k
+        invoke {prefix}_round kw a b c d e f g h ?
+        a,b,c,d,e,f,g,h = h,a,b,c,d,e,f,g
+        i +%= 1
+    static for (index, field) in [
+      (0,w0), (1,w1), (2,w2), (3,w3), (4,w4), (5,w5), (6,w6), (7,w7),
+      (8,w8), (9,w9), (10,w10), (11,w11), (12,w12), (13,w13), (14,w14), (15,w15)
+    ]
+      offset = index <<% shift
+      invoke {prefix}_put ring offset field ?
     static for (index, field) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
       offset = index <<% shift
       old = {prefix}_get(state, offset)?
