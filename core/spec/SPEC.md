@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.288 / contract 300.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.288 / contract 300.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `25a9184eff344e1c787f4657aee3a311a4df56ac`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -3992,6 +3992,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Types/Basic.lean](../Vive/Surface/Types/Basic.lean) |
 | [core/tools/packages/cache.py](../tools/packages/cache.py) |
 | [core/tests/integration/packages/mixed_check.py](../tests/integration/packages/mixed_check.py) |
+| [core/Vive/Compiler/Package/Codec.lean](../Vive/Compiler/Package/Codec.lean) |
+| [core/Vive/ControlFlow/Reachable.lean](../Vive/ControlFlow/Reachable.lean) |
+| [core/Vive/Core/Requirements/Structural.lean](../Vive/Core/Requirements/Structural.lean) |
+| [core/Vive/Memory/Syntax.lean](../Vive/Memory/Syntax.lean) |
+| [core/Vive/Protocol/Types.lean](../Vive/Protocol/Types.lean) |
+| [core/Vive/Source/Word.lean](../Vive/Source/Word.lean) |
+| [core/Vive/Surface/Syntax/Declarations.lean](../Vive/Surface/Syntax/Declarations.lean) |
 <!-- sources:end -->
 
 ## Qualification notes

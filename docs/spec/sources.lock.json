@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016",
+  "reviewed_commit": "25a9184eff344e1c787f4657aee3a311a4df56ac",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2780,7 +2780,28 @@
     },
     {
       "path": "core/tests/integration/packages/mixed_check.py"
+    },
+    {
+      "path": "core/Vive/Compiler/Package/Codec.lean"
+    },
+    {
+      "path": "core/Vive/ControlFlow/Reachable.lean"
+    },
+    {
+      "path": "core/Vive/Core/Requirements/Structural.lean"
+    },
+    {
+      "path": "core/Vive/Memory/Syntax.lean"
+    },
+    {
+      "path": "core/Vive/Protocol/Types.lean"
+    },
+    {
+      "path": "core/Vive/Source/Word.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Syntax/Declarations.lean"
     }
   ],
-  "review_reason": "Review S022 exact arm anchors, known-context preservation and unchanged Core joins after finite Source/Core/Reference/native qualification"
+  "review_reason": "Review model/syntax/import split through0c8e1108e merged25a with unchanged S022 semantics; all-five build160focused and three-cell Reference/native intake pass at25a; retain the seven extracted Lean interface/model paths in the reviewed source inventory"
 }

@@ -5211,3 +5211,5 @@ Interface review at `5e46cc839aa2b64cb3b290e502cc69e5db879c2c`: Reviewed S020 po
 Interface review at `7dd48a32f46b1506efc5e3c151a78ded80170a17`: Reviewed S021 closed record layouts, full vacant vector joins, exact arities and recursive selected-value guards; preserved provider-free flat ABI, provider-bound gates and scalar resource-site certificates
 
 Interface review at `68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016`: Review S022 exact arm anchors, known-context preservation and unchanged Core joins after finite Source/Core/Reference/native qualification
+
+Interface review at `25a9184eff344e1c787f4657aee3a311a4df56ac`: Review model/syntax/import split through0c8e1108e merged25a with unchanged S022 semantics; all-five build160focused and three-cell Reference/native intake pass at25a
