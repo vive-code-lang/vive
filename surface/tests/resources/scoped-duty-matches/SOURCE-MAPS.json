@@ -1,0 +1,151 @@
+{
+  "schema": "scoped-duty-scalar-match-authored-sites-1",
+  "status": "prospective authored origins, not emitted mapping observations",
+  "sites": [
+    {
+      "file": "control.vive",
+      "entry": "run_keep",
+      "line": 19,
+      "column": 3,
+      "authored": "using keep a := open_a();"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_keep",
+      "line": 20,
+      "column": 3,
+      "authored": "using keep b := open_b();"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_keep",
+      "line": 23,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(gate);"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_keep",
+      "line": 24,
+      "column": 20,
+      "authored": "if flow == 1 { return Err(Code(checked)); }"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_keep",
+      "line": 29,
+      "column": 5,
+      "authored": "settled_checked:Tiny := Tiny(gate);"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_replace",
+      "line": 35,
+      "column": 3,
+      "authored": "using replace a := open_a();"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_replace",
+      "line": 36,
+      "column": 3,
+      "authored": "using replace b := open_b();"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_replace",
+      "line": 39,
+      "column": 5,
+      "authored": "checked:Tiny := Tiny(gate);"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_replace",
+      "line": 40,
+      "column": 20,
+      "authored": "if flow == 1 { return Err(Code(checked)); }"
+    },
+    {
+      "file": "control.vive",
+      "entry": "run_replace",
+      "line": 45,
+      "column": 5,
+      "authored": "settled_checked:Tiny := Tiny(gate);"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_keep",
+      "line": 19,
+      "column": 3,
+      "authored": "using keep a := open_a();"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_keep",
+      "line": 20,
+      "column": 3,
+      "authored": "using keep b := open_b();"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_keep",
+      "line": 23,
+      "column": 21,
+      "authored": "checked:Tiny := match scalar_probe(gate) { Ok(value) => value; Err(error) => Tiny(gate); };"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_keep",
+      "line": 24,
+      "column": 20,
+      "authored": "if flow == 1 { return Err(Code(checked)); }"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_keep",
+      "line": 29,
+      "column": 29,
+      "authored": "settled_checked:Tiny := match scalar_probe(gate) { Ok(value) => value; Err(error) => Tiny(gate); };"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_replace",
+      "line": 35,
+      "column": 3,
+      "authored": "using replace a := open_a();"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_replace",
+      "line": 36,
+      "column": 3,
+      "authored": "using replace b := open_b();"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_replace",
+      "line": 39,
+      "column": 21,
+      "authored": "checked:Tiny := match scalar_probe(gate) { Ok(value) => value; Err(error) => Tiny(gate); };"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_replace",
+      "line": 40,
+      "column": 20,
+      "authored": "if flow == 1 { return Err(Code(checked)); }"
+    },
+    {
+      "file": "candidate.vive",
+      "entry": "run_replace",
+      "line": 45,
+      "column": 29,
+      "authored": "settled_checked:Tiny := match scalar_probe(gate) { Ok(value) => value; Err(error) => Tiny(gate); };"
+    }
+  ],
+  "requirements": [
+    "Retain actual Source path/line origins for each selected entry, both marker acquisitions and each scalar site in emitted Core source maps.",
+    "No generated C line/instruction count is predicted. Root receiver must inspect actual maps after admission, including inline/shared.",
+    "Payload arm locals must use exact checked tokens/types and shadow only inside their arm. No source rewrite or policy/mode/ABI inference is proposed."
+  ]
+}

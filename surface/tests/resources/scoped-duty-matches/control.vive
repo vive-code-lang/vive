@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module scoped_duty_matches;
+pub domain Flow = 0..3;
+pub domain Gate = 0..1;
+pub domain Done = 0..0;
+pub domain Code = 0..63;
+domain Tiny = 0..0;
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+
+scalar_probe(gate:Gate)->Result[Tiny,Tiny] {
+  if gate==0 { return Ok(0); }
+  return Err(0);
+}
+
+pub run_keep(flow:Flow,gate:Gate)->Result[Done,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  if flow == 0 { return Err(0); }
+  if flow != 3 {
+    checked:Tiny := Tiny(gate);
+    if flow == 1 { return Err(Code(checked)); }
+  }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  if flow == 3 {
+    settled_checked:Tiny := Tiny(gate);
+  }
+  return Ok(0);
+}
+
+pub run_replace(flow:Flow,gate:Gate)->Result[Done,Code] {
+  using replace a := open_a();
+  using replace b := open_b();
+  if flow == 0 { return Err(0); }
+  if flow != 3 {
+    checked:Tiny := Tiny(gate);
+    if flow == 1 { return Err(Code(checked)); }
+  }
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  if flow == 3 {
+    settled_checked:Tiny := Tiny(gate);
+  }
+  return Ok(0);
+}

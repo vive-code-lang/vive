@@ -1,0 +1,106 @@
+{
+  "schema": "scoped-duty-scalar-match-fences-1",
+  "status": "prospective; controls/prerequisites must admit before refusals count",
+  "control": "control.vive",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "profile_cases": [
+    {
+      "id": "mixed-policy-in-one-function",
+      "base": "control.vive",
+      "edits": [
+        {
+          "old": "using keep b := open_b();",
+          "new": "using replace b := open_b();",
+          "count": 1
+        }
+      ],
+      "expected": "refuse",
+      "expected_code": "S_SCOPE",
+      "reason": "Policy is uniform within each marked function, not globally between distinct keep/replace functions."
+    },
+    {
+      "id": "public-scoped-resource",
+      "base": "control.vive",
+      "edits": [
+        {
+          "old": "resource Lease using finish;",
+          "new": "pub resource Lease using finish;",
+          "count": 1
+        }
+      ],
+      "expected": "refuse",
+      "expected_code": "S_SCOPE",
+      "reason": "Marked graph still requires private resources."
+    },
+    {
+      "id": "nested-expression-propagation",
+      "base": "candidate.vive",
+      "append": "\nmaybe(gate:Gate)->Result[Tiny,Code] { return Ok(0); }\n",
+      "edits": [
+        {
+          "old": "Err(error) => Tiny(gate);",
+          "new": "Err(error) => maybe(gate)?;",
+          "count": 4,
+          "replacements": 1
+        }
+      ],
+      "expected": "refuse",
+      "expected_code": "S_SCOPE",
+      "reason": "Existing failure-scope scan forbids expression-nested propagation before purity certification; no new propagation policy."
+    }
+  ],
+  "scalar_site_fences": {
+    "fixture": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+    "provider": "surface/tests/resources/finalizer-owned-results/provider.vive",
+    "rows": [
+      {
+        "id": "owner-reference-through-borrow",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "hidden-resource-callee",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "hidden-external-provider",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "propagation-in-expression",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "private-pending-role-boundary",
+        "expected": "refuse",
+        "expected_code": "S_UNSUPPORTED"
+      },
+      {
+        "id": "same-range-wrong-nominal",
+        "expected": "refuse",
+        "expected_code": "S_TYPE"
+      },
+      {
+        "id": "cross-arm-payload-escape",
+        "expected": "refuse",
+        "expected_code": "S_NAME"
+      },
+      {
+        "id": "wrong-payload-arity",
+        "expected": "refuse",
+        "expected_code": "S_MATCH"
+      }
+    ],
+    "instruction": "Use exact row-specific provider composition and origin assertions. Preserve the two prior/current named adoptions separately."
+  },
+  "existing_profile_receivers": [
+    "surface/tests/component/test_module_failure_scopes.py",
+    "surface/tests/component/test_loop_failure_scopes.py",
+    "surface/tests/component/test_count_scope_stack.py",
+    "surface/tests/component/test_pattern_scope_composition.py"
+  ],
+  "limits": "Actual existing marker/count/loop and mixed-pattern profile limits remain unchanged. Incoming owner, pending, retained refusal, private operation units, mixed policies and effectful/resourceful subtrees receive no new authority."
+}
