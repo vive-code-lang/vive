@@ -111,3 +111,8 @@ The completed `active_work.returned_match` field is also preserved at
 [`10721fd82`](https://github.com/vive-code-lang/vive/blob/10721fd8276e34cddd4aa508f1fd1ec2d7238a0a/surface/PROGRESS.json).
 Its exact pins remain historical; the current active checkpoint follows scalar
 value joins and links their own qualification guide.
+
+The completed scalar-value-match active field is preserved at
+[`51b013ff8`](https://github.com/vive-code-lang/vive/blob/51b013ff8de5166dce2adfc134f9fa435627e053/surface/PROGRESS.json),
+under `/active_work/scalar_match_value`. Current active context follows pure
+Result template composition and its separately pinned fresh full.

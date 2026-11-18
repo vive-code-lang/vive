@@ -602,14 +602,14 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Published scalar match461 at ee241fe12 with verified boardreadback. Numeric Result template462 packet frozen; baseline eleven expected statuses pass, implementation pending.",
+    "status": "Numeric Result templates462 and finite gates pass, full2946pass0, verified evidence376, D279/C291 generated check0. Ready for checkpoint push.",
     "current_Core": {
-      "source_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
+      "source_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
       "build_exit": 0,
-      "build_seconds": 200.25058830500348,
-      "focused_methods": 72,
+      "build_seconds": 48.87247322098119,
+      "focused_methods": 56,
       "focused_exit": 0,
-      "focused_seconds": 2.075
+      "focused_seconds": 4.158
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -627,23 +627,23 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "757f1c83f4bddf6f9063e864c66cf215a2a77f26",
-      "tools_source": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+      "revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+      "tools_source": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
       "actual_exit": 0,
       "supervisor_exit": 0,
-      "methods": 2917,
-      "test_seconds": 376.483,
-      "seconds": 379.4834332340397,
+      "methods": 2946,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "test_seconds": 368.463,
+      "seconds": 371.3379989329842,
       "stable_head": true,
-      "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
-      "scope": "Before later auxiliary package/native gates and stdlib merge; warnings retained, no Cargo target created."
+      "evidence": "docs/research/results/numeric-template-matches-linux-20261118.json",
+      "scope": "Fresh full with durable per-test events; does not explain or relabel original incomplete459."
     },
     "next": {
-      "task": "Implement all-arm template traversal and exact scalar/Result intermediate purity, then focused and full-flow qualification. No broader generic or custody grant.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/462",
-      "packet_revision": "4fb0b92e725e6c7cbe52a76d1f5b437564ab5e80",
-      "baseline_tools": "e3bd3309bedf9c873f058b7102e70523c24e278d",
-      "baseline_commands": 11
+      "task": "Publish462/full2946, then inspect sound empty-duty or unchanged-duty scalar joins in resource-containing graphs. No successor profile selected yet.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/462"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -657,7 +657,8 @@
       "narrow_IO_replay_exit": 0,
       "narrow_IO_unittest_seconds": 1.476,
       "issue": "https://github.com/vive-code-lang/vive/issues/459",
-      "limit": "Inferred test mapping/replay do not establish original cause or full pass; earlier2917full remains separately pinned."
+      "limit": "Narrow replay and fresh full do not establish original failure cause; original receipt remains unchanged.",
+      "followup": "Fresh2946full passes at5b8/tools e0d; original unknown completion/cause remains historical."
     },
     "published_prerequisites": {
       "public_numeric_schemes": {
@@ -667,15 +668,15 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "uploaded, fresh-downloaded, member-verified, isolated-standard-restore and optimized saved-reader all exit0",
-      "group": "scalar-match-value-linux-20261118",
-      "summary": "docs/research/results/scalar-match-value-linux-20261118.json"
+      "status": "uploaded/freshdownload/member/standardrestore/optimized-reader all0",
+      "group": "numeric-template-matches-linux-20261118",
+      "summary": "docs/research/results/numeric-template-matches-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
       "owned_ELFs_retired": 16,
       "allocated_bytes_recovered": 262144,
-      "Lean_cache": "Retained for active compiler development"
+      "Lean_cache": "Retained for active compilation"
     },
     "completed_context": {
       "revision": "da63b3f91a44b6cf33d8a93fa37c28d347cf081f",
@@ -683,20 +684,16 @@
       "pointer": "/active_work",
       "index": "surface/history/README.md"
     },
-    "scalar_match_value": {
-      "issue": 461,
-      "guide": "surface/tests/scalar-match-value/QUALIFIED.md",
-      "numeric_revision": "569221f644f5a4014ea4aaf1e93ab43bb84005d2",
-      "numeric_commands": 76,
-      "Reference": 24,
-      "native": 48,
-      "effects_revision": "c6dbc3a2d582f14a903c24fe45b572a271102c80",
-      "effects_expected_commands": 71,
-      "effects_Reference": 16,
-      "effects_native": 32,
-      "Bool_scope": "Source/API only",
-      "edition": "0.1-draft.278",
-      "contract_revision": 290
+    "numeric_template_matches": {
+      "issue": 462,
+      "guide": "surface/tests/inference/numeric-template-matches/QUALIFIED.md",
+      "runtime_revision": "5b8a7974d35343fe5e03d0d942cd4ceaf69af24b",
+      "runtime_commands": 108,
+      "Reference": 28,
+      "native": 56,
+      "histories": 7,
+      "edition": "0.1-draft.279",
+      "contract_revision": 291
     }
   },
   "history": {
@@ -1217,6 +1214,15 @@
           "returned_match"
         ],
         "reason": "Completed returned-match gate preserved at its exact prior checkpoint; current active context tracks scalar value joins."
+      },
+      {
+        "revision": "51b013ff8de5166dce2adfc134f9fa435627e053",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "scalar_match_value"
+        ],
+        "reason": "Completed scalar-match gate retained exactly; current active context follows Result template composition."
       }
     ]
   },

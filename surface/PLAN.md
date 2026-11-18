@@ -578,7 +578,7 @@ lowering must agree. Bool initially has Source/API coverage only. The [finite qu
 16 Reference/32 native effect-order actor. Source/API-only Bool and broader profile
 fences remain explicit. No speed, size or whole-agent improvement is established.
 
-## Next: pure Result computation in numeric templates
+## Delivered: pure Result computation in numeric templates
 
 [#462](https://github.com/vive-code-lang/vive/issues/462) extends internal
 computation to scalar-payload Results while retaining scalar template contracts
@@ -588,4 +588,7 @@ helpers, named sums, records and resource/host/task joins excluded. The
 [frozen proposal](tests/inference/numeric-template-matches/RECOMMENDATION.md)
 uses two distinct same-bound nominal instances, four selection histories and
 three export-domain refusals. The eleven-command old-tool baseline meets its
-forecasts; implementation and native qualification are still pending.
+forecasts. [Qualification](tests/inference/numeric-template-matches/QUALIFIED.md)
+now records build0, 56 focused methods0, 28 Reference/56 native observations and
+the fresh 2946-method full pass. Broader generic and resource-duty joins remain
+separate; no complete-task or performance gain is inferred.
