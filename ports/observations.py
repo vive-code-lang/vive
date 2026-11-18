@@ -6,7 +6,9 @@ import json
 import math
 from pathlib import Path
 import struct
+import sys
 import tempfile
+from typing import Protocol
 
 
 @dataclass(frozen=True)
@@ -89,6 +91,17 @@ class Case:
     difference: Difference
 
 
+class Replay(Protocol):
+    def __call__(self, stock_build: Path | None, build: Path, case: Path | Case,
+                 *, reduce: Path | None = None) -> dict: ...
+
+
+class Observer(Protocol):
+    replay: Replay
+
+    def focused(self, stock_build: Path, build: Path, samples: Path | None) -> int: ...
+
+
 class InvalidInput(ValueError):
     """The baseline cannot exercise the requested observation with this input."""
 
@@ -104,6 +117,13 @@ def save_case(directory, adapter, options, data, difference):
         file.write_text(json.dumps(payload, indent=2, allow_nan=False) + "\n")
         file.replace(root / "case.json")
     return Case(root, adapter, options, data, difference)
+
+
+def report_failure(adapter, options, data, difference):
+    path = Path(tempfile.mkdtemp(prefix=f"{adapter}-case-"))
+    save_case(path, adapter, options, data, difference)
+    print(f"{difference}\nSaved {adapter} case to {path}", file=sys.stderr)
+    return 1
 
 
 def load_case(directory):
@@ -124,6 +144,8 @@ def deletions(items):
 
 
 def _field(diff):
+    if diff.kind == "exit":
+        return diff.kind, diff.path, diff.expected, diff.actual
     return diff.kind, diff.path
 
 

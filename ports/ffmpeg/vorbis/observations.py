@@ -129,7 +129,7 @@ def compare_product(stock, checked, name, statuses):
     sizes = [p.stat().st_size if p.exists() else None for p in (left, right)]
     row = {"equal": False, "bytes": sizes}
     if None not in statuses and statuses[0] != statuses[1]:
-        diff = Difference((name, "status"), *statuses)
+        diff = Difference((name, "status"), *statuses, kind="exit")
     elif None in sizes:
         diff = Difference((name, "size"), *sizes)
     elif (offset := first_different_byte(left, right)) is not None:

@@ -1,4 +1,5 @@
 """Compile a registered FFmpeg object and an independent client using the pinned build's recipes."""
+from dataclasses import dataclass
 from functools import cache
 import os
 from pathlib import Path
@@ -8,6 +9,11 @@ import subprocess
 import sys
 
 from .avclient import client_link
+
+root = str(Path(__file__).resolve().parents[3])
+if root not in sys.path:
+    sys.path.insert(0, root)
+from ports.observations import Difference, first_difference, report_failure, run_case
 
 
 @cache
@@ -76,24 +82,33 @@ def cached_client(build, source, objects=(), archives=()):
 client_link_cached = cache(client_link)
 
 
-def compare_public_client(source):
-    """Register a public C probe whose stdout records one observation per line."""
-    def compare(stock, build, samples):
-        root = str(Path(__file__).resolve().parents[3])
-        if root not in sys.path:
-            sys.path.insert(0, root)
-        from ports.observations import first_difference
+@dataclass(frozen=True)
+class FixedClient:
+    """A public C client with built-in requests and one result per stdout line."""
+    feature: str
+    source: Path
 
-        def observe(directory):
-            client = cached_client(directory, source)
-            return subprocess.check_output([client]).decode().splitlines(keepends=True)
+    def compare(self, stock, build):
+        reference = subprocess.check_output([cached_client(stock, self.source)])
+        result = subprocess.run([cached_client(build, self.source)], stdout=subprocess.PIPE)
+        if result.returncode:
+            return Difference(("status",), 0, result.returncode, "exit"), 0
+        lines = reference.decode().splitlines(keepends=True)
+        output = result.stdout.decode().splitlines(keepends=True)
+        return first_difference(lines, output, ("lines",)), len(lines)
 
-        expected = observe(stock)
-        diff = first_difference(expected, observe(build))
+    def focused(self, stock_build, build, samples):
+        diff, count = self.compare(stock_build, build)
         if diff:
-            print(f"{source.name}: {diff}")
-            return 1
-        print(f"{source.name}: {len(expected)} observations match stock")
+            return report_failure(self.feature, {}, b"", diff)
+        print(f"{self.source.name}: {count} observations match stock")
         return 0
 
-    return compare
+    def replay(self, stock_build, build, case, *, reduce=None):
+        if stock_build is None:
+            raise ValueError(f"{self.feature} replay requires --stock DIR")
+
+        def probe(options, data):
+            return self.compare(stock_build, build)[0]
+
+        return run_case(case, self.feature, probe, reduce=reduce)

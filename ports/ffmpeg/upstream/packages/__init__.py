@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from avutil.local_exports import NativeLibrary
+    from ports.observations import Observer
 
 ConfigFlags = str | tuple[str, ...]
 
@@ -28,8 +29,7 @@ class Package:
 
     co_compiled: tuple[tuple[str, "NativeLibrary"], ...] = field(default=(), kw_only=True)
 
-    focused: Callable[[Path, Path, Path | None], int] | None = field(default=None, kw_only=True)
-    replay: Callable[[Path, Path, Path], dict] | None = field(default=None, kw_only=True)
+    observer: "Observer | None" = field(default=None, kw_only=True)
     module: str | None = field(default=None, kw_only=True, compare=False)
 
     # Source-only command components are linked into this program after configure.

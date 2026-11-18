@@ -2,7 +2,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from avutil.local_exports import archive_exports
-from upstream.registered_client import compare_public_client
+from upstream.registered_client import FixedClient
 from . import Package
 
 HERE = Path(__file__).resolve().parents[2] / "avformat/context"
@@ -31,7 +31,8 @@ def library(out, native, cc, runtime):
                            ((source, ROOTS, (source,)),))
 
 
+observer = FixedClient("format-context", HERE / "check.c")
 package = Package(
-    "format-context", "avformat/context/ffmpeg.patch", "libavformat/options", ROOTS, library,
-    focused=compare_public_client(HERE / "check.c"),
+    observer.feature, "avformat/context/ffmpeg.patch", "libavformat/options", ROOTS, library,
+    observer=observer,
 )
