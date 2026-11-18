@@ -1,0 +1,243 @@
+{
+  "schema": "scalar-match-value-forecast-1",
+  "status": "prospective independent packet; no targets run",
+  "treatments": [
+    "candidate",
+    "control"
+  ],
+  "scope": "copyable scalar joins, explicit typed bindings exercised first; no broad expression/owning/result/record admission claim",
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "scalar_match_value",
+    "domains": {
+      "N": [
+        0,
+        9
+      ],
+      "Mode": [
+        0,
+        2
+      ],
+      "Positive": [
+        2,
+        9
+      ],
+      "Out": [
+        0,
+        31
+      ],
+      "Code": [
+        0,
+        0
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "n",
+            "N"
+          ],
+          [
+            "mode",
+            "Mode"
+          ]
+        ],
+        "result": "Out"
+      },
+      "truth": {
+        "parameters": [
+          [
+            "n",
+            "N"
+          ]
+        ],
+        "result": "Bool"
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "positive-no-initializer",
+      "entry": "run",
+      "inputs": [
+        3,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-skips-division",
+      "entry": "run",
+      "inputs": [
+        9,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          10
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-skips-underflow",
+      "entry": "run",
+      "inputs": [
+        2,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "fallback-positive-two",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "selected-division-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "selected-underflow-trap",
+      "entry": "run",
+      "inputs": [
+        1,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native_sentinel": 987654321
+    }
+  ],
+  "positive_domain_no_default": {
+    "lower": 2,
+    "upper": 9,
+    "initialization": "fresh vacant internal join only; no synthetic Source value/zero/default guard",
+    "proof_obligation": "real Core admits output defined on every ordinary join path; traps publish no output"
+  },
+  "bool_binding": "Source/API admission only; no numeric-row runtime credit",
+  "baseline_before_implementation": [
+    {
+      "id": "control-check",
+      "argv": [
+        "$ROOT/surface/vive",
+        "check",
+        "$PACKET/control.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "candidate-check",
+      "argv": [
+        "$ROOT/surface/vive",
+        "check",
+        "$PACKET/candidate.vive"
+      ],
+      "expected_exit": 2,
+      "expected_code_hypothesis": "S_SYNTAX"
+    },
+    {
+      "id": "control-api",
+      "argv": [
+        "$ROOT/surface/vive",
+        "api",
+        "$PACKET/control.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-emit-inline",
+      "argv": [
+        "$ROOT/surface/vive",
+        "emit-core-export",
+        "$PACKET/control.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "inline",
+        "--output",
+        "$OUT/control-inline.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-core-inline",
+      "argv": [
+        "$ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$OUT/control-inline.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-emit-shared",
+      "argv": [
+        "$ROOT/surface/vive",
+        "emit-core-export",
+        "$PACKET/control.vive",
+        "--entry",
+        "run",
+        "--calls",
+        "shared",
+        "--output",
+        "$OUT/control-shared.vive"
+      ],
+      "expected_exit": 0
+    },
+    {
+      "id": "control-core-shared",
+      "argv": [
+        "$ROOT/core/.lake/build/bin/vive",
+        "check",
+        "$OUT/control-shared.vive"
+      ],
+      "expected_exit": 0
+    }
+  ],
+  "limits": [
+    "Six pure histories do not prove temporal single-evaluation/effects or owning cleanup.",
+    "No token, binary size, speed, optimizer, generic/native theorem or whole-agent claim.",
+    "Existing #460 returned statement and #436 explicit return arms remain distinct unchanged controls."
+  ]
+}
