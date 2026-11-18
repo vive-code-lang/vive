@@ -50,6 +50,7 @@ private structure Walk where
   produces : Std.HashSet String := {}
   terminals : Std.HashSet String := {}
   retainedPairs : Std.HashSet String := {}
+  retainedForward : Option Signatures.RetainedPairForward := none
   deriving Inhabited
 
 /-- Keep full Walk reconstruction outside the recursive StateT workers.
@@ -102,20 +103,25 @@ private def takeNamed (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) : C
   let some v := ls[t.text]? | problem c t.toSite "owner is unavailable or already consumed"
   takeDuty c t.toSite live (.inl v.token.toSite.key)
 
-/-- Core retention is separate from Source borrowed inputs: this first pair
-    profile edits two distinct, locally owned named duties without moving either. -/
+/-- Core retention is separate from Source borrowed inputs. Callers require
+    local owners; only an exact certified forwarding site may use its formals. -/
 private def checkRetainedPair (c : Walk) (locals : Locals) (live : List Duty)
-    (params : Array (Prod String Ty)) (args : Array Expr) (site : Site) : Check Unit := do
+    (params : Array (Prod String Ty)) (args : Array Expr) (target : Token) : Check Unit := do
+  let site := target.toSite
+  let forwarding := c.retainedForward.filter (fun fact => fact.target == target.text && fact.site == site.key)
   unless params.size == 2 && args.size == 2 do
     problem c site "two-owner calls require exactly two named local owners"
   let mut seen : List DutyId := []
-  for ((_,ty),arg) in params.zip args do
+  for (((_,ty),arg),i) in (params.zip args).zipIdx do
     let .name name := arg | problem c arg.site "two-owner arguments must name local owners"
     let some actualBinding := locals[name.text]? | problem c name.toSite "owner is unavailable or already consumed"
     let identity : DutyId := .inl actualBinding.token.toSite.key
     let some duty := live.find? (fun d => d.identity == identity)
       | problem c name.toSite "owner is unavailable or already consumed"
-    unless !duty.retained && duty.operand.isNone && duty.ty == ty &&
+    let permitted := match forwarding with
+      | none => !duty.retained
+      | some fact => duty.retained && fact.origins[i]? == some actualBinding.token.toSite.key
+    unless permitted && duty.operand.isNone && duty.ty == ty &&
         c.model.types.isResource duty.ty &&
         (c.model.types.resources[duty.ty.spelling]?).any Option.isSome do
       problem c name.toSite "two-owner calls require locally owned ordinary duties"
@@ -345,7 +351,7 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
         problem c t.toSite "a helper acquiring another owner requires a nested-owner profile"
       if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
         problem c t.toSite "only the checked terminal may be called while this duty is pending"
-      if c.retainedPairs.contains t.text then checkRetainedPair c ls after sig.params args t.toSite
+      if c.retainedPairs.contains t.text then checkRetainedPair c ls after sig.params args t
       let helperWithLive := c.authored.contains t.text && !after.isEmpty
       for param in sig.params, mode in sig.modes, arg in args, temporary in operands do
         if c.model.linear param.2 then
@@ -566,6 +572,7 @@ structure Context where
   produces : Std.HashSet String
   terminals : Std.HashSet String
   retainedPairs : Std.HashSet String := {}
+  retainedForwards : Std.HashMap String Signatures.RetainedPairForward := {}
   directAcquires : Std.HashSet String := {}
   storedTransitions : Std.HashSet String := {}
   phasePermission : Iteration.Permission := {}
@@ -596,7 +603,8 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
   let mut producing : Std.HashSet String := {}
   let mut authored : Std.HashSet String := {}
   let mut terminals : Std.HashSet String := {}
-  let mut retainedPairs : Std.HashSet String := {}
+  let pairCalls := Signatures.retainedPairCalls types typed
+  let mut retainedPairs := pairCalls.names
   for (_,m) in units do
     for d in m.declarations do
       let .function fd := d.value | continue
@@ -625,7 +633,8 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     model, byName, authored
     acquires := closure incoming direct
     produces := closure incoming producing
-    terminals, retainedPairs, directAcquires, storedTransitions, iterationFamily, phasePermission
+    terminals, retainedPairs, retainedForwards := pairCalls.forwards
+    directAcquires, storedTransitions, iterationFamily, phasePermission
   }
 
 private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl)
@@ -644,6 +653,7 @@ private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl
   produces := ctx.produces
   terminals := ctx.terminals
   retainedPairs := ctx.retainedPairs
+  retainedForward := ctx.retainedForwards[name]?
   directAcquires := ctx.directAcquires
   storedTransitions := ctx.storedTransitions
   phasePermission := ctx.phasePermission

@@ -24,11 +24,9 @@ def ordinaryInputs (env : TypeEnv) (path : String) (name : Token) (params : Arra
       namedOwnerShape env t)).size > 1 then
     failAt path name.toSite "S_RESOURCE" "a Surface call supports at most one ordinary owner"
 
-/-- Source eligibility only; the provider binder must separately validate the
-    actual checked two-buffer frame. Ordinary Source bodies keep the one-owner cap. -/
-def retainedPairHeader (env : TypeEnv) (d : Decl) (fn : FunctionDecl) (sig : FunctionType) : Bool :=
-  !d.isPublic && (fn.body matches .provider ..) && !fn.effects.any (fun effects => !effects.isEmpty) &&
-    sig.params.size == 2 && sig.modes == #[.edit,.edit] &&
+/-- The retained-pair value contract adds no owning result or scalar extras. -/
+private def retainedPairContract (env : TypeEnv) (sig : FunctionType) : Bool :=
+  sig.params.size == 2 && sig.modes == #[.edit,.edit] &&
     sig.params.all (fun (_,ty) => env.isResource ty &&
       (env.resources[ty.spelling]?).any Option.isSome) &&
     (match sig.result with
@@ -36,6 +34,73 @@ def retainedPairHeader (env : TypeEnv) (d : Decl) (fn : FunctionDecl) (sig : Fun
           (env.domain good).any (fun r => r.lower == r.upper) &&
           (env.domain bad).any (fun r => r.lower == r.upper)
       | _ => false)
+
+/-- Source eligibility only; the provider binder must separately validate the
+    actual checked two-buffer frame. -/
+def retainedPairHeader (env : TypeEnv) (d : Decl) (fn : FunctionDecl) (sig : FunctionType) : Bool :=
+  !d.isPublic && (fn.body matches .provider ..) && !fn.effects.any (fun effects => !effects.isEmpty) &&
+    retainedPairContract env sig
+
+/-- A fact derived from one typed return-call, not caller-supplied authority. -/
+structure RetainedPairForward where
+  target : String
+  site : Prod Nat Nat
+  origins : Array (Prod Nat Nat)
+  deriving Inhabited
+
+structure RetainedPairCalls where
+  names : Std.HashSet String := {}
+  forwards : Std.HashMap String RetainedPairForward := {}
+  deriving Inhabited
+
+private def retainedPairForward? (env : TypeEnv) (f : CheckedFunction) : Option RetainedPairForward := do
+  let .function fn := f.decl.value | none
+  let .statements #[.ret _ (some (.call target args))] := fn.body | none
+  let sig <- env.signatures[f.decl.name.text]?
+  let supplied <- env.signatures[target.text]?
+  guard (retainedPairContract env sig && retainedPairContract env supplied)
+  guard (f.effects.isEmpty && !fn.effects.any (fun effects => !effects.isEmpty))
+  guard (fn.typeParameters.isEmpty && fn.params.size == 2 && f.params.size == 2 && args.size == 2)
+  guard (fn.params.all (fun p => p.mode == .edit && p.type.isSome))
+  guard (f.result == supplied.result && sig.result == supplied.result)
+  let call <- f.exprs[target.toSite.key]?
+  guard (call.call == some (.procedure target.text) && call.type == f.result)
+  let mut origins := #[]
+  for ((_,ty),arg) in supplied.params.zip args do
+    let .name actual := arg | none
+    let origin <- f.origins[actual.toSite.key]?
+    let some j := (List.range fn.params.size).find? (fun j =>
+      fn.params[j]!.name.toSite.key == origin.toSite.key) | none
+    guard (f.params[j]!.2 == ty && (f.exprs[actual.toSite.key]?).any (fun info => info.type == ty))
+    guard (!origins.contains origin.toSite.key)
+    origins := origins.push origin.toSite.key
+  return {target := target.text, site := target.toSite.key, origins}
+
+/-- Provider preparation must precede this derivation: seeds are real typed
+    private bindings already checked against their Core catalog. A reverse work
+    list admits only strict forwarding paths ending at those seeds; cycles with
+    no seed remain denied. Generated export aliases retain immediate call sites. -/
+def retainedPairCalls (env : TypeEnv) (typed : Array CheckedFunction) : RetainedPairCalls := Id.run do
+  let mut result : RetainedPairCalls := {}
+  let mut pending : Std.HashMap String (Array (Prod String RetainedPairForward)) := {}
+  let mut queue : Array String := #[]
+  for f in typed do
+    if let .function fn := f.decl.value then
+      if let some sig := env.signatures[f.decl.name.text]? then
+        if retainedPairHeader env f.decl fn sig && f.effects.isEmpty then
+          result := {result with names := result.names.insert f.decl.name.text}
+          queue := queue.push f.decl.name.text
+    if let some fact := retainedPairForward? env f then
+      pending := pending.insert fact.target ((pending.getD fact.target #[]).push (f.decl.name.text,fact))
+  let mut cursor := 0
+  while cursor < queue.size do
+    let target := queue[cursor]!
+    cursor := cursor + 1
+    for (name,fact) in pending.getD target #[] do
+      unless result.names.contains name do
+        result := {names := result.names.insert name, forwards := result.forwards.insert name fact}
+        queue := queue.push name
+  return result
 
 /-- Recognize only a final direct call after ordinary bindings/assignments.
     This is syntax eligibility, not a transfer or provider-authority proof. -/
@@ -201,6 +266,7 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
   let publicOwning := fun t => publicNames.contains t.spelling &&
     (env.alternatives t).any (fun (_,fields) => fields.any env.isResource)
   if env.resources.isEmpty then return
+  let pairCalls := retainedPairCalls env m.functions
   for f in m.functions do
     let .function decl := f.decl.value | continue
     for p in f.params do
@@ -288,6 +354,7 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
           failAt f.path p.name.toSite "S_INFERENCE" "a consuming product input requires an explicit contract"
         if productBoundary && !env.isScalar t then
           failAt f.path p.name.toSite "S_UNSUPPORTED" "consuming product helpers require scalar extra inputs"
-    if decl.body matches .statements .. then ordinaryInputs env f.path f.decl.name f.params
+    if (decl.body matches .statements ..) && !pairCalls.forwards.contains f.decl.name.text then
+      ordinaryInputs env f.path f.decl.name f.params
 
 end Vive.Surface.Ownership.Signatures
