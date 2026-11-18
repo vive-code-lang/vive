@@ -13,4 +13,6 @@ bool vive_mkw_packet(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
                      uint64_t *, uint64_t *);
 bool vive_mkw_track(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
                     uint64_t, uint64_t *);
+bool vive_mkw_open_slot(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t);
+
 #endif

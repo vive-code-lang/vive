@@ -1,4 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
+#ifndef VIVE_AAC_COUPLING_READ_H
+#define VIVE_AAC_COUPLING_READ_H
 #include "vive_aac_coupling.h"
 
 static int AAC_RENAME(vive_cce_header)(GetBitContext *gb, ChannelCoupling *coup,
@@ -13,7 +15,7 @@ static int AAC_RENAME(vive_cce_header)(GetBitContext *gb, ChannelCoupling *coup,
             sizeof(coup->ch_select), sizeof(coup->type[0]), HAVE_BIGENDIAN,
             &end, &point, &count, &total, &signed_gain, &raw_scale))
         return AVERROR_INVALIDDATA;
-    gb->index = end;
+    skip_bits_long(gb, (int)end - get_bits_count(gb));
     coup->coupling_point = point;
     coup->num_coupled = count;
     *gains = total;
@@ -25,3 +27,4 @@ static int AAC_RENAME(vive_cce_header)(GetBitContext *gb, ChannelCoupling *coup,
 #endif
     return 0;
 }
+#endif

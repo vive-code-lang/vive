@@ -99,7 +99,7 @@ bool ff_vds_axis(uint64_t context, uint64_t axis, uint64_t *pixels, uint64_t *le
     *shift = axis ? ps->sps->vshift[CHROMA] : ps->sps->hshift[CHROMA];
     return true;
 }
-bool ff_vds_window(uint64_t h, uint64_t axis, uint64_t first, uint64_t last, uint64_t extent)
+bool ff_vvc_dpb_window(uint64_t h, uint64_t axis, uint64_t first, uint64_t last, uint64_t extent)
 {
     VVCFrame *f = vds_frame(h);
     if (axis) {

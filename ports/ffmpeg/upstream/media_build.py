@@ -337,10 +337,11 @@ def build(args):
             link = libraries(out, args.native_c.resolve(), args.cc, args.jobs,
                              delivery=getattr(args, "provider_delivery", "external"))
             for unit in CALLERS:
-                (src / (unit + ".c")).touch()
+                file = src / (unit + ".c")
+                if file.is_file():
+                    file.touch()
             includes = [link / "provider-headers", link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
-                        "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
-                        *(PORT / package.directory for package in PACKAGES)]
+                        "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools"))]
             flags += [*configure_providers(src / "configure", PATCHES, PACKAGES),
                       "--extra-cflags=" + " ".join("-I" + str(path) for path in includes)]
             ldflags.append(f"-L{link}")

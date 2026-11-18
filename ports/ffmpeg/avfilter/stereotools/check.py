@@ -3,6 +3,8 @@ import argparse
 import math
 import struct
 import subprocess
+import tempfile
+
 from pathlib import Path
 
 
@@ -22,8 +24,11 @@ def run(exe, fmt, rate, channels, graph, destination, source, *, shared=False, s
                  "-map", "[out]"]
     else:
         args += ["-af", graph]
-    return subprocess.run([*args, "-c:a", "pcm_f64le", "-f", destination, "pipe:1"],
-                          input=source, capture_output=True)
+    with tempfile.TemporaryFile() as data:
+        data.write(source)
+        data.seek(0)
+        return subprocess.run([*args, "-c:a", "pcm_f64le", "-f", destination, "pipe:1"],
+                              stdin=data, capture_output=True)
 
 
 def check(stock, candidate):

@@ -2,20 +2,6 @@
 #include "stereo_effects_adapter.h"
 #include "stereotools.h"
 
-bool ff_vst_atan(uint64_t input, uint64_t *result)
-{
-    *result = av_double2int(atan(av_int2double(input)));
-    return true;
-}
-
-bool ff_vst_sincos(uint64_t angle, uint64_t *sine, uint64_t *cosine)
-{
-    double x = av_int2double(angle);
-    *sine = av_double2int(sin(x));
-    *cosine = av_double2int(cos(x));
-    return true;
-}
-
 static int config_input(AVFilterLink *link)
 {
     StereoToolsContext *s = link->dst->priv;
@@ -52,7 +38,7 @@ static bool tools_plane(AVFilterContext *ctx, StereoPlane plane)
 
 static int filter_frame(AVFilterLink *link, AVFrame *in)
 {
-    return stereo_frame(link, in, tools_plane);
+    return ff_vive_stereo_frame(link, in, tools_plane);
 }
 
 typedef struct StereoCommand {

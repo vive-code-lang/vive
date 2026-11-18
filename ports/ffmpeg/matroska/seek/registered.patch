@@ -21,25 +21,54 @@
  enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
 --- a/libavformat/matroskadec.c
 +++ b/libavformat/matroskadec.c
-@@ -4331,4 +4331,10 @@
+@@ -1256,4 +1256,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKVSEEK
++#include "mkv_cue_adapter.h"
++#endif
++
+ static int ebml_parse(MatroskaDemuxContext *matroska,
+                       EbmlSyntax *syntax, void *data)
+@@ -1490,4 +1494,10 @@
+     case EBML_LEVEL1:
+     case EBML_NEST:
++#if CONFIG_LIBVIVE_MKVSEEK
++        if (id == MATROSKA_ID_POINTENTRY && matroska_buffered_cue(matroska, pos_alt, length, data)) {
++            res = 0;
++            break;
++        }
++#endif
+         if ((res = ebml_read_master(matroska, length, pos_alt)) < 0)
+             return res;
+@@ -4331,4 +4341,8 @@
  }
  
 +#if CONFIG_LIBVIVE_MKVSEEK
 +#include "mkv_seek_adapter.h"
-+#else
-+#define matroska_index_seek av_index_search_timestamp
 +#endif
 +
  static int matroska_read_seek(AVFormatContext *s, int stream_index,
                                int64_t timestamp, int flags)
-@@ -4350,8 +4356,8 @@
+@@ -4348,4 +4362,15 @@
+     if (!sti->nb_index_entries)
+         goto err;
++#if CONFIG_LIBVIVE_MKVSEEK
++    {
++        ViveMatroskaSeek seek = { matroska, st, flags };
++        uint64_t target, selected;
++        if (!vive_mkv_seek_grow((uintptr_t)&seek, timestamp, sti->index_entries[0].timestamp,
++                                &target, &selected))
++            goto err;
++        timestamp = target;
++        index = selected == UINT64_MAX ? -1 : (int)selected;
++    }
++#else
      timestamp = FFMAX(timestamp, sti->index_entries[0].timestamp);
  
--    if ((index = av_index_search_timestamp(st, timestamp, flags)) < 0 ||
-+    if ((index = matroska_index_seek(st, timestamp, flags)) < 0 ||
-          index == sti->nb_index_entries - 1) {
-         matroska_reset_status(matroska, 0, sti->index_entries[sti->nb_index_entries - 1].pos);
--        while ((index = av_index_search_timestamp(st, timestamp, flags)) < 0 ||
-+        while ((index = matroska_index_seek(st, timestamp, flags)) < 0 ||
-                index == sti->nb_index_entries - 1) {
-             matroska_clear_queue(matroska);
+@@ -4361,4 +4386,5 @@
+     }
+ 
++#endif
+     matroska_clear_queue(matroska);
+     if (index < 0 || (matroska->cues_parsing_deferred < 0 &&

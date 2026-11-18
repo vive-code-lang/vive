@@ -6,40 +6,19 @@ table cce_eighth u32
   0x5a82799a 0x62b39509 0x6ba27e65 0x75606374
 end
 
-# AAC's fixed parser stores its integral gains in the float member of the
-# channel coupling element. Fractional gains from an external caller retain
-# the native float-to-int conversion and its floating exception flags.
-private fn cce_magnitude(raw:word) -> magnitude:word
-  let bits exp mantissa shift mask discarded value:word
-  bits = raw & 0x7fffffff
-  guard bits == 0 -> zero, unpack
-  unpack:
-  shr(exp, bits, 23)
-  guard exp < 127 -> outside, limit
-  limit:
-  guard 137 < exp -> outside, integer
-  integer:
-  shift = 150 -% exp
-  shl(mask, 1, shift)
-  mask = mask -% 1
-  discarded = bits & mask
-  guard discarded == 0 else outside
-  mantissa = bits & 0x7fffff
-  mantissa = mantissa | 0x800000
-  shr(value, mantissa, shift)
-  guard 1271 < value -> outside, done
-  zero:
-  value = 0
-  done:
-  magnitude = value
-  return
-  outside:
-  fail
+places: word
+arithmetic wrapping
+extern c report_ltp job = ff_aac_fixed_cce_unsupported
+private ambient signed_gain f32.trunc_i32
 
-fn aac_cce_span(edit dst:mutbytes, edit src:bytes, edit gain big:word, fused independent:word)
-  let mag sign idx c shift rounding positive i n x y v:word
-  invoke cce_magnitude(gain, mag) ?
-  shr(sign, gain, 31)
+private fn fixed_span(edit dst:mutbytes, edit src:bytes, edit gain big:word, independent:word)
+  let mag sign idx c shift rounding positive i n x y v parsed:word, number:f32
+  fp.from_bits number gain ?
+  invoke signed_gain number parsed ?
+  mag = parsed & 0xffffffff
+  sign = mag >> 31
+  if sign
+    mag = (0 - mag) & 0xffffffff
   guard independent == 0 -> magnitude, signed_gain
   signed_gain:
   guard sign == 0 else done
@@ -95,3 +74,12 @@ fn aac_cce_span(edit dst:mutbytes, edit src:bytes, edit gain big:word, fused ind
   goto samples
   done:
   return
+
+fn cce_band dst:mutbytes, src:bytes, gain big
+  invoke fixed_span(dst, src, gain, big, 0) ?
+
+fn aac_cce_output job, dst:mutbytes, src:bytes, gain big
+  invoke fixed_span(dst, src, gain, big, 1) ?
+
+fn cce_report_unsupported job
+  report_ltp job ?

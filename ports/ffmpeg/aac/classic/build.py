@@ -36,8 +36,8 @@ GROUPS = {
     'ltp/fixed.vive': ('aac_ltp_prepare_fixed', 'aac_ltp_window_fixed', 'aac_ltp_mix_fixed', 'aac_ltp_update_fixed'),
     'coupling/target.vive': ('aac_cce_target',),
     'coupling/header.vive': ('aac_cce_header',),
-    'coupling/float.vive': ('aac_cce_dependent', 'aac_cce_span'),
-    'coupling/fixed.vive': ('aac_cce_dependent_fixed', 'aac_cce_span_fixed'),
+    'coupling/float.vive': ('aac_cce_dependent', 'aac_cce_output'),
+    'coupling/fixed.vive': ('aac_cce_dependent_fixed', 'aac_cce_output_fixed'),
     'latm/decode/element.vive': ('latmd_start', 'latmd_tail', 'latmd_copy_config', 'latmd_asc_window', 'latmd_asc_update'),
 }
 PROCEDURES = {
@@ -55,16 +55,18 @@ PROCEDURES = {
     'aac_ltp_mix_fixed': 'aac_ltp_mix',
     'aac_ltp_update_fixed': 'aac_ltp_update',
     'aac_cce_dependent_fixed': 'aac_cce_dependent',
-    'aac_cce_span_fixed': 'aac_cce_span',
+    'aac_cce_output_fixed': 'aac_cce_output',
 }
 HOST_MODULES = {
+    'coupling/float.vive': ('coupling/float.vive',),
+    'coupling/fixed.vive': ('coupling/fixed.vive',),
     'scale/gains.vive': ('scale/gains.vive',),
     'gain/complex.vive': ('gain/complex.vive',),
     'gain/cce_float.vive': ('gain/cce_float.vive',),
     'noise/float.vive': ('noise/math.vive',),
 }
 HEADERS = (
-    'coupling/coupling_dsp_vive.h', 'coupling/coupling_fmac_profile.h', 'coupling/coupling_read_vive.h',
+    'coupling/coupling_dsp_vive.h',  'coupling/coupling_read_vive.h',
     'coupling/vive_aac_coupling.h', 'gain/gain_cce_vive.h', 'gain/gain_usac_vive.h',
     'gain/vive_aac_gain.h', 'ics/ics_vive.h', 'ics/vive_aac_ics.h',
     'latm/decode/latm_decode_vive.h', 'latm/decode/vive_latm_decode.h', 'ltp/ltp_dsp_vive.h',

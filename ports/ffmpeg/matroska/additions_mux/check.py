@@ -96,8 +96,8 @@ def combine(source, hdr, out):
     out.write_bytes(element(*header) + element(SEGMENT, b"".join(roots)))
 
 
-def packets(probe, source):
-    args = [probe, "-v", "error", "-select_streams", "v:0", "-show_packets",
+def packets(probe, source, index=0):
+    args = [probe, "-v", "error", "-select_streams", f"v:{index}", "-show_packets",
             "-show_entries", "packet=pts,dts,duration,flags,data_hash:packet_side_data=side_data_type",
             "-show_data_hash", "sha256", "-of", "json", source]
     return json.loads(subprocess.check_output(args))["packets"]
@@ -173,6 +173,16 @@ def qualify(args, work):
         assert records[0] == {4: expected[0][4], 5: hdr_body} and records[1:] == expected[1:]
         assert packets(args.probe, out) == mixed_ref
     print("Co-occurring AV1 enhancement and HDR10+ retain distinct mapped IDs through file and pipe")
+
+    # Two entries grow around a single-mapping track. Check both the
+    # rewritten headers and the per-track packet bodies.
+    multi = work / "multi.mkv"
+    subprocess.run([args.ffmpeg, "-v", "error", "-i", mixed, "-i", source, "-map", "0:v",
+                    "-map", "1:v", "-map", "0:v", "-c", "copy", multi], check=True)
+    dual = (5, {4: 4, 5: 4})
+    assert inspect(multi)[0] == [dual, (4, {4: 4}), dual]
+    for i, ref in enumerate((mixed_ref, reference, mixed_ref)):
+        assert packets(args.probe, multi, i) == ref
 
     if args.sdk:
         def planes(media, base=False):

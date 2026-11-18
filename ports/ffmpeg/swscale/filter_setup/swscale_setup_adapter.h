@@ -43,14 +43,10 @@ bool ff_vive_swz_construct(uint64_t r, uint64_t vertical, uint64_t chroma, uint6
 
 bool ff_vive_swz_arrange(uint64_t r, uint64_t chroma, uint64_t *status)
 {
-#if defined(CONFIG_LIBVIVE_SWSCALE) && CONFIG_LIBVIVE_SWSCALE
-    *status=0; /* The checked horizontal reader consumes the canonical rows. */
-#else
     SwsInternal *c=swz_request(r)->c;
     *status=(uint32_t)ff_shuffle_filter_coefficients(c,
         chroma?c->hChrFilterPos:c->hLumFilterPos, chroma?c->hChrFilterSize:c->hLumFilterSize,
         chroma?c->hChrFilter:c->hLumFilter, chroma?c->chrDstW:c->opts.dst_w);
-#endif
     return true;
 }
 

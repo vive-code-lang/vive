@@ -90,17 +90,17 @@ private fn component_rows edit arena edit temp, state src y u v width pairs ss y
     x += 1
 
 # A group obtains every contributing input pixel before any of the three
-# destination stores. NEON writes V,U,Y1,Y0; x86 and RVV write Y,U,V.
-private fn tile edit arena edit temp, state src y u v ss ys count ybyte second chroma neon
+# destination stores. x86 writes Y,U,V, NEON writes V,U,Y1,Y0, and RVV writes U,V,Y.
+private fn tile edit arena edit temp, state src y u v ss ys count ybyte second chroma stores
   n = count << 1
   snapshot(arena, edit temp, state, src, 0, n)?
   if second != 0
     snapshot(arena, edit temp, state, src + ss, n, n)?
-  if neon == 0
+  if stores == 0
     temp_plane(edit arena, temp, state, y, ybyte, count, 2)?
   if chroma != 0
     for turn in 0..2
-      side = turn ^ neon
+      side = turn ^ (stores & 1)
       target = u
       if side != 0
         target = v
@@ -112,7 +112,7 @@ private fn tile edit arena edit temp, state src y u v ss ys count ybyte second c
         if second != 0
           value = (value + temp[n + at]) >> 1
         put(edit arena, state, target + i, value)?
-  if neon != 0
+  if stores != 0
     if second != 0
       temp_plane(edit arena, temp, state, y + ys, n + ybyte, count, 2)?
     temp_plane(edit arena, temp, state, y, ybyte, count, 2)?
@@ -223,7 +223,7 @@ fn ordered edit arena, edit temp, windows:bytes, state width height pixels pairs
         x = 0
         while x < width
           k = min(lanes, width - x)
-          tile(edit arena, edit temp, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), 0, 0, k, ybyte, 0, 1, 0)?
+          tile(edit arena, edit temp, state, src + (x << 1), y + x, u + (x >> 1), v + (x >> 1), 0, 0, k, ybyte, 0, 1, 2)?
           x += k
       else
         if profile >= 3

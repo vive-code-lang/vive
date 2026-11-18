@@ -1,4 +1,4 @@
-"""Build the portable I0 polynomial and FFmpeg's libm exponential boundary."""
+"""Build the checked I0 polynomial with the target floating environment."""
 from pathlib import Path
 from avutil.local_exports import archive_exports
 

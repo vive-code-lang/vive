@@ -5,8 +5,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-bool ff_vst_atan(uint64_t, uint64_t *);
-bool ff_vst_sincos(uint64_t, uint64_t *, uint64_t *);
 bool ff_vst_option(uint64_t, uint64_t *);
 bool ff_vst_configure(uint64_t, uint64_t *);
 

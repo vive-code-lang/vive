@@ -15,7 +15,10 @@ typedef struct StereoJob {
     StereoProcess process;
 } StereoJob;
 
-static inline int stereo_frame(AVFilterLink *link, AVFrame *in, StereoProcess process)
+int ff_vive_stereo_frame(AVFilterLink *, AVFrame *, StereoProcess);
+
+#if defined(VIVE_STEREO_SHELLS)
+int ff_vive_stereo_frame(AVFilterLink *link, AVFrame *in, StereoProcess process)
 {
     StereoJob job = { link, process };
     uint64_t status;
@@ -25,7 +28,6 @@ static inline int stereo_frame(AVFilterLink *link, AVFrame *in, StereoProcess pr
     return (int)(int64_t)status;
 }
 
-#if defined(VIVE_STEREO_SHELLS)
 bool vse_alloc(uint64_t raw, uint64_t input, uint64_t *output)
 {
     StereoJob *job = (StereoJob *)(uintptr_t)raw;
@@ -70,7 +72,7 @@ static bool extra_plane(AVFilterContext *ctx, StereoPlane plane)
 
 static int filter_frame(AVFilterLink *link, AVFrame *in)
 {
-    return stereo_frame(link, in, extra_plane);
+    return ff_vive_stereo_frame(link, in, extra_plane);
 }
 #elif defined(VIVE_STEREOWIDEN)
 static bool widen_plane(AVFilterContext *ctx, StereoPlane plane)
@@ -101,7 +103,7 @@ static int config_input(AVFilterLink *link)
 
 static int filter_frame(AVFilterLink *link, AVFrame *in)
 {
-    return stereo_frame(link, in, widen_plane);
+    return ff_vive_stereo_frame(link, in, widen_plane);
 }
 #elif defined(VIVE_HAAS)
 static bool haas_parameters(HaasContext *s, int rate, int channel, double delay, double balance,
@@ -151,6 +153,6 @@ static bool haas_plane(AVFilterContext *ctx, StereoPlane plane)
 
 static int filter_frame(AVFilterLink *link, AVFrame *in)
 {
-    return stereo_frame(link, in, haas_plane);
+    return ff_vive_stereo_frame(link, in, haas_plane);
 }
 #endif

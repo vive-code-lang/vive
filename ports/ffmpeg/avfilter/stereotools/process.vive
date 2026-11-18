@@ -3,7 +3,7 @@
 import sample.vive
 
 places: word
-extern c soft_atan bits -> result = ff_vst_atan
+private ambient soft_atan f64.native_expr atan(x0)
 private ambient matrix f64.expr x0 * x1 * x2 + x3 * x4 * x5
 private ambient spread f64.expr x0 + x1 * x0 - x1 * x2
 private ambient rotate_sub f64.expr x0 * x1 - x2 * x3
@@ -59,8 +59,7 @@ private fn stereo_image mode, edit l r sl ml slft srgt mlft mrgt opposite:f64
 private fn clip shape inv:f64 edit x:f64
   let v:f64
   v = x * shape
-  raw = soft_atan(v.bits)?
-  fp.from_bits v raw
+  v = soft_atan(v)?
   x = inv * v
 
 private fn read_pair data:bytes offset big -> l r

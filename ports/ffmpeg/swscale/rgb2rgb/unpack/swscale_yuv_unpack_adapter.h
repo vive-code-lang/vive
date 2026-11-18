@@ -18,28 +18,12 @@ enum { FF_VIVE_UNPACK_C, FF_VIVE_UNPACK_MMX, FF_VIVE_UNPACK_NEON,
  * bounded native byte at a time and preserves overlapping stores. */
 bool ff_vive_sws_unpack_source_byte(uint64_t handle, uint64_t at, uint64_t *value)
 {
-    FFViveSharedRows *rows = (FFViveSharedRows *)(uintptr_t)handle;
-    for (unsigned i = 0; i < 4; i++) {
-        FFViveBlockSpan span = rows->plane[i];
-        if (at >= span.at && at - span.at < span.size) {
-            *value = span.address[at - span.at];
-            return true;
-        }
-    }
-    return false;
+    return ff_vive_shared_rows_read((const FFViveSharedRows *)(uintptr_t)handle, at, value);
 }
 
 bool ff_vive_sws_unpack_publish_byte(uint64_t handle, uint64_t at, uint64_t value)
 {
-    FFViveSharedRows *rows = (FFViveSharedRows *)(uintptr_t)handle;
-    for (unsigned i = 1; i < 4; i++) {
-        FFViveBlockSpan span = rows->plane[i];
-        if (at >= span.at && at - span.at < span.size) {
-            ((uint8_t *)span.address)[at - span.at] = value;
-            return true;
-        }
-    }
-    return false;
+    return ff_vive_shared_rows_write((FFViveSharedRows *)(uintptr_t)handle, 14, at, value);
 }
 
 static void ff_vive_unpack(const FFViveUnpack *reader, int luma_byte, int half,
@@ -77,12 +61,13 @@ static void ff_vive_unpack(const FFViveUnpack *reader, int luma_byte, int half,
                             w, h, pixels, pairs, -source.low, -luma.low, -u_span.low, -v_span.low,
                             ss, ys, cs, vs, luma_byte, half, reader->mode))
         return;
-    FFViveSharedRows rows = { .plane = {
+    FFViveBlockSpan planes[] = {
         {src + source.low, source.len}, {y + luma.low, luma.len},
         {u_span.len ? u + u_span.low : u, u_span.len},
         {v_span.len ? v + v_span.low : v, v_span.len}
-    }};
-    int direct = ff_vive_shared_rows_open(&rows, 14) < 0;
+    };
+    FFViveSharedRows rows;
+    int direct = ff_vive_shared_rows_open(&rows, planes, 14) < 0;
     uint64_t windows[] = {
         rows.plane[0].at - source.low, rows.plane[1].at - luma.low,
         rows.plane[2].at - u_span.low, rows.plane[3].at - v_span.low,
@@ -104,7 +89,6 @@ static void ff_vive_unpack(const FFViveUnpack *reader, int luma_byte, int half,
                (const uint8_t *)windows, sizeof(windows), direct ? (uintptr_t)&rows : 0,
                w, h, pixels, pairs, ss, ys, cs, vs, luma_byte, half, mode, lanes, AV_HAVE_BIGENDIAN));
     ff_vive_shared_rows_close(&rows, 14);
-
 }
 
 #define FF_VIVE_PACKED_READER(name, luma_byte, half)                             \
