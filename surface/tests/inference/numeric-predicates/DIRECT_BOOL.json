@@ -1,0 +1,11 @@
+{
+  "schema": "direct-generic-logical-bool-wrapper-1",
+  "client": "module client; import predicate_library.predicates as p; pub domain Count=0..9; pub run(a:Count,b:Count)->Bool { return p.same(a,b); }\n",
+  "manifest": "[package]\nname=\"direct_predicate_client\"\nversion=\"1\"\n[dependencies]\npredicate_library={artifact=\"../predicate-library.vpkg\"}\n[[module]]\nname=\"client\"\nsurface=[\"source.vive\"]\n[exports]\n\"client.run\"=\"vive_direct_predicate\"\n",
+  "cases_from_EXPECTED": [
+    "count-equality-true",
+    "count-equality-false-is-value",
+    "raw-count-input-refusal"
+  ],
+  "limits": "Existing guarded word-carrier ABI, no new independent histories or native generic entry."
+}
