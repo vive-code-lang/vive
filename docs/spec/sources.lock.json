@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "dc344d60aa6c6c7e4592e5332875628a8203a9c8",
+  "reviewed_commit": "c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3329,7 +3329,40 @@
     },
     {
       "path": "surface/tests/concurrency/disjoint-byte-modules/host.c"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/bool-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/named-control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/bool-control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/scalar-candidate.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/scalar-control.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/control/application.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-view-results/control/std/vector.vive"
     }
   ],
-  "review_reason": "Review existing S-TASK-002 imported worker composition, stale body/effect edits and actual postawait parent byte effects without semantic change"
+  "review_reason": "Review S-INFER-009 explicit scalar and flat-sum query eligibility, exact resource inference and reused behavior histories"
 }
