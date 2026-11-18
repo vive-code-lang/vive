@@ -1,0 +1,6 @@
+module explicit_count;
+pub domain Count = 0..9;
+pub run(a:Count,b:Count)->Count {
+    if a < b { return b; }
+    return a;
+}

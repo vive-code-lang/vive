@@ -1,0 +1,5 @@
+module extrema;
+pub maximum[T](a:T,b:T)->T {
+    if a < b { return a; }
+    return b;
+}

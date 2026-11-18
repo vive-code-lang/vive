@@ -1,0 +1,146 @@
+{
+  "schema": "proposed-public-package-scheme-manual-packet-1",
+  "status": "PROPOSED PREIMPLEMENTATION SCRATCH; not parsed, compiled, frozen in Git, or executed",
+  "oracle": "Manually choose maximum/minimum of the two integers; no compiler imports or observed-output regeneration",
+  "baseline": "library/source.vive is max; controls/library-min.vive preserves identical scheme header and implements min",
+  "ordinary_histories": [
+    {
+      "id": "count-ordinary",
+      "entry": "count_client.client.run",
+      "inputs": [
+        2,
+        5
+      ],
+      "outer": true,
+      "words": [
+        5
+      ],
+      "min_words": [
+        2
+      ]
+    },
+    {
+      "id": "count-boundary",
+      "entry": "count_client.client.run",
+      "inputs": [
+        0,
+        9
+      ],
+      "outer": true,
+      "words": [
+        9
+      ],
+      "min_words": [
+        0
+      ]
+    },
+    {
+      "id": "byte-high-bit",
+      "entry": "byte_client.client.run",
+      "inputs": [
+        255,
+        1
+      ],
+      "outer": true,
+      "words": [
+        255
+      ],
+      "min_words": [
+        1
+      ]
+    },
+    {
+      "id": "byte-equal",
+      "entry": "byte_client.client.run",
+      "inputs": [
+        255,
+        255
+      ],
+      "outer": true,
+      "words": [
+        255
+      ],
+      "min_words": [
+        255
+      ]
+    },
+    {
+      "id": "caller-private-nominal",
+      "entry": "count_client.client.run_private",
+      "inputs": [
+        2,
+        5
+      ],
+      "outer": true,
+      "words": [
+        5
+      ],
+      "min_words": [
+        2
+      ]
+    },
+    {
+      "id": "count-raw-contract-refusal",
+      "entry": "count_client.client.run",
+      "inputs": [
+        10,
+        0
+      ],
+      "outer": false,
+      "words": [],
+      "pointer_output": "untouched sentinel/canaries",
+      "min_outer": false
+    },
+    {
+      "id": "byte-raw-contract-refusal",
+      "entry": "byte_client.client.run",
+      "inputs": [
+        256,
+        0
+      ],
+      "outer": false,
+      "words": [],
+      "pointer_output": "untouched sentinel/canaries",
+      "min_outer": false
+    },
+    {
+      "id": "joint-independent-consumer-archives",
+      "entry": "joint_client.joint.run",
+      "inputs": [],
+      "outer": true,
+      "words": [
+        260
+      ],
+      "stage": "max client archives only; both clients must link without colliding private instances"
+    }
+  ],
+  "phases": [
+    "producer zero-demand check/pack",
+    "hide producer source checkout",
+    "artifact-only consumers cold/warm check, Reference/native",
+    "pack consumers, hide their source checkouts, link joint consumer",
+    "replace library artifact at same path after header-preserving min producer edit; reuse consumer cache",
+    "restore exact max artifact/source bytes; reuse consumer cache"
+  ],
+  "declared_surfaces": [
+    "package check/interface/run/build/pack use actual root tools; no new CLI assumed",
+    "first producer pack uses --no-summaries and no --body option to demonstrate required semantic payload",
+    "no exact ABI prototypes guessed; root must inspect generated --header before writing native host"
+  ],
+  "static_refusals": [
+    "controls/mixed-nominals.vive: Count versus Other cannot unify merely because bounds match",
+    "controls/private-scheme.vive: no exported scheme; downstream access refuses (zero-demand producer may refuse existing unused-private rule)",
+    "controls/with-effect.vive: explicit effect is unsupported on numeric template definition",
+    "controls/free-helper.vive: unbound/nonselfcontained call refuses under real preflight",
+    "controls/non-all-T.vive: closed Bool auxiliary outside this first package profile",
+    "attempt package native export extrema.maximum: no generic native entry",
+    "payload row missing source or malformed source/incorrect name/origin: refuse; do not fetch provider checkout",
+    "mixed types/members/finalizers/provider or imported-helper payload: refuse outside selfcontained profile"
+  ],
+  "limits": [
+    "No fresh execution, tool provenance, source admission or performance claim",
+    "Syntax remains proposed until root freezes/qualifies through existing frontend",
+    "Future receiver must preserve initial failures and all process exit codes; Root owns builds/targets and cleanup",
+    "Source scheme body is required portable definition, not object-code specialization of unseen nominal domains"
+  ]
+}
