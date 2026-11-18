@@ -132,3 +132,7 @@ own Source/tool pins; runtime length refusal remains unexecuted.
 The [capacity qualification](../tests/stdlib/vector-capacity/QUALIFIED.md) covers
 six empty/reserve/shrink/refusal histories, with library source pinned separately
 from unchanged compiler tools. Capacity is measured in element slots.
+
+The [indexed-read qualification](../tests/stdlib/vector-get/QUALIFIED.md) covers
+copied values surviving resident mutation and ordinary empty/spare/end/MAX-index
+refusal, with later mutation and cleanup. The optional raw-guard recipe is unrun.

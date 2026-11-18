@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.309",
+  "edition": "0.1-draft.310",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 321,
+  "contract_revision": 322,
   "core_reviewed_commit": "ac5f4bf3ace768fe6454f9735d27a7d7399423ec",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14086,6 +14086,58 @@
         ".research-cache/evidence/vector-capacity-linux-20261118-local/vive-vector-capacity-focused-first-20261118/summary.json"
       ],
       "limits": "New Core library/Source source, unchanged compiler tools/checker/IR/ABI. Prior length/split/shrink pins distinct. No indexing/generic/stored/escaping borrow/native owner/full allocation/exhaustion/performance/native proof claim."
+    },
+    "standard_vector_get": {
+      "rule": "S-LIBRARY-026",
+      "status": "qualified",
+      "packet_revision": "014c612d9292d053939077fb7f19e5c094f2f200",
+      "implementation_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "core_library_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "surface_library_revision": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "qualification_source_revision": "03fd08dc0753d9a95e776c9200f23dd5bfc90bf8",
+      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "guide": "surface/tests/stdlib/vector-get/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/vector-get/README.md",
+      "cases": "surface/tests/stdlib/vector-get/CASES.json",
+      "core_library": "core/std/owned_vector.vive",
+      "library": "surface/std/vector.vive",
+      "scope": "S024 one-resource immutable view plus exactly named scalar value inputs; all Core inputs both-exit retained/no loans, ownerViews only mapped ref index. Word-only local element borrow/copy/drop; Source get returns exact Value/Empty without owner transfer or escaping reference.",
+      "qualification": "Build, 45 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 12 Reference and 24 native observations, two maps, both call modes and O0/O2. Six independent histories cover empty and uninitialized-spare refusal, a copied first word surviving replacement of that exact resident11->33, last/repeated reads, exact-end and UINT64_MAX ordinary Result Err with later mutation/drain/finalization. Actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations; queries add no allocation. Reordered Source inputs map as [1,0] while ownerViews remains physical [0], with both emitted Core modes admitted. The original missing scalar-input bridge rejection remains retained. Optional GUARD-CONTROL is unexecuted; no new sanitizer/full-suite, escaping/generic owning-element, native owner ABI, size/performance/token or theorem claim follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 76.89053529000375
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 45,
+          "unittest_seconds": 3.179,
+          "supervised_seconds": 3.3522486890433356,
+          "note": "Includes reordered Source scalar/resource arguments through unchanged genuine Core provider."
+        },
+        "admission": {
+          "actual_exit": 0,
+          "commands": 6,
+          "seconds": 0.7837983529898338
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 21.25671903602779,
+          "counts": {
+            "commands": 18,
+            "Reference": 12,
+            "native": 24,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "note": "Six independent main histories; actual ordinary Err, no optional raw guard or sanitizer run."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/vector-get-linux-20261118-local/vive-vector-get-runtime-first-20261118/summary.json",
+        ".research-cache/evidence/vector-get-linux-20261118-local/vive-vector-get-focused-first-20261118/summary.json"
+      ],
+      "limits": "Existing zero-extra-input plans, readonly/drop/purity/authority/ABI gates unchanged. No composite or additional owner/view input, owning/generic element copy, borrowed output, stored/escaping ref, performance/native theorem claim."
     }
   }
 }

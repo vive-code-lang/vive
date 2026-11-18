@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 310 / contract 322 - checked indexed word reads
+
+S-LIBRARY-026 extends S024 only with exactly named scalar value inputs retained
+beside the single immutable resource reference. ownerViews records only that
+mapped reference; old zero-extra-input plans, scalar snapshots, readonly/drop
+obligations and vacancy/singleton outputs remain unchanged. A word-only Core
+helper borrows/copies/drops a local element reference; std.vector.get returns a
+copied Value or ordinary Empty(0), without owner transfer, mutation or allocation.
+Spare capacity does not make an out-of-length index valid. No generic/owning copy,
+escaping reference, lowerer, Core primitive/checker or native ABI change is added.
+
+Build, 45 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 12 Reference and 24 native observations, two maps, both call modes and O0/O2. Six independent histories cover empty and uninitialized-spare refusal, a copied first word surviving replacement of that exact resident11->33, last/repeated reads, exact-end and UINT64_MAX ordinary Result Err with later mutation/drain/finalization. Actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations; queries add no allocation. Reordered Source inputs map as [1,0] while ownerViews remains physical [0], with both emitted Core modes admitted. The original missing scalar-input bridge rejection remains retained. Optional GUARD-CONTROL is unexecuted; no new sanitizer/full-suite, escaping/generic owning-element, native owner ABI, size/performance/token or theorem claim follows.
+See [qualification](../../surface/tests/stdlib/vector-get/QUALIFIED.md) for exact checked headers, pins and gates.
+
 ## Draft 309 / contract 321 - checked word-vector capacity
 
 S-LIBRARY-025 adds an ordinary Core vector capacity accessor using the existing

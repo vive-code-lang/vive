@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.309 / contract 321.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac5f4bf3ace768fe6454f9735d27a7d7399423ec`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.310 / contract 322.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac5f4bf3ace768fe6454f9735d27a7d7399423ec`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7888,6 +7888,41 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-026"></a>
+**S-LIBRARY-026 - Nonescaping indexed word reads.** The S024 checked resource-view
+adapter MAY additionally accept scalar value inputs. It MUST still admit exactly
+one ordinary finalized word-buffer resource in view mode and exactly one matching
+incoming immutable Core reference, retained on both ordinary exits. Every other
+Source argument MUST be scalar in value mode and map by its exact name to one
+incoming Core word, also retained on both exits. Every checked input MUST be
+mapped exactly once. No input/output may carry loan or alternate/paired-origin
+metadata. Existing vacant word outputs and exact scalar singleton reconstruction
+remain unchanged; extra owners, composite/view inputs and owning/borrowed outputs
+remain unsupported.
+
+The checked ownerViews plan MUST contain ONLY the physical mapped reference index,
+not the scalar input indices. Existing scalar snapshot/value-input handling and
+Core formal order remain authoritative. The no-extra-scalar len/capacity mappings
+are unchanged. S024's readonly original-formal guard and both-exit drop of the
+outer temporary before guards/publication/cleanup remain mandatory.
+
+The ordinary std.vector module adds
+`get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word`.
+Count/Value/Empty retain their exact existing nominals. The Core word-only helper
+borrows one local immutable element reference, copies its word, and drops that
+local before publishing the value. A missing index returns ordinary Err(0),
+including an index inside spare capacity but outside live length. Failed element
+borrow creates no live element loan. Neither outcome transfers the owner, changes
+its contents or allocates. The returned word is a copy independent of subsequent
+collection mutation; no Source element reference escapes.
+
+The [dedicated qualification](../../surface/tests/stdlib/vector-get/QUALIFIED.md) records actual checked headers,
+manual cases and emitted-Core/Reference/native observations. Earlier length and
+capacity cohorts retain separate pins. This changes the bounded provider mapping
+and ordinary library source, not Core operations/checker, lowerer or native ABI.
+It adds no generic/owning-element copy, stored/escaping borrow, general iterator,
+performance/size/token or native theorem guarantee.
+
 <a id="s-library-025"></a>
 **S-LIBRARY-025 - Checked word-vector capacity queries.** The ordinary std.vector
 module adds `capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word]`.
@@ -7918,10 +7953,12 @@ Core binding MAY accept exactly one ordinary finalized Source resource in view
 mode and return Result with scalar arms. The exact nominal/finalizer-derived
 carrier MUST be a word buffer. The checked frame MUST have exactly one incoming
 reference to that carrier, retained on both ordinary exits, and no loan, alternate
-origin or paired-origin metadata. All other formals MUST be initially vacant
-word outputs; each exit MUST select exactly one word or reconstruct its exact
-declared scalar singleton. Additional inputs, owning/borrowed outputs, stored
-variants and owner transitions remain outside this adapter. Checked provider-plan
+origin or paired-origin metadata. In S024's original no-extra-input cohort, all
+other formals MUST be initially vacant word outputs; each exit MUST select
+exactly one word or reconstruct its exact declared scalar singleton. S-LIBRARY-026
+separately admits exactly named retained scalar value inputs beside the one
+reference. Other additional inputs, owning/borrowed outputs, stored variants and
+owner transitions remain outside this adapter. Checked provider-plan
 queries expose ownerViews only when nonempty; empty plans retain their encoding.
 
 Lowering MUST open one temporary immutable reference over the evaluated original
@@ -7947,7 +7984,8 @@ The ordinary std.vector module adds
 Count/Refused retain their existing exact public nominals. The binding is an
 explicit call through the checked library, not an implicit property or a new
 capacity, indexing, iterator, generic-element or escaping-borrow API by itself.
-S-LIBRARY-025 separately adds the checked capacity query. Its resource
+S-LIBRARY-025 separately adds capacity and S-LIBRARY-026 adds a copied word read.
+Its resource
 contract does not admit a standalone native owner entry. The earlier S023 split
 and shrink cohorts retain their separate pins; only the
 [resource-view qualification](../../surface/tests/stdlib/vector-views/QUALIFIED.md) credits the new query.

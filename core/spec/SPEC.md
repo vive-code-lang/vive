@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.309 / contract 321.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac5f4bf3ace768fe6454f9735d27a7d7399423ec`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.310 / contract 322.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ac5f4bf3ace768fe6454f9735d27a7d7399423ec`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2402,6 +2402,21 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LIBRARY-026](../../surface/spec/SPEC.md#s-library-026) admits exactly
+named scalar value inputs beside S024's single ordinary word-buffer resource view.
+The checked frame retains its one immutable reference and every incoming word on
+both ordinary exits, with no loan/origin metadata. The Source plan records only
+the mapped reference index in ownerViews; scalar snapshots and formal order use
+the existing lowerer. Both-exit drop of the outer reference remains mandatory.
+
+The ordinary Core vector_read_word helper borrows an immutable word cell, copies
+with ref.word and drops the local before return. Bounds refusal returns without
+a live cell loan; spare capacity is not initialized length. Source std.vector.get
+returns Value or ordinary Empty(0) without moving the owner or escaping a borrow.
+No Core primitive/checker, lowerer or native ABI changes; generic/owning-element
+copy and escaping references remain excluded. The [query/read cohort](../../surface/tests/stdlib/vector-get/QUALIFIED.md)
+keeps actual checked-header and execution pins distinct from length/capacity tests.
+
 Surface [S-LIBRARY-025](../../surface/spec/SPEC.md#s-library-025) adds std.vector
 capacity through the S024 call-scoped immutable resource adapter. The Core
 ordinary vector library adds capacity beside len, reading the existing capacity
@@ -2420,8 +2435,9 @@ entry, full allocation/exhaustion or performance/native theorem claim follows.
 Surface [S-LIBRARY-024](../../surface/spec/SPEC.md#s-library-024) adapts one
 ordinary finalized word-buffer Source owner to an existing call-scoped immutable
 Core reference. The checked frame has exactly one incoming reference retained
-on both ordinary exits, no loan/origin metadata or other inputs, and only vacant
-word outputs or scalar singleton reconstruction. Lowering uses existing ref.local
+on both ordinary exits, no loan/origin metadata, and only vacant word outputs or
+scalar singleton reconstruction. S-LIBRARY-026 separately permits exactly named
+retained scalar value inputs; the original no-extra-input cohort remains intact. Lowering uses existing ref.local
 and drop, preserving the parent's home and Source custody. Both ordinary
 continuations drop the temporary before payload guards, publication or cleanup;
 complete generated Core must satisfy the existing loan checker. No Core checker,
