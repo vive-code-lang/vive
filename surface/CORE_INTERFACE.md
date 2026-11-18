@@ -906,3 +906,18 @@ it does not rewrite the standalone oracle or claim new independent inputs. No
 compiler permission, semantic edition, Core/API-schema/ABI or generic capture
 change is introduced. Exact receipt scope remains separate from a global alias,
 join-order, race-freedom or native-refinement theorem.
+
+## Explicit result forms for private resource-view inference
+
+S-INFER-009 admits explicit scalar/Bool or nonempty flat named scalar-payload sum
+results in the S008 private view-type inference predicate. Result annotations
+remain explicit. The exact resource/prepared finalizer fact is still established
+before body inference/defaults; the finalizer itself retains scalar Result.
+Original private visibility, mode/token/annotation and scope/custody/readonly
+checks do not change. No AST filling admits count helpers or selects a family.
+
+The [Count/Bool/Search qualification](tests/inference/private-resource-view-results/QUALIFIED.md)
+keeps explicit/inferred treatments and eight reused vector-find input contexts
+separate from the original S008 scalar-Result cohort. Concrete calls/guards and
+complete Core admission remain authoritative; no new result transport, operation,
+ABI, generic/public/mode/result inference or native proof is added.

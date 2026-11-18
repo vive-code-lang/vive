@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 319 / contract 331 - private view helper explicit result forms
+
+S-INFER-009 extends the shared S008 eligibility predicate to explicit scalar/Bool
+and nonempty flat scalar-payload named Source sum results. Exact prebody resource
+facts, selected finalizer, original private/mode/AST authority, scalar value extras
+and readonly/custody/profile checks remain. The finalizer's own scalar Result
+contract is unchanged. No records/nested/owning/host/view results, public/mode/
+result inference, count-AST/generic or resource-operation widening is introduced.
+Count/Bool/Search treatments reuse the exact existing vector-find contexts;
+original S008 scalar-Result and earlier behavior receipts retain separate pins.
+No grammar, Core ABI/runtime metadata or native/performance claim follows.
+
+Five-target build, 55 focused methods and runtime/supervisor all exit 0. Count, Bool and flat named Search explicit/hole pairs preserve exact inferred std.vector.Vector identity/view mode, public API and both admitted Core modes. Explicit record/record-payload controls remain supported with their annotations; omitted resource types for those returns remain refused. Public/default/edit/mode/result/count-AST and readonly mutation/consumption fences remain. Count/Bool/contextual Search baselines actually check0 with explicit types and reject2 S_RESOURCE with holes; initial unfrozen named probes used an unavailable qualified constructor, corrected to contextual ReadRefused before freezing, with original receipts retained. Runtime covers all 36 commands, 32 Reference and 64 native observations, four maps and eight ELF hosts, paired explicit/inferred inline/shared O0/O2. Three private Count/Bool/Search helper annotations disappear; size/emptiness consistency, first/last/duplicate/absent search, MAX word, later mutation and full output/raw/free/live tuples match eight exact reused vector-find histories. Zero new independent input histories are claimed; original Source/cases/observer evidence stays unchanged. The shared result-shape eligibility changes without new resource facts, mode/public/result inference, records/nested/owning/borrowed/generic returns, AST filling, Core operation/lowerer/ABI or standard library changes. No full/sanitizer, performance/size/token or native-theorem claim follows.
+See [qualification](../../surface/tests/inference/private-resource-view-results/QUALIFIED.md) for actual controls, gates and reused-input accounting.
+
 ## Draft 318 / contract 330 - imported worker and post-join coverage
 
 Editorial qualification only: S-TASK-002 and its paired edition/revision remain

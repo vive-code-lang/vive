@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.318 / contract 330.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `dc344d60aa6c6c7e4592e5332875628a8203a9c8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.319 / contract 331.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `dc344d60aa6c6c7e4592e5332875628a8203a9c8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4819,11 +4819,26 @@ no Core instruction, runtime generic representation, grant or theorem. The
 [qualification](../../surface/tests/inference/package-numeric-schemes/QUALIFIED.md) separates actual codec/Reference checks from
 native, joint-link and same-cache qualification.
 
+Surface [S-INFER-009](../../surface/spec/SPEC.md#s-infer-009) extends only S008's
+private view-type inference eligibility to explicitly declared scalar leaves
+(including Bool) and nonempty flat named Source sums with scalar payload leaves.
+Nullary alternatives remain ordinary values. Owning carriers, record/nested/
+borrowed/host/view results stay excluded. Exact prebody resource/finalizer facts,
+readonly and original private/mode/annotation/profile authority remain unchanged.
+The selected finalizer still requires its own scalar Result contract.
+
+The [Count/Bool/Search study](../../surface/tests/inference/private-resource-view-results/QUALIFIED.md) reuses existing vector-find input
+contexts under explicit/inferred helper treatments; it does not create new
+independent histories or widen result/mode/public/count/generic inference. No
+Core language/instruction/ABI, resource operation, runtime metadata or native
+proof changes; original S008 pins retain separate scope.
+
 Surface [S-INFER-008](../../surface/spec/SPEC.md#s-infer-008) may resolve one
 private explicitly view-mode resource type hole before ordinary body inference
 and numeric defaults. The exact Source resource/finalizer and prepared ordinary
 carrier must already be determined by existing monomorphic discovery. Eligibility
-requires an ordinary private nongeneric Source body, explicit scalar Result,
+requires an ordinary private nongeneric Source body, an explicit scalar Result
+in the original cohort (or S009's separately admitted explicit result forms),
 no authored effects and only scalar value inputs beside the view hole. Original
 public visibility remains authoritative after linking.
 

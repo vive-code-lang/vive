@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.318 / contract 330.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `dc344d60aa6c6c7e4592e5332875628a8203a9c8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.319 / contract 331.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `dc344d60aa6c6c7e4592e5332875628a8203a9c8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4131,13 +4131,41 @@ The [design](../design/package-numeric-schemes.md),
 source-absent consumers, joint linking and same-cache mutation. No Core IR, ABI,
 resource permission, theorem or performance claim is added.
 
+<a id="s-infer-009"></a>
+**S-INFER-009 - Explicit scalar and flat-sum results for private view inference.**
+S-INFER-008's eligible private explicit-view resource type hole MAY also occur
+when the helper's explicit result is a scalar leaf, including intrinsic Bool, or
+a named Source sum with at least one alternative and only scalar payload leaves.
+Nullary alternatives remain valid. The named result MUST have no owning carrier;
+records, nested outcomes, owners, host/view descriptors and borrowed results do
+not qualify. S008's original explicit scalar Result remains admitted separately.
+Existing exact nominals, sum arity/width and selected payload guards are unchanged.
+
+This extends only the shared eligibility predicate. The exact ordinary resource,
+selected taking finalizer, prepared carrier authority and eligible original
+formal cell MUST still be determined and validated before body inference/defaults.
+The finalizer's own closed result MUST still be scalar Result; the helper result
+extension does not broaden finalization policy. Private nongeneric Source body,
+one explicit view hole, no authored effects, other scalar value inputs, original
+public-name exclusion and readonly/custody/scope/budget checks remain S008's.
+
+The result annotation is required: no mode, public contract or result inference
+is introduced. No AST filling or count-profile authority follows from the resolved
+resource fact. The [separate qualification](../../surface/tests/inference/private-resource-view-results/QUALIFIED.md) keeps Count, Bool and
+Search explicit/inferred treatments and their original vector-find input contexts
+distinct from S008's scalar-Result cohort. Reused inputs are not new independent
+histories. No grammar, resource operation, Core/ABI/runtime metadata, generic
+borrowing, performance/size/token or native theorem change follows.
+
 <a id="s-infer-008"></a>
 **S-INFER-008 - Private explicitly readonly resource input types.** A private
 ordinary monomorphic statement-bodied helper MAY omit the type of one explicitly
 written view parameter when its exact ordinary finalized Source resource type is
-determined before body inference and numeric defaults. The result MUST be an
-explicit scalar Result, no authored effect annotation is allowed, and every other
-parameter MUST resolve to a scalar value input under the existing inference rules.
+determined before body inference and numeric defaults. The original S008 cohort
+requires explicit scalar Result; S-INFER-009 separately permits explicit scalar
+leaves and flat scalar-payload named sums. No authored effect annotation is
+allowed, and every other parameter MUST resolve to a scalar value input under
+the existing inference rules.
 Original public/interface/provider/generic declarations are excluded even if
 linking hides their current visibility. No access mode or result contract is
 inferred by this exception.

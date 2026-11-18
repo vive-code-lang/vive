@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.318",
+  "edition": "0.1-draft.319",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 330,
+  "contract_revision": 331,
   "core_reviewed_commit": "dc344d60aa6c6c7e4592e5332875628a8203a9c8",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14557,6 +14557,47 @@
         "evidence": [],
         "limits": "Original standalone cohort retains its own pins. No compiler permission, semantic/API-schema/Core/ABI change, private helper-call execution claim, broader roots/escape or native-proof/performance claim."
       }
+    },
+    "private_resource_view_result_forms": {
+      "rule": "S-INFER-009",
+      "status": "qualified",
+      "packet_revision": "0b6b9edddd728ef17a6ce928bee6e37559c845f4",
+      "implementation_revision": "643ccfe7d06eff44974592dfb2fb2e007184b567",
+      "qualification_source_revision": "5075cdcdd1e637e0849ff97eabf394d1ea5112c3",
+      "tools_source": "643ccfe7d06eff44974592dfb2fb2e007184b567",
+      "guide": "surface/tests/inference/private-resource-view-results/QUALIFIED.md",
+      "packet": "surface/tests/inference/private-resource-view-results/README.md",
+      "cases": "surface/tests/inference/private-resource-view-results/CASES.json",
+      "scope": "Shared private explicit-view resource type inference eligibility additionally permits explicit scalar leaf/Bool or nonempty flat named Source sum with scalar payload leaves and no owning carrier. All existing S008 resource/finalizer/prebody/private/mode/scalar-extra/readonly/AST/profile gates unchanged; finalizer itself still scalar Result.",
+      "qualification": "Five-target build, 55 focused methods and runtime/supervisor all exit 0. Count, Bool and flat named Search explicit/hole pairs preserve exact inferred std.vector.Vector identity/view mode, public API and both admitted Core modes. Explicit record/record-payload controls remain supported with their annotations; omitted resource types for those returns remain refused. Public/default/edit/mode/result/count-AST and readonly mutation/consumption fences remain. Count/Bool/contextual Search baselines actually check0 with explicit types and reject2 S_RESOURCE with holes; initial unfrozen named probes used an unavailable qualified constructor, corrected to contextual ReadRefused before freezing, with original receipts retained. Runtime covers all 36 commands, 32 Reference and 64 native observations, four maps and eight ELF hosts, paired explicit/inferred inline/shared O0/O2. Three private Count/Bool/Search helper annotations disappear; size/emptiness consistency, first/last/duplicate/absent search, MAX word, later mutation and full output/raw/free/live tuples match eight exact reused vector-find histories. Zero new independent input histories are claimed; original Source/cases/observer evidence stays unchanged. The shared result-shape eligibility changes without new resource facts, mode/public/result inference, records/nested/owning/borrowed/generic returns, AST filling, Core operation/lowerer/ABI or standard library changes. No full/sanitizer, performance/size/token or native-theorem claim follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 80.95681938302005
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 55,
+          "unittest_seconds": 4.147,
+          "supervised_seconds": 4.232606948993634
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 35.880813727970235,
+          "counts": {
+            "commands": 36,
+            "Reference": 32,
+            "native": 64,
+            "maps": 4,
+            "ELFs": 8,
+            "reused_histories": 8,
+            "new_independent_histories": 0
+          },
+          "note": "Eight exact reused vector-find cases, zero new input histories. Query len Err/full/sanitizer/performance/native theorem not established."
+        }
+      },
+      "evidence": [],
+      "limits": "Count/Bool/Search treatments explicitly reuse eight original vector-find contexts, not new independent histories. No record/nested/owning/view/host result, public/mode/result inference, generic/count-AST/operation/Core ABI/runtime metadata or performance/native theorem expansion."
     }
   }
 }
