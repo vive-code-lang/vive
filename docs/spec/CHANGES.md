@@ -1,6 +1,6 @@
 # Specification changes
 
-## Draft 290 / contract 302 — records at certified ordinary resource sites
+## Draft 290 / contract 302 - records at certified ordinary resource sites
 
 S024 separates structural copyable-record shape from mandatory checked-site
 permission. At most one ordinary policy-free local owner may remain; scalar
@@ -5252,3 +5252,5 @@ Interface review at `68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016`: Review S022 exac
 Interface review at `25a9184eff344e1c787f4657aee3a311a4df56ac`: Review model/syntax/import split through0c8e1108e merged25a with unchanged S022 semantics; all-five build160focused and three-cell Reference/native intake pass at25a
 
 Interface review at `88e69f665b2f9d968420ac0b96258533b1498e09`: Review S023 shared field/result copyability and four aligned elaboration/lowering paths;164focused,92Reference/native commands and fresh2981 full pass, with original API/parser-import failures retained
+
+Interface review at `58db098a5b9c91a4214d0bf4ae55936e6c11f94c`: Review S024 structural record shape and mandatory one-owner policy-free site certificate; source/Core/raw baseline and corrected targeted/native lifecycle checks pass, full/archive refresh deferred

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "88e69f665b2f9d968420ac0b96258533b1498e09",
+  "reviewed_commit": "58db098a5b9c91a4214d0bf4ae55936e6c11f94c",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2803,5 +2803,5 @@
       "path": "core/Vive/Surface/Syntax/Declarations.lean"
     }
   ],
-  "review_reason": "Review S023 shared field/result copyability and four aligned elaboration/lowering paths;164focused,92Reference/native commands and fresh2981 full pass, with original API/parser-import failures retained"
+  "review_reason": "Review S024 structural record shape and mandatory one-owner policy-free site certificate; source/Core/raw baseline and corrected targeted/native lifecycle checks pass, full/archive refresh deferred"
 }
