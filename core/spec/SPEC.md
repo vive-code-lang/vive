@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.303 / contract 315.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `542d39af1c82ee0f144505c9776a32ad9877f40c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.304 / contract 316.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `542d39af1c82ee0f144505c9776a32ad9877f40c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -670,7 +670,8 @@ or omitted pub text.
 
 Existing typed-site/custody/origin/mask/budget checks, private vector calls,
 complete fresh joins, snapshots and guards remain. The expression scrutinee
-profile is unchanged; this does not admit record payloads there or new public/
+profile changes only through S033's validated record fields; this caller rule
+does not itself admit record payloads there or new public/
 owner/generic/default/scope authority. Existing return-match statements already
 cover the controls; candidates additionally retain a local joined snapshot across
 whole-value overwrite before returning it. No Model, lowerer, Core instruction,
@@ -678,6 +679,24 @@ ABI, grammar or schema changes. The [qualification](../../surface/tests/resource
 separates sixteen literals, whole-body/visibility refusal pairs and two exact
 conditional historical adoptions. No padding/native theorem or speed/size/token
 claim follows; earlier full/native evidence keeps its original pins.
+
+Surface [S-OUTCOME-033](../../surface/spec/SPEC.md#s-outcome-033) aligns the
+resource ownership payload check with the shared scalar/validated-record field
+predicate already used by expression checking and aggregate emission. Real
+resource graphs may consume closed record payloads under existing exact site/
+purity/duty authority; mapping-only environments remain denied. Exact logical
+arity, nominal identity, positive bounded scalar-leaf record layout and no
+owner/private-carrier/nested-outcome conditions remain.
+
+The existing full scrutinee guards, fresh payload snapshots, selected execution,
+private calls and cleanup suffice. There is no result-shape widening, lowerer,
+Core IR, ABI, schema, public owner, provider, default numeric or scope authority
+change. S032 Result-record caller headers remain excluded. The [qualification](../../surface/tests/resources/record-payload-consumers/QUALIFIED.md)
+separates sixteen new statement/expression consumer histories, actual B/A callback
+liveness and modeled custody; scalar scores do not certify complete padding or
+call counts. No old refusal is adopted. Stronger lexical task-effect fences and
+all owner/nominal/metadata boundaries retain their own causes, with no native
+theorem or performance claim.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

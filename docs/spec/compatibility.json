@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.303",
+  "edition": "0.1-draft.304",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 315,
+  "contract_revision": 316,
   "core_reviewed_commit": "542d39af1c82ee0f144505c9776a32ad9877f40c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13562,6 +13562,110 @@
       },
       "evidence": [
         ".research-cache/evidence/private-match-callers-linux-20261118-local"
+      ]
+    },
+    "record_payload_consumers": {
+      "rule": "S-OUTCOME-033",
+      "status": "qualified",
+      "implementation_revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+      "packet_revision": "0c8e9b50f005aa612e3d71de89b973cbdfd2b225",
+      "additive_contract_revision": "237aa28e1b710459e82c1ff21f2625c4358415ef",
+      "guide": "surface/tests/resources/record-payload-consumers/QUALIFIED.md",
+      "packet": "surface/tests/resources/record-payload-consumers/PROPOSAL.md",
+      "cases": "surface/tests/resources/record-payload-consumers/CASES.json",
+      "fences": "surface/tests/resources/record-payload-consumers/FENCES.json",
+      "raw_mapping": "surface/tests/resources/record-payload-consumers/RawMapping.lean",
+      "scope": "Existing resource match expressions consume scalar/validated scalar-leaf record outcome fields via same shared match-field predicate. Real resource graph or original mapping-free context required; mapping-only contexts remain denied.",
+      "compatibility": "Exact type/site/purity/duty/maps/finalizer authority and complete vector guards/snapshots retained. No result widening, Result-record caller headers, nested/owned payloads, lowerer/Core/ABI/schema/provider/default/scope changes. No historical adoption.",
+      "qualification": "S033 qualifies pure library record-payload consumers at existing resource sites. The all-five build and 83 focused methods exit 0, including four complete nominal/owner/effect refusal pairs and actual resource-free admission with two denied mapping-only contexts. At source 93234db32 with tools bd6db98eb, the corrected receiver and supervisor exit 0 in 333.290 seconds: 310 expected command statuses, 64 Reference and 128 native observations, 48 maps, 16 independent histories and three provider configurations. Selected records, saved producer outcomes after retagging, selected/unselected guards, keep Err4, raw sentinels and actual B/A finalization/liveness match the independent literals. All 16 owned ELF hosts retire. The original runner failed before any targets because of one stale treatment-set label; its receipt is preserved and the one-literal harness correction changes no frozen Source/case/contract. No historical refusal is adopted. Caller headers, public/default/owner/effect/provider authority, result shapes, lowerer, Core IR and ABI remain unchanged; no new full/performance/size/token/native theorem claim.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 25,
+          "source": "237aa28e1b710459e82c1ff21f2625c4358415ef",
+          "tools_source": "ea4798f351a85cf51fb2db4c9b2f102f6763087d"
+        },
+        "fence_baseline": {
+          "actual_exit": 0,
+          "rows": 4,
+          "source": "0c8e9b50f005aa612e3d71de89b973cbdfd2b225",
+          "tools_source": "ea4798f351a85cf51fb2db4c9b2f102f6763087d"
+        },
+        "build": {
+          "revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 139.75094183301553,
+          "head_after": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 54.1105655580177,
+          "head_after": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "methods": 83,
+          "unittest_seconds": 53.883,
+          "status": "passed"
+        },
+        "original_runner_failure": {
+          "status": "failed",
+          "actual_exit": 1,
+          "counts": null,
+          "retired_absent": null
+        },
+        "original_supervisor_failure": {
+          "revision": "565fcbb238c0c3b6d213e9d855823b2e7ba9cd1e",
+          "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "actual_exit": 1,
+          "timeout_or_interrupt": false,
+          "seconds": 0.17055856896331534,
+          "head_after": "565fcbb238c0c3b6d213e9d855823b2e7ba9cd1e",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "failed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 310,
+            "exit0": 309,
+            "expected_exit1": 1,
+            "Reference": 64,
+            "native": 128,
+            "ELFs": 16,
+            "maps": 48,
+            "provider_configs": 3,
+            "contextual_histories": 16
+          },
+          "retired_absent": true
+        },
+        "runtime_supervised": {
+          "revision": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
+          "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 333.290010532015,
+          "head_after": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "retirement": {
+          "ELFs": 16,
+          "allocated_bytes": 393216,
+          "logical_bytes": 344288,
+          "absent": true
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/record-payload-consumers-linux-20261118-local"
       ]
     }
   }

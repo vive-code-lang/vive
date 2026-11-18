@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 304 / contract 316 - record-payload resource consumers
+
+S-OUTCOME-033 uses one shared scalar/validated-record match-field predicate in
+expression, aggregate and resource ownership checks. Real resource graphs retain
+mandatory exact site/duty/purity/mapping authority; mapping-only contexts do not
+qualify. Existing vector guards, snapshots and cleanup support the consumer.
+Result shapes and S032 Result-record caller-header exclusion do not change.
+These are new paired actors, with no historical adoption. Lowerer, Core IR, ABI,
+grammar, schemas, provider/default/effect/scope authority remain unchanged.
+
+S033 qualifies pure library record-payload consumers at existing resource sites. The all-five build and 83 focused methods exit 0, including four complete nominal/owner/effect refusal pairs and actual resource-free admission with two denied mapping-only contexts. At source 93234db32 with tools bd6db98eb, the corrected receiver and supervisor exit 0 in 333.290 seconds: 310 expected command statuses, 64 Reference and 128 native observations, 48 maps, 16 independent histories and three provider configurations. Selected records, saved producer outcomes after retagging, selected/unselected guards, keep Err4, raw sentinels and actual B/A finalization/liveness match the independent literals. All 16 owned ELF hosts retire. The original runner failed before any targets because of one stale treatment-set label; its receipt is preserved and the one-literal harness correction changes no frozen Source/case/contract. No historical refusal is adopted. Caller headers, public/default/owner/effect/provider authority, result shapes, lowerer, Core IR and ABI remain unchanged; no new full/performance/size/token/native theorem claim.
+See [qualification](../../surface/tests/resources/record-payload-consumers/QUALIFIED.md) for exact pins and observed scope.
+
 ## Draft 303 / contract 315 - private closed expression-match callers
 
 S-OUTCOME-032 admits private value-mode scalar/scalar-Result/record/named caller

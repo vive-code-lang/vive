@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.303 / contract 315.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `542d39af1c82ee0f144505c9776a32ad9877f40c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.304 / contract 316.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `542d39af1c82ee0f144505c9776a32ad9877f40c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3448,7 +3448,8 @@ S026 separately extends only the eligible ordered-duty count. Every live duty
 MUST have no failure policy outside S027's admitted standalone failure-scope
 route. The global owner limit and existing
 scalar sites, including S020 keep/replace support, are unchanged. The caller
-retains value-only scalar/scalar-Result contracts and scalar scrutinee payloads.
+retains value-only scalar/scalar-Result contracts. Scrutinee payloads remain
+scalar except for S033's validated copyable record fields.
 
 Structural shape and permission are distinct. `copyableRecordShape` requires an
 exact declared record, checked width1..256 and no physical owning carrier;
@@ -3491,7 +3492,8 @@ live, with no failure policy outside S027. S026 separately extends only the elig
 ordered-duty count. This extends only S024's result shape. Existing
 global owner bounds and scalar multi-owner/keep/replace profiles are unchanged.
 The caller retains its value-only scalar/scalar-payload Result contract;
-scrutinee payloads remain scalar; S031 separately extends helper value parameters.
+scrutinee payloads remain scalar except S033; S031 separately extends helper
+value parameters.
 S030 separately admits
 closed aggregate helper results/intermediates; the default template purity
 checker is not widened.
@@ -3549,7 +3551,8 @@ temporary custody and carries no failure policy outside S027. The full ordered s
 remain exactly equal after the scrutinee and every arm from the same entry.
 Actual Source nominal/finalizer origins and checked producer masks remain
 binding. Existing mandatory typed-site/every-node/projected-base metadata,
-scalar scrutinee payloads, caller/helper pure closure, structural result shapes
+the scrutinee profile (extended only by S033), caller/helper pure closure,
+structural result shapes
 and finite budgets do not change. Raw/mapping-only metadata, policies outside
 S027, pending
 or retained duties, products, incoming-owner and other excluded profiles gain
@@ -3876,9 +3879,11 @@ logical contract into this private permission. This is trusted checked compiler
 state, not an unforgeable internal metadata claim.
 
 Existing site certification and ownership walk still check exact typed nodes,
-constructors/projected bases, scalar-payload expression scrutinees, ordered
+constructors/projected bases, the expression-scrutinee profile (extended only
+by S033), ordered
 duties, policies, caller limits, producer/finalizer origins and budgets. This
-rule adds no record-payload scrutinee, owning header, public aggregate expression-
+rule itself adds no record-payload scrutinee; S033 separately extends that field
+profile. It adds no owning header, public aggregate expression-
 match entry, generic/default, scope/count/loop or provider permission. Numeric
 and public-scheme purity defaults remain unchanged. Bare return-match controls
 already normalize to statement-match returns; no syntax is introduced for them.
@@ -3901,6 +3906,54 @@ adoption after literal-pair qualification; original bytes/codes/receipts remain.
 Public/mode/provider/owner/Result-record and scrutinee exclusions are not adopted.
 Sixteen literal observations do not establish full padding, a native theorem,
 performance, size, token or whole-agent gains.
+
+<a id="s-outcome-033"></a>
+**S-OUTCOME-033 - Closed record payload consumers under live owners.** An existing
+certified resource match expression MAY consume a pure Source-produced Result
+or named outcome whose alternative fields are scalar or validated closed scalar-
+leaf copyable records. A record remains one logical payload, even when it spans
+several words. Every alternative retains exact tag/arity/nominal checks, and
+record payload bindings retain independent whole-value snapshots in their actual
+arm scope. Owning, pending, physical/private-carrier and nested-outcome fields
+gain no permission.
+
+Elaboration, aggregate emission and ownership checks MUST use the same existing
+match-field predicate. It admits scalar fields or a positive checked record
+width at most 256 with no physical owning carrier, in a real resource graph or
+the original map-free resource-free context. An environment containing only
+owner/private-carrier mappings but no actual resources MUST NOT create this
+record permission. Structural eligibility alone is not authority: existing
+internally derived function/site/type/purity and ordered-duty certificates remain
+mandatory, including recursively checked projected bases and exact actual
+producer/finalizer origins and mappings.
+
+The complete scrutinee keeps its existing closed outcome shape/width checks and
+canonical tag, active-field and inactive-padding guards. It executes once; only
+the selected arm executes after all arms are statically checked. A selected
+record payload may be projected or passed to an already admitted S031 value
+helper, preserving every lane and caller-independent snapshots. Ordinary Err0
+remains data and selected raw traps retain existing cleanup/no-publication
+behavior. Source/map/scalar observations do not independently reveal every
+inactive padding word or exact helper-call count.
+
+Pure library chains may already return record-bearing Result or named values
+through ordinary statement bodies. This changes only the consumer payload gate,
+not S032 caller headers: a private function with its own expression match still
+cannot use a Result-record header. No record-payload provider ABI, public owner
+entry, numeric/public default, effect/helper closure, policy/count/scope, type
+shape, Model result permission, lowerer, Core instruction, grammar or schema is
+introduced. Shared result admission remains the same; the earlier resource-record
+result path already accepted the same validated record shape.
+
+The [proposal](../../surface/tests/resources/record-payload-consumers/PROPOSAL.md),
+[manual histories](../../surface/tests/resources/record-payload-consumers/CASES.json),
+[refusals](../../surface/tests/resources/record-payload-consumers/FENCES.json) and
+[qualification](../../surface/tests/resources/record-payload-consumers/QUALIFIED.md) separate ordinary statement consumers from
+expression consumers under two ordinary or admitted keep duties. These are new
+actors, not historical refusal adoptions. Effectful candidates retain the stronger
+existing lexical resource/task gate; that is not new callee-effect traversal
+coverage. Actual callbacks/liveness remain distinct from modeled custody. No
+native theorem, performance, size, token or whole-agent result follows.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit
