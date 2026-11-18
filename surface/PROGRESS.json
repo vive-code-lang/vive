@@ -103,7 +103,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "1af107739288014c56b89584541250b4ea239389",
+  "reviewed_core_revision": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
   "milestones": [
@@ -271,7 +271,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "1af107739288014c56b89584541250b4ea239389",
+    "reviewed_core_revision": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -608,7 +608,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-INFER-005 artifact numeric definitions focused-qualified; D292/C304 updated. Combined full queued for stable accumulated compiler batch, not yet run.",
+    "status": "Package/private-return/resource features focused-qualified. First accumulated full1816 exits1 on old owner diagnostic;81baeb917 restores it, build0 and35focus0. Corrected complete full queued.",
     "current_Core": {
       "source_revision": "9cc559a7083a009cec5be270e1c05422154bf1ba",
       "initial_build": {
@@ -720,7 +720,7 @@
     "next": {
       "task": "Publish focused package checkpoint and run one accumulated full; then continue implementation",
       "scope": "Prepare scratch indexed document sharing while revision-guarded full is active. Broader package closures remain future work.",
-      "state": "Main115,zero7,focused21+authority2 and D292/C304 pass; combined full queued"
+      "state": "Full original failure preserved; compatibility fix/build35focused pass, corrected complete full queued"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -1217,6 +1217,55 @@
       },
       "private_symbols": "Two nonempty consumer sets disjoint in actual archives",
       "receipt_group": "package-numeric-schemes-linux-20261118-local"
+    },
+    "combined_full_correction": {
+      "first_source": "a2be317549dc38c89aa8d34f669e65eb5d50d62b",
+      "first_tools": "9cc559a7083a009cec5be270e1c05422154bf1ba",
+      "first_actual_exit": 1,
+      "first_methods": 1816,
+      "first_failure": "Omitted take-owner helper result: expected S_UNSUPPORTED, observed S_SIGNATURE",
+      "fix": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+      "build": {
+        "revision": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+        "tools_source_declared": null,
+        "argv": [
+          ".venv/bin/python",
+          "dev",
+          "--lake",
+          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+          "build"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 76.99566258798586,
+        "head_after": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+        "methods": null,
+        "unittest_seconds": null,
+        "status": "passed"
+      },
+      "focused": {
+        "revision": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+        "tools_source_declared": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "surface.tests.component.test_public_owning_contracts",
+          "surface.tests.component.test_public_owning_consumers",
+          "surface.tests.component.test_private_scalar_returns",
+          "surface.tests.component.test_package_numeric_schemes",
+          "surface.tests.component.test_private_numeric_template_packages",
+          "surface.tests.component.test_private_numeric_template_syntax"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 8.298894261999521,
+        "head_after": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+        "methods": 35,
+        "unittest_seconds": 8.136,
+        "status": "passed"
+      },
+      "corrected_full": "Queued; no pass claimed"
     }
   },
   "history": {

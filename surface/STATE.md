@@ -88,3 +88,16 @@ rather than repeating archive/audit campaigns for every small change.
 No production compiler, full language/database parity, native refinement theorem,
 performance/size improvement or minimum whole-agent 2x gain is established. The
 root Python numeric control remains independent.
+
+## Combined regression correction
+
+The first accumulated full at `a2be31754` / tools9cc stops with exit1 after
+1,816 tests: an owner helper with no result contract refuses S_SIGNATURE instead
+of the preserved S_UNSUPPORTED. It is a diagnostic regression, not an admitted
+owner program. Parser correction `81baeb917` excludes non-value access modes
+before result inference and adds direct view/edit/take regression cases. All
+five tools rebuild with exit0 (76.996 seconds); all35 focused original owner,
+private inference, package and template-syntax methods pass (8.136 seconds).
+The original full log, ledger and suite summary remain. A corrected complete
+run is queued; it will also record subtest failures explicitly. No fresh full
+pass is claimed. Keep the previous native cohorts at their original tool pins.
