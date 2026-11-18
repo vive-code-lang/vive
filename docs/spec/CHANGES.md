@@ -5631,3 +5631,5 @@ Interface review at `280f02752a2c59a40f93cb477dbe83644d1f7642`: Review separate 
 Interface review at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`: Review S-LIBRARY-024 checked resource-reference mapping, readonly original-formal guard, both-exit drop before payload guards and independent vector view histories
 
 Interface review at `ac5f4bf3ace768fe6454f9735d27a7d7399423ec`: Review S-LIBRARY-025 immutable vector capacity accessor, unchanged reference bridge, checked signatures and independent reserve/shrink/refusal histories
+
+Interface review at `52af15019746d98bf93f2ca362a73dd7425e3913`: Review S-LIBRARY-026 named retained scalar view inputs, mapped reference index, checked word-only element borrow/read/drop and independent snapshot/refusal histories

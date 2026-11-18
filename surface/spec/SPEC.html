@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.309 / contract 321<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/ac5f4bf3ace768fe6454f9735d27a7d7399423ec">ac5f4bf</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.310 / contract 322<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/52af15019746d98bf93f2ca362a73dd7425e3913">52af150</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -6863,6 +6863,37 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
+<p><a id="s-library-026"></a>
+<strong>S-LIBRARY-026 - Nonescaping indexed word reads.</strong> The S024 checked resource-view
+adapter MAY additionally accept scalar value inputs. It MUST still admit exactly
+one ordinary finalized word-buffer resource in view mode and exactly one matching
+incoming immutable Core reference, retained on both ordinary exits. Every other
+Source argument MUST be scalar in value mode and map by its exact name to one
+incoming Core word, also retained on both exits. Every checked input MUST be
+mapped exactly once. No input/output may carry loan or alternate/paired-origin
+metadata. Existing vacant word outputs and exact scalar singleton reconstruction
+remain unchanged; extra owners, composite/view inputs and owning/borrowed outputs
+remain unsupported.</p>
+<p>The checked ownerViews plan MUST contain ONLY the physical mapped reference index,
+not the scalar input indices. Existing scalar snapshot/value-input handling and
+Core formal order remain authoritative. The no-extra-scalar len/capacity mappings
+are unchanged. S024's readonly original-formal guard and both-exit drop of the
+outer temporary before guards/publication/cleanup remain mandatory.</p>
+<p>The ordinary std.vector module adds
+<code>get(view vec:Vector,index:Count)-&gt;Result[Value,Empty] = vector_read_word</code>.
+Count/Value/Empty retain their exact existing nominals. The Core word-only helper
+borrows one local immutable element reference, copies its word, and drops that
+local before publishing the value. A missing index returns ordinary Err(0),
+including an index inside spare capacity but outside live length. Failed element
+borrow creates no live element loan. Neither outcome transfers the owner, changes
+its contents or allocates. The returned word is a copy independent of subsequent
+collection mutation; no Source element reference escapes.</p>
+<p>The <a href="../tests/stdlib/vector-get/QUALIFIED.md">dedicated qualification</a> records actual checked headers,
+manual cases and emitted-Core/Reference/native observations. Earlier length and
+capacity cohorts retain separate pins. This changes the bounded provider mapping
+and ordinary library source, not Core operations/checker, lowerer or native ABI.
+It adds no generic/owning-element copy, stored/escaping borrow, general iterator,
+performance/size/token or native theorem guarantee.</p>
 <p><a id="s-library-025"></a>
 <strong>S-LIBRARY-025 - Checked word-vector capacity queries.</strong> The ordinary std.vector
 module adds <code>capacity(view vec:Vector)-&gt;Result[Count,Refused] = vector_capacity[word]</code>.
@@ -6890,10 +6921,12 @@ Core binding MAY accept exactly one ordinary finalized Source resource in view
 mode and return Result with scalar arms. The exact nominal/finalizer-derived
 carrier MUST be a word buffer. The checked frame MUST have exactly one incoming
 reference to that carrier, retained on both ordinary exits, and no loan, alternate
-origin or paired-origin metadata. All other formals MUST be initially vacant
-word outputs; each exit MUST select exactly one word or reconstruct its exact
-declared scalar singleton. Additional inputs, owning/borrowed outputs, stored
-variants and owner transitions remain outside this adapter. Checked provider-plan
+origin or paired-origin metadata. In S024's original no-extra-input cohort, all
+other formals MUST be initially vacant word outputs; each exit MUST select
+exactly one word or reconstruct its exact declared scalar singleton. S-LIBRARY-026
+separately admits exactly named retained scalar value inputs beside the one
+reference. Other additional inputs, owning/borrowed outputs, stored variants and
+owner transitions remain outside this adapter. Checked provider-plan
 queries expose ownerViews only when nonempty; empty plans retain their encoding.</p>
 <p>Lowering MUST open one temporary immutable reference over the evaluated original
 owner home, pass that reference to the checked callee, and preserve the parent's
@@ -6916,7 +6949,8 @@ binding does not grant that authority.</p>
 Count/Refused retain their existing exact public nominals. The binding is an
 explicit call through the checked library, not an implicit property or a new
 capacity, indexing, iterator, generic-element or escaping-borrow API by itself.
-S-LIBRARY-025 separately adds the checked capacity query. Its resource
+S-LIBRARY-025 separately adds capacity and S-LIBRARY-026 adds a copied word read.
+Its resource
 contract does not admit a standalone native owner entry. The earlier S023 split
 and shrink cohorts retain their separate pins; only the
 <a href="../tests/stdlib/vector-views/QUALIFIED.md">resource-view qualification</a> credits the new query.</p>
@@ -8455,5 +8489,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: ac5f4bf3ace768fe6454f9735d27a7d7399423ec -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 52af15019746d98bf93f2ca362a73dd7425e3913 -->
 </body></html>
