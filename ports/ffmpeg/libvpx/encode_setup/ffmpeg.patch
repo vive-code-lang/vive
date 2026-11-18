@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-libvpx-setup use Surface VP8 and VP9 encoder setup [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_libvpx_setup
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,10 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_libvpx_setup && { require_headers vive_libvpx_setup.h;
++    test_ldflags -lvive_libvpx_setup || die "ERROR: libvive_libvpx_setup not found";
++    libvive_libvpx_setup_extralibs="-lvive_libvpx_setup";
++    avcodec_extralibs="$avcodec_extralibs libvive_libvpx_setup_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavcodec/libvpxenc.c
++++ b/libavcodec/libvpxenc.c
+@@ -461,6 +461,9 @@
+     return ret;
+ }
+ 
++#if CONFIG_LIBVIVE_LIBVPX_SETUP
++#include <libvpx_control_host.h>
++#else
+ static av_cold int codecctl_int(AVCodecContext *avctx,
+                                 enum vp8e_enc_control_id id, int val)
+ {
+@@ -556,6 +559,7 @@
+         fifo_free(&ctx->fifo);
+     return 0;
+ }
++#endif
+ 
+ static void vp8_ts_parse_int_array(int *dest, char *value, size_t value_len, int max_entries)
+ {
+@@ -810,6 +814,9 @@
+ }
+ #endif
+ 
++#if CONFIG_LIBVIVE_LIBVPX_SETUP
++#include <libvpx_setup_host.h>
++#else
+ #if CONFIG_LIBVPX_VP9_ENCODER
+ static int set_pix_fmt(AVCodecContext *avctx, vpx_codec_caps_t codec_caps,
+                        struct vpx_codec_enc_cfg *enccfg, vpx_codec_flags_t *flags,
+@@ -1335,6 +1342,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static inline void cx_pktcpy(struct FrameListData *dst,
+                              const struct vpx_codec_cx_pkt *src,

@@ -106,7 +106,3 @@ fn libvpx_encode_image formats:bytes, format high big -> profile layout rgb wide
   if wide != 0 && high == 0 return 0, layout, rgb, wide, 0
   profile = (layout != 0) + (wide << 1)
   return profile, layout, rgb, wide, 1
-
-fn libvpx_encoder_query pixel high -> selection
-  if pixel == 0 return 0
-  return if high != 0 then 2 else 1
