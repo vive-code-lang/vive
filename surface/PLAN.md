@@ -611,7 +611,7 @@ Original prerequisite failures remain preserved; native finalizer count/order
 is not observed by this provider. Direct live-duty joins remain a separate
 feasibility step requiring exact state equality and emitter state restoration.
 
-## Next: site-pure scalar matches with unchanged duties
+## Delivered: site-pure scalar matches with unchanged duties
 
 [#464](https://github.com/vive-code-lang/vive/issues/464) derives an exact
 function/site purity certificate and retains zero or one ordinary locally
@@ -622,5 +622,17 @@ Restore compatible emitter ownerFailure/ownerParent/ownerScopes around scrutinee
 each arm and join, with conservative bounds and fresh payload scopes. The
 [frozen design](tests/resources/unchanged-scalar-match/DESIGN.md) includes an
 after-settlement match followed by a later trap to expose stale cleanup state.
-Sixteen pre-change baseline statuses meet forecasts; implementation and runtime
-qualification remain pending. No native finalizer event trace is available.
+Sixteen pre-change and post-intake baseline statuses meet forecasts.
+[Qualification](tests/resources/unchanged-scalar-match/QUALIFIED.md) records
+corrected all-five build0,84focused methods0,unchecked controls0 and91runtime
+commands0 with16Reference/32native observations across two cleanup contexts.
+The unified site proof supersedes S017 function-only eligibility while preserving
+its cohort. No native finalizer event trace or performance gain is established.
+
+Next select the smallest useful reusable composition extension after source review:
+consider exact pure sites in additional admitted caller shapes only if current
+producer mappings and independent cleanup observations support it. Do not widen
+owner inputs/outputs or live-duty profiles solely because the scalar subtree is
+pure. Keep broader inference, resource composition and complete-task costs in
+the plan; use focused gates during development and full checks at stable
+integration boundaries.
