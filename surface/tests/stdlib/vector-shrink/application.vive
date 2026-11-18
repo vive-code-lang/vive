@@ -1,0 +1,42 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_shrink_client;
+import std.vector as vector;
+pub domain Count = 0..3;
+pub domain Capacity = 0..5;
+pub domain Mode = 0..3;
+pub domain Code = 0..1099511627775;
+domain Tiny = 0..0;
+pub sum Report { Complete(Bool,Code,Count), OpenRefused, BuildRefused }
+
+pub run(count:Count,capacity:Capacity,mode:Mode,guard:Bool)->Report {
+  match vector.init(vector.Count(capacity)) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      broken := false;
+      if count>0 { match vector.push(vec,1) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && count>1 { match vector.push(vec,2) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && count>2 { match vector.push(vec,3) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if broken { closed := vector.release(vec); return BuildRefused(); }
+      accepted := false;
+      if mode==0 {
+        match vector.shrink_to_fit(vec) { Ok(_) => { accepted = true; } Err(_) => {} }
+      } else {
+        minimum:vector.Count := 1;
+        if mode==2 { minimum = 4; }
+        if mode==3 { minimum = 18446744073709551615; }
+        match vector.shrink_to(vec,minimum) { Ok(_) => { accepted = true; } Err(_) => {} }
+      }
+      if guard { checked := Tiny(count); }
+      code:Code := 1;
+      drained:Count := 0;
+      while true {
+        match vector.pop(vec) {
+          Ok(value) => { code = code*257+Code(value); drained = drained+1; }
+          Err(_) => { break; }
+        }
+      }
+      closed := vector.release(vec);
+      return Complete(accepted,code,drained);
+    }
+  }
+}

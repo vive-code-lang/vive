@@ -1,0 +1,40 @@
+{
+  "schema": "std-vector-shrink-cases-1",
+  "status": "eight independent manual Source-derived histories; no targets",
+  "source": "application.vive",
+  "library": "std/vector.vive",
+  "intended_library": "surface/std/vector.vive",
+  "provider": "core/std/vector_transfer.vive",
+  "observer": "observer.c",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "native_symbol": "vive_vector",
+  "entry": "run",
+  "inputs": [
+    "count",
+    "capacity",
+    "mode",
+    "guard"
+  ],
+  "modes": {
+    "0": "shrink_to_fit",
+    "1": "shrink_to minimum1",
+    "2": "shrink_to minimum4",
+    "3": "shrink_to minimumUINT64MAX"
+  },
+  "resize_event_fields": [
+    "old_bytes",
+    "new_bytes",
+    "copied_bytes",
+    "accepted"
+  ],
+  "cases": [
+    {"id":"empty-zero-fit","inputs":[0,0,0,0],"deny_allocation":-1,"manual_contents":[],"expected":{"status":"returned","words":[0,1,1,0],"raw_words":[0,1,1,0],"allocation_attempts":0,"requested_bytes":[],"resize_events":[],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,1,0],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"empty-reserved-fit","inputs":[0,4,0,0],"deny_allocation":-1,"manual_contents":[],"expected":{"status":"returned","words":[0,1,1,0],"raw_words":[0,1,1,0],"allocation_attempts":1,"requested_bytes":[32],"resize_events":[[0,32,0,true]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,1,0],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"already-fit-noop","inputs":[3,3,0,0],"deny_allocation":-1,"manual_contents":[1,2,3],"expected":{"status":"returned","words":[0,1,17173255,3],"raw_words":[0,1,17173255,3],"allocation_attempts":1,"requested_bytes":[24],"resize_events":[[0,24,0,true]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,17173255,3],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"minimum-floor","inputs":[2,5,2,0],"deny_allocation":-1,"manual_contents":[1,2],"expected":{"status":"returned","words":[0,1,66564,2],"raw_words":[0,1,66564,2],"allocation_attempts":2,"requested_bytes":[40,32],"resize_events":[[0,40,0,true],[40,32,32,true]],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,66564,2],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"floor-above-capacity-noop","inputs":[2,5,3,0],"deny_allocation":-1,"manual_contents":[1,2],"expected":{"status":"returned","words":[0,1,66564,2],"raw_words":[0,1,66564,2],"allocation_attempts":1,"requested_bytes":[40],"resize_events":[[0,40,0,true]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,66564,2],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"contraction-refused","inputs":[3,5,0,0],"deny_allocation":1,"manual_contents":[1,2,3],"expected":{"status":"returned","words":[0,0,17173255,3],"raw_words":[0,0,17173255,3],"allocation_attempts":2,"requested_bytes":[40,24],"resize_events":[[0,40,0,true],[40,24,0,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,17173255,3],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"growth-then-contraction","inputs":[3,0,0,0],"deny_allocation":-1,"manual_contents":[1,2,3],"expected":{"status":"returned","words":[0,1,17173255,3],"raw_words":[0,1,17173255,3],"allocation_attempts":2,"requested_bytes":[32,24],"resize_events":[[0,32,0,true],[32,24,24,true]],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,17173255,3],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"selected-raw-guard","inputs":[3,5,0,1],"deny_allocation":-1,"manual_contents":null,"expected":{"status":"trap","words":[],"raw_words":[987654321,987654322,987654323,987654324],"allocation_attempts":2,"requested_bytes":[40,24],"resize_events":[[0,40,0,true],[40,24,24,true]],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"trap","words":[],"allocation_attempts":2,"elements_held":0,"fault":null}}
+  ]
+}
