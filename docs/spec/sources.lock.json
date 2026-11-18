@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "eafe5d024d10d84c392c0eeadff3d8161ca100c6",
+  "reviewed_commit": "44c262b147fe0c69bfa264d1dc7143ec2db119fd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3101,7 +3101,22 @@
     },
     {
       "path": "surface/tests/resources/pure-aggregate-helpers/record-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/copyable-helper-parameters/RawDefault.lean"
+    },
+    {
+      "path": "surface/tests/resources/copyable-helper-parameters/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/copyable-helper-parameters/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/copyable-helper-parameters/record-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/copyable-helper-parameters/record-control.vive"
     }
   ],
-  "review_reason": "Review S030 one pure closure checker with Ownership closed-value predicate, unchanged scalar parameters/default numeric semantics and real default/refusal/native evidence"
+  "review_reason": "Review S031 independent scalar parameter default, real declaration value-mode opt-in, exact old actor adoption, snapshots and unchanged Core transport"
 }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.302 / contract 314.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `eafe5d024d10d84c392c0eeadff3d8161ca100c6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.302 / contract 314.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4295,6 +4295,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/pure-aggregate-helpers/named-control.vive](../../surface/tests/resources/pure-aggregate-helpers/named-control.vive) |
 | [surface/tests/resources/pure-aggregate-helpers/record-candidate.vive](../../surface/tests/resources/pure-aggregate-helpers/record-candidate.vive) |
 | [surface/tests/resources/pure-aggregate-helpers/record-control.vive](../../surface/tests/resources/pure-aggregate-helpers/record-control.vive) |
+| [surface/tests/resources/copyable-helper-parameters/RawDefault.lean](../../surface/tests/resources/copyable-helper-parameters/RawDefault.lean) |
+| [surface/tests/resources/copyable-helper-parameters/named-candidate.vive](../../surface/tests/resources/copyable-helper-parameters/named-candidate.vive) |
+| [surface/tests/resources/copyable-helper-parameters/named-control.vive](../../surface/tests/resources/copyable-helper-parameters/named-control.vive) |
+| [surface/tests/resources/copyable-helper-parameters/record-candidate.vive](../../surface/tests/resources/copyable-helper-parameters/record-candidate.vive) |
+| [surface/tests/resources/copyable-helper-parameters/record-control.vive](../../surface/tests/resources/copyable-helper-parameters/record-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
