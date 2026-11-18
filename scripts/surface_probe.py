@@ -16,7 +16,7 @@ def probe(root, binary, lake, args, env, flags):
     print(f'Probe artifacts in {directory}', file=sys.stderr)
     core = directory/'entry.vive'
     mapping = directory/'source-map.json'
-    snapshot = directory/'entry.vir'
+    snapshot = args.save_case.resolve() if args.save_case else directory/'entry.vir'
     c_file = directory/'entry.c'
     report = dict(source=str(source), entry=args.root, inputs=args.words, core=str(core),
                   sourceMap=str(mapping), snapshot=str(snapshot), c=str(c_file), calls=args.calls or 'inline', disabled=args.without)
@@ -45,15 +45,20 @@ def probe(root, binary, lake, args, env, flags):
                 for row in mapped['mappings'] if row['line'] == args.line
                 and (not row.get('source') or Path(row['source']).resolve() == source
                      or row['source'] == source.name)]
-        report['stage'] = 'core-admission'
-        subprocess.run([binary, 'opt', 'repro', core, 'surface_export', '--out', snapshot],
-                       env=env, check=True, stdout=sys.stderr)
+        report['stage'] = 'core-probe'
+        expected = ['--expect', json.dumps(args.expect)] if args.expect is not None else []
+        result = subprocess.run(
+            [binary, 'opt', 'probe', core, 'surface_export', '--save-case', snapshot, '--save-c', c_file,
+             *flags, *expected, '--', *args.words], env=env, stdout=subprocess.PIPE, text=True)
+        if not result.stdout.strip():
+            result.check_returncode()
+        report.update(json.loads(result.stdout))
         if args.line is not None:
             # PCs identify operations in the admitted worker, while the source map
             # identifies lines in the generated file. Join by the original location.
             report['stage'] = 'guard-inspection'
             inspected = subprocess.check_output(
-                [binary, 'opt', 'inspect', core, 'surface_export', '--through', 'guards', '--json', *flags],
+                [binary, 'opt', 'replay', snapshot, '--through', 'guards', '--json'],
                 env=env, text=True)
             facts = json.loads(inspected)['solver']
             by_location = {row['location']: row for row in facts['guards']}
@@ -63,24 +68,15 @@ def probe(root, binary, lake, args, env, flags):
                 if guard:
                     row['guard'] = {'pc': guard['pc'], 'decision': guard['decision'],
                                     'leftUpper': guard['left']['upper'], 'rightUpper': guard['right']['upper']}
-        report['stage'] = 'core-probe'
-        result = subprocess.run([binary, 'opt', 'probe', core, 'surface_export', '--save-c', c_file, *flags,
-                                 '--', *args.words], env=env, stdout=subprocess.PIPE, text=True)
-        if not result.stdout.strip():
-            result.check_returncode()
-        report.update(json.loads(result.stdout))
-        observations = ('reference', 'native') if args.expect is not None else ()
-        first = next((stage for stage in observations if report[stage] != args.expect), None)
-        report['firstMismatch'] = first or ('native' if not report['match'] else None)
         if args.assembly:
+            report['stage'] = 'assembly'
             assembly = directory/'entry.s'
             subprocess.run([env['CC'], '-std=c11', '-O3', '-I', root/'core/runtime',
                             '-S', c_file, '-o', assembly], env=env, check=True)
             report['assembly'] = str(assembly)
         report['stage'] = 'complete'
-        result.check_returncode()
-        if first:
-            raise SystemExit(1)
+        if result.returncode:
+            raise SystemExit(result.returncode)
     finally:
         output = json.dumps(report, indent=2)
         (directory/'report.json').write_text(output + '\n')
