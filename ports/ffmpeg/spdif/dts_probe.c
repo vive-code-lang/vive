@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
-/* Compiled at the end of either actual spdifenc.c implementation. */
+#include VIVE_PROBE_SOURCE
 #include <stdarg.h>
 #include <stdio.h>
 
