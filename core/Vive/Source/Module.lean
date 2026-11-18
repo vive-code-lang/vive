@@ -438,7 +438,8 @@ def isSurface (text : String) := Id.run do
 def isPhysicalSource (text : String) : Bool :=
   !isSurface text && (Surface.Frame.isModule text || hasHeader text fun row =>
     logicalHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
-    ["proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
+    ["layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
+     "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
      "frame ","method ","private method ","places:","import proc "].any
       (fun k => (row.dropPrefix? k.toSubstring).isSome))
 
