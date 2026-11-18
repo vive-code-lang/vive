@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 318 / contract 330 - disjoint mutable byte task captures
+
+S-TASK-002 admits one incoming edit Bytes parent through two exact complementary
+windows in child-right/foreground-left order, using a canonical unchanged extent
+conversion and one checked split snapshot. Parent/worker formals remain one edit
+Bytes plus value copyables; setup may read root length and the tail may access
+that root after await. Existing spawn authority, parent-result and budgets stay. Actual worker write footprints and prelaunch scalar/
+geometry checks precede dispatch; all child windows settle before parent access,
+selected payload guards or publication. Source Err data, Core worker trap and
+unstarted launch refusal stay distinct. Visible writes are not rolled back.
+The readonly incumbent remains unchanged; no general interval/capture, owning,
+resource, nested/escaping permission or Core/native runtime/ABI change follows.
+
+Corrected five-target build and 85 focused methods exit 0. Actual emitted Core admits in inline/shared modes, including the separate postawait parent-store control. The initial build exits 1 for Scope pattern/constructor syntax; the initial focus exits 1 for two new test literals (standalone API qualification and explicit length conversion). Original receipts remain; corrective commits change no intended permission or frozen behavior. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. Eight independent main histories repeat across both call modes/O0/O2, with one separate actual native EAGAIN context repeated four times. Empty/zero/full/asymmetric splits, ordinary child Err19 data, selected child/foreground raw traps and invalid geometry match complete final bytes, result/raw sentinels and canaries. Every started child records one actual enter/return/join before API return; invalid geometry records no create attempt; native launch denial records one attempt and no worker writes/start/join. Reached traps preserve visible prefix/sibling effects without rollback. Original readonly, word/copyable task and byte-store tests remain passing; extent reassignment/alias, noncomplementary/mismatched pivots, prelaunch store and observation escape remain refused. Parent postawait stores are Source/Core-qualified only, not a new native postawait-write cohort. Both-workers-trap, arbitrary intervals, mixed/extra roots, resources, cancellation/nesting/escape and wider task graphs are not newly exercised or admitted. Core checker/runtime/ABI remain unchanged; no sanitizer/full rerun, race theorem or performance/size/token claim follows.
+See [qualification](../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md) for exact eight-history/native-denial scope and pins.
+
 ## Draft 317 / contract 329 - concrete word-vector replacement
 
 S-LIBRARY-031 adds a concrete Core word helper and std.vector.replace. Private

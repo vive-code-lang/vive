@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.317 / contract 329.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `66213059df124d937d3f7de10c13d6871552cbcc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.318 / contract 330.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `66213059df124d937d3f7de10c13d6871552cbcc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1975,6 +1975,29 @@ physical ABI. This is not a Core concurrent-call certificate, host grant,
 physical ABI change. S-TASK-001 separately describes its bounded Source connector. Ordinary Core admission remains
 required before generated workers may dispatch. Core operations and native
 runtime are unchanged by the authority-only Source slice.
+
+Surface [S-TASK-002](../../surface/spec/SPEC.md#s-task-002) uses the existing
+checked disjoint mutable-byte-window and parallel-dispatch target for one incoming
+edit Bytes parent, child-right/foreground-left complementary windows and the
+incumbent immediate-await protocol. A checked unchanged/unshadowed canonical
+extent binding converts that same parent's length; both cuts use one split
+binding/current snapshot. Parent and worker extras remain value-copyable, each
+mutable worker has one explicit edit Bytes root, and no body window/extra-root
+mixing is admitted. Parent setup reads only root length alongside copyable work;
+the tail may access the original root after await. Exact binding origins, prelaunch geometry/domain checks,
+distinct capture places, worker write footprints and all-joined-outcome window
+settlement are Surface obligations; complete generated Core remains authoritative.
+The readonly task connector and its earlier evidence stay unchanged.
+
+Existing five-way dispatch distinguishes both-worker success, joined worker
+trap/refusal and unstarted launch refusal. Source Result Err remains application
+data. Earlier worker writes persist; no rollback, early parent reuse or implicit
+serial retry is added. Child windows must end before parent authority, selected
+results or payload guards are exposed. The [finite cohort](../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md)
+keeps eight main histories and separate native launch denial distinct; final bytes
+alone do not prove join/event timing. No Core language/checker/IR, native worker
+runtime or ABI change, broader capture/resource/escaping/nested-task permission,
+performance or native-refinement theorem is introduced.
 
 Surface S-TASK-001 now emits one ordinary checked dispatch with distinct scalar
 captures and two real private worker procedures. A worker result is vacant on

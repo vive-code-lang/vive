@@ -872,3 +872,22 @@ live-input result publication and extra-owner permission remain excluded. The
 [replacement cohort](tests/stdlib/vector-replace/QUALIFIED.md) records eight new
 finite literal histories at separate pins, without relabeling earlier mutation,
 query or accumulated full results or asserting later-effect rollback.
+
+## Disjoint mutable byte task captures
+
+S-TASK-002 targets existing checked mutable-byte argument windows and five-way
+parallel dispatch, as in Core's joined-bytes paint_split/paint_halves procedures.
+Surface must establish one incoming edit parent, canonical unchanged/unshadowed
+extent:Index := Index(input.len), child-right/foreground-left windows with the
+same checked split snapshot, all geometry/domain checks before launch, distinct captures,
+closed worker write footprints and parent custody through join. Every opened
+child must end before selected result guards/publication or parent reuse/cleanup.
+
+The existing one-child/foreground/immediate-await and spawn/result contracts stay.
+Ordinary Source Err is data; worker trap and no-start launch refusal keep their
+existing distinct dispatch policies. Writes persist without rollback or implicit
+serial retry. The readonly connector is unchanged. Complete Core admission and
+real [byte/canary/join qualification](tests/concurrency/disjoint-byte-workers/QUALIFIED.md)
+remain necessary; shape checks and final arrays alone do not prove native join
+ordering, global alias/race safety or fault quiescence. No Core/runtime/ABI,
+extra-root/resource/nested/escaping or general interval permission is added.

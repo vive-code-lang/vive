@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.317",
+  "edition": "0.1-draft.318",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 329,
+  "contract_revision": 330,
   "core_reviewed_commit": "66213059df124d937d3f7de10c13d6871552cbcc",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14463,6 +14463,57 @@
       },
       "evidence": [],
       "limits": "One candidate/eight finite histories; Core standard-library source distinct from unchanged Core language/checker/compiler/lowerer/ABI. No generic owning exchange, escaped refs, extra owners, native owner entry, rollback/performance/native theorem claim."
+    },
+    "disjoint_mutable_byte_tasks": {
+      "rule": "S-TASK-002",
+      "status": "qualified",
+      "packet_revision": "2b9abe060a42ec48beae23c7a8805ca2325393fb",
+      "implementation_revision": "01cb76656869458c1d18563a8266b1572806e212",
+      "qualification_source_revision": "8e623ee7a71c20ec2b0f4cc0704704b8770ebbdd",
+      "tools_source": "01cb76656869458c1d18563a8266b1572806e212",
+      "guide": "surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md",
+      "packet": "surface/tests/concurrency/disjoint-byte-workers/README.md",
+      "cases": "surface/tests/concurrency/disjoint-byte-workers/CASES.json",
+      "core_target": "core/bench/concurrency/joined-bytes/fill.vive",
+      "scope": "One incoming explicit edit Bytes parent plus value-copyable extras; child right [split..extent], foreground left [0..split], canonical unmodified/unshadowed extent:Index := Index(input.len), same checked split snapshot. Mutable workers one explicit edit Bytes and copyable extras/results, no body windows/mixed roots. Existing immediate-await/spawn/parent-result/budget contracts. Checked mutable worker footprints, prelaunch geometry, distinct snapshots, parent unavailable until join and child-window settlement before guards/publication/cleanup. Readonly incumbent unchanged.",
+      "qualification": "Corrected five-target build and 85 focused methods exit 0. Actual emitted Core admits in inline/shared modes, including the separate postawait parent-store control. The initial build exits 1 for Scope pattern/constructor syntax; the initial focus exits 1 for two new test literals (standalone API qualification and explicit length conversion). Original receipts remain; corrective commits change no intended permission or frozen behavior. Runtime and supervisor exit 0: all 50 commands, 16 Reference and 36 native observations, two maps and four ELF hosts. Eight independent main histories repeat across both call modes/O0/O2, with one separate actual native EAGAIN context repeated four times. Empty/zero/full/asymmetric splits, ordinary child Err19 data, selected child/foreground raw traps and invalid geometry match complete final bytes, result/raw sentinels and canaries. Every started child records one actual enter/return/join before API return; invalid geometry records no create attempt; native launch denial records one attempt and no worker writes/start/join. Reached traps preserve visible prefix/sibling effects without rollback. Original readonly, word/copyable task and byte-store tests remain passing; extent reassignment/alias, noncomplementary/mismatched pivots, prelaunch store and observation escape remain refused. Parent postawait stores are Source/Core-qualified only, not a new native postawait-write cohort. Both-workers-trap, arbitrary intervals, mixed/extra roots, resources, cancellation/nesting/escape and wider task graphs are not newly exercised or admitted. Core checker/runtime/ABI remain unchanged; no sanitizer/full rerun, race theorem or performance/size/token claim follows.",
+      "checks": {
+        "first_build": {
+          "actual_exit": 1,
+          "note": "Scope pattern/record syntax, original receipt retained.",
+          "revision": "7b4b3a3f7c5152054e19684bf16e737cb536e0d2"
+        },
+        "build": {
+          "actual_exit": 0,
+          "seconds": 62.30981068901019
+        },
+        "first_focus": {
+          "actual_exit": 1,
+          "methods": 85,
+          "note": "Two new fixture/API literals corrected without source permission change."
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 85,
+          "unittest_seconds": 0.369,
+          "supervised_seconds": 0.4676267440081574
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 7.389640249020886,
+          "counts": {
+            "commands": 50,
+            "Reference": 16,
+            "native": 36,
+            "maps": 2,
+            "ELFs": 4,
+            "native_launch_refusals": 4
+          },
+          "note": "Eight independent main histories, one native-only EAGAIN context. Existing Reference and real Linux launch actor unchanged; no both-trap/native-postawait-write/full/sanitizer cohort."
+        }
+      },
+      "evidence": [],
+      "limits": "Eight independent main histories plus separate native launch denial; no inferred execution from Core query. Source Err data distinct from Core trap and launch refusal; no rollback. No extra roots/host/resources/nested/escaping/general interval solver/Core ABI/runtime/global-purity/performance/native theorem claim."
     }
   }
 }

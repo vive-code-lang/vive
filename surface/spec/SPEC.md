@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.317 / contract 329.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `66213059df124d937d3f7de10c13d6871552cbcc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.318 / contract 330.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `66213059df124d937d3f7de10c13d6871552cbcc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -6052,6 +6052,56 @@ Interface calls use a qualified interface member and infer the coherent implemen
 <a id="vc-008"></a>
 ### VC-008 - Scopes own child work
 
+<a id="s-task-002"></a>
+**S-TASK-002 - Disjoint mutable byte-window tasks.** S-TASK-001's terminal
+one-child, foreground-call and immediate-await structure MAY use one original
+incoming explicit edit Bytes parent through exactly two complementary writable
+windows: the child takes input[split..extent] and the foreground takes
+input[0..split]. A canonical prelude MUST bind `extent:Index := Index(input.len)`
+from that same original parent. These identifiers are schematic; Index denotes
+the selected exact numeric domain. The extent MUST NOT be written or shadowed
+before dispatch. Both split occurrences MUST resolve to the same checked
+original binding and current snapshot, not merely equal names or numeric values.
+This is a bounded capture/worker-footprint exception, not a relaxation of the
+incumbent readonly Bytes/Words path or a general interval solver.
+Extra roots, host/resource captures, nested tasks, stored/escaping descriptors and
+observations, mixed wider borrowing and additional independent spawns remain out.
+
+The parent MUST have exactly one explicit edit Bytes formal; all other parent
+formals are value-mode closed copyables. Each mutable worker/callee has one
+explicit edit Bytes formal plus value-mode closed-copyable inputs and the
+existing copyable result boundary. Bodies do not create windows/descriptors or
+mix readonly and mutable roots. Parent setup may read the original root length
+and otherwise compute closed copyables; the joined tail may access the original
+edit root only after await. Existing explicit spawn authority, scalar/singleton-
+zero parent Result, source order, snapshots and compiler budgets remain.
+
+Every reachable writable worker operation MUST use only its admitted child
+through the checked Source call graph; a signature alone cannot establish that
+footprint. Mutable workers gain no provider/foreign, owning or other effect
+permission. Copyable captures keep their independent physical snapshots;
+writable descriptors MUST remain distinct checked children.
+
+All selected capture scalar/domain and window geometry checks MUST precede launch.
+The parent stays unavailable for conflicting access until the join. Opened child
+windows MUST end on every joined continuation before Source result publication,
+payload guards, returning parent authority or cleanup. Complete emitted Core MUST
+admit the exact window/call graph; the Surface structural classifier is not a
+native lifetime or aliasing proof. Existing Core disjoint-byte windows and five-
+outcome parallel dispatch suffice without a new Core primitive or native ABI.
+
+Ordinary Source Result Err remains initialized application data, including zero.
+Worker Core trap/refusal follows the existing joined-trap policy; launch refusal
+retains the existing unstarted/no-worker policy. Both workers MUST settle before
+tail observation/propagation. Writes already made by either worker remain visible:
+no rollback or automatic serial retry is introduced. Invalid prelaunch geometry
+must execute no worker. The [dedicated qualification](../../surface/tests/concurrency/disjoint-byte-workers/QUALIFIED.md) distinguishes
+eight independent main histories from a separate native launch-denial treatment;
+only actual saved byte/canary/join observations establish their finite scope.
+Earlier readonly-task and accumulated full pins stay separate. No global purity,
+foreign-alias, general race-freedom, fault-quiescence, performance/size/token or
+native-refinement theorem follows.
+
 <a id="s-task-001"></a>
 **S-TASK-001 - One joined copyable child.** The development connector admits one
 terminal top-level `scope jobs` containing, in order: a fresh
@@ -6080,8 +6130,9 @@ with a nonempty flattened scalar-leaf layout. Nested records retain exact nomina
 identity and independent snapshots under the existing record budgets. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose
 inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
-change a saved snapshot. No owning or Core-backed variant task actual is admitted. The only view actuals admitted are the
-bare incoming normal readonly Bytes/Words parameters described below. Empty variants
+change a saved snapshot. No owning or Core-backed variant task actual is admitted. In S-TASK-001's original profile, the only view actuals admitted are the
+bare incoming normal readonly Bytes/Words parameters described below.
+S-TASK-002 separately admits exact complementary mutable byte-window captures. Empty variants
 are ordinary values, never launch failure or unavailable worker output. Named
 outcomes retain exact nominal identity, active-tag payload checks and zero padding
 for inactive words. Exhaustive post-join matching uses the ordinary Source rules. Application Ok/Err is an ordinary worker
@@ -6137,7 +6188,8 @@ formal MUST NOT grant task authority. Source reader helpers, setup and joined
 tail MAY use explicit-domain length/indexed-byte projections. Typed byte reads
 retain existing bounds/domain guards. Pure transitive calls MUST remain closed
 Source bodies with the same exact access restrictions. No host capture, window task actual, stored/returned descriptor, edit root or
-escaping loan is admitted.
+escaping loan is admitted by this readonly profile. S-TASK-002's separate bounded
+mutable-byte exception does not downgrade an edit root to readonly authority.
 The enclosing synchronous caller MUST keep backing valid and unmodified until
 join; this is the existing host lifetime obligation, not a new race theorem.
 
