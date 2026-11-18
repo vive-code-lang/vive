@@ -1,0 +1,42 @@
+{
+  "record": {
+    "run_plain": {
+      "profile": "scalar-0",
+      "module": "pure_record_helpers",
+      "functions": {"run_plain": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 99], "Code": [0, 63]}
+    },
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "pure_record_helpers",
+      "functions": {"run_keep": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 99], "Code": [0, 63]}
+    },
+    "run_projection": {
+      "profile": "scalar-0",
+      "module": "pure_record_helpers",
+      "functions": {"run_projection": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 99], "Code": [0, 63]}
+    }
+  },
+  "named": {
+    "run_plain": {
+      "profile": "scalar-0",
+      "module": "pure_named_helpers",
+      "functions": {"run_plain": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 99], "Code": [0, 63]}
+    },
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "pure_named_helpers",
+      "functions": {"run_keep": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 99], "Code": [0, 63]}
+    },
+    "run_projection": {
+      "profile": "scalar-0",
+      "module": "pure_named_helpers",
+      "functions": {"run_projection": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 99], "Code": [0, 63]}
+    }
+  }
+}

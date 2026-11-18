@@ -1,0 +1,30 @@
+{
+  "schema": "pure-aggregate-helper-observer-1",
+  "status": "source-reviewed unchanged adapter reuse; no targets",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {
+    "run_plain": {"core_export": "helper_plain", "c_symbol": "vive_helper_plain"},
+    "run_keep": {"core_export": "helper_keep", "c_symbol": "vive_helper_keep"},
+    "run_projection": {"core_export": "helper_projection", "c_symbol": "vive_helper_projection"}
+  },
+  "selector_mapping": {"plain-keep": {"3": "run_plain", "4": "run_keep"}, "projection": {"3": "run_projection", "4": "run_projection"}},
+  "prototype": "bool entry(uint64_t gate, uint64_t mode, uint64_t *tag, uint64_t *payload)",
+  "invoke": "observer selector gate mode + model.native_args(case.provider) (28 provider-only controls)",
+  "notes": [
+    "The original provider, pure model, physical observer and both headers stay byte-identical. Compile-time macros bind existing selectors3/4; selectors are not owner counts.",
+    "The first host links independently generated plain and keep exports; the projection host maps both original symbols to its single independently generated projection export. Repeated identical declarations preserve the authored header contract.",
+    "Actual file events/counts come only from native callbacks. The input-only pure model supplies values/custody, never expected events.",
+    "Selected dynamic Tiny guards trap with no output publication; raw cleanup closes B then A once despite terminal Code64/Done1 outside declared domains.",
+    "No ordinary finalizer-refusal case, new native dispatcher/provider input, owner ABI or additional foreign grant is introduced."
+  ],
+  "host_groups": [
+    {"name": "plain-keep", "entries": ["run_plain", "run_keep"], "compile_defines": ["vive_stack408_run3=vive_helper_plain", "vive_stack408_run4=vive_helper_keep"]},
+    {"name": "projection", "entries": ["run_projection"], "compile_defines": ["vive_stack408_run3=vive_helper_projection", "vive_stack408_run4=vive_helper_projection"]}
+  ],
+  "selectors": {"run_plain": 3, "run_keep": 4, "run_projection": 3}
+}
