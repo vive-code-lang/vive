@@ -956,16 +956,22 @@ S032 remains qualified at its [original pins](tests/resources/private-match-call
 New private headers self-root whole-body purity; old scalar resource callers do
 not. Public/default/header boundaries retain their separate authority.
 
-## Current checkpoint: closed record-payload consumers
+## Delivered: closed record-payload consumers
 
-S033 shares the scalar/validated-record payload predicate across existing
-expression/aggregate/resource checks. Exact site/duty/nominal/mapping authority
-and existing complete guards/snapshots/cleanup remain. The runner-only first
-failure and literal correction are retained separately from compiler permission.
-[Qualification](tests/resources/record-payload-consumers/QUALIFIED.md) records
-current gate status; earlier3028 full keeps its older source/tools. Result-record
-caller headers, native ABI, provider/effect/default/scope profiles do not change.
+S033 remains qualified at its [original pins](tests/resources/record-payload-consumers/QUALIFIED.md).
+Shared validated fields retain exact site/duty/mapping authority and Result-record
+caller-header/public/default exclusions.
+
+## Current checkpoint: two retained word collections
+
+S-LIBRARY-021 uses the checked Catalog/frame, exact names+carriers and distinct
+locally owned duties for private explicit two-edit word-buffer calls. The old
+single-owner path, Source-body cap, ordinary local policy and lowerer/ABI remain.
+[Qualification](tests/collections/retained-pair/QUALIFIED.md) retains the initial
+missing-import failure, corrected build/focus and finite append/cleanup gates.
+Six Source fences do not imply independent malformed-Core/borrowed-guard replay.
+Earlier3028 full keeps its separate scope; no new performance/native theorem.
 
 ## Proposed next slice
 
-Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run.
+At the next stable batch boundary, run one accumulated regression over S030-S033 and S-LIBRARY-021, preserving the earlier full run and any first failures. Then continue useful library composition: review a narrow two-owner Source wrapper/borrowed-formal connector without relaxing alias checks or public native ownership. Keep focused implementation checks between broad checkpoints.

@@ -7,30 +7,30 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-OUTCOME-033 consumes closed record payloads from pure Source library
-Result/named values under existing live-owner authority. Elaboration, aggregate
-binding and ownership share the scalar/validated-record field predicate. Exact
-site/purity/duty/nominal/finalizer/mapping checks remain; mapping-only contexts do
-not supply record authority. Existing snapshots/guards/cleanup are reused.
+S-LIBRARY-021 (#486) binds only private explicit providers with two edit ordinary
+finalizable resources and singleton numeric-domain Result arms. The actual
+checked frame has exactly two incoming word buffers retained on both exits,
+without loans/extras/outputs. Exact checked name+carrier mapping is one-to-one.
+Named actuals must resolve to distinct live locally owned duties, excluding
+Source retained/incoming or staged operands. Core retention is a separate fact.
 
 | Pin | Revision |
 | --- | --- |
-| Packet | `0c8e9b50f005aa612e3d71de89b973cbdfd2b225` |
-| Additive contracts | `237aa28e1b710459e82c1ff21f2625c4358415ef` |
-| Implementation/tools | `bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54` |
-| Corrected runtime source | `93234db329eae512ec4d8f5acfd2cbbf75f5b08d` |
+| Full packet | `7ed9ce7065643f6a27dd127408e07dc60239b615` |
+| Implementation/tools | `6d25bb1f68620508b8f85dcde789173b8bc0b386` |
+| Runtime source | `44eebe530647eea75991417783ebcec65910ef1f` |
 
-All-five build and 83 focused methods exit 0. The 25 old-gate commands and four complete refusal pairs match expected statuses before implementation. Mapping-only negative contexts retain their denial.
+The corrected build and 62 focused tests exit 0. All six refusal controls admit before their expected refusal; duplicate actuals reach the distinct-Duty guard, and reversed exact formal order emits admitted Core in both modes. The original missing-import build failure remains separate.
 
-The corrected integration receiver and supervisor exit 0 in 333.290 seconds: 310 expected command statuses (309 exit 0 and one expected grant refusal), 64 Reference and 128 native observations, 48 maps, 16 independent histories and three provider configurations. Library snapshots, selected payloads, guards, trap sentinels, keep Err4 and actual B/A finalization/liveness match the frozen expectations. The first runner failed before any target execution on a stale treatment label; preserve that original receipt separately.
+The integration receiver and supervisor exit 0 in 46.055 seconds: 36 commands, 40 Reference and 80 native observations, four maps and ten independent histories. Both call modes and O0/O2 agree on full returned values, allocation requests/counts, donor reuse and zero live blocks, including growth refusal and post-append traps. The unchanged observer asserts raw trap sentinels; it does not print raw arrays or finalizer order.
 
-The first runner attempt at565fcbb23 exits1 before any target command: its treatment-set assertion used record rather than result. Preserve that original report. The separate one-literal runner correction does not change frozen Sources, values or compiler permission.
+The original e4d073 build exits1 after26.086664s due to a missing Signatures import. Preserve that receipt; the6d25 correction is import-only. Six Source fence controls/codes and alias/distinct diagnostics are observed; malformed Core loan/mask and dedicated Source borrowed-guard replay are not independently qualified. Distinct logical duties do not prove foreign backing disjointness.
 
-All 16 owned ELF hosts retired, recovering 393216 allocated bytes (344288 logical bytes). The active 2.7 GiB Lean cache is retained; no Cargo output was created.
+All eight owned ELF hosts retired, recovering 196608 allocated bytes (167232 logical bytes). The active Lean cache remains for ongoing development; no Cargo output was created.
 
-Result-record caller headers, public owner/native ABI, numeric/public defaults, effect/provider authority and existing scope/count/ownership profiles remain unchanged. No historical refusal adoption or new full/performance/token/native-theorem/database-parity claim.
+Source-body helpers retain the one-owner cap. Public owner ABI, take/owner results, loans/anchored/host/owned-element transport and existing scope/count/default/provider boundaries are unchanged. No new full, native theorem, performance/token or database-parity claim.
 
-[Qualification](tests/resources/record-payload-consumers/QUALIFIED.md) records exact feature receipts and preserved failures.
+[Qualification](tests/collections/retained-pair/QUALIFIED.md) records exact feature receipts and preserved failures.
 
 The accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
 errors/skips at source `074cdd394bfd6538d37af829bbd14064b521c2a7` /
@@ -45,6 +45,9 @@ performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
+
+S033 record-payload consumers remain separately qualified at their
+[original pins](tests/resources/record-payload-consumers/QUALIFIED.md); Result-record caller headers remain excluded.
 
 S032 private closed callers remain separately qualified at their
 [original pins](tests/resources/private-match-callers/QUALIFIED.md); old scalar resource callers stay unseeded.
@@ -80,10 +83,11 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run.
+At the next stable batch boundary, run one accumulated regression over S030-S033 and S-LIBRARY-021, preserving the earlier full run and any first failures. Then continue useful library composition: review a narrow two-owner Source wrapper/borrowed-formal connector without relaxing alias checks or public native ownership. Keep focused implementation checks between broad checkpoints.
 
 Root owns tracked writes, builds, publication and coordination. Keep small
-cohesive commits and independent expected behavior; helpers stay scratch-only.
+cohesive commits, independent expected behavior and first failures; helpers
+remain scratch-only.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

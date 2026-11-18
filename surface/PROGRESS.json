@@ -97,7 +97,8 @@
     "Pure scalar-argument Source helper chains may return closed copyable records/outcomes inside certified resource match expressions, retaining default numeric purity and caller/parameter/effect/provider fences (S-OUTCOME-030).",
     "Closed-copyable value helper parameters compose inside resource matches with independent scalar defaults, exact actual value-mode checks and existing snapshots (S-OUTCOME-031).",
     "Private closed-copyable expression-match callers self-seed whole-body purity only for new non-scalar headers, preserving old scalar resource callers and public/default/scrutinee fences (S-OUTCOME-032).",
-    "Pure library Result/named record payloads compose in existing resource match expressions through shared validated field predicates and unchanged site/duty/nominal/mapping authority (S-OUTCOME-033)."
+    "Pure library Result/named record payloads compose in existing resource match expressions through shared validated field predicates and unchanged site/duty/nominal/mapping authority (S-OUTCOME-033).",
+    "Private explicit two-edit ordinary word-collection providers bind exact checked both-exit-retained two-buffer frames and distinct locally owned duties, retaining old Source-body/single-owner/ABI limits (S-LIBRARY-021)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -112,7 +113,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "167a3e36ece450636c3d6aaa369eedf2d09d1757",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run.",
+  "next_milestone": "At the next stable batch boundary, run one accumulated regression over S030-S033 and S-LIBRARY-021, preserving the earlier full run and any first failures. Then continue useful library composition: review a narrow two-owner Source wrapper/borrowed-formal connector without relaxing alias checks or public native ownership. Keep focused implementation checks between broad checkpoints.",
   "milestones": [
     {
       "id": "S0",
@@ -615,108 +616,91 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S033 record-payload consumers qualified; next direction awaits independent proposal",
-    "implementation_revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
-    "frozen_packet_revision": "0c8e9b50f005aa612e3d71de89b973cbdfd2b225",
-    "additive_contract_revision": "237aa28e1b710459e82c1ff21f2625c4358415ef",
-    "qualification_source_revision": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
+    "status": "S-LIBRARY-021 retained word-collection pair qualified",
+    "implementation_revision": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+    "frozen_packet_revision": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+    "qualification_source_revision": "44eebe530647eea75991417783ebcec65910ef1f",
     "checks": {
       "baseline": {
         "actual_exit": 0,
-        "commands": 25,
-        "source": "237aa28e1b710459e82c1ff21f2625c4358415ef",
-        "tools_source": "ea4798f351a85cf51fb2db4c9b2f102f6763087d"
+        "commands": 8,
+        "source": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+        "tools_source": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54"
       },
-      "fence_baseline": {
-        "actual_exit": 0,
-        "rows": 4,
-        "source": "0c8e9b50f005aa612e3d71de89b973cbdfd2b225",
-        "tools_source": "ea4798f351a85cf51fb2db4c9b2f102f6763087d"
+      "original_build_failure": {
+        "revision": "e4d073d205833c38364d7b947bc4257e8d0d2409",
+        "tools_source_declared": null,
+        "actual_exit": 1,
+        "timeout_or_interrupt": false,
+        "seconds": 26.086664379981812,
+        "head_after": "e4d073d205833c38364d7b947bc4257e8d0d2409",
+        "methods": null,
+        "unittest_seconds": null,
+        "status": "failed"
       },
       "build": {
-        "revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "revision": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
         "tools_source_declared": null,
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 139.75094183301553,
-        "head_after": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "seconds": 96.51001540600555,
+        "head_after": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
-        "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "revision": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+        "tools_source_declared": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 54.1105655580177,
-        "head_after": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
-        "methods": 83,
-        "unittest_seconds": 53.883,
+        "seconds": 15.855146966001485,
+        "head_after": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
+        "methods": 62,
+        "unittest_seconds": 15.651,
         "status": "passed"
-      },
-      "original_runner_failure": {
-        "status": "failed",
-        "actual_exit": 1,
-        "counts": null,
-        "retired_absent": null
-      },
-      "original_supervisor_failure": {
-        "revision": "565fcbb238c0c3b6d213e9d855823b2e7ba9cd1e",
-        "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
-        "actual_exit": 1,
-        "timeout_or_interrupt": false,
-        "seconds": 0.17055856896331534,
-        "head_after": "565fcbb238c0c3b6d213e9d855823b2e7ba9cd1e",
-        "methods": null,
-        "unittest_seconds": null,
-        "status": "failed"
       },
       "runtime": {
         "status": "passed",
         "actual_exit": 0,
         "counts": {
-          "commands": 310,
-          "exit0": 309,
-          "expected_exit1": 1,
-          "Reference": 64,
-          "native": 128,
-          "ELFs": 16,
-          "maps": 48,
-          "provider_configs": 3,
-          "contextual_histories": 16
+          "commands": 36,
+          "Reference": 40,
+          "native": 80,
+          "maps": 4,
+          "ELFs": 8
         },
         "retired_absent": true
       },
       "runtime_supervised": {
-        "revision": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
-        "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "revision": "44eebe530647eea75991417783ebcec65910ef1f",
+        "tools_source_declared": "6d25bb1f68620508b8f85dcde789173b8bc0b386",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 333.290010532015,
-        "head_after": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
+        "seconds": 46.05450519605074,
+        "head_after": "44eebe530647eea75991417783ebcec65910ef1f",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "retirement": {
-        "ELFs": 16,
-        "allocated_bytes": 393216,
-        "logical_bytes": 344288,
+        "ELFs": 8,
+        "allocated_bytes": 196608,
+        "logical_bytes": 167232,
         "absent": true
       },
       "static": {
         "actual_exit": 0,
-        "edition": "0.1-draft.304",
-        "contract_revision": 316,
-        "reviewed_sources": 1047,
+        "edition": "0.1-draft.305",
+        "contract_revision": 317,
+        "reviewed_sources": 1049,
         "candidate_grammar_examples": 28,
-        "reviewed_revision": "1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191",
+        "reviewed_revision": "167a3e36ece450636c3d6aaa369eedf2d09d1757",
         "command": ".venv/bin/python scripts/specs.py --write"
       }
     },
-    "guide": "surface/tests/resources/record-payload-consumers/QUALIFIED.md",
-    "previous_checkpoint": "85dfb30a4",
+    "guide": "surface/tests/collections/retained-pair/QUALIFIED.md",
+    "previous_checkpoint": "993bb0a12",
     "batch_full": {
       "actual_exit": 0,
       "source": "074cdd394bfd6538d37af829bbd14064b521c2a7",
@@ -737,12 +721,12 @@
       "receipt_directory": ".research-cache/evidence/surface-batch-compound-scopes-linux-20261118-local"
     },
     "next": [
-      "Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run."
+      "At the next stable batch boundary, run one accumulated regression over S030-S033 and S-LIBRARY-021, preserving the earlier full run and any first failures. Then continue useful library composition: review a narrow two-owner Source wrapper/borrowed-formal connector without relaxing alias checks or public native ownership. Keep focused implementation checks between broad checkpoints."
     ],
     "limits": [
-      "Result-record caller headers, public owner/native ABI, numeric/public defaults, effect/provider authority and existing scope/count/ownership profiles remain unchanged. No historical refusal adoption or new full/performance/token/native-theorem/database-parity claim."
+      "Source-body helpers retain the one-owner cap. Public owner ABI, take/owner results, loans/anchored/host/owned-element transport and existing scope/count/default/provider boundaries are unchanged. No new full, native theorem, performance/token or database-parity claim."
     ],
-    "receipt_directory": ".research-cache/evidence/record-payload-consumers-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/retained-collection-pair-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",
