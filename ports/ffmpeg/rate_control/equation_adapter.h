@@ -4,7 +4,7 @@
 #define VIVE_FFMPEG_RC_EQUATION_ADAPTER_H
 #include "libavutil/avassert.h"
 #include "libavutil/intfloat.h"
-#include "equation_api.h"
+#include "vive_rate_control.h"
 
 static inline MPVMainEncContext *vreq_owner(uint64_t owner)
 {

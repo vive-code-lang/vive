@@ -37,7 +37,7 @@ static double observe(AVExpr *expr, const double *values, void *opaque)
 #define qp2bits_cb original_qp2bits_cb
 #define bits2qp_cb original_bits2qp_cb
 #define get_qscale original_get_qscale
-#include "stock_equation.h"
+#include VIVE_PROBE_SOURCE
 #undef qp2bits
 #undef bits2qp
 #undef qp2bits_cb

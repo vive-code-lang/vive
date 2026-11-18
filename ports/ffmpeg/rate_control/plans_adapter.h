@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "libavutil/intfloat.h"
-#include "plans_api.h"
+#include "vive_rate_control.h"
 
 typedef struct FFRcPlan {
     MPVMainEncContext *m;
@@ -176,10 +176,10 @@ bool vrp_put_sums(uint64_t j, uint64_t k, uint64_t intra, uint64_t inter, uint64
 }
 
 bool vrp_seed_entry(uint64_t j, uint64_t kind, uint64_t scale, uint64_t variance, uint64_t mb,
-                    uint64_t itex, uint64_t ptex, uint64_t mv, uint64_t intra)
+                    uint64_t itex, uint64_t ptex, uint64_t mv, uint64_t intra, uint64_t f, uint64_t b)
 {
     rcp_job(j)->seed = (RateControlEntry){ .pict_type = kind, .new_pict_type = kind,
-        .mc_mb_var_sum = variance, .mb_var_sum = mb, .qscale = scale, .f_code = 2, .b_code = 1,
+        .mc_mb_var_sum = variance, .mb_var_sum = mb, .qscale = scale, .f_code = f, .b_code = b,
         .misc_bits = 1, .i_count = intra, .i_tex_bits = itex, .p_tex_bits = ptex, .mv_bits = mv };
     return true;
 }
@@ -236,9 +236,9 @@ bool vrp_diff(uint64_t j, uint64_t i, uint64_t raw, uint64_t *q)
     return true;
 }
 
-bool vrp_modify(uint64_t j, uint64_t i, uint64_t raw, uint64_t *q)
+bool vrp_modify(uint64_t j, uint64_t i, uint64_t raw, uint64_t frame, uint64_t *q)
 {
-    *q = av_double2int(modify_qscale(rcp_job(j)->m, rcp_entry(j, i), av_int2double(raw), i));
+    *q = av_double2int(modify_qscale(rcp_job(j)->m, rcp_entry(j, i), av_int2double(raw), frame));
     return true;
 }
 
