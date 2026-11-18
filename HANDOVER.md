@@ -25,9 +25,20 @@ The word-only vector replacement passes 46 focused methods with exit 0. Correcte
 
 All four owned ELF hosts retired, recovering 90112 allocated bytes (75840 logical bytes). No Cargo output was created; retain the active Lean cache for continuing development.
 
-[Vector replacement qualification](surface/tests/stdlib/vector-replace/QUALIFIED.md) records exact scope, independent replacement histories and original Core refusal. Prior private-view inference, count and collection cohorts retain their own pins; the accumulated full below predates these additions.
+[Vector replacement qualification](surface/tests/stdlib/vector-replace/QUALIFIED.md) records exact scope, independent replacement histories and original Core refusal. Prior private-view inference, count and collection cohorts retain their own pins; the current accumulated full below includes these additions.
 
-The latest accumulated vector-access batch passes 3062 discovered
+The latest accumulated collection/ownership batch passes 3082 distinct methods,
+with no failures, errors or skips at source `bfabfe282f1708a3c8ba28d4f160870780ef6b62`.
+Compiler tools remain at `1e85866d26c577c99f945b7b81ad7dda46ea2899`;
+Core library data is separately pinned at `0bab1cd80c8860c4766ce2d6f73ef4b60191880a`.
+All 9246 exact start/success/stop events cover unique method IDs. Unittest,
+suite and supervised times are 469.453, 472.027 and 473.633 seconds.
+The [batch report](docs/research/results/surface-batch-collections-linux-20261118.json) retains the ledger SHA and receipts. No Cargo
+target was created. This finite accumulated regression does not establish
+performance, native refinement or database parity. The earlier 3062-method
+vector-access and older library-composition reports retain their original pins.
+
+The earlier accumulated vector-access batch passes 3062 discovered
 methods with no failures, errors or skips. The inspected run exits 0 at source
 `3fe3de2a4ee13e1774c32064228b594dd51d5581` with unchanged tools
 `eaae8c3bead5490412b44853fe00ba85f5272f95`. Its 9186 exact lifecycle events cover 3062 unique IDs;
@@ -115,11 +126,11 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias.
+Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
-Keep small cohesive commits, independent expectations and focused checks; reserve
-broader regression for stable accumulated checkpoints.
+Use focused tests while implementing; broader regression just passed at this
+stable checkpoint and need not repeat after each small change.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

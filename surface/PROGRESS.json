@@ -126,7 +126,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "66213059df124d937d3f7de10c13d6871552cbcc",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias.",
+  "next_milestone": "Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation.",
   "milestones": [
     {
       "id": "S0",
@@ -629,7 +629,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-031 fresh displaced word replacement qualified",
+    "status": "S-LIBRARY-031 qualified; accumulated 3082-method collection batch passed",
     "implementation_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
     "library_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
     "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
@@ -668,7 +668,7 @@
     "guide": "surface/tests/stdlib/vector-replace/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/vector-word-replace-linux-20261118-local",
     "next": [
-      "At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias."
+      "Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/deque/QUALIFIED.md",
@@ -679,30 +679,32 @@
     ],
     "batch_full": {
       "actual_exit": 0,
-      "logical_methods": 3062,
+      "logical_methods": 3082,
       "imported_fixture_repeats": 0,
-      "source": "3fe3de2a4ee13e1774c32064228b594dd51d5581",
-      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
-      "methods": 3062,
+      "source": "bfabfe282f1708a3c8ba28d4f160870780ef6b62",
+      "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+      "library_source": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
+      "methods": 3082,
       "failures": 0,
       "errors": 0,
       "skips": 0,
-      "events": 9186,
-      "unique_ids": 3062,
+      "events": 9246,
+      "unique_ids": 3082,
       "tools_unchanged": true,
-      "unittest_seconds": 695.309,
-      "suite_seconds": 697.9933521210332,
-      "supervisor_seconds": 702.386499440996,
+      "unittest_seconds": 469.453,
+      "suite_seconds": 472.0274330499815,
+      "supervisor_seconds": 473.63330098299775,
       "cargo_target_created": false,
-      "cargo_target": "/tmp/vive-surface-batch-full-vector-access-20261118/cargo-target",
-      "ledger_sha256": "57db7079fc0dfedfebb7825f2cd42845cf130d4d5d750617d395847321dfed69",
-      "receipt_directory": ".research-cache/evidence/surface-batch-vector-access-linux-20261118-local",
-      "prior_batch_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
+      "cargo_target": "/tmp/vive-surface-batch-full-collections-20261118/cargo-target",
+      "ledger_sha256": "8a6e8a68cc48dbbfef8a7fc32bea6bf084267f56223209a4b1b9cd5075f03e5b",
+      "receipt_directory": ".research-cache/evidence/surface-batch-collections-linux-20261118-local",
+      "prior_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json",
       "limits": [
-        "Finite accumulated regression at these exact source/tools pins; not a native refinement, performance/size/token or database parity result.",
-        "The earlier 3046 executions/3041 logical methods plus five imported fixture repeats and subsequent 57-method cleanup retain their original report and source pins.",
-        "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
-      ]
+        "Finite accumulated regression, not native refinement, performance/size/token or database parity.",
+        "Compiler tools retain their original source pin; Core library data has the separately recorded revision.",
+        "Earlier cohorts/receipts remain unchanged. No language/spec/source-lock change from this run. Release retention remains pending."
+      ],
+      "report": "docs/research/results/surface-batch-collections-linux-20261118.json"
     },
     "earlier_batch_full": {
       "actual_exit": 0,
@@ -740,7 +742,34 @@
       ]
     },
     "earlier_batch_full_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
-    "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json"
+    "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json",
+    "earlier_vector_access_batch_full": {
+      "actual_exit": 0,
+      "logical_methods": 3062,
+      "imported_fixture_repeats": 0,
+      "source": "3fe3de2a4ee13e1774c32064228b594dd51d5581",
+      "tools_source": "eaae8c3bead5490412b44853fe00ba85f5272f95",
+      "methods": 3062,
+      "failures": 0,
+      "errors": 0,
+      "skips": 0,
+      "events": 9186,
+      "unique_ids": 3062,
+      "tools_unchanged": true,
+      "unittest_seconds": 695.309,
+      "suite_seconds": 697.9933521210332,
+      "supervisor_seconds": 702.386499440996,
+      "cargo_target_created": false,
+      "cargo_target": "/tmp/vive-surface-batch-full-vector-access-20261118/cargo-target",
+      "ledger_sha256": "57db7079fc0dfedfebb7825f2cd42845cf130d4d5d750617d395847321dfed69",
+      "receipt_directory": ".research-cache/evidence/surface-batch-vector-access-linux-20261118-local",
+      "prior_batch_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
+      "limits": [
+        "Finite accumulated regression at these exact source/tools pins; not a native refinement, performance/size/token or database parity result.",
+        "The earlier 3046 executions/3041 logical methods plus five imported fixture repeats and subsequent 57-method cleanup retain their original report and source pins.",
+        "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
+      ]
+    }
   },
   "history": {
     "index": "surface/history/README.md",

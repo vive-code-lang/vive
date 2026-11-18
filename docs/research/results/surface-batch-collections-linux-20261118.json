@@ -1,0 +1,28 @@
+{
+  "actual_exit": 0,
+  "logical_methods": 3082,
+  "imported_fixture_repeats": 0,
+  "source": "bfabfe282f1708a3c8ba28d4f160870780ef6b62",
+  "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+  "library_source": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
+  "methods": 3082,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "events": 9246,
+  "unique_ids": 3082,
+  "tools_unchanged": true,
+  "unittest_seconds": 469.453,
+  "suite_seconds": 472.0274330499815,
+  "supervisor_seconds": 473.63330098299775,
+  "cargo_target_created": false,
+  "cargo_target": "/tmp/vive-surface-batch-full-collections-20261118/cargo-target",
+  "ledger_sha256": "8a6e8a68cc48dbbfef8a7fc32bea6bf084267f56223209a4b1b9cd5075f03e5b",
+  "receipt_directory": ".research-cache/evidence/surface-batch-collections-linux-20261118-local",
+  "prior_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json",
+  "limits": [
+    "Finite accumulated regression, not native refinement, performance/size/token or database parity.",
+    "Compiler tools retain their original source pin; Core library data has the separately recorded revision.",
+    "Earlier cohorts/receipts remain unchanged. No language/spec/source-lock change from this run. Release retention remains pending."
+  ]
+}

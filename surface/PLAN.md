@@ -1051,6 +1051,19 @@ The word-only vector replacement passes 46 focused methods with exit 0. Correcte
 
 ## Current accumulated regression
 
+The latest accumulated collection/ownership batch passes 3082 distinct methods,
+with no failures, errors or skips at source `bfabfe282f1708a3c8ba28d4f160870780ef6b62`.
+Compiler tools remain at `1e85866d26c577c99f945b7b81ad7dda46ea2899`;
+Core library data is separately pinned at `0bab1cd80c8860c4766ce2d6f73ef4b60191880a`.
+All 9246 exact start/success/stop events cover unique method IDs. Unittest,
+suite and supervised times are 469.453, 472.027 and 473.633 seconds.
+The [batch report](../docs/research/results/surface-batch-collections-linux-20261118.json) retains the ledger SHA and receipts. No Cargo
+target was created. This finite accumulated regression does not establish
+performance, native refinement or database parity. The earlier 3062-method
+vector-access and older library-composition reports retain their original pins.
+
+## Earlier vector-access regression
+
 The latest accumulated vector-access batch passes 3062 discovered
 methods with no failures, errors or skips. The inspected run exits 0 at source
 `3fe3de2a4ee13e1774c32064228b594dd51d5581` with unchanged tools
@@ -1070,4 +1083,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias.
+Implement bounded disjoint editable Bytes task captures: one incoming explicit edit Bytes parent split into exact complementary windows at one pivot, existing single child/foreground/immediate await structure and scalar parent result. Validate geometry before dispatch, preserve exclusive root identity and settle both arms before parent reuse. Reuse existing Core joined mutable-byte support without a general interval solver, arbitrary captures, nested tasks or resource transfer. Freeze independent byte effects and launch/join expectations before implementation.
