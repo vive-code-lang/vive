@@ -40,7 +40,11 @@ class NumericPredicates(unittest.TestCase):
         self.assertEqual(checked.api()['functions'], explicit.api()['functions'])
         self.assertEqual(checked.api()['domains'], explicit.api()['domains'])
         load(PACKET / 'controls/private-schemes.vive')
-        load(PACKET / 'controls/match-anchor-corrected.vive')
+        anchor = PACKET / 'controls/match-anchor-corrected.vive'
+        load(anchor)
+        with self.assertRaises(Diagnostic) as caught:
+            load(anchor, source=anchor.read_text().replace('same(value,limit)', 'same(true,limit)'))
+        self.assertEqual(caught.exception.code, 'S_TYPE')
         self.assertEqual(load(PACKET / 'controls/unused-public-predicate.vive').functions, {})
 
     def test_ambiguous_or_incompatible_contracts_are_not_grounded_by_Bool(self):
@@ -49,7 +53,13 @@ class NumericPredicates(unittest.TestCase):
                 'bool-body-type-error', 'fixed-domain-result', 'unused-private-predicate'):
             with self.subTest(name=name), self.assertRaises(Diagnostic) as caught:
                 load(PACKET / 'controls' / (name + '.vive'))
-            self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
+            if name in ('ambiguous-literals', 'zero-numeric-inputs', 'only-bool-auxiliary'):
+                self.assertEqual(caught.exception.code, 'S_INFERENCE')
+            elif name in ('numeric-result-context', 'bool-for-numeric',
+                    'equal-range-nominals', 'bool-body-type-error'):
+                self.assertEqual(caught.exception.code, 'S_TYPE')
+            else:
+                self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
         for name in ('lexical-bool-existing', 'lexical-bool-zero-existing'):
             checked = load(PACKET / 'controls' / (name + '.vive'))
             instances = [r for r in checked.functions.values() if 'template_instance' in r]
@@ -71,6 +81,26 @@ class NumericPredicates(unittest.TestCase):
             (root / 'library/source.vive').write_bytes(
                 (old / 'controls/result-widening.vive').read_bytes())
             self.invoke(root, 'check', root / 'library')
+
+    def test_direct_logical_Bool_result_uses_existing_word_transport(self):
+        direct = json.loads((PACKET / 'DIRECT_BOOL.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            shutil.copytree(PACKET / 'library', root / 'library')
+            client = root / 'client'
+            client.mkdir()
+            (client / 'source.vive').write_text(direct['client'])
+            (client / 'vive.toml').write_text(direct['manifest'])
+            self.invoke(root, 'pack', root / 'library', '--no-summaries',
+                '-o', root / 'predicate-library.vpkg')
+            shutil.rmtree(root / 'library')
+            for row in json.loads((PACKET / 'EXPECTED.json').read_text())['contexts']:
+                if row['id'] not in direct['cases_from_EXPECTED']:
+                    continue
+                actual = self.invoke(root, 'run', client, '--entry', 'client.run',
+                    '--inputs', *map(str, row['inputs']))
+                self.assertEqual(actual, {'status': 'ok' if row['outer'] else 'err',
+                    'result': row['words'][0] if row['outer'] else None})
 
     def test_source_absent_predicate_definitions_and_exact_signature(self):
         with tempfile.TemporaryDirectory() as temporary:
