@@ -1032,18 +1032,22 @@ at original pins. Physical carrier sharing never merges resource contracts.
 
 [S-INFER-008 qualification](tests/inference/private-resource-views/QUALIFIED.md) retains exact prebody nominal facts, explicit modes/results and original lexical/profile guards at its original pins.
 
-## Current checkpoint: public word deque
+## Delivered: public word deque
 
-S-LIBRARY-030 delivers the public word `std.deque` module: init, push/pop at
-either end, retained readonly len/capacity and release. Its opaque Source Deque
-and full-word Count/Value remain distinct nominals. Existing Core ring operations
-provide power-of-two capacity, ordering, refused-growth preservation and ordinary
-finalization. Source scalar inputs stay snapshots. Compiler, Core producer and
-ABI remain unchanged; paired draft316 / contract328.
+[S-LIBRARY-030 qualification](tests/stdlib/deque/QUALIFIED.md) retains the public eight-operation module and finite ring/refusal histories at original pins.
 
-The public eight-operation std.deque module passes 43 focused methods with exit 0. All eight actual Core frame queries exit 0. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported application, eight independent histories and inline/shared O0/O2. Empty/rounded capacity, mixed front/back order, wrapped storage, growth, refused wrapped growth, reverse pops and denied initial allocation match exact independent output/raw/allocation/free-callback/live tuples. The direct Source item remains available after physical take; refused growth preserves four resident words. Native owner entries, cross-Source resource/equal-range domain substitution, external binding authority and readonly mutation remain refused. The existing compiler, Core producer and ABI stay unchanged; no rebuild is needed. Query ordinary Err, MAX extent/ring limit, generic/owning elements, iterators and clear are not newly qualified. No full/sanitizer, performance/size/token or native-theorem claim follows.
+## Current checkpoint: fresh displaced word replacement
 
-[Qualification](tests/stdlib/deque/QUALIFIED.md) records the eight independent histories and current public module.
+S-LIBRARY-031 adds std.vector.replace with a fresh displaced word on success.
+The concrete Core library helper uses explicit val index/item formals and local
+exchange slots. Bounds refusal preserves contents and caller scalar snapshots.
+Existing compiler tools, ownership binder/lowerer, Core language and native ABI
+remain unchanged; library and compiler pins are separate. Paired draft317 /
+contract329.
+
+The word-only vector replacement passes 46 focused methods with exit 0. Corrected Core admission exits 0 (25 procedures), actual frame query exits 0 and Source library check exits 0 (19 functions). The initial read-formal adapter fails Core admission with exit 1 and Source check with exit 2; its signature-only query exits 0 and is not admission. Those receipts remain separate. Explicit val scalar formals plus local index/item copies use existing Core convention; no compiler permission changes. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported candidate, eight independent histories and inline/shared O0/O2. First/middle/last/self replacement, empty/end/MAX bounds refusal, repeated fresh old results and later mutation preserve exact output/raw/free/live tuples and caller scalar snapshots. Bounds refusal preserves original contents. The helper publishes a fresh old word only on success; native owner entry and view-to-edit forwarding remain refused. Compiler tools are unchanged and not rebuilt; Core stdlib/helper and Source alias have a separate library pin. No generic owning exchange, escaped reference, live-input publication, allocation-failure/trap/full/sanitizer, performance/size/token or native-theorem claim follows.
+
+[Qualification](tests/stdlib/vector-replace/QUALIFIED.md) records the eight independent histories, fresh output and unchanged scalar snapshots.
 
 ## Current accumulated regression
 
@@ -1066,4 +1070,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Add a word-only std.vector.replace operation through a tiny checked Core adapter that exchanges a local scalar and publishes the displaced word in a fresh success output. Preserve Source index/item snapshots and refusal contents; do not widen live-input publication, generic ownership or escaping-reference permissions.
+At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias.

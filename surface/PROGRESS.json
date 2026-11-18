@@ -110,7 +110,8 @@
     "Immutable resource queries admit existing catalog-revalidated ordinary opaque named all-word carriers while preserving exact Source nominal/finalizer/duty identities, retained-reference/scalar/readonly/drop gates and existing vector behavior; no host/anchor/escaping or Core/native ABI expansion (S-LIBRARY-029).",
     "Bounded opaque-module count helpers admit one ordinary retained view formal beside edit, preserving family/finalizer/partition/scope/one-owner/readonly/drop/acquisition gates; exact endpoint/index capture semantics distinguish genuine reached read refusal from early return without new Core/grammar/lowerer/ABI authority (S-ITER-004).",
     "Exact private monomorphic readonly resource input type inference for one explicit view formal with explicit scalar Result, prepared Source nominal/finalizer authority and prebody determination; scalar extras keep existing inference, with no public/mode/result inference or AST/profile widening (S-INFER-008).",
-    "Public std.deque word module with explicit nominal Count/Value/Deque and eight existing checked init/push/pop/query/release bindings; finite independent ring-order, wrap/growth/refusal and cleanup histories, with no compiler/Core/ABI permission change (S-LIBRARY-030)."
+    "Public std.deque word module with explicit nominal Count/Value/Deque and eight existing checked init/push/pop/query/release bindings; finite independent ring-order, wrap/growth/refusal and cleanup histories, with no compiler/Core/ABI permission change (S-LIBRARY-030).",
+    "Word-only std.vector.replace returns a fresh success-only displaced scalar through a concrete Core helper with explicit val copies, preserving caller index/item snapshots and bounds-refusal contents without compiler/binder/live-input-publication or generic owning exchange changes (S-LIBRARY-031)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -125,7 +126,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "66213059df124d937d3f7de10c13d6871552cbcc",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Add a word-only std.vector.replace operation through a tiny checked Core adapter that exchanges a local scalar and publishes the displaced word in a fresh success output. Preserve Source index/item snapshots and refusal contents; do not widen live-input publication, generic ownership or escaping-reference permissions.",
+  "next_milestone": "At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias.",
   "milestones": [
     {
       "id": "S0",
@@ -628,27 +629,32 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-030 public word deque qualified",
-    "implementation_revision": "770011919bc24c4a63f360cccbe172830cb40f4b",
-    "library_revision": "770011919bc24c4a63f360cccbe172830cb40f4b",
+    "status": "S-LIBRARY-031 fresh displaced word replacement qualified",
+    "implementation_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
+    "library_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
     "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
-    "frozen_packet_revision": "f3ebb3319d05a19f61fc61fb08c379eea3a50952",
-    "qualification_source_revision": "770011919bc24c4a63f360cccbe172830cb40f4b",
-    "focused_source_revision": "d87a5a07cc8d5088aeaa7bdfa6aca9bc868ea493",
+    "frozen_packet_revision": "a389775879d9c5fd1673513e96cc4d2f34333f7e",
+    "qualification_source_revision": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
+    "focused_source_revision": "2338a3339992147e6350bf9b4a130681e08e8043",
     "checks": {
-      "actual_frames": {
+      "initial_Core": {
+        "actual_exit": 1,
+        "note": "Read formal copying remains an alias under logical checking; preserved refusal."
+      },
+      "corrected_Core": {
         "actual_exit": 0,
-        "commands": 8
+        "procedures": 25,
+        "note": "Explicit val index/item copies, existing convention; Source library0 and actual frame0."
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 43,
-        "unittest_seconds": 3.066,
-        "supervised_seconds": 3.178666134015657
+        "methods": 46,
+        "unittest_seconds": 3.838,
+        "supervised_seconds": 3.9321094709448516
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 19.705293972976506,
+        "seconds": 10.267270319047384,
         "counts": {
           "commands": 18,
           "Reference": 16,
@@ -656,20 +662,20 @@
           "maps": 2,
           "ELFs": 4
         },
-        "note": "One imported application; eight independent ring histories, unchanged c759 observer, no sanitizer/full rerun."
+        "note": "Eight independent finite histories, one imported candidate, unchanged observer. No new growth/trap/full/sanitizer gate."
       }
     },
-    "guide": "surface/tests/stdlib/deque/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/stdlib-deque-linux-20261118-local",
+    "guide": "surface/tests/stdlib/vector-replace/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/vector-word-replace-linux-20261118-local",
     "next": [
-      "Add a word-only std.vector.replace operation through a tiny checked Core adapter that exchanges a local scalar and publishes the displaced word in a fresh success output. Preserve Source index/item snapshots and refusal contents; do not widen live-input publication, generic ownership or escaping-reference permissions."
+      "At this stable library/ownership checkpoint, run one accumulated Surface regression across the delivered mutation, ordinary nominal views, readonly count, private-view inference, deque and replacement changes. Preserve exact compiler/library/source pins and ledger counts, then continue the next Core-supported Surface feature; do not repeat the full suite after every alias."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/inference/private-resource-views/QUALIFIED.md",
-      "qualification_source_revision": "4fe7de7cb27df93accca3fc676412f88ba6c5aa4"
+      "guide": "surface/tests/stdlib/deque/QUALIFIED.md",
+      "qualification_source_revision": "770011919bc24c4a63f360cccbe172830cb40f4b"
     },
     "limits": [
-      "Word-only ordinary deque, one imported application and eight finite ring histories. No generic/owning element, iterator, clear, ring-limit/MAX extent, query Err, compiler/Core/ABI or performance/native theorem claim."
+      "Concrete word-only replacement, one imported candidate and eight finite histories. Original Core read-formal refusal preserved; val copies use existing convention. Compiler/binder/Core language/ABI unchanged; generic owning exchange, traps, allocation refusal and performance/native theorem remain unqualified."
     ],
     "batch_full": {
       "actual_exit": 0,
