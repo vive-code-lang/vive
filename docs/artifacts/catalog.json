@@ -4193,5 +4193,15 @@
       "inventory": "docs/artifacts/inventories/private-call-graph-linux-20261118.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "ordinary-duty-matches-linux-20261118": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ordinary-duty-matches-linux-20261118.tar.gz",
+      "bytes": 3051976,
+      "directory": ".research-cache/evidence/pattern-in-scope/ordinary-duty-matches-linux-20261118",
+      "inventory": "docs/artifacts/inventories/ordinary-duty-matches-linux-20261118.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
