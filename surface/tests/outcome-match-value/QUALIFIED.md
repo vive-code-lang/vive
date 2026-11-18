@@ -70,3 +70,15 @@ construction, complete vacant vectors, exact arities, all-lane assignment and
 Aggregate.guardValue supply active-field and padding checks. No parser form,
 Core instruction, owner ABI, formal/native theorem, performance, binary-size,
 token ratio or whole-agent improvement is established by this bounded connector.
+
+## Restore the receipts
+
+The [verified evidence summary](../../../docs/research/results/copyable-outcome-matches-linux-20261118.json)
+records exact source/tool pins, original failures and the immutable archive.
+Upload, fresh download, exact member/mode/hash checks, isolated standard restore
+and optimized saved inspection each exit 0. The separately pinned earlier
+compiler intake is retained in the same asset without enlarging this cohort.
+
+```sh
+python3 scripts/artifacts.py restore copyable-outcome-matches-linux-20261118 --from release
+```
