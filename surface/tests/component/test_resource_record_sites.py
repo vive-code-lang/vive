@@ -70,11 +70,11 @@ class ResourceRecordSites(unittest.TestCase):
                         library = libraries[provider]
                     path = directory / (row['id'] + '.vive')
                     load(path, library, source=source(row['control'], folder))
-                    if row['id'] == 'resource-graph-compound-join':
+                    if row['id'] in ('resource-graph-compound-join', 'resource-graph-outcome-result'):
                         checked = load(path, library, source=source(row['candidate'], folder))
                         for mode in ('inline', 'shared'):
                             core, _ = export(checked, 'run', calls=mode)
-                            target = directory / ('adopted-keep-record-' + mode + '.vive')
+                            target = directory / ('adopted-keep-' + row['id'] + '-' + mode + '.vive')
                             target.write_text(core)
                             self.core_admits(target)
                         continue
