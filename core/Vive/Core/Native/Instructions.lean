@@ -307,7 +307,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         | some true => success body
         | some false => go no
         | none => guarded (active ++ " == " ++ toString tag) body
-  | .openWindow dst src start count series =>
+  | .openWindow ⟨dst,src,start,count,series⟩ =>
     let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series
     return guarded ("!(" ++ outside ++ ")") (r dst ++ " = " ++ child ++ ";")
   | .pack dst fields =>

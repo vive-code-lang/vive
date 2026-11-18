@@ -53,7 +53,7 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
       | .take => {(read u i) with yes := u.yes.define i false}
       | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
     let parents := match op with
-      | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .openSpan dst src .. | .openWindow dst src ..
+      | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
       | .compactLast dst src | .move src dst => [(dst,src)]
       | .caseOf src _ fields _ => fields.map (·,src)
       | _ => []

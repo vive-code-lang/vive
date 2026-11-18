@@ -62,8 +62,8 @@ private def Slice.tracksOperand (s : Slice) : Value → Bool
 
 def operation (names : Names) (ok : Bool) : Op → Action
   | .len d v => if d != v then .establish (.result d) (.extent v) 0 else .keep
-  | .openWindow d _ _ (.lit n) _ => if ok then .establish .zero (.extent d) n.toNat else .keep
-  | .openWindow d _ _ (.reg n) _ => if ok then .establish (key names n) (.extent d) 0 else .keep
+  | .openWindow ⟨d,_,_,(.lit n),_⟩ => if ok then .establish .zero (.extent d) n.toNat else .keep
+  | .openWindow ⟨d,_,_,(.reg n),_⟩ => if ok then .establish (key names n) (.extent d) 0 else .keep
   | .set d (.lit k) => if k == 0 then .establish (.result d) .zero 0 else .keep
   | .set d (.reg src) => .copy (.result d) (key names src)
   | .bin .sub d (.reg src) (.lit k) => .retreat (.result d) (key names src) k.toNat

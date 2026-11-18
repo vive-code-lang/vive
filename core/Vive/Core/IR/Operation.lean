@@ -30,6 +30,15 @@ structure WindowSeries (Word : Type) where
   index : Word
   deriving Repr, Inhabited
 
+/-- A bounded byte reborrow, optionally indexed into a regular series. -/
+structure WindowBorrow (Slot Word : Type) where
+  dst : Slot
+  source : Slot
+  start : Word
+  count : Word
+  series? : Option (WindowSeries Word) := none
+  deriving Repr, Inhabited
+
 inductive RefRelation where
   | compare | equal
   deriving BEq, Repr, Inhabited
@@ -118,7 +127,7 @@ inductive Operation (Slot Word : Type) where
   | octetLoad (dst view : Slot) (index : Word) (layout : ByteLayout)
   | octetFind (dst view needle : Slot) (reverse : Bool)
   | byteStore (view : Slot) (index value : Word) (layout : ByteLayout)
-  | openWindow (dst source : Slot) (start count : Word) (series : Option (WindowSeries Word))
+  | openWindow : WindowBorrow Slot Word → Operation Slot Word
   | openSpan (dst source : Slot) (start count : Word)
   | openSlice (dst source : Slot) (start count : Word)
   | equalViews (dst left right : Slot)

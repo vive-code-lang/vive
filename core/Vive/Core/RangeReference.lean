@@ -248,7 +248,8 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case endLoans fields =>
     cases raw; cases known
     exact moved_other s _
-  case openWindow d src off count series =>
+  case openWindow window =>
+    obtain ⟨d,src,off,count,series⟩ := window
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw

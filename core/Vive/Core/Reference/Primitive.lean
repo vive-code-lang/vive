@@ -386,7 +386,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let frame := if borrowed then slots else slots.set! src none
     let opened := (fields.zip payload).foldl (fun (s : Slots) (i,v) => s.set! i (some (if borrowed then .reference v else v))) frame
     return ⟨true,opened,mem⟩
-  | .openWindow dst src atByte count series => do
+  | .openWindow ⟨dst,src,atByte,count,series⟩ => do
     let view ← readByteView slots src
     let n ← readArg slots count
     let start ← readWindowStart slots atByte view.length.toUInt64 n series

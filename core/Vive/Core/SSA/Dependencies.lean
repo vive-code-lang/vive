@@ -66,7 +66,7 @@ def Dependencies.build (g : Graph) : Dependencies := Id.run do
     match site.instruction with
     | .step (.len d buf) .. =>
       graph := observe graph buf.home ⟨pc,some d.home,destination d⟩
-    | .step (.openWindow d _ _ count _) .. =>
+    | .step (.openWindow ⟨d,_,_,count,_⟩) .. =>
       graph := observe graph d.home ⟨pc,(source site count).map Prod.snd,source site count⟩
     | .step (.set d a) .. => graph := graph.connect [destination d,source site a]
     | .step (.bin .add d a b) .. | .step (.bin .sub d a b) .. =>

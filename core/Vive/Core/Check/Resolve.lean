@@ -206,7 +206,7 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
       | [] => pure none
       | [pitch, rows, index] => pure (some ⟨← w pitch, ← w rows, ← w index⟩)
       | _ => throw "expected bytes.window child parent first width [pitch rows index]"
-    return .openWindow result src (← w start) (← w count) series
+    return .openWindow ⟨result,src,(← w start),(← w count),series⟩
   | ["span.open", a, b, start, count] =>
     let view ← d.typed a .span
     let src ← i b

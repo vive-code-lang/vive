@@ -146,6 +146,7 @@ deriving instance ToJson, FromJson for Core.CallRange
 deriving instance ToJson, FromJson for Core.RefRelation
 deriving instance ToJson, FromJson for Core.ScalarOp
 deriving instance ToJson, FromJson for Core.WindowSeries
+deriving instance ToJson, FromJson for Core.WindowBorrow
 deriving instance ToJson, FromJson for Core.Operation
 deriving instance ToJson, FromJson for Core.ResidentCall
 

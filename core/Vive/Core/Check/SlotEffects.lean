@@ -214,7 +214,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
         opened := opened.set! i (← borrowState d s i parent)
       else opened := mark opened i true
     return opened
-  | .openWindow dst src first size series => unchanged do
+  | .openWindow ⟨dst,src,first,size,series⟩ => unchanged do
     fresh dst; read src; word first; word size
     if let some grid := series then
       word grid.pitch
