@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Maintain the paired Vive references and check named Core conformance fixtures."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import html
 import importlib.util
 from html.parser import HTMLParser
@@ -463,16 +464,19 @@ def check():
             pass
         else:
             raise AssertionError('grammar probe accepted a malformed source control')
+    references = {}
     for layer in LAYERS:
         base = ROOT / layer / 'spec'
         expected = generated_markdown(layer)
         assert (base / 'SPEC.md').read_text() == expected, f'{layer}: stale generated Markdown appendices; run --write'
-        assert (base / 'SPEC.html').read_text() == render(layer), f'{layer}: stale HTML; run --write'
+        rendered = render(layer)
+        assert (base / 'SPEC.html').read_text() == rendered, f'{layer}: stale HTML; run --write'
         found = re.findall(r'<a id="(vc-\d{3})"></a>', expected)
         assert len(found) == len(ids) and {s.upper() for s in found} == ids, f'{layer}: missing/duplicate contract rules'
         for anchor in found:
             assert f'<a id="{anchor}"></a>\n### {anchor.upper()} - ' in expected, f'{layer}: {anchor} must lead to its own heading'
-        page = References(render(layer))
+        page = References(rendered)
+        references[base / 'SPEC.html'] = set(page.ids)
         assert len(page.ids) == len(set(page.ids)), f'{layer}: duplicate HTML IDs'
         for url in page.links:
             parsed = urlsplit(unquote(url))
@@ -481,7 +485,9 @@ def check():
             target = (base / parsed.path).resolve() if parsed.path else base / 'SPEC.html'
             assert target.is_relative_to(ROOT) and target.exists(), (layer, url)
             if parsed.fragment and target.suffix == '.html':
-                assert parsed.fragment in References(target.read_text()).ids, (layer, url)
+                if target not in references:
+                    references[target] = set(References(target.read_text()).ids)
+                assert parsed.fragment in references[target], (layer, url)
         for source in re.findall(r'```vive\n([\s\S]*?)\n```', expected):
             if source.startswith('module '):
                 grammar.accepts(source)
@@ -523,7 +529,10 @@ def conformance(lake=None):
     expected_lean = (core / 'lean-toolchain').read_text().strip().split(':v')[-1]
     assert f'version {expected_lean},' in lean_version, 'Core conformance must use its pinned Lean toolchain'
     subprocess.run(command, cwd=core, env=env, check=True, timeout=1200, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    results = []
+    compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
+    rustc = shutil.which('rustc')
+    assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
+    env['CC'] = compiler
 
     def run(args, expected=0, diagnostic=None):
         command_env = env
@@ -537,7 +546,7 @@ def conformance(lake=None):
             assert diagnostic in p.stderr, p.stderr
         return p.stdout
 
-    for fixture in manifest['fixtures']:
+    def check_fixture(fixture):
         path = relative(ROOT / fixture['path'], core)
         status = 1 if fixture['kind'] == 'negative' else 0
         if fixture['profile'] == 'rust-host':
@@ -562,9 +571,53 @@ def conformance(lake=None):
                     assert data['result'] == fixture['expected_result'], fixture['id']
                 if 'expected_saved' in fixture:
                     assert [n for row in data['rows'] for n in row['saved']] == fixture['expected_saved'], fixture['id']
-        results.append({'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'passed', 'expected': fixture['kind']})
-    with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary:
+        return {'id': fixture['id'], 'profile': fixture['profile'], 'outcome': 'passed', 'expected': fixture['kind']}
+
+    native_storage = [f for f in manifest['fixtures']
+                      if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
+    with tempfile.TemporaryDirectory(prefix='vive-spec-') as temporary, ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
         temporary = Path(temporary)
+        cursor_output = (temporary / 'cursor-vacancy').resolve()
+        python = sys.executable
+        probes = {
+            'borrowed_rust_reference': [python, core / 'bench/optimizer/byte-equality/rust_check.py'],
+            'storage_boundary_cases': [python, core / 'spec/storage/replay.py', ROOT],
+            'named_host_results': [python, core / 'bench/host-results/check.py'],
+            'local_export_packaging': [python, core / 'bench/foreign/local_exports.py'],
+            'native_assembly': [python, core / 'tests/integration/native_assembly/check.py'],
+            'slice_positions': [python, core / 'bench/scoped-records/slice-anchor/check.py'],
+            'packed_byte_reads': [python, core / 'bench/byte-views/packed.py'],
+            'packed_byte_writes': [python, core / 'bench/byte-views/packed-write.py'],
+            'signed_word_operations': [python, core / 'bench/signed-words/check.py'],
+            'ordinary_refusal_propagation': [python, core / 'tests/integration/source_forms/propagate.py'],
+            'storage_growth': [python, core / 'bench/storage-growth/check.py'],
+            'compaction': [python, core / 'bench/vector-compact/check.py', '--sanitize'],
+            'cursor_vacancies': [python, core / 'bench/cursor-vacancy/check.py', '--sanitize', '--out', cursor_output],
+            'byte_windows_reference': [lake or 'lake', 'env', 'lean', '--run',
+                                       'bench/byte-windows/Reference.lean', ROOT / 'ports/ffmpeg/png.vive'],
+            'byte_windows_native': [python, core / 'bench/byte-windows/native.py', '--sanitize'],
+            'resident_key_reads': [python, core / 'bench/ordered/check_resident_key.py', '--sanitize'],
+            'call_bounds': [python, core / 'bench/optimizer/call-bounds/check.py', '--compiler', binaries['nativeC']],
+            'reverse_byte_maps': [python, core / 'bench/byte-map/reverse.py'],
+            'immutable_word_fallback': [python, core / 'bench/optimizer/value-ranges/check_interleave.py',
+                                        '--compiler', binaries['nativeC']],
+        }
+        probe_outputs = pool.map(run, probes.values())
+        runtime = temporary / 'runtime.o'
+        cc = [compiler, '-std=c11', '-O2', '-pthread', '-Iruntime']
+        run([*cc, '-c', 'runtime/runtime.c', '-o', runtime])
+
+        def check_storage(fixture):
+            with tempfile.TemporaryDirectory(dir=temporary) as work:
+                c = Path(work) / 'example.c'
+                c.write_text(run([binaries['nativeC'], ROOT / fixture['path']]))
+                exe = Path(work) / 'example'
+                run([*cc, c, runtime, '-o', exe])
+                assert run([exe]).strip() == str(fixture['expected_result']), fixture['id']
+                return Path(fixture['path']).stem
+
+        storage_results = pool.map(check_storage, native_storage)
+        fixture_results = pool.map(check_fixture, manifest['fixtures'])
         template = (core / 'spec/examples/sum.vive').read_text()
         oracle_cases = []
         for n in [*range(21), 21, 2**64-1]:
@@ -576,18 +629,6 @@ def conformance(lake=None):
                 words = [row['word'] for row in data['rows'] if row['word'] is not None]
                 assert words == [n*(n+1)//2], (n, words)
             oracle_cases.append(n)
-        compiler = os.environ.get('CC') or shutil.which('cc') or shutil.which('clang')
-        rustc = shutil.which('rustc')
-        assert compiler and rustc, 'native conformance needs a C compiler and rustc; no skipped pass'
-        native_storage = [f for f in manifest['fixtures']
-                          if f['profile'] == 'storage' and f['check'] == 'check-exe' and f.get('run')]
-        for fixture in native_storage:
-            example = Path(fixture['path']).stem
-            c = temporary / (example + '.c')
-            c.write_text(run([binaries['nativeC'], ROOT / fixture['path']]))
-            exe = temporary / (example + '.exe')
-            run([compiler, '-std=c11', '-O2', '-pthread', '-Iruntime', c, 'runtime/runtime.c', '-o', exe])
-            assert run([exe]).strip() == str(fixture['expected_result']), example
         host = run([(core / 'tools/rust_host.py'), 'export', 'spec/examples/host.vive', 'read_point'])
         rust = temporary / 'host.rs'
         rust.write_text(host + '\nstruct Point { value: u64 }\nstruct Binding;\nimpl Host for Binding { type Point = Point; fn point_value<\'call>(p: &\'call Point) -> u64 { p.value } }\nfn main() { for n in [0, 1, 42, u64::MAX] { let p=Point{value:n}; assert_eq!(evaluate::<Binding>(&p),(true,n)); } }\n')
@@ -605,31 +646,6 @@ fn main() {
 ''')
         run([core / 'tools/rust_host.py', 'rustc', '--edition=2021', '-O', rust, '-o', exe])
         run([exe])
-        borrowed_frames = run([sys.executable, core / 'bench/optimizer/byte-equality/rust_check.py']).strip()
-        env['CC'] = compiler
-        run([sys.executable, core / 'spec/storage/replay.py', ROOT])
-        run([sys.executable, core / 'bench/host-results/check.py'])
-        local_exports = run([sys.executable, core / 'bench/foreign/local_exports.py']).strip()
-        assembly = run([sys.executable, core / 'tests/integration/native_assembly/check.py']).strip()
-        slice_positions = run([sys.executable, core / 'bench/scoped-records/slice-anchor/check.py']).strip()
-        packed_reads = run([sys.executable, core / 'bench/byte-views/packed.py']).strip()
-        packed_writes = run([sys.executable, core / 'bench/byte-views/packed-write.py']).strip()
-        run([sys.executable, core / 'bench/signed-words/check.py'])
-        run([sys.executable, core / 'tests/integration/source_forms/propagate.py'])
-        storage_growth = run([sys.executable, core / 'bench/storage-growth/check.py']).strip()
-        compaction = run([sys.executable, core / 'bench/vector-compact/check.py', '--sanitize']).strip()
-        cursor_output = (temporary / 'cursor-vacancy').resolve()
-        cursor_vacancies = run([sys.executable, core / 'bench/cursor-vacancy/check.py',
-                                '--sanitize', '--out', cursor_output]).strip().removesuffix(f'; artifacts: {cursor_output}')
-        byte_windows_reference = run([lake or shutil.which('lake') or 'lake', 'env', 'lean', '--run',
-                                      'bench/byte-windows/Reference.lean', ROOT / 'ports/ffmpeg/png.vive']).strip()
-        byte_windows_native = run([sys.executable, core / 'bench/byte-windows/native.py', '--sanitize']).strip()
-        resident_key_reads = run([sys.executable, core / 'bench/ordered/check_resident_key.py', '--sanitize']).strip()
-        call_bounds = run([sys.executable, core / 'bench/optimizer/call-bounds/check.py',
-                           '--compiler', binaries['nativeC']]).strip()
-        reverse_byte_maps = run([sys.executable, core / 'bench/byte-map/reverse.py']).strip()
-        word_inputs = run([sys.executable, core / 'bench/optimizer/value-ranges/check_interleave.py',
-                           '--compiler', binaries['nativeC']]).strip()
         foreign_client = core / 'examples/resource/read-cursors.vive'
         foreign_provider = core / 'examples/resource/cursor.vive'
         foreign_export = [binaries['nativeC'], 'export', foreign_client, 'walk_pair', 'vive_walk_pair']
@@ -651,31 +667,24 @@ fn main() {
         run([binaries['nativeC'], 'reference', foreign_client, 'walk_pair', 0, 2, 1, 2], 1,
             'reference execution does not support trusted foreign leaf')
         versions = {'lean': lean_version, **{name: subprocess.check_output([path, '--version'], text=True).splitlines()[0] for name, path in [('c', compiler), ('rust', rustc)]}}
+        results = list(fixture_results)
+        examples = list(storage_results)
+        outputs = {key: value.strip() for key, value in zip(probes, probe_outputs)}
+        word_inputs = outputs.pop('immutable_word_fallback')
+        outputs['cursor_vacancies'] = outputs['cursor_vacancies'].removesuffix(f'; artifacts: {cursor_output}')
     report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
               'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
               'reviewed_core_revision': manifest['core_reviewed_commit'],
               'fixture_paths': [fixture['path'] for fixture in manifest['fixtures']],
               'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases,
-              'native_storage_examples': [Path(f['path']).stem for f in native_storage],
+              'native_storage_examples': examples,
               'native_rust_host_inputs': ['0', '1', '42', 'u64::MAX'], 'toolchains': versions,
               'borrowed_rust_fields': 'both six-byte orders, declaration-order tuple, short slice and maximal offset',
-              'borrowed_rust_reference': borrowed_frames,
+              **outputs,
               'storage_boundary_cases': {'scalar': 1, 'maps': 15, 'reborrows': 2, 'native_host_admission': 4},
               'named_host_results': 'reference and native: result order, refusal/fault publication, result/view aliases and empty ranges',
-              'local_export_packaging': local_exports, 'native_assembly': assembly,
-              'slice_positions': slice_positions,
-              'packed_byte_reads': packed_reads,
-              'packed_byte_writes': packed_writes,
               'signed_word_operations': 'native and forced unsigned comparisons, 240 reference cases and invalid-width rejection',
               'ordinary_refusal_propagation': 'four reference/native outcomes, allocation/disposal counts and four source-located rejection controls',
-              'storage_growth': storage_growth,
-              'compaction': compaction,
-              'cursor_vacancies': cursor_vacancies,
-              'byte_windows_reference': byte_windows_reference,
-              'byte_windows_native': byte_windows_native,
-              'resident_key_reads': resident_key_reads,
-              'call_bounds': call_bounds,
-              'reverse_byte_maps': reverse_byte_maps,
               'foreign_admission': 'default and importing-entry grants rejected; declaring-module grant and C object compilation passed; reference execution rejected',
               'foreign_output_selection': 'native mixed true/false provider outcomes preserve original formal positions and publish the selected outputs',
               'immutable_word_fallback': word_inputs,
