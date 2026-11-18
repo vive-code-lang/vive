@@ -24,17 +24,6 @@ private def guard? : Option Instr → Option LoopGuard
   | some (.step (.cmp .lt (.reg i) limit) again finish) => some ⟨i,limit,again,finish⟩
   | _ => none
 
-@[noinline] private def loopTest? (p : CheckedProc) (entry : Option LoopGuard) (head back : Nat) : Option LoopGuard :=
-  match entry with
-    | some test => do
-      let .jump target ← p.code[back]? | none
-      guard (target == head)
-      pure test
-    | none => do
-      let test ← guard? p.code[back]?
-      guard (test.again == head)
-      pure test
-
 /-- Follow only the successful successors. The block guard proves the read
     in bounds, and a materialized table accepts every masked lookup index. -/
 def find? (p : CheckedProc) (head : Nat) : Option Loop := do
@@ -43,14 +32,20 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   let .step (.byteLoad octet view (.reg read) .u8) mix _ ← p.code[first]? | none
   let .step (.bin .xor key (.reg left) (.reg right)) mask _ ← p.code[mix]? | none
   let .step (.bin .band masked (.reg original) (.lit byteMask)) lookup _ ← p.code[mask]? | none
-  guard (byteMask == 255 && original == key)
   let .step op shift _ ← p.code[lookup]? | none
   let (actual, source) ← lookup? op
   let .step (.bin .shr shifted (.reg state) (.lit bits)) combine _ ← p.code[shift]? | none
-  guard (actual == masked && bits == 8 && pair left right state octet)
   let .step (.bin .xor dst (.reg a) (.reg b)) bump _ ← p.code[combine]? | none
   let .step (.bin .add pos (.reg posIn) (.lit stride)) back _ ← p.code[bump]? | none
-  let test ← loopTest? p entry head back
+  let test ← match entry with
+    | some test => do
+      let .jump target ← p.code[back]? | none
+      guard (target == head)
+      pure test
+    | none => do
+      let test ← guard? p.code[back]?
+      guard (test.again == head)
+      pure test
   let index := test.index
   let bound := test.bound
   -- A value may occupy a fresh SSA temporary or overwrite its dead operand.
@@ -58,7 +53,8 @@ def find? (p : CheckedProc) (head : Nat) : Option Loop := do
   let scratchSlots := [octet,key,masked,shifted].filter (· != state)
   let changed := index :: state :: scratchSlots
   guard (index == read && index == pos && pos == posIn && stride == 1 &&
-    dst == state && pair a b shifted masked &&
+    pair left right state octet && original == key && actual == masked &&
+    byteMask == 255 && bits == 8 && dst == state && pair a b shifted masked &&
     (view :: [index,state,octet]).Nodup && key != state && masked != state && shifted != masked &&
     scratchSlots.all (fun i => i != index && i != view && p.decl.args.length ≤ i) &&
     changed.all (fun i => bound != .reg i) &&
