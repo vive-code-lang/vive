@@ -1,0 +1,127 @@
+{
+  "schema": "retained-pair-forwarder-fences-1",
+  "recipe_rule": "Each side starts with all complete .vive files in its base treatment; enforce exact occurrence count before sequential edits. Root must admit each control before refusal credit and preserve stronger earlier diagnostics/first failures.",
+  "refusals": [
+    {
+      "id": "duplicate-caller-actual",
+      "base": "wrapper",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "file": "entry.vive",
+          "old": "bag.append(vec,donor)",
+          "new": "bag.append(vec,vec)",
+          "count": 1
+        }
+      ],
+      "expected": "refuse distinct-duty violation S_RESOURCE after control admits",
+      "expected_codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "duplicate-wrapper-formal",
+      "base": "wrapper",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "file": "bag.vive",
+          "old": "  return append_impl(vec,donor);",
+          "new": "  return append_impl(vec,vec);",
+          "count": 1
+        }
+      ],
+      "expected": "refuse uncertified two-owner Source body; no original-formal bijection",
+      "expected_codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "extra-wrapper-body-statement",
+      "base": "wrapper",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "file": "bag.vive",
+          "old": "  return append_impl(vec,donor);",
+          "new": "  extra := 0;\n  return append_impl(vec,donor);",
+          "count": 1
+        }
+      ],
+      "expected": "refuse uncertified two-owner Source body; only singleton return-call qualifies",
+      "expected_codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "declared-effectful-wrapper",
+      "base": "wrapper",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "file": "bag.vive",
+          "old": "pub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] {",
+          "new": "pub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] !{spawn} {",
+          "count": 1
+        },
+        {
+          "file": "entry.vive",
+          "old": "pub run(n:Count,m:Count,spare:Count,guard:Bool)->Report {",
+          "new": "pub run(n:Count,m:Count,spare:Count,guard:Bool)->Report !{spawn} {",
+          "count": 1
+        }
+      ],
+      "expected": "refuse annotated effectful wrapper or existing stronger resource/effect profile; preserve actual gate, do not claim purity reached if earlier lexical authority refuses",
+      "expected_codes": [
+        "S_RESOURCE",
+        "S_UNSUPPORTED"
+      ]
+    },
+    {
+      "id": "private-provider-member",
+      "base": "wrapper",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "file": "entry.vive",
+          "old": "bag.append(vec,donor)",
+          "new": "bag.append_impl(vec,donor)",
+          "count": 1
+        }
+      ],
+      "expected": "refuse existing imported private-member visibility; wrapper grants no provider access",
+      "expected_codes": [
+        "S_VISIBILITY"
+      ]
+    },
+    {
+      "id": "unseeded-wrapper-cycle",
+      "base": "wrapper",
+      "control_edits": [],
+      "candidate_edits": [
+        {
+          "file": "bag.vive",
+          "old": "  return append_impl(vec,donor);",
+          "new": "  return cycle(vec,donor);",
+          "count": 1
+        },
+        {
+          "file": "bag.vive",
+          "old": "pub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] {",
+          "new": "cycle(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] { return append(vec,donor); }\npub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] {",
+          "count": 1
+        }
+      ],
+      "expected": "refuse unseeded wrapper cycle or existing earlier call-graph cycle guard; never infer authority from same carrier",
+      "expected_codes": [
+        "S_RESOURCE",
+        "S_UNSUPPORTED"
+      ]
+    }
+  ],
+  "component_only": [
+    "Source incoming retained formals allowed ONLY at exact certified immediate target/site/formal-token identity",
+    "native export of public bag.append still S_ENTRY; only scalar run is a native entry",
+    "wrong nominal, nonedit, Core frame/loan/provider/private and duplicate local-owner gates remain covered separately; no new permission from carrier equality"
+  ]
+}
