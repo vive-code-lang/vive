@@ -190,7 +190,7 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
   let params ← parseParams isPublic
   let result ← if ← accept "->" then some <$> typeRef else do
     unless !isPublic && role != .interface && typeParameters.isEmpty &&
-        (← peek).text == "{" do
+        params.all (fun p => p.mode == .value) && (← peek).text == "{" do
       parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
     pure none
   if let some binder := typeParameters[0]? then
