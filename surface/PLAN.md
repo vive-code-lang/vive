@@ -725,15 +725,26 @@ All 80 owned ELFs are retired. Paired D288/C300 passes static checks; the verifi
 preserves exact pins and earlier failures. The preceding 2,973-method full keeps
 its pre-inference scope. No whole-agent or performance gain is established.
 
-## Next: copyable outcome-valued match joins
+## Delivered: closed copyable outcome-valued joins
 
-Extend the existing complete word-vector join only to known exact copyable
-named outcomes and Result values in resource-free graphs. Keep active-payload
-nominal guards and zero inactive lanes distinct. Scalar wrappers alone cannot
-prove inactive padding; choose a permitted flat-vector observation as well.
-Freeze statement/helper controls, expression candidates, independent values,
-traps and semantic refusals before compiler changes. Preserve exact nominal
-identity, once-only scrutinee, selected evaluation, all-arm checking and existing
-ABI authority. Owner-bearing/resource graphs and nested outcome payloads remain
-outside this next slice. The existing record-join design retains the source basis;
-the next packet and reviewed plan will make these boundaries executable.
+S-OUTCOME-023 shares exact copyable field/result predicates across elaboration,
+aggregate lowering and whole-value guards. It reuses vacant complete word joins
+and active-payload/zero-padding checks. The [qualification](tests/outcome-match-value/QUALIFIED.md)
+records corrected 48 old-gate statuses,164 focused methods,92 runtime commands with
+32 Reference / 64 native pointer observations and a fresh 2,981-method full, all at
+exact source/tool pins. Preserve the first API qualifier and parser-import
+failures separately. The eight manual histories are repeated, not multiplied.
+Scalar wrappers have Source/API/Core checks; the generated value-root route is
+unrun. Resource graphs, nested outcome payloads and new ABI/grants stay excluded.
+
+## Next: record-valued joins at certified resource sites
+
+The [bounded design](design/resource-copyable-matches.md) separates structural
+copyability from internally checked site/custody authority. Merely removing the
+global resource-free condition would skip mandatory purity, helper-closure and
+duty-state checks. First freeze one ordinary-owner record-result control/candidate
+with scalar scrutinee payloads, asymmetric snapshots, selected/unselected traps,
+actual once-only finalization and raw metadata refusals. Retain existing owner
+limits and all pending/retained/product/caller-owner exclusions. Broader result
+shapes and policy combinations receive separate gates. No permission or target
+result follows from this next plan alone.
