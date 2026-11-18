@@ -16,6 +16,7 @@ structure SignatureInfo where
   line : Nat
   column : Nat
   typeParams : List String := []
+  effects : List String := []
   parameters : List (String × String × String) := []
   success : List (String × String) := []
   failure : List (String × String) := []
@@ -34,7 +35,8 @@ private def SignatureInfo.report (i : SignatureInfo) : Json :=
       Json.mkObj [("name",name),("type",ty),("mode",mode)])),
     ("success",places i.success), ("failure",places i.failure),
     ("calls",toJson (i.calls.map fun (form,s) => Json.mkObj [("form",form),("text",s)]))
-  ] ++ i.frame.toList.map (fun f => ("frame",f))
+  ] ++ (if i.effects.isEmpty then [] else [("effects",toJson i.effects)]) ++
+    i.frame.toList.map (fun f => ("frame",f))
 
 def signatureReport (path : String) (entry : Option String) (infos : Array SignatureInfo) :
     Except String Json := do

@@ -52,6 +52,8 @@ def scalarSignatures (p : Program) (only : Option String) : Except String Lean.J
           public_ := origin.public
           file := origin.path, line := d.name.line, column := d.name.column
           typeParams := (fn.typeParameters.map (·.text)).toList
+          effects := if fn.typeParameters.isEmpty then
+            (p.checked.types.signatures.get! d.name.text).effects.toList else []
           parameters
           success := [("result",result)]
           calls := [("expression", name ++ "(" ++ args ++ ")")]

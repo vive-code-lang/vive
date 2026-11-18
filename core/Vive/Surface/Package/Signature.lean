@@ -9,7 +9,8 @@ private def signatureMode : ParamMode -> String
   | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"
 
 private def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
-    (result : TypeRef) (binders : Array Token := #[]) : Driver.SignatureInfo := Id.run do
+    (result : TypeRef) (binders : Array Token := #[]) (effects : Array Token := #[]) :
+    Driver.SignatureInfo := Id.run do
   let qualifier := (m.name.splitOn ".").getLast!
   let target := qualifier ++ "." ++ name.text
   let arguments := String.intercalate ", " (params.toList.map (fun p => p.name.text))
@@ -19,6 +20,7 @@ private def callableInfo (m : Interface) (name : Token) (params : Array ParamDec
     kind := "function", scope := "package", public_ := true
     file := m.origin, line := name.line, column := name.column
     typeParams := binders.toList.map (fun t => t.text)
+    effects := effects.toList.map (fun t => t.text)
     parameters := params.toList.map (fun p =>
       (p.name.text,p.type.get!.spelling,signatureMode p.mode))
     success := [("result",result.spelling)]
@@ -48,7 +50,7 @@ def callableSignatures (identity : String) (logical : Json) (entry : Option Stri
           failAt m.path (Site.atPosition 1 1) "S_VISIBILITY"
             s!"procedure {m.name}.{name} is private"
         continue
-      infos := infos.push (callableInfo m f.name f.params f.result)
+      infos := infos.push (callableInfo m f.name f.params f.result #[] f.effects)
     for (_,scheme) in m.schemes do
       let #[d] := scheme.unit.declarations | throw "invalid checked package scheme unit"
       let .function f := d.value | throw "invalid checked package scheme declaration"

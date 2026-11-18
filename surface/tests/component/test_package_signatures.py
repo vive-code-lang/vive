@@ -51,6 +51,44 @@ class PackageSignatures(unittest.TestCase):
             raw['logical']['scheme_library@1/extrema']['core']['raw'] = 'physical_sentinel'
             self.assertIn('S_UNSUPPORTED', self.projection(dict(raw, entry='extrema.raw'), folder, 1))
 
+    def test_checked_effect_bounds_are_present_without_changing_pure_reports(self):
+        request = json.loads((PACKET / 'HEADER_EFFECTS.json').read_text())
+        expected = json.loads((PACKET / 'EXPECTED_EFFECTS.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            self.assertEqual(self.projection(request, Path(temporary)), expected)
+            row = next(x for x in expected['signatures'] if x['name'] == 'extrema.choose')
+            self.assertEqual(self.projection(dict(request, entry='extrema.choose'), Path(temporary)),
+                             {'signatures': [row]})
+
+    def test_Source_reports_declared_and_private_inferred_requirements(self):
+        cases = json.loads((PACKET / 'EFFECT_CASES.json').read_text())['source']
+        original = (PACKET / cases['file']).read_text()
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'effects.vive'
+            path.write_text(original)
+            result = subprocess.run([ROOT / 'surface/vive', 'signature', path],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            rows = {x['name']: x for x in json.loads(result.stdout)['signatures']}
+            for name, expected in cases['rows'].items():
+                if 'effects' in expected:
+                    self.assertEqual(rows[name]['effects'], expected['effects'])
+                else:
+                    self.assertNotIn('effects', rows[name])
+            for name in ('pure', 'empty'):
+                api = subprocess.run([ROOT / 'surface/vive', 'api', path, '--entry', name],
+                    capture_output=True, text=True, timeout=60)
+                self.assertEqual(api.returncode, 0, api.stdout + api.stderr)
+                fn = json.loads(api.stdout)['functions'][name]
+                if name == 'pure': self.assertNotIn('effects', fn)
+                else: self.assertEqual(fn['effects'], [])
+            path.write_text(original.replace('pub run(x:N)->N !{spawn}', 'pub run(x:N)->N', 1))
+            refused = subprocess.run([ROOT / 'surface/vive', 'signature', path],
+                capture_output=True, text=True, timeout=60)
+            self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+            self.assertIn('S_EFFECT', refused.stdout + refused.stderr)
+            self.assertNotIn('"signatures"', refused.stdout)
+
     def test_required_definitions_are_validated_before_selecting_an_ordinary_row(self):
         original = json.loads((PACKET / 'HEADER.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:
