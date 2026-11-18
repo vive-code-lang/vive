@@ -238,12 +238,14 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       | problem c t.toSite "resource scalar matches require checked ownership metadata" "S_UNSUPPORTED"
     unless c.scalarMatchSites.contains t.toSite.key do
       problem c t.toSite "resource scalar matches require checked expression purity" "S_UNSUPPORTED"
+    -- FailureScopes validates policy admission; exact sameState below keeps
+    -- each policy intact, and the scalar emitter restores the complete scopes.
     let ordinary := live.all fun d =>
-      !d.retained && d.policy.isNone && d.operand.isNone &&
+      !d.retained && d.operand.isNone &&
         c.model.types.isResource d.ty &&
         (c.model.types.resources[d.ty.spelling]?).any Option.isSome
     unless ordinary do
-      problem c t.toSite "scalar matches preserve only ordinary unscoped local owners" "S_UNSUPPORTED"
+      problem c t.toSite "scalar matches preserve only admitted local finalizable owners" "S_UNSUPPORTED"
     let some result := checked.exprs[t.toSite.key]?
       | problem c t.toSite "resource scalar match result metadata is missing" "S_UNSUPPORTED"
     let some input := checked.exprs[value.site.key]?

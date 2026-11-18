@@ -14,6 +14,7 @@ COHORTS=[json.loads((PACKET/name).read_text()) for name in ('CASES.json','AFTER-
 FENCES=json.loads((PACKET/'ADDITIVE-FENCES.json').read_text())
 ADOPTION=json.loads((PACKET/'ADOPTION.json').read_text())
 LIST_ADOPTION=json.loads((ROOT/'surface/tests/resources/ordinary-duty-matches/ADOPTION.json').read_text())
+SCOPED_ADOPTION=json.loads((ROOT/'surface/tests/resources/scoped-duty-matches/ADOPTION.json').read_text())
 
 
 class UnchangedScalarMatch(unittest.TestCase):
@@ -49,6 +50,8 @@ class UnchangedScalarMatch(unittest.TestCase):
         self.assertEqual(LIST_ADOPTION['historical_fixture'],str((PACKET/'ADDITIVE-FENCES.json').relative_to(ROOT)))
         self.assertEqual(hashlib.sha256((PACKET/'ADDITIVE-FENCES.json').read_bytes()).hexdigest(),LIST_ADOPTION['historical_sha256'])
         self.assertEqual([r['id'] for r in LIST_ADOPTION['rows']],['two-live-ordinary-duties'])
+        self.assertEqual(SCOPED_ADOPTION['historical_sha256'],LIST_ADOPTION['historical_sha256'])
+        self.assertEqual([r['id'] for r in SCOPED_ADOPTION['rows']],['scoped-live-policy'])
         with tempfile.TemporaryDirectory() as directory:
             directory=Path(directory);ordinary=self.provider(ROOT/COHORTS[0]['provider'],directory)
             for row in FENCES['rows']:
@@ -65,13 +68,13 @@ class UnchangedScalarMatch(unittest.TestCase):
                         library=self.provider(provider,directory)
                     path=directory/(row['id']+'.vive')
                     load(path,library,source=row['control'])
-                    if row['id']=='two-live-ordinary-duties':
-                        adoption=LIST_ADOPTION['rows'][0]
+                    if row['id'] in ('two-live-ordinary-duties','scoped-live-policy'):
+                        adoption=(LIST_ADOPTION if row['id']=='two-live-ordinary-duties' else SCOPED_ADOPTION)['rows'][0]
                         self.assertEqual(adoption['historical_code'],row['expected_code'])
                         self.assertEqual(adoption['expected'],'admit')
                         self.assertIsNone(adoption['current_code'])
                         checked=load(path,library,source=row['candidate'])
-                        self.checked_Core(checked,directory,'adopted-two-live')
+                        self.checked_Core(checked,directory,'adopted-'+row['id'])
                         continue
                     with self.assertRaises(Diagnostic) as caught:load(path,library,source=row['candidate'])
                     self.assertEqual(caught.exception.code,row['expected_code'])
