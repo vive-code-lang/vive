@@ -22,7 +22,7 @@ from flac_encode_check import streaminfo
 from h264_idct_check import trace_binary
 from h264_nal_check import pcm_fixture
 from ima_check import handcrafted
-from media_build import PATCHES, registered, symbols
+from media_build import PACKAGES, PATCHES, configurable_features, registered, symbols
 from png_check import KINDS, apng, png
 from png_upstream_check import traced_exe as png_trace_binary
 from qoi_upstream_check import link_line
@@ -57,15 +57,16 @@ def build_info(build, mode):
     banner = verify_reference(build / "ffmpeg")
     config = shlex.split(next(s.removeprefix("configuration: ") for s in banner if s.startswith("configuration: ")))
     enabled = {a.removeprefix("--enable-libvive-") for a in config if a.startswith("--enable-libvive-")}
-    expected = set(PATCHES) if mode == "vive" else set()
+    expected = set(configurable_features(PATCHES, PACKAGES)) if mode == "vive" else set()
     if (expected and not expected.issubset(enabled)) or (not expected and enabled):
         raise ValueError(f"{build} enables Vive integrations {sorted(enabled)}, expected {sorted(expected)}")
     probe = subprocess.check_output([build / "ffprobe", "-version"], text=True).splitlines()[0]
     if not probe.startswith(f"ffprobe version {RELEASE} "):
         raise ValueError(f"unexpected {build}/ffprobe: {probe}")
+    manifest = json.loads((build.parent / "link/provider-delivery.json").read_text()) if mode == "vive" else None
     return {"ffmpeg": banner[0], "ffprobe": probe, "integrations": sorted(enabled),
             "profile": "checked" if "--disable-everything" in config else "builtin",
-            "callback_imports": symbols(build, mode)}
+            "callback_imports": symbols(build, mode, manifest=manifest, jobs=os.cpu_count())}
 
 
 def encode_files(builds, work, name, args, data=None):
@@ -244,28 +245,28 @@ def volume_flac_encode(builds, work):
                                                                for p in probe["packets"]]}
     assert timings["stock"] == timings["vive"], timings
 
-    # Substitute only the checked encoder in a private link of this hybrid. Refusal must
-    # stop this same default graph. Explicit level 5 must still encode successfully.
+    # Both default and explicit compression use the checked sample unpacker.
     link = link_line(builds["vive"])
     obj, exe = work / "flac-refusal.o", work / "ffmpeg-flac-refusal"
-    subprocess.run([link[0], "-std=c11", "-O2", "-c", HERE / "flac_encode_refusal.c", "-o", obj], check=True)
-    link.insert(link.index("-lvive_flac_encode"), str(obj))
+    subprocess.run([link[0], "-std=c11", "-O2", "-I", builds["vive"].parent / "link/include", "-c", HERE / "flac_encode_refusal.c", "-o", obj], check=True)
+    link.insert(1, str(obj))
     link[link.index("ffmpeg_g")] = str(exe)
     subprocess.run(link, cwd=builds["vive"], check=True)
-    marker = f"Vive FLAC encode 0 ch=2 n={block} mode=refuse".encode()
-    env = {**os.environ, "VIVE_FLAC_ENCODE_PROBE": "refuse"}
-    failed = subprocess.run([exe, *FFMPEG, *args, *BITEXACT, "pipe:1"], input=pcm, capture_output=True, env=env)
-    assert failed.returncode and marker in failed.stderr
-    preset = subprocess.run([exe, *FFMPEG, *args, "-compression_level", "5", *BITEXACT, "pipe:1"],
-                            input=pcm, capture_output=True, env=env, check=True)
-    control = ff(builds["stock"], *args, "-compression_level", "5", *BITEXACT, "pipe:1", data=pcm)
-    compare_bytes("explicit level-5 FLAC after fixed volume", preset.stdout, control)
-    assert marker not in preset.stderr
+    marker = f"refused Vive FLAC unpack ch=2 plane=0 samples={block} bits=16".encode()
+    preset = ["-compression_level", "5"]
+    exits = []
+    for options in ([], preset):
+        failed = subprocess.run([exe, *FFMPEG, *args, *options, *BITEXACT, "pipe:1"], input=pcm, capture_output=True)
+        assert failed.returncode and marker in failed.stderr, failed.stderr
+        exits.append(failed.returncode)
+    control = ff(builds["stock"], *args, *preset, *BITEXACT, "pipe:1", data=pcm)
+    actual = ff(builds["vive"], *args, *preset, *BITEXACT, "pipe:1", data=pcm)
+    compare_bytes("explicit level-5 FLAC after fixed volume", actual, control)
     return {"gain_q8": 384, "frames_per_channel": frames, "pcm_bytes": len(expected), "encoders": info_by_mode,
             "timeline": timings["stock"], "files_byte_identical": files["stock"].read_bytes() == files["vive"].read_bytes(),
-            "default_dispatch_probe": {"exit": failed.returncode, "callback": marker.decode()}, "explicit_level_5_bytes": len(control),
-            "checked": "fixed S16 volume, default S16 stereo FLAC frame encoder, S16 FLAC frame decoder",
-            "upstream": "audio filter scheduling, FLAC file mux/demux, explicit compression presets"}
+            "default_dispatch_probe": {"exit": exits[0], "explicit_level_5_exit": exits[1], "callback": marker.decode()}, "explicit_level_5_bytes": len(control),
+            "checked": "fixed S16 volume, S16 stereo FLAC frame encoder, S16 FLAC frame decoder",
+            "upstream": "audio filter scheduling, FLAC file mux/demux"}
 
 
 def png_qoi(builds, work):

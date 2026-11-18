@@ -180,15 +180,18 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
         shutil.copyfile(merged, src / "configure")
 
 
+def configurable_features(features, packages):
+    linked_to_program = {package.feature for package in packages if package.program_library is not None}
+    return [name for name in features if name not in linked_to_program]
+
+
 def configure_providers(configure, features, packages):
     """Link source-only command workers into the program that calls them."""
     programs = {}
-    source_only = set()
     for package in packages:
         if package.program_library is not None:
             program, library = package.program_library
             programs.setdefault(program, []).append(library)
-            source_only.add(package.feature)
     if programs:
         source = configure.read_text()
         anchor = 'for linkunit in $LIBRARY_LIST $PROGRAM_LIST'
@@ -200,7 +203,7 @@ def configure_providers(configure, features, packages):
                 lines.append(f'{library}_extralibs="-l{library}"')
                 lines.append(f'append {name}_extralibs {library}_extralibs')
         configure.write_text(source.replace(anchor, "\n".join(lines) + "\n\n" + anchor, 1))
-    return ["--enable-libvive-" + name for name in features if name not in source_only]
+    return ["--enable-libvive-" + name for name in configurable_features(features, packages)]
 
 
 def libraries(out, compiler, cc, jobs=1, *, delivery="external"):
