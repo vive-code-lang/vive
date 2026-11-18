@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a863adadc2f120b92ae60f4691ac92019b92be0f",
+  "reviewed_commit": "3629b7f03b1e25c38efacc07b3abc360b6350bcd",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2930,7 +2930,73 @@
     },
     {
       "path": "surface/tests/inference/package-bool-auxiliaries/library/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/client_byte/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/client_count/source.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/DeclaredBool.lean"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/DeclaredBoolCorrected.lean"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/ambiguous-literals.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/bool-body-type-error.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/bool-for-numeric.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/equal-range-nominals.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/explicit.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/fixed-domain-result.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/lexical-bool-existing.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/lexical-bool-zero-existing.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/match-anchor-corrected.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/match-anchor.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/numeric-result-context.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/only-bool-auxiliary.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/private-schemes.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/source-schemes.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/unused-private-predicate.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive"
+    },
+    {
+      "path": "surface/tests/inference/numeric-predicates/library/source.vive"
     }
   ],
-  "review_reason": "Review S-INFER-006 intrinsic Bool package auxiliary eligibility, frozen exact-typed controls and unchanged Core transport"
+  "review_reason": "Review S-INFER-007 independent numeric request and fixed Bool result plans across Source, discovery, package and matched native wrappers"
 }

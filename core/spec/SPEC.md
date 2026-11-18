@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.295 / contract 307.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a863adadc2f120b92ae60f4691ac92019b92be0f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.295 / contract 307.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3629b7f03b1e25c38efacc07b3abc360b6350bcd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4087,6 +4087,28 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive) |
 | [surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive](../../surface/tests/inference/package-bool-auxiliaries/controls/source-scheme.vive) |
 | [surface/tests/inference/package-bool-auxiliaries/library/source.vive](../../surface/tests/inference/package-bool-auxiliaries/library/source.vive) |
+| [surface/tests/inference/numeric-predicates/client_byte/source.vive](../../surface/tests/inference/numeric-predicates/client_byte/source.vive) |
+| [surface/tests/inference/numeric-predicates/client_count/source.vive](../../surface/tests/inference/numeric-predicates/client_count/source.vive) |
+| [surface/tests/inference/numeric-predicates/controls/DeclaredBool.lean](../../surface/tests/inference/numeric-predicates/controls/DeclaredBool.lean) |
+| [surface/tests/inference/numeric-predicates/controls/DeclaredBoolCorrected.lean](../../surface/tests/inference/numeric-predicates/controls/DeclaredBoolCorrected.lean) |
+| [surface/tests/inference/numeric-predicates/controls/ambiguous-literals.vive](../../surface/tests/inference/numeric-predicates/controls/ambiguous-literals.vive) |
+| [surface/tests/inference/numeric-predicates/controls/bool-body-type-error.vive](../../surface/tests/inference/numeric-predicates/controls/bool-body-type-error.vive) |
+| [surface/tests/inference/numeric-predicates/controls/bool-for-numeric.vive](../../surface/tests/inference/numeric-predicates/controls/bool-for-numeric.vive) |
+| [surface/tests/inference/numeric-predicates/controls/equal-range-nominals.vive](../../surface/tests/inference/numeric-predicates/controls/equal-range-nominals.vive) |
+| [surface/tests/inference/numeric-predicates/controls/explicit.vive](../../surface/tests/inference/numeric-predicates/controls/explicit.vive) |
+| [surface/tests/inference/numeric-predicates/controls/fixed-domain-result.vive](../../surface/tests/inference/numeric-predicates/controls/fixed-domain-result.vive) |
+| [surface/tests/inference/numeric-predicates/controls/lexical-bool-existing.vive](../../surface/tests/inference/numeric-predicates/controls/lexical-bool-existing.vive) |
+| [surface/tests/inference/numeric-predicates/controls/lexical-bool-zero-existing.vive](../../surface/tests/inference/numeric-predicates/controls/lexical-bool-zero-existing.vive) |
+| [surface/tests/inference/numeric-predicates/controls/match-anchor-corrected.vive](../../surface/tests/inference/numeric-predicates/controls/match-anchor-corrected.vive) |
+| [surface/tests/inference/numeric-predicates/controls/match-anchor.vive](../../surface/tests/inference/numeric-predicates/controls/match-anchor.vive) |
+| [surface/tests/inference/numeric-predicates/controls/numeric-result-context.vive](../../surface/tests/inference/numeric-predicates/controls/numeric-result-context.vive) |
+| [surface/tests/inference/numeric-predicates/controls/only-bool-auxiliary.vive](../../surface/tests/inference/numeric-predicates/controls/only-bool-auxiliary.vive) |
+| [surface/tests/inference/numeric-predicates/controls/private-schemes.vive](../../surface/tests/inference/numeric-predicates/controls/private-schemes.vive) |
+| [surface/tests/inference/numeric-predicates/controls/source-schemes.vive](../../surface/tests/inference/numeric-predicates/controls/source-schemes.vive) |
+| [surface/tests/inference/numeric-predicates/controls/unused-private-predicate.vive](../../surface/tests/inference/numeric-predicates/controls/unused-private-predicate.vive) |
+| [surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive](../../surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive) |
+| [surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive](../../surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive) |
+| [surface/tests/inference/numeric-predicates/library/source.vive](../../surface/tests/inference/numeric-predicates/library/source.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
