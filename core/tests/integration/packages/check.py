@@ -225,7 +225,7 @@ end
         assert fn(b"A", 1, ctypes.byref(value)) and value.value == ord("A")+1+2
 
 
-def namespace_lookup(work):
+def name_lookup(work):
     steps, caller, cache = work/"steps", work/"lane", work/"lane-cache"
     for pkg in (steps, caller):
         pkg.mkdir()
@@ -235,7 +235,7 @@ def namespace_lookup(work):
     (caller/"lib.vive").write_text("""places: word
 private fn step(x) -> value = x +% 1
 namespace lane
-fn observe(x) -> value = step(x)?
+fn observe(x) -> value = step(x)? +% min(x, 1)
 """)
 
     def observe(cache):
@@ -243,9 +243,11 @@ fn observe(x) -> value = step(x)?
 
     lib = steps/"lib.vive"
     lib.write_text("places: word\nfn other(x) -> value = x\n")
-    assert observe(cache) == 10
-    lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\n")
-    assert observe(cache) == observe(work/"lane-cold") == 11
+    assert observe(cache) == 11
+    # The dependency supplies an exact name for min, while the short step
+    # still belongs to the caller's lexical scope.
+    lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\nfn min(x, y) -> value = x\n")
+    assert observe(cache) == observe(work/"lane-cold") == 19
 
 
 def logical_results(work):
@@ -528,7 +530,7 @@ if __name__ == "__main__":
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
-        namespace_lookup(Path(directory))
+        name_lookup(Path(directory))
         logical_results(Path(directory))
         split_frames(Path(directory))
         host_grants(Path(directory))
