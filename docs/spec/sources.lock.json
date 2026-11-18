@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1",
+  "reviewed_commit": "15b524e911de66f837164aec004069a2c1275ea3",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2899,5 +2899,5 @@
       "path": "surface/tests/queries/package-signatures/effects-source.vive"
     }
   ],
-  "review_reason": "Reviewed restoration of early explicit access-mode result refusal after full stopped on one exact owner diagnostic; all-five build and35 focused original/inference/package methods pass at81baeb917"
+  "review_reason": "Reviewed package signature source/artifact normal admission, every required definition, canonical keys, private exclusions and checked effects; build0 focused46 and freshness5 plus peer port-only smoke3 pass at recorded pins"
 }

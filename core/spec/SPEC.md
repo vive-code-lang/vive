@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.293 / contract 305.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.293 / contract 305.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `15b524e911de66f837164aec004069a2c1275ea3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4067,6 +4067,13 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/inference/package-numeric-schemes/controls/with-effect.vive](../../surface/tests/inference/package-numeric-schemes/controls/with-effect.vive) |
 | [surface/tests/inference/package-numeric-schemes/joint/source.vive](../../surface/tests/inference/package-numeric-schemes/joint/source.vive) |
 | [surface/tests/inference/package-numeric-schemes/library/source.vive](../../surface/tests/inference/package-numeric-schemes/library/source.vive) |
+| [core/Vive/Surface/Document.lean](../Vive/Surface/Document.lean) |
+| [core/Vive/Surface/Package/Signature.lean](../Vive/Surface/Package/Signature.lean) |
+| [surface/tests/component/test_indexed_document.py](../../surface/tests/component/test_indexed_document.py) |
+| [surface/tests/component/test_package_signatures.py](../../surface/tests/component/test_package_signatures.py) |
+| [surface/tests/documents/IndexedDocument.lean](../../surface/tests/documents/IndexedDocument.lean) |
+| [surface/tests/queries/package-signatures/source.vive](../../surface/tests/queries/package-signatures/source.vive) |
+| [surface/tests/queries/package-signatures/effects-source.vive](../../surface/tests/queries/package-signatures/effects-source.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
