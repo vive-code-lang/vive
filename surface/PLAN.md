@@ -993,17 +993,23 @@ by that coverage-only delivery; it does not qualify later resource views.
 length/query/readonly/drop evidence at its own pins. The same single-owner checked
 reference adapter supports later scalar queries without general escaping borrows.
 
-## Current checkpoint: checked vector capacity
+## Delivered: checked vector capacity
 
-[S025 qualification](tests/stdlib/vector-capacity/QUALIFIED.md) records the Core
-library accessor and std.vector.capacity binding. It reads element-slot capacity
-with unchanged compiler tools, Core rules, S024 readonly/drop obligations and
-native ABI. Six independent empty/reserve/spare/shrink/refusal histories retain
-their own manual expectations; older length/split/shrink/full results stay separate.
-No general indexing/escaping borrow, full allocation/exhaustion or performance
-proof is implied. Paired specifications are draft309 / contract321.
+[S025 qualification](tests/stdlib/vector-capacity/QUALIFIED.md) retains its six
+independent histories and exact library/tools pins. Its no-extra-scalar S024
+resource-view mapping stays unchanged by the indexed-read extension.
 
-All 41 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: 18 commands, 12 Reference and 24 native observations, two maps, inline/shared O0/O2. Six independent histories check empty capacities0/4, exact reserve growth1->5, retained spare4, live-element shrink floor5->2 and refused contraction retaining5 with contents intact. Source ChangeRefused publishes the actual mutation Err. Actual capacity queries add no allocation; observed raw outputs, request sizes, completed free callbacks and zero live blocks match literal expectations. The capacity getter always succeeds, so its runtime ordinary Err remains unexecuted. New contraction-aware observer preserves earlier observers; compiler binaries are unchanged. No full-suite rerun, sanitizer, indexing/escaping borrow/native owner ABI, size/performance/token/native theorem claim follows.
+## Current checkpoint: nonescaping indexed word reads
+
+[S026 qualification](tests/stdlib/vector-get/QUALIFIED.md) records the provider
+scalar-input extension and std.vector.get. Complete input names/maps, both-exit
+retention, readonly authority and local/outer reference drop are mandatory. A
+copied word or ordinary Empty(0) leaves Source owner custody intact; spare capacity
+is not initialized length. Older length/capacity/split/shrink/full pins stay
+separate. No lowerer/Core primitive/checker/native ABI or generic/escaping-borrow
+permission is added. Paired specifications are draft310 / contract322.
+
+Build, 45 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 12 Reference and 24 native observations, two maps, both call modes and O0/O2. Six independent histories cover empty and uninitialized-spare refusal, a copied first word surviving replacement of that exact resident11->33, last/repeated reads, exact-end and UINT64_MAX ordinary Result Err with later mutation/drain/finalization. Actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations; queries add no allocation. Reordered Source inputs map as [1,0] while ownerViews remains physical [0], with both emitted Core modes admitted. The original missing scalar-input bridge rejection remains retained. Optional GUARD-CONTROL is unexecuted; no new sanitizer/full-suite, escaping/generic owning-element, native owner ABI, size/performance/token or theorem claim follows.
 
 ## Earlier batch regression
 
@@ -1015,4 +1021,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Add nonescaping indexed word reads: exactly one immutable resource view plus checked scalar value inputs, using a word-only Core helper that drops its element reference before returning a copy. Preserve empty/end/MAX-index refusal, original owner custody, later mutation and snapshot behavior; general escaping/owning-element borrows remain separate.
+Author a reusable Source-only vector search helper over len/get and existing while loops, keeping Found/Missing/read-refusal outcomes explicit, original owner custody and exact nominal contracts. Qualify it without adding another Core algorithm or compiler special case; run the accumulated broad suite at the next stable integration checkpoint.

@@ -7,31 +7,34 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-025 (#492) adds std.vector.capacity and a tiny Core library accessor
-using the existing immutable capacity operation. The result counts element slots,
-independently of live length. The S024 view adapter, readonly authority, original
-owner custody and both-exit temporary drop remain unchanged. This changes library
-and Source binding source, not compiler tools, Core rules/IR or native ABI.
-Paired specifications are draft309 / contract321.
+S-LIBRARY-026 adds nonescaping std.vector.get over a word-only checked
+Core helper. The provider adapter admits scalar value inputs beside one ordinary
+resource view, matching their exact Core names and retaining every input on both
+ordinary exits. ownerViews contains only the mapped reference index. The helper
+borrows/copies/drops a local cell; the existing outer-reference drop and readonly
+rules remain. A missing live index returns ordinary Empty(0), not an owner transfer.
+No lowerer, Core primitive/checker or native ABI change; paired draft310/contract322.
 
 | Pin | Revision |
 | --- | --- |
-| Frozen capacity packet | `3f2b77dde9818b015dfce3dbc9cbb327b48be2d6` |
-| New Core library source | `a46dfea6b493e773c1371fc6b78b68855008a27d` |
-| Source binding | `a46dfea6b493e773c1371fc6b78b68855008a27d` |
-| Compiler tools, unchanged | `4cd3c5fa3d1a37a42e592ef036f5a1ff9e6a367d` |
-| Qualification source | `17d9ad474b9b2fdbdc2f4a04902d39ad73fcff9f` |
+| Frozen indexed-read packet | `014c612d9292d053939077fb7f19e5c094f2f200` |
+| Compiler/provider implementation | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
+| Core word helper | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
+| Source binding | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
+| Compiler tools | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
+| Qualification source | `03fd08dc0753d9a95e776c9200f23dd5bfc90bf8` |
 
-All 41 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: 18 commands, 12 Reference and 24 native observations, two maps, inline/shared O0/O2. Six independent histories check empty capacities0/4, exact reserve growth1->5, retained spare4, live-element shrink floor5->2 and refused contraction retaining5 with contents intact. Source ChangeRefused publishes the actual mutation Err. Actual capacity queries add no allocation; observed raw outputs, request sizes, completed free callbacks and zero live blocks match literal expectations. The capacity getter always succeeds, so its runtime ordinary Err remains unexecuted. New contraction-aware observer preserves earlier observers; compiler binaries are unchanged. No full-suite rerun, sanitizer, indexing/escaping borrow/native owner ABI, size/performance/token/native theorem claim follows.
+Build, 45 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 12 Reference and 24 native observations, two maps, both call modes and O0/O2. Six independent histories cover empty and uninitialized-spare refusal, a copied first word surviving replacement of that exact resident11->33, last/repeated reads, exact-end and UINT64_MAX ordinary Result Err with later mutation/drain/finalization. Actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations; queries add no allocation. Reordered Source inputs map as [1,0] while ownerViews remains physical [0], with both emitted Core modes admitted. The original missing scalar-input bridge rejection remains retained. Optional GUARD-CONTROL is unexecuted; no new sanitizer/full-suite, escaping/generic owning-element, native owner ABI, size/performance/token or theorem claim follows.
 
-All four owned ELF hosts retired, recovering 90112 allocated bytes (76192 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
+All four owned ELF hosts retired, recovering 98304 allocated bytes (84032 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
-Capacity uses the unchanged S024 single-owner retained-reference adapter; both ordinary exits drop its temporary before guards/cleanup. New Core library/Source binding source, unchanged compiler tools/checker/IR/ABI. No general indexing, stored/escaping borrow, generic/owning elements, native owner entry, full allocation/exhaustion or performance/theorem claim.
+One ordinary finalized resource view plus exactly named scalar value inputs; every checked input both-exit retained/no loans; ownerViews only the mapped ref index. Word-only local borrow/copy/drop and both-exit outer drop, no owner transfer. No escaping/stored/general borrow, generic/owning-element copy, native owner ABI or performance/theorem claim.
 
-[Capacity qualification](tests/stdlib/vector-capacity/QUALIFIED.md) records the new six-history scope and actual gates.
-Earlier [resource-view/length](tests/stdlib/vector-views/QUALIFIED.md),
+[Indexed-read qualification](tests/stdlib/vector-get/QUALIFIED.md) records exact checked headers, cases and actual gates.
+Earlier [capacity](tests/stdlib/vector-capacity/QUALIFIED.md),
+[length](tests/stdlib/vector-views/QUALIFIED.md),
 [split](tests/stdlib/vector/QUALIFIED.md) and
-[shrink](tests/stdlib/vector-shrink/QUALIFIED.md) evidence retains its own pins.
+[shrink](tests/stdlib/vector-shrink/QUALIFIED.md) observations retain their own pins.
 
 The latest accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
@@ -108,7 +111,7 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Add nonescaping indexed word reads: exactly one immutable resource view plus checked scalar value inputs, using a word-only Core helper that drops its element reference before returning a copy. Preserve empty/end/MAX-index refusal, original owner custody, later mutation and snapshot behavior; general escaping/owning-element borrows remain separate.
+Author a reusable Source-only vector search helper over len/get and existing while loops, keeping Found/Missing/read-refusal outcomes explicit, original owner custody and exact nominal contracts. Qualify it without adding another Core algorithm or compiler special case; run the accumulated broad suite at the next stable integration checkpoint.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.
