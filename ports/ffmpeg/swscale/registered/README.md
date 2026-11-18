@@ -10,10 +10,11 @@ frame contracts and tests.
   offset. Input and output can use different strides. The palette API also
   handles overlapping input, destination and table storage.
 * `horizontal.vive` applies signed Q14 filter coefficients to 8- or 16-bit
-  input and produces 15- or 19-bit intermediates. The portable, AArch64 NEON
-  and x86 SSE/AVX2 dispatchers select the checked worker with their native
-  sample representation, narrowing and row footprint. The filter stays in
-  row-major order, including the last partial AVX2 gather group.
+  input and produces 15- or 19-bit intermediates. The portable, ARM NEON,
+  x86 SSE/AVX2, PowerPC AltiVec/VSX and LoongArch LSX/LASX callbacks select
+  the same checked worker with their native sample representation, narrowing
+  and row footprint. The filter stays in row-major order, including the last
+  partial AVX2 gather group.
 * [Range conversion](../range/range.vive) maps luma and chroma between
   limited and full range. Its checked callbacks preserve the selected
   dispatcher's signed narrowing and final vector width.
@@ -24,9 +25,8 @@ frame contracts and tests.
 
 The [filter constructor](../filter_plan/README.md) can supply the canonical
 coefficient tables. FFmpeg selects callbacks for the processing graph.
-The horizontal and range dispatch paths on other CPU architectures retain
-their FFmpeg implementations. The original kernels are part of Michael
-Niedermayer's libswscale under LGPL-2.1-or-later.
+RISC-V uses the portable horizontal and range callbacks. The original kernels
+are part of Michael Niedermayer's libswscale under LGPL-2.1-or-later.
 
 Build the stock and substituted tools with
 [`upstream/media_build.py`](../../upstream/media_build.py). With `$build`
@@ -40,7 +40,10 @@ python3 ports/ffmpeg/swscale/registered/check.py \
 The row differential can also call the callback selected by each library.
 It compares the intermediate values and the next 32 storage slots after the
 active row. On x86 it exercises SSE2, SSSE3, SSE4 and both AVX2 gather
-policies alongside normal native dispatch.
+policies. PowerPC can select AltiVec separately and LoongArch can select
+LSX on a LASX machine. A protected-page test covers the LSX four- and
+eight-tap loop. Stock reads eight coefficient rows even when only the one
+visible row and its three padding rows exist. Surface uses those four rows.
 
 ```sh
 python3 ports/ffmpeg/swscale/registered/row_check.py \

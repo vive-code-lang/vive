@@ -18,7 +18,7 @@ def observer(build, link, cc, work, software, flags=()):
     (work / "config.h").write_text(config)
     cmd = [cc, "-std=c11", "-O2", *flags, "-I", work, "-I", build, "-I", root]
     if link:
-        cmd.extend(("-I", link))
+        cmd.extend(("-I", link / "provider-headers", "-I", link))
     cmd.extend((HERE / "probe.c", root / "libavutil/half2float.c", root / "libavutil/float2half.c"))
     if link:
         cmd.append(link / "libvive_half_tables.a")

@@ -53,7 +53,7 @@ def compare_frames(expected, actual, cases, cpu):
         raise ValueError("unexpected extra frame data")
 
 
-def float_depth_control(stock, tmp, cc):
+def float_depth_control(stock, tmp, cc, probe_source=None):
     """Replace one stock C object, keeping its native input and scaling implementations."""
     work = tmp / "float-depth"
     source = (stock / "src/libswscale/utils.c").resolve()
@@ -73,7 +73,8 @@ def float_depth_control(stock, tmp, cc):
     cmd[at:at] = ["-iquote", source.parent]
     subprocess.run(cmd, cwd=stock, check=True)
     target = work / "public"
-    probe(stock, target, cc, None, objects=(obj,))
+    options = {"source": probe_source} if probe_source is not None else {}
+    probe(stock, target, cc, None, objects=(obj,), **options)
     return target
 
 
@@ -120,7 +121,7 @@ def check(stock, vive, link, cc, tmp, float_stock=None):
         for formats in (others, *([name] for name in yaf if name in names[0])):
             cases = list(public_cases(formats))
             request = "".join(" ".join(map(str, case)) + "\n" for case in cases).encode()
-            ref = subprocess.run([public[0], cpu], cwd=tmp, input=request, capture_output=True)
+            ref = subprocess.run([public[0], cpu, "backed"], cwd=tmp, input=request, capture_output=True)
             if ref.returncode:
                 error = ref.stderr.decode(errors="replace").splitlines()
                 if not (cpu == "1" and formats[0] in yaf and any("Assertion c->srcBpc == 16" in s for s in error)):
@@ -129,12 +130,12 @@ def check(stock, vive, link, cc, tmp, float_stock=None):
                 # reads YAF32 samples. Keep the failure and name the oracle.
                 if repaired is None:
                     repaired = float_depth_control(stock, tmp, cc)
-                expected = subprocess.check_output([repaired, cpu], input=request)
+                expected = subprocess.check_output([repaired, cpu, "backed"], input=request)
                 exceptions.append({"input": formats[0], "exit": ref.returncode, "error": error[-1],
                                    "reference": "native with float-depth.patch"})
             else:
                 expected = ref.stdout
-            actual = subprocess.check_output([public[1], cpu], input=request)
+            actual = subprocess.check_output([public[1], cpu, "backed"], input=request)
             compare_frames(expected, actual, cases, cpu)
             frames += len(cases)
     return dict(out, public_frames=frames, public_input_formats=len(names[0]), cpu=["scalar", "native"],

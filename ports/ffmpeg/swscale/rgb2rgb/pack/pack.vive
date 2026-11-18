@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# FFmpeg libswscale/rgb2rgb_template.c and x86/rgb2rgb.c.
+# FFmpeg libswscale/rgb2rgb_template.c and the x86 and AltiVec writers.
 import ../../../avutil/overlap_view.vive
 places: word
 places y ytail u utail v vtail:bytes
@@ -9,19 +9,22 @@ arithmetic wrapping
 # Scalar FFmpeg writes one or two pairs per store. The MMX writer enters
 # its first eight-pair group even when the nominal width is smaller.
 fn sws_422_pairs width group -> pairs
+  if group == 16 return width >> 1
   count = ((width >> 1) + group - 1) & (0 - group)
   if group == 8 && count == 0 return 8
   return count
 
-# Capture all three planes for the selected group before its first store.
-# An aliased input still observes the output of all preceding groups and rows.
-private fn pack_group y ytail u utail v vtail edit dst, ym yn um un vm vn ya ua va da count uyvy reverse
+# Each native group reads every input before it stores the first pair.
+private fn pack_read y ytail u utail v vtail dst, ym yn um un vm vn ya ua va count -> yl yh uword vword
   lo = ff_overlap_word(y, ytail, dst, ym, yn, ya, min(count, 4) << 1, 0)?
   hi = 0
   if count > 4
     hi = ff_overlap_word(y, ytail, dst, ym, yn, ya + 8, (count - 4) << 1, 0)?
   cb = ff_overlap_word(u, utail, dst, um, un, ua, count, 0)?
   cr = ff_overlap_word(v, vtail, dst, vm, vn, va, count, 0)?
+  return lo, hi, cb, cr
+
+private fn pack_write edit dst, da count uyvy reverse lo hi cb cr
   for i in 0..count
     yy = lo
     if i >= 4
@@ -38,15 +41,32 @@ private fn pack_group y ytail u utail v vtail edit dst, ym yn um un vm vn ya ua 
     else
       dst.u32le[da + (i << 2)] = pair
 
+private fn pack_group y ytail u utail v vtail edit dst, ym yn um un vm vn ya ua va da count uyvy reverse
+  n = min(count, 8)
+  lo, hi, cb, cr = pack_read(y, ytail, u, utail, v, vtail, dst, ym, yn, um, un, vm, vn, ya, ua, va, n)?
+  if count > n
+    lo2, hi2, cb2, cr2 = pack_read(y, ytail, u, utail, v, vtail, dst, ym, yn, um, un, vm, vn, ya + 16, ua + 8, va + 8, count - n)?
+    pack_write(edit dst, da, n, uyvy, reverse, lo, hi, cb, cr)?
+    pack_write(edit dst, da + 32, count - n, uyvy, reverse, lo2, hi2, cb2, cr2)?
+    return
+  pack_write(edit dst, da, n, uyvy, reverse, lo, hi, cb, cr)?
+
 private fn fits at count length -> yes
   if at > length return 0
   return count <= length - at
+
+# A raw view may start or end at the visible row. Follow an aligned vector
+# address only if every byte the writer needs belongs to that plane.
+private fn within requested nominal count length -> at
+  ok = fits(requested, count, length)?
+  if ok return requested
+  return nominal
 
 private fn magnitude pitch -> size
   if pitch >> 63 return 0 - pitch
   return pitch
 
-fn sws_pack_422 y ytail u utail v vtail edit dst, ym yn um un vm vn width height y0 u0 v0 d0 ys cs vs ds rows_per_chroma uyvy group big full
+fn sws_pack_422 y ytail u utail v vtail edit dst, ym yn um un vm vn width height y0 u0 v0 d0 ys cs vs ds rows_per_chroma uyvy group big full alignment
   ylen, ulen, vlen = y.len + yn + ytail.len, u.len + un + utail.len, v.len + vn + vtail.len
   complete = width >> 1
   native = sws_422_pairs(width, group)?
@@ -77,9 +97,24 @@ fn sws_pack_422 y ytail u utail v vtail edit dst, ym yn um un vm vn width height
     pairs = complete
     if y_ok & u_ok & v_ok & d_ok
       pairs = native
+    if group == 16
+      shift = ((alignment >> 12) + row * ds) & 15
+      dr = within(dr - shift, dr, 4 * pairs, dst.len)?
     i = 0
     while i < pairs
       k = min(group, pairs - i)
       reverse = big != 0 && group == 2 && k == 2
-      pack_group(y, ytail, u, utail, v, vtail, edit dst, ym, yn, um, un, vm, vn, yr + 2 * i, ur + i, vr + i, dr + 4 * i, k, uyvy, reverse)?
+      ya, ua, va = yr + 2 * i, ur + i, vr + i
+      if group == 16
+        # The 32-pixel permute reuses the slice's original luma phase.
+        # Its 16-pixel tail loads directly from three aligned addresses.
+        yphase = (alignment + ya - y0) & 15
+        initial = if k == 16 then alignment & 15 else 0
+        ya = within(ya - yphase + initial, ya, 2 * k, ylen)?
+        if k != 16
+          uphase = ((alignment >> 4) + ua - u0) & 15
+          vphase = ((alignment >> 8) + va - v0) & 15
+          ua = within(ua - uphase, ua, k, ulen)?
+          va = within(va - vphase, va, k, vlen)?
+      pack_group(y, ytail, u, utail, v, vtail, edit dst, ym, yn, um, un, vm, vn, ya, ua, va, dr + 4 * i, k, uyvy, reverse)?
       i += k

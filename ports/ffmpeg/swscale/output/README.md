@@ -11,6 +11,7 @@ them in the pinned libswscale 8.1.1 callback table. The same writers serve
 | [Packed YUV](packed_yuv) | Packed luma, chroma and alpha, grayscale with alpha, and monochrome error diffusion. |
 | [Packed RGB](packed_rgb) | Packed RGB from lookup tables or a color matrix, with the destination's quantization and dithering. |
 | [High-depth RGB](high_rgb) | Packed 48- and 64-bit RGB and planar GBR(A), including binary32. |
+| [PowerPC rows](power) | AltiVec and VSX signed and unsigned intermediate values, packed YUV phases, and aligned loads and stores. |
 | [x86 row conventions](x86) | The quantization and padding of native x86 planar, semiplanar and packed YUYV rows. |
 
 FFmpeg retains the source row pointer tables, color coefficients, lookup
@@ -21,7 +22,7 @@ The workers choose the taps, combine samples, clip and pack each pixel.
 The context can select a writer with observable native rounding or a wider
 final store. The checked dispatch uses the callback FFmpeg originally selected
 to preserve AArch64 and x86 row behavior, 32-bit Arm NEON plane writes and
-PowerPC packed RGB behavior.
+PowerPC plane and packed writers, and LoongArch LSX/LASX packed RGB.
 FFmpeg still switches to exact-width writers for the last two output rows.
 For each scaling call the output window records the visible rows and the
 gaps between them. An AVFrame buffer can also lend padding past the last
@@ -41,8 +42,8 @@ for suite in output output/packed_yuv output/packed_rgb output/high_rgb; do
 done
 ```
 
-On x86, run `ports/ffmpeg/swscale/output/x86/check.py` with the same arguments
-to exercise individual CPU dispatch masks. The private probes compare raw
+On x86 or PowerPC, run `output/x86/check.py` or `output/power/check.py` from
+`ports/ffmpeg/swscale` with the same arguments to exercise individual CPU masks. The private probes compare raw
 rows, padding and dither state. The public probes compare return values,
 visible pixels and complete destination allocations, including reversed
 strides, sliced input, reused scaler contexts and four-thread frame scaling.
@@ -56,3 +57,10 @@ identical input. For a reference build with this configuration, apply the
 [filter selection fix](filter-layout.patch) to stock. It keeps ordinary weights
 when the x86 initializer installs no MMX plane writer. The checked output
 always consumes ordinary weights.
+
+LoongArch's packed RGB control recompiles the two affected native writers using
+the [chroma and alpha fixes](packed_rgb/loong-reference.patch). The stock LSX
+and LASX single-tap plane callbacks can also read before a row when its width
+is smaller than one vector. The [short-row fix](loongarch/short-row.patch)
+handles those widths with exact scalar reads and writes. Both repairs leave
+the checked Surface path independent of the native row implementation.

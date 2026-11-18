@@ -9,7 +9,7 @@
 #include <stdint.h>
 #include <string.h>
 
-/* FFmpeg's public Bessel entry and C long-width rounding are native ABI. */
+/* Kaiser windows share libavutil’s public Bessel entry. */
 double av_bessel_i0(double x);
 
 static inline uint64_t vswr_double_bits(double x)
@@ -31,20 +31,6 @@ static inline bool vswr_bank_i0(uint64_t x, uint64_t *out)
     *out = vswr_double_bits(av_bessel_i0(vswr_as_double(x)));
     return true;
 }
-static inline bool vswr_bank_near_f32(uint64_t x, uint64_t *out)
-{
-    uint32_t bits = (uint32_t)x;
-    float value;
-    memcpy(&value, &bits, sizeof(value));
-    *out = (uint64_t)lrintf(value);
-    return true;
-}
-static inline bool vswr_bank_near_f64(uint64_t x, uint64_t *out)
-{
-    *out = (uint64_t)llrint(vswr_as_double(x));
-    return true;
-}
-
 /* Evaluate the same source expression with FFmpeg's selected contraction
  * mode. The exact product is 1-2^-54, halfway between 1 and its predecessor. */
 static inline uint64_t vswr_bank_contracts(void)

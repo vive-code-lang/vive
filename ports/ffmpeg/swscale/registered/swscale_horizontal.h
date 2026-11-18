@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_swscale.h>
 #include <swscale_horizontal_dispatch.h>
-#if CONFIG_LIBVIVE_SWS_STARTUP
+#if defined(CONFIG_LIBVIVE_SWS_STARTUP) && CONFIG_LIBVIVE_SWS_STARTUP
 #include <vive_sws_startup.h>
 #endif
 
@@ -31,7 +31,10 @@ static void vive_hscale(SwsInternal *c, int16_t *dst, int w, const uint8_t *src,
         rgb = isAnyRGB(c->opts.src_format) || c->opts.src_format == AV_PIX_FMT_PAL8;
         floating = !!(fmt->flags & AV_PIX_FMT_FLAG_FLOAT);
     }
-    if (profile == VIVE_HORIZONTAL_NEON) {
+    if (profile == VIVE_HORIZONTAL_ARM32) {
+        group = 2;
+        saturate = 1;
+    } else if (profile == VIVE_HORIZONTAL_NEON) {
         group = taps == 4 ? 1 : 4;
         saturate = bytes == 1 && result == 15;
     } else if (profile == VIVE_HORIZONTAL_SSE || profile == VIVE_HORIZONTAL_AVX2) {
@@ -41,6 +44,12 @@ static void vive_hscale(SwsInternal *c, int16_t *dst, int w, const uint8_t *src,
         saturate = result == 15;
     }
     int samples = FFALIGN(w, group);
+    if (profile == VIVE_HORIZONTAL_LSX && c && (pos == c->hLumFilterPos || pos == c->hChrFilterPos)) {
+        /* LSX starts with a group even on a short row. initFilter installs
+         * three extra coefficient/position rows for the vector tail. */
+        int first = taps == 4 || taps == 8 ? 8 : taps > 8 ? 4 : 1;
+        samples += FFMIN(3, FFMAX(first - w, 0));
+    }
     int gather_tail = profile == VIVE_HORIZONTAL_AVX2 && taps > 4 && samples > w;
     size_t source_size = vive_hscale_source(c, pos, samples, taps) * bytes + (gather_tail ? 16 : 0);
     av_assert0(vive_sws_horizontal(src, source_size,
@@ -62,6 +71,8 @@ VIVE_HSCALE_SHAPES(vive_portable, VIVE_HORIZONTAL_PORTABLE)
 VIVE_HSCALE_SHAPES(vive_neon, VIVE_HORIZONTAL_NEON)
 VIVE_HSCALE_SHAPES(vive_sse, VIVE_HORIZONTAL_SSE)
 VIVE_HSCALE_SHAPES(vive_avx2, VIVE_HORIZONTAL_AVX2)
+VIVE_HSCALE_SHAPES(vive_arm32, VIVE_HORIZONTAL_ARM32)
+VIVE_HSCALE_SHAPES(vive_lsx, VIVE_HORIZONTAL_LSX)
 #undef VIVE_HSCALE_SHAPES
 #undef VIVE_HSCALE
 
@@ -69,7 +80,8 @@ static ViveHorizontalFn ff_vive_sws_horizontal_family(enum ViveHorizontalProfile
 {
 #define VIVE_SHAPES(tag) {tag##_1_15, tag##_1_19, tag##_2_15, tag##_2_19}
     static const ViveHorizontalFn rows[][4] = {
-        VIVE_SHAPES(vive_portable), VIVE_SHAPES(vive_neon), VIVE_SHAPES(vive_sse), VIVE_SHAPES(vive_avx2)
+        VIVE_SHAPES(vive_portable), VIVE_SHAPES(vive_neon), VIVE_SHAPES(vive_sse), VIVE_SHAPES(vive_avx2),
+        VIVE_SHAPES(vive_arm32), VIVE_SHAPES(vive_lsx)
     };
 #undef VIVE_SHAPES
     return rows[profile][family];
@@ -78,7 +90,7 @@ static ViveHorizontalFn ff_vive_sws_horizontal_family(enum ViveHorizontalProfile
 void ff_vive_sws_select_horizontal(SwsInternal *c, ViveHorizontalFn *slot,
                                   enum ViveHorizontalProfile profile)
 {
-#if CONFIG_LIBVIVE_SWS_STARTUP
+#if defined(CONFIG_LIBVIVE_SWS_STARTUP) && CONFIG_LIBVIVE_SWS_STARTUP
     uint64_t family;
     av_assert0(vive_sws_start_horizontal(c->srcBpc, c->dstBpc, &family));
 #else

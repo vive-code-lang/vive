@@ -178,7 +178,7 @@ private fn mono_bit edit errors, x y err big -> bit next
     bit = 1
   next = adjusted - 220 * bit
 
-fn mono yr lw dither edit dst, edit errors, width mode phase diffusion invert native_big
+fn packed_mono yr lw dither edit dst, edit errors, width mode phase diffusion invert native_big
   # Ordered explicit lines fill the byte from padded samples. Diffused lines
   # advance in pairs. Only the general filter publishes a final partial group.
   count = (width + 1) & 0xfffffffffffffffe

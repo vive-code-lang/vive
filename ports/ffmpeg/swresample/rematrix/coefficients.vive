@@ -2,30 +2,24 @@
 # FFmpeg libswresample/rematrix.c, Copyright (C) 2011–2012 Michael Niedermayer.
 import ../../../../core/std/ambient_f32.vive
 import ../../../../core/std/ambient_f64.vive
-import ../../../../core/std/native/float_to_int.vive
 
 places: word
 arithmetic wrapping
 namespace swr
 
-# Round in the caller's floating environment. A narrow C long or a missing
-# native conversion uses the host's exact lrintf result and exception flags.
-extern c round_coefficient bits -> n = ff_vive_swr_lrintf
+# lrintf rounds in the calling thread’s mode using the target’s C long width.
+private ambient round_coefficient f32.lrint
 
-private fn matrix_q15 x:f64 short_long -> n
+private fn matrix_q15 x:f64 -> n
   let narrowed:f32
   ambient_f32_from_f64 x narrowed?
-  if short_long == 0
-    invoke native_f32_rint_i64 narrowed raw else platform
-    return raw & 0xffffffff
-  platform:
-  bits = narrowed.bits
-  round_coefficient bits n?
+  invoke round_coefficient narrowed raw ?
+  return raw & 0xffffffff
 
 # Select internal-format coefficient storage for both ordinary folds and
 # the compensated single/pair/surround folds. Each output row restarts its
 # own quantization remainder. Channels retain their original input order.
-fn matrix_prepare row:bytes edit sparse flat native:mutbytes inputs mode short_long big clipping -> clip shift
+fn matrix_prepare row:bytes edit sparse flat native:mutbytes inputs mode big clipping -> clip shift
   let x scaled scale rem target delta integer next_rem:f64, narrow:f32
   fp.from_bits rem 0
   fp.from_bits scale 0x40e0000000000000
@@ -49,12 +43,12 @@ fn matrix_prepare row:bytes edit sparse flat native:mutbytes inputs mode short_l
         drop narrow, compact
       else
         ambient_f64_mul x scale scaled?
-        matrix_q15 scaled short_long fixed?
+        matrix_q15 scaled fixed?
         flat.u32(big)[i * 4] = fixed
         if i < inputs
           ambient_f64_add scaled rem target?
           drop(fixed)
-          matrix_q15 target short_long fixed?
+          matrix_q15 target fixed?
           native.u32(big)[i * 4] = fixed
           sext signed fixed 32
           ambient_f64_from_i32 signed integer?

@@ -87,17 +87,17 @@ private fn dither_thresholds depth x j absolute -> rd gd bd
   invoke sws_dither_8x8_73 blue ?
   return red, blue, red
 
-fn sws_dither_pixel table:bytes red green blue l x row absolute depth -> packed
+fn sws_dither_pixel table entries:bytes red green blue l x row absolute depth -> packed
   dr, dg, db = dither_thresholds(depth, x, row, absolute)?
   if depth >= 12 && depth <= 16
     r = table.u16le[(red + ((l + dr) << 1)) & 0xffffffff]?
     g = table.u16le[(green + ((l + dg) << 1)) & 0xffffffff]?
     b = table.u16le[(blue + ((l + db) << 1)) & 0xffffffff]?
-    return r | g | b
+    return sws_yuv_add_channels(entries, r, g, b, 0, 2)?
   r = table[(red + l + dr) & 0xffffffff]?
   g = table[(green + l + dg) & 0xffffffff]?
   b = table[(blue + l + db) & 0xffffffff]?
-  return r | g | b
+  return sws_yuv_add_channels(entries, r, g, b, 0, 1)?
 
 # The portable writer emits full pairs. After the final eight-pixel group,
 # FFmpeg invokes its four- and two-pixel writers separately; both restart
@@ -118,8 +118,8 @@ fn sws_yuv_dither y u v table entries:bytes edit dst:mutbytes depth sub width he
       if i + 1 == pairs && phase == 4
         phase = 0
       pair_y = y.u16le[yp + x]?
-      lo = sws_dither_pixel(table, red, green, blue, pair_y & 255, phase, j, absolute, depth)?
-      hi = sws_dither_pixel(table, red, green, blue, pair_y >> 8, phase + 1, j, absolute, depth)?
+      lo = sws_dither_pixel(table, entries, red, green, blue, pair_y & 255, phase, j, absolute, depth)?
+      hi = sws_dither_pixel(table, entries, red, green, blue, pair_y >> 8, phase + 1, j, absolute, depth)?
       if depth == 4
         dst[dp + i] = (lo | hi << 4) & 255
       else

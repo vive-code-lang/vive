@@ -27,5 +27,5 @@ package = Package(feature="swscale-output", patch="swscale/output/ffmpeg.patch",
                   additional_callers=((X86_CALLER, ()),),
                   caller_conditions=((X86_CALLER, "ARCH_X86"),),
                   caller_features=tuple((X86_CALLER, flags, roots) for flags, roots in FEATURES),
-                  native_patches=("filter-layout.patch",),
+                  native_patches=("filter-layout.patch", "loongarch/short-row.patch"),
                   native_options=("--enable-filter=scale,format",))

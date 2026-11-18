@@ -90,15 +90,18 @@ bool ff_vive_swk_clear(uint64_t r, uint64_t index)
 {
     swk_request(r)->c->cascaded_context[index]=NULL; return true;
 }
-bool ff_vive_swk_exponent(uint64_t r, uint64_t *value)
+bool ff_vive_swk_gamma_value(uint64_t r, uint64_t value)
 {
-    *value=av_double2int(swk_request(r)->c->gamma_value); return true;
+    swk_request(r)->c->gamma_value=av_int2double(value); return true;
+}
+bool ff_vive_swk_gamma_stage(uint64_t child)
+{
+    sws_internal(swk_child(child))->is_internal_gamma=1; return true;
 }
 bool ff_vive_swk_own_curve(uint64_t child, uint64_t inverse, uint64_t exponent, uint64_t *ready)
 {
     SwsInternal *c=sws_internal(swk_child(child));
     uint16_t **table=inverse?&c->inv_gamma:&c->gamma;
-    c->is_internal_gamma=1;
     *table=av_malloc(65536*sizeof(**table));
     *ready=!!*table;
     if (*table) av_assert0(vive_swk_curve((uint8_t *)*table,65536*sizeof(**table),exponent,HAVE_BIGENDIAN));
