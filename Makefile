@@ -143,7 +143,8 @@ test-core-host-integration:
 	$(PYTHON) core/tests/integration/initialization/check.py
 
 .PHONY: test-core-build-inputs
-test-core-build-inputs:
+test-core-build-inputs: core-native-c
+	$(PYTHON) core/tests/integration/native_artifacts_check.py
 	$(PYTHON) core/tests/integration/embedded_sources.py
 
 .PHONY: test-core-packages

@@ -1,0 +1,88 @@
+"""Incremental checked exports for a native consumer outside a Vive package.
+
+The compiler identifies source dependencies, lowered workers and C interfaces.
+Keep equal generated files in place so an ordinary depfile-based build sees
+the narrowest possible edit.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+import time
+
+from native_build_inputs import current, locked, publish_if_changed, remember
+
+
+def _export(native, directory, key, args, source=None, local=None, destinations=None, cwd=None):
+    cwd = Path(cwd or '.').absolute()
+    program = str(native)
+    if '/' not in program:
+        program = shutil.which(program) or program
+    program = str(cwd / program)
+    mode = 'export-local' if local else 'export-many'
+    directory = Path(directory).absolute()
+    manifest = directory / 'interfaces' / (key + '.json')
+    receipt = directory / '.vive' / (key + '.export.json')
+    profile = os.environ.get('VIVE_LOOP_PROFILE')
+    destinations = destinations or {}
+    args = list(map(str, args))
+    recipe = [program, str(cwd), mode, source, local, args, destinations, profile]
+    with locked(manifest):
+        if current(receipt, recipe):
+            return json.loads(manifest.read_bytes())
+        with tempfile.TemporaryDirectory(dir=directory) as temp:
+            stage = Path(temp)
+            interface = stage / 'interface.json'
+            started = time.time_ns()
+            cmd = [program, mode, '--interface', interface]
+            if local:
+                with (stage / local).open('wb') as output:
+                    subprocess.run([*cmd, *args], stdout=output, cwd=cwd, check=True)
+            else:
+                subprocess.run([*cmd, source, stage, *args], cwd=cwd, check=True)
+
+            metadata = json.loads(interface.read_bytes())
+            files = {}
+            for root in metadata['exports']:
+                names = [local] if local else root['files']
+                root['files'] = [destinations.get(name, name) for name in names]
+                files.update(zip(names, root['files']))
+            for original, name in files.items():
+                publish_if_changed(directory / name, (stage / original).read_bytes())
+            for optional in set(destinations.values()).difference(files.values()):
+                (directory / optional).unlink(missing_ok=True)
+            publish_if_changed(manifest, json.dumps(metadata).encode() + b'\n')
+
+        inputs = [program, *metadata['sources']]
+        if profile:
+            inputs.append(cwd / profile)
+        products = [manifest, *(directory / name for name in files.values())]
+        remember(receipt, recipe, inputs, products, started, bindings=metadata['sources'])
+        return metadata
+
+
+def export_many(native, source, directory, arguments, *, destinations=None, cwd=None):
+    """Build PROC SYMBOL pairs (or --public-prefix PREFIX) with nativeC flags.
+
+    destinations maps compiler file names to optional consumer-relative paths.
+    The first symbol identifies the output group in directory/interfaces/.
+    """
+    key = arguments[1]
+    if arguments[0] == '--public-prefix':
+        key = key + Path(source).stem
+    return _export(native, directory, key, arguments, source=str(source),
+                   destinations=destinations, cwd=cwd)
+
+
+def export_local(native, arguments, output, *, cwd=None):
+    """Materialize the export-local argument groups in one checked C include."""
+    output = Path(output)
+    return _export(native, output.parent, output.stem, arguments, local=output.name, cwd=cwd)
+
+
+def publish_header(directory, file, symbols):
+    """Compose a standalone caller header from generated entry and provider declarations."""
+    fragments = ((directory / f'{symbol}.abi.h').read_bytes() for symbol in symbols)
+    publish_if_changed(directory / file, b'\n'.join(fragments))
