@@ -14,6 +14,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
+| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, transfer, splitting and capacity operations |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -97,3 +98,18 @@ equal ranges do not merge nominals. Vendor `std/order.vive` beside the client.
 Each definition is self-contained for existing required package transport.
 [Manual boundary cases](../tests/stdlib/order/README.md) retain finite signed,
 unsigned, range and refusal qualification separately from any performance claim.
+
+## Owned word vectors
+
+`std.vector` uses the checked provider `core/std/vector_transfer.vive`. Vendor
+`vector.vive` alongside the application under `std/`, and supply that Core library
+when checking or exporting. Its opaque `Vector` has an explicit consuming
+`release`; `append` edits two distinct owned collections through the checked
+Source forwarding rule. `split_off` retains its original input and returns a
+separate vector only on success. Both outcomes require ordinary resource checks.
+
+The module declares word elements and full-word count/value boundaries. These are
+library transport contracts. Generic elements, borrowed views and length/capacity
+queries retain separate connectors. The current split application qualifies its
+own finite values and allocation cases; shrinking needs an observer that supports
+contraction before runtime coverage is claimed. See the vector test checkpoint.
