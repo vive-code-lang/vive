@@ -2,7 +2,7 @@
 #ifndef VIVE_J2KM_SIZE_ADAPTER_H
 #define VIVE_J2KM_SIZE_ADAPTER_H
 
-#include "size_abi.h"
+#include "vive_j2k_decoder.h"
 
 static inline Jpeg2000DecoderContext *j2km_size_context(uint64_t ctx)
 {

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Reversible and irreversible inverse multiple-component transforms (T.800 G).
+places: word
+arithmetic wrapping
+
+private ambient red f32.native_expr x0 + bits(0x3fb374bc) * x1
+private ambient green f32.native_expr x0 - bits(0x3eb031cf) * x1 - bits(0x3f36d1e1) * x2
+private ambient blue f32.native_expr x0 + bits(0x3fe2d0e5) * x1
+
+private fn scaled v factor -> y
+  n = v*factor + 32768
+  sar y n 16 32
+
+private fn undo_color kind x y z -> a b c
+  if kind == 1
+    sum = z + y
+    sar delta sum 2 32
+    g = x - delta
+    return g+z,g,g+y
+  if kind == 2
+    r = x + z + scaled(z,26345)?
+    g = x - scaled(y,22553)? - scaled(z,46802)?
+    v = x + 2*y + scaled(y,0xffffc5a2)?
+    return r,g,v
+  let l cb cr rf gf bf:f32
+  fp.from_bits l x ?
+  fp.from_bits cb y ?
+  fp.from_bits cr z ?
+  rf = red(l,cr)?
+  gf = green(l,cb,cr)?
+  bf = blue(l,cb)?
+  return rf.bits,gf.bits,bf.bits
+
+fn j2kd_mct l cb cr:mutbytes kind n big
+  for i in 0..n
+    p = i*4
+    a,b,c = undo_color(kind,Word(l.u32(big)[p]),Word(cb.u32(big)[p]),Word(cr.u32(big)[p]))?
+    l.u32(big)[p] = a & 0xffffffff
+    cb.u32(big)[p] = b & 0xffffffff
+    cr.u32(big)[p] = c & 0xffffffff

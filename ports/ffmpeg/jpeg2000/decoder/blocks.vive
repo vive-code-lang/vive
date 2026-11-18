@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Follow the wavelet pyramid in codestream order, one entropy context per tile.
+places: word
+arithmetic wrapping
+
+extern c select_component job i -> levels transform roi guard_bits = ff_vive_j2kd_select
+extern c level_at job n -> level bands precincts = ff_vive_j2kd_level
+extern c band_at job level n subband -> band x y nonempty exponent = ff_vive_j2kd_band
+extern c bad_precision job magnitude = ff_vive_j2kd_bad_precision
+extern c precinct_at band n -> precinct count = ff_vive_j2kd_precinct
+extern c block_at precinct n -> block x y width height ht = ff_vive_j2kd_block
+extern c decode_mq job block width height orientation roi magnitude -> coded = ff_vive_j2kd_mq
+extern c decode_ht job block width height roi magnitude -> coded = ff_vive_j2kd_ht
+extern c dequantize job band block x y transform magnitude = ff_vive_j2kd_dequant
+extern c reconstruct_component job transform = ff_vive_j2kd_reconstruct
+
+private fn decode_band job band bx by orientation magnitude transform roi precincts -> coded
+  have = 0
+  for i in 0..precincts
+    precinct,count = precinct_at(band,i)?
+    for j in 0..count
+      block,x,y,w,h,ht = block_at(precinct,j)?
+      used = 0
+      if ht
+        used = decode_ht(job,block,w,h,roi,magnitude)?
+      else
+        used = decode_mq(job,block,w,h,orientation,roi,magnitude)?
+      if used
+        have = 1
+        dequantize(job,band,block,x-bx,y-by,transform,magnitude)?
+  return have
+
+fn j2kd_blocks job components unsupported -> status
+  for c in 0..components
+    levels,transform,roi,guards = select_component(job,c)?
+    subband,have = 0,0
+    for res in 0..levels
+      level,bands,precincts = level_at(job,res)?
+      for b in 0..bands
+        band,x,y,nonempty,exponent = band_at(job,level,b,subband)?
+        subband += 1
+        if nonempty
+          # Rec. T.800, E-2. A zero sum produces the signed value -1.
+          magnitude = exponent + guards - 1
+          if exponent + guards > 32
+            bad_precision(job,magnitude)?
+            return unsupported
+          orientation = b + (res != 0)
+          used = decode_band(job,band,x,y,orientation,magnitude,transform,roi,precincts)?
+          have |= used
+    if have
+      reconstruct_component(job,transform)?
+  return 0

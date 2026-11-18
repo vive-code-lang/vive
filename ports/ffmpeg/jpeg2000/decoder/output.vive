@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Component transform compatibility, destination layout and DC level shift.
+import ../geometry/grid.vive
+import blocks.vive
+places: word
+arithmetic wrapping
+
+extern c plane job i -> transform x0 y0 x1 y1 = ff_vive_j2kd_plane
+extern c mismatch job coords = ff_vive_j2kd_mismatch
+extern c transform_color job which count = ff_vive_j2kd_transform
+extern c destination job -> planar pixelsize precision full ix iy = ff_vive_j2kd_destination
+extern c source_shape job i -> dx dy channel depth = ff_vive_j2kd_source
+extern c write_plane job i plane x y width height step depth precision wide floating = ff_vive_j2kd_write
+private ambient round_sample f32.lrint
+
+private fn color job
+  t,a,b,c,d = plane(job,0)?
+  for i in 1..3
+    transform,x0,y0,x1,y1 = plane(job,i)?
+    if t != transform
+      mismatch(job,0)?
+      return
+    if x0 != a || x1 != c || y0 != b || y1 != d
+      mismatch(job,1)?
+      return
+  transform_color(job,t,(c-a)*(d-b))?
+
+fn j2kd_tile job components mct unsupported -> status
+  rc = j2kd_blocks(job,components,unsupported)?
+  if rc return rc
+  if mct
+    color(job)?
+  planar,channels,precision,full,ix,iy = destination(job)?
+  wide = precision > 8
+  used = precision
+  if !wide
+    used = 8
+  else if full
+    used = 16
+  step = if planar then 1 else channels
+  for i in 0..components
+    t,a,b,c,d = plane(job,i)?
+    if c > a && d > b
+      dx,dy,channel,depth = source_shape(job,i)?
+      dest = if channel then channel-1 else i
+      z = 0
+      if planar
+        z = if channel then channel-1 else components-1
+        dest = 0
+      x = a - j2k_ceil_div(ix,dx)?
+      y = b - j2k_ceil_div(iy,dy)?
+      write_plane(job,i,z,x*step+dest,y,c-a,d-b,step,depth,used,wide,t==0)?
+  return 0
+
+fn j2kd_pixels src:bytes dst:mutbytes start pitch width height step depth precision wide floating big
+  center = 1 << ((depth-1) & 31)
+  top = (1 << (depth & 31)) - 1
+  shift = (precision-depth) & 31
+  pos = 0
+  line = start
+  for y in 0..height
+    out = line
+    for x in 0..width
+      n = Word(src.u32(big)[pos])
+      if floating
+        let f:f32
+        fp.from_bits f n ?
+        n = round_sample(f)?
+      pos += 4
+      v = (n + center) & 0xffffffff
+      if v >> 31
+        v = 0
+      else
+        v = min(v,top)
+      v <<= shift
+      if wide
+        dst.u16(big)[out] = v & 65535
+      else
+        dst[out] = v & 255
+      out += step
+    line += pitch
