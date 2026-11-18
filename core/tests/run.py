@@ -1,0 +1,91 @@
+"""Build the prerequisites of the selected Core checks together, then run their independent clients."""
+import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import time
+
+CORE = Path(__file__).resolve().parents[1]
+ROOT = CORE.parent
+INTEGRATION = CORE / 'tests/integration'
+LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop*.lean'))]
+
+# Build targets include compile-time unit checks. Every integration runs fresh.
+SUITES = {
+    'core-word-unit': (['+unit.WordSSA'], []),
+    'core-byte-unit': (['+unit.Difference'], []),
+    'core-loop-unit': (LOOP_UNITS, []),
+    'core-byte-integration': (['nativeC', 'declarations'], ['fixed_byte_reads.py', 'named_byte_fields.py']),
+    'core-source-forms': (['vive', 'nativeC'], [
+        'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
+        'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
+    ]),
+    'core-host-integration': (['nativeC', '+unit.HostTransport'], [
+        'host_views.py', 'host_storage/check.py',
+        'host_text/check.py', 'scan_views.py', 'initialization/check.py',
+    ]),
+    'core-linked-calls': (['vive', 'nativeC', 'declarations'], [
+        'linked_calls.py', 'requirements/check.py', 'place_values/check.py',
+    ]),
+    'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [
+        ('checked_optimizer/OrderedMaps.lean', '../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive'),
+        'ordered_loops/Guards.lean',
+        ('loop_plans/Reference.lean', '../benchmarks/studies/core/checked_lanes/fixtures/byte/multiview.vive'),
+        'loop_plans/AffineExits.lean', 'loop_plans/CallAccess.lean', 'loop_storage.lean',
+        ('loop_affine/Plans.lean', 'tests/integration/loop_affine/kernels.vive'),
+        'loop_affine/check.py', 'loop_affine/rank.py', 'loop_qualification/refusing_nest.py',
+        'loop_qualification/linear_fold.py', 'ambient_region/check.py', 'loop_qualification/overlap.py',
+        'loop_plans/motion.py', 'ordered_loops.py', 'loop_profile.py', 'typed_lanes/check.py',
+        'channel_recurrences/check.py', 'loop_report.py',
+    ]),
+    'stdlib-storage': (['nativeC'], [CORE / 'std/tests/storage/check.py']),
+    'stdlib-collections': (['nativeC'], [CORE / 'std/tests/collections/check.py']),
+}
+
+
+def run_client(client):
+    path, args = (client[0], client[1:]) if isinstance(client, tuple) else (client, ())
+    path = INTEGRATION / path
+    if path.suffix == '.lean':
+        command = ['lake', 'env', 'lean', '--run', path.relative_to(CORE), *args]
+        cwd = CORE
+    else:
+        command = [sys.executable, path]
+        cwd = ROOT
+    start = time.monotonic()
+    proc = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    return path.relative_to(CORE), time.monotonic() - start, proc
+
+
+def main(names):
+    build = []
+    clients = []
+    for name in names:
+        suites = ('core-loop-unit', 'core-loop-integration') if name == 'core-loops' else (name,)
+        for suite in suites:
+            targets, cases = SUITES[suite]
+            build.extend(targets)
+            clients.extend(cases)
+    start = time.monotonic()
+    code = subprocess.call(['lake', 'build', *dict.fromkeys(build)], cwd=CORE)
+    if code:
+        return code
+    built = time.monotonic()
+    print(f'Build and Lean unit checks in {built - start:.2f}s', flush=True)
+    # Resolve the host compiler before lake env prepends its own toolchain.
+    cc = os.environ.get('CC', 'cc')
+    os.environ['CC'] = shutil.which(cc) or cc
+    with ThreadPoolExecutor(max_workers=os.cpu_count()) as pool:
+        jobs = [pool.submit(run_client, client) for client in dict.fromkeys(clients)]
+        for job in as_completed(jobs):
+            path, seconds, proc = job.result()
+            print(f'{path} exited {proc.returncode} in {seconds:.2f}s\n{proc.stdout}', flush=True)
+            code = code or proc.returncode
+    print(f'{len(jobs)} clients in {time.monotonic() - built:.2f}s')
+    return code
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

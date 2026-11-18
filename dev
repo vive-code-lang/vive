@@ -14,15 +14,14 @@ ROOT = Path(__file__).resolve().parent
 CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
 
-TARGETS = {
-    'bounds': ['test-core-byte-unit', 'test-core-byte-integration'],
-    'words': ['test-core-word-unit'],
-    'loops': ['test-core-loops'],
-    'calls': ['test-core-linked-calls'],
-    'source': ['test-core-source-forms'],
-    'host': ['test-core-host-integration'],
-    'stdlib': ['test-stdlib-storage', 'test-stdlib-collections'],
-    'surface': ['test-surface'],
+CORE_SUITES = {
+    'bounds': ['core-byte-unit', 'core-byte-integration'],
+    'words': ['core-word-unit'],
+    'loops': ['core-loops'],
+    'calls': ['core-linked-calls'],
+    'source': ['core-source-forms'],
+    'host': ['core-host-integration'],
+    'stdlib': ['stdlib-storage', 'stdlib-collections'],
 }
 
 
@@ -32,7 +31,8 @@ def main():
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('build', help='build the Core and Surface compilers and C exporter')
     check = commands.add_parser('check', help='run a focused development suite')
-    check.add_argument('layer', choices=[*TARGETS, 'optimizer'])
+    check.add_argument('layer', choices=[*CORE_SUITES, 'surface', 'optimizer'])
+    check.add_argument('more', nargs='*', metavar='LAYER', help='additional Core or stdlib suites sharing this build')
     check.add_argument('--match', help='run only Surface unittest names matching this pattern')
     check.add_argument('--test', metavar='MODULE[.CLASS[.METHOD]]',
                        help='run one Surface unittest target in the current Python environment')
@@ -132,6 +132,13 @@ def run_command(args, parser, resolved, tools):
             parser.error('--test selects a Surface unittest')
         if args.match and args.layer != 'surface':
             parser.error('--match filters Surface unittest names')
+        layers = [args.layer, *args.more]
+        if all(layer in CORE_SUITES for layer in layers):
+            suites = [suite for layer in layers for suite in CORE_SUITES[layer]]
+            run([python, CORE/'tests/run.py', *suites])
+            return
+        if args.more:
+            parser.error('combinable layers are ' + ', '.join(CORE_SUITES))
         if args.layer == 'surface':
             # Receiver fixtures compare canonical paths, including their temporary roots.
             env['TMPDIR'] = str(Path(tempfile.gettempdir()).resolve())
@@ -157,13 +164,13 @@ def run_command(args, parser, resolved, tools):
                 run([python, '-m', 'unittest', 'discover', '-s', 'surface/tests', '-p', 'test_*.py',
                      '-k', args.match])
                 return
+            run(['make', 'test-surface', f'PYTHON={python}'])
+            return
         if args.layer == 'optimizer':
             run([resolved, 'build', 'vive', 'nativeC', 'packageCore'], CORE)
             run([resolved, 'env', 'lean', '--run', 'tests/integration/checked_optimizer/Decisions.lean',
                  'tests/integration/checked_optimizer/accesses.vive'], CORE)
             run([python, CORE/'tests/integration/optimizer_tools.py'])
-        else:
-            run(['make', *TARGETS[args.layer], f'PYTHON={python}'])
         return
     targets = [] if args.command == 'signature' else ['vive']
     if args.command == 'signature' or (args.command == 'probe' and args.surface):
