@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import plan_fields.vive
+
+# Within each response group, fields with a later conflict form a prefix.
+# Begin at (first, first), then resume at (left, right + 1) after each report.
+fn point_conflict_pair plan:Plan first second:word -> left right:word
+  n = plan.fields.len
+  i = first
+  if first == second
+    if first != 0 && plan.fields[first - 1].has_conflict return n, n
+  else
+    field = plan.fields[first]
+    j, found = point_next_variant(plan, field, second)?
+    if found return first, j
+    i += 1
+  candidate = plan.fields[i]
+  if candidate.has_conflict return i, candidate.next_variant
+  return n, n

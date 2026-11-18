@@ -44,45 +44,63 @@ private def declarations (units : List Unit) : Result Declarations.Interface := 
   let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
   return Declarations.ofChecked checked rows
 
+/-- Feed dependency declarations into the same signature scope as source files.
+    Final package visibility includes the shared module interface's restrictions. -/
+private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
+  let mut calls := {}
+  for dep in deps do
+    let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
+      if m.signature.isPrivate then none else some m.signature.name)
+    for file in dep.headers do
+      for d in file.declarations do
+        let some p := d.procedure | continue
+        let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
+        if d.isPrivate then calls := calls.hide name d.header
+        else if publicNames.contains name then calls := calls.insert name c
+  return calls
+
 private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source.Module × List String × Surface.Package.Prepared) := do
   let root ← IO.FS.realPath r.directory
   let dir := root.toString ++ "/"
+  let mut choices := {}
+  for (a,b) in r.providers do
+    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
   let specs := r.logicalModules.getD []
   let prepared ← if specs.isEmpty then pure {} else do
-    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD [])
+    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices
     let provider ← if inputs.usesProvider then
       pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
     else pure none
     IO.ofExcept (Surface.Package.prepare inputs provider)
   let mut modules := #[]
   let mut mapped := #[]
-  let mut paths := prepared.paths ++ (r.sources.map (dir ++ ·) ++ r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
-  let mut logical : Std.HashMap String Surface.Package.SourceInfo := {}
+  let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
+  let mut logical : Std.HashMap String (Surface.Package.SourceInfo × Surface.Package.Names) := {}
   for info in prepared.infos do
-    logical := logical.insert (← IO.FS.realPath (root / info.disk)).toString info
+    let ctx ← IO.ofExcept (info.names prepared.scope)
+    logical := logical.insert (← IO.FS.realPath (root / info.disk)).toString (info,ctx)
   let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
-  let mut choices := {}
-  for (a,b) in r.providers do
-    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
   let mut supplied := []
   for (disk,text) in prepared.coreText do
     supplied := ((← IO.FS.realPath (root / disk)).toString,text) :: supplied
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
-  let mut files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices
-  for (disk,frame) in prepared.frames do
-    let p := (← IO.FS.realPath (root / disk)).toString
-    files := {files with surfaceModules := files.surfaceModules.insert p frame}
-  for path in files.sourcePaths do
+  let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
+  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+    (seed := ← IO.ofExcept (dependencyCalls deps)) (symbol := symbol)
+  let mut frameImports := files.frameImports
+  for (path,_,ctx) in logical do
+    if let some env := frameImports[path]? then
+      let calls := prepared.frameScope ctx files.publicCalls env.calls
+      frameImports := frameImports.insert path {env with calls}
+  let files := {files with frameImports}
+  paths := paths ++ files.sourcePaths
+  for (path,src) in files.texts do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
-    paths := paths.push path
-  for (path,src) in files.texts do
     let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
-    for dep in m.imports do
-      if dep.endsWith ".vive" then paths := paths.push (((System.FilePath.mk path).parent.getD ".") / dep).toString
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
-    if let some info := logical[path]? then
-      let m ← IO.ofExcept (Surface.Package.linkCore prepared.scope info m)
+    if let some (info,ctx) := logical[path]? then
+      let m ← IO.ofExcept (Surface.Package.linkCore ctx m)
       mapped := mapped.push (info,m)
       modules := modules.push m
     else modules := modules.push m
@@ -139,8 +157,13 @@ private def run (mode input output : String) : IO PUnit := do
       let ranges := rules.filterMap fun c =>
         let entry := c.ranges.filter (·.when == "entry")
         if !entry.isEmpty && clientNames.contains c.name then some (c.name,toJson entry) else none
+      let mut missingCalls : Std.HashSet String := {}
+      for m in modules do
+        for d in m.declarations do
+          for name in d.missingCalls?.getD [] do
+            missingCalls := missingCalls.insert name
       pure <| (toJson result).mergeObj (Json.mkObj [("files",toJson paths),("logical",prepared.logical),
-        ("logicalUses",toJson prepared.uses),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
+        ("logicalUses",toJson prepared.uses),("missingCalls",toJson missingCalls.toList),("entryRanges",Json.mkObj ranges),("clientSignatures",Json.mkObj clients)])
     | "refresh" => do
       let paths : List String ← read input
       let source :: imports := paths | throw (IO.userError "missing package for summary refresh")

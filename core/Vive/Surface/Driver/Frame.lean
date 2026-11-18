@@ -15,9 +15,8 @@ structure Input where
   files : Source.Files
   checked : Core.Checked
 
-/-- A framed module has physical file imports. Load and check their captured
-    implementations through the same path used by Core and package clients. -/
-private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
+/-- Capture physical file imports through the same loader as Core and package clients. -/
+def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
   let dir := entry.parent.getD "."
   let mut supplied := [(entry.toString,text)]
@@ -25,7 +24,18 @@ private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
     for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
       let actual ← ModuleGraph.overlayPath (dir / name)
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  let files ← Source.load entry supplied
+  Source.load entry supplied
+
+def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
+  let files ← capture path text r
+  let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
+  let m ← IO.ofExcept (files.moduleAt origin source)
+  let name ← IO.ofExcept (Frame.moduleName path.toString text)
+  return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
+    json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
+
+private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
+  let files ← capture path text r
   let modules ← IO.ofExcept files.modules
   let checked ← IO.ofExcept (Compiler.check modules)
   let some root := modules.head? | throw (IO.userError "missing frame module")
@@ -43,13 +53,19 @@ private def api (i : Input) (name : Option String) : Except String Json := do
     | some n => pure #[← entryDecl i n]
     | none => pure (i.root.declarations.filter fun d => !d.isPrivate && d.procedure.isSome)
   let contract := json [("profile","frame"),("module",i.name),
-    ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson (d.words.drop 2))]))]
+    ("functions",.arr (ds.map fun d => json [("name",d.procedure.get!.name),("frame",toJson d.frameWords)]))]
   return contract.setObjVal! "fingerprint" (toJson (apiFingerprint contract))
 
 private def emitted (p : Export.Product) := json [
   ("core",p.text),("core_entry",p.entry),("mappings",.arr p.mapping)]
 
 private def inputText (val : Json) : String := val.getStr?.toOption.getD val.compress
+
+private def forward (target : Source.Declaration) (alias : String) : Source.Declaration :=
+  let proc := target.procedure.get!
+  { header := {target.header with words := ["proc", alias] ++ target.frameWords}
+    body := #[{target.header with words := ["tail", proc.name]}]
+    procedure := some {proc with name := alias} }
 
 /-- Aliases use an ordinary tail call with the exact source frame. For a
     relocated output, imports continue to resolve to the same physical files. -/
@@ -59,7 +75,6 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
   let alias := alias.getD name
   if alias != name && i.root.declarations.any (·.procedure.any (·.name == alias)) then
     failAt (i.root.file.getD "<source>") (Site.atPosition root.header.number 1) "S_DUPLICATE" s!"export name {alias} is already in the module"
-  let site := root.header
   let original := FilePath.mk (i.root.file.getD "")
   if let some args := bound then
     let hasMain := i.root.declarations.any (·.procedure.any (·.name == "main"))
@@ -75,9 +90,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
       if hasMain then
         d := {d with body := ← d.body.mapM rewrite, header := ← rewrite d.header}
         if d.procedure.any (·.name == "main") then
-          let idx := if d.isPrivate || d.header.words.head? == some "policy" then 2 else 1
-          d := {d with header := {d.header with words := d.header.words.set idx inner},
-                       procedure := some {d.procedure.get! with name := inner}}
+          d := d.renameProcedure inner
       if let ["import",dep] := d.header.words then
         if dep.endsWith ".vive" || dep.contains '/' then d := {d with header := {d.header with words := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
       ds := ds.push d
@@ -87,11 +100,7 @@ private def product (i : Input) (out : FilePath) (name : String) (alias : Option
     | ["import",dep] => if !(dep.endsWith ".vive" || dep.contains '/') then d else {d with header := {d.header with words := ["import",Program.relativeImport (original.parent.getD "." / dep) out]}}
     | _ => d
   if alias != name then
-    let wrapper := {root with
-      procedure := some {root.procedure.get! with name := alias}
-      header := {site with words := root.words.set 1 alias}
-      body := #[{site with words := ["tail",name]}]}
-    ds := ds.push wrapper
+    ds := ds.push (forward root alias)
   return Export.render alias ds
 
 /-- Physical file imports share the same captured paths as recursive Core loading. -/
@@ -102,7 +111,7 @@ private def graph (i : Input) : IO Json := do
   let texts := Std.HashMap.ofList i.files.sourceTexts
   let mut links := #[(root.fileName.getD "",root.toString)]
   for (path,_) in i.files.texts do
-    if let some m := i.files.surfaceModules[path]? then
+    if let some m := i.files.declaredModule? path then
       for d in m.declarations do
         if let ["import",dep] := d.words then
           if dep.endsWith ".vive" || dep.contains '/' then
@@ -139,13 +148,9 @@ def handle (path : String) (text : String) (op : String) (r : Json) : IO Json :=
         let d ← entryDecl i n
         let relative := if (field? r "outputDir").isSome then Program.relativeImport (FilePath.mk i.root.file.get!) out else i.root.file.get!
         let dep : Source.Declaration := {header := {d.header with words := ["import",relative]}}
-        let wrapper := {d with
-          header := {d.header with words := d.words.set 1 target}
-          body := #[{d.header with words := ["tail",n]}]
-          procedure := some {d.procedure.get! with name := target}}
         if i.root.declarations.any (·.procedure.any (·.name == target)) then
           failAt path (Site.atPosition d.header.number 1) "S_DUPLICATE" s!"bundle symbol {target} already exists"
-        pure (Export.render target #[dep,wrapper])
+        pure (Export.render target #[dep,forward d target])
       else product i out n none
       return (emitted p).mergeObj (json [("entry",n),("api",← IO.ofExcept (api i (some n)))])
     return json [("entries",.arr rows),("bindings",json []),("profile","frame"),("core_admission","checked")]

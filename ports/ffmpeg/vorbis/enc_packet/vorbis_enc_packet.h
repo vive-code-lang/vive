@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * FFmpeg native Vorbis encoder, copyright (c) 2006 Oded Shimon. */
-#include "vorbis_checked.h"
-#include "vorbis_enc_packet_abi.h"
+#include "vorbisenc_checked.h"
 #include "libavutil/intfloat.h"
 
 typedef struct VorbisEncodePacket {

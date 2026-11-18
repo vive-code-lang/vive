@@ -2,7 +2,7 @@
 #ifndef VIVE_DEFRADB_REST_POINT_PLAN_H
 #define VIVE_DEFRADB_REST_POINT_PLAN_H
 
-#include "../natural_graphql_point/request.h"
+#include "../natural_graphql_point/point.h"
 #include <stdio.h>
 
 struct collection;
@@ -15,12 +15,13 @@ struct point_name {
 
 struct point_field {
     struct point_name response, source;
-    size_t ordinal, wire_offset;
+    uint16_t ordinal;
+    uint8_t has_conflict;
+    uint32_t next_variant; // Exclusive run end in a permutation of 16-bit ordinals.
     uint64_t selection;
 };
 
 struct point_plan {
-    struct point_name wire;
     const uint8_t *doc;
     uint8_t flags;
     uint64_t offset, limit;

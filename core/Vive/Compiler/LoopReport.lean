@@ -34,6 +34,7 @@ private structure View where
   profile : String
   selection : Selection worker.proc worker.storedWords
   admittedByteLoans : Bool
+  arithmetic : Optimizer.ArithmeticRegion.Assessment
   intervalStores : List Ty := []
 
 private def views (program graph : Checked) (r : Request) (policy : PolicyFile) (options : Optimizer.Options) : Result (List View) := do
@@ -43,7 +44,7 @@ private def views (program graph : Checked) (r : Request) (policy : PolicyFile) 
   let kernels := tables.mapSuccess LinearByteFold.Analysis.ofWords
   let plan := entry.lowering.planWorkers (tables.words entry.lowering.graph) kernels.find?
   return plan.workers.flatMap fun w =>
-    (w.loopSelections r.goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.layout.runStores⟩
+    (w.loopSelections r.goal).map fun (profile,s) => ⟨w.toProcedure,profile,s,w.admittedByteLoans,w.arithmetic,w.layout.runStores⟩
 
 private def describe (view : View) (o : Offer view.worker.proc view.worker.storedWords) : Report.Recipe := Id.run do
   let w := view.worker
@@ -52,7 +53,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
   let arg := fun (a : Arg) => match a with | .reg i => slot i | .lit n => toString n
   let fixed := fun (values : List (Nat × UInt64)) => values.map fun (i,n) => s!"{slot i} = {n}"
   let extent := fun (s : Span) =>
-    let unit := if (w.proc.code[s.pc]?.bind Optimizer.Access.atInstr).any (·.kind == .words) then "word(s)" else "byte(s)"
+    let unit := match (Optimizer.Access.atInstr w.proc.code[s.pc]!).map (·.kind) with
+      | some .words => "word(s)"
+      | some .bytes => "byte(s)"
+      | _ => "element(s)"
     s!"{slot s.view} covers {s.width} {unit} per lap at ^{s.pc}"
   let recipe := fun label guards => ({label,guards} : Report.Recipe)
   match o.implementation with
@@ -119,14 +123,8 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
     let fitted := v.fittedMap || v.fittedReduction
     let mut guards := [if fitted then "nonempty fitted prefix" else s!"at least {o.cost.lanes} complete lanes"] ++
       v.spans.map (fun span => s!"{window span} covers the prefix")
-    if v.needsBacking then
-      if let some (dst,_) := v.body.store then
-        guards := guards ++ v.body.reads.toList.eraseDups.filterMap fun src => do
-          guard (v.needsSeparation src.view view.admittedByteLoans)
-          if fitted || !src.unitByte || !dst.unitByte || v.body.readsAfterStore then
-            return s!"parallel execution requires disjoint byte envelopes for {window src} and {window dst}"
-          guard (src != dst)
-          return s!"identical or disjoint lane windows for {window src} and {window dst}"
+    let laneOutput := Report.LaneOutput.ofPlan? v view.admittedByteLoans
+    if let some output := laneOutput then guards := guards ++ output.guards slot
     if !fitted && !v.body.tests.isEmpty then
       guards := guards ++ [s!"all {v.body.tests.size} checked predicate(s) pass in every lane before committing, otherwise resume at ^{v.header}"]
     let label := if v.fittedMap then
@@ -135,7 +133,7 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         else "fitted strided map"
       else if v.fittedReduction then "fitted reduction"
       else if v.reductions.isEmpty then "grouped lanes" else "grouped reduction"
-    return recipe label (some guards)
+    return {label, guards := some guards, laneOutput}
   | .channels p =>
     return recipe s!"independent channels ({p.bits}-bit arithmetic, {p.carried.size} carried values)"
       (some ["whole fitted samples, identical or disjoint view windows, scalar continuation for remaining channels"])
@@ -185,6 +183,11 @@ private def accessFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
       ("entryWindow",encode (w.loops.entryBounds.contains pc)),
       ("ordinary",encode (w.inBounds pc .ordinary)), ("guarded",encode (w.inBounds pc .guarded)),
       ("full",encode (w.inBounds pc .full))])
+
+private def arithmeticJSON (v : View) : JsonOutput.Value :=
+  encode (v.arithmetic.report?.map fun reason => object [
+    ("eligible",encode v.arithmetic.plan?.isSome), ("reason",encode reason),
+    ("sites",encode (v.arithmetic.sites.map fun (pc,detail) => Report.siteJSON v.worker.proc pc detail))])
 
 private def storageFacts (w : Optimizer.Procedure) : JsonOutput.Value :=
   encode (w.loops.storage.sites.map fun s =>
@@ -247,6 +250,7 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
         ("callSpecialization", object ((v.worker.callContext.map fun c => [
           ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
           ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork)]).getD [])),
+        ("arithmeticRegion",arithmeticJSON v),
         ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info
@@ -257,6 +261,12 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
       for v in rows do
         let origin := ((source v.worker.proc.decl.name).map spelled).getD v.worker.proc.decl.name
         write s!"[{v.profile}, {origin}] {Report.text v.worker.proc v.worker.loops.info (factLookup v.worker) v.selection (describe v)}"
+        if let some reason := v.arithmetic.report? then
+          let status := if v.arithmetic.plan?.isSome then "eligible" else "declined"
+          let sites := v.arithmetic.sites
+          let summary := if sites.any (·.2 == reason) then "" else ", " ++ reason
+          write s!"  arithmetic region {status}{summary}"
+          for (pc,detail) in sites do write ("    " ++ Report.siteText v.worker.proc pc detail)
         unless v.worker.loops.entryBounds.isEmpty do
           let sites := v.worker.loops.entryBounds.toList.mergeSort (· < ·)
           write ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))

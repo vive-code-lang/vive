@@ -3,8 +3,6 @@
 #include "application.h"
 #include "point_plan.h"
 #include "../natural_graphql_window/window.h"
-#include "../natural_graphql_point/point.h"
-#include "../natural_graphql_point/request.h"
 #include "../natural_rest/reply.h"
 
 #include <stdlib.h>
@@ -14,16 +12,11 @@ static bool write_name(FILE *out, struct point_name name) {
     return fprintf(out, "\"%.*s\":", (int)name.size, (const char *)name.data) >= 0;
 }
 
-static bool same_name(struct point_name a, struct point_name b) {
-    return a.size == b.size && !memcmp(a.data, b.data, a.size);
-}
-
 static bool write_row(FILE *out, const struct point_plan *root, const uint8_t *doc, const struct frame *view) {
     const struct schema *schema = &root->collection->schema;
     if (fputc('{', out) == EOF) return false;
-    for (size_t i = 0; i < root->field_count; ++i) {
+    for (size_t i = 0; i < root->field_count; i = root->fields[i].next_variant) {
         const struct point_field *field = &root->fields[i];
-        if (i && same_name(field->response, root->fields[i - 1].response)) continue;
         if (i && fputc(',', out) == EOF) return false;
         if (!write_name(out, field->response)) return false;
         // Each of the 64 text bytes can expand to one six-byte JSON escape.

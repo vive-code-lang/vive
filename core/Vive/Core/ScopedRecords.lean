@@ -62,17 +62,26 @@ def Record.pairRoots? (r : Record) (records : List Record) (args : List Ty) : Op
   guard (a != .mutbytes && b != .mutbytes)
   return (a, b)
 
-/-- A mutable descriptor may cross a call only with all live positions on it.
-    The callee then checks their lifetimes before any byte store. -/
-def ScopedRecords.coversMutableLoans (state : Array SlotState) (root : Nat) (passed : List Nat) : Bool :=
-  (List.range state.size).all fun i => !state[i]!.retains root || passed.contains i
+/-- Check the authority for every outstanding loan of an exclusive descriptor.
+    Calls account for the positions handed to the callee. A position provider
+    can account for the windows it explicitly lends back to its caller. -/
+def ScopedRecords.coversMutableLoans (state : Array SlotState) (root : Nat) (permits : Nat → Bool) : Bool :=
+  (List.range state.size).all fun i => !state[i]!.retains root || permits i
 
-theorem ScopedRecords.covered_mutable_position {state : Array SlotState} {root i : Nat} {passed : List Nat}
-    (covered : coversMutableLoans state root passed = true) (valid : i < state.size)
-    (held : state[i]!.retains root = true) : passed.contains i = true := by
+theorem ScopedRecords.covered_mutable_position {state : Array SlotState} {root i : Nat} {permits : Nat → Bool}
+    (covered : coversMutableLoans state root permits = true) (valid : i < state.size)
+    (held : state[i]!.retains root = true) : permits i = true := by
   unfold coversMutableLoans at covered
   have result := List.all_eq_true.mp covered i (List.mem_range.mpr valid)
   simpa [held] using result
+
+/-- A fresh position needs sole access. An incoming position can be restored
+    alongside byte results declared on its exact descriptor. Such results are
+    vacant on entry and retain the descriptor at the call site. -/
+def ScopedRecords.canPackMutable (state : Array SlotState) (slot : Nat → Slot) (dst root : Nat) : Bool :=
+  !SlotState.hasLoan state root ||
+    ((slot dst).live && coversMutableLoans state root fun i =>
+      (slot i).ty.isByteView && (slot i).exactRoot? == some (slot root).name)
 
 inductive ScopedRoots where
   | single (root : Ty)

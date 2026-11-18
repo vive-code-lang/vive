@@ -1,4 +1,5 @@
 import Vive.Core.IR.Declarations
+import Vive.Source.Visibility
 
 /-! Source locations and procedure names shared by the parser and checker. -/
 namespace Vive.Core
@@ -25,12 +26,12 @@ structure ProcedureScope where
   procs : List Proc
   locals : Std.HashMap (String × String) Proc := {}
   publics : Std.HashMap String Proc := {}
-  names : Std.HashSet String := {}
+  names : Std.HashMap String String := {}
 
 private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope × Std.HashSet String) := do
   let mut locals : Std.HashMap (String × String) Proc := {}
   let mut publics : Std.HashMap String Proc := {}
-  let mut names : Std.HashSet String := {}
+  let mut names : Std.HashMap String String := {}
   let mut shared : Std.HashSet String := {}
   for p in procs do
     let key := (p.origin, p.name)
@@ -39,7 +40,7 @@ private def ProcedureScope.index (procs : List Proc) : Result (ProcedureScope ×
     locals := locals.insert key p
     if !p.isPrivate then publics := publics.insert p.name p
     if names.contains p.name then shared := shared.insert p.name
-    else names := names.insert p.name
+    else names := names.insert p.name p.location
   return (⟨procs, locals, publics, names⟩, shared)
 
 def ProcedureScope.checkNames (procs : List Proc) : Result Unit := do
@@ -72,15 +73,30 @@ def ProcedureScope.addImports (scope : ProcedureScope) (procs : List Proc) : Res
     if ids.contains d.name then throw s!"{d.location}: duplicate linked procedure '{d.name}'"
     ids := ids.insert d.name
     out := {out with
-      names := out.names.insert d.name
+      names := out.names.insert d.name d.location
       publics := if d.isPrivate then out.publics else out.publics.insert d.name d}
   return {out with procs := scope.procs ++ procs}
+
+private def ProcedureScope.privateReason? (scope : ProcedureScope) (origin name : String) : Option String := do
+  let location ← scope.names[name]?
+  if scope.locals.contains (origin, name) || scope.publics.contains name then none
+  else some (Source.privateMemberMessage "procedure" name location)
 
 def ProcedureScope.resolve (scope : ProcedureScope) (origin name : String)
     (kind := "procedure") : Result Proc := do
   if let some d := scope.locals[(origin, name)]? then return d
   if let some d := scope.publics[name]? then return d
-  if scope.names.contains name then throw s!"procedure '{name}' is private to its module"
+  if let some reason := scope.privateReason? origin name then throw reason
   throw s!"unknown {kind} '{name}'"
+
+/-- A bare statement can spell a built-in operation and a private procedure.
+    Only look for the latter when explaining a failed instruction. -/
+def Check.atStatement (scope : ProcedureScope) (origin : String) (line : Line) (r : Result α) : Result α :=
+  r.mapError fun msg =>
+    let name := ((line.words.headD "").splitOn "<").head!
+    let context := match scope.privateReason? origin name with
+      | some reason => s!"{msg}. For a procedure call, {reason}"
+      | none => msg
+    s!"{line.location}: {context}"
 
 end Vive.Core

@@ -1,20 +1,35 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Data.Json
 import Vive.C.TranslationUnit
 import Vive.Core.Native.HostABI
 import Vive.Core.Foreign.Parameters
 
 namespace Vive.C
 
+/-- A source instance contributing to this translation unit. A symbol and
+    declaration identify its local C entry when it survives lowering. -/
+structure Worker where
+  source : String
+  location : String
+  procedure : String
+  «instance» : String
+  symbol : Option String
+  declaration : Option String
+  provider : Option String
+  deriving Lean.ToJson
+
 /-- C definition and reachable provider declarations from a single checked entry. -/
-structure Export where
+structure Export extends Core.Native.HostABI.Interface where
   symbol : String
+  workers : List Worker
   unit : TranslationUnit
   providers : List (String × List Core.Foreign.Param)
   fpEnvironment : Bool
   requiresUnsafe : Bool := false
-  header : Option String := none
-  rustBinding : Option String := none
-  valueSignature : Option Core.Native.HostABI.ValueSignature := none
+
+def Export.interfaceHeader (e : Export) : String :=
+  let key := "VV_ABI_HEADER_" ++ e.symbol
+  s!"#ifndef {key}\n#define {key}\n" ++ e.publicHeader ++ Core.Native.providerDeclarations e.providers ++ "#endif\n"
 
 def Export.code (e : Export) := e.unit.render
 

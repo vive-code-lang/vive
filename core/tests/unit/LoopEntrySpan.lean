@@ -29,11 +29,13 @@ private def windowLoop (scale : Nat) (ordered fitted shrink : Bool) : CheckedPro
       .jump 16,.ret true,.ret false]
   return CheckedProc.ofCode (frame shrink) code
 
-private def proved (p : CheckedProc) : Array Nat :=
-  let graph : Checked := {records := [],procs := [p]}
+private def proved (p : CheckedProc) (others : List CheckedProc := []) : Array Nat :=
+  let graph : Checked := {records := [],procs := p :: others}
   let effects := EffectPlan.build graph (InputPlan.analyze graph)
-  let region := (discover p).regions[0]!
-  EntrySpan.covered (Thunk.mk fun _ => EntrySpan.prepare p effects) region (facts p region) fun _ => false
+  let info := discover p
+  let region := info.regions[0]!
+  let f := (Definitions.build p {} info effects).facts region
+  EntrySpan.covered (Thunk.mk fun _ => EntrySpan.prepare p effects) region f fun _ => false
 
 #guard proved (windowLoop 1 true true false) == #[17]
 #guard proved (windowLoop 2 true true false) == #[17]
@@ -53,3 +55,23 @@ private def indexedField (wide : Bool) : CheckedProc :=
 
 #guard proved (indexedField false) == #[6]
 #guard (proved (indexedField true)).isEmpty
+
+-- A helper trims the buffer only when it stops processing. The original
+-- length covers every store reached through the helper's success edge.
+-- Letting the trimmed buffer rejoin the loop loses that guarantee.
+private def trimOnRefusal (resume : Bool) : Array Nat :=
+  let decl := {frame true with name := "trim", args := (frame true).args.take 2, yes := ["0","1"], no := ["0","1"]}
+  let helper := CheckedProc.ofCode decl #[
+    .step (.cmp .eq (.reg 1) (.lit 0)) 1 2, .ret true,
+    .step (.shrinkTo 0 (.lit 0)) 3 3, .ret false]
+  let caller := CheckedProc.ofCode (frame true) #[
+    step 0 (.len 5 0), step 1 (.set 6 (.lit 0)),
+    .step (.cmp .lt (.reg 6) (.reg 5)) 3 7,
+    .step (.call "trim" [] [0,1] []) 4 (if resume then 4 else 8),
+    .step (.store 0 (.reg 6) (.lit 1)) 5 8,
+    step 5 (.bin .add 6 (.reg 6) (.lit 1)), .jump 2, .ret true, .ret false]
+    (calls := SSA.signatures [decl])
+  proved caller [helper]
+
+#guard trimOnRefusal false == #[4]
+#guard (trimOnRefusal true).isEmpty

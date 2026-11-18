@@ -1,6 +1,8 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.ABI
+import Vive.Source.Procedure
 import Vive.Source.Targets
+import Vive.Surface.Frame.CallScope
 import Vive.ControlFlow
 
 namespace Vive.Surface.Package
@@ -14,13 +16,21 @@ structure SourceInfo where
   aliases : Std.HashMap String String := {}
   deriving Inhabited
 
-def coreNames (m : Interface) (src : String) : Interface := Id.run do
+/-- Install the physical names bound by the source loader. Private declarations
+    contribute locations to diagnostics and stay out of the published names. -/
+def coreNames (m : Interface) (disk : String) (headers : Frame.Callables) :
+    Interface × List (String × Nat) := Id.run do
   let mut m := m
-  for line in src.splitOn "\n" do
-    if let "proc" :: n :: _ := Source.tokens line then
-      let n := Source.Targets.name n
-      m := {m with core := m.core.insert n (memberName m.package m.name n)}
-  return m
+  let mut defs := []
+  for (name,call) in headers.own do
+    if call.origin.words.head? == some "method" then continue
+    unless m.members.contains name do
+      m := m.noteProcedure name disk (Site.atPosition call.origin.number call.origin.column) false
+      m := {m with core := m.core.insert name (memberName m.package m.name name)}
+    defs := (name,call.origin.number) :: defs
+  for (name,line) in headers.hidden do
+    m := m.noteProcedure name disk (Site.atPosition line.number line.column) true
+  return (m,defs)
 
 private def importedModule (scope : Scope) (site name : String) (rest : List String) :
     Result (String × String) := do
@@ -76,8 +86,8 @@ def framedSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String A
   return ({unit with declarations},⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,
     defs.toList,imports.toList)
 
-def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI) (disk src : String) :
-    Result (String × SourceInfo × List (String × Nat) × List String) := do
+def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI) (disk src : String)
+    (defs : List (String × Nat)) : Result (String × SourceInfo × List (String × Nat) × List String) := do
   let mut aliases := m.imports
   let rows := (src.splitOn "\n").toArray
   let mut texts := #[]
@@ -85,6 +95,10 @@ def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI
   let mut used := #[]
   let mut names := #[]
   let mut hidden := #[]
+  for (name,number) in defs do
+    if m.members.contains name then throw s!"{disk}:{number}: use implements {name} for its declared shared signature"
+    claims := claims.push (name,number)
+    names := names.push m.core[name]!
   for (line,idx) in rows.toList.zipIdx do
     let number := idx+1
     let site := s!"{disk}:{number}"
@@ -104,21 +118,18 @@ def coreSource (scope : Scope) (m : Interface) (layouts : Std.HashMap String ABI
       claims := claims.push (n,number); names := names.push symbol
       if !m.members[n]!.public then hidden := hidden.push symbol
     | "implements" :: _ => throw s!"{site}: expected implements MEMBER in FORMALS from {m.name}"
-    | "proc" :: n :: _ =>
-      let name := Source.Targets.name n
-      if m.members.contains name then throw s!"{site}: use implements {name} for its declared shared signature"
-      let symbol := m.core[name]!
-      claims := claims.push (name,number); names := names.push symbol
     | _ => pure ()
     texts := texts.push out
   return (String.intercalate "\n" texts.toList,⟨disk,m.name,names.toList,hidden.toList,false,aliases⟩,claims.toList,used.toList)
 
+def SourceInfo.names (info : SourceInfo) (scope : Scope) : Result Names := do
+  let owner ← scope.module? info.origin
+  return ⟨scope,{owner with imports := info.aliases},info.disk,{}⟩
+
 /-- Resolve procedure references after framed bodies have been compiled under their
     authored local names. Both Core instructions and instructions from Surface bodies
     now have the same named callee operands. -/
-def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result Source.Module := do
-  let owner ← scope.module? info.origin
-  let ctx : Names := ⟨scope,{owner with imports := info.aliases},info.disk,{}⟩
+def linkCore (ctx : Names) (unit : Source.Module) : Result Source.Module := do
   let localNames := Std.HashSet.ofList (unit.declarations.toList.filterMap fun d =>
     if d.isPrivate then d.procedure.map (Source.Targets.name ·.name) else none)
   let calls := fun (line : Source.Line) => do
@@ -132,7 +143,7 @@ def linkCore (scope : Scope) (info : SourceInfo) (unit : Source.Module) : Result
       if d.isPrivate then return {d with body}
       let n := Source.Targets.name p.name
       let symbol := (ctx.local n) ++ p.name.drop n.length
-      return {d with body,procedure := some {p with name := symbol},header := {d.header with words := d.header.words.set (if d.header.words.head? == some "policy" then 2 else 1) symbol}}
+      return {d.renameProcedure symbol with body}
     return {d with header := ← calls d.header,body}
   return {unit with declarations := ds}
 

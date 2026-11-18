@@ -8,18 +8,14 @@ places: word
 arithmetic wrapping
 
 fn list_init<T> ?list:LinkedList<T> capacity -> list
-  let entries:slots<T>, links:owner, words, first, last, top, free
-  guard capacity <= 9223372036854775807 else refused
+  let entries:slots<T>, links:owner
+  guard capacity <= 9223372036854775807
   words = capacity + capacity
-  owner.new links words else refused
-  slots.init entries capacity else clear
+  owner.new links words ?
+  on fail drop(links)
+  slots.init entries capacity ?
   free = top = last = first = 0
   pack list ..
-  return
-  clear:
-  drop(links)
-  refused:
-  fail
 
 places list:LinkedList<T>
 places cur:ListCursor<T>

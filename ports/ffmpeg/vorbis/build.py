@@ -2,49 +2,79 @@
 from pathlib import Path
 import argparse
 import os
-import subprocess
+from dataclasses import replace
+from functools import partial
 
 from avutil.local_exports import archive_exports
-from vorbis.dec_floor import build as dec_floor
-from vorbis.dec_packet import build as dec_packet
-from vorbis.dec_residue import build as dec_residue
-from vorbis.dec_setup import build as dec_setup
-from vorbis.enc_packet import build as enc_packet
-from vorbis.enc_setup import build as enc_setup
+from native_exports import publish_header, publish_if_changed
 
 HERE = Path(__file__).resolve().parent
-COMPONENTS = (dec_setup, dec_floor, dec_residue, dec_packet, enc_setup, enc_packet)
+READER = HERE / "dec_setup/reader.vive"
+TABLES = HERE / "enc_setup/tables.vive"
+
+
+def host(module, *roots, imports=()):
+    source = HERE / (module + ".vive")
+    return source, roots, (source, *imports)
+
+
 PARSER = ("vp_ident", "vp_modes", "vp_duration")
 COMMON = ("vorbis_nth_root", "vorbis_codewords", "vorbis_floor_neighbors", "vorbis_floor_render")
 SPECTRUM = ("vorbis_couple", "vorbis_floor_fit", "vorbis_normalize", "vorbis_nearest",
             "vorbis_residue_classes", "vorbis_collect", "vorbis_subtract")
-ENCODE = ("vorbis_floor_bits", "vorbis_residue_bits")
+DECODER = (
+    host("dec_setup/books", "vds_books", "vds_expand_vectors", imports=(READER,)),
+    host("dec_setup/floors", "vds_floors", "vds_floor_one", "vds_floor_zero", "vds_floor_posts",
+         "vds_floor_map", imports=(READER,)),
+    host("dec_setup/configuration", "vds_time_domains", "vds_residues", "vds_mappings", "vds_modes", imports=(READER,)),
+    host("dec_setup/lifecycle", "vds_ident", "vds_setup", "vds_free", "vds_open", "vds_flush", imports=(READER,)),
+    host("dec_floor/floors", "vdf_floor0", "vdf_floor1"),
+    host("dec_residue/decode", "vdr_decode"),
+    host("dec_packet/audio", "vdp_audio"),
+    host("dec_packet/frame", "vdp_frame"),
+)
+ENCODER = (
+    host("encode", "vorbis_floor_bits", "vorbis_residue_bits"),
+    (HERE / "enc_setup/headers.vive", ("ves_headers",), ()),
+    host("enc_setup/tables", "ves_lengths", "ves_vectors", "ves_floor_rows", "ves_floor_books",
+         "ves_residue_books", "ves_limits"),
+    host("enc_setup/lifecycle", "ves_open", "ves_close", imports=(TABLES,)),
+    host("enc_packet/audio", "vep_move"),
+    host("enc_packet/packet", "vep_packet"),
+)
+GROUPS = (
+    (HERE / "parser.vive", PARSER, ()),
+    (HERE / "common.vive", (*COMMON, "vorbis_floor_pack"), ()),
+    (HERE / "spectrum.vive", (*SPECTRUM, "vorbis_accumulate"), (HERE / "math.vive",)),
+    *DECODER,
+    *ENCODER,
+)
 
 
-def install_header(source, dest):
-    data = source.read_bytes()
-    if not dest.exists() or data != dest.read_bytes():
-        dest.write_bytes(data)
+def entries(groups):
+    return tuple(root for _, names, _ in groups for root in names)
+
+
+CALLERS = (
+    ("libavcodec/vorbis_parser", PARSER),
+    ("libavcodec/vorbis", COMMON),
+    ("libavcodec/vorbisdsp", ("vorbis_couple",)),
+    ("libavcodec/vorbisdec", (*entries(DECODER), "vorbis_accumulate")),
+    ("libavcodec/vorbisenc", (*entries(ENCODER), *SPECTRUM, "vorbis_floor_pack")),
+)
 
 
 def library(out, native, cc, runtime, *, jobs=1):
     out.mkdir(parents=True, exist_ok=True)
-    for name in ("common", "dsp", "encode", "parser"):
-        install_header(HERE / f"{name}_host.h", out / f"vorbis_{name}_host.h")
-    install_header(HERE / "vorbis_checked.h", out / "vorbis_checked.h")
-    groups = [(HERE / "parser.vive", PARSER, ()),
-              (HERE / "common.vive", (*COMMON, "vorbis_floor_pack"), ()),
-              (HERE / "spectrum.vive", (*SPECTRUM, "vorbis_accumulate"), (HERE / "math.vive",)),
-              (HERE / "encode.vive", ENCODE, (HERE / "encode.vive",))]
-    abi = ['#include "vorbis_checked.h"']
-    for component in COMPONENTS:
-        groups.extend(component.GROUPS)
-        for header in component.HEADERS:
-            install_header(header, out / header.name)
-            if header.name.endswith("_abi.h"):
-                abi.append(f'#include "{header.name}"')
-    (out / "vorbis_exports.h").write_text("\n".join(abi) + "\n")
-    return archive_exports(out, native, runtime, cc, "vorbis_exports.h", "libvive_vorbis.a", groups, jobs=jobs)
+    archive = archive_exports(out, native, runtime, cc, None, "libvive_vorbis.a", GROUPS,
+                             incremental=True, jobs=jobs)
+    for caller, roots in CALLERS:
+        publish_header(out, Path(caller).name + "_checked.h", roots)
+    for directory in {source.parent for source, _, _ in GROUPS}:
+        for header in directory.glob("*.h"):
+            name = "vorbis_" + header.name if header.name.endswith("_host.h") else header.name
+            publish_if_changed(out / name, header.read_bytes())
+    return archive
 
 
 if __name__ == "__main__":
@@ -59,12 +89,16 @@ if __name__ == "__main__":
     if args.smoke and not args.samples:
         parser.error("--smoke needs --samples or SAMPLES")
     core = args.core.resolve()
-    library(args.out.resolve(), core / ".lake/build/bin/nativeC", args.cc, core / "runtime", jobs=args.jobs)
+    native = core / ".lake/build/bin/nativeC"
+    runtime = core / "runtime"
     if args.smoke:
-        # FFmpeg records the external library by -l name. Force the program
-        # links while letting make rebuild any changed adapter objects.
-        subprocess.run(["make", f"-j{args.jobs}", "-W", "fftools/ffmpeg.o", "-W", "fftools/ffprobe.o",
-                        f"SAMPLES={args.samples.resolve()}", "ffmpeg", "ffprobe", "fate-vorbis-1",
-                        "fate-vorbis-encode-1", "fate-ogg-vorbis-copy-chained-meta"], cwd=args.smoke, check=True)
-        from vorbis.check import codec_imports
-        codec_imports(args.smoke, selected=True)
+        from upstream.consumer import Installation, locked, rebuild
+        from upstream.packages.vorbis import package
+        package = replace(package, library=partial(library, jobs=args.jobs))
+        targets = [f"SAMPLES={args.samples.resolve()}", "fate-vorbis-1", "fate-vorbis-encode-1",
+                   "fate-ogg-vorbis-copy-chained-meta"]
+        with locked(args.smoke / "consumer"):
+            installation = Installation.configured(args.smoke, package.feature, args.out)
+            rebuild(installation, package, native, runtime, args.cc, args.jobs, targets)
+    else:
+        library(args.out.resolve(), native, args.cc, runtime, jobs=args.jobs)

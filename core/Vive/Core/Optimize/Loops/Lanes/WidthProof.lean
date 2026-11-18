@@ -40,42 +40,6 @@ private theorem Within.shift (a : Within x cap) (k : UInt64) :
   rw [shift]
   exact a.mul (Within.unsigned (by simp [UInt64.toNat_ofNat']; exact Nat.mod_le ..))
 
-/-- The full-width Core arithmetic shift divides the signed representative
-    toward negative infinity, then writes its two's-complement word. -/
-private theorem signedShift64_bits (x k : UInt64) :
-    (IR.WordWidth.u64.signedShift x k).toBitVec =
-      BitVec.ofInt 64 (x.toBitVec.toInt / Int.ofNat (2^(k.toNat%64))) := by
-  have full := Nat.mod_eq_of_lt x.toNat_lt
-  have sign : (if x.toNat < 2^64/2 then Int.ofNat x.toNat else Int.ofNat x.toNat - Int.ofNat (2^64)) =
-      x.toBitVec.toInt := by
-    rw [BitVec.toInt_eq_toNat_cond,UInt64.toNat_toBitVec]
-    split <;> split <;> simp_all <;> omega
-  apply BitVec.eq_of_toNat_eq
-  simp only [IR.WordWidth.signedShift,IR.WordWidth.bits,Id.run,pure,full,sign,
-    UInt64.toNat_toBitVec,UInt64.toNat_ofNat',BitVec.toNat_ofInt]
-  apply Nat.mod_eq_of_lt
-  exact (Int.toNat_lt (Int.emod_nonneg _ (by decide : Int.ofNat (2^64) ≠ 0))).2
-    (Int.emod_lt_of_pos _ (by decide : 0 < Int.ofNat (2^64)))
-
-private theorem Within.signedShift64 (a : Within x cap) (fit : cap < 2^63) (k : UInt64) :
-    Within (IR.WordWidth.u64.signedShift x k)
-      (if k.toNat%64 == 0 then cap else cap / 2^(k.toNat%64) + 1) := by
-  obtain ⟨z,small,encoded⟩ := a
-  have signed : x.toBitVec.toInt = z := by
-    rw [encoded,BitVec.toInt_ofInt_eq_self (by decide)]
-    all_goals cases z <;> simp_all <;> omega
-  let d := 2^(k.toNat%64)
-  refine ⟨z / Int.ofNat d,?_,by simpa only [signed,d] using signedShift64_bits x k⟩
-  by_cases zero : k.toNat%64 = 0
-  · simpa [zero,d] using small
-  · have positive : 0 < d := Nat.two_pow_pos _
-    simp only [Int.ofNat_eq_coe]
-    rw [Int.natAbs_ediv _ (Int.ofNat_ne_zero.mpr (Nat.ne_of_gt positive))]
-    have divBound : z.natAbs / d ≤ cap / d :=
-      (Nat.le_div_iff_mul_le positive).2 (Nat.le_trans (Nat.div_mul_le_self ..) small)
-    simp only [Int.natAbs_ofNat,beq_iff_eq,if_neg zero]
-    split <;> exact Nat.add_le_add divBound (by decide)
-
 private theorem Within.magnitude (a : Within x cap) : (wordMagnitude x).toNat ≤ cap := by
   obtain ⟨i,hi,eq⟩ := a
   have leLeft : (wordMagnitude x).toNat ≤ x.toNat := by
@@ -101,11 +65,89 @@ private theorem Within.magnitude (a : Within x cap) : (wordMagnitude x).toNat �
     rw [v]
     exact Nat.le_trans (Nat.mod_le ..) hi
 
-private theorem Within.signed32 (h : Within x cap) (fit : cap < 2^31) :
+private def Fits (word : UInt64) (diameter : Nat) : Prop :=
+  ∃ value : Int, WordRange.zigzag value ≤ diameter ∧ word.toBitVec = BitVec.ofInt 64 value
+
+private theorem Fits.radius (h : Fits x diameter) : Within x ((diameter+1)/2) := by
+  obtain ⟨z,small,eq⟩ := h
+  refine ⟨z,?_,eq⟩
+  cases z <;> simp [WordRange.zigzag] at * <;> omega
+
+private theorem Within.fits (h : Within x radius) : Fits x (2*radius) := by
+  obtain ⟨z,small,eq⟩ := h
+  refine ⟨z,?_,eq⟩
+  cases z <;> simp [WordRange.zigzag] at * <;> omega
+
+/-- Core decodes the low bits as signed before shifting and re-encoding. -/
+private theorem signedShift_bits (width : IR.WordWidth) (x k : UInt64) :
+    (width.signedShift x k).toBitVec =
+      BitVec.ofInt 64 ((x.toBitVec.setWidth width.bits).toInt >>> (k.toNat % width.bits)) := by
+  have sign : (let m := 2 ^ width.bits; let v := x.toNat % m
+      if v < m/2 then Int.ofNat v else Int.ofNat v - Int.ofNat m) =
+      (x.toBitVec.setWidth width.bits).toInt := by
+    rw [BitVec.toInt_eq_toNat_cond,BitVec.toNat_setWidth,UInt64.toNat_toBitVec]
+    have even : 2 ^ width.bits % 2 = 0 := by cases width <;> decide
+    dsimp
+    split <;> split <;> omega
+  apply BitVec.eq_of_toNat_eq
+  simp only [IR.WordWidth.signedShift,Id.run,pure,sign,Int.shiftRight_eq_div_pow,
+    UInt64.toNat_toBitVec,UInt64.toNat_ofNat',BitVec.toNat_ofInt]
+  apply Nat.mod_eq_of_lt
+  exact (Int.toNat_lt (Int.emod_nonneg _ (by decide : Int.ofNat (2^64) ≠ 0))).2
+    (Int.emod_lt_of_pos _ (by decide : 0 < Int.ofNat (2^64)))
+
+/-- The signed interpretation chooses a representative of minimum magnitude. -/
+private theorem Fits.low (a : Fits x cap) (width : IR.WordWidth) :
+    WordRange.zigzag (x.toBitVec.setWidth width.bits).toInt ≤ min cap (2^width.bits-1) := by
+  obtain ⟨z,small,encoded⟩ := a
+  have repr (n : Int) : (WordRange.zigzag n : Int) = if n < 0 then -(2*n+1) else 2*n := by
+    cases n <;> simp [WordRange.zigzag] <;> omega
+  have before := repr z
+  have after := repr (x.toBitVec.setWidth width.bits).toInt
+  rw [encoded,BitVec.toInt_setWidth,BitVec.toNat_ofInt] at after ⊢
+  cases width <;> simp [IR.WordWidth.bits,Int.bmod] at after ⊢ <;> omega
+
+private theorem Fits.signedShift (a : Fits x cap) (width : IR.WordWidth) (k : UInt64)
+    (s : Nat) (hs : s ≤ k.toNat % width.bits) :
+    Fits (width.signedShift x k) (WordRange.shiftDiameter (min cap (2^width.bits-1)) s) := by
+  let r := min cap (2^width.bits-1)
+  let d := 2*2^s
+  change Fits _ (2*(r/d) + if r%d == 0 then 0 else 1)
+  have pos : 0 < d := by dsimp [d]; have := Nat.two_pow_pos s; omega
+  have bound (n : Nat) : (n >>> (k.toNat % width.bits))*d ≤ 2*n := by
+    dsimp [d]
+    rw [Nat.mul_left_comm,Nat.shiftRight_eq_div_pow]
+    exact Nat.mul_le_mul_left 2 (Nat.le_trans
+      (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by decide) hs)) (Nat.div_mul_le_self ..))
+  refine ⟨_,?_,signedShift_bits width x k⟩
+  have small := a.low width
+  change _ ≤ r at small
+  generalize hz : (x.toBitVec.setWidth width.bits).toInt = z at *
+  cases z with
+  | ofNat n =>
+    change 2*n ≤ r at small
+    change 2*(n >>> _) ≤ _
+    have := (Nat.le_div_iff_mul_le pos).2 (Nat.le_trans (bound n) small)
+    omega
+  | negSucc n =>
+    change 2*n+1 ≤ r at small
+    change 2*(n >>> _)+1 ≤ _
+    have lt := Nat.lt_of_le_of_lt (bound n) small
+    have := (Nat.le_div_iff_mul_le pos).2 (Nat.le_of_lt lt)
+    by_cases zero : r%d = 0
+    · have prod := Nat.mod_add_div r d
+      rw [Nat.mul_comm] at prod
+      have lt' : (n >>> (k.toNat % width.bits)) * d < r/d*d := by omega
+      have := Nat.lt_of_mul_lt_mul_right lt'
+      omega
+    · simp only [beq_iff_eq,if_neg zero]
+      omega
+
+private theorem Fits.signed32 (h : Fits x cap) (fit : cap < 2^32) :
     (x.toBitVec.setWidth 32).signExtend 64 = x.toBitVec := by
   obtain ⟨z,small,eq⟩ := h
   have within : -2147483648 ≤ z ∧ z < 2147483648 := by
-    cases z <;> simp_all <;> omega
+    cases z <;> simp_all [WordRange.zigzag] <;> omega
   have low : (BitVec.ofInt 64 z).setWidth 32 = BitVec.ofInt 32 z := by
     cases z <;> simp [BitVec.setWidth_not (by decide : 32 ≤ 64),
       BitVec.setWidth_ofNat_of_le (by decide : 32 ≤ 64)]
@@ -116,17 +158,17 @@ private theorem Within.signed32 (h : Within x cap) (fit : cap < 2^31) :
     BitVec.toInt_ofInt_eq_self (by decide) (by omega) (by omega)]
 
 private def Valid (range : WordRange) (word : UInt64) : Prop :=
-  word.toNat ≤ range.upper ∧ Within word range.radius
+  word.toNat ≤ range.upper ∧ Fits word range.diameter
 
 private theorem unsigned_valid (h : w.toNat ≤ upper) : Valid (.unsigned upper) w :=
-  ⟨h,Within.unsigned h⟩
+  ⟨h,(Within.unsigned h).fits⟩
 
-private theorem capped_valid (bound : w.toNat ≤ upper) (small : Within w radius) :
-    Valid (.capped upper radius) w := by
+private theorem capped_valid (bound : w.toNat ≤ upper) (small : Fits w diameter) :
+    Valid (.capped upper diameter) w := by
   refine ⟨bound,?_⟩
-  change Within w (min upper radius)
-  by_cases useUpper : upper ≤ radius
-  · rw [Nat.min_eq_left useUpper]; exact Within.unsigned bound
+  change Fits w (min (2*upper) diameter)
+  by_cases useUpper : 2*upper ≤ diameter
+  · rw [Nat.min_eq_left useUpper]; exact (Within.unsigned bound).fits
   · rw [Nat.min_eq_right (by omega)]; exact small
 
 private structure Ranged (values : Array UInt64) (facts : Array WordRange) : Prop where
@@ -164,7 +206,8 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
     | some a =>
       simp [Term.eval?,hx] at got; subst w
       apply unsigned_valid
-      have small := (old.value x hx).2.magnitude
+      have small := (old.value x hx).2.radius.magnitude
+      unfold WordRange.radius
       omega
   | select test a b =>
     cases ht : test.eval? input values with
@@ -186,24 +229,18 @@ private theorem range_valid (old : Ranged values facts) (node : Term)
         have left := (old.value a ha).2
         have right := (old.value b hb).2
         cases op <;> try exact unsigned_valid bound
-        case add => exact capped_valid bound (left.add right)
-        case sub => exact capped_valid bound (left.sub right)
-        case mul => exact capped_valid bound (left.mul right)
+        case add => exact capped_valid bound (left.radius.add right.radius).fits
+        case sub => exact capped_valid bound (left.radius.sub right.radius).fits
+        case mul => exact capped_valid bound (left.radius.mul right.radius).fits
         case shl =>
           cases b with
           | literal k =>
             cases hb
-            exact capped_valid bound (left.shift y)
+            exact capped_valid bound (left.radius.shift y).fits
           | input | term => exact unsigned_valid bound
         case ashr width =>
-          cases width <;> try exact unsigned_valid bound
-          cases b with
-          | literal k =>
-            cases hb
-            by_cases fit : (a.range facts).radius < 2^63
-            · simpa only [Term.range,if_pos fit] using capped_valid bound (left.signedShift64 fit y)
-            · simpa only [Term.range,if_neg fit] using unsigned_valid bound
-          | input | term => exact unsigned_valid bound
+          apply capped_valid bound (left.signedShift width y (b.minShift width) ?_)
+          cases b <;> simp_all [Value.minShift,Value.eval?]
 
 private theorem fold_ranges (nodes : List Term) (bounded : Bounded values ranges.bounds)
     (ranged : Ranged values ranges.facts)
@@ -236,6 +273,6 @@ theorem Plan.signed32_sound (plan : Plan p) (got : plan.body.values? input = som
     (observed : v.eval? input values = some w) (narrow : plan.signed32 v) :
     (w.toBitVec.setWidth 32).signExtend 64 = w.toBitVec := by
   apply (plan.body.ranges_valid got observed).2.signed32
-  simpa [Plan.signed32,plan.ranges_eq] using narrow
+  simpa [Plan.signed32,WordRange.signed32,plan.ranges_eq] using narrow
 
 end Vive.Core.Loops.Lanes

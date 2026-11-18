@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * Vorbis decoder floor callbacks, adapted from FFmpeg by Denes Balatoni. */
-#include "vorbis_dec_floor_abi.h"
+#include "vorbisdec_checked.h"
 #include "libavutil/intfloat.h"
 
 bool vdf_bits(uint64_t decoder, uint64_t width, uint64_t *value)

@@ -5,49 +5,17 @@ import ../psy/math.vive
 places: word
 arithmetic wrapping
 
-extern c group_value job w -> n = ff_vive_aactl_group
-extern c band_size job g -> size = ff_vive_aactl_width
-extern c band_offset job g -> at = ff_vive_aactl_offset
-extern c zero_flag job id -> zero = ff_vive_aactl_zero
-extern c put_zero job id value = ff_vive_aactl_set_zero
-extern c scale_value job id -> scale = ff_vive_aactl_scale
-extern c put_scale job id value = ff_vive_aactl_set_scale
-extern c noise_allowed job id -> flag = ff_vive_aactl_can_pns
-extern c band_book job id -> book = ff_vive_aactl_get_book
-extern c put_book job id book = ff_vive_aactl_set_book
-extern c psycho_band job id -> energy threshold spread = ff_vive_aactl_psy
-extern c lookup_book peak scale -> book = ff_vive_aactl_book
-extern c scalefactor_cost delta -> bits = ff_vive_aactl_delta
+host BandByte value:word
+host BandOffset value:word
+host BandLayout windows:word groups:slice.BandByte widths:slice.BandByte offsets:slice.BandOffset can_pns:slice.BandByte
+
+pub extern c tl_get_book job id -> book = ff_vive_aactl_get_book
+pub extern c tl_set_book job id book = ff_vive_aactl_set_book
+pub extern c tl_psy job id -> energy threshold spread = ff_vive_aactl_psy
+pub extern c tl_book peak scale -> book = ff_vive_aactl_book
+pub extern c tl_delta_bits delta -> bits = ff_vive_aactl_delta
 extern c window_cost job w g start size scale book -> bits cost energy = ff_vive_aactl_cost
 private ambient from_count f32.from_u32
-
-fn tl_group job w -> count
-  return group_value(job,w)?
-fn tl_width job g -> size
-  return band_size(job,g)?
-fn tl_offset job g -> at
-  return band_offset(job,g)?
-fn tl_zero job id -> zero
-  return zero_flag(job,id)?
-fn tl_set_zero job id value
-  put_zero job id value ?
-fn tl_scale job id -> scale
-  return scale_value(job,id)?
-fn tl_set_scale job id value
-  put_scale job id value ?
-fn tl_can_pns job id -> allowed
-  return noise_allowed(job,id)?
-fn tl_get_book job id -> book
-  return band_book(job,id)?
-fn tl_set_book job id value
-  put_book job id value ?
-fn tl_psy job id -> energy threshold spread
-  e,t,s = psycho_band(job,id)?
-  return e,t,s
-fn tl_book peak scale -> book
-  return lookup_book(peak,scale)?
-fn tl_delta_bits delta -> bits
-  return scalefactor_cost(delta)?
 
 fn tl_load work:bytes plane id big -> value
   return work.u32(big)[(plane*128+id)*4]

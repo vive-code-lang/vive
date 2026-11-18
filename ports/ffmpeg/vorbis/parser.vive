@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg packet duration parser, adapted from Justin Ruggles (2012).
+import ../../../core/std/cursor.vive
+
 places: word
 arithmetic wrapping
 
@@ -17,48 +19,44 @@ fn vp_ident data:bytes -> error small large
   sizes = data[28]
   return 0, 1 << (sizes & 15), 1 << (sizes >> 4)
 
-# The last mode follows variable-sized codebooks. Read the setup suffix
-# backwards, MSB first in each byte, directly from the borrowed packet.
-private fn tail data:bytes pos width -> value
-  at = pos
-  v = 0
-  for i in 0..width
-    byte = data[data.len - 1 - (at >> 3)]
-    v = (v << 1) | ((byte >> (7 - (at & 7))) & 1)
-    at += 1
-  return v
+# The last mode follows variable-sized codebooks. Walk back over the
+# framing bit, then decode successive 41-bit little-endian mode fields.
+private fn scan_modes data:bytes -> count bitmap
+  end = data.len * 8
+  invoke bit_cursor_open_le data 0 end cursor ?
+  on fail drop(cursor)
+  n, last, flags = 0, 0, 0
+  # Leave the seven-byte header and one complete mode after the framing bit.
+  framing:
+  guard cursor_len(..)? > 97 else done
+  suffix = bit_cursor_peek_back(.., 64)?
+  clz zeros suffix
+  width = min(zeros + 1, 64)
+  cursor_consume_back(..)?
+  if zeros == 64
+    goto framing
+  while cursor_len(..)? >= 97
+    mode = bit_cursor_read_back(.., 41)?
+    # mapping (8), transform (16), window (16), long block flag (1)
+    if (mode >> 33) > 63 || ((mode >> 1) & 0xffffffff) || n == 64
+      break
+    flags |= (mode & 1) << n
+    n += 1
+    encoded = bit_cursor_peek_back(.., 6)?
+    if encoded + 1 == n
+      last = n
+  done:
+  drop(cursor)
+  return last, flags
 
 fn vp_modes data:bytes modes:mutbytes big -> error count mask prev
   err = header(data, 5, 7)?
   if err return err, 0, 0, 0
-  end = data.len * 8
-  pos = 0
-  while pos + 97 < end
-    bit = tail(data, pos, 1)?
-    pos += 1
-    if bit
-      goto scan
-  return 4, 0, 0, 0
-  scan:
-  # Keep the last run whose preceding six bits encode its length minus one.
-  # Each mode takes 41 bits: mapping, transform, window, block flag.
-  start = pos
-  n, last = 0, 0
-  while pos + 97 <= end
-    mapping = tail(data, pos, 8)?
-    reserved = tail(data, pos + 8, 32)?
-    if mapping > 63 || reserved || n == 64
-      break
-    n += 1
-    pos += 41
-    encoded = tail(data, pos, 6)?
-    if encoded + 1 == n
-      last = n
+  invoke scan_modes data last flags ?
   if !last return 4, 0, 0, 0
   if last == 64 return 5, last, 0, 0
   for i in 0..last
-    long = tail(data, start + 41*i + 40, 1)?
-    modes.u32(big)[4*(last-1-i)] = long
+    modes.u32(big)[4*(last-1-i)] = (flags >> i) & 1
   prior = 4
   while (prior >> 1) < last
     prior <<= 1

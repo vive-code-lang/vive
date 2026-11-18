@@ -1,5 +1,33 @@
 # Specification changes
 
+## Draft 281 / contract 293 — calls across modules and borrowed C records
+
+A framed call reads its parameter modes and ordered results from the declaration
+visible at the call site. Imported procedures and public C bindings use that
+contract. Package interfaces carry the logical signature with the physical
+frame. Rebuild compiled package images to record the parameter modes and both
+result lists. A call to a transitive public procedure now checks its declared
+modes. Supply `edit dst` for an edited argument or use `..` to forward it
+by name. `./dev signature` exposes the declaration and call forms. A
+propagated refusal can run a lexical sequence of checked cleanup statements.
+An inline `if` can transfer directly to a loop or a label.
+[Framed procedures](../../surface/spec/SPEC.md#physical-frame-procedures)
+
+The C exporter can map an immutable host schema to members of an application
+record. Clang determines the member layout. The host must supply initialized
+storage with valid extents throughout the borrow. The mapping declares which
+foreign calls preserve those projections. Export groups can describe their
+public declarations, providers, dependencies and reachable workers.
+[Host contract](../../core/spec/SPEC.md#vc-013)
+
+Byte planes and cursors describe checked rows and advancing reads. A failed
+publication returns the unfinished object to the caller for recovery or
+disposal. A numeric region can specify iteration order for a recurrence and
+explicit conversions for mixed inputs. Region planning tracks descriptor
+stability and payload effects. Grouping stores must preserve the written
+prefix on refusal. [Storage](../../core/spec/SPEC.md#vc-005) ·
+[Optimization](../../core/spec/SPEC.md#vc-016)
+
 ## Draft 280 / contract 292 — duty-free scalar helper composition
 
 S-OUTCOME-017 is an explicit successor scope for S-OUTCOME-016 resource-graph
@@ -5016,3 +5044,5 @@ Interface review at `f46413bb6f1f6f7833ece434d4833d5b2d2778dc`: Review S-OUTCOME
 Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-003 all-arm template scopes and clone/call accounting plus pure scalar-payload Result intermediate/helper-result admission; retain scalar parameters, exact nominal specialization and transitive effect/provider refusals. Full2946 and runtime108 observed at5b8/tools e0d.
 
 Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME-017 mandatory whole-helper purity derivation, expression-match discovery, exact typed empty-flow ownership walks and generated-instance custody coverage; retain ordinary producer/finalizer mappings, existing emitter and no direct live-duty join. Qualified build/raw/focused/runtime pins are separate from prior full.
+
+Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.

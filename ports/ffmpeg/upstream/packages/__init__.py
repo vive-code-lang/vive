@@ -1,5 +1,5 @@
 """Ordinary checked providers built with the FFmpeg compiler and Core runtime."""
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from collections.abc import Callable
 from importlib import import_module
 from pathlib import Path
@@ -28,6 +28,10 @@ class Package:
 
     co_compiled: tuple[tuple[str, "NativeLibrary"], ...] = field(default=(), kw_only=True)
 
+    focused: Callable[[Path, Path, Path | None], int] | None = field(default=None, kw_only=True)
+    replay: Callable[[Path, Path, Path], dict] | None = field(default=None, kw_only=True)
+    module: str | None = field(default=None, kw_only=True, compare=False)
+
     # Source-only command components are linked into this program after configure.
     program_library: tuple[str, str] | None = None
     native_pkgconfig: tuple[tuple[str, str], ...] = field(default=(), kw_only=True)
@@ -46,16 +50,24 @@ class Package:
         return str(Path(self.patch).parent)
 
 
-def discover_packages():
-    names = sorted(item.name for item in iter_modules(__path__))
-    result = []
+def iter_packages(preferred=None):
+    names = sorted((item.name for item in iter_modules(__path__)), key=lambda n: (n != preferred, n))
     for name in names:
         module = import_module(f"{__name__}.{name}")
-        if hasattr(module, "packages"):
-            result.extend(module.packages)
-        else:
-            result.append(module.package)
-    return tuple(result)
+        packages = module.packages if hasattr(module, "packages") else (module.package,)
+        for package in packages:
+            yield replace(package, module=name)
+
+
+def discover_packages():
+    return tuple(iter_packages())
+
+
+def find_package(feature, module=None):
+    for package in iter_packages(module or feature.replace("-", "_")):
+        if package.feature == feature:
+            return package
+    raise ValueError(f"unknown FFmpeg provider {feature!r}")
 
 
 def external_archive(build):

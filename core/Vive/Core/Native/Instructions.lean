@@ -179,38 +179,31 @@ def Instructions.extremumSymbol? (cmp : Cmp) (x y yes no : Arg) : Option String 
 
 def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op : Op) (yes no : Nat)
     (body : Optimizer.Body) (prechecked : Bool := false) (fitsBinary32 : Bool := false)
-    (spanFit : Option String := none) : Result Statement := do
+    (spanFit : Option String := none) (fittedCursor : Option String := none) : Result Statement := do
   let slotFn := fun i op => do return e.layout.slotFunction (← elemType e i) op
-  let bounded := prechecked || e.toProcedure.inBounds pc body
+  let bounded := prechecked || fittedCursor.isSome || e.toProcedure.inBounds pc body
   let r := e.place
   let a := e.arg
   let success := fun (stmt : String) => stmt ++ " " ++ go yes
   let guarded := fun test stmt => "if (!(" ++ test ++ ")) " ++ go no ++ " " ++ success stmt
   let address := AccessBounds.of bounded spanFit
-  let wordAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
+  let position := fun i => fittedCursor.getD (a i)
+  let elementAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
   match op with
   | .boolEq x y => return cond (s!"{r x} == {r y}") yes no
   | .host h =>
     match h with
     | .field dst src record member _ =>
       let ty ← e.typeAt dst
-      let expr := if e.layout.projectedHost then HostView.Projection.readField e.layout.hostViews (r src) record member ty
-        else s!"{r src}->{HostView.C.member member}"
+      let expr := e.layout.viewABI.readField e.layout.hostViews (r src) record member ty
       return success (s!"{r dst} = {expr};")
     | .get dst src idx =>
-      let cell ← match ← e.typeAt dst with
-        | .host (.record name) => do
-          if e.layout.projectedHost then pure (HostView.Projection.element e.layout.hostViews (r src) (a idx) (.record name))
-          else pure (s!"&((const struct {HostView.C.tag e.layout.namePrefix name} *){r src}.data)[{a idx}]")
-        | .host .text => pure (if e.layout.projectedHost then HostView.Projection.element e.layout.hostViews (r src) (a idx) .text
-          else s!"((const vv_bytes *){r src}.data)[{a idx}]")
-        | _ => throw "expected a host slice element"
+      let .host (.slice elem) ← e.typeAt src | throw "expected a host slice"
+      let cell := e.layout.viewABI.element e.layout.namePrefix e.layout.hostViews (r src) (position idx) elem
       let assign := s!"{r dst} = {cell};"
-      return if bounded then success assign else guarded (s!"{a idx} < {r src}.len") assign
+      return elementAccess (s!"{position idx} < {r src}.len") assign
     | .textEq x y =>
-      let left := r x; let right := r y
-      if e.layout.projectedHost then return cond (s!"vv_host_text_equal({left}, {right})") yes no
-      return cond (s!"{left}.len == {right}.len && (!{left}.len || !memcmp({left}.data, {right}.data, {left}.len))") yes no
+      return cond (e.layout.viewABI.textEq (r x) (r y)) yes no
   | .scalar i instr =>
     let assign := r i ++ " = " ++ scalarExpression e.place e.arg instr ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
@@ -314,8 +307,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
         | some true => success body
         | some false => go no
         | none => guarded (active ++ " == " ++ toString tag) body
-  | .openWindow dst src start count =>
-    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count
+  | .openWindow ⟨dst,src,start,count,series⟩ =>
+    let (outside,child) := e.byteWindow (← e.typeAt dst) (r src) start count series
     return guarded ("!(" ++ outside ++ ")") (r dst ++ " = " ++ child ++ ";")
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
@@ -346,12 +339,12 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if e.banked then return guarded (s!"vive_allocation_allowed({e.bank i}, {words.length}) && {e.bank i}->next != UINT64_MAX && " ++ allocate) s!"vv_issue_owner({e.bank i}, &{r i});"
     return cond allocate yes no
   | .store i idx val =>
-    let write := r i ++ ".data[" ++ a idx ++ "] = " ++ a val ++ ";"
-    return wordAccess (a idx ++ " < " ++ r i ++ ".len") write
+    let write := r i ++ ".data[" ++ position idx ++ "] = " ++ a val ++ ";"
+    return elementAccess (position idx ++ " < " ++ r i ++ ".len") write
   | .load dst i idx =>
     let src ← e.contents i
-    let read := r dst ++ " = " ++ src ++ ".data[" ++ a idx ++ "];"
-    return wordAccess (e.storageTest pc (a idx ++ " < " ++ src ++ ".len")) read
+    let read := r dst ++ " = " ++ src ++ ".data[" ++ position idx ++ "];"
+    return elementAccess (e.storageTest pc (position idx ++ " < " ++ src ++ ".len")) read
   | .octetFind dst src needle reverse =>
     let view := r src
     let k := if reverse then Scan.Kernel.rfind else .find
@@ -362,9 +355,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .byteLoad dst i idx layout | .octetLoad dst i idx layout =>
     let octets := match op with | .octetLoad .. => true | _ => false
     let src ← if !octets && layout == .u8 then e.contents i else pure (r i)
-    return ByteAccess.read (r dst) src ⟨idx,a idx,address⟩ (e.bitDemand.read pc layout) octets yes no
+    return ByteAccess.read (r dst) src ⟨idx,position idx,address⟩ (e.bitDemand.read pc layout) octets yes no
   | .byteStore i idx val layout =>
-    return ByteAccess.write (r i) ⟨idx,a idx,address⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
+    return ByteAccess.write (r i) ⟨idx,position idx,address⟩ layout (a val) (e.storedWords.admits pc val layout) yes no
   | .openSpan dst i start count =>
     let src ← e.contents i
     return cond ("vv_span_open(&" ++ r dst ++ ", " ++ src ++ ".data, " ++ src ++ ".len, " ++

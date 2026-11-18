@@ -38,7 +38,7 @@ private def node (e : Emitter) (p : Plan) (i : Nat) (term : Term) : String := Id
   | _ => unreachable!
 
 private def group (e : Emitter) (p : Plan) (width : Nat) : String := Id.run do
-  let (dst,out) := p.body.store.get!
+  let (dst,out) := p.body.singleStore?.get!
   let init := p.carried.toList.map fun c =>
     s!"vec carry{c.home} = " ++ "(vec){0} + " ++ s!"(lane_t)UINT64_C({c.initial});"
   let next := p.carried.toList.map fun c => s!"const vec next{c.home} = {word e p c.next};"
@@ -54,7 +54,7 @@ private def group (e : Emitter) (p : Plan) (width : Nat) : String := Id.run do
      s!"(memcpy)({e.place dst.view}.data+at,&output,sizeof output);"] ++ commit ++ ["}","}"]
 
 def render (e : Emitter) (p : Plan) : Vive.C.Statement := Id.run do
-  let (dst,_) := p.body.store.get!
+  let (dst,_) := p.body.singleStore?.get!
   let views := (dst.view :: p.body.reads.toList.map (·.view)).eraseDups
   let fits := views.map fun i => s!"total <= {e.place i}.len"
   let separated := (views.erase dst.view).map fun i =>

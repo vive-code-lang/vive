@@ -20,6 +20,12 @@ The defining module has authority to unpack a resource. It must establish that i
 
 Run `lake exe nativeC reference examples/resource/client.vive query 17 9 17 9 1` from `core/`. Changing the reply's instance from `17` to `18` changes the result from `1` to `2`, showing that the client needed to reconcile again. `lake exe nativeC reference examples/resource/client.vive projected 17 73 0 1` returns request `73` after the first projection fails. Run `python3 bench/resource/check.py` to exercise both retry paths, receipt privacy and container release.
 
+## Constructing an object before publishing it
+
+Keep a fresh object in a nominal `resource` until every step needed to expose it has succeeded. Bind `publish_pending<Draft,Result>` to a procedure with signature `take draft:Draft -> result:Result ! draft`. It transfers the object into its destination on success. On ordinary refusal the caller receives the draft, including any partially initialized fields. Bind `discard_pending<Draft>` to a procedure that consumes any such draft on either exit. Core checks the two bindings at specialization. [Construction library](construction.vive)
+
+Call `publish_or_discard` if the caller needs only the finished result. It disposes of the draft on refusal and leaves the result vacant. Call `publish_pending` directly if the caller needs to recover the draft. The constructor defines which operations are valid on a recovered draft. For example, an FFmpeg stream group owns its allocated parameter before it enters the format context's group list. A refused option update frees the partially initialized group. The adapter appends the group only after the update succeeds. [FFmpeg constructors](../../ports/ffmpeg/avformat/context/context.vive) · [Allocation failures](../../ports/ffmpeg/avformat/context/faults.c)
+
 ## Synchronous foreign adapters
 
 A defining module may wrap a host handle in an ordinary `resource`. The [cursor library](../examples/resource/cursor.vive) uses private foreign procedures to open, read and close a handle. The [client](../examples/resource/read-cursors.vive) keeps two cursors live at once. A refused `cursor_try_destroy` returns a usable cursor. `cursor_destroy` consumes the cursor on both outcomes, so an error from that operation cannot trigger a second close.

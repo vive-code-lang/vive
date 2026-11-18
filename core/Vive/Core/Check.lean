@@ -108,7 +108,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
     let mut code := #[]
     for h : pc in [:d.body.size] do
       let line := d.body[pc]
-      let ins ← atSource line.location (resolveLine p operands labels sourceSize pc line (prepared.callAt pc))
+      let ins ← atStatement bodyCalls d.origin line (resolveLine p operands labels sourceSize pc line (prepared.callAt pc))
       if let .step op .. := ins then
         if projected && !["read place","borrow place"].contains (line.words.headD "") then
           let bad := op.foldOperands none (fun found role i =>

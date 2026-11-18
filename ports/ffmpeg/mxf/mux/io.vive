@@ -3,58 +3,19 @@
 places: word
 arithmetic wrapping
 
-extern c host_be io width value = ff_vive_mxf_mux_be
-extern c host_le io width value = ff_vive_mxf_mux_le
-extern c noescape host_bytes io, data:bytes length = ff_vive_mxf_mux_bytes
-extern c host_zeros io n = ff_vive_mxf_mux_zeros
-extern c host_tell io -> pos = ff_vive_mxf_mux_tell
-extern c host_seek io pos = ff_vive_mxf_mux_seek
-extern c host_ber io octets length = ff_vive_mxf_mux_ber
-extern c host_ul io key = ff_vive_mxf_mux_ul
-extern c host_stream_ul ctx io stream element = ff_vive_mxf_mux_stream_ul
-extern c host_body_at ctx n -> pos = ff_vive_mxf_mux_body_at
-extern c host_tag ctx length tag = ff_vive_mxf_mux_tag
-extern c host_uuid io kind ordinal = ff_vive_mxf_mux_uuid
-extern c host_umid ctx kind = ff_vive_mxf_mux_umid
-
-fn mxf_be io width value
-  host_be(io, width, value)?
-
-fn mxf_le io width value
-  host_le(io, width, value)?
-
-fn mxf_bytes io, data:bytes length
-  host_bytes(io, data, length)?
-
-fn mxf_zeros io n
-  host_zeros(io, n)?
-
-fn mxf_tell io -> pos
-  return host_tell(io)?
-
-fn mxf_seek io pos
-  host_seek(io, pos)?
-
-fn mxf_ber io octets length
-  host_ber(io, octets, length)?
-
-fn mxf_ul io key
-  host_ul(io, key)?
-
-fn mxf_stream_ul ctx io stream element
-  host_stream_ul(ctx, io, stream, element)?
-
-fn mxf_body_at ctx n -> pos
-  return host_body_at(ctx, n)?
-
-fn mxf_tag ctx length tag
-  host_tag(ctx, length, tag)?
-
-fn mxf_uuid io kind ordinal
-  host_uuid(io, kind, ordinal)?
-
-fn mxf_umid ctx kind
-  host_umid(ctx, kind)?
+pub extern c mxf_be io width value = ff_vive_mxf_mux_be
+pub extern c mxf_le io width value = ff_vive_mxf_mux_le
+pub extern c noescape mxf_bytes io, data:bytes length = ff_vive_mxf_mux_bytes
+pub extern c mxf_zeros io n = ff_vive_mxf_mux_zeros
+pub extern c mxf_tell io -> pos = ff_vive_mxf_mux_tell
+pub extern c mxf_seek io pos = ff_vive_mxf_mux_seek
+pub extern c mxf_ber io octets length = ff_vive_mxf_mux_ber
+pub extern c mxf_ul io key = ff_vive_mxf_mux_ul
+pub extern c mxf_stream_ul ctx io stream element = ff_vive_mxf_mux_stream_ul
+pub extern c mxf_body_at ctx n -> pos = ff_vive_mxf_mux_body_at
+pub extern c mxf_tag ctx length tag = ff_vive_mxf_mux_tag
+pub extern c mxf_uuid io kind ordinal = ff_vive_mxf_mux_uuid
+pub extern c mxf_umid ctx kind = ff_vive_mxf_mux_umid
 
 fn mxf_mux_padding size -> count
   gap = 512 - (size & 511)

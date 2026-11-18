@@ -59,6 +59,10 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
   let origins ← declaredLoan d declared
   unless (src :: otherSources).all (CoveredBy.accepts s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
+  -- Preserve the *immediate* descriptor while it is live. The declared
+  -- root establishes where this result may escape, but lending through
+  -- a temporary must also suspend the temporary until its last use.
+  if slot.ty.isByteView then return .fromOrigins src otherSources
   return .loan origins
 
 /-- A nested position retains the wrapper's exact view or its declared field
@@ -92,16 +96,21 @@ private def pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
-def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
+def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
+  let p := scope.program
+  let d := scope.decl
+  let slot := scope.slot
   let read := fun i => requireState d s i true
+  let conflict := fun i blocks =>
+    s!"'{(slot i).name}' has a live read span or reference" ++ scope.loanNote pc s (fun _ st => blocks st)
   let available := fun i => do
-    if held i then throw s!"'{(slot i).name}' has a live read span or reference"
+    if held i then throw (conflict i (·.retains i))
   let availableIn := fun (i : Nat) (windows : Option (List Nat)) => do
     match windows with
     | none => available i
     | some bounds =>
       unless ChildLoans.allows s i bounds do
-        throw s!"'{(slot i).name}' has a live read span or reference"
+        throw (conflict i (ChildLoans.conflicts i bounds))
   let need := fun i => do read i; available i
   let word := readWord d slot s
   let fresh := fun i => do available i; newValue d slot s i
@@ -120,7 +129,8 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
     for i in loans do
       unless i ≥ d.args.length && (slot i).ty.isLoan do
         throw "only a local loan may end at its last use"
-      if SlotState.hasLoan rest i then throw s!"'{(slot i).name}' still has a live loan"
+      if SlotState.hasLoan rest i then
+        throw (s!"'{(slot i).name}' still has a live loan" ++ scope.loanNote pc rest (fun _ st => st.retains i))
     pure rest
   | .clear src => unchanged do
     unless (slot src).canForget do throw "clear requires a type that permits forgetting"
@@ -204,8 +214,12 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
         opened := opened.set! i (← borrowState d s i parent)
       else opened := mark opened i true
     return opened
-  | .openWindow dst src first size => unchanged do
+  | .openWindow ⟨dst,src,first,size,series⟩ => unchanged do
     fresh dst; read src; word first; word size
+    if let some grid := series then
+      word grid.pitch
+      word grid.rows
+      word grid.index
     if (slot dst).ty == .mutbytes then available src
     pure (s.set! dst (← borrowState d s dst src))
   | .pack dst fields => unchanged do
@@ -221,7 +235,8 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
       let parent := origins.first
       read parent
       let restored := inplace && (s[dst]! matches .partitioned ..)
-      if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes && SlotState.hasLoan moved parent then
+      if !restored && (slot dst).ty.scopeRoot? p.records == some .mutbytes &&
+          !ScopedRecords.canPackMutable moved slot dst parent then
         throw "mutable record position requires sole access to its descriptor"
       if let .product _ second := origins then
         read second
@@ -322,8 +337,9 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
       if formal.ty == .mutbytes && SlotState.hasLoan s actual then
         let passed := bindings.filterMap fun (i, arg) =>
           if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
-        unless ScopedRecords.coversMutableLoans s actual passed do
-          throw "mutable byte call would bypass a live record position"
+        unless ScopedRecords.coversMutableLoans s actual passed.contains do
+          throw (s!"mutable byte call would bypass a live record position on '{(slot actual).name}'" ++
+            scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
       if let some named := formal.origins then
         let origins ← named.mapM (fun n => do return args[← slotIndex callee n]!) (fun _ => none)
         let parent := origins.first
@@ -353,16 +369,25 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
     return (yes, no)
 
 def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
-  transfer p d (slotAt d) (SlotState.hasLoan s) s op
+  transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op
+
+private def checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg : Slot) : Result Unit := do
+  if let some named := arg.origins then
+    let expected ← declaredLoan d named
+    if d.liveOnExit ok arg && s[i]! != .loan expected then
+      if arg.ty.isByteView && CoveredBy.accepts s expected.roots i then
+        for j in s[i]!.parents do
+          let parent := slotAt d j
+          if parent.ty == .mutbytes && parent.origins.isSome then
+            throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
+      else
+        throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0
   for arg in d.args do
     requireState d s i (d.liveOnExit ok arg)
-    if let some named := arg.origins then
-      let expected ← declaredLoan d named
-      if d.liveOnExit ok arg && s[i]! != .loan expected then
-        throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
+    checkReturnOrigin d s ok i arg
     i := i + 1
   for localSlot in d.locals do
     unless localSlot.canForget || localSlot.byteSource.isSome do requireState d s i false

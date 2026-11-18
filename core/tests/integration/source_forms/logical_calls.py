@@ -34,7 +34,37 @@ def observe(fn, *inputs):
     return tuple(v.value for v in values)
 
 
+def check_private_calls(work):
+    (work / "provider.vive").write_text("""places: word
+private fn pair(x) -> a b = x, x
+extern c field x -> value = test_field
+private fn update(edit x)
+  x +%= 1
+private fn clear(x) -> y = x
+namespace scope
+fn read(x) -> y = clear(x)?
+""")
+    src = work / "client.vive"
+    header = "import provider.vive\nplaces: word\nfn client(val x) -> a b\n"
+    cmd = [CORE / ".lake/build/bin/vive", "check", src]
+    for name, statement, line, remedy in [
+        ("pair", "a, b = pair(x)?", 2, "public wrapper"),
+        ("field", "a = field(x)?", 3, "pub extern c"),
+        ("update", "update(edit x)?", 4, "public wrapper"),
+    ]:
+        src.write_text(header + f"  {statement}\n  return 0, 0\n")
+        result = subprocess.run(cmd, capture_output=True, text=True)
+        expected = ["client.vive:4", f"'{name}' is private", f"provider.vive:{line}", remedy]
+        assert result.returncode == 1 and all(s in result.stderr for s in expected), result.stderr
+    # The imported private `clear` cannot shadow the Core instruction.
+    # The importer’s new public name cannot change what clear(x) means inside the provider.
+    src.write_text(header + "  clear(x)\n  return 0, 0\nfn scope_clear(x, y) -> z = x\n")
+    subprocess.run(cmd, stdout=subprocess.DEVNULL, check=True)
+
+
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        check_private_calls(Path(directory))
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(x, pattern) -> selected visits dynamic
@@ -192,8 +222,7 @@ end
 private fn visit(index, edit seen total)
   for value in values.rows[index]
     seen +%= 1
-    if value == 2
-      continue
+    if value == 2 continue
     total +%= value
 private fn read(index, edit byte)
   byte = letters[index]
@@ -250,6 +279,38 @@ fn caller(val xb yb) -> narrow wide negzero
         assert observe(fn, 0x3fc00000, 0x40000000) == (
             0xc0e00000, 0x3fe0000000000000, 0x8000000000000000)
         assert observe(fn, 0x4b800000, 0x3f800000)[0] == 0xcb800000
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "selectors.vive").write_text("""mobile record Pair a:word b:word
+fn Pair_lower(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
+  return &pair.a, 1
+fn lower(source:ref<Pair>) -> first:ref<word>@source, side:word = source.lower()?
+fn upper(pair:ref<Pair>) -> field:ref<word>@pair, tag:word
+  return &pair.b, 2
+""")
+        fn = export(work, """import selectors.vive
+places: word
+fn caller(val x) -> selected side original
+  a = x +% 1
+  b = x +% 9
+  let pair:Pair
+  pack(pair, a, b)
+  view = &pair
+  on fail goto cleanup
+  if x == 0
+    field, tag = lower(view)?
+  else
+    field, tag = upper(view)?
+  ref.word(selected, field)
+  drop field, view, pair
+  return selected, tag, x
+  cleanup:
+  drop view, pair
+  fail
+""", [WORD])
+        assert observe(fn, 0) == (1, 1, 0)
+        assert observe(fn, 4) == (13, 2, 4)
 
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word

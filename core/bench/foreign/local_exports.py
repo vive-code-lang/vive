@@ -1,4 +1,5 @@
 """Compile independently checked roots into one C caller, including clashing private names."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -26,9 +27,16 @@ end
 """
 
 
+def read_interface(path, placement, *sources):
+    plan = json.loads(path.read_text())
+    assert set(map(str, sources)) <= set(plan['sources']), plan
+    assert all(root['placement'] == placement for root in plan['exports']), plan
+    return {root['symbol']: root for root in plan['exports']}
+
+
 def check():
     with TemporaryDirectory(prefix='vive-local-exports-') as tmp:
-        work = Path(tmp)
+        work = Path(tmp).resolve()
         left, right = work / 'left.vive', work / 'right.vive'
         left.write_text(source(False))
         right.write_text(source(True))
@@ -41,9 +49,13 @@ def check():
         def refused(result, message):
             assert result.returncode == 1 and not result.stdout and message.encode() in result.stderr, result
 
-        unit = generate(*first, '--from', *second)
+        report = work / 'interface.json'
+        unit = generate('--interface', report, *first, '--from', *second)
         assert unit.returncode == 0, unit.stderr
-        (work / 'generated.h').write_bytes(unit.stdout)
+        roots = read_interface(report, 'embedded', left, right)
+        for symbol, path in [('vive_a', left), ('vive_a_p_0', right)]:
+            root = roots[symbol]
+            assert {w['source'] for w in root['workers']} == {str(path)}, root
         host = work / 'host.c'
         host.write_text("""#include "generated.h"
 bool a0(uint64_t x, uint64_t *out) {
@@ -60,44 +72,82 @@ int main(void) {
 """)
         exe = work / 'check'
         cc = [os.getenv('CC', 'cc'), '-std=c11', '-O2', '-Werror=redundant-decls', '-I', CORE / 'runtime']
-        subprocess.run([*cc, host, '-o', exe], check=True)
-        subprocess.run([exe], check=True)
+
+        def run_client(header, *inputs):
+            (work / 'generated.h').write_bytes(header)
+            subprocess.run([*cc, *inputs, host, '-o', exe], check=True)
+            subprocess.run([exe], check=True)
+
+        run_client(unit.stdout)
+
+        lexical, values = work / 'lexical.vive', work / 'values.vive'
+        values.write_text('module values; pub domain N=0..7; pub echo(n:N)->N{return n;}')
+        lexical.write_text('module lexical; import values as v; pub run(n:v.N)->v.N{return v.echo(n);}')
+        imported = generate('--interface', report, lexical, '--public-prefix', 'vive_')
+        assert imported.returncode == 0, imported.stderr
+        workers = read_interface(report, 'embedded', lexical, values)['vive_run']['workers']
+        assert any(w['procedure'] == 'echo' and w['source'] == str(values) for w in workers), workers
+
+        # A transitive replacement resolves imports from its own directory.
+        package = work / 'native'
+        package.mkdir()
+        public = work / 'public.vive'
+        public.write_text("""import left.vive
+private fn selected(x:word) -> out:word
+  invoke work(x, out) ?
+  return
+
+fn a(x:word) -> out:word
+  invoke selected(x, out) ?
+  return
+
+fn a_p_0(x:word) -> out:word
+  invoke a(x, out) ?
+  return
+""")
+        alternate = package / 'implementation.vive'
+        alternate.write_text('import provider.vive\n')
+        leaf = package / 'provider.vive'
+        leaf.write_text(source(True))
+        selection = ['--use-module', left, alternate]
+        args = [public, 'work', 'vive_selected', *selection]
+        refused(generate(*args, '--trust-foreign-module', left), 'trust')
+        chosen = generate(*args, '--trust-foreign-module', leaf, '--from', *first)
+        assert chosen.returncode == 0, chosen.stderr
+
+        command = [NATIVE, 'export-many', '--interface', report, public, work,
+                   '--public-prefix', 'vive_', *selection, '--trust-foreign-module']
+        subprocess.run([*command, leaf], check=True)
+        refused(subprocess.run([*command, left], capture_output=True), 'trust')
+        roots = read_interface(report, 'external', public, alternate, leaf)
+        assert roots.keys() == {'vive_a', 'vive_a_p_0'}, roots
+        workers = {w['procedure']: w for w in roots['vive_a_p_0']['workers']}
+        assert workers['selected']['source'] == str(public), workers
+        assert workers['work']['source'] == str(leaf), workers
+        assert any(w['source'] == str(leaf) and w['provider'] == 'a0' for w in workers.values()), workers
+        files = [f for root in roots.values() for f in root['files']]
+        headers = ''.join(f'#include "{f}"\n' for f in files if f.endswith('.abi.h'))
+        sources = [work / f for f in files if f.endswith('.c')]
+        run_client(headers.encode(), '-Werror=implicit-function-declaration', *sources)
 
         supplied = generate('--inline-root', 'vive_a', '--host-prototypes', *first, '--from', *second)
         assert supplied.returncode == 0, supplied.stderr
-        (work / 'generated.h').write_bytes(supplied.stdout)
         providers = work / 'providers.h'
         includes = '#include <stdint.h>\n#include <stdbool.h>\n'
         providers.write_text(includes + 'bool a0(uint64_t, uint64_t *);\n')
         host.write_text('#include "providers.h"\n' + host.read_text())
-        subprocess.run([*cc, '-fno-inline', '-Werror=missing-prototypes', host, '-o', exe], check=True)
-        subprocess.run([exe], check=True)
+        run_client(supplied.stdout, '-fno-inline', '-Werror=missing-prototypes')
         symbols = subprocess.check_output(['nm', exe], text=True)
         assert 'vv_local_6_vive_a_p_0' not in symbols
         assert 'vv_local_10_vive_a_p_0_p_0' in symbols
         refused(generate('--inline-root', 'vive_unknown', *first), 'unknown local export symbol')
-        # A transitive replacement resolves imports from its own directory.
-        package = work / "native"
-        package.mkdir()
-        public = work / "public.vive"
-        public.write_text("import left.vive\n")
-        alternate = package / "implementation.vive"
-        alternate.write_text("import provider.vive\n")
-        leaf = package / "provider.vive"
-        leaf.write_text(source(True))
-        args = [public, "work", "vive_selected", "--use-module", left, alternate]
-        refused(generate(*args, "--trust-foreign-module", left), "trust")
-        chosen = generate(*args, "--trust-foreign-module", leaf, "--from", *first)
-        assert chosen.returncode == 0, chosen.stderr
         selected = ['--inline-root', 'vive_a', '--inline-root', 'vive_a_p_0']
         leading = generate('--host-prototypes', *selected, *first, '--from', *second)
         mixed = generate(*selected[:2], '--host-prototypes', *selected[2:], *first, '--from', *second)
         trailing = generate(*selected, '--host-prototypes', *first, '--from', *second)
         assert leading.returncode == mixed.returncode == trailing.returncode == 0, (leading.stderr, mixed.stderr, trailing.stderr)
         assert leading.stdout == mixed.stdout == trailing.stdout
-        (work / 'generated.h').write_bytes(leading.stdout)
-        subprocess.run([*cc, '-fno-inline', '-Werror=missing-prototypes', host, '-o', exe], check=True)
-        subprocess.run([exe], check=True)
+        run_client(leading.stdout, '-fno-inline', '-Werror=missing-prototypes')
         symbols = subprocess.check_output(['nm', exe], text=True)
         assert 'vv_local_6_vive_a_p_0' not in symbols and 'vv_local_10_vive_a_p_0_p_0' not in symbols
         probe = work / 'probe.c'

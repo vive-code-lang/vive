@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Syntax
 import Vive.Surface.Frame.Operands
-import Vive.Surface.Frame.Projection
+import Vive.Surface.Frame.CallScope
 
 namespace Vive.Surface.Frame
 
@@ -27,39 +27,8 @@ structure LogicalExits where
   clearSuccess : List String
   clearFailure : List String
   readOnly : List String
+  declaration : Source.Line
   deriving Inhabited
-
-structure Callable where
-  typeParams : List String
-  frame : Source.Signature
-  edits : Option (List String)
-  consumed : List String := []
-  outputs : Option (List String) := none
-  deriving Inhabited
-
-def Callable.freshOn (c : Callable) (exit_ : Source.Exit) :=
-  let live := c.frame.exitFields exit_ |>.map fun field => (field.splitOn ":").head!
-  c.frame.formals.filter fun f => !f.live && live.contains f.name
-
-/-- A temporary returned view acquires its loan from the call edge. Anchored
-    records additionally name the caller's root in their storage type. -/
-def callPlaceType (spelling : String) (actual : String → String) : String := Id.run do
-  let [head,roots] := spelling.splitOn "@" | return spelling
-  if head.startsWith "ref<" || head.startsWith "slice<" || ["bytes","mutbytes","span"].contains head then return head
-  let root := fun n => ((actual n).splitOn ".").head!
-  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
-  return head ++ "@" ++ String.intercalate "&" mapped
-
-/-- Source result order is independent of where the caller ABI stores the
-    results. Physical declarations keep their established vacant-place order. -/
-def Callable.successResults (c : Callable) : List Source.Formal :=
-  match c.outputs with
-  | none => c.freshOn c.frame.ok
-  | some names =>
-    let formals := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name,f))
-    names.filterMap (fun n => formals[n]?)
-
-abbrev Callables := Std.HashMap String Callable
 
 /-- Immutable literal tables, with the endpoint table when rows are declared. -/
 abbrev Tables := Std.HashMap String (Option String)
@@ -82,6 +51,7 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.d
 structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
+  missingCalls : Std.HashSet String := {}
   tables : Tables := {}
   matchStack : List MatchContext := []
   matchGuards : Std.HashMap Nat (Array Source.Line) := {}
@@ -96,11 +66,10 @@ structure State where
   locals : Array String := #[]
   bindings : Std.HashMap String String := {}
   types : Std.HashMap String String := {}
-  inferredAt : Std.HashMap String Nat := {}
-  scopedWords : Array String := #[]
   scope : Std.HashSet String := {}
   nested : Bool := false
   reserved : Std.HashSet String := {}
+  assignmentTargets : Option (Std.HashSet String) := none
   loopTargets : List (String × String) := []
   failureLabel : String := ""
   recoveryLabel : Option (String × Nat) := none
@@ -175,7 +144,8 @@ def freshWord := freshSlot "word"
 
 def declare (name : Token) (ty : String) : Compile String := do
   let st ← get
-  if st.scope.contains name.text then problem name s!"duplicate local '{name.text}'"
+  if st.scope.contains name.text then
+    problem name s!"duplicate local '{name.text}'"
   let n ← if st.nested || st.types.contains name.text then fresh else pure name.text
   localSlot n ty
   modify fun s => {s with
@@ -186,12 +156,47 @@ def declare (name : Token) (ty : String) : Compile String := do
 
 def resolve (name : String) : Compile String := return (← get).bindings.getD name name
 
+def declarationSite (d : Source.Line) : Compile String := do
+  let path := d.file.getD (← get).cursor.path
+  return s!"{path}:{d.number}:{d.column}"
+
+def readOnlyReason? (name : String) (consume := false) : Compile (Option String) := do
+  let some l := (← get).logical | return none
+  unless l.readOnly.contains name do return none
+  let change := if consume then s!"'take {name}' to consume it" else s!"'edit {name}' to update it"
+  return some s!"'{name}' is read-only at {← declarationSite l.declaration}. Declare {change} or 'val {name}' to work on a copy."
+
+def writablePlace (n : Token) (action := "assignment") : Compile String := do
+  let place ← resolve n.text
+  if let some why ← readOnlyReason? place then
+    syntaxP <| Surface.parseError n "S_EFFECT" s!"{action} requires an edit parameter. {why}"
+  return place
+
+/-- An implicit assignment names one place throughout the procedure. A lexical
+    binding shadows that place. Core checks its occupancy at every join. -/
+def bindLocal (n : Token) (ty : String) : Compile String := do
+  let dst ← writablePlace n
+  unless (← get).cursor.hasPlace n.text do
+    localSlot dst ty
+    modify fun s => {s with
+      scope := if s.nested then s.scope else s.scope.insert n.text
+      cursor := {s.cursor with procedureNames := s.cursor.procedureNames.insert n.text}}
+  return dst
+
 def placeType (name : String) : Compile (Option String) := do
   return (← get).types[← resolve name]?
 
 /-- A finite floating family is checked at both native precisions by Core. -/
 def isFloatType (ty : String) : Compile Bool := do
   return ty == "f32" || ty == "f64" || (← get).logical.bind (·.floatParam) == some ty
+
+private def rememberMiss (name : String) : Compile Unit :=
+  modify fun st => {st with missingCalls := st.missingCalls.insert name}
+
+def hasCall (name : String) : Compile Bool := do
+  if (← get).calls.contains name then return true
+  rememberMiss name
+  return false
 
 /-- A short procedure name resolves in the active namespace before the enclosing
     module. Preserve explicit type arguments and already qualified targets. -/
@@ -200,45 +205,31 @@ def callTarget (name : String) : Compile String := do
   let some scope := st.logical | return name
   if scope.qualifier.isEmpty then return name
   let stem := (name.splitOn "<").head!
-  if !stem.startsWith scope.qualifier && st.calls.contains (scope.qualifier ++ stem) then
-    return scope.qualifier ++ name
+  if !stem.startsWith scope.qualifier then
+    let qualified := scope.qualifier ++ stem
+    if st.calls.lexical qualified then return scope.qualifier ++ name
+    rememberMiss qualified
   return name
 
 def lookupCall (t : Token) : Compile (Option Callable) := do
   let st ← get
-  let t := {t with text := ← callTarget t.text}
-  if let some c := st.calls[t.text]? then return some c
-  if !t.text.contains '<' then return none
-  let (key,args) ← liftM <| Core.typeApplication t.text
-  let some c := st.calls[key]? | return none
-  unless args.length == c.typeParams.length do problem t "wrong number of call type arguments"
-  let bindings := c.typeParams.zip args
-  let entry ← c.frame.entry.mapM fun
-    | .slot f => do
-      let type ← f.type.mapM fun ty => do
-        let parts := ty.splitOn "@"
-        let actual ← liftM <| specializeType bindings parts.head!
-        pure (String.intercalate "@" (actual :: parts.tail!))
-      pure (Source.Field.slot {f with type})
-    | other => pure other
-  return some {c with typeParams := [], frame := {c.frame with entry}}
+  let target ← callTarget t.text
+  match st.calls.lookup target with
+  | .ok (some c) => return some c
+  | .error reason => problem t reason
+  | .ok none =>
+    if let some reason := st.calls.privateReason? target then
+      syntaxP <| Surface.parseError t "S_VISIBILITY" reason
+    rememberMiss ((target.splitOn "<").head!)
+    return none
 
 def withScope (action : Compile α) : Compile α := do
-  let st ← get
+  let {bindings,scope,nested,recoveryLabel,cursor := {placeNames,..},..} ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
-  modify fun s => Id.run do
-    let mut scope := st.scope
-    let mut names := st.cursor.placeNames
-    for i in [st.scopedWords.size:s.scopedWords.size] do
-      scope := scope.erase s.scopedWords[i]!
-      names := names.erase s.scopedWords[i]!
-    return {s with
-    bindings := st.bindings
-    scope
-    nested := st.nested
-    recoveryLabel := st.recoveryLabel
-    cursor := {s.cursor with placeNames := names}}
+  modify fun s => {s with
+    bindings, scope, nested, recoveryLabel
+    cursor := {s.cursor with placeNames}}
   return result
 
 /-- Only the base and index/count slots of a window are local references.

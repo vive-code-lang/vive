@@ -412,7 +412,7 @@ structure ChildWindow where
   deriving Repr, Inhabited
 
 /-- Strict scalar ABI, driver scalar ABI, or a target-evaluated loop region. -/
-inductive ExpressionPolicy where | strictCall | nativeCall | region
+inductive ExpressionPolicy where | strictCall | nativeCall | region | orderedRegion
   deriving Repr, Inhabited, BEq
 
 /-- Native IEEE operations that observe the caller's floating controls and flags. -/
@@ -470,11 +470,15 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
     else none
 
 def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
-  | .expressionCall p formula .region => do
-    let kinds ← (formula.argumentKinds p).toOption
-    guard ((← formula.resultType.toOption) == .number && kinds.all (· == .fp p))
+  | .expressionCall p formula .region | .expressionCall p formula .orderedRegion => do
+    guard ((← formula.resultType.toOption) == .number)
     return (p,formula)
   | _ => none
+
+/-- A recurrence through this expression requests scalar iteration order. -/
+def AmbientOp.orderedRegion : AmbientOp → Bool
+  | .expressionCall _ _ .orderedRegion => true
+  | _ => false
 
 def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
   | .fromU32 _ => pure #[.u32] | .fromI32 _ => pure #[.i32]

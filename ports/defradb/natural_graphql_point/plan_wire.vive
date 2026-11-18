@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import ../../../core/std/byte_order.vive
 
 places: word
 
 places wire:bytes
-places positions:span
 
 arithmetic wrapping
 
@@ -65,64 +63,3 @@ fn event wire at first -> argument kind duplicate next_ordinal literal length
   argument, kind = id, ty
   duplicate = flags >> 7
   next_ordinal = seq +% 1
-
-arithmetic wrapping
-
-# Field records are grouped by response name in the emitted request.
-namespace
-
-private fn field_name wire positions index source -> at size
-  let start n
-  pos = positions[index] + 2
-  start, n = plan_string(.., pos)?
-  if source == 0 return start, n
-  pos = start + n
-  at, size = plan_string(.., pos)?
-
-private fn same_field_name wire edit positions, i j source -> yes
-  let a b n m
-  a, n = field_name(.., i, source)?
-  b, m = field_name(.., j, source)?
-  byte_equal wire[a,n] wire[b,m] yes?
-
-# Only the first member visits a group. Its stop is exclusive.
-fn point_alias_group wire edit positions, index -> stop
-  let same
-  n = positions.len
-  guard index < n
-  if index != 0
-    j = index - 1
-    same_field_name .. j index 0 same ?
-    if same == 1 return index
-    drop(same)
-  j = index + 1
-  next:
-  guard j < n else done
-  same_field_name .. index j 0 same ?
-  guard same != 0 else done
-  drop(same)
-  j += 1
-  goto next
-  done:
-  stop = j
-
-# Resume after a reported pair. A pair at stop marks the end of the group.
-fn point_conflict_pair wire edit positions, first second stop -> left right
-  let same
-  i, j = first, second
-  outer:
-  guard i < stop else done
-  inner:
-  if j < stop
-    same_field_name .. 1 same ?
-    guard same != 0 else conflict
-    drop(same)
-    j += 1
-    goto inner
-  i += 1
-  j = i + 1
-  goto outer
-  conflict:
-  return i, j
-  done:
-  return stop, stop

@@ -190,6 +190,9 @@ private fn graphql src selector_width edit out -> written
 
 namespace
 
+# For a smaller request, work_cap >= json_len and plan_cap >= 4 * json_len + 160.
+# The plan holds flags, a 40-byte document ID, length-prefixed root names,
+# an optional offset and limit with their diagnostics, and field pairs in response-name order.
 fn natural_graphql_point_request json:bytes edit work plan:mutbytes -> written status
   let width selector_width parsed result
   n = json.len

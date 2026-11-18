@@ -26,9 +26,9 @@ private def bypass (blocks : Array Block) (first stop : Nat) : Option (Array Blo
 
 /-- Accept only readmitted candidates that exhibit the original observation.
     Try large contiguous removals first, then individual instructions. -/
-def minimize (input : Snapshot) (interesting : Snapshot → IO Bool) : IO Snapshot := do
-  unless ← interesting input do throw (IO.userError "input does not exhibit the requested symptom")
-  let mut result := input
+def minimize (input : Snapshot) (accept : Snapshot → IO (Option Snapshot)) : IO Snapshot := do
+  let some initial ← accept input | throw (IO.userError "input does not exhibit the requested symptom")
+  let mut result := initial
   -- Shrink the declaration witnesses first. Refreshing them regenerates the
   -- concrete closure, so do this only for a capture with no user graph edits.
   let original ← IO.ofExcept input.refresh
@@ -48,7 +48,7 @@ def minimize (input : Snapshot) (interesting : Snapshot → IO Bool) : IO Snapsh
           if changed then
             let trial := {result with modules := result.modules.modify m fun v => {v with lines}}
             if let .ok regenerated := trial.refresh then
-              if ← interesting regenerated then result := regenerated
+              if let some accepted ← accept regenerated then result := accepted
           i := i+size
         size := size / 2
   for a in [:result.frames.size] do
@@ -59,8 +59,8 @@ def minimize (input : Snapshot) (interesting : Snapshot → IO Bool) : IO Snapsh
         let body := result.frames[a]!.blocks
         if let some blocks := bypass body i (min body.size (i+size)) then
           let trial := {result with frames := result.frames.modify a fun f => {f with blocks}}
-          if ← interesting trial then
-            result := trial
+          if let some accepted ← accept trial then
+            result := accepted
             continue
         i := i+size
       size := size / 2

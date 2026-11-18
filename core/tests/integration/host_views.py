@@ -6,6 +6,7 @@ import tempfile
 
 CORE = Path(__file__).resolve().parents[2]
 FIXTURES = CORE / "tests/integration/checked_optimizer"
+MAPPING = FIXTURES / "members.c-host"
 
 
 def main():
@@ -18,11 +19,11 @@ def main():
     with tempfile.TemporaryDirectory(prefix="vive-host-views-") as tmp:
         out = Path(tmp)
         run([binary / "nativeC", "export-many", "--rust-bindings", source, out,
-             "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
+             "sum_pairs", "vive_sum_pairs", "guarded", "vive_guarded", "dynamic", "vive_dynamic", "stored", "vive_stored",
              "observe_status", "vive_observe_status", "guarded", "vive_value", "--value-root", "vive_value",
              "--value-root", "vive_observe_status"], check=True)
         rust_exports = [(source, name, out / f"{name}.rs")
-                        for name in ("guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
+                        for name in ("sum_pairs", "guarded", "dynamic", "split_status", "observe_status", "scan_status", "window_status", "equal_names")]
         run([CORE / "tools/rust_host.py", "export-many", *(arg for entry in rust_exports for arg in entry)], check=True)
         with (out / "concrete.rs").open("w") as binding:
             run([CORE / "tools/rust_host.py", "export", source, "dynamic", "--host", "super::Observed"],
@@ -37,12 +38,15 @@ def main():
         with (out / "members.rs").open("w") as binding:
             run([CORE / "tools/rust_host.py", "export", FIXTURES / "members.vive", "inspect",
                  "--host", "super::MemberHost", "--members", FIXTURES / "members.txt"], stdout=binding, check=True)
+        compile_c = [cc, "-std=c11", "-pthread", "-I", runtime, "-I", FIXTURES]
+        check_projection(binary / "nativeC", out, compile_c)
+        check_invalidation(binary / "nativeC", out)
         objects = []
         for src in [*sorted(out.glob("*.c")), runtime / "runtime.c"]:
             obj = out / (src.stem + ".o")
-            run([cc, "-std=c11", "-pthread", "-I", runtime, "-c", src, "-o", obj], check=True)
+            run([*compile_c, "-c", src, "-o", obj], check=True)
             objects.append(obj)
-        run([cc, "-std=c11", "-pthread", "-I", runtime, "-I", out, FIXTURES / "host_driver.c",
+        run([*compile_c, "-I", out, FIXTURES / "host_driver.c",
              *objects, "-o", out / "c-driver"], check=True)
         run([out / "c-driver"], check=True)
         run([CORE / "tools/rust_host.py", "rustc", "--edition=2021", "-Awarnings", FIXTURES / "host_driver.rs",
@@ -55,6 +59,33 @@ def main():
         run([binary / "nativeC", "export-many", scalar, out, "run_twice", "vive_guarded"], check=True)
         assert not (out / "vive_guarded.h").exists()
     print("Reference, native C and both Rust binding interfaces agreed on host access and refusal.")
+
+
+def expect_rejection(command, diagnostic):
+    result = subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode > 0 and diagnostic in result.stderr, (command, result.returncode, result.stderr)
+
+
+def check_projection(native, out, compile_c):
+    export = [native, "export-many", FIXTURES / "members.vive", out, "inspect", "vive_inspect", "--c-host"]
+    narrow = out / "narrow.c-host"
+    narrow.write_text(MAPPING.read_text().replace("borrow Group active", "borrow Group active.data"))
+    expect_rejection([*export, narrow], "active.size")
+    subprocess.run([*export, MAPPING], check=True)
+    expect_rejection([*compile_c, "-DTEST_POINTER_NAME", "-c", out / "vive_inspect.c", "-o", os.devnull],
+                     "Row.label")
+
+
+def check_invalidation(native, out):
+    source = FIXTURES / "host_callbacks.vive"
+    export = [native, "export-many", source, out]
+    flags = ["--trust-foreign-module", source, "--c-host"]
+    for name in ("missed_refresh", "cached"):
+        expect_rejection([*export, name, f"vive_{name}", *flags, MAPPING], "invalidated")
+    cache = out / "cache.c-host"
+    cache.write_text(MAPPING.read_text() + "\npreserves touch_cache\n")
+    subprocess.run([*export, "after_edit", "vive_after_edit", "cached", "vive_cached", *flags, cache],
+                   check=True)
 
 
 if __name__ == "__main__":

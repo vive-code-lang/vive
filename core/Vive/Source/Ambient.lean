@@ -81,9 +81,12 @@ def operation (spelling : String) (expr : List String) : Result AmbientOp := do
     | "f32.call_expr" | "f32.native_expr" | "f32.region_expr" |
       "f64.call_expr" | "f64.native_expr" | "f64.region_expr" =>
       let p := precision spelling
-      let policy := if spelling.endsWith ".call_expr" then ExpressionPolicy.strictCall
-                    else if spelling.endsWith ".region_expr" then .region else .nativeCall
-      let (first, rest) ← ambientFormulas p expr (policy == .nativeCall)
+      let (policy, tokens) := if spelling.endsWith ".region_expr" then
+        match expr with
+        | "ordered" :: tokens => (ExpressionPolicy.orderedRegion, tokens)
+        | _ => (.region, expr)
+      else if spelling.endsWith ".call_expr" then (.strictCall, expr) else (.nativeCall, expr)
+      let (first, rest) ← ambientFormulas p tokens (policy == .nativeCall)
       match rest with
       | [] => return .expressionCall p first policy
       | second :: more => return .expressionGroup p first second more

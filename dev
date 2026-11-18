@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build, inspect and test Vive from one checkout with its pinned Core toolchain."""
 import argparse
+import importlib
 import json
 import os
 from pathlib import Path
@@ -12,7 +13,6 @@ import tempfile
 ROOT = Path(__file__).resolve().parent
 CORE = ROOT / 'core'
 sys.path.insert(0, str(ROOT))
-from benchmarks.build import lake_for
 
 TARGETS = {
     'bounds': ['test-core-byte-unit', 'test-core-byte-integration'],
@@ -21,7 +21,7 @@ TARGETS = {
     'calls': ['test-core-linked-calls'],
     'source': ['test-core-source-forms'],
     'host': ['test-core-host-integration'],
-    'stdlib': ['test-stdlib-collections'],
+    'stdlib': ['test-stdlib-storage', 'test-stdlib-collections'],
     'surface': ['test-surface'],
 }
 
@@ -40,24 +40,28 @@ def main():
     opt.add_argument('args', nargs=argparse.REMAINDER)
     package = commands.add_parser('package', help='build and run the Core package driver')
     package.add_argument('args', nargs=argparse.REMAINDER)
-    probe = commands.add_parser('probe', help='compare Reference and native host results')
-    probe.add_argument('file')
-    probe.add_argument('root')
-    probe.add_argument('words', nargs='*')
-    probe.add_argument('--without', action='append', default=[])
-    probe.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
-    probe.add_argument('--surface', action='store_true', help='lower a Surface source entry before probing')
-    probe.add_argument('--calls', choices=('inline', 'shared'), help='Surface helper lowering')
-    probe.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
-    probe.add_argument('--out-dir', type=Path, help='retain the Surface map, checked graph and probe report here')
-    probe.add_argument('--line', type=int, help='show Core instructions mapped to this Surface line')
-    probe.add_argument('--assembly', action='store_true', help='retain compiler assembly for this Surface probe')
-    probe.add_argument('--expect', type=json.loads, metavar='JSON',
-                       help='independent expected Core observation (status and result)')
-    args = parser.parse_args()
-    if args.command == 'probe' and not args.surface and (args.assembly or any(
-            value is not None for value in (args.calls, args.core_library, args.out_dir, args.expect, args.line))):
-        parser.error('Surface probe options require --surface')
+    signature = commands.add_parser('signature', help='show the inferred Surface signature as JSON')
+    signature.add_argument('file', type=Path)
+    signature.add_argument('name', nargs='?', help='select a procedure')
+    signature.add_argument('--core-library', type=Path, help='Core provider for the Surface source')
+    probe = commands.add_parser('probe', add_help=False, help='compare Reference and native host results')
+    consumer = commands.add_parser('consumer', help='incrementally rebuild and exercise a public consumer')
+    ports = consumer.add_subparsers(required=True)
+    ffmpeg = ports.add_parser('ffmpeg', add_help=False, help='rebuild a package in a configured FFmpeg build')
+    ffmpeg.set_defaults(driver='ports.ffmpeg.upstream.consumer')
+    defradb = ports.add_parser('defradb', add_help=False, help='rebuild the DefraDB point planner')
+    defradb.set_defaults(driver='ports.defradb.consumer')
+    replay = commands.add_parser('replay', add_help=False, help='replay or reduce a saved public consumer case')
+    replay.set_defaults(driver='ports.replay')
+    args, rest = parser.parse_known_args()
+    if args.command in ('consumer', 'replay'):
+        return importlib.import_module(args.driver).main(rest)
+    if args.command == 'probe':
+        parse_probe(probe.prog, args, rest)
+    elif rest:
+        parser.error('unrecognized arguments: ' + ' '.join(rest))
+
+    from benchmarks.build import lake_for
     lake = Path(lake_for(CORE, args.lake))
     resolved = Path(shutil.which(str(lake)) or lake).absolute()
     with tempfile.TemporaryDirectory(prefix='vive-dev-lean-') as directory:
@@ -71,6 +75,34 @@ def main():
         run_command(args, parser, resolved, tools)
 
 
+def parse_probe(prog, args, argv):
+    parser = argparse.ArgumentParser(prog=prog)
+    parser.add_argument('file', help='Vive source or saved .vir case')
+    parser.add_argument('root', nargs='?', help='procedure name, inferred from a .vir case')
+    parser.add_argument('words', nargs='*')
+    parser.add_argument('--without', action='append', default=[])
+    parser.add_argument('--benchmark', help='also time a named suite workload against C++ and Rust')
+    parser.add_argument('--surface', action='store_true', help='lower a Surface source entry before probing')
+    parser.add_argument('--calls', choices=('inline', 'shared'), help='Surface helper lowering')
+    parser.add_argument('--core-library', type=Path, help='Core provider for the Surface entry')
+    parser.add_argument('--out-dir', type=Path, help='retain the Surface map, checked graph and probe report here')
+    parser.add_argument('--line', type=int, help='show Core instructions mapped to this Surface line')
+    parser.add_argument('--assembly', action='store_true', help='retain compiler assembly for this Surface probe')
+    parser.add_argument('--expect', type=json.loads, metavar='JSON',
+                        help='independent expected Core observation (status and result)')
+    parser.add_argument('--save-case', type=Path, metavar='FILE.vir',
+                        help='save a replayable .vir with its inputs and observation')
+    delimiter = argv.index('--') if '--' in argv else len(argv)
+    parser.parse_intermixed_args(argv[:delimiter], namespace=args)
+    args.words.extend(argv[delimiter + 1:])
+    args.replace_inputs = bool(args.words) or delimiter < len(argv)
+    if args.root is None and (args.surface or not args.file.endswith('.vir')):
+        parser.error('source probes require a procedure name')
+    if not args.surface and (args.assembly or any(
+            value is not None for value in (args.calls, args.core_library, args.out_dir, args.line))):
+        parser.error('Surface probe options require --surface')
+
+
 def run_command(args, parser, resolved, tools):
     env = os.environ.copy()
     env['PATH'] = str(tools) + os.pathsep + env['PATH']
@@ -80,10 +112,6 @@ def run_command(args, parser, resolved, tools):
         env.setdefault('MACOSX_DEPLOYMENT_TARGET', '14.0')
     env.setdefault('CC', shutil.which('clang') or 'cc')
     env.setdefault('CXX', shutil.which('clang++') or 'c++')
-    common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
-                                     cwd=ROOT, text=True).strip()
-    python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
-                   if p.is_file()), sys.executable)
 
     def run(argv, cwd=ROOT, *, stdout=None):
         subprocess.run(argv, cwd=cwd, env=env, check=True, stdout=stdout)
@@ -96,6 +124,10 @@ def run_command(args, parser, resolved, tools):
         run([sys.executable, str(CORE/'tools/packages/build.py'), *args.args])
         return
     if args.command == 'check':
+        common = subprocess.check_output(['git', 'rev-parse', '--path-format=absolute', '--git-common-dir'],
+                                         cwd=ROOT, text=True).strip()
+        python = next((str(p) for p in (ROOT/'.venv/bin/python', Path(common).parent/'.venv/bin/python')
+                       if p.is_file()), sys.executable)
         if args.test and args.layer != 'surface':
             parser.error('--test selects a Surface unittest')
         if args.match and args.layer != 'surface':
@@ -133,7 +165,20 @@ def run_command(args, parser, resolved, tools):
         else:
             run(['make', *TARGETS[args.layer], f'PYTHON={python}'])
         return
-    run([resolved, 'build', 'vive'], CORE, stdout=sys.stderr)
+    targets = [] if args.command == 'signature' else ['vive']
+    if args.command == 'signature' or (args.command == 'probe' and args.surface):
+        targets.append('surfaceCompiler')
+        if args.core_library:
+            targets.append('declarations')
+    run([resolved, 'build', *targets], CORE, stdout=sys.stderr)
+    if args.command == 'signature':
+        command = [ROOT / 'surface/vive', 'signature', args.file]
+        if args.name:
+            command.extend(['--entry', args.name])
+        if args.core_library:
+            command.extend(['--core-library', args.core_library])
+        run(command, Path.cwd())
+        return
     binary = CORE/'.lake/build/bin/vive'
     if args.command == 'opt':
         run([binary, 'opt', *args.args], Path.cwd())
@@ -143,7 +188,17 @@ def run_command(args, parser, resolved, tools):
             from scripts.surface_probe import probe
             probe(ROOT, binary, resolved, args, env, flags)
         else:
-            run([binary, 'opt', 'probe', args.file, args.root, *flags, '--', *args.words], Path.cwd())
+            command = [binary, 'opt', 'probe', args.file]
+            if args.root:
+                command.append(args.root)
+            command.extend(flags)
+            if args.expect is not None:
+                command.extend(['--expect', json.dumps(args.expect)])
+            if args.save_case:
+                command.extend(['--save-case', args.save_case])
+            if args.replace_inputs:
+                command.extend(['--', *args.words])
+            run(command, Path.cwd())
         if args.benchmark:
             experiment = [item for name in args.without for item in ('--after-without', name)]
             baseline = ['--before', ROOT] if experiment else []
@@ -153,6 +208,6 @@ def run_command(args, parser, resolved, tools):
 
 if __name__ == '__main__':
     try:
-        main()
+        sys.exit(main())
     except subprocess.CalledProcessError as error:
         sys.exit(error.returncode)

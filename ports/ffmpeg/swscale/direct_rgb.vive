@@ -27,6 +27,13 @@ fn sws_direct_pixel y offset cy round red green blue -> r g b
     select.le channel channel 255 channel 255
   return rr, gg, bb
 
+private fn store_rgb edit dst:mutbytes r g b
+  dst[0] = r
+  dst[1] = g
+  dst[2] = b
+  if dst.len == 4
+    dst[3] = 255
+
 fragment WriteDirectRows(step, bias)
   for x in 0..width
     col = x >> 1
@@ -35,11 +42,8 @@ fragment WriteDirectRows(step, bias)
     red, green, blue = sws_high_chroma(u << 3, v << 3, rv, bu, gu, gv, 1024, 16 - bias)?
     y = yp[x]?
     r, g, b = sws_direct_pixel(y, offset, cy, bias, red, green, blue)?
-    packed = (r & 255) | (g & 255) << 8 | (b & 255) << 16
-    if step == 4
-      dst.u32le[x << 2] = packed | 0xff000000
-    else
-      dst.u24le[x * 3] = packed
+    at = x * step
+    invoke store_rgb dst[at,step] r g b ?
 
 private fn direct_rgb_row yp up vp:bytes edit dst:mutbytes width cy rv bu gu gv offset round bpp
   if bpp == 4

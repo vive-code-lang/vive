@@ -1,58 +1,19 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 places: word
 
-extern c host_active_sps job -> present = ff_hsei_active_sps
-fn active_sps job -> present
-  present = host_active_sps(job)?
-
-extern c host_select_sps job id -> present = ff_hsei_select_sps
-fn select_sps job id -> present
-  present = host_select_sps(job, id)?
-
-extern c host_select_vps job id -> present base layers = ff_hsei_select_vps
-fn select_vps job id -> present base layers
-  present, base, layers = host_select_vps(job, id)?
-
-extern c host_reference_sps job id = ff_hsei_reference_sps
-fn reference_sps job id
-  host_reference_sps job id ?
-
-extern c host_hrd_flags job -> vui hrd nal vcl sub_pic = ff_hsei_hrd_flags
-fn hrd_flags job -> vui hrd nal vcl sub_pic
-  vui, hrd, nal, vcl, sub_pic = host_hrd_flags(job)?
-
-extern c host_hrd_lengths job -> initial removal output du increment = ff_hsei_hrd_lengths
-fn hrd_lengths job -> initial removal output du increment
-  initial, removal, output, du, increment = host_hrd_lengths(job)?
-
-extern c host_hrd_detail job -> count du_timing = ff_hsei_hrd_detail
-fn hrd_detail job -> count du_timing
-  count, du_timing = host_hrd_detail(job)?
-
-extern c host_scan_flags job -> fields interlaced progressive = ff_hsei_scan_flags
-fn scan_flags job -> fields interlaced progressive
-  fields, interlaced, progressive = host_scan_flags(job)?
-
-extern c host_colour_info job -> luma chroma full primary transfer matrix = ff_hsei_colour
-fn colour_info job -> luma chroma full primary transfer matrix
-  luma, chroma, full, primary, transfer, matrix = host_colour_info(job)?
-
-extern c host_chroma_format job -> format = ff_hsei_chroma
-fn chroma_format job -> format
-  format = host_chroma_format(job)?
-
-extern c host_extension job writing -> present = ff_hsei_extension
-fn extension job writing -> present
-  present = host_extension(job, writing)?
-
-extern c host_mark_extension job = ff_hsei_mark_extension
-fn mark_extension job
-  host_mark_extension job ?
-
-extern c host_error job reason detail = ff_hsei_error
-fn error job reason detail
-  host_error job reason detail ?
-
+pub extern c active_sps job -> present = ff_hsei_active_sps
+pub extern c select_sps job id -> present = ff_hsei_select_sps
+pub extern c select_vps job id -> present base layers = ff_hsei_select_vps
+pub extern c reference_sps job id = ff_hsei_reference_sps
+pub extern c hrd_flags job -> vui hrd nal vcl sub_pic = ff_hsei_hrd_flags
+pub extern c hrd_lengths job -> initial removal output du increment = ff_hsei_hrd_lengths
+pub extern c hrd_detail job -> count du_timing = ff_hsei_hrd_detail
+pub extern c scan_flags job -> fields interlaced progressive = ff_hsei_scan_flags
+pub extern c colour_info job -> luma chroma full primary transfer matrix = ff_hsei_colour
+pub extern c chroma_format job -> format = ff_hsei_chroma
+pub extern c extension job writing -> present = ff_hsei_extension
+pub extern c mark_extension job = ff_hsei_mark_extension
+pub extern c error job reason detail = ff_hsei_error
 
 fn require_active_sps job reason
   present = active_sps(job)?

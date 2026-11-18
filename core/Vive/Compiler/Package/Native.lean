@@ -126,7 +126,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     residentEdits := g.residentEdits.map fun (n,e) => (change n,{e with target := change e.target})}
   let byName := g.proceduresByName
   let input := InputPlan.analyze g
-  let effects := EffectPlan.build g input (fun n k => (summaries[n]?).getD (CallSummary.unknown k))
+  let effects := EffectPlan.build g input {
+    lookup := fun n k => (summaries[n]?).getD (CallSummary.unknown k)
+    isCallback := (HostView.ABI.direct none).isCallback }
   let faulty ← g.faultingProcs
   let env := environment g
   let grants := originGrants g
@@ -175,7 +177,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let q := byName[root]!
     let reachable ← g.reachableInstances root
     Capabilities.checkCallable {g with procs := reachable.map fun i => byName[i.name]!}
-    let wrapper := opaqueBody q (abi root)
+    let wrapper := if q.decl.nativeLeaf.isSome then q else opaqueBody q (abi root)
     let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
     let host := {
       symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize, entryRanges := entry.entryRanges

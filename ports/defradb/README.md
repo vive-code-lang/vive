@@ -48,10 +48,12 @@ The older [copied limit](limit/native.vive) and [copied cursor](cursor/native.vi
 
 Every generated port checks unfiltered updates and deletes against the current transaction's document access policy. Unreadable rows are skipped. A readable row without the requested write grant refuses the statement. An installed application write validator receives the IDs selected from the current transaction view, including rows staged earlier in the transaction. The validator runs before document-access filtering. Standalone preparation also passes the full collection schema to that validator. These checks run only when a document policy or write validator applies. The supplied upstream checkout remains the control.
 
-The borrowed ordering port declares the Rust members that Core reads. Cargo
-compiles the binding for its target, and the Rust entry selects the matching
-record layout. The planner borrows the original conditions, index fields and
-strings. [Ordering binding](index_order_prefix/borrowed.rs) · [Member map](index_order_prefix/members.txt)
+The ordering worker declares four read-only host records in Surface. It
+indexes the planner’s condition and field slices, requires a single segment
+in each query path, and compares that segment with the original Rust field
+name. The member map connects the declared fields to Rust members, including
+the test for descending order. Cargo compiles the binding for the target’s
+record layout. [Ordering worker](index_order_prefix/ordering.vive) · [Member map](index_order_prefix/members.txt) · [Rust caller](index_order_prefix/borrowed.rs)
 
 ## Run
 

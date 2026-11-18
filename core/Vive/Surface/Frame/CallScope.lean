@@ -1,0 +1,85 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Callable
+import Vive.Source.Visibility
+
+namespace Vive.Surface.Frame
+
+/-- Each file has its own declarations, with one immutable index of the public
+    procedures in its compilation unit. A package resolves interface names
+    through its lexical import map. A private declaration shadows both. -/
+structure Callables where
+  own : Std.HashMap String Callable := {}
+  shared : Std.HashMap String Callable := {}
+  directImports : Std.HashSet String := {}
+  hidden : Std.HashMap String Source.Line := {}
+  resolver : String → Option Callable := fun _ => none
+  hiddenResolver : String → Option Source.Line := fun _ => none
+  deriving Inhabited
+
+namespace Callables
+
+def withResolver (s : Callables) (resolver : String → Option Callable)
+    (hiddenResolver : String → Option Source.Line := fun _ => none) :=
+  {s with resolver, hiddenResolver}
+
+def find? (s : Callables) (name : String) : Option Callable :=
+  let own := s.own[name]?
+  if own.any (fun c => c.origin.words.head? == some "private") then own
+  else s.resolver name <|> own <|> s.shared[name]?
+
+/-- A namespace abbreviates declarations in the author's lexical scope.
+    Linking another caller cannot change the expansion of a short name. -/
+def lexical (s : Callables) (name : String) :=
+  s.own.contains name || (s.resolver name).isSome ||
+    s.shared[name]?.any (fun c => c.modulePath.any s.directImports.contains)
+
+def contains (s : Callables) (name : String) := (s.find? name).isSome
+def get! (s : Callables) (name : String) := (s.find? name).get!
+def hidden? (s : Callables) (name : String) := s.hiddenResolver name <|> s.hidden[name]?
+
+def privateReason? (s : Callables) (name : String) : Option String := do
+  let stem := (name.splitOn "<").head!
+  let origin ← s.hidden? stem
+  if s.contains stem then none else
+    let location := s!"{origin.file.getD "<source>"}:{origin.number}:{origin.column}"
+    if origin.words.head? == some "extern" then
+      some (Source.privateMemberMessage "procedure" stem location
+        "Use 'pub extern c' to export the binding or expose a public wrapper in the declaring module.")
+    else some (Source.privateMemberMessage "procedure" stem location)
+
+def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
+  if !target.contains '<' then return s.find? target
+  let (name,args) ← Core.typeApplication target
+  (s.find? name).mapM fun c => c.specialize args
+
+def insert (s : Callables) (name : String) (c : Callable) :=
+  {s with own := s.own.insert name c}
+
+def hide (s : Callables) (name : String) (line : Source.Line) :=
+  {s with hidden := s.hidden.insert name line}
+
+def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool) :=
+  if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin
+  else s.insert name c
+
+/-- Build the shared index before attaching it to any caller. Keep just the
+    declaration site of a private procedure for failed lookups. -/
+def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
+  let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
+  declarations.own.fold (fun s n c =>
+    if c.origin.words.head? == some "private" then s.hide (symbol n) c.origin
+    else {s with shared := s.shared.insert (symbol n) c}) scope
+
+def withLocals (s declarations : Callables) :=
+  {s with own := declarations.own}
+
+def toList (s : Callables) : List (String × Callable) :=
+  s.own.toList ++ s.shared.toList.filter fun (n,_) => !s.own.contains n
+
+/-- Map the locations in a file's declarations after macro expansion. -/
+def mapOrigins (s : Callables) (locate : Source.Line → Source.Line) :=
+  {s with own := s.own.map fun _ (c : Callable) => {c with origin := locate c.origin},
+          hidden := s.hidden.map fun _ line => locate line}
+
+end Callables
+end Vive.Surface.Frame

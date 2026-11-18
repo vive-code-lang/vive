@@ -172,7 +172,7 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
     unless concreteImage do throw "linked workers are issued after source admission"
     return
   if let some (.assembly variants) := d.nativeLeaf then
-    unless d.foreignMode == .noescape do throw "assembly leaves require call-scoped byte views and words"
+    unless d.isPrivate && d.foreignMode == .noescape do throw "assembly requires a private leaf with call-scoped byte views and words"
     Foreign.checkShape d p.records
     unless d.args.all (fun s => d.liveOnExit false s == s.live && (s.live || d.liveOnExit true s)) do
       throw "assembly refusal must preserve inputs and success must publish each fresh word"

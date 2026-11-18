@@ -44,13 +44,12 @@ bool ff_vive_format_group_class(uint64_t kind, uint64_t *result)
 bool ff_vive_format_context_alloc(uint64_t *out)
 {
     FormatContextInternal *fci = av_mallocz(sizeof(*fci));
-    AVFormatContext *s = fci ? &fci->fc.pub : NULL;
-    if (s) {
-        s->av_class = &av_format_context_class;
-        s->io_open = io_open_default;
-        s->io_close2 = io_close2_default;
-        av_opt_set_defaults(s);
-    }
+    if (!fci) return false;
+    AVFormatContext *s = &fci->fc.pub;
+    s->av_class = &av_format_context_class;
+    s->io_open = io_open_default;
+    s->io_close2 = io_close2_default;
+    av_opt_set_defaults(s);
     *out = FMT_ADDR(s);
     return true;
 }
@@ -76,56 +75,55 @@ bool ff_vive_format_stream_limit(uint64_t address)
     return true;
 }
 
-bool ff_vive_format_stream_slot(uint64_t address, uint64_t *room)
+bool ff_vive_format_stream_slot(uint64_t address)
 {
     AVFormatContext *s = FMT_PTR(AVFormatContext, address);
     AVStream **streams = av_realloc_array(s->streams, s->nb_streams + 1, sizeof(*streams));
     if (streams) s->streams = streams;
-    *room = !!streams;
-    return true;
+    return streams != NULL;
 }
 
 bool ff_vive_format_stream_alloc(uint64_t *out)
 {
     FFStream *stream = av_mallocz(sizeof(*stream));
-    if (stream) stream->pub.av_class = &stream_class;
+    if (!stream) return false;
+    stream->pub.av_class = &stream_class;
     *out = FMT_ADDR(stream);
     return true;
 }
 
-bool ff_vive_format_stream_parameters(uint64_t address, uint64_t *present)
+bool ff_vive_format_stream_parameters(uint64_t address)
 {
     FFStream *stream = FMT_PTR(FFStream, address);
-    *present = !!(stream->pub.codecpar = avcodec_parameters_alloc());
-    return true;
+    stream->pub.codecpar = avcodec_parameters_alloc();
+    return stream->pub.codecpar != NULL;
 }
 
-bool ff_vive_format_stream_packet(uint64_t ctx, uint64_t address, uint64_t *present)
+bool ff_vive_format_stream_packet(uint64_t ctx, uint64_t address)
 {
     FFStream *stream = FMT_PTR(FFStream, address);
     stream->fmtctx = FMT_PTR(AVFormatContext, ctx);
-    *present = !!(stream->parse_pkt = av_packet_alloc());
-    return true;
+    stream->parse_pkt = av_packet_alloc();
+    return stream->parse_pkt != NULL;
 }
 
-bool ff_vive_format_stream_decoder(uint64_t address, uint64_t *present)
+bool ff_vive_format_stream_decoder(uint64_t address)
 {
     FFStream *stream = FMT_PTR(FFStream, address);
-    *present = !!(stream->avctx = avcodec_alloc_context3(NULL));
-    return true;
+    stream->avctx = avcodec_alloc_context3(NULL);
+    return stream->avctx != NULL;
 }
 
-bool ff_vive_format_stream_info(uint64_t address, uint64_t *present)
+bool ff_vive_format_stream_info(uint64_t address)
 {
     FFStream *stream = FMT_PTR(FFStream, address);
-    *present = !!(stream->info = av_mallocz(sizeof(*stream->info)));
-    if (stream->info) {
+    stream->info = av_mallocz(sizeof(*stream->info));
+    if (!stream->info) return false;
 #if FF_API_R_FRAME_RATE
-        stream->info->last_dts = AV_NOPTS_VALUE;
+    stream->info->last_dts = AV_NOPTS_VALUE;
 #endif
-        stream->info->fps_first_dts = stream->info->fps_last_dts = AV_NOPTS_VALUE;
-        avpriv_set_pts_info(&stream->pub, 33, 1, 90000);
-    }
+    stream->info->fps_first_dts = stream->info->fps_last_dts = AV_NOPTS_VALUE;
+    avpriv_set_pts_info(&stream->pub, 33, 1, 90000);
     return true;
 }
 
@@ -162,55 +160,60 @@ bool ff_vive_format_stream_free(uint64_t address)
     return true;
 }
 
-bool ff_vive_format_group_slot(uint64_t ctx, uint64_t *present)
+bool ff_vive_format_group_slot(uint64_t ctx)
 {
     AVFormatContext *s = FMT_PTR(AVFormatContext, ctx);
     AVStreamGroup **groups = av_realloc_array(s->stream_groups, s->nb_stream_groups + 1, sizeof(*groups));
     if (groups) s->stream_groups = groups;
-    *present = !!groups;
-    return true;
+    return groups != NULL;
 }
 
-bool ff_vive_format_group_alloc(uint64_t type, uint64_t *out)
+bool ff_vive_format_group_alloc(uint64_t *out)
 {
     FFStreamGroup *group = av_mallocz(sizeof(*group));
-    if (group) {
-        group->pub.av_class = &stream_group_class;
-        av_opt_set_defaults(&group->pub);
-        group->pub.type = type;
-    }
+    if (!group) return false;
+    group->pub.av_class = &stream_group_class;
+    av_opt_set_defaults(&group->pub);
     *out = FMT_ADDR(group);
     return true;
 }
 
-bool ff_vive_format_group_parameter(uint64_t address, uint64_t kind, uint64_t *present)
+bool ff_vive_format_group_parameter(uint64_t address, uint64_t kind)
 {
     AVStreamGroup *g = &FMT_PTR(FFStreamGroup, address)->pub;
     switch (kind) {
-    case AV_STREAM_GROUP_PARAMS_IAMF_AUDIO_ELEMENT: *present = !!(g->params.iamf_audio_element = av_iamf_audio_element_alloc()); break;
-    case AV_STREAM_GROUP_PARAMS_IAMF_MIX_PRESENTATION: *present = !!(g->params.iamf_mix_presentation = av_iamf_mix_presentation_alloc()); break;
+    case AV_STREAM_GROUP_PARAMS_IAMF_AUDIO_ELEMENT:
+        g->params.iamf_audio_element = av_iamf_audio_element_alloc();
+        if (!g->params.iamf_audio_element) return false;
+        break;
+    case AV_STREAM_GROUP_PARAMS_IAMF_MIX_PRESENTATION:
+        g->params.iamf_mix_presentation = av_iamf_mix_presentation_alloc();
+        if (!g->params.iamf_mix_presentation) return false;
+        break;
     case AV_STREAM_GROUP_PARAMS_TILE_GRID:
-        *present = !!(g->params.tile_grid = av_mallocz(sizeof(*g->params.tile_grid)));
-        if (*present) { g->params.tile_grid->av_class = &tile_grid_class; av_opt_set_defaults(g->params.tile_grid); }
+        g->params.tile_grid = av_mallocz(sizeof(*g->params.tile_grid));
+        if (!g->params.tile_grid) return false;
+        g->params.tile_grid->av_class = &tile_grid_class;
+        av_opt_set_defaults(g->params.tile_grid);
+        break;
+    case AV_STREAM_GROUP_PARAMS_LCEVC:
+        g->params.lcevc = av_mallocz(sizeof(*g->params.lcevc));
+        if (!g->params.lcevc) return false;
+        g->params.lcevc->av_class = &lcevc_class;
+        av_opt_set_defaults(g->params.lcevc);
         break;
     default:
-        *present = !!(g->params.lcevc = av_mallocz(sizeof(*g->params.lcevc)));
-        if (*present) { g->params.lcevc->av_class = &lcevc_class; av_opt_set_defaults(g->params.lcevc); }
-        break;
+        return false;
     }
+    /* ff_free_stream_group selects the payload destructor using this tag. */
+    g->type = kind;
     return true;
 }
 
-bool ff_vive_format_group_type(uint64_t address, uint64_t kind)
+bool ff_vive_format_group_options(uint64_t address, uint64_t opts)
 {
-    FMT_PTR(FFStreamGroup, address)->pub.type = kind;
-    return true;
-}
-
-bool ff_vive_format_group_options(uint64_t address, uint64_t opts, uint64_t *status)
-{
-    *status = av_opt_set_dict2(&FMT_PTR(FFStreamGroup, address)->pub, FMT_PTR(AVDictionary *, opts), AV_OPT_SEARCH_CHILDREN);
-    return true;
+    return av_opt_set_dict2(&FMT_PTR(FFStreamGroup, address)->pub,
+                            FMT_PTR(AVDictionary *, opts), AV_OPT_SEARCH_CHILDREN) == 0;
 }
 
 bool ff_vive_format_group_commit(uint64_t ctx, uint64_t address)

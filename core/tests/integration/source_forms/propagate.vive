@@ -24,10 +24,15 @@ cleanup:
   drop owned
   return err
 end
-proc host in mode:word result?:word ok = result err =
-  call work mode result else report
-  return ok
-report:
-  set result 99
-  return ok
-end
+fn host(mode:word) -> result:word
+  on fail return 99
+  if mode <= 3 return work(mode)?
+  let first second:owner
+  owner.from first 7 ?
+  on fail drop(first)
+  owner.from second 5 ?
+  on fail
+    drop second
+  guard mode == 4
+  result = first[0] +% second[0]
+  drop first, second

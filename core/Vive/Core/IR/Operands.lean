@@ -66,7 +66,13 @@ namespace Vive.Core
   | .drop a => return .drop (← s .take a)
   | .inject d tag fields => return .inject (← s .write d) tag (← fields.mapM (s .take))
   | .caseOf a tag fields borrowed => return .caseOf (← s (if borrowed then .read else .take) a) tag (← fields.mapM (s .write)) borrowed
-  | .openWindow dst src start count => return .openWindow (← s .write dst) (← s .read src) (← w start) (← w count)
+  | .openWindow ⟨dst,src,start,count,series⟩ => do
+    let dst ← s .write dst
+    let src ← s .read src
+    let start ← w start
+    let count ← w count
+    let series ← series.mapM fun v => do return ⟨← w v.pitch, ← w v.rows, ← w v.index⟩
+    return .openWindow ⟨dst,src,start,count,series⟩
   | .pack d fields => return .pack (← s .write d) (← fields.mapM (s .take))
   | .unpack a fields => return .unpack (← s .take a) (← fields.mapM (s .write))
   | .alloc d n => return .alloc (← s .write d) (← w n)

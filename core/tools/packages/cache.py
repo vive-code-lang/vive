@@ -1,33 +1,12 @@
 """Transactional package artifacts shared by independent projects and compiler processes."""
 import fcntl
 import json
-import os
 from pathlib import Path
 import sqlite3
-import tempfile
 import threading
 
 from manifest import encode
-
-
-def stamp(path):
-    s = Path(path).stat()
-    return [s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns]
-
-
-def file_stamps(paths):
-    return {str(p): stamp(p) for p in paths}
-
-
-def publish(path, data):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
-        try:
-            f.write(data)
-            f.close()
-            os.replace(f.name, path)
-        finally:
-            Path(f.name).unlink(missing_ok=True)
+from core.tools.native_build_inputs import file_stamps, publish, stamp
 
 
 class CacheRace(Exception):

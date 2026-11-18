@@ -9,16 +9,16 @@ open Loops.Lanes
 def ranges? (plan : Plan p) : Option WordRanges := do
   guard (!plan.hasFloat && plan.fittedMap)
   let rs := plan.ranges.get
-  guard (rs.facts.any fun r => UInt32.size ≤ r.upper && r.radius < 2^31)
+  guard (rs.facts.any fun r => UInt32.size ≤ r.upper && r.signed32)
   return rs
 
-/-- Keep a sign-extended Core word in its low 32 bits. Reconstruct it at
-    full-width observations using unsigned C arithmetic, including comparisons
-    between a negative representative and an ordinary unsigned word. -/
+/-- Toggling the sign bit then subtracting its weight gives an integer in
+    [INT32_MIN, INT32_MAX]. The exact signed cast exposes a sign extension
+    to the C compiler at full-word observations, including comparisons. -/
 def word (ranges : Option WordRanges) (i : Nat) : String :=
   let name := s!"lv{i}"
   if ranges.any (fun rs => (Value.term i).wordRep rs == .signed32) then
-    s!"((uint64_t)({name} ^ UINT32_C(0x80000000)) - UINT64_C(0x80000000))"
+    s!"((uint64_t)(int32_t)((int64_t)({name} ^ UINT32_C(0x80000000)) - INT64_C(0x80000000)))"
   else name
 
 private def low (s : Syntax) (plan : Plan p) : Value → String
@@ -43,6 +43,7 @@ private def narrow? (s : Syntax) (plan : Plan p) (node : Term) : Option String :
   | .ashr .u64 =>
     let (v,k) ← shift32? plan node
     return s.binary (.ashr .u32) (low s plan v) (s.word (.lit k))
+  | .ashr _ => return s.binary op (low s plan a) (low s plan b)
   | _ => none
 
 /-- Add, subtract, multiply and bit operations compute the same low bits

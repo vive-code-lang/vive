@@ -18,9 +18,7 @@ private def commitGroup (plan : Loops.Lanes.Plan p) (frame : Machine.Frame) (m :
     Option (Machine.Frame × Memory) := do
   let width := plan.groupWidth
   let input := fun k => (⟨frame.slots,m,plan.cursors,k⟩ : Loops.Lanes.Inputs)
-  let prepared ← (List.range width).mapM fun k => do
-    let w ← plan.body.write? (input k)
-    w.prepare frame.slots
+  let prepared ← (List.range width).mapM fun k => plan.body.prepareWrites? (input k)
   let last := input (width-1)
   let terms ← plan.body.prepare? last
   let mut slots := frame.slots
@@ -28,7 +26,7 @@ private def commitGroup (plan : Loops.Lanes.Plan p) (frame : Machine.Frame) (m :
     slots := slots.set! home (some (.word (← v.eval? last terms)))
   for home in plan.cursors do
     slots := slots.set! home (some (.word ((← (readArg frame.slots (.reg home)).toOption) + width.toUInt64)))
-  return ({frame with pc := plan.header, slots}, prepared.foldl (fun mem w => w.apply mem) m)
+  return ({frame with pc := plan.header, slots}, prepared.flatten.foldl (fun mem w => w.apply mem) m)
 
 /-- Use the actual retained two-view sum. Failed preparations must leave the
     entire group untouched. The original checked graph then decides exactly
@@ -45,9 +43,7 @@ private def checkSum (program : Checked) (p : CheckedProc) (plan : Loops.Lanes.P
     regions := #[left,right,dst], attempts := 11, owners := 3
     released := #[1], held := 2, hostReleased := #[("previous",7)] }
   let entry := Machine.frame p slots
-  let prepared := (List.range count).mapM fun k => do
-    let w ← plan.body.write? ⟨entry.slots,m,plan.cursors,k⟩
-    w.prepare entry.slots
+  let prepared := (List.range count).mapM fun k => plan.body.prepareWrites? ⟨entry.slots,m,plan.cursors,k⟩
   let first := min (min bad length) count
   require (prepared.isSome == (first == count)) "lane preparation accepted or rejected the wrong sum"
   let (out, result) ← IO.ofExcept (Machine.exec program {} (32*count+8) entry [] m)
@@ -73,7 +69,7 @@ private def checkSum (program : Checked) (p : CheckedProc) (plan : Loops.Lanes.P
   for home in plan.cursors do
     require ((← IO.ofExcept (readArg resumedSlots (.reg home))) == first.toUInt64) "wrong resumed cursor"
   if let some writes := prepared then
-    let committed := writes.foldl (fun mem w => w.apply mem) m
+    let committed := writes.flatten.foldl (fun mem w => w.apply mem) m
     require (committed.regions.map (·.data) == result.regions.map (·.data) &&
       committed.released == result.released && committed.owners == result.owners &&
       committed.attempts == result.attempts && committed.held == result.held &&

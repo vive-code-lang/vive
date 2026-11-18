@@ -1,0 +1,110 @@
+"""Exercise native export, C compilation and archive reuse through a linked caller."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+CORE = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(CORE / "tools"))
+from native_artifacts import export_local, export_many
+from native_objects import assemble_archive, build_client, compile_object
+
+ENTRY = """import selected.vive
+proc score in val x:word value?:word tag?:word ok = value tag err =
+  call apply x value ?
+  set tag 77
+  return ok
+end
+"""
+HELPER = """proc apply in val x:word y?:word ok = y err =
+  call adjust x y ?
+  return ok
+end
+private proc adjust in val x:word y?:word ok = y err =
+  add y x {delta}
+  return ok
+end
+"""
+
+
+class NativeArtifacts(unittest.TestCase):
+    def test_consumer_rebuild(self):
+        temporary = tempfile.TemporaryDirectory(prefix="vive consumer ")
+        self.addCleanup(temporary.cleanup)
+        work = Path(temporary.name)
+        native = CORE / ".lake/build/bin/nativeC"
+        cc = os.environ.get("CC", "cc")
+        flags = ["-O2", "-I", CORE / "runtime"]
+        entry, selected, local = (work / name for name in ("entry.vive", "selected.vive", "local.vive"))
+        worker, caller, archive = (work / name for name in ("worker.o", "caller.o", "libscore.a"))
+        entry.write_text(ENTRY)
+        (work / "a.vive").write_text(HELPER.format(delta=1))
+        (work / "b.vive").write_text(HELPER.format(delta=3))
+        selected.symlink_to("a.vive")
+        local.write_text(HELPER.format(delta=2))
+        (work / "bindings.h").write_text('#include "vive_score.abi.h"\n#include "local worker.inc"\n')
+        (work / "caller.c").write_text("""#include "bindings.h"
+int evaluate(void) {
+    uint64_t x;
+    return vive_local(SEED, &x) ? (int)vive_score(x).out_value : 1;
+}
+""")
+        (work / "main.c").write_text("int evaluate(void); int main(void) { return evaluate(); }\n")
+
+        def timestamps():
+            return {p: p.stat().st_mtime_ns for p in (worker, caller, archive) if p.exists()}
+
+        def build(seed=10):
+            before = timestamps()
+            export_many(native, entry, work, ["score", "vive_score", "--value-root", "vive_score"])
+            export_local(native, [local, "apply", "vive_local"], work / "local worker.inc")
+            compile_object(work / "vive_score.c", worker, cc, flags)
+            compile_object(work / "caller.c", caller, cc, [*flags, f"-DSEED={seed}"])
+            assemble_archive(archive, [worker, caller])
+            return {p for p, stamp in timestamps().items() if before.get(p) != stamp}
+
+        def evaluate():
+            exe = work / "main"
+            def command(output):
+                return [cc, "main.c", "-L", work, "-lscore", "-o", output]
+
+            build_client(exe, command, cwd=work)
+            self.assertFalse(build_client(exe, command, cwd=work))
+            return subprocess.run([exe]).returncode
+
+        build()
+        self.assertEqual(evaluate(), 13)
+        self.assertEqual(build(), set())
+
+        selected.unlink()
+        selected.symlink_to("b.vive")
+        self.assertEqual(build(), {worker, archive})
+        self.assertEqual(evaluate(), 15)
+
+        # Only the generated interface tells the unchanged caller its field moved.
+        entry.write_text(ENTRY.replace("value?:word tag?:word", "tag?:word value?:word"))
+        self.assertEqual(build(), {worker, caller, archive})
+        self.assertEqual(evaluate(), 15)
+
+        local.write_text(HELPER.format(delta=7))
+        self.assertEqual(build(), {caller, archive})
+        self.assertEqual(evaluate(), 20)
+
+        with patch.dict(os.environ, AR="false"), self.assertRaises(subprocess.CalledProcessError):
+            build(seed=20)
+        self.assertEqual(evaluate(), 20)
+        self.assertEqual(build(seed=20), {archive})
+        self.assertEqual(evaluate(), 30)
+
+        assemble_archive(archive, [worker])
+        members = subprocess.check_output(["ar", "t", archive], text=True).splitlines()
+        self.assertNotIn(caller.name, members)
+        self.assertEqual(build(seed=20), {archive})
+        self.assertEqual(evaluate(), 30)
+
+
+if __name__ == "__main__":
+    unittest.main()

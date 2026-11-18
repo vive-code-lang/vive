@@ -5,7 +5,7 @@ import shutil
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, export, load, request
 from surface.tools.authored_source import Graph
 
 
@@ -67,6 +67,58 @@ class Modules(unittest.TestCase):
             entry=self.fixture(Path(directory))
             entry.write_text(entry.read_text().replace('as u;', 'as q;').replace('u.', 'q.'))
             self.assertEqual(load(entry).api(),checked.api())
+
+    def test_signature_call_forms_resolve_in_the_callers_scope(self):
+        entry = HERE / 'fixtures/entry.vive'
+        report = request('signature', path=str(entry))
+        names = {s['name']: s for s in report['signatures']}
+        self.assertNotIn('u.step', names)
+        self.assertNotIn('units.bump', names)
+        self.assertEqual(names['u.bump']['declaration'], names['again.bump']['declaration'])
+        self.assertEqual(names['again.bump']['success'][0]['type'], 'Result[units.N,units.E]')
+        expr = names['again.bump']['calls'][0]['text']
+        self.assertTrue(expr.startswith('again.'))
+        source = entry.read_text().replace('return u.bump(n);', f'return {expr};')
+        self.assertEqual(load(entry, source=source).functions['run']['calls'], ['units.bump'])
+
+    def test_signature_templates_publish_imported_results_on_both_edges(self):
+        files = {
+            'provider.vive': """places: word
+fn update(?second, edit counter, ?first) -> first second ! first
+  if counter == 0
+    fail 99
+  counter = counter +% 1
+  return counter, 3
+""",
+            'bridge.vive': """import provider.vive
+places: word
+fn forward(?second, edit counter, ?first) -> first second ! first
+  TODO
+""",
+            'entry.vive': """frame module entry;
+import "bridge.vive";
+proc run(val x:word, out?:word) ok(=,out) err(=) {
+  let counter:word, first:word, second:word;
+  counter = x;
+  TODO;
+  return ok(out = first *% 10 +% second +% counter);
+refused:
+  return ok(out = first);
+}
+""",
+        }
+        with tempfile.TemporaryDirectory() as directory:
+            for caller, target, form in [('bridge.vive', 'update', 'binding'),
+                                         ('entry.vive', 'forward', 'explicit')]:
+                report = request('signature', path=str(Path(directory) / caller), files=files, entry=target)
+                sig, = report['signatures']
+                self.assertEqual(sig['parameters'][0]['mode'], 'edit')
+                template = next(c['text'] for c in sig['calls'] if c['form'] == form)
+                files[caller] = files[caller].replace('TODO', template)
+            for x, value in [(4, 58), (0, 99)]:
+                result = request('run', path=str(Path(directory) / 'entry.vive'),
+                                 files=files, entry='run', inputs=[x])
+                self.assertEqual(result['observation']['value'], value)
 
     def test_dependency_edit_changes_snapshot_not_unchanged_public_contract(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -69,10 +69,14 @@ private theorem operation_valid (names : Names) (old : Values) (ran : runOp poli
     have len : readLength s v = .ok n := read
     simp only [extent,len,Except.toOption,Option.getD_some]
     exact Nat.le_trans (Range.set_word_le ..) (Nat.mod_le ..)
-  case openWindow d src off count =>
+  case openWindow window =>
+    obtain ⟨d,src,off,count,series⟩ := window
     obtain ⟨parent,_,raw⟩ := Result.bind_ok ran
-    obtain ⟨start,_,raw⟩ := Result.bind_ok raw
     obtain ⟨n,read,raw⟩ := Result.bind_ok raw
+    obtain ⟨selected,_,raw⟩ := Result.bind_ok raw
+    rcases selected with _ | start
+    · cases raw; cases count <;> exact True.intro
+    dsimp only [Option.bind] at raw
     by_cases outside : start.toNat + n.toNat > parent.length
     · simp only [ByteView.window,if_pos outside] at raw
       cases raw; cases count <;> exact True.intro

@@ -39,8 +39,15 @@ private def localPlaces : Compile Unit := do
     let ty ← if ← accept ":" then some <$> wordsUntil [",",";","="] else pure none
     let context := (← get).placeTypes
     for n in names do
-      let dst ← declare n ((ty <|> context.lookup n.text).getD "")
-      if names.size == 1 && (← accept "=") then expressionInto dst
+      let annotation := ty <|> context.lookup n.text
+      if names.size == 1 && (← accept "=") then
+        let e ← syntaxP Surface.expression
+        if ty.isNone && !(context.named.contains n.text) && (← get).logical.isSome then
+          if ← bindCall? #[n] e true then continue
+        let dst ← declare n (annotation.getD "")
+        expressionTo dst e
+      else
+        discard <| declare n (annotation.getD "")
     if !(← accept ",") then break
   expect ";"
 
@@ -89,49 +96,6 @@ private def returns (site : Site) : Compile Unit := do
     emit site (if moving then ["move",tmp,dst] else ["set",dst,tmp])
   emit site ["return",arm.text]
 
-/-- Construct or transfer an owning result in a temporary. The final move
-    publishes it only after all other return operands have been evaluated. -/
-private def ownedResult (dst : String) (e : Expr) : Compile String := do
-  let ty := (← placeType dst).getD ""
-  let tmp ← freshSlot ty
-  match e with
-  | .unary op (.name src) =>
-    unless op.text == "move" do problem op "expected a moved result"
-    emit op.toSite ["move",← resolve src.text,tmp]
-  | .unary op (.field (.name src) field) =>
-    unless op.text == "move" do problem op "expected a moved field"
-    let root ← resolve src.text
-    let some record ← placeType root | problem src "unknown record place"
-    let fields ← liftM <| (← get).shapes.fields record
-    unless fields.map (·.1) == [field.text] do
-      problem field "use explicit destructuring for the other fields"
-    emit op.toSite ["unpack",root,tmp]
-  | .call constructor args =>
-    let (record,_) ← liftM <| Core.typeApplication ty
-    let shapes := (← get).shapes
-    let variant := shapes[record]?.any (fun shape => shape.alternatives.contains constructor.text)
-    unless variant || record == constructor.text do
-      let value ← expressionValue e
-      emit e.site ["move",value,tmp]
-      return tmp
-    let fields ← liftM <| shapes.fields ty (if variant then some constructor.text else none)
-    unless args.size == fields.length do problem constructor "wrong number of record fields"
-    let mut operands := #[]
-    for ((_,fieldType),arg) in fields.zip args.toList do
-      let place ← match arg with
-        | .unary op (.name src) => do
-          unless op.text == "move" do problem op "expected move"
-          resolve src.text
-        | _ => do
-          unless fieldType == "word" do problem constructor "owning constructor fields require move"
-          let scalar ← freshWord
-          expressionTo scalar arg
-          pure scalar
-      operands := operands.push place
-    emit constructor.toSite ((if variant then ["inject",tmp,constructor.text] else ["pack",tmp]) ++ operands.toList)
-  | _ => problem (e.site.token "") "expected an owning constructor or move"
-  return tmp
-
 /-- A literal or a scalar in disjoint storage already holds its value.
     Preserve the usual tuple snapshot for expressions that can refuse or
     read a destination overwritten earlier in the publication. -/
@@ -161,65 +125,57 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
   let failing := t.text == "fail"
   let destinations := if failing then exits.failure else exits.success
   if !(← accept ";") then
-    let mut values := #[]
-    for _ in destinations do
-      if !values.isEmpty then expect ","
-      values := values.push (← syntaxP Surface.expression)
-    expect ";"
-    let mut staged := #[]
-    let direct ← if destinations.length > 1 then independentScalars destinations values.toList else pure none
-    for ((n,e),i) in (destinations.zip values.toList).zipIdx do
-      if let some vs := direct then
-        staged := staged.push (n,vs[i]!)
-        continue
-      if let .name src := e then
-        if (← resolve src.text) == n then
-          staged := staged.push (n,n)
+    let first ← syntaxP Surface.expression
+    let forwarded ← if (← peek).text == ";" && destinations.length != 1 then
+      returnCall? destinations first else pure false
+    if forwarded then
+      expect ";"
+    else
+      let mut values := #[first]
+      while ← accept "," do values := values.push (← syntaxP Surface.expression)
+      expect ";"
+      unless destinations.length == values.size do problem t s!"expected {destinations.length} return values"
+      let mut staged := #[]
+      let direct ← if destinations.length > 1 then independentScalars destinations values.toList else pure none
+      for ((n,e),i) in (destinations.zip values.toList).zipIdx do
+        if let some vs := direct then
+          staged := staged.push (n,vs[i]!)
           continue
-      let ty := (← placeType n).getD "word"
-      if ty != "word" && !(← isFloatType ty) then
-        let term := match e with | .propagate _ v => v | v => v
-        if let .unary op _ := term then
-          if op.text == "&" then
-            if destinations.length == 1 then
-              expressionTo n term
-              staged := staged.push (n,n)
-            else
-              let tmp ← freshSlot ty
-              expressionTo tmp term
-              staged := staged.push (n,tmp)
+        if let .name src := e then
+          if (← resolve src.text) == n then
+            staged := staged.push (n,n)
             continue
-        if let .call callee _ := term then
-          if (← lookupCall callee).isSome then
-            if destinations.length == 1 then
-              expressionTo n e
-              staged := staged.push (n,n)
-            else staged := staged.push (n,← expressionValue e)
-            continue
-        staged := staged.push (n,← ownedResult n term)
-      else if destinations.length == 1 then
-        expressionTo n e
-        staged := staged.push (n,n)
-      else
-        let tmp ← freshSlot ty
-        expressionTo tmp e
-        staged := staged.push (n,tmp)
-    for (dst,src) in staged do
-      if dst != src then
-        emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
+        let ty := (← placeType n).getD "word"
+        if destinations.length == 1 || isBorrowedPlace (ty.splitOn "@").head! then
+          expressionTo n e
+          staged := staged.push (n,n)
+        else
+          let tmp ← freshSlot (callPlaceType ty id)
+          expressionTo tmp e
+          staged := staged.push (n,tmp)
+      for (dst,src) in staged do
+        if dst != src then
+          emit t.toSite (if (← placeType dst) == some "word" then ["set",dst,src] else ["move",src,dst])
   for record in (← get).opened do
     if failing || !record.consume then emit t.toSite record.pack
   for n in (if failing then exits.clearFailure else exits.clearSuccess) do
     emit t.toSite ["clear",n]
   emit t.toSite ["return",if failing then "err" else "ok"]
 
-private def returnHandler (t : Token) (exits : LogicalExits) : Compile String := do
+/-- Compile the body before installing its handler. Both a propagated
+    refusal and normal completion of cleanup reach the enclosing handler. -/
+private def recoveryHandler (site : Site) (body : Compile Unit) : Compile String := do
+  if ← accept "goto" then
+    let label ← name
+    expect ";"
+    return label.text
   let handler ← freshLabel
   let after ← freshLabel
-  emit t.toSite ["jump",after]
-  emit t.toSite [handler ++ ":"]
-  logicalExit (t.toSite.token "return") exits
-  emit t.toSite [after ++ ":"]
+  emit site ["jump",after]
+  emit site [handler ++ ":"]
+  withScope body
+  if ← fallsThrough then emitFailure site
+  emit site [after ++ ":"]
   return handler
 
 private def tupleAssign : Compile Unit := do
@@ -230,24 +186,9 @@ private def tupleAssign : Compile Unit := do
   let mut values := #[]
   let mut destinations := #[]
   for n in names do
-    if (← get).logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
-    destinations := destinations.push (← resolve n.text)
-  let rhs := match first with | .propagate _ e => e | e => e
-  if let .call t args := rhs then
-    if (← peek).text == ";" then
-      let some c ← lookupCall t | problem t "tuple call requires a declared signature"
-      let outs := c.successResults
-      unless names.size == outs.length do problem t "call result arity mismatch"
-      let mut bound := #[]
-      for (n,f) in names.toList.zip outs do
-        let dst ← resolve n.text
-        bound := bound.push (← if (← get).types.contains dst then pure dst else declare n (f.type.getD "word"))
-      let results ← callResults t args c bound.toList
-      for ((dst,tmp),f) in (bound.toList.zip results.toList).zip outs do
-        if dst == tmp then continue
-        if f.type == some "word" then
-          emit t.toSite ["set",dst,tmp]; emit t.toSite ["clear",tmp]
-        else emit t.toSite ["move",tmp,dst]
+    destinations := destinations.push (← writablePlace n)
+  if (← peek).text == ";" then
+    if ← bindCall? names first then
       expect ";"
       return
   let mut exprs := #[first]
@@ -262,8 +203,7 @@ private def tupleAssign : Compile Unit := do
       expressionTo tmp e
       values := values.push tmp
   for (n,tmp) in names.toList.zip values.toList do
-    let dst ← resolve n.text
-    let dst ← if (← get).types.contains dst then pure dst else declare n "word"
+    let dst ← bindLocal n "word"
     if ← isFloatType ((← placeType dst).getD "word") then
       emit n.toSite ["dup",dst,tmp]
       emit n.toSite ["clear",tmp]
@@ -281,11 +221,16 @@ private def assignLocals : Compile Unit := do
       targets := targets.push (← name)
       expect "="
   let e ← syntaxP Surface.expression
+  let logical := (← get).logical.isSome
+  if logical && targets.size == 1 then
+    if ← bindCall? targets e declaration then
+      expect ";"
+      return
   let mut destinations := #[]
   for n in targets.reverse do
-    if (← get).logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
-    let inferred := (← get).logical.isSome && (← placeType n.text).isNone
-    let dst ← if declaration || inferred then declare n (← bindingType e) else resolve n.text
+    let dst ← if declaration then declare n (← bindingType e)
+      else if logical && !(← get).cursor.hasPlace n.text then bindLocal n (← bindingType e)
+      else writablePlace n
     if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
     destinations := destinations.push dst
   if targets.size == 1 then expressionTo destinations[0]! e
@@ -420,13 +365,7 @@ mutual
     else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
-      let handler ← if ← accept "goto" then do
-        let label ← name
-        expect ";"
-        pure label.text
-      else do
-        expect "return"
-        returnHandler t logical.get!
+      let handler ← recoveryHandler t.toSite statement
       modify fun s => {s with recoveryLabel := some (handler,s.opened.length)}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
@@ -509,16 +448,6 @@ mutual
         unless labels.length == fields.length do problem site "expected a binding for each field"
         pure (labels.map some)
       else pure (fields.map fun _ => none)
-      -- A lexical pattern introduces its field before any assignment in its
-      -- body. Such an assignment cannot introduce a procedure-wide word.
-      for label in bindings.reduceOption do
-        if (← get).inferredAt[label.text]?.any (· > t.line) then
-          modify fun s => {s with
-            inferredAt := s.inferredAt.erase label.text
-            scopedWords := s.scopedWords.push label.text
-            types := s.types.erase label.text
-            scope := s.scope.erase label.text
-            cursor := {s.cursor with placeNames := s.cursor.placeNames.erase label.text}}
       withScope do
         let mut parts := #[]
         for ((field,fieldTy),binding) in fields.zip bindings do
@@ -535,7 +464,7 @@ mutual
         contents
         if !consume && (← fallsThrough) then emit t.toSite record.pack
         modify fun s => {s with opened := st.opened, projections := st.projections}
-    else if logical.isSome && ["(","<"].contains next && (← get).calls.contains (← callTarget t.text) then
+    else if logical.isSome && ["(","<"].contains next && (← hasCall (← callTarget t.text)) then
       if ← physicalArguments ((← get).calls.get! (← callTarget t.text)) then operation
       else
         discard <| expressionValue (← syntaxP Surface.expression)
@@ -560,13 +489,13 @@ end
 
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
-def lower (path : String) (file : Option String) (signature : Source.Signature)
-    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array Token := #[])
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Line) := do
+def lower (path : String) (file : Option String) (declaration : Source.Declaration)
+    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String Source.Declaration := do
+  let signature := declaration.procedure.get!.frame
   let formals := signature.formals ++ groupFormals
-  let scope := inferred.foldl (fun s n => s.insert n.text) (Std.HashSet.ofList (formals.map (·.name)))
-  let types := inferred.foldl (fun s n => s.insert n.text "word")
-    (Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty)))
+  let scope := Std.HashSet.ofList (formals.map (·.name))
+  let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let start := tokens[0]!.toSite
   let run : Compile Unit := do
@@ -588,15 +517,16 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         emit start [st.failureLabel ++ ":"]
         for n in l.clearFailure do emit start ["clear",n]
         emit start ["return","err"]
-  let inferredAt := inferred.foldl (fun m n => m.insert n.text n.line) ({} : Std.HashMap String Nat)
-  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes,inferredAt}
-  let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":word") else none) ++ s.locals
+  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes}
   let mut lines := #[]
-  if !locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: locals.toList,file,start.column⟩
-  if s.matchGuards.isEmpty then return lines ++ s.lines
-  for h : i in [:s.lines.size] do
-    if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
-    lines := lines.push s.lines[i]
-  return lines
+  if !s.locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: s.locals.toList,file,start.column⟩
+  if s.matchGuards.isEmpty then lines := lines ++ s.lines
+  else
+    for h : i in [:s.lines.size] do
+      if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
+      lines := lines.push s.lines[i]
+  return {declaration with
+    body := lines
+    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

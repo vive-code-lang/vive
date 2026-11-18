@@ -25,6 +25,20 @@ _Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
                FLT_MANT_DIG == 24 && DBL_MANT_DIG == 53 && FLT_MAX_EXP == 128 &&
                DBL_MAX_EXP == 1024 && (FLT_EVAL_METHOD == 0 || FLT_EVAL_METHOD == 16), "Vive binary32/64 target");
 
+/* Clang lowers the elementwise builtin to a constrained square root under
+   FENV_ACCESS. A libm call annotated const can disappear when only its
+   exception flags are observed, even inside a precise arithmetic scope. */
+#if defined(__clang__)
+#if __has_builtin(__builtin_elementwise_sqrt)
+#define VV_IEEE_SQRT32 __builtin_elementwise_sqrt
+#define VV_IEEE_SQRT64 __builtin_elementwise_sqrt
+#endif
+#endif
+#ifndef VV_IEEE_SQRT32
+#define VV_IEEE_SQRT32 sqrtf
+#define VV_IEEE_SQRT64 sqrt
+#endif
+
 /* A native expression and its caller can have different FP evaluation modes.
    Keep representation changes in the caller: even an always_inline function
    can become a real call across that boundary in Clang. */

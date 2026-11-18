@@ -70,6 +70,12 @@ python3 -B ports/defradb/natural_rest_server/batch_example.py "$work/build"
 
 Schema creation uses the display metadata returned by Go `a19570c8`. On Go `53f0e76a`, the Flags and Items schema-add bodies instead used numeric field-kind and CRDT enums and placed the `Fields` member earlier in the response object. The older stock CLI decoded both. Its other 86 of 88 responses in the Boolean workflow matched.
 
+## How GraphQL aliases are validated
+
+The wire decoder stores each field name as a slice of the encoded plan. The server lends its `point_plan` and `point_field` records to Surface, with Clang resolving their members against the server header. The field array is grouped by response name. One backward pass links each field to the end of its run of identical selections. [Decoder](../natural_graphql_point/plan_wire.vive) · [Member bindings](point_plan.members) · [Run lookup](../natural_graphql_point/plan_fields.vive)
+
+Two selections conflict when they give different source fields the same response name. The iterator visits groups in request order and uses the run links to find each conflicting pair. Alias validation makes O(n + k) name comparisons for n selections and k reported pairs. After validation succeeds, the row writer follows the same links to emit each response name once. [Conflict iterator](../natural_graphql_point/plan.vive) · [Validation](point_plan.c) · [Row writer](graphql.c)
+
 ## Run the parser regressions
 
 The syntax test checks nested failures, trailing input and exact output capacity. The value-span test checks token kinds, offsets and bounded inputs. Both accept a locally built shared library and use Python’s standard library. [Syntax regression](../natural_json/test_syntax_error.py) · [Value-span regression](../natural_json/test_value_span.py)
@@ -81,4 +87,37 @@ cc -std=c11 -O2 -fPIC -shared -Icore/runtime "$work/build/syntax_error.c" \
   "$work/value_span.c" -o "$work/parser_checks.so"
 python3 -B ports/defradb/natural_json/test_syntax_error.py "$work/parser_checks.so"
 python3 -B ports/defradb/natural_json/test_value_span.py "$work/parser_checks.so"
+```
+
+## Check a GraphQL point plan while editing
+
+With `core/.lake/build/bin/nativeC` built, run the request parser, plan opener
+and validator on a fixed `Book { year: Int title: String }` collection. The
+probe checks field selection, source order within each alias group, whether
+names borrow their input bytes, and ordered conflict errors against an
+independent oracle. This check runs in process without starting a store.
+
+```sh
+./dev consumer defradb plan --build /tmp/book-plan
+```
+
+To compare revisions, run that command on the reference revision first and
+keep its build directory. After your edit, build the candidate into a separate
+directory. Supplying `--stock` compares both probes on the same requests,
+including document IDs, windows and validation failures. Add `--query
+'{Book{z:title a:year z:year}}'` to focus on one request.
+
+```sh
+./dev consumer defradb plan --stock /tmp/book-plan --build /tmp/book-edit --capture /tmp/book-case
+```
+
+On a mismatch, the runner reports the first differing field and saves the
+request in `/tmp/book-case/case.json`. Reduce it by removing selections and
+aliases that preserve the discrepancy. Then rebuild and recheck just the
+smaller case after each edit. Cases captured against the independent oracle
+use the same commands with `--stock` omitted.
+
+```sh
+./dev replay /tmp/book-case --stock /tmp/book-plan --build /tmp/book-edit --reduce /tmp/book-small
+./dev consumer defradb plan --stock /tmp/book-plan --build /tmp/book-edit --case /tmp/book-small
 ```

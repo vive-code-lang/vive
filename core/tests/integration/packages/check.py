@@ -225,6 +225,73 @@ end
         assert fn(b"A", 1, ctypes.byref(value)) and value.value == ord("A")+1+2
 
 
+def name_lookup(work):
+    steps, caller, cache = work/"steps", work/"lane", work/"lane-cache"
+    for pkg in (steps, caller):
+        pkg.mkdir()
+        (pkg/"vive.toml").write_text(f'[package]\nname="{pkg.name}"\nversion="1"\n')
+    with (caller/"vive.toml").open("a") as f:
+        f.write('[dependencies]\nsteps={path="../steps"}\n')
+    (caller/"lib.vive").write_text("""places: word
+private fn step(x) -> value = x +% 1
+namespace lane
+fn observe(x) -> value = step(x)? +% min(x, 1)
+""")
+
+    def observe(cache):
+        return invoke(caller, cache, "run", "--entry", "lane_observe", "--inputs", "9")["result"]
+
+    lib = steps/"lib.vive"
+    lib.write_text("places: word\nfn other(x) -> value = x\n")
+    assert observe(cache) == 11
+    # The dependency supplies an exact name for min, while the short step
+    # still belongs to the caller's lexical scope.
+    lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\nfn min(x, y) -> value = x\n")
+    assert observe(cache) == observe(work/"lane-cold") == 19
+
+
+def logical_results(work):
+    provider, app, cache = work/"update", work/"counter", work/"counter-cache"
+    provider.mkdir()
+    app.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="update"\nversion="1"\n')
+    step = provider/"lib.vive"
+    step.write_text("""places: word
+fn step(?right, edit count, ?left) -> left right ! left
+  count +%= 1
+  left = count
+  guard count < 10
+  right = 7
+""")
+    (app/"lib.vive").write_text("""places: word
+fn observe(n) -> first second count
+  count = n
+  first, second = 3, 5
+  on fail return
+  first, second = step(edit count)?
+""")
+    manifest = '[package]\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
+    invoke(provider, cache, "pack", "-o", work/"update.vpkg")
+    for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
+        (app/"vive.toml").write_text(manifest + 'update={' + dependency + '}\n')
+        out = work/(mode+"-counter.so")
+        invoke(app, cache, "build", "-o", out)
+        fn = ctypes.CDLL(str(out)).vive_observe
+        word = ctypes.c_uint64
+        fn.restype = ctypes.c_bool
+        for n, expected in [(1, (2, 7, 2)), (9, (10, 5, 10))]:
+            fields = [word() for _ in expected]
+            assert fn(word(n), *(ctypes.byref(v) for v in fields))
+            assert tuple(v.value for v in fields) == expected
+        if mode == "source":
+            # Returning a consumed count on both exits has the same physical
+            # frame as editing it. The caller now requires a move and three bindings.
+            step.write_text(step.read_text().replace('edit count', 'take count').replace(
+                '-> left right ! left', '-> count left right ! count left'))
+            invoke(app, cache, "check", success=False)
+            shutil.rmtree(provider)
+
+
 def split_frames(work):
     cuts, user = work/"cuts", work/"lend"
     cuts.mkdir()
@@ -245,13 +312,37 @@ def host_grants(work):
     provider.mkdir()
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
-    (provider/"lib.vive").write_text("private foreign trusted nounwind proc leaf c external_provider in n:word out?:word ok = out err =\nproc public_leaf in n:word out?:word ok = out err =\n  call leaf n out ?\n  return ok\nend\n")
+    (provider/"lib.vive").write_text("""places: word
+pub extern c read_pair n -> first second = external_provider
+fn public_leaf n -> out
+  a,b = read_pair(n)?
+  return a +% b
+""")
     (app/"vive.toml").write_text('[package]\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
     (app/"lib.vive").write_text("proc call_leaf in n:word out?:word ok = out err =\n  call public_leaf n out ?\n  return ok\nend\n")
     cache = work/"provider-cache"
     invoke(provider,cache,"pack","-o",work/"provider.vpkg")
     reason = invoke(app,cache,"build",success=False)
     assert "requires host grant" in reason and "provider@1/lib.vive" in reason, reason
+    # Export the packed provider directly and through the archived caller.
+    with (app/"vive.toml").open("a") as manifest:
+        manifest.write('read_pair="vive_read_pair"\n[native]\ntrust=["provider@1/lib.vive"]\n')
+    obj = work/"provider.o"
+    subprocess.run(["cc", "-fPIC", "-x", "c", "-c", "-", "-o", obj], check=True, text=True, input="""#include <stdint.h>
+_Bool external_provider(uint64_t n, uint64_t *a, uint64_t *b) {
+    *a = n;
+    *b = n + 1;
+    return n != 0;
+}
+""")
+    lib = ctypes.CDLL(invoke(app,cache,"build","--provider-object",obj)["output"])
+    word = ctypes.c_uint64
+    a, b = word(), word()
+    lib.vive_read_pair.restype = lib.vive_call_leaf.restype = ctypes.c_bool
+    pair = ctypes.byref(a), ctypes.byref(b)
+    assert lib.vive_read_pair(word(5), *pair) and (a.value, b.value) == (5, 6)
+    assert not lib.vive_read_pair(word(0), *pair) and (a.value, b.value) == (5, 6)
+    assert lib.vive_call_leaf(word(5), ctypes.byref(a)) and a.value == 11
 
 
 def propagated_effect(work):
@@ -439,6 +530,8 @@ if __name__ == "__main__":
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
+        name_lookup(Path(directory))
+        logical_results(Path(directory))
         split_frames(Path(directory))
         host_grants(Path(directory))
         propagated_effect(Path(directory))

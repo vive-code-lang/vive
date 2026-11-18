@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 #define _POSIX_C_SOURCE 200809L
 #include "point_plan.h"
-#include "plan_wire.inc"
+#include "plan.inc"
 #include "registry.h"
-#include "../natural_graphql_point/errors.h"
-#include "../natural_graphql_point/point.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -45,7 +43,6 @@ bool point_plan_open(struct point_plan *plan, const uint8_t *bytes, size_t size)
     uint64_t flags, response, rsize, source, ssize, errors, esize, at;
     if (!vive_point_plan_header(bytes, size, &flags, &response, &rsize, &source, &ssize,
                                 &plan->offset, &plan->limit, &errors, &esize, &at)) return false;
-    plan->wire = (struct point_name){bytes, size};
     plan->flags = flags;
     plan->doc = bytes + 1;
     plan->response = (struct point_name){bytes + response, rsize};
@@ -60,7 +57,7 @@ bool point_plan_open(struct point_plan *plan, const uint8_t *bytes, size_t size)
             return false;
         }
         plan->fields[plan->field_count++] = (struct point_field){
-            .ordinal=ordinal, .wire_offset=at, .response={bytes + response, rsize}, .source={bytes + source, ssize}};
+            .ordinal=ordinal, .response={bytes + response, rsize}, .source={bytes + source, ssize}};
         at = source + ssize;
     }
     return true;
@@ -225,29 +222,26 @@ static enum point_plan_status validate_row(struct validation *v, struct point_pl
     if (window != POINT_PLAN_VALID) return window;
     size_t n = root->field_count;
     struct point_field *ordered[n];
-    uint64_t positions[n];
     memset(ordered, 0, sizeof(ordered));
-    for (size_t i = 0; i < n; ++i) {
+    for (size_t i = n; i-- > 0;) {
         struct point_field *field = &root->fields[i];
         if (field->ordinal >= n || ordered[field->ordinal]) return POINT_PLAN_INTERNAL;
         ordered[field->ordinal] = field;
-        positions[i] = field->wire_offset;
+        uint64_t next, different;
+        if (!vive_point_next_variant(root, field, i + 1, &next, &different)) return POINT_PLAN_INTERNAL;
+        field->next_variant = next;
+        field->has_conflict = different;
     }
     for (size_t i = 0; i < n; ++i) {
-        uint64_t start = (size_t)(ordered[i] - root->fields), stop;
-        if (!vive_point_alias_group(root->wire.data, root->wire.size, positions, n, start, &stop))
-            return POINT_PLAN_INTERNAL;
-        uint64_t a = start, b = start + 1;
-        while (a + 1 < stop) {
-            uint64_t left, right;
-            if (!vive_point_conflict_pair(root->wire.data, root->wire.size, positions, n,
-                                          a, b, stop, &left, &right)) return POINT_PLAN_INTERNAL;
-            if (left == stop) break;
+        if (!ordered[i]->has_conflict) continue;
+        uint64_t left = (size_t)(ordered[i] - root->fields), right = left;
+        for (;;) {
+            if (!vive_point_conflict_pair(root, left, right, &left, &right)) return POINT_PLAN_INTERNAL;
+            if (left == n) break;
             const struct point_field *field = &root->fields[left];
             enum point_plan_status status = conflict(v, field->response, field->source, root->fields[right].source);
             if (status != POINT_PLAN_VALID) return status;
-            a = left;
-            b = right + 1;
+            ++right;
         }
     }
     if (root->collection)

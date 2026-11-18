@@ -1,4 +1,4 @@
-"""Inspect a specialized C worker and safe Rust export through their actual roots."""
+"""Inspect native workers through their actual export roots."""
 import argparse
 import json
 from pathlib import Path
@@ -68,12 +68,34 @@ def main():
     assert preflights
     for profile, preflight in preflights:
         region = next(r for r in profile["plan"]["regions"] if r["header"] == preflight["entry"])
+        # span_gate writes through its trace argument without changing either extent.
+        assert "trace" in region["facts"]["effects"]["continuing"]["writes"]
+        assert all(span["stableExtent"] for span in region["facts"]["spans"])
         sites = preflight["sites"]
         assert sorted((s["view"], s["access"], s["width"]) for s in sites) == [
             ("dst", "write", 1), ("src", "read", 1)]
         assert all(s["edges"][1] in region["exits"] and s["edges"][0]["edge"] == f"^{s['pc']}.ok" for s in sites)
         ordinary = {f["pc"]: f["ordinary"] for f in profile["baseAccessFacts"]}
         assert {s["pc"] for s in sites} == {s["pc"] for s in region["facts"]["spans"] if not ordinary[s["pc"]]}
+
+    source = CORE / "tests/integration/typed_lanes/maps.vive"
+    status, scatter = report(binary, source, "scatter", "scatter", "c")
+    assert status == 0
+    output = next(o["laneOutput"] for p in scatter["profiles"] for o in p["plan"]["offers"]
+                  if o["kind"] == "lanes" and o["disposition"] == "selected")
+    assert (output["offset"], output["width"], output["scale"]) == (1, 5, 8)
+    assert [(f["offset"], f["layout"]) for f in output["fields"]] == [(4, "u16be"), (1, "u8")]
+    read, = output["separation"]
+    assert (read["view"], read["rule"]) == ("src", "admittedLoans")
+
+    source = CORE / "tests/integration/ambient_region/integers.vive"
+    for root, leaf, eligible in [("integer_projection", "project", True), ("signed_samples", "signed_sample", False)]:
+        status, run = report(binary, source, root, root, "c")
+        assert status == 0
+        region = run["profiles"][0]["arithmeticRegion"]
+        assert region["eligible"] == eligible
+        site, = [s for s in region["sites"] if leaf in s["operation"].split()]
+        assert source.name in site["location"] and site["reason"]
 
     instance = "policy_find<word,word,RotateBuilder>"
     status, dual = report(binary, DUAL, "simultaneous_history", instance, "c")

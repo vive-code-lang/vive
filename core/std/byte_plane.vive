@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+# Each plane borrows its exact byte descriptor. Padding is readable, while
+# mutable rows expose only the logical width.
+static for (Plane, View, make, project) in [(BytePlane, bytes, byte_plane, byte_plane_row), (BytePlaneMut, mutbytes, byte_plane_mut, byte_plane_row_mut)]
+  private record Plane anchored View read origin:word read pitch:word read width:word read readable:word read rows:word
+
+  fn {make}_padded edit data:View, origin pitch width readable rows -> plane:Plane@data
+    guard width <= readable
+    if rows != 0
+      let row:bytes
+      bytes.window row data origin readable pitch rows 0 ?
+      drop(row)
+    first, stride, active, physical, height = origin, pitch, width, readable, rows
+    pack plane first stride active physical height
+
+  fn make edit data:View, origin pitch width rows -> plane:Plane@data
+    {make}_padded data origin pitch width width rows plane?
+
+  fn project edit data:View edit plane:Plane@data, y -> row:View@data
+    with edit plane as ..
+      let physical:View
+      bytes.window physical data origin readable pitch rows y ?
+      bytes.window row physical 0 width ?
+
+  fn {make}_readable edit data:View edit plane:Plane@data, y -> row:bytes@data
+    with edit plane as ..
+      bytes.window row data origin readable pitch rows y ?

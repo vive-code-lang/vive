@@ -19,15 +19,15 @@ private fn pressure_min a b:f32 -> result:f32
   if lower return b
   return a
 
-private fn distortion_present job:word, work:mutbytes, windows bands big:word, factor:f32 -> found
+private fn distortion_present layout:BandLayout, work scales zeroes:bytes, big:word, factor:f32 -> found
   let cap limit dist:f32
   w = 0
-  while w < windows
-    for g in 0..bands
+  while w < layout.windows
+    for g in 0..layout.widths.len
       id = w*16 + g
-      zero = tl_zero(job, id)?
+      zero = zeroes[id]
       if !zero
-        sf = tl_scale(job, id)?
+        sf = scales.u32(big)[id*4]
         if sf > 140
           raw = tl_load(work, 5, id, big)?
           cap = pressure_float(raw)?
@@ -36,22 +36,23 @@ private fn distortion_present job:word, work:mutbytes, windows bands big:word, f
           dist = pressure_float(raw)?
           over = before(limit, dist)?
           if over return 1
-    group = tl_group(job, w)?
+    group = layout.groups[w].value
     w += group
   return 0
 
-private fn eligible_spread job:word, work:mutbytes, windows bands pns_start smallest largest big -> count low_bits high_bits
+private fn eligible_spread layout:BandLayout, work zeroes:bytes, pns_start smallest largest big -> count low_bits high_bits
+  widths = layout.widths
   let least greatest spread:f32
   least = pressure_float(largest)?
   greatest = pressure_float(smallest)?
   n, w = 0, 0
-  while w < windows
+  while w < layout.windows
     start = 0
-    for g in 0..bands
+    for g in 0..widths.len
       id = w*16 + g
       if start >= pns_start
-        zero = tl_zero(job, id)?
-        can = tl_can_pns(job, id)?
+        zero = zeroes[id]
+        can = layout.can_pns[id].value
         if !zero && can
           raw = tl_load(work, 9, id, big)?
           spread = pressure_float(raw)?
@@ -60,9 +61,9 @@ private fn eligible_spread job:word, work:mutbytes, windows bands pns_start smal
           if !keep
             greatest = spread
           n += 1
-      width = tl_width(job, g)?
+      width = widths[g].value
       start += width
-    group = tl_group(job, w)?
+    group = layout.groups[w].value
     w += group
   return n, least.bits, greatest.bits
 
@@ -82,16 +83,16 @@ private fn spread_cutoff low high smallest largest tbits upper lower -> result:f
   cap = pressure_min(cap, rank)?
   return pressure_min(cap, blend)?
 
-private fn removable job:word, work:mutbytes, id floor big:word, factor cutoff:f32 -> yes
+private fn removable layout:BandLayout, work scales zeroes:bytes, id floor big:word, factor cutoff:f32 -> yes
   let spread limit dist threshold energy_limit:f32
-  zero = tl_zero(job, id)?
-  can = tl_can_pns(job, id)?
+  zero = zeroes[id]
+  can = layout.can_pns[id].value
   if zero || !can return 0
   raw = tl_load(work, 9, id, big)?
   spread = pressure_float(raw)?
   ranked = at_most(spread, cutoff)?
   if !ranked return 0
-  sf = tl_scale(job, id)?
+  sf = scales.u32(big)[id*4]
   if sf <= floor return 0
   raw = tl_load(work, 5, id, big)?
   limit = pressure_float(raw)?
@@ -109,14 +110,14 @@ private fn removable job:word, work:mutbytes, id floor big:word, factor cutoff:f
   threshold = pressure_min(limit, energy_limit)?
   return before(threshold, dist)?
 
-fn tl_pressure job:word, work:mutbytes, windows bands its maxits tbits upper lower pns_start smallest largest big -> zeroed
+fn tl_pressure job:word, layout:BandLayout, work scales:bytes, zeroes:mutbytes, its maxits tbits upper lower pns_start smallest largest big -> zeroed
   let remaining iterations factor cutoff:f32
   remaining = as_number(maxits-its)?
   iterations = as_number(maxits)?
   factor = distortion_factor(remaining, iterations)?
-  over = distortion_present(job, work, windows, bands, big, factor)?
+  over = distortion_present(layout, work, scales, zeroes, big, factor)?
   if !over return 0
-  eligible, lo, hi = eligible_spread(job, work, windows, bands, pns_start, smallest, largest, big)?
+  eligible, lo, hi = eligible_spread(layout, work, zeroes, pns_start, smallest, largest, big)?
   quota = min(eligible, max(1, (eligible*its + maxits-1) / (2*maxits)))
   cutoff = spread_cutoff(lo, hi, smallest, largest, tbits, upper, lower)?
   removed = 0
@@ -127,19 +128,19 @@ fn tl_pressure job:word, work:mutbytes, windows bands its maxits tbits upper low
       factor = pressure_float(0x3f800000)?
     # The quota is checked between frequency bands. All window groups at
     # the selected frequency participate before proceeding to the next one.
-    band = bands
+    band = layout.widths.len
     while band > 1 && removed < quota
       band -= 1
-      offset = tl_offset(job, band)?
+      offset = layout.offsets[band].value
       if offset >= pns_start
         w = 0
-        while w < windows
+        while w < layout.windows
           id = w*16 + band
-          drop_band = removable(job, work, id, floor, big, factor, cutoff)?
+          drop_band = removable(layout, work, scales, zeroes, id, floor, big, factor, cutoff)?
           if drop_band
-            tl_set_zero job id 1 ?
+            zeroes[id] = 1
             tl_set_book job id 0 ?
             removed += 1
-          group = tl_group(job, w)?
+          group = layout.groups[w].value
           w += group
   return removed

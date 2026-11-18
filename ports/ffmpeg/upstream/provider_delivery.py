@@ -2,7 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import json
-import re
 import shlex
 import subprocess
 import tempfile
@@ -12,7 +11,7 @@ from time import perf_counter
 def declaration(package):
     """Freeze the caller contract independently of the object produced for it."""
     return {
-        "feature": package.feature, "patch": package.patch,
+        "feature": package.feature, "patch": package.patch, "module": package.module,
         "callers": dict(((package.caller, package.roots), *package.additional_callers)),
         "conditions": package.caller_conditions,
         "configured": [(package.caller, flags, [root]) for flags, root in package.configured_roots]
@@ -20,19 +19,12 @@ def declaration(package):
     }
 
 
-def embed(owner, directory, native, runtime, port):
-    from avutil.local_exports import embed_exports
-    adapter = directory / owner.adapter
-    generated = embed_exports(adapter, native, runtime, owner.macro, owner.header, owner.groups,
-                              procedures=owner.procedures, value_roots=owner.value_roots,
-                              asm_modules=owner.asm_modules)
+def embed(owner, directory, native, runtime, installed):
+    checked, interface = owner.embed(directory, native, runtime)
     return {
-        "adapter": str(adapter.resolve()),
-        "checked": str(generated.resolve()),
-        "modules": [{
-            "source": str(source.relative_to(port)) if source.is_relative_to(port) else str(source),
-            "exports": {"vive_" + name: owner.procedures.get(name, name) for name in names},
-        } for source, names, _ in owner.groups],
+        "adapter": str(installed / owner.adapter),
+        "checked": str(installed / checked.relative_to(directory)),
+        "interface": interface,
     }
 
 
@@ -132,7 +124,7 @@ def qualify(target, expected, providers, jobs=1):
             unit, entries = item
             started = perf_counter()
             deps = dependencies(target, unit)
-            declared = {symbol for entry in entries for module in entry["modules"] for symbol in module["exports"]}
+            declared = {root["symbol"] for entry in entries for root in entry["interface"]["exports"]}
             required = declared & expected[unit]
             if not required:
                 return unit, None
@@ -141,10 +133,6 @@ def qualify(target, expected, providers, jobs=1):
                     path = Path(entry[key]).resolve()
                     if path not in deps:
                         raise ValueError(f"{unit}.o did not compile its {key} input {path}")
-                definitions = set(re.findall(r"^static inline [^;\n]*?\b(vive_\w+)\(", Path(entry["checked"]).read_text(), re.M))
-                promised = {symbol for module in entry["modules"] for symbol in module["exports"]}
-                if missing := promised - definitions:
-                    raise ValueError(f"{unit} generated header lacks {sorted(missing)}")
 
             observed = declared & materialized_roots(target, unit, commands[unit], Path(scratch))
             if observed != required:

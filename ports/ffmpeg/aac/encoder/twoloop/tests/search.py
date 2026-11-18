@@ -4,26 +4,91 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3]))
-from upstream.native_probe import compile_unit, relink
+sys.path.insert(0, str(HERE.parents[5]))
+from ports.observations import Difference, deletions, first_difference, run_case, save_case
+from upstream.registered_client import cached_client
 
-HEADER = struct.Struct("=10I")
-RECORD = HEADER.size + 2 * 128 + 4 * 128
+ADAPTER = "aac-encoder-twoloop"
+SETTINGS = ("channels", "rate", "bitrate", "cutoff", "qscale", "pns", "stereo")
+CASES = (
+    (1, 48000, 48000, 0, 0, 1, 0),
+    (2, 44100, 64000, 0, 0, 1, 1),
+    (2, 48000, 192000, 7600, 0, 0, 0),
+    (2, 32000, 64000, 0, 236, 1, 1),
+    (6, 48000, 176000, 12300, 0, 1, 1),
+)
+FIELDS = ("channel", "type", "windows", "groups", "bands", "lambda_bits", "cutoff", "cache_generation")
+RECORD = struct.Struct("=8I128s128s128i")
 
 
-def decisions(build, out):
-    out.mkdir()
-    obj = out / "search.o"
-    exe = out / "search"
-    compile_unit(build, "libavcodec/aaccoder.c", HERE / "search_client.c", obj)
-    relink(build, obj, exe, probe=True)
-    raw = subprocess.check_output([exe])
-    if len(raw) % RECORD:
-        raise ValueError("incomplete AAC search observation")
-    return [raw[i:i + RECORD] for i in range(0, len(raw), RECORD)]
+def link(build):
+    return cached_client(build, HERE / "search_client.c")
+
+
+def decisions(result):
+    rows = []
+    for record in RECORD.iter_unpack(result):
+        row = dict(zip(FIELDS, record))
+        row.update(zero_flags=record[8], codebooks=record[9], scalefactors=record[10:])
+        rows.append(row)
+    return rows
+
+
+def compare(stock, candidate, options, pcm):
+    args = [str(options[name]) for name in SETTINGS]
+    raw = subprocess.check_output([stock, *args], input=pcm)
+    expected = decisions(raw)
+    result = subprocess.run([candidate, *args], input=pcm, stdout=subprocess.PIPE)
+    if result.returncode:
+        return Difference(("status",), 0, result.returncode, "exit"), expected
+    if raw == result.stdout:
+        return None, expected
+    if len(result.stdout) % RECORD.size:
+        return Difference(("output_bytes",), len(raw), len(result.stdout), "length"), expected
+    return first_difference(expected, decisions(result.stdout), ("searches",)), expected
+
+
+def candidates(options, pcm):
+    size = options["channels"] * 1024 * 2
+    frames = [pcm[i:i + size] for i in range(0, len(pcm), size)]
+    for kept in deletions(frames):
+        if kept:
+            yield b"".join(kept)
+
+
+def replay(stock_build, build, case, *, reduce=None):
+    if stock_build is None:
+        raise ValueError("AAC replay requires --stock DIR")
+    stock = link(stock_build)
+    candidate = link(build)
+    def probe(options, data):
+        return compare(stock, candidate, options, data)[0]
+    return run_case(case, ADAPTER, probe, reduce=reduce, candidates=candidates)
+
+
+def focused(stock_build, build, samples):
+    calls = short = frames = 0
+    stock = link(stock_build)
+    candidate = link(build)
+    for settings in CASES:
+        options = dict(zip(SETTINGS, settings))
+        pcm = subprocess.check_output([stock, "--samples", str(options["channels"])])
+        diff, rows = compare(stock, candidate, options, pcm)
+        if diff:
+            case = Path(tempfile.mkdtemp(prefix="aac-twoloop-case-"))
+            save_case(case, ADAPTER, options, pcm, diff)
+            print(f"{diff}\nSaved AAC settings and input to {case}", file=sys.stderr)
+            return 1
+        calls += len(rows)
+        short += sum(row["windows"] == 8 for row in rows)
+        frames += len(pcm) // (options["channels"] * 1024 * 2)
+
+    print(f"Matched {calls} quantizer decisions ({short} short-window decisions) from {frames} input frames.")
+    return 0
 
 
 def main():
@@ -31,21 +96,8 @@ def main():
     parser.add_argument("stock", type=Path)
     parser.add_argument("candidate", type=Path)
     args = parser.parse_args()
-    with TemporaryDirectory() as tmp:
-        stock = decisions(args.stock.resolve(), Path(tmp) / "stock")
-        checked = decisions(args.candidate.resolve(), Path(tmp) / "checked")
-    if len(stock) != len(checked):
-        raise SystemExit(f"Stock ran {len(stock)} searches, candidate ran {len(checked)}")
-    for a, b in zip(stock, checked):
-        if a != b:
-            case, call = HEADER.unpack_from(a)[:2]
-            byte = next(i for i, pair in enumerate(zip(a, b)) if pair[0] != pair[1])
-            which = ("context", "zero flags", "codebooks", "scalefactors")[
-                sum(byte >= bound for bound in (HEADER.size, HEADER.size + 128, HEADER.size + 256))]
-            raise SystemExit(f"AAC search case {case}, call {call}, {which} differs at byte {byte}")
-    short = sum(HEADER.unpack_from(row)[4] == 8 for row in stock)
-    print(f"Matched {len(stock)} quantizer decisions ({short} short-window decisions) from 50 input frames.")
+    return focused(args.stock, args.candidate, None)
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

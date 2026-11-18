@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import byte_copy.vive
+import byte_plane.vive
 import byte_ranges.vive
 import strided_disjoint.vive
 
@@ -100,37 +101,30 @@ fn copy_rows prefix suffix:bytes edit dst, first pitch width rows suffix_at -> c
   done:
   copied = pos
 
-# Copy a rectangle between independently pitched byte views. Validate both
-# complete rectangles before writing; either first row can be the high row.
+arithmetic checked
+
+# Validate both signed-pitch planes before writing. Tightly packed rows
+# share one contiguous window.
 fn blit_rows src:bytes edit dst, source sstride target dstride width rows
-  let fit copied
-  guard width != 0, rows != 0 else done
-  slen = src.len
-  dlen = dst.len
-  invoke byte_rows_within source slen width rows sstride fit ?
-  guard fit == 1
-  drop(fit)
-  invoke byte_rows_within target dlen width rows dstride fit ?
-  guard fit == 1
-  from, to = source, target
-  if rows != 1
-    guard sstride == width, dstride == width else setup
+  if width == 0 || rows == 0 return
+  if rows == 1 || (sstride == width && dstride == width)
     total = width * rows
-    invoke byte_copy_bulk src[from,total] dst[to,total] copied ?
+    invoke byte_copy_bulk src[source,total] dst[target,total] _ ?
     return
-  invoke byte_copy_bulk src[from,width] dst[to,width] copied ?
-  return
-  setup:
-  left = rows
-  row:
-  invoke byte_copy_bulk src[from,width] dst[to,width] copied ?
-  left -= 1
-  guard left != 0 else done
-  drop(copied)
-  from += sstride
-  to += dstride
-  goto row
-  done:
+  invoke byte_plane src source sstride width rows input ?
+  on fail drop(input)
+  invoke byte_plane_mut dst target dstride width rows output ?
+  on fail drop(output)
+  y = 0
+  repeat
+    invoke byte_plane_row src input y read ?
+    invoke byte_plane_row_mut dst output y write ?
+    invoke byte_copy_bulk read write _ ?
+    y +%= 1
+  until y == rows
+  drop input, output
+
+arithmetic wrapping
 
 # Fill the first row with a repeating byte pattern, then copy that row to the
 # remaining disjoint rows. A zero-sized rectangle touches no byte.

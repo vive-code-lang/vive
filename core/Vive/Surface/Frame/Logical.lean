@@ -180,7 +180,11 @@ private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse H
   let ordinary := (inputs.filter (·.mode.isEmpty)).map (·.name)
   let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
     if ordinary.contains f.name then some i else none
-  let frame := {frame with requiredReadOnly}
+  let logical : Source.LogicalCall := {
+    edits := (inputs.filter (·.mode == "edit")).map (·.name)
+    consumed := returned.map (·.name)
+    success := outputs.map (·.name), failure := failure.toList }
+  let frame := {frame with requiredReadOnly, logical := some logical}
   let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
   let tail ← if ← Surface.accept "=" then do
     let c ← get
@@ -204,6 +208,9 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
   let mut tokens ← lexFrame path text line
   let mut provider := none
+  let exported := tokens[0]!.text == "pub"
+  if exported then tokens := tokens.extract 1 tokens.size
+  let visibility := if exported then [] else ["private"]
   if tokens[0]!.text == "extern" then
     let site := tokens[0]!
     unless tokens[1]!.text == "c" do failAt path site.toSite "S_SIGNATURE" "expected extern c"
@@ -216,7 +223,7 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
       | "threadsafe" | "transfer" => (3, [mode, "nounwind"])
       | _ => (2, ["nounwind"])
     provider := some (contract, tokens[binding+1]!.text)
-    tokens := #[site.toSite.token "private", site.toSite.token "fn"] ++
+    tokens := #[site.toSite.token "fn"] ++
       tokens.extract start binding ++ #[tokens.back!]
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
   if tokens[i]?.any (·.text == ":") then
@@ -231,8 +238,8 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
   let proc := h.declaration.procedure.get!
   if proc.cold || !h.expression.isEmpty then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
-  let words := ["private","foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
-    h.declaration.header.words.drop 3
+  let words := visibility ++ ["foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
+    h.declaration.header.words.drop 2
   return {h with declaration := {h.declaration with header := {h.declaration.header with words}}}
 
 /-- Skip delimiters belonging to conditionals nested inside this statement. -/
@@ -373,27 +380,22 @@ private def operators (tokens : Array Token) : Array Token := Id.run do
       i := i+1
   return out
 
+private def transfers := ["return","fail","goto","break","continue"]
+
 private def layout (path : String) (input : Array Token) : Except String (Array Token) := do
   let tokens := operators input
   let mut result := #[tokens[0]!.toSite.token "{"]
-  let mut levels : List Nat := []
+  let mut levels := [tokens[0]!.column]
   let mut i := 0
-  let mut pending := false
   while i < tokens.size - 1 do
     let first := tokens[i]!
-    if pending then
-      if (levels.head?).any (· ≥ first.column) then
-        return ← failAt path first.toSite "S_SYNTAX" "expected an indented block"
-      levels := first.column :: levels
-    else if levels.isEmpty then levels := [first.column]
-    else
-      while levels.length > 1 && levels.head! > first.column do
-        result := result.push (first.toSite.token "}")
-        levels := levels.tail!
-      unless levels.head! == first.column do
-        return ← failAt path first.toSite "S_SYNTAX" "inconsistent indentation"
+    while !levels.tail!.isEmpty && levels.head! > first.column do
+      result := result.push (first.toSite.token "}")
+      levels := levels.tail!
+    unless levels.head! == first.column do
+      return ← failAt path first.toSite "S_SYNTAX"
+        s!"inconsistent indentation, align this statement at column {levels.head!}"
     if first.text == "{" || first.text == "}" then
-      pending := false
       result := result.push first
       i := i+1
       continue
@@ -403,7 +405,9 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     let arm := if line[1]?.any (·.text == "=>") then some 1
       else if line[1]?.any (·.text == "|") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
-    pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
+    let indented := i < tokens.size - 1 && tokens[i]!.column > first.column
+    let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||
+      (first.text == "on" && line.size == 2 && line.back!.text == "fail")
     if let some recovery := line.findIdx? (·.text == "or") then
       if line[recovery+1]?.any (·.text == "return") && !pending then
         let site := line[recovery]!.toSite
@@ -414,15 +418,15 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       if line[eq+1]?.any (·.text == "if") &&
           (eq == 1 || line[1]?.any (·.text == ",") || line[1]?.any (·.text == ".")) then
         result := result ++ (← conditionalArms path (line.extract (eq+1) line.size) (line.extract 0 (eq+1)))
-        pending := false
         continue
     if pending && first.text == "if" then
-      if let some at_ := statementBoundary line ["return","fail","then"] then
+      -- With an indented body a transfer name may occur as a place in the condition.
+      let exits := if indented then ["return","fail"] else transfers
+      if let some at_ := statementBoundary line ("then" :: exits) then
         if line[at_]!.text == "then" then result := result ++ (← conditionalArms path line #[first.toSite.token "return"])
         else
           result := result ++ line.extract 0 at_ ++ #[first.toSite.token "{"] ++ line.extract at_ line.size ++
             #[first.toSite.token ";",first.toSite.token "}"]
-        pending := false
         continue
     if let some arrow := arm then
       -- A constant return needs no shared computation. Keeping that exit at
@@ -439,7 +443,7 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       result := result.push (first.toSite.token "case") ++ line.extract 0 (arrow+1)
       if !pending then
         let body := line.extract (arrow+1) line.size
-        let value := !["return","fail","goto","break","continue"].contains body[0]!.text && !body[1]?.any (·.text == "=")
+        let value := !transfers.contains body[0]!.text && !body[1]?.any (·.text == "=")
         result := result.push (first.toSite.token "{")
         if body[0]!.text == "if" then
           result := result ++ (← conditionalArms path body #[first.toSite.token "return"])
@@ -454,105 +458,16 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       result := result ++ #[first,line[2]!,first,line[1]!,first.toSite.token "("] ++ line.extract 3 line.size
       result := result.push (line.back!.toSite.token ")")
     else result := result ++ line
-    if pending then result := result.push (first.toSite.token "{")
+    if pending then
+      unless indented do
+        return ← failAt path first.toSite "S_SYNTAX"
+          s!"expected an indented block after '{first.text}', start its body beyond column {first.column}"
+      levels := tokens[i]!.column :: levels
+      result := result.push (first.toSite.token "{")
     else if line.back!.text != ":" then result := result.push (first.toSite.token ";")
   let last := tokens.back!
-  if pending then return ← failAt path last.toSite "S_SYNTAX" "expected an indented block"
   for _ in levels.drop 1 do result := result.push (last.toSite.token "}")
   return (result.push (last.toSite.token "}")).push last
-
-/-- A comma on the right outside an operand or a call makes this a tuple
-    of word expressions. A single call supplies its own result types. -/
-private def scalarTuple (line : Array Token) (names : Std.HashSet String) : Bool := Id.run do
-  let some eq := line.findIdx? (·.text == "=") | return false
-  if line[eq+1]?.any (·.text == "if") then return true
-  let tokens := (line.extract (eq+1) line.size).push (line.back!.toSite.token "<eof>")
-  let .ok (_,rest) := Pass.finish Surface.expression
-    {path := "", tokens, logicalFrame := true, moduleLimits := false, placeNames := names} | return false
-  return tokens[rest.pos]?.any (·.text == ",")
-
-/-- Bind procedure-local scalar destinations before lowering control flow.
-    A definition in either arm names the same frame place. Core checks that
-    every incoming edge initializes the place before a use. Explicit lets
-    still introduce lexical bindings and allow shadowing. -/
-private def inferredWords (tokens : Array Token) (inputs outputs : List Parameter) : Array Token := Id.run do
-  let mut known := Std.HashSet.ofList ((inputs ++ outputs).map (·.name))
-  let mut words := #[]
-  let mut i := 0
-  while i < tokens.size-1 do
-    let start := i
-    let t := tokens[i]!
-    while i < tokens.size-1 && tokens[i]!.line == t.line do i := i+1
-    let atLine := fun (k : Nat) => if start+k < i then tokens[start+k]? else none
-    let resultCount := match t.text with
-      | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi" => 1
-      | "divmod" => 2
-      | "select" => if tokens[start+1]?.any (·.text == ".") then 1 else 0
-      | "bytes" | "span" | "slots" | "buffer" | "slice" | "owner" =>
-        if tokens[start+2]?.any (fun u => ["len","capacity"].contains u.text ||
-            (["bytes","span"].contains t.text && ["load","read"].contains u.text)) then 1 else 0
-      | _ => 0
-    if resultCount != 0 then
-      let arg := if tokens[start+1]?.any (·.text == ".") then start+4 else start+2
-      if tokens[arg-1]?.any (·.text == "(") then
-        for j in [:resultCount] do
-          if let some n := tokens[arg+j*2]? then
-            if Identifier.valid n.text && !known.contains n.text then
-              known := known.insert n.text
-              words := words.push n
-    if t.text == "read" && (atLine 2).any (·.text == "[") then
-      let mut depth := 1
-      let mut j := start+3
-      while j < i && depth != 0 do
-        if tokens[j]!.text == "[" then depth := depth+1
-        if tokens[j]!.text == "]" then depth := depth-1
-        j := j+1
-      while j < i do
-        let n := tokens[j]!.text
-        if ["(",","].contains tokens[j-1]!.text && Identifier.valid n && !known.contains n then
-          known := known.insert n
-          words := words.push tokens[j]!
-        j := j+1
-    if t.text == "let" then
-      let mut inNames := true
-      let mut angles := 0
-      for j in [start+1:i] do
-        let w := tokens[j]!.text
-        if w == "<" then angles := angles+1
-        else if w == ">" then angles := angles-1
-        else if w == ">>" then angles := angles-2
-        else if w == "," && angles == 0 then inNames := true
-        else if w == ":" || w == "=" then inNames := false
-        else if inNames && Identifier.valid w then known := known.insert w
-    else if t.text == "with" then
-      if tokens[start+3]?.any (·.text == "as") then
-        for j in [start+4:i] do known := known.insert tokens[j]!.text
-    else if tokens[start+1]?.any (·.text == ",") && scalarTuple (tokens.extract start i) known then
-      for j in [start:i] do
-        let n := tokens[j]!.text
-        if n == "=" then break
-        if n != "," && Identifier.valid n && !known.contains n then
-          known := known.insert n
-          words := words.push tokens[j]!
-    else if (atLine 1).any (·.text == "=") && (atLine 3).any (·.text == "=") then
-      let mut targets := #[]
-      let mut j := start
-      while j+1 < i && Identifier.valid tokens[j]!.text && tokens[j+1]!.text == "=" do
-        targets := targets.push tokens[j]!
-        j := j+2
-      for n in targets.reverse do
-        unless known.contains n.text do
-          known := known.insert n.text
-          words := words.push n
-    else if t.text == "for" then known := known.insert tokens[start+1]!.text
-    else if t.text == "static" then known := known.insert tokens[start+2]!.text
-    else if Identifier.valid t.text && !known.contains t.text && !(atLine 2).any (·.text == "&") &&
-        ((atLine 1).any (·.text == "=") ||
-         ((atLine 1).any (fun op => ["+","-","*","/","%","&","|","^","<<",">>","+%","-%","*%","<<%",">>%"].contains op.text) &&
-          ((atLine 2).any (·.text == "=") || ((atLine 2).any (·.text == "%") && (atLine 3).any (·.text == "="))))) then
-      known := known.insert t.text
-      words := words.push t
-  return words
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
@@ -576,15 +491,13 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     floatParam, qualifier
     arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
+    declaration := h.declaration.header
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
   let tokens ← expandStatic path (placeCalls tokens)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  let places := h.inputs ++ groupFormals.map (fun f => ⟨f.name,f.type.getD "", ""⟩)
-  let inferred := inferredWords tokens places (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
-  let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred groupFormals defaults tables
-  return {h.declaration with body}
+  Frame.lower path file h.declaration (← layout path tokens) (some logical) shapes calls groupFormals defaults tables
 
 end Vive.Surface.Frame.Logical

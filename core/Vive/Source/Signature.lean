@@ -26,12 +26,22 @@ structure Exit where
   fields : List String
   deriving Repr, Inhabited
 
+/-- Call-site modes and ordered results that physical frame occupancy alone
+    cannot express. Package headers carry the same declaration as source. -/
+structure LogicalCall where
+  edits : List String := []
+  consumed : List String := []
+  success : List String := []
+  failure : List String := []
+  deriving Repr, Inhabited
+
 structure Signature where
   entry : List Field
   ok : Exit
   err : Exit
   /-- Ordinary logical inputs. This is a checked obligation, not readonly evidence. -/
   requiredReadOnly : List Nat := []
+  logical : Option LogicalCall := none
   deriving Repr, Inhabited
 
 private abbrev Result := Except String

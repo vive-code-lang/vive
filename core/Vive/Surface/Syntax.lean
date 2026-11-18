@@ -195,9 +195,14 @@ structure Cursor where
   moduleLimits : Bool := false
   statementHeads : StatementHeads := {}
   placeNames : Std.HashSet String := {}
+  procedureNames : Std.HashSet String := {}
+  collectedCalls : Option (List String) := none
   logicalFrame : Bool := false
   blockDepth : Nat := 0
   deriving Inhabited
+
+def Cursor.hasPlace (c : Cursor) (name : String) :=
+  c.placeNames.contains name || c.procedureNames.contains name
 
 abbrev Parse := Pass Cursor
 
@@ -231,7 +236,7 @@ def validName (name : String) : Bool := Identifier.valid name && !reserved name
 
 def identifier : Parse Token := do
   let t ← take
-  unless validName t.text || (← get).placeNames.contains t.text do
+  unless validName t.text || (← get).hasPlace t.text do
     syntaxError t s!"expected an identifier, found '{t.text}'"
   return t
 
@@ -352,7 +357,7 @@ mutual
     checkDepth depth 48 "expression"
     let t ← peek
     let c ← get
-    let spelling := if c.placeNames.contains t.text then "" else t.text
+    let spelling := if c.hasPlace t.text then "" else t.text
     if c.logicalFrame && ["edit","move","&"].contains spelling && (← peekAt 1).text != "(" then
       discard take
       return .unary t (← expression 12 (depth+1))
@@ -400,6 +405,8 @@ mutual
           while ← accept "." do fields := fields.push (← identifier)
           if ← accept "(" then
             let name := callName root fields
+            if let some calls := (← get).collectedCalls then
+              modify fun st => {st with collectedCalls := some (name.text :: calls)}
             let mut args := #[]
             unless ← accept ")" do
               repeat
@@ -590,8 +597,10 @@ mutual
       expect ";"; return if binding then .bind name ty e else .assign name e
 end
 
-def parseBody (path source : String) (line : Nat) : Except String (Array Stmt) := do
+def parseBody (path source : String) (line : Nat) (collect := false) : Except String (Array Stmt × List String) := do
   let run : Parse (Array Stmt) := do let b ← block; expect "<eof>"; return b
-  return (← Pass.finish run {path,tokens := ← lex path source line}).1
+  let (body,c) ← Pass.finish run {path,tokens := ← lex path source line,
+                                   collectedCalls := if collect then some [] else none}
+  return (body,c.collectedCalls.getD [])
 
 end Vive.Surface

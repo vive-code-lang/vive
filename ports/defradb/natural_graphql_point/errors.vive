@@ -178,6 +178,9 @@ arithmetic wrapping
 
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
+# For unknown fields, work needs 192 bytes plus the larger of the raw message
+# and 8 * (longest compared candidate length + 1). Up to 12 candidates may
+# qualify, of which at most 5 appear. Additional ineligible names are allowed.
 fn unknown field parent names:bytes edit work out -> written
   count = suggestions(..)?
   pos = literal(0, work, 192)?
@@ -223,6 +226,7 @@ fn unknown field parent names:bytes edit work out -> written
 
 # The host has already found a shared response key with different source fields
 # or differing arguments on the same source field.
+# work must hold the raw conflict message.
 fn conflict alias left right:bytes edit work out -> written
   pos = literal(8, work, 0)?
   after = name(alias, 1, edit work, pos)?

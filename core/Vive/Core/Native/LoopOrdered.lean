@@ -109,16 +109,6 @@ private def initialWord (e : Emitter) (name : Nat → String) (value : Motion.In
   | .linear base scale offset => "(" ++ e.arg base ++ " * " ++ word scale.toNat ++
       " + " ++ word offset.toNat ++ ")"
 
-private def indexed (e : Emitter) (pc : Nat) (position : String) (op : Op) (yes no : Nat) :
-    Option Statement := do
-  match op with
-  | .byteLoad d v i layout | .octetLoad d v i layout =>
-    return ByteAccess.read (e.place d) (e.place v) ⟨i,position,.proved⟩ (e.bitDemand.read pc layout) (op matches .octetLoad ..) yes no
-  | .byteStore v i a layout =>
-    return ByteAccess.write (e.place v) ⟨i,position,.proved⟩ layout (e.arg a)
-      (e.storedWords.admits pc a layout) yes no
-  | _ => none
-
 private def guarded (test : String) (body : List Statement) : List Statement :=
   Statement.text ("if (" ++ test ++ ") {") :: body ++ [Statement.text "}"]
 
@@ -230,10 +220,9 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     else match e.proc.code[pc]! with
       | .jump dst => pure (Statement.jump (rename (label dst)))
       | .step op yes no => do
-        let moved := (c.motion.at? pc).map fun (i,item) =>
-          s!"{e.place item.dst} = {cached i}; " ++ go yes
-        let reduced := moved.orElse fun _ => sites[pc]?.bind fun pos => indexed e pc pos op yes no
-        let original ← reduced.elim (emitOp e cleanup pc op yes no mode (prechecked := sites.contains pc)) pure
+        let original ← if let some (i,item) := c.motion.at? pc then
+          pure (Statement.text s!"{e.place item.dst} = {cached i}; " ++ go yes)
+        else emitOp e cleanup pc op yes no mode (fittedCursor := sites[pc]?)
         pure (original.mapJumps rename)
       | _ => throw "terminal instruction in a counted loop"
     body := body.push (Statement.mark (block pc) ++ " " ++ stmt)

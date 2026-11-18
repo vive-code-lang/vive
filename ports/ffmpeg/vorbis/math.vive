@@ -80,3 +80,10 @@ fn vnarrow x -> value
   fp.from_bits f x
   result = vnarrow_op(f)?
   return result.bits
+
+private ambient ordered_le f32.le
+fn nonnegative x -> result
+  let zero value:f32
+  fp.from_bits zero 0 ?
+  fp.from_bits value x ?
+  return ordered_le(zero, value)?

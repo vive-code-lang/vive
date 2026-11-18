@@ -24,4 +24,19 @@ where
         | _ => pure none
       modify (·.insert k result)
       return result
+
+/-- A fixed field of a bounded window retains its parent stream. Admission
+checks the whole call window, including unused prefix and suffix bytes. -/
+def Lap.project? (lap : Lap) (view : Nat) (index : Arg) (bytes : Nat) : Option Span := do
+  let offset ← lap.read index
+  match ← lap.views[view]?.join with
+  | .whole root =>
+    let start ← lap.body.address? lap.cursors root .u8 offset
+    guard (start.offset + bytes < UInt64.size)
+    return start
+  | .slice start count =>
+    let .literal at_ := offset | none
+    guard (at_.toNat + bytes ≤ count)
+    return {start with offset := start.offset + at_.toNat}
+
 end Vive.Core.Loops.Lanes

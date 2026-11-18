@@ -54,6 +54,34 @@ builds, local exports and per-object qualification separately. The delivery test
 mixed builds, then substitutes a checked registry predicate while keeping the
 original external archive installed. [Delivery qualification](tests/provider_delivery/check.py)
 
+## Iterate on a configured provider
+
+From the repository root, select an installed feature and its configured FFmpeg build.
+Supply the stock build to run the feature's focused public comparison after the rebuild.
+
+```sh
+./dev consumer ffmpeg url-registry --build "$BUILD" --stock "$STOCK" --report /tmp/registry.json
+```
+
+The command finds the provider through the configured library search path. Use
+`--link DIR` to select among multiple installations. It refreshes that provider,
+then asks FFmpeg's own Makefile to update callers and relink the programs.
+The report names changed checked exports, affected callers, actual imports and
+co-compiled roots. Timings cover provider generation, the FFmpeg build, inspection
+and the public comparison. For providers with a replay adapter, `--case DIR` runs
+the saved input against the rebuilt candidate and stock.
+
+`archive_exports(..., generated_header=True)` composes the public header from
+the compiler's C declarations. Use `incremental=True` with a custom header,
+or pass `None` as the header and compose separate caller headers from the
+generated declarations. In each source group, `names=None` selects every
+public concrete procedure. Explicit names select a subset or map aliases.
+The library's `.interface.json` identifies each export, its checked workers,
+providers, generated files and source dependencies. Changes propagate through
+those dependencies and the C compiler's depfiles. Generated products with
+identical contents keep their timestamps. As with Make, use a fresh build if
+a new file shadows a header earlier in the include search path.
+
 ## Nine-library release at `c44f848`
 
 | Pipeline | What is compared |

@@ -1,9 +1,14 @@
 """Install each checked FFmpeg provider with its own private include directory."""
-from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
+from pathlib import Path
 import re
-import shutil
+from time import perf_counter
+
+from native_exports import locked, publish_if_changed
+
+from .provider_delivery import declaration, embed
 
 
 INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
@@ -32,99 +37,142 @@ def entry_headers(package, port):
     return names, namespaces
 
 
-def bind_includes(header, *search):
-    """Bind private includes before the compiler searches other providers."""
-    text = header.read_text()
-
+def bound_header(header, supplemental, *search):
+    """Resolve private includes relative to the installed header."""
     def replace(match):
         name = match[2]
         for directory in (header.parent, *search):
             target = directory / name
-            if target.is_file():
+            if target in supplemental or target.is_file():
                 return f'{match[1]}"{os.path.relpath(target, header.parent)}"'
         return match[0]
-
-    bound = INCLUDE.sub(replace, text)
-    if bound != text:
-        header.write_text(bound)
+    return INCLUDE.sub(replace, supplemental.get(header, header).read_text()).encode()
 
 
-def install(packages, port, link, compiler, cc, runtime, jobs=1):
+def build_provider(package, port, link, compiler, cc, runtime, delivery, incremental):
+    source = port / package.directory
+    installed = link / "providers" / package.feature
+    directory = link / "provider-work" / package.feature if incremental else installed
+    directory.mkdir(parents=True, exist_ok=True)
+
+    started = perf_counter()
+    package.library(directory, compiler, cc, runtime)
+    record = declaration(package)
+    record["external_build_seconds"] = perf_counter() - started
+    started = perf_counter()
+    local = [{"caller": unit, **embed(owner, directory, compiler, runtime, installed)}
+             for unit, owner in package.co_compiled if delivery == "co-compiled" or owner.c_hosts]
+    if local:
+        record["co_compiled"] = local
+        record["local_export_seconds"] = perf_counter() - started
+
+    # Source headers that the library builder did not generate are inputs too.
+    # Keep them outside the persistent work tree so edits and deletions are visible.
+    fallback = {directory / path.name: path for path in source.glob("*.h") if not (directory / path.name).exists()}
+    entries, namespaces = entry_headers(package, port)
+    include = directory / "include"
+    interface = {h.name: h for h in [*fallback, *directory.glob("*.h")]}
+    interface.update({h.relative_to(include).as_posix(): h for h in include.rglob("*.h")})
+    for name in entries:
+        for base in (include, directory):
+            if (base / name).is_file():
+                interface.setdefault(name, base / name)
+                break
+
+    def dest(path):
+        return installed / path.relative_to(directory)
+
+    headers = set(interface.values())
+    folders = {name: directory / name for name in namespaces if (directory / name).is_dir()}
+    for folder in folders.values():
+        headers.update(folder.rglob("*.h"))
+    archives = sorted([*directory.glob("*.a"), *(directory / "lib").glob("*.a")])
+    interfaces = [sidecar for a in archives if (sidecar := Path(str(a) + ".interface.json")).is_file()]
+    record["headers"] = {name: str(dest(path)) for name, path in interface.items() if name in entries}
+    record["namespaces"] = {name: str(dest(path)) for name, path in folders.items()}
+    record["archives"] = [str(dest(a)) for a in archives]
+    record["interfaces"] = [str(dest(i)) for i in interfaces]
+
+    def publish():
+        files = set(headers)
+        if incremental:
+            # Mirror completed products so the installed compiler interface also
+            # resolves its relative file references. Cache state stays private.
+            files.update(p for p in directory.rglob("*")
+                         if p.is_file() and ".vive" not in p.relative_to(directory).parts)
+        for path in files:
+            data = bound_header(path, fallback, include, directory, source) if path in headers else path.read_bytes()
+            publish_if_changed(dest(path), data)
+        if incremental:
+            for old in installed.rglob("*"):
+                if old.is_file() and directory / old.relative_to(installed) not in files:
+                    old.unlink()
+
+    return record, publish
+
+
+def public_entries(link, records):
+    """Resolve all owners, including installed providers outside this edit."""
+    entries = {}
+    owners = {}
     public = link / "provider-headers"
-    public.mkdir(exist_ok=True)
-    headers = defaultdict(list)
-    namespaces = defaultdict(set)
-    archives = {}
-    def build(package):
-        source = port / package.directory
-        directory = link / "providers" / package.feature
-        directory.mkdir(parents=True, exist_ok=True)
-        package.library(directory, compiler, cc, runtime)
-        for original in source.glob("*.h"):
-            header = directory / original.name
-            if not header.exists():
-                shutil.copyfile(original, header)
-        entries, make_namespaces = entry_headers(package, port)
-        interface = {h.name: h for h in directory.glob("*.h")}
-        include = directory / "include"
-        interface.update({h.relative_to(include).as_posix(): h for h in include.rglob("*.h")})
-        # Preprocessor includes may name generated .inc or .c files as well as headers.
-        for name in entries:
-            for base in (include, directory):
-                path = base / name
-                if path.is_file():
-                    interface.setdefault(name, path)
-                    break
-        exported_dirs = {name: directory / name for name in make_namespaces if (directory / name).is_dir()}
-        private = set(interface.values())
-        for namespace in exported_dirs.values():
-            private.update(namespace.rglob("*.h"))
-        for header in private:
-            bind_includes(header, include, directory, source)
-        return source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
+    for record in records:
+        source = Path(record["patch"]).parent
+        for name, header in record["headers"].items():
+            if name in owners and owners[name] != source:
+                raise ValueError(f"ambiguous FFmpeg include <{name}> from {owners[name]} and {source}")
+            owners[name] = source
+            path = public / name
+            relative = os.path.relpath(header, path.parent)
+            entries.setdefault(path, f'#include "{relative}"\n'.encode())
+        for name, folder in record["namespaces"].items():
+            path = public / name
+            if path in entries and entries[path] != Path(folder):
+                raise ValueError(f"ambiguous installed include directory {name}")
+            entries[path] = Path(folder)
+        for archive in record["archives"]:
+            path = link / Path(archive).name
+            if path in entries:
+                raise ValueError(f"ambiguous FFmpeg archive {path.name}")
+            entries[path] = Path(archive)
+    return entries
 
-    failures = []
-    with ThreadPoolExecutor(max_workers=jobs) as workers:
-        results = [(package.feature, workers.submit(build, package)) for package in packages]
-        for feature, result in results:
-            try:
-                source, entries, interface, exported_dirs, libraries = result.result()
-            except Exception as error:
-                failures.append((feature, error))
-                continue
-            for name, header in interface.items():
-                headers[name].append((header, source / name, name in entries))
-            for name, folder in exported_dirs.items():
-                namespaces[name].add(folder)
-            for archive in libraries:
-                if archive.name in archives:
-                    raise ValueError(f"two providers install {archive.name}: {archives[archive.name]} and {archive}")
-                archives[archive.name] = archive
 
-    if failures:
-        details = "\n".join(f"{feature}: {error}" for feature, error in failures)
-        raise RuntimeError(f"FFmpeg providers failed to build:\n{details}") from failures[0][1]
+def install(packages, port, link, compiler, cc, runtime, jobs=1, *, delivery="external", incremental=False):
+    """Install providers into a fresh generation, or refresh selected providers in place."""
+    if delivery not in ("external", "co-compiled"):
+        raise ValueError(f"unknown provider delivery {delivery!r}")
+    link = link.resolve()
+    path = link / "provider-delivery.json"
+    with locked(path):
+        previous = json.loads(path.read_bytes())["providers"] if incremental and path.exists() else []
+        records = {r["feature"]: r for r in previous}
+        pending = []
+        failures = []
+        with ThreadPoolExecutor(max_workers=jobs) as workers:
+            results = [(p.feature, workers.submit(build_provider, p, port, link, compiler, cc, runtime,
+                                                 delivery, incremental)) for p in packages]
+            for feature, result in results:
+                try:
+                    records[feature], publish = result.result()
+                    pending.append(publish)
+                except Exception as error:
+                    failures.append((feature, error))
+            if failures:
+                details = "\n".join(f"{feature}: {error}" for feature, error in failures)
+                raise RuntimeError(f"FFmpeg providers failed to build:\n{details}") from failures[0][1]
+            entries = public_entries(link, records.values())
+            list(workers.map(lambda publish: publish(), pending))
 
-    # Each public spelling forwards into its owner's directory. Private headers
-    # such as decode.h and stream.h can have different contents in each codec.
-    for name, copies in headers.items():
-        if name.split("/", 1)[0] in namespaces:
-            continue
-        owners = [copy for copy in copies if copy[2]]
-        if not owners:
-            continue
-        if len({origin for _, origin, _ in owners}) != 1:
-            sources = ", ".join(str(origin) for _, origin, _ in owners)
-            raise ValueError(f"ambiguous FFmpeg include <{name}> from {sources}")
-        entry = public / name
-        entry.parent.mkdir(parents=True, exist_ok=True)
-        private = os.path.relpath(owners[0][0], entry.parent)
-        entry.write_text(f'#include "{private}"\n')
-    for name, folders in namespaces.items():
-        if len(folders) != 1:
-            raise ValueError(f"ambiguous installed include directory {name}: {sorted(folders)}")
-        (public / name).symlink_to(os.path.relpath(next(iter(folders)), public), target_is_directory=True)
-    for name, path in archives.items():
-        destination = link / name
-        destination.unlink(missing_ok=True)
-        destination.symlink_to(os.path.relpath(path, link))
+        (link / "provider-headers").mkdir(exist_ok=True)
+        for obsolete in public_entries(link, previous).keys() - entries.keys():
+            obsolete.unlink(missing_ok=True)
+        for destination, value in entries.items():
+            if isinstance(value, bytes):
+                publish_if_changed(destination, value)
+            elif not destination.is_symlink() or destination.resolve() != value.resolve():
+                destination.unlink(missing_ok=True)
+                destination.symlink_to(os.path.relpath(value, destination.parent))
+        manifest = {"delivery": delivery, "compiler": str(compiler), "cc": str(cc), "providers": list(records.values())}
+        publish_if_changed(path, (json.dumps(manifest, indent=2) + "\n").encode())
+        return manifest

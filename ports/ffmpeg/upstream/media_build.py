@@ -1,7 +1,6 @@
 """Build one FFmpeg with all checked media callbacks, and a matching stock control."""
 
 import argparse
-from collections.abc import Mapping
 import json
 import os
 from pathlib import Path
@@ -48,6 +47,8 @@ from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, M
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
+from upstream.provider_callers import inspect_callers
+from upstream.provider_delivery import declaration
 from upstream.provider_install import install as install_providers
 from upstream.packages import add_native_options, discover_packages
 
@@ -105,6 +106,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavfilter/settb": ("settb_config", "settb_activate"),
            "libavfilter/vsrc_testsrc": ("allrgb_row", "allyuv_row", "allrgb_init", "allrgb_config",
                                         "allrgb_activate", "allrgb_paint", "allrgb_uninit")}
+BASE_CALLERS = dict(CALLERS)
 for package in PACKAGES:
     for caller, roots in ((package.caller, package.roots), *package.additional_callers):
         CALLERS[caller] = (*CALLERS.get(caller, ()), *roots)
@@ -192,7 +194,7 @@ def configure_providers(configure, features, packages):
     return ["--enable-libvive-" + name for name in features if name not in source_only]
 
 
-def libraries(out, compiler, cc, jobs=1):
+def libraries(out, compiler, cc, jobs=1, *, delivery="external"):
     generations = out / "native-libraries"
     generations.mkdir(exist_ok=True)
     link = Path(tempfile.mkdtemp(prefix="build-", dir=generations))
@@ -219,7 +221,7 @@ def libraries(out, compiler, cc, jobs=1):
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
     volume_library(link, compiler, cc, PORT / "volume.vive")
-    install_providers(PACKAGES, PORT, link, compiler, cc, ROOT / "core/runtime", jobs)
+    install_providers(PACKAGES, PORT, link, compiler, cc, ROOT / "core/runtime", jobs, delivery=delivery)
     active = out / "link"
     if active.is_dir() and not active.is_symlink():
         active.rename(generations / ("prior-" + link.name))
@@ -234,8 +236,7 @@ def libraries(out, compiler, cc, jobs=1):
     return link
 
 
-def symbols(target, mode, *, callers=None, patches=None, packages=None):
-    found = {}
+def symbols(target, mode, *, callers=None, patches=None, packages=None, manifest=None, local_evidence=None, jobs=1):
     added_units = set()
     if mode == "stock":
         patch_list = source_patches() if patches is None else patches
@@ -243,43 +244,17 @@ def symbols(target, mode, *, callers=None, patches=None, packages=None):
                        cwd=target, capture_output=True, text=True).stdout if patch_list else "")
         added_units = {line.split()[-1][:-2] for line in summary.splitlines()
                        if line.lstrip().startswith("create ") and line.endswith(".c")}
-    config = {line for header in ("config.h", "config_components.h")
-              for line in (target / header).read_text().splitlines()}
-    def enabled_flag(flags):
-        atoms = (flags,) if isinstance(flags, str) else flags
-        return all((f"#define {name.removeprefix('!')} 1" in config) != name.startswith("!")
-                   for name in atoms)
-
-    conditions = {"fftools/ffplay": ["CONFIG_FFPLAY"]}
-    for unit, flags in MPEG_CALLER_CONDITIONS.items():
-        conditions.setdefault(unit, []).append(flags)
-    configured = {"libavcodec/adpcm": [("!CONFIG_LIBVIVE_ADPCM_FAMILY", "decode_ima_wav_plane")]}
-    for package in (PACKAGES if packages is None else packages):
-        configured.setdefault(package.caller, []).extend(package.configured_roots)
-        for unit, flags in package.caller_conditions:
-            conditions.setdefault(unit, []).append(flags)
-        for unit, flags, roots in package.caller_features:
-            configured.setdefault(unit, []).extend((flags, root) for root in roots)
-    for unit, roots in (*SWR_CONFIGURED_ROOTS.items(), *MPEG_CONFIGURED_ROOTS.items()):
-        configured.setdefault(unit, []).extend(roots)
-    expected_by_unit = callers if isinstance(callers, Mapping) else CALLERS
-    for unit in expected_by_unit if callers is None else callers:
-        expected = expected_by_unit[unit]
-        if unit in added_units:
-            continue
-        if unit in conditions and not any(map(enabled_flag, conditions[unit])):
-            continue
-        lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
-        seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
-        selected = {s for s in seen if s.startswith("vive_")}
-        enabled = mode == "vive"
-        wanted = {"vive_" + x for x in expected} if enabled else set()
-        if enabled:
-            wanted.update("vive_" + root for flag, root in configured.get(unit, ()) if enabled_flag(flag))
-        if selected != wanted:
-            raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
-        found[unit] = sorted(selected)
-    return found
+    providers = (manifest["providers"] if manifest is not None else
+                 [declaration(p) for p in (PACKAGES if packages is None else packages)])
+    builtin = {
+        "callers": BASE_CALLERS,
+        "conditions": [("fftools/ffplay", "CONFIG_FFPLAY"), *MPEG_CALLER_CONDITIONS.items()],
+        "configured": [("libavcodec/adpcm", "!CONFIG_LIBVIVE_ADPCM_FAMILY", ["decode_ima_wav_plane"])]
+                      + [(unit, flags, [root]) for table in (SWR_CONFIGURED_ROOTS, MPEG_CONFIGURED_ROOTS)
+                         for unit, roots in table.items() for flags, root in roots],
+    }
+    return inspect_callers(target, [builtin, *providers], selected=mode == "vive", callers=callers,
+                           excluded=added_units, local_evidence=local_evidence, jobs=jobs)
 
 
 def registered(exe):
@@ -359,7 +334,8 @@ def build(args):
         ldflags = list(sdl_rpath)
         if mode == "vive":
             apply_patches(stock, src, out)
-            link = libraries(out, args.native_c.resolve(), args.cc, args.jobs)
+            link = libraries(out, args.native_c.resolve(), args.cc, args.jobs,
+                             delivery=getattr(args, "provider_delivery", "external"))
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
             includes = [link / "provider-headers", link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
@@ -374,12 +350,16 @@ def build(args):
         (target / "fftools/resources").mkdir(parents=True, exist_ok=True)
         run("make", f"-j{args.jobs}", *programs, cwd=target, env=env)
         registry = tool_registries(target)
+        manifest = json.loads((link / "provider-delivery.json").read_text()) if mode == "vive" else None
+        co_compiled = {}
         receipt["builds"][mode] = {**{name + "_bytes": (target / name).stat().st_size for name in programs},
-            "programs": programs, "callback_imports": symbols(target, mode),
+            "programs": programs, "callback_imports": symbols(target, mode, manifest=manifest, local_evidence=co_compiled, jobs=args.jobs),
             "registered": {key: len(names) for key, names in registry.items()},
             "ffprobe_registered_names_match_ffmpeg": True}
         if mode == "vive":
             receipt["builds"][mode]["upstream_fixes"] = list(UPSTREAM_FIXES)
+            receipt["builds"][mode]["provider_manifest"] = str(link / "provider-delivery.json")
+            receipt["builds"][mode]["co_compiled"] = co_compiled
         if mode == "vive" and (out / "stock/ffmpeg").is_file():
             if registry != tool_registries(out / "stock"):
                 raise RuntimeError("stock and substituted FFmpeg report different available components")
@@ -389,6 +369,8 @@ def build(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--provider-delivery", choices=("co-compiled", "external"), default="co-compiled",
+                   help="compile eligible checked procedures with their FFmpeg caller, or use external archives")
     p.add_argument("--mode", choices=("stock", "vive", "both"), default="both")
     p.add_argument("--profile", choices=("checked", "builtin"), default="checked",
                    help="build just the acceptance dependencies, or the default built-in FFmpeg software components")

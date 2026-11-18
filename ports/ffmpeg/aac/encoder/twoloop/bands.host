@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+type BandLayout SingleChannelElement
+type BandByte uint8_t
+type BandOffset uint16_t
+borrow BandLayout ics can_pns
+BandLayout.windows ics.num_windows
+BandLayout.groups ics.group_len array
+BandLayout.widths ics.swb_sizes count ics.num_swb
+BandLayout.offsets ics.swb_offset count ics.num_swb
+BandLayout.can_pns can_pns array
+BandByte.value self
+BandOffset.value self
+
+# These leaves use encoder settings, coefficients, books and the quantizer cache.
+# The window layout and noise flags are stable throughout the search.
+preserves ff_vive_aactl_book
+preserves ff_vive_aactl_cost
+preserves ff_vive_aactl_delta
+preserves ff_vive_aactl_get_book
+preserves ff_vive_aactl_prepare_search
+preserves ff_vive_aactl_psy
+preserves ff_vive_aactl_quality
+preserves ff_vive_aactl_rate
+preserves ff_vive_aactl_set_book
+preserves ff_vive_aactl_set_cutoff
+preserves ff_vive_aactl_window_form
+preserves ff_vive_aactl_window_peak

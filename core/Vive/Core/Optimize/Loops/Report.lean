@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Facts
 import Vive.Core.Optimize.Loops.Select
 import Vive.Core.Optimize.Loops.Affine.Projection
+import Vive.Core.ByteLayout
 import Vive.Core.SSA.Print
 import Vive.JsonOutput
 
@@ -27,12 +28,65 @@ private def edgeJSON (slot : Nat → String) (k : Continuation) : JsonOutput.Val
       object [("parameter", encode (SSA.valueName slot parameter)),
               ("incoming", encode (SSA.valueName slot incoming))]))]
 
-private def spanFields (slot : Nat → String) (s : Span) := [
-  ("pc", encode s.pc), ("view", encode (slot s.view)), ("width", encode s.width),
+private def location (p : CheckedProc) (pc : Nat) :=
+  (p.decl.body[pc]?.map (·.location)).getD p.decl.location
+
+private def operation (p : CheckedProc) (pc : Nat) :=
+  (p.decl.body[pc]?.map fun line => String.intercalate " " line.words).getD ""
+
+def siteJSON (p : CheckedProc) (pc : Nat) (reason : String) (kind : Option String := none) :=
+  object (kind.toList.map (fun k => ("kind",encode k)) ++ [
+    ("pc",encode pc), ("location",encode (location p pc)), ("operation",encode (operation p pc)),
+    ("reason",encode reason)])
+
+def siteText (p : CheckedProc) (pc : Nat) (reason : String) :=
+  s!"{reason} at ^{pc} ({location p pc}, {operation p pc})"
+
+private def slotNames (slot : Nat → String) (bits : Nat) : List String := Id.run do
+  let mut bits := bits
+  let mut slots := []
+  while bits > 0 do
+    let i := bits.log2
+    slots := slot i :: slots
+    bits := bits ^^^ (1 <<< i)
+  return slots
+
+private def footprintJSON (slot : Nat → String) (f : Footprint) := object [
+  ("reads",encode (slotNames slot f.reads)), ("writes",encode (slotNames slot f.writes)),
+  ("descriptorChanges",encode (slotNames slot f.descriptors)),
+  ("allocation",encode f.allocation), ("release",encode f.release),
+  ("ownership",encode f.ownership), ("fpEnvironment",encode f.fpEnvironment), ("external",encode f.external)]
+
+private def effectsJSON (p : CheckedProc) (slot : Nat → String) (e : RegionEffects) := object [
+  ("during",footprintJSON slot e.footprint), ("continuing",footprintJSON slot e.continuing),
+  ("barrier",encode (e.barrier.map fun (pc,b) => siteJSON p pc b.describe (name b)))]
+
+private def footprintText (slot : Nat → String) (f : Footprint) :=
+  let masks := [("reads",f.reads), ("writes",f.writes), ("changes descriptors of",f.descriptors)]
+  let memory := masks.filterMap fun (action,bits) =>
+    if bits == 0 then none else some (action ++ " " ++ String.intercalate ", " (slotNames slot bits))
+  let events := [(f.allocation,"allocation"), (f.release,"release"), (f.ownership,"ownership transfer"),
+    (f.fpEnvironment,"floating-point environment"), (f.external,"external effects")]
+  let parts := memory ++ events.filterMap fun (enabled,label) => if enabled then some label else none
+  if parts.isEmpty then "none" else String.intercalate " · " parts
+
+private def spanAccess (p : CheckedProc) (s : Span) : String :=
+  if p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) .. then "write" else "read"
+
+private def spanLayout (p : CheckedProc) (s : Span) : Option String :=
+  match p.code[s.pc]! with
+  | .step (.byteLoad _ _ _ layout) .. | .step (.octetLoad _ _ _ layout) ..
+  | .step (.byteStore _ _ _ layout) .. => some layout.spelling
+  | .step (.store ..) .. | .step (.load ..) .. => some "word"
+  | _ => none
+
+private def spanFields (p : CheckedProc) (slot : Nat → String) (s : Span) := [
+  ("pc", encode s.pc), ("location", encode (location p s.pc)), ("access", encode (spanAccess p s)),
+  ("layout", encode (spanLayout p s)), ("view", encode (slot s.view)), ("width", encode s.width),
   ("base", encode (argName slot s.base)), ("scale", encode s.scale),
   ("offset", encode s.offset), ("step", encode s.step)]
 
-private def factsJSON (slot : Nat → String) (facts : Facts p) : JsonOutput.Value :=
+private def factsJSON {p : CheckedProc} (slot : Nat → String) (facts : Facts p) : JsonOutput.Value :=
   let trip := facts.trip.map fun t => object [
     ("test", encode t.test), ("counter", encode (slot t.counter)), ("step", encode t.step),
     ("phase", encode t.phase), ("comparison", encode (relationName t.relation)),
@@ -41,8 +95,10 @@ private def factsJSON (slot : Nat → String) (facts : Facts p) : JsonOutput.Val
   let recurrences := facts.recurrences.map fun r => object [
     ("value", encode (SSA.valueName slot r.value)), ("step", encode r.step),
     ("initial", encode (r.initial.map fun (e,v) => (SSA.edgeName e, SSA.valueName slot v)))]
-  let spans := facts.accesses.map fun s => object (spanFields slot s)
-  object [("trip", encode trip), ("recurrences", encode recurrences), ("spans", encode spans)]
+  let e := facts.effects.get
+  let spans := facts.accesses.map fun s => object (("stableExtent",encode (e.stableExtent s.view)) :: spanFields p slot s)
+  object [("trip", encode trip), ("recurrences", encode recurrences), ("spans", encode spans),
+    ("effects", effectsJSON p slot e)]
 
 private def operandJSON : Arg → JsonOutput.Value
   | .reg i => object [("slot",encode i)]
@@ -57,6 +113,58 @@ private def dimensionJSON (dim : Affine.Dimension) :=
   object [("counter",encode dim.home), ("limit",operandJSON dim.limit),
     ("maximum",encode dim.maximum), ("dependent",encode (dim.dependent.map indexJSON))]
 
+/-- The chosen profile decides whether a proof may rely on admitted loans. -/
+structure LaneOutput where
+  stores : Lanes.Stores
+  samplePeriod : Option Nat
+  rules : List (Lanes.Span × Lanes.SeparationRule)
+
+def LaneOutput.ofPlan? (v : Lanes.Plan p) (admitted : Bool) : Option LaneOutput :=
+  v.body.store.map fun stores => ⟨stores, v.samplePeriod?, v.separationRules admitted⟩
+
+private def streamFields (slot : Nat → String) (s : Lanes.Span) :=
+  [("view",encode (slot s.view)), ("cursor",encode (slot s.cursor)), ("base",encode (s.base.map slot)),
+   ("scale",encode s.scale), ("divisor",encode s.divisor), ("offset",encode s.offset)]
+
+private def LaneOutput.json (o : LaneOutput) (slot : Nat → String) :=
+  let w := o.stores.window
+  object (streamFields slot w.first ++
+    [("width",encode w.width), ("independentWrites",encode w.independentWrites),
+     ("samplePeriod",encode o.samplePeriod),
+     ("fields",encode (o.stores.fields.map fun (s,_) =>
+       object [("offset",encode s.offset), ("layout",encode s.layout.spelling)])),
+     ("separation",encode (o.rules.map fun (s,rule) =>
+       object (streamFields slot s ++ [("layout",encode s.layout.spelling), ("rule",encode (name rule))])))])
+
+private def laneWindow (slot : Nat → String) (s : Lanes.Span) (width : Nat) :=
+  s!"{slot s.view}[{s.indexExpr (argName slot) (some "lane")}, {width} byte(s)]"
+
+def LaneOutput.guards (o : LaneOutput) (slot : Nat → String) : List String :=
+  let w := o.stores.window
+  o.rules.filterMap fun (src,rule) => do
+    let requirement ← match rule with
+      | .disjointPrefix => some "disjoint byte envelopes across the fitted prefix"
+      | .disjointGroup => some "disjoint byte envelopes per group"
+      | .identicalOrDisjointGroup => some "identical or disjoint windows per group"
+      | .disjointViews | .admittedLoans | .sameLane => none
+    return s!"parallel execution requires {requirement} for {laneWindow slot src src.layout.bytes} and {laneWindow slot w.first w.width}"
+
+private def LaneOutput.evidence (o : LaneOutput) (slot : Nat → String) : List String := Id.run do
+  let w := o.stores.window
+  let mut lines := []
+  if o.stores.fields.size > 1 then
+    let fields := o.stores.fields.toList.map fun (s,_) => s!"{s.layout.spelling} at +{s.offset - w.first.offset}"
+    lines := [s!"    writes {laneWindow slot w.first w.width} in field order ({String.intercalate ", " fields})"]
+  if let some period := o.samplePeriod then lines := lines ++ [s!"    groups {period} iterations per sampling period"]
+  let proofs := o.rules.filterMap fun (src,rule) => do
+    let evidence ← match rule with
+      | .disjointViews => some "disjoint by backing analysis"
+      | .admittedLoans => some "disjoint by admitted byte loans"
+      | .sameLane => some "share a record isolated from neighboring iterations"
+      | .disjointPrefix | .disjointGroup | .identicalOrDisjointGroup => none
+    return s!"    {slot src.view} and {slot w.first.view} {evidence}"
+  return lines ++ proofs.eraseDups
+
 structure Recipe where
   label : String
   guards : Option (List String) := none
@@ -64,12 +172,7 @@ structure Recipe where
   preflight : Option (Nat × Array Span) := none
   tiling : Option Nat := none
   shuffleTile : Bool := false
-
-private def location (p : CheckedProc) (pc : Nat) :=
-  (p.decl.body[pc]?.map (·.location)).getD p.decl.location
-
-private def spanAccess (p : CheckedProc) (s : Span) : String :=
-  if p.code[s.pc]! matches .step (.store ..) .. | .step (.byteStore ..) .. then "write" else "read"
+  laneOutput : Option LaneOutput := none
 
 private def spanEdges (p : CheckedProc) (s : Span) :=
   (SSA.successors p.code[s.pc]!).map fun (dst,kind) => Continuation.ofEdge p (.from s.pc kind) dst
@@ -122,9 +225,9 @@ private def offerJSON (p : CheckedProc) {stored : StoredWord.Plan p} (slot : Nat
     ("width",encode width),("shuffleTile",encode recipe.shuffleTile)])
   let preflight := recipe.preflight.toList.map fun (test,spans) => ("preflight",object [
     ("entry",encode o.entry), ("tripTest",encode test), ("sites",encode (spans.map fun span =>
-      object (spanFields slot span ++ [("access",encode (spanAccess p span)),
-        ("location",encode (location p span.pc)), ("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
-  object (regionContract slot o ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
+      object (spanFields p slot span ++ [("edges",encode ((spanEdges p span).map (edgeJSON slot)))])))])
+  let output := recipe.laneOutput.toList.map fun out => ("laneOutput",out.json slot)
+  object (regionContract slot o ++ output ++ domain ++ preflight ++ tiling ++ [("entry", encode o.entry), ("location", encode (location p o.entry)),
     ("kind", encode (name o.kind)), ("index", encode o.profileIndex), ("recipe", encode recipe.label),
     ("members", encode o.members),
     ("targets", encode (["c"] : List String)), ("disposition", encode (name (selection.dispositionAt i))),
@@ -210,6 +313,11 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     if let some t := f.trip then
       lines := lines.push s!"    {name t.kind} trip at ^{t.test}, %{slot t.counter} {relationName t.relation} {argName slot t.limit}, step {t.step}"
     else lines := lines.push "    trip count unknown"
+    let e := f.effects.get
+    unless e.footprint == {} do lines := lines.push ("    possible effects " ++ footprintText slot e.footprint)
+    if e.continuing != e.footprint then
+      lines := lines.push ("    continuing edges " ++ footprintText slot e.continuing)
+    if let some (pc,b) := e.barrier then lines := lines.push ("    ordering barrier " ++ siteText p pc b.describe)
     if !f.accesses.isEmpty then lines := lines.push ("    affine accesses " ++ pcList (f.accesses.map (·.pc)))
     let missing := missingSpans p r f
     unless missing.isEmpty do lines := lines.push ("    unknown affine address at " ++ pcList missing)
@@ -222,6 +330,7 @@ def text (p : CheckedProc) {stored : StoredWord.Plan p} (info : Info p) (facts :
     let rank := if recipe.dimensions.isEmpty then "" else s!" (rank {recipe.dimensions.size})"
     let q := s.quotes[i]!
     lines := lines.push s!"  {name (s.dispositionAt i)} {recipe.label}{rank} at ^{o.entry}, group saving {q.groupSaving}, setup {q.setup}, break-even {q.breakEven}, growth {q.growthBytes} bytes"
+    if let some out := recipe.laneOutput then lines := lines ++ (out.evidence slot).toArray
     for guard in recipe.guards.getD [] do lines := lines.push s!"    guard {guard}"
     if let some (_,spans) := recipe.preflight then
       lines := lines.push s!"    one entry preflight covers {spans.size} checked accesses. On failure the shared body checks each access."

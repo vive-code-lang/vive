@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.280",
+  "edition": "0.1-draft.281",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 292,
-  "core_reviewed_commit": "30989205003c247bfb530c08f108140900283e2a",
+  "contract_revision": 293,
+  "core_reviewed_commit": "7d4c04a08f76d2bfdc5a3d43644addc1c563525d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -29,7 +29,7 @@
       "id": "VC-002",
       "title": "Evaluation and control",
       "surface_status": "scalar-0-subset",
-      "core_status": "linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering Certified repeated/literal scalar inputs also close through immutable host field/get/text-equality operations; actual non-val writebacks remain excluded.",
+      "core_status": "linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering Certified repeated/literal scalar inputs also close through immutable host field/get/text-equality operations; actual non-val writebacks remain excluded. A framed condition can transfer to a loop, label or exit on the same line.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -150,7 +150,8 @@
         "guide": "surface/tests/inference/private-package/ebml/CONTRACT.md",
         "scope": "Private local monomorphic call-free word-input holes from explicit positional physical caller constraints, same overlay at both headers; public/modes/results/exits and body defaults unchanged",
         "limits": "No imports/foreign/generic or ambiguous selected helpers; no significant annotation, whole-agent or compiler-cost gain established"
-      }
+      },
+      "framed_interface_example": "core/tests/integration/source_forms/logical_calls.py"
     },
     {
       "id": "VC-003",
@@ -284,7 +285,7 @@
       },
       "title": "Every outcome has a contract",
       "surface_status": "scalar-and-stored-nominal-outcomes",
-      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. Named alternatives carry the same checked payloads in storage and direct call matches. Borrowed cases retain the variant on both exits and lend payloads on a hit.",
+      "core_status": "checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. Named alternatives carry the same checked payloads in storage and direct call matches. Borrowed cases retain the variant on both exits and lend payloads on a hit. Local, imported and foreign logical calls retain ordered results on both exits through lowering.",
       "connector_status": "word-and-nominal-variant-results",
       "profiles": [
         "system",
@@ -835,13 +836,14 @@
           "actual_exit": 0,
           "methods": 1
         }
-      }
+      },
+      "framed_interface_example": "core/tests/integration/source_forms/logical_calls.vive"
     },
     {
       "id": "VC-004",
       "title": "Custody survives every path",
       "surface_status": "bounded-synchronous-and-view-dependent-owners",
-      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a private foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload.",
+      "core_status": "System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload. A framed refusal handler lowers to checked branches through the active lexical handlers.",
       "connector_status": "bounded-owners-and-private-typed-units",
       "profiles": [
         "system",
@@ -1096,13 +1098,14 @@
           "actual_exit": 0,
           "methods": 1
         }
-      }
+      },
+      "framed_interface_example": "core/tests/integration/source_forms/propagate.vive"
     },
     {
       "id": "VC-005",
       "title": "Loans refer to actual backing",
       "surface_status": "private-incoming-view-duty-and-operation-continuations",
-      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; a private one-field scoped wrapper may retain the identical immutable view; a wrapper declared via a field requires a direct projection of that exact field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Typed-storage joins use distinct slots for custody transfers and borrowed views. Workers may borrow incoming word spans, compatible byte views, and shared references or slices of word, f32, or f64 until both arms join. Direct local captures and typed views of resources remain excluded. A generic joined reader infers the scalar element requirement and passes it to its callers. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing. Scoped resident edits check child-relative indices and restore the current element and state on each ordinary exit. A statically bound method may borrow one mutable child or two distinct children. Each keeps its relative bounds and returns to the caller on either ordinary exit. Rotating two adjacent occupied runs requires exclusive sparse storage and checks both bounds and occupancy before any write. Two runtime-selected disjoint ranges lend their exact windows of one buffer or live child in request order. Projected places track partial moves, field conflicts and edge-local loan ends. Checked byte windows retain the backing and declared extent on success. Borrowed variant payloads retain the declared input root through their last use.",
+      "core_status": "common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; a private one-field scoped wrapper may retain the identical immutable view; a wrapper declared via a field requires a direct projection of that exact field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Typed-storage joins use distinct slots for custody transfers and borrowed views. Workers may borrow incoming word spans, compatible byte views, and shared references or slices of word, f32, or f64 until both arms join. Direct local captures and typed views of resources remain excluded. A generic joined reader infers the scalar element requirement and passes it to its callers. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing. Scoped resident edits check child-relative indices and restore the current element and state on each ordinary exit. A statically bound method may borrow one mutable child or two distinct children. Each keeps its relative bounds and returns to the caller on either ordinary exit. Rotating two adjacent occupied runs requires exclusive sparse storage and checks both bounds and occupancy before any write. Two runtime-selected disjoint ranges lend their exact windows of one buffer or live child in request order. Projected places track partial moves, field conflicts and edge-local loan ends. Checked byte windows retain the backing and declared extent on success. Borrowed variant payloads retain the declared input root through their last use. Indexed byte windows validate complete signed-pitch layouts. An incoming mutable position can lend a byte window rooted in its exact descriptor. Byte planes distinguish logical width from readable padding. Byte and bit cursors anchor two-ended reads and trial commits to one descriptor.",
       "connector_status": "private-typed-unit-only",
       "profiles": [
         "system",
@@ -1262,7 +1265,9 @@
         "companion_review": "Existing Core host types, checked hostView facts, val masks, visibility and target admission suffice; reviewed Core9ef and native ABI unchanged.",
         "runtime_receiver": "surface/tests/host-ordering/run_source_runtime.py",
         "runtime_evidence": "docs/research/results/host-source-runtime/summary.json"
-      }
+      },
+      "byte_plane_evidence": "core/std/byte_plane.vive",
+      "cursor_evidence": "core/bench/bit-reader/cursor.vive"
     },
     {
       "id": "VC-006",
@@ -1628,7 +1633,7 @@
       "id": "VC-011",
       "title": "Libraries declare the protocol once",
       "surface_status": "specified-candidate",
-      "core_status": "Unique explicit frame layouts and nominal phases. In ordinary typed storage a source library declares a phase tag, exact element type and tail for each endpoint. Successful use advances the endpoint, refusal preserves its phase, and ordinary finish requires the end phase.",
+      "core_status": "Unique explicit frame layouts and nominal phases. In ordinary typed storage a source library declares a phase tag, exact element type and tail for each endpoint. Successful use advances the endpoint, refusal preserves its phase, and ordinary finish requires the end phase. A construction library can bind a publisher that returns the unfinished owner on refusal and a disposer that consumes it on either ordinary exit.",
       "connector_status": "pending",
       "profiles": [
         "system",
@@ -1759,7 +1764,8 @@
         "prefix_qualification": "surface/tests/resources/buffered-writer/prefix/QUALIFIED.json",
         "prefix_scope": "Four additive known-prefix histories; same Sourceprogram.8publicReference16native plus8private-model state observations on reusedfourcontexts. Explicitcount1+adapterstop, suffix-onlyretry/discard; no arbitrary/unknown progress or durability.",
         "prefix_controls": "Three native same-score faults (two reused), one symbolic same-score fault; duplicatedprefixactual[12,12,201] differsfrom[12,201] despiteequalreport. Fullcohortoriginal8/acq4/prefix4 retainedseparately."
-      }
+      },
+      "construction_evidence": "ports/ffmpeg/avformat/context/faults.c"
     },
     {
       "id": "VC-012",
@@ -1893,7 +1899,7 @@
       },
       "title": "Public contracts are closed",
       "surface_status": "bounded-value-and-opaque-resource-modules",
-      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions. Mobile nominal and concurrent foreign contracts are declared by the owning module. Private source wrappers can expose typed endpoints while retaining their raw provider grants. A checked provider snapshot returns the public interface and its exact ordered source texts. A source-only query returns the same source identity without checking procedure bodies. Actual borrowed host declarations, including unused/empty schemas, report optional hostView:true; ordinary/resource/opaque rows remain unchanged. This checked classification preserves order, field filtering and constructible facts without granting packing or host execution.",
+      "core_status": "module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions. Mobile nominal and concurrent foreign contracts are declared by the owning module. Private source wrappers can expose typed endpoints while retaining their raw provider grants. A checked provider snapshot returns the public interface and its exact ordered source texts. A source-only query returns the same source identity without checking procedure bodies. Actual borrowed host declarations, including unused/empty schemas, report optional hostView:true; ordinary/resource/opaque rows remain unchanged. This checked classification preserves order, field filtering and constructible facts without granting packing or host execution. A framed module may expose a trusted C binding to direct importers with pub extern c. The declaring module owns its grant. Native batch and embedded exports can select public roots by prefix and report transitive sources, worker origins and provider declarations. Batch exports can generate matching ABI headers.",
       "connector_status": "closed-values-and-opaque-resource-modules",
       "profiles": [
         "system",
@@ -2323,13 +2329,15 @@
         "evidence_limits": "Build0/58.792s, firstfocused87failure only unusedsumhistorical forecast; separate483524 adoption preserves oldJSON. Corrected88 atcfee0/8.915s, runtime197expected193zero4trust1/32Reference64native/eightcontexts-sixinitial-twoactualByte256Code64/fourcells/eightELFs149544logical180224allocatedretired. Initialreceiverexactpinpreflight1beforetargets retained. Separate0833 authority89pass0/9.293s: unrolled valid split plan.storedNone/noStepmap +bothCore, countwhile refuse; no newruntime credit. While SourceAPI/Core only; full2874 remains pre-slice, no physicalresource/nativeproof/termination/performance/whole-task claim. Separatecb9 exact-producer90pass0/9.404s: OTHERunusedstoredprovider supplies sameStepmap; activeprovider split.storedNone stillrefusescountwhile afterunrolledSource/bothCorepositive. No additionalruntimehistory.",
         "producer_discriminator": "surface/tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json",
         "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd"
-      }
+      },
+      "framed_interface_example": "ports/ffmpeg/h26x/hevc_cbs_sei/state.vive",
+      "native_export_interface_evidence": "core/bench/foreign/local_exports.py"
     },
     {
       "id": "VC-013",
       "title": "The selected host path must admit the values",
       "surface_status": "scalar-0-subset",
-      "core_status": "C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; explicit region-policy arithmetic has a bounded checked-loop native route with shape-only geometry preflight and original-worker fallback; other policies, scoped compiler settings and reserved math C symbols remain. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority. Native-call expressions may return several floating or normalized predicate results through one private aggregate. Checked floating-to-unsigned-word conversion admits exactly the finite operands with representable integer parts.",
+      "core_status": "C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; explicit region arithmetic admits mixed inputs and ordered scalar or memory recurrences in a checked loop with shape-only geometry preflight and original-worker fallback; other policies, scoped compiler settings and reserved math C symbols remain. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority. Native-call expressions may return several floating or normalized predicate results through one private aggregate. Checked floating-to-unsigned-word conversion admits exactly the finite operands with representable integer parts. Framed procedures read nominal host fields and index borrowed slices. C exports map those fields to application members, check their declared borrow ranges and track callback invalidation through checked calls.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "rust-host",
@@ -2520,8 +2528,15 @@
           "revision": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b",
           "local": "Saved Linux/system-CC ambient checked-conversion and grouped signed-exponent commands both exit 0; private-template Source regression command exit 0. This supplements, rather than replaces, earlier integration and stdlib receipts.",
           "limits": "No new RV32/RV64, Clang, ILP32, native-proof, performance or Surface floating-domain qualification. Historical RV64D GCC13/Clang18/QEMU8.2.2 boundary results remain separately attributed; no RV32 execution is asserted."
+        },
+        "checked_arithmetic_regions": {
+          "scope": "A region formula may combine typed positional inputs with explicit conversions. The ordered form requests iteration order for scalar and memory recurrences through that expression. Contraction follows the target compiler settings.",
+          "admission": "Preflight checks geometry, including narrow inputs, before the data pass. If the region cannot be used, the ordinary worker executes from entry with its original refusal behavior.",
+          "source": "core/Vive/Core/Optimize/ArithmeticRegion/Plan.lean",
+          "evidence": "core/tests/integration/ambient_region/check.py"
         }
-      }
+      },
+      "mapped_c_host_evidence": "core/tests/integration/host_views.py"
     },
     {
       "id": "VC-014",
@@ -2642,7 +2657,7 @@
       "id": "VC-016",
       "title": "Profiles preserve semantics",
       "surface_status": "scalar-0-subset",
-      "core_status": "native analyses, proved call-site workers, word tables with quoted u8 byte sequences and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately",
+      "core_status": "native analyses, proved call-site workers, word tables with quoted u8 byte sequences and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately. Region planning tracks descriptor stability on continuing edges and effects on every observable prefix. Grouped record stores preserve borrowed windows and writes before refusal.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -2684,7 +2699,8 @@
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
-      }
+      },
+      "record_stores_evidence": "core/tests/integration/typed_lanes/check.py"
     },
     {
       "id": "VC-017",
@@ -2704,7 +2720,7 @@
       "id": "VC-018",
       "title": "Errors retain the source cause",
       "surface_status": "scalar-0-subset",
-      "core_status": "source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending",
+      "core_status": "source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending. The signature query reports visible calls, parameter modes, both result lists and example call forms.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -2787,7 +2803,8 @@
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
-      }
+      },
+      "framed_interface_example": "surface/README.md"
     },
     {
       "id": "VC-019",
@@ -3125,9 +3142,9 @@
     },
     {
       "id": "c-host",
-      "entry": "nativeC export / Vive.Core.Native.exportWrapper",
+      "entry": "nativeC export, export-many, export-local / Vive.Core.Native.HostABI.exportWrapper",
       "status": "implemented-typed",
-      "excludes": "Unsupported host layouts, runtime-reserved banked/copied-owner wrapper symbols, ungranted foreign modules and operations outside the selected target. Native compilers and OS adapters remain trusted."
+      "excludes": "Unsupported host layouts, runtime-reserved banked/copied-owner wrapper symbols, ungranted foreign modules and operations outside the selected target. Native compilers and OS adapters remain trusted. Caller-supplied pointees and explicit preserves promises are trusted."
     },
     {
       "id": "core-packages",
@@ -3690,7 +3707,7 @@
         "VC-004",
         "VC-015"
       ],
-      "note": "propagate.py additionally checks four reference/native outcomes and source-located rejection controls"
+      "note": "propagate.py also checks lexical cleanup across allocation failures, nested refusals and faults."
     },
     {
       "id": "foreign-output-selection",
@@ -6292,6 +6309,68 @@
         "VC-005"
       ],
       "diagnostic": "requires edit"
+    },
+    {
+      "id": "mapped-host-fields",
+      "path": "core/tests/integration/checked_optimizer/members.vive",
+      "profile": "c-host",
+      "kind": "positive",
+      "procedure": "inspect",
+      "symbol": "vive_inspect",
+      "contracts": [
+        "VC-003",
+        "VC-013"
+      ],
+      "options": [
+        "--c-host",
+        "tests/integration/checked_optimizer/members.c-host"
+      ]
+    },
+    {
+      "id": "stale-host-field-on-refusal",
+      "path": "core/tests/integration/checked_optimizer/host_callbacks.vive",
+      "profile": "c-host",
+      "kind": "negative",
+      "procedure": "missed_refresh",
+      "symbol": "vive_missed_refresh",
+      "contracts": [
+        "VC-006",
+        "VC-013"
+      ],
+      "options": [
+        "--trust-foreign-module",
+        "tests/integration/checked_optimizer/host_callbacks.vive",
+        "--c-host",
+        "tests/integration/checked_optimizer/members.c-host"
+      ],
+      "diagnostic": "invalidated"
+    },
+    {
+      "id": "bounded-bidirectional-cursor",
+      "path": "core/bench/bit-reader/cursor.vive",
+      "profile": "c-host",
+      "kind": "positive",
+      "procedure": "check_cursor",
+      "symbol": "vive_check_cursor",
+      "contracts": [
+        "VC-005"
+      ]
+    },
+    {
+      "id": "ordered-numeric-recurrence",
+      "path": "core/tests/integration/ambient_region/energy.vive",
+      "profile": "c-host",
+      "kind": "positive",
+      "procedure": "ordered_energy",
+      "symbol": "vive_ordered_energy",
+      "contracts": [
+        "VC-013",
+        "VC-016"
+      ],
+      "options": [
+        "--trust-foreign-module",
+        "tests/integration/ambient_region/energy.vive"
+      ]
     }
   ],
   "surface_development_profile": {

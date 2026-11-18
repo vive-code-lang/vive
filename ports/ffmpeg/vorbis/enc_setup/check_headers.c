@@ -5,9 +5,7 @@
 #include <string.h>
 #include "libavcodec/avcodec.h"
 #include "libavcodec/vorbis_enc_data.h"
-
-bool vive_ves_headers(uint8_t *, size_t, const uint8_t *, size_t,
-                      const uint8_t *, size_t, uint64_t, uint64_t *);
+#include "vive_ves_headers.abi.h"
 
 int main(void)
 {

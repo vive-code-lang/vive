@@ -102,10 +102,10 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
           (i < p.decl.args.length && p.decl.liveOnExit true slots[i]!)
         state := joinFrames joined left.frame right.frame test needed
         pc := join
-    | .step (.call name [] args []) yes _ =>
+    | .step (.call name [] args windows) yes _ =>
       guard (!stack.contains name)
       let callee ← context.procedure? name
-      state ← enter context (name :: stack) speculative callee state args
+      state ← enter context (name :: stack) speculative callee state args windows
       pc := yes
     | .step op yes _ =>
       guard (!speculative || speculatable op)
@@ -114,7 +114,7 @@ private partial def walk (context : Context) (stack : List String) (p : CheckedP
   return state
 
 private partial def enter (context : Context) (stack : List String) (speculative : Bool)
-    (p : CheckedProc) (caller : Lap) (args : List Nat) : Option Lap := do
+    (p : CheckedProc) (caller : Lap) (args : List Nat) (windows : List CallWindow) : Option Lap := do
   guard (caller.mapperSteps != 0)
   let slots := p.decl.slots.toArray
   guard (args.Nodup && args.length == p.decl.args.length)
@@ -125,6 +125,13 @@ private partial def enter (context : Context) (stack : List String) (speculative
       state := {state with views := state.views.set! formal (some view)}
     else if slots[formal]!.live then
       state := state.bind formal (← caller.read (.reg actual))
+  for w in windows do
+    let .literal count ← caller.read w.count | none
+    guard (count != 0)
+    let start ← caller.project? args[w.position]! w.start count.toNat
+    let last := {start with offset := start.offset + count.toNat - 1}
+    state := {state with views := state.views.set! w.position (some (.slice start count.toNat)),
+                         body := {state.body with windows := state.body.windows.push last}}
   let post := Thunk.mk fun _ => do
     guard (p.code.size ≤ caller.mapperSteps)
     joins p
@@ -139,9 +146,10 @@ end
 
 /-- Expand a demanded checked call into the enclosing lap's expression DAG.
     Scalar outputs return to their own actuals and byte views keep their root. -/
-def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat) : Option Lap := do
+def expand (effects : EffectPlan) (name : String) (caller : Lap) (args : List Nat)
+    (windows : List CallWindow := []) : Option Lap := do
   let context : Context := ⟨effects, fun ty => ty.isScalar || descriptor ty⟩
-  enter context [name] false (← context.procedure? name) caller args
+  enter context [name] false (← context.procedure? name) caller args windows
 
 /-- Evaluate a demanded ordinary word call with known live inputs. All results
     use the checked success frame, including vacant formals. The fixed budget
@@ -155,7 +163,7 @@ def wordOutputs? (effects : EffectPlan) (name : String) :
     guard (inputs.size == actuals.length)
     let start : Lap := {
       frame := inputs.map (·.map Value.literal), views := #[], cursors := #[], mapperSteps := 256 }
-    let result ← enter context [name] false p start actuals
+    let result ← enter context [name] false p start actuals []
     guard (result.body.terms.isEmpty && result.body.tests.isEmpty &&
       result.body.reads.isEmpty && result.body.store.isNone)
     result.frame.mapM fun

@@ -15,7 +15,7 @@ def compile_unit(build, relative, source, output, flags=()):
     relative = Path(relative)
     upstream = (build / "src").resolve()
     original = upstream / relative
-    command = recipe(build, original, str(relative.with_suffix(".o")))
+    command = recipe(build, relative, str(relative.with_suffix(".o")))
     replacements = {str(relative): source, str(relative.with_suffix(".o")): output,
                     str(relative.with_suffix(".d")): output.with_suffix(".d")}
     for i, arg in enumerate(command):

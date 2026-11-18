@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Copyright (c) 2000, 2001, 2002 Fabrice Bellard.
 # FFmpeg format, stream and group construction. Handles cross the C ABI by value.
+import ../../../../core/std/construction.vive
+
 places: word
 arithmetic wrapping
 
@@ -10,20 +12,19 @@ extern c context_alloc -> addr = ff_vive_format_context_alloc
 extern c context_packet ctx slot -> present = ff_vive_format_context_packet
 extern c context_free ctx = ff_vive_format_context_free
 extern c stream_limit ctx = ff_vive_format_stream_limit
-extern c stream_slot ctx -> room = ff_vive_format_stream_slot
+extern c stream_slot ctx = ff_vive_format_stream_slot
 extern c stream_alloc -> stream = ff_vive_format_stream_alloc
-extern c stream_parameters stream -> present = ff_vive_format_stream_parameters
-extern c stream_packet ctx stream -> present = ff_vive_format_stream_packet
-extern c stream_decoder stream -> present = ff_vive_format_stream_decoder
-extern c stream_info stream -> present = ff_vive_format_stream_info
+extern c stream_parameters stream = ff_vive_format_stream_parameters
+extern c stream_packet ctx stream = ff_vive_format_stream_packet
+extern c stream_decoder stream = ff_vive_format_stream_decoder
+extern c stream_info stream = ff_vive_format_stream_info
 extern c stream_timing stream current_dts = ff_vive_format_stream_timing
 extern c stream_commit ctx stream = ff_vive_format_stream_commit
 extern c stream_free stream = ff_vive_format_stream_free
-extern c group_slot ctx -> room = ff_vive_format_group_slot
-extern c group_alloc kind -> group = ff_vive_format_group_alloc
-extern c group_parameter group kind -> present = ff_vive_format_group_parameter
-extern c group_type group kind = ff_vive_format_group_type
-extern c group_options group options -> status = ff_vive_format_group_options
+extern c group_slot ctx = ff_vive_format_group_slot
+extern c group_alloc -> group = ff_vive_format_group_alloc
+extern c group_parameter group kind = ff_vive_format_group_parameter
+extern c group_options group options = ff_vive_format_group_options
 extern c group_commit ctx group = ff_vive_format_group_commit
 extern c group_free group = ff_vive_format_group_free
 extern c stream_index group index -> id = ff_vive_format_group_stream_index
@@ -74,68 +75,91 @@ fn format_group_child kind previous parameter -> result
   if 4 < kind return 0
   return parameter
 
-fn format_context_create -> result
-  ctx = context_alloc()?
-  if !ctx return 0
-  first = context_packet(ctx, 0)?
-  second = context_packet(ctx, 1)?
-  if first & second return ctx
-  context_free(ctx)?
+# FFmpeg returns a null address when a constructor refuses.
+private fn publish_handle<T> take pending:T -> result:word
+  publish_or_discard pending result else refused
+  return
+  refused:
   return 0
+
+private resource PendingContext ctx:word
+bind publish_pending<PendingContext,word> finish_context
+bind discard_pending<PendingContext> discard_context
+
+private fn finish_context take pending:PendingContext -> result:word ! pending
+  with edit pending as ..
+    first = context_packet(ctx, 0)?
+    second = context_packet(ctx, 1)?
+    guard first & second
+  unpack pending result
+
+private fn discard_context take pending:PendingContext
+  unpack pending ..
+  context_free ctx ?
+
+fn format_context_create -> result
+  let pending:PendingContext
+  ctx = context_alloc()? or return 0
+  pack pending ctx
+  return publish_handle(move pending)?
+
+private resource PendingStream ctx:word stream:word input:word timestamp:word
+bind publish_pending<PendingStream,word> finish_stream
+bind discard_pending<PendingStream> discard_stream
+
+private fn begin_stream ctx input relative nopts -> pending:PendingStream
+  stream_slot ctx ?
+  return PendingStream(ctx, stream_alloc()?, input, if input then relative else nopts)
+
+private fn finish_stream take pending:PendingStream -> result:word ! pending
+  with edit pending as ..
+    stream_parameters stream ?
+    stream_packet ctx stream ?
+    if input
+      stream_decoder stream ?
+      stream_info stream ?
+    stream_timing stream timestamp ?
+    stream_commit ctx stream ?
+  unpack pending ..
+  return stream
+
+private fn discard_stream take pending:PendingStream
+  unpack pending ..
+  stream_free stream ?
 
 fn format_stream_create ctx count maximum input relative nopts -> result
   if maximum <= count
     stream_limit(ctx)?
     return 0
-  room = stream_slot(ctx)?
-  if !room return 0
-  stream = stream_alloc()?
-  if !stream return 0
-  params = stream_parameters(stream)?
-  if !params
-    goto discard
-  packet = stream_packet(ctx, stream)?
-  if !packet
-    goto discard
-  timestamp = nopts
-  if input
-    decoder = stream_decoder(stream)?
-    if !decoder
-      goto discard
-    info = stream_info(stream)?
-    if !info
-      goto discard
-    timestamp = relative
-  stream_timing(stream, timestamp)?
-  stream_commit(ctx, stream)?
-  return stream
-  discard:
-  stream_free(stream)?
-  return 0
+  let pending:PendingStream
+  pending = begin_stream(..)? or return 0
+  return publish_handle(move pending)?
+
+private resource PendingGroup ctx:word group:word kind:word options:word
+bind publish_pending<PendingGroup,word> finish_group
+bind discard_pending<PendingGroup> discard_group
+
+private fn begin_group ctx kind options -> pending:PendingGroup
+  group_slot ctx ?
+  return PendingGroup(ctx, group_alloc()?, kind, options)
+
+private fn finish_group take pending:PendingGroup -> result:word ! pending
+  with edit pending as ..
+    group_parameter group kind ?
+    if options
+      group_options group options ?
+    group_commit ctx group ?
+  unpack pending ..
+  return group
+
+private fn discard_group take pending:PendingGroup
+  unpack pending ..
+  group_free group ?
 
 fn format_group_create ctx kind options -> result
-  room = group_slot(ctx)?
-  if !room return 0
-  group = group_alloc(kind)?
-  if !group return 0
-  if kind
-    if kind <= 4
-      present = group_parameter(group, kind)?
-      if present
-        goto initialized
-  # No parameter has been acquired. The generic free must see an empty group.
-  group_type(group, 0)?
-  goto discard
-  initialized:
-  if options
-    code = group_options(group, options)?
-    if code
-      goto discard
-  group_commit(ctx, group)?
-  return group
-  discard:
-  group_free(group)?
-  return 0
+  let pending:PendingGroup
+  pending = begin_group(..)? or return 0
+  return publish_handle(move pending)?
 
 fn format_group_add group stream owner origin id count invalid exists -> result
   if owner != origin return invalid

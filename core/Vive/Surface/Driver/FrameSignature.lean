@@ -1,0 +1,74 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Module
+import Vive.Surface.Driver.SignatureJson
+
+namespace Vive.Surface.Driver
+open Lean Frame
+
+private def modeName : CallMode → String
+  | .read => "read"
+  | .frame => "frame"
+  | mode => mode.parameter
+
+private def argument (c : Callable) (f : Source.Formal) :=
+  let mode := (c.mode f).argument
+  if mode.isEmpty then f.name else mode ++ " " ++ f.name
+
+private def slot (f : Source.Formal) := (f.name, f.type.getD "?")
+
+private def entryText : Source.Field → String
+  | .slot f =>
+    (if f.byValue then "val " else "") ++ f.name ++
+      (if f.live then "" else "?") ++ (f.type.map (":" ++ ·) |>.getD "")
+  | .group n | .capability n => n
+
+private def templates (target : String) (c : Callable) : List (String × String) := Id.run do
+  let name := if c.typeParams.isEmpty then target
+    else target ++ "<" ++ String.intercalate "," c.typeParams ++ ">"
+  let call := fun args => name ++ "(" ++ String.intercalate ", " args ++ ")"
+  let hasGroup := c.frame.entry.any (· matches .group _)
+  let operands := c.frame.entry.filterMap fun
+    | .slot f => if hasGroup then none else some f.name
+    | .capability grant => some grant
+    | .group _ => none
+  let explicit := ("explicit", "invoke " ++ call operands ++ " else refused")
+  unless c.frame.entry.all (· matches .slot _) do return [explicit]
+  let expr := call (c.inputs.map (argument c))
+  let outputs := c.successResults.map (·.name)
+  if outputs.isEmpty then return [("statement",expr),explicit]
+  return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
+
+private def describe (scope : Callables) (target : String) (c : Callable) : SignatureInfo :=
+  let orig := c.origin
+  let private_ := orig.words.head? == some "private"
+  let words := if private_ then orig.words.drop 1 else orig.words
+  { name := target
+    kind := if words.head? == some "foreign" then "foreign" else if c.logical then "logical" else "physical"
+    scope := if scope.own.contains (Source.Targets.name target) then "local" else "imported"
+    public_ := !private_
+    file := orig.file.getD "<source>"
+    line := orig.number, column := orig.column
+    typeParams := c.typeParams
+    parameters := c.inputs.map fun f => (f.name, f.type.getD "?", modeName (c.mode f))
+    success := c.successResults.map slot
+    failure := c.failureResults.map slot
+    calls := templates target c
+    frame := some <| Json.mkObj [
+      ("entry",toJson (c.frame.entry.map entryText)),
+      ("ok",toJson (c.frame.exitFields c.frame.ok)),
+      ("err",toJson (c.frame.exitFields c.frame.err))] }
+
+def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
+  let (path,text) :: _ := files.texts | throw "missing entry module"
+  let scope ← files.callScope path text
+  let infos ← match only with
+    | none => pure <| scope.toList.toArray.map fun (name,c) => describe scope name c
+    | some target =>
+      if let some c ← scope.lookup target then
+        pure #[describe scope target c]
+      else if let some why := scope.privateReason? (Source.Targets.name target) then
+        failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
+      else pure #[]
+  signatureReport path only infos
+
+end Vive.Surface.Driver

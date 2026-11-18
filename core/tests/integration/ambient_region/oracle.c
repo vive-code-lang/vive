@@ -18,3 +18,12 @@ __attribute__((noinline)) double reference_one(double sum, double x)
 {
     return sum + x * x;
 }
+
+void reference_projection(float *out, const float *in, uint64_t count, uint64_t first,
+                          uint64_t initial, int64_t base, uint64_t divisor)
+{
+    for (uint64_t i = 0; i < count; i++) {
+        out[i] = in[i] * (float)(int32_t)(uint32_t)(first + i) + (float)(uint32_t)(initial + i)
+                 + (float)base / (float)divisor;
+    }
+}

@@ -53,6 +53,7 @@ fn point_field layout name:bytes -> selection
 
 # The host selects a row using its visibility policy. The unframed op29
 # payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
+# Omitted and CBOR-null slots both emit null. Discard partial output on refusal.
 fn point_value layout collection doc row:bytes selection edit out:mutbytes at -> next
   let declared name name_width
   natural_mapping_valid(layout)?

@@ -371,7 +371,7 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   body ++ "\n\n" ++ C.function prototype (lines.map Statement.text)
 
 private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
-    (prototype : String) (sites : List Parallel.Site) (regionLeaves : Option Region.Leaves) :
+    (prototype : String) (sites : List Parallel.Site) :
     Result String := do
   let e := w.toEmitter
   if let some (.linked worker) := e.proc.decl.nativeLeaf then
@@ -392,7 +392,7 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
-  let region := regionLeaves.bind (Region.emit? e)
+  let region := w.arithmetic.plan?.map (Region.emit e)
   let body ← w.emitWorker read (if privateBanks.isSome then w.prototype .ordinary "_body" else prototype)
     code sites region
   return privateBanks.elim body (e.activation prototype body)
@@ -401,13 +401,12 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
     (scanDefinitions : List Scan.Kernel → Result (List String)) : Result (List String) := do
   let ⟨read,workers⟩ := plan
   let signatures := workerPrototypes workers inlineRoot
-  let regionLeaves := workers.head?.bind fun w => Region.leaves w.graph.procs
   let declarations := signatures.flatMap fun (e, prototype) =>
     [prototype ++ ";"] ++ (if e.bodies.any (fun f => f.variant == .full) then [e.prototype .full "_full" ++ ";"] else []) ++
       (if e.finiteRow.isSome then ["#if " ++ finiteFmaTarget ++ "\n" ++ e.prototype .finite "_finite" ++ ";\n#endif"] else [])
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
-    let body ← e.emit read prototype sites regionLeaves
+    let body ← e.emit read prototype sites
     if sites.isEmpty then return body
     let helpers ← sites.mapM (e.toEmitter.joinTrampoline)
     return String.intercalate "\n\n" (helpers ++ [body])

@@ -15,7 +15,7 @@ private def fpCast (p : IEEE.Precision) (value : String) : String :=
 
 /-- A hexadecimal floating literal represents every finite IEEE value exactly,
     including subnormals and signed zero. Keep special payloads as raw bits. -/
-private def fpLiteral (p : IEEE.Precision) (bits : UInt64) : String := Id.run do
+def fpLiteral (p : IEEE.Precision) (bits : UInt64) : String := Id.run do
   let n := bits.toNat
   let frac := n % 2^p.fractionBits
   let exp := (n / 2^p.fractionBits) % 2^p.exponentBits
@@ -47,7 +47,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .convert p q i => return fpBits q (fpCast q (load p i))
   | .neg p i => return place i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
   | .sqrt p i =>
-    let fn := if p == .binary32 then "sqrtf(" else "sqrt("
+    let fn := s!"VV_IEEE_SQRT{p.width}("
     return fpBits p (fn ++ load p i ++ ")")
   | .binary p fn i j =>
     return fpBits p (load p i ++ " " ++ fn.symbol ++ " " ++ load p j)
@@ -111,6 +111,23 @@ private def expressionCallBody (p : IEEE.Precision) (first : IEEE.Expression)
     [s!"static VV_IEEE_NATIVE_LEAF {resultType} {symbol}_fp_expr({params}) " ++ "{"] ++ evaluate ++
     ["}", scope ++ "END", prototype ++ " {"] ++ guards ++ publish ++ ["  return true;", "}"])
 
+/-- A Core word carries unsigned integers directly and signed integers sign-extended to 64 bits. -/
+def nativeWordOperand (kind : IEEE.InputKind) (v : String) : String :=
+  match kind with
+  | .u32 => s!"(uint32_t){v}"
+  | .i32 => s!"(int32_t)(uint32_t){v}"
+  | .i64 => s!"(int64_t){v}"
+  | .u64 | .fp _ => v
+
+/-- Shift the canonical i32 interval to [0, UINT32_MAX] in word arithmetic. -/
+def signed32Offset (v : String) := "(" ++ v ++ " + UINT64_C(0x80000000))"
+
+private def invalidNativeWord? (kind : IEEE.InputKind) (v : String) : Option String :=
+  match kind with
+  | .u32 => some s!"{v} > UINT32_MAX"
+  | .i32 => some s!"{signed32Offset v} > UINT32_MAX"
+  | _ => none
+
 /-- Operands and results are IEEE bit patterns. Check integer conversions before
     executing them; the host's rounding mode and sticky exceptions are observable. -/
 def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : Result String := do
@@ -118,17 +135,11 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
   let kinds ← op.argumentKinds
   let input := fun i => match kinds[i]! with
     | .fp p => fpLoad p (operand i)
-    | .u32 => s!"(uint32_t){operand i}"
-    | .i32 => s!"(int32_t)(uint32_t){operand i}"
-    | .u64 => operand i
-    | .i64 => s!"(int64_t){operand i}"
+    | kind => nativeWordOperand kind (operand i)
   let mut guards := []
   for i in [:kinds.size] do
-    let v := operand i
-    match kinds[i]! with
-    | .u32 => guards := s!"  if ({v} > UINT32_MAX) return false;" :: guards
-    | .i32 => guards := s!"  if ({v} > INT32_MAX && {v} < UINT64_C(0xffffffff80000000)) return false;" :: guards
-    | _ => pure ()
+    if let some invalid := invalidNativeWord? kinds[i]! (operand i) then
+      guards := s!"  if ({invalid}) return false;" :: guards
   let emit := fun (checks : List String) (expr : String) =>
     let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
       [s!"  *a{kinds.size} = {expr};", "  return true;", "}"]

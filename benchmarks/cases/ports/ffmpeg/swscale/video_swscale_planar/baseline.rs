@@ -18,6 +18,26 @@ fn forward(input: &[u8], output: &mut [u8]) {
             rgb(luma + delta(132201, u[c])), 255]);
     }
 }
+fn rounded_channel(value: i32) -> u8 {
+    ((value + 1) >> 1).clamp(0, 255) as u8
+}
+fn direct(input: &[u8], output: &mut [u8]) {
+    let (luma, chroma) = input.split_at(192);
+    let (u_plane, v_plane) = chroma.split_at(48);
+    for (row, rgb0) in luma.chunks_exact(96).zip(output.chunks_exact_mut(384)) {
+        for (x, pixel) in rgb0.chunks_exact_mut(4).enumerate() {
+            let y = (9539 * (i32::from(row[x]) - 16)) >> 12;
+            let u = i32::from(u_plane[x / 2]) - 128;
+            let v = i32::from(v_plane[x / 2]) - 128;
+            pixel.copy_from_slice(&[
+                rounded_channel(y + ((13075 * v) >> 12)),
+                rounded_channel(y + ((-3209 * u) >> 12) + ((-6660 * v) >> 12)),
+                rounded_channel(y + ((16525 * u) >> 12)),
+                255,
+            ]);
+        }
+    }
+}
 fn inverse(input: &[u8], output: &mut [u8]) {
     let (luma, chroma) = output.split_at_mut(192);
     let (u, v) = chroma.split_at_mut(48);
@@ -41,11 +61,16 @@ fn inverse(input: &[u8], output: &mut [u8]) {
 }
 #[no_mangle]
 pub unsafe extern "C" fn rust_video_swscale_planar(src: *const u8, n: usize, dst: *mut u8, cap: usize, mode: u64, written: *mut u64) -> bool {
-    let (ins, outs) = if mode == 0 { (288, 768) } else { (576, 288) };
-    if !admitted([read(src, n), write(dst, cap), result(written)]) || mode > 1 || n < ins || cap < outs { return false; }
+    let (ins, outs) = if mode == 1 { (576, 288) } else { (288, 768) };
+    if !admitted([read(src, n), write(dst, cap), result(written)]) || n < ins || cap < outs { return false; }
     let input = std::slice::from_raw_parts(src, ins);
     let output = std::slice::from_raw_parts_mut(dst, outs);
-    if mode == 0 { forward(input, output); } else { inverse(input, output); }
+    match mode {
+        0 => forward(input, output),
+        1 => inverse(input, output),
+        2 => direct(input, output),
+        _ => return false,
+    }
     *written = outs as u64;
     true
 }

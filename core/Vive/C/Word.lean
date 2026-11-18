@@ -19,23 +19,23 @@ def binary (op : Vive.Core.IR.Bin) (x y : String) (prefixName := "") : String :=
   | .shl => s!"{x} << ({y} & 63)" | .shr => s!"{x} >> ({y} & 63)"
   | .mulHi => s!"vv_word_product({x}, {y}).hi"
   | .order => s!"({x} >= {y}) + ({x} > {y})"
-  | .ashr width => s!"{signedShiftName prefixName width}({x}, {y})"
+  | .ashr width => s!"(uint64_t){signedShiftName prefixName width}((uint{width.bits}_t)({x}), {y})"
 
-/-- GCC and Clang implement arithmetic right shift for negative signed integers.
-    Other targets use the unsigned identity (bits xor sign) / 2^k - sign / 2^k. -/
+/-- Expose the signed operation at its declared width and extend its result
+    at the use site. This keeps chains of narrow shifts and products narrow
+    through C inlining. The portable path shifts a nonnegative magnitude. -/
 def signedHelper (namePrefix : String) (width : Vive.Core.IR.WordWidth) : String :=
   let bits := width.bits
   String.intercalate "\n" [
-    "static inline uint64_t " ++ signedShiftName namePrefix width ++ "(uint64_t raw, uint64_t amount) {",
+    s!"static inline int{bits}_t {signedShiftName namePrefix width}(uint{bits}_t bits, uint64_t amount) " ++ "{",
     s!"  const unsigned k = (unsigned)(amount & {bits - 1});",
-    s!"  const uint{bits}_t bits = (uint{bits}_t)raw;",
     "#if !defined(VV_SIGNED_PORTABLE) && (defined(__clang__) || defined(__GNUC__)) && ((-2 >> 1) == -1)",
     s!"  int{bits}_t value;",
     "  (memcpy)(&value, &bits, sizeof value);",
-    "  return (uint64_t)(int64_t)(value >> k);",
+    "  return value >> k;",
     "#else",
-    s!"  const uint64_t sign = UINT64_C({(2 ^ (bits - 1) : Nat)});",
-    "  return (((uint64_t)bits ^ sign) >> k) - (sign >> k);",
+    s!"  if (bits <= INT{bits}_MAX) return (int{bits}_t)(bits >> k);",
+    s!"  return -1 - (int{bits}_t)((uint{bits}_t)~bits >> k);",
     "#endif",
     "}"]
 

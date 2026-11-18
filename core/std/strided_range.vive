@@ -2,101 +2,47 @@
 
 places: word
 
-arithmetic wrapping
+# Find the first row offset and minimal enclosing allocation. Stride is
+# signed. Reject a nonempty layout whose span exceeds a word.
+fn byte_rows_envelope width count stride -> first span
+  if count == 0 || width == 0
+    return 0, 0
+  magnitude = stride
+  if stride >= 0x8000000000000000
+    magnitude = 0 -% stride
+  travel = (count -% 1) * magnitude
+  extent = travel + width
+  select.lt first stride 0x8000000000000000 0 travel
+  span = extent
 
-# Check all nonempty rows against one allocation. Stride is a signed word.
+# Check all active rows against one allocation.
 fn byte_rows_within offset capacity width count stride -> valid
-  guard count != 0, width != 0 else fits
-  guard offset <= capacity else invalid
-  room = capacity - offset
-  guard width <= room else invalid
-  room -= width
-  guard count != 1, stride != 0 else fits
-  last = count - 1
-  if stride < 0x8000000000000000
-    magnitude = stride
-    goto product
-  magnitude = 0 - stride
-  room = offset
-  product:
-  guard last <= 0xffffffff, magnitude <= 0xffffffff else wide
-  guard (last * magnitude) <= room -> fits, invalid
-  wide:
-  steps = room / magnitude
-  guard last <= steps else invalid
-  fits:
+  if count == 0 || width == 0
+    return 1
+  byte_rows_envelope width count stride first span else invalid
+  guard first <= offset, span <= capacity else invalid
+  guard (offset -% first) <= (capacity -% span) else invalid
   return 1
   invalid:
   valid = 0
+
+arithmetic wrapping
 
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
 fn byte_row_offset origin capacity stride y x width -> offset
   guard origin <= capacity, width <= capacity
-  limit = capacity - width
-  negative = stride ^ y
-  step, rows = stride, y
+  # Form origin + x + stride*y in two words. Sign extension subtracts
+  # the opposite factor from the unsigned high word for each negative factor.
+  mulhi high stride y
   if stride >= 0x8000000000000000
-    step = 0 - stride
+    high -= y
   if y >= 0x8000000000000000
-    rows = 0 - y
-  if step != 0
-    guard step <= 0xffffffff, rows <= 0xffffffff else wide
-    travel = rows * step
-    guard negative < 0x8000000000000000 -> forward, backward
-  travel = 0
-  forward:
-  guard origin <= limit
-  room = limit - origin
-  guard x <= room
-  room -= x
-  guard travel <= room
-  start = origin + x + travel
-  goto done
-  backward:
-  guard travel <= x else loss
-  gain:
-  travel = x - travel
-  guard origin <= limit
-  room = limit - origin
-  guard travel <= room
-  start = origin + travel
-  goto done
-  loss:
-  travel -= x
-  guard travel <= origin
-  start = origin - travel
-  goto bounded
-  # The usual signed 32-bit coordinates fit one word of multiplication.
-  # For wider inputs, compare quotients before multiplying.
-  wide:
-  if negative < 0x8000000000000000
-    guard origin <= limit
-    room = limit - origin
-    guard x <= room
-    room -= x
-    divmod q r room step ?
-    guard rows <= q
-    travel = rows * step
-    start = origin + x + travel
-    goto done
-  divmod q r x step ?
-  if rows <= q
-    travel = rows * step
-    goto gain
-  rows -= q
-  divmod available tail origin step ?
-  if rows <= available
-    travel = rows * step
-    start = origin - travel + r
-    goto bounded
-    # A final step can be covered jointly by the two remainders.
-  rows -= available
-  guard rows == 1
-  travel = step - tail
-  guard travel <= r
-  start = r - travel
-  bounded:
-  guard start <= limit
-  done:
-  offset = start
+    high -= stride
+  low = stride * y
+  static for part in [origin, x]
+    low += part
+    carry = low < part
+    high += carry
+  guard high == 0, low <= (capacity - width)
+  offset = low

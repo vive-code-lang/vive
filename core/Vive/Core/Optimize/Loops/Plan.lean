@@ -34,7 +34,7 @@ private def preflightWork (c : Ordered.Counted) : Work :=
   {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
 private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
-    (proved : Nat → Bool) (regionWork : Thunk Work) : Offer p stored := Id.run do
+    (regionWork : Thunk Work) : Offer p stored := Id.run do
   let r := plan.region
   let cost : Cost := match plan with
     | .shared _ span =>
@@ -52,9 +52,8 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
       let mut best : Cost := {scalar := {}, trips}
       let mut setup : Work := {}
       for v in variants do
-        let elided := v.spans.countP fun s => !proved s.pc
         let bulk := v.bulk.isSome
-        let scalar : Work := {branches := elided, arithmetic := v.motion.items.size +
+        let scalar : Work := {branches := v.spans.size, arithmetic := v.motion.items.size +
           (if v.trip.step.natAbs == 1 then 0 else 1)}
         let c : Cost := {scalar := if bulk then regionWork.get else scalar
                          grouped := if bulk then {loads := 1, stores := 1} else {}
@@ -76,9 +75,13 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
       entry := {branches := spanCount + 1, arithmetic := spanCount * 2}
       addedInstructions := spanCount * 2 + plan.cursors.size }
     return ⟨plan.header,.lanes plan,members,cost,index⟩
-  let mut group : Work := {stores := if plan.body.store.isSome then 1 else 0,
-                            branches := plan.body.tests.size, arithmetic := plan.reductions.size}
-  for term in plan.body.terms do
+  let validating := !plan.body.tests.isEmpty && !plan.fittedMap
+  let tests := if validating then plan.body.tests.size else 0
+  let mut group : Work := {stores := plan.body.fields.size, branches := tests, arithmetic := plan.reductions.size}
+  let used := plan.usedTerms validating
+  for i in [:plan.body.terms.size] do
+    unless used[i]! do continue
+    let term := plan.body.terms[i]!
     group := group + match term with
       | .read _ => {loads := 1}
       | .extent _ => {}
@@ -94,11 +97,11 @@ private def lanesOffer {stored : StoredWord.Plan p} (plan : Lanes.Plan p) (membe
   -- the success path as well as the price of replaying a failing group.
   let width := plan.groupWidth
   group := group.times ((width + plan.naturalBatch - 1) / plan.naturalBatch)
-  if !plan.body.tests.isEmpty then
+  if validating then
     group := group + {arithmetic := Nat.log2 width, branches := 1}
   let cost : Cost := {scalar, grouped := group, lanes := width, trips, expandedInstructions := plan.expandedInstructions
                       entry := {branches := plan.spans.length+1, arithmetic := plan.spans.length*2}
-                      recovery := if plan.body.tests.isEmpty then {} else scalar.times width
+                      recovery := if validating then scalar.times width else {}
                       addedInstructions := group.units + plan.spans.length}
   return ⟨plan.header,.lanes plan,members,cost,index⟩
 
@@ -158,7 +161,7 @@ def analyze (p : CheckedProc) (info : Info p) (effects : EffectPlan) (gaps : Gap
   if info.regions.isEmpty then return ⟨info,{},#[],#[],{},{}⟩
 
 
-  let defs := Definitions.build p decisions (some info.ranks)
+  let defs := Definitions.build p decisions info effects
   let context := Thunk.mk fun _ => EntrySpan.prepare p effects gaps
   let mut facts := #[]
   let mut ordinary := #[]
@@ -192,10 +195,10 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      if let some candidate := Ordered.select graph effects p r f defs source then
-        offers := offers.push (orderedOffer candidate orderedCount known proved (regionWork r))
-        if let some span := candidate.sharedSpan? proved then
-          offers := offers.push (orderedOffer span spanCount known proved (regionWork r))
+      if let some candidate := Ordered.select graph p r f defs source proved then
+        offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))
+        if let some span := candidate.sharedSpan? then
+          offers := offers.push (orderedOffer span spanCount known (regionWork r))
           spanCount := spanCount + 1
         orderedCount := orderedCount + 1
         views := candidate.appendViews views

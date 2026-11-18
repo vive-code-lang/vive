@@ -2,7 +2,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  * Vorbis I decoder, adapted from FFmpeg by Denes Balatoni.
  */
-#include "vorbis_dec_packet_abi.h"
+#include "vorbisdec_checked.h"
 
 typedef struct VorbisFrameJob {
     AVCodecContext *av;

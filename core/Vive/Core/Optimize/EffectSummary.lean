@@ -158,14 +158,22 @@ def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
   | .bank (.copy s ..) => i == s
   | _ => false
 
-private def primitive (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
+/-- Facts supplied by the compilation unit about linked workers and host
+    projections. A representation-independent summary assumes a projection
+    can run provider code. Native compilation supplies its actual accessor ABI. -/
+structure EffectContext where
+  lookup : String → Nat → CallSummary := fun _ => CallSummary.unknown
+  isCallback : Array Slot → HostView.Op → Bool → Bool := fun _ _ _ => true
+
+private def primitive (ctx : EffectContext) (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := Id.run do
   let mut e : Footprint := match op with
     | .alloc .. | .fromWords .. | .init .. | .sinit .. | .reserve .. => { allocation := true }
     | .shrinkTo .. => { allocation := true, release := ok }
     | .releaseEmpty .. => { release := ok }
     | .drop i => { release := ok && slots[i]!.ty.owns }
     | .scalar _ s => { fpEnvironment := s.arithmetic }
-    | .protocol .. | .bank .. | .choice | .joinStart | .host ..
+    | .host h => {external := ctx.isCallback slots h ok}
+    | .protocol .. | .bank .. | .choice | .joinStart
     | .hash .. | .hashRef .. | .equal .. | .compareKeys .. | .relateRefs .. => { external := true }
     | _ => {}
   e := op.foldOperands e (fun state role i => Id.run do
@@ -185,52 +193,70 @@ private def primitive (slots : Array Slot) (op : Op) (ok : Bool) : Footprint := 
     return f) fun state _ => state
   return e
 
-private def instantiate (e : Footprint) (args : List Nat) (ws : List CallWindow)
-    (retained : List Nat) : Footprint := Id.run do
+/-- Coordinates of an effect at a checked instruction. The table of slots
+    and the call contracts belong to the caller, including for imported code. -/
+structure EffectCursor where
+  private ctx : EffectContext
+  private inputs : InputPlan
+  private slots : Array Slot
+  private calls : SSA.Signatures
+
+/-- Map formals to the storage at this call. Changing the occupancy of a
+    place changes its descriptor even without a payload write. A window
+    formal cannot replace its caller's descriptor. -/
+private def EffectCursor.instantiate (c : EffectCursor) (name : String) (args : List Nat)
+    (ws : List CallWindow) (exit : Option SSA.Exit) (e : Footprint) : Footprint := Id.run do
+  let retained := c.inputs.getD name []
+  let formals := c.calls.get! name
   let mut r := {e with reads := 0, writes := 0, descriptors := 0}
   for (a,j) in args.zipIdx do
     let m := bit a
     if e.reads.testBit j then r := {r with reads := r.reads ||| m}
     if e.writes.testBit j then r := {r with writes := r.writes ||| m}
-    if e.descriptors.testBit j && !retained.contains j && !ws.any (·.position == j) then
+    let changes := e.descriptors.testBit j || (!c.slots[a]!.ty.isScalar &&
+      exit.any fun side => formals[j]!.input != formals[j]!.occupied side)
+    if changes && !retained.contains j && !ws.any (·.position == j) then
       r := {r with descriptors := r.descriptors ||| m}
   return r
 
-private abbrev Lookup := String → Nat → CallSummary
-
-private def atOp (lookup : Lookup) (inputs : InputPlan) (slots : Array Slot)
-    (op : Op) (exit : SSA.Exit) : Option Footprint :=
+private def EffectCursor.onOp? (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Option Footprint :=
   match exit, op with
   | .preflight, .call _ _ _ (_ :: _) => some {}
   | .preflight, _ => none
   | _, .call name _ args ws =>
-    let callee := lookup name args.length
+    let callee := c.ctx.lookup name args.length
     (if exit == .success then callee.success else callee.refusal).map
-      (instantiate · args ws (inputs.getD name []))
-  | .refusal, _ => if op.canTakeFailure then some (primitive slots op false) else none
-  | .success, _ => some (primitive slots op true)
+      (c.instantiate name args ws (some exit))
+  | .refusal, _ => if op.canTakeFailure then some (primitive c.ctx c.slots op false) else none
+  | .success, _ => some (primitive c.ctx c.slots op true)
 
-private structure Transfer where
+def EffectCursor.onOp (c : EffectCursor) (op : Op) (exit : SSA.Exit) : Footprint :=
+  (c.onOp? op exit).getD {}
+
+/-- The prefix may include effects on a call path that never returns. The
+    successors describe only effects committed on each particular return. -/
+structure EffectTransfer where
   next : List (Nat × Footprint) := []
-  prefixEffects : Footprint := {}
+  during : Footprint := {}
   mayFault : Bool := false
   mayDiverge : Bool := false
   deriving Inhabited
 
-private def transfer (lookup : Lookup) (inputs : InputPlan) (slots : Array Slot) : Instr → Transfer
+def EffectCursor.instruction (c : EffectCursor) : Instr → EffectTransfer
   | .jump dst => {next := [(dst,{})]}
   | .ret _ => {}
-  | .fault => {mayFault := true, prefixEffects := {release := true}}
+  | .fault => {mayFault := true, during := {release := true}}
   | .step op yes no => Id.run do
     let mut next := []
-    if let some e := atOp lookup inputs slots op .success then next := (yes,e) :: next
-    if let some e := atOp lookup inputs slots op .refusal then next := (no,e) :: next
-    if let some e := atOp lookup inputs slots op .preflight then next := (no,e) :: next
+    if let some e := c.onOp? op .success then next := (yes,e) :: next
+    if let some e := c.onOp? op .refusal then next := (no,e) :: next
+    if let some e := c.onOp? op .preflight then next := (no,e) :: next
+    let returns := next.foldl (fun seen edge => seen.join edge.2) ({} : Footprint)
     if let .call name _ args ws := op then
-      let s := lookup name args.length
-      return ⟨next,instantiate s.during args ws (inputs.getD name []),s.mayFault,s.mayDiverge⟩
-    let barrier := next.any (·.2.external)
-    return {next, mayFault := barrier, mayDiverge := barrier}
+      let s := c.ctx.lookup name args.length
+      let during := returns.join (c.instantiate name args ws none s.during)
+      return ⟨next,during,s.mayFault,s.mayDiverge⟩
+    return {next, during := returns, mayFault := returns.external, mayDiverge := returns.external}
 
 /-- Conservative backing origins through moves, projections, aggregation and
     calls. A join retains every possible input allocation; local slot numbers
@@ -269,7 +295,7 @@ private def exportFootprint (e : Footprint) (roots : Array Nat) (arity : Nat) : 
 
 /-- A syntactic cycle can diverge. DFS colors avoid classifying a backwards
     edge in an acyclic source layout as divergence. -/
-private def reachable (rows : Array Transfer) : Array Nat × Bool := Id.run do
+private def reachable (rows : Array EffectTransfer) : Array Nat × Bool := Id.run do
   let mut colors := Array.replicate rows.size (0 : Nat)
   let mut live := #[]
   let mut cycle := false
@@ -288,7 +314,7 @@ private def reachable (rows : Array Transfer) : Array Nat × Bool := Id.run do
 /-- A reachable edge contributes to a return if its destination can reach
     that return. Propagating two exit bits visits a block at most twice and
     avoids repeatedly propagating growing memory footprints around a cycle. -/
-private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Nat) : Array Nat := Id.run do
+private def returning (p : CheckedProc) (rows : Array EffectTransfer) (live : Array Nat) : Array Nat := Id.run do
   let mut preds : Array (List Nat) := Array.replicate rows.size []
   let mut ends := Array.replicate rows.size 0
   let mut work := []
@@ -307,10 +333,22 @@ private def returning (p : CheckedProc) (rows : Array Transfer) (live : Array Na
         work := src :: work
   return ends
 
-private def summarize (p : CheckedProc) (inputs : InputPlan) (read : String → Option ExactRead) (lookup : Lookup) : CallSummary := Id.run do
+/-- Ambient leaves have a checked scalar signature. Evaluation can observe
+    rounding, set flags or math-library errno, and trap. Integer range checks
+    refuse before evaluation, without touching those effects or any view. -/
+private def ambientSummary (op : AmbientOp) : CallSummary :=
+  let fallible := match op with
+    | .truncI32 _ | .truncI64 _ | .truncU32 _ | .truncU64 _ => true
+    | _ => op.argumentKinds.toOption.get!.any fun k => k matches .i32 | .u32
+  let fp : Footprint := {fpEnvironment := true}
+  {success := some fp, refusal := if fallible then some {} else none, during := fp, mayFault := true}
+
+private def summarize (p : CheckedProc) (inputs : InputPlan) (read : String → Option ExactRead) (ctx : EffectContext) : CallSummary := Id.run do
+  if let some (.ambient op) := p.decl.nativeLeaf then return ambientSummary op
   if p.decl.nativeLeaf.isSome || p.code.isEmpty then return CallSummary.unknown p.decl.args.length
   let slots := p.decl.slots.toArray
-  let rows := p.code.map (transfer lookup inputs slots)
+  let cursor : EffectCursor := ⟨ctx,inputs,slots,p.graph.calls⟩
+  let rows := p.code.map cursor.instruction
   let (live,cycle) := reachable rows
   let ends := returning p rows live
   let mut yes : Footprint := {}
@@ -319,11 +357,10 @@ private def summarize (p : CheckedProc) (inputs : InputPlan) (read : String → 
   for pc in live do
     let row := rows[pc]!
     result := {result with
-      during := result.during.join row.prefixEffects
+      during := result.during.join row.during
       mayFault := result.mayFault || row.mayFault
       mayDiverge := result.mayDiverge || row.mayDiverge}
     for (dst,e) in row.next do
-      result := {result with during := result.during.join e}
       if ends[dst]!.testBit 0 then yes := yes.join e
       if ends[dst]!.testBit 1 then no := no.join e
   let roots := if result.during.reads == 0 && result.during.writes == 0 then #[] else inputRoots p slots
@@ -338,7 +375,7 @@ private abbrev Summaries := Std.HashMap String (Thunk CallSummary)
 /-- Returning paths and effects grow monotonically from the empty set. An
     intra-component call may diverge even before a returning path is known. -/
 private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
-    (read : String → Option ExactRead) (outside : Lookup) : Std.HashMap String CallSummary := Id.run do
+    (read : String → Option ExactRead) (outside : EffectContext) : Std.HashMap String CallSummary := Id.run do
   let mut rows := Std.HashMap.ofList (members.map fun p => (p.decl.name, {mayDiverge := true : CallSummary}))
   let bodies := members.toArray
   let mut callers : Std.HashMap String (List Nat) := {}
@@ -352,7 +389,7 @@ private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
     pending := rest
     queued := queued.set! i false
     let p := bodies[i]!
-    let s := summarize p inputs read fun n k => (rows[n]?).getD (outside n k)
+    let s := summarize p inputs read {outside with lookup := fun n k => (rows[n]?).getD (outside.lookup n k)}
     let s := {s with mayDiverge := true}
     if rows[p.decl.name]! != s then
       rows := rows.insert p.decl.name s
@@ -362,7 +399,7 @@ private def recursiveSummaries (members : List CheckedProc) (inputs : InputPlan)
           pending := caller :: pending
   return rows
 
-private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lookup) (read : String → Option ExactRead) : Summaries := Id.run do
+private def indexSummaries (graph : Checked) (inputs : InputPlan) (base : EffectContext) (read : String → Option ExactRead) : Summaries := Id.run do
   let procs := graph.procs.toArray
   let ids := Std.HashMap.ofList (graph.procs.map (·.decl.name)).zipIdx
   let calls := procs.map fun p =>
@@ -370,18 +407,18 @@ private def indexSummaries (graph : Checked) (inputs : InputPlan) (imported : Lo
   let mut known : Summaries := {}
   for component in (Vive.ControlFlow.components? calls).get! do
     let before := known
-    let lookup := fun n k => (before[n]?).elim (imported n k) (·.get)
+    let ctx := {base with lookup := fun n k => (before[n]?).elim (base.lookup n k) (·.get)}
     if let [i] := component then
       let p := procs[i]!
       let name := p.decl.name
       if p.decl.nativeLeaf matches some (.linked _) then
-        known := known.insert name (Thunk.mk fun _ => imported name p.decl.args.length)
+        known := known.insert name (Thunk.mk fun _ => base.lookup name p.decl.args.length)
         continue
       unless calls[i]!.contains i do
-        known := known.insert name (Thunk.mk fun _ => summarize p inputs read lookup)
+        known := known.insert name (Thunk.mk fun _ => summarize p inputs read ctx)
         continue
     let members := component.map (procs[·]!)
-    let fixed := Thunk.mk fun _ => recursiveSummaries members inputs read lookup
+    let fixed := Thunk.mk fun _ => recursiveSummaries members inputs read ctx
     for p in members do
       let name := p.decl.name
       known := known.insert name (Thunk.mk fun _ => fixed.get[name]!)
@@ -392,15 +429,15 @@ structure EffectPlan where
   private reads : Thunk (Std.HashMap String (Thunk (Option ExactRead)))
   private summaries : Thunk Summaries
   private inputs : InputPlan
-  private imported : Lookup
+  private ctx : EffectContext
 
 def EffectPlan.build (graph : Checked) (inputs : InputPlan)
-    (imported : String → Nat → CallSummary := fun _ => CallSummary.unknown) : EffectPlan :=
+    (ctx : EffectContext := {}) : EffectPlan :=
   let reads := Thunk.mk fun _ => Std.HashMap.ofList (graph.procs.map fun p =>
     (p.decl.name,Thunk.mk fun _ => if p.decl.nativeLeaf matches some (.linked _) then
-      (imported p.decl.name p.decl.args.length).exactRead else ExactRead.ofProc? p))
+      (ctx.lookup p.decl.name p.decl.args.length).exactRead else ExactRead.ofProc? p))
   let lookup := fun name => (reads.get[name]?).bind (·.get)
-  ⟨Thunk.mk (fun _ => graph.proceduresByName),reads,Thunk.mk (fun _ => indexSummaries graph inputs imported lookup),inputs,imported⟩
+  ⟨Thunk.mk (fun _ => graph.proceduresByName),reads,Thunk.mk (fun _ => indexSummaries graph inputs ctx lookup),inputs,ctx⟩
 
 def EffectPlan.procedure? (plan : EffectPlan) (name : String) := plan.procedures.get[name]?
 
@@ -412,37 +449,26 @@ def EffectPlan.writtenActuals (plan : EffectPlan) (name : String) (args : List N
   plan.inputs.writes name args
 
 def EffectPlan.summary (plan : EffectPlan) (name : String) (arity := 0) : CallSummary :=
-  (plan.summaries.get[name]?).elim (plan.imported name arity) (·.get)
+  (plan.summaries.get[name]?).elim (plan.ctx.lookup name arity) (·.get)
 
-/-- Any place absent on this call exit loses its backing even when its
-    payload was untouched. Window formals never replace their caller's place. -/
-def callVacancies (p : CheckedProc) (name : String) (args : List Nat)
-    (windows : List CallWindow) (exit : SSA.Exit) : Nat := Id.run do
-  let formals := p.graph.calls.get! name
-  let mut vacant := 0
-  for (actual,i) in args.zipIdx do
-    unless formals[i]!.occupied exit || windows.any (·.position == i) do
-      vacant := vacant ||| bit actual
-  return vacant
+def EffectPlan.atProc (plan : EffectPlan) (p : CheckedProc) : EffectCursor :=
+  ⟨{plan.ctx with lookup := fun n k => plan.summary n k}, plan.inputs, p.decl.slots.toArray, p.graph.calls⟩
 
-def EffectPlan.onOp (plan : EffectPlan) (slots : Array Slot) (op : Op) (exit : SSA.Exit) : Footprint :=
-  (atOp (fun n k => plan.summary n k) plan.inputs slots op exit).getD {}
-
-def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
-  match p.code[pc]? with
-  | some (.step op ..) => plan.onOp p.decl.slots.toArray op exit
-  | some .fault => {release := true}
+def EffectCursor.onEdge (c : EffectCursor) (ins : Instr) (exit : SSA.Exit) : Footprint :=
+  match ins with
+  | .step op .. => c.onOp op exit
+  | .fault => {release := true}
   | _ => {}
 
-/-- Merge the continuing edges once when several views of one loop need a
-    stability or interference query. The preflight contributes no changes. -/
+def EffectPlan.onEdge (plan : EffectPlan) (p : CheckedProc) (pc : Nat) (exit : SSA.Exit) : Footprint :=
+  (p.code[pc]?).elim {} fun ins => (plan.atProc p).onEdge ins exit
+
+/-- All observable effects, including those committed before a fault or
+    divergence. A schedule which changes order must account for those too. -/
 def EffectPlan.region (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) : Footprint :=
-  let slots := p.decl.slots.toArray
-  pcs.foldl (init := ({} : Footprint)) fun row (pc : Nat) => match (p.code[pc]? : Option Instr) with
-    | some (.step op ..) =>
-      [SSA.Exit.success, SSA.Exit.refusal].foldl (init := row) fun found exit =>
-        (atOp (fun n k => plan.summary n k) plan.inputs slots op exit).elim found found.join
-    | _ => row
+  let cursor := plan.atProc p
+  pcs.foldl (init := ({} : Footprint)) fun row pc =>
+    row.join (cursor.instruction p.code[pc]!).during
 
 def EffectPlan.stableExtent (plan : EffectPlan) (p : CheckedProc) (pcs : Array Nat) (slot : Nat) : Bool :=
   (plan.region p pcs).stableExtent slot

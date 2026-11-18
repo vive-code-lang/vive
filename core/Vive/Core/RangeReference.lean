@@ -248,11 +248,11 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case endLoans fields =>
     cases raw; cases known
     exact moved_other s _
-  case openWindow d src off count =>
+  case openWindow window =>
+    obtain ⟨d,src,off,count,series⟩ := window
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw
-    dsimp only at raw
     split at raw <;> cases raw <;> cases known
     · exact set_other d _
     · exact fun _ _ => rfl

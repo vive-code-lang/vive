@@ -9,10 +9,7 @@ namespace Vive.Core.Native
 open HostABI (cParameters)
 open Optimizer.Workers (WorkerVariant)
 
-def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
-    (suffix : String := "") (outlined : Bool := false)
-    (inlineRoot : Bool := false) : String :=
-  let e := variantFrame v w.toEmitter
+def Emitter.signature (e : Emitter) (suffix := "") : String :=
   let binder := e.proc.decl.foreignSymbol.elim "a" foreignLocalPrefix
   let params := e.proc.decl.args.zipIdx.map fun (s,i) =>
     let ty := e.layout.ctype s.ty
@@ -20,12 +17,18 @@ def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
     let qualified := if !readOnly then ty else if ty.endsWith "*" then ty ++ " const" else "const " ++ ty
     let name := binder ++ toString i
     qualified ++ (if e.valueInputs.contains i then " " else if s.ty.isByteView then " *" else " *restrict ") ++ name
+  (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
+    cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
+
+def WorkerPlan.prototype (w : WorkerPlan) (v : WorkerVariant := .ordinary)
+    (suffix : String := "") (outlined : Bool := false)
+    (inlineRoot : Bool := false) : String :=
+  let e := variantFrame v w.toEmitter
   let qualifier := if e.proc.decl.cold then "static __attribute__((cold, noinline)) "
     else if outlined then "static __attribute__((noinline)) "
     else if inlineRoot then "static inline\n#if (defined(__GNUC__) || defined(__clang__)) && defined(__OPTIMIZE__) && !defined(__OPTIMIZE_SIZE__)\n__attribute__((always_inline))\n#endif\n"
     else "static inline "
-  qualifier ++ (if e.faulty.contains e.proc.decl.name then "int " else "bool ") ++ e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++
-    cParameters ((if e.banked then ["struct vive_row *const *banks"] else []) ++ params) ++ ")"
+  qualifier ++ e.signature suffix
 
 def workerPrototypes (workers : List WorkerPlan) (inlineRoot : Option String) :
     List (WorkerPlan × String) :=

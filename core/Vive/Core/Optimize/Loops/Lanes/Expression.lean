@@ -54,13 +54,47 @@ inductive SeparationScope where
   | always | admitted
   deriving BEq, Repr
 
+/-- Typed fields in source order. Multiple fields share one stream and their
+combined footprint fits inside its stride. -/
+structure Stores where
+  window : RecordWindow
+  fields : Array (Span × Value)
+  covered : ∀ f ∈ fields, window.contains f.1
+  independent : 1 < fields.size → window.independentWrites
+  deriving Repr
+
+def Stores.append? (prev : Option Stores) (s : Span) (v : Value) : Option Stores := do
+  let some out := prev | return ⟨⟨s,s,rfl⟩, #[(s,v)], by simp [RecordWindow.contains], by simp⟩
+  if hs : out.window.first.stream = s.stream then
+    let window := out.window.extend s hs
+    if hi : window.independentWrites then
+      return ⟨window, out.fields.push (s,v), by
+        intro f hf
+        apply RecordWindow.extend_contains
+        rcases Array.mem_push.mp hf with existing | rfl
+        · exact .inl (out.covered f existing)
+        · exact .inr rfl, fun _ => hi⟩
+  none
+
 structure Body where
   terms : Array Term := #[]
   tests : Array Test := #[]
   reads : Array Span := #[]
-  store : Option (Span × Value) := none
+  windows : Array Span := #[]
+  store : Option Stores := none
   readsAfterStore : Bool := false
   deriving Inhabited, Repr
+
+/-- Range checks cover every load, each narrowed call argument, and the
+furthest byte written in each lap. Only actual reads contribute dependencies. -/
+def Body.requiredSpans (b : Body) : List Span :=
+  b.reads.toList ++ b.windows.toList ++ b.store.toList.map (·.window.last)
+
+def Body.fields (b : Body) : Array (Span × Value) := b.store.elim #[] Stores.fields
+
+def Body.singleStore? (b : Body) : Option (Span × Value) := do
+  let #[f] := b.fields | none
+  return f
 
 /-- Original word inputs are unconstrained. The existing Core word bound
 transfer also applies to the acyclic lane DAG. -/
@@ -96,10 +130,16 @@ def Term.upperBound (bounds : StoredWord.Bounds) : Term → Nat
 def Body.upperBounds (body : Body) : StoredWord.Bounds :=
   body.terms.foldl (fun bounds node => bounds.push (StoredWord.encode (node.upperBound bounds))) #[]
 
+/-- A helper sees either the original view or a window of constant length
+whose origin advances with the lane. -/
+inductive ViewBinding where
+  | whole (home : Nat)
+  | slice (start : Span) (bytes : Nat)
+
 structure Lap where
   body : Body := {}
   frame : Array (Option Value)
-  views : Array (Option Nat)
+  views : Array (Option ViewBinding)
   cursors : Array Nat
   mapperSteps : Nat
 

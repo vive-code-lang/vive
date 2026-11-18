@@ -28,10 +28,6 @@ def Span.unitByte (s : Span) : Bool :=
 def Span.contiguous (s : Span) : Bool :=
   s.divisor == 1 && s.scale == s.layout.bytes
 
-/-- A successive cursor starts at or beyond the end of this element. -/
-def Span.independentWrites (s : Span) : Bool :=
-  s.divisor == 1 && s.layout.bytes ≤ s.scale
-
 def Span.indexAt (s : Span) (origin cursor : Nat) : Nat :=
   origin + s.offset + s.scale * (cursor / s.divisor)
 
@@ -102,17 +98,69 @@ theorem Span.envelope_covers (s : Span) {origin first count lane : Nat} (active 
   simp only [indexAt] at *
   omega
 
-/-- The packed output ranges of any two source iterations are disjoint.
-    Together with source/destination envelope separation this licenses
-    parallel-access metadata for a fitted map. -/
-theorem Span.writes_disjoint (s : Span) (origin : Nat) {i j : Nat}
-    (independent : s.independentWrites) (ordered : i < j) :
-    s.indexAt origin i + s.layout.bytes ≤ s.indexAt origin j := by
-  simp [independentWrites] at independent
-  obtain ⟨divisor,width⟩ := independent
-  have stride := Nat.mul_le_mul_left s.scale (show i + 1 ≤ j from ordered)
+def Span.stream (s : Span) := (s.view, s.cursor, s.base, s.scale, s.divisor)
+
+def Span.endOffset (s : Span) := s.offset + s.layout.bytes
+
+/-- The leftmost and furthest-ending fields of one affine record. The last
+field determines the fitted prefix. Both endpoints bound alias queries. -/
+structure RecordWindow where
+  first : Span
+  last : Span
+  same : first.stream = last.stream
+  deriving Repr
+
+def RecordWindow.width (w : RecordWindow) := w.last.endOffset - w.first.offset
+
+def RecordWindow.independentWrites (w : RecordWindow) : Bool :=
+  w.first.divisor == 1 && w.width ≤ w.first.scale
+
+def RecordWindow.contains (w : RecordWindow) (s : Span) : Prop :=
+  w.first.stream = s.stream ∧ w.first.offset ≤ s.offset ∧ s.endOffset ≤ w.last.endOffset
+
+def RecordWindow.extend (w : RecordWindow) (s : Span) (same : w.first.stream = s.stream) : RecordWindow where
+  first := if w.first.offset ≤ s.offset then w.first else s
+  last := if s.endOffset ≤ w.last.endOffset then w.last else s
+  same := by have := w.same; split <;> split <;> simp_all
+
+/-- An in-place read can overlap stores of its own lap if the enlarged
+    footprint remains disjoint from every other lap. -/
+def RecordWindow.containsInStride (w : RecordWindow) (src : Span) : Bool :=
+  if same : w.first.stream = src.stream then (w.extend src same).independentWrites else false
+
+theorem RecordWindow.extend_contains (w : RecordWindow) (s : Span) (same : w.first.stream = s.stream)
+    (field : w.contains t ∨ t = s) : (w.extend s same).contains t := by
+  unfold contains at *
+  rcases field with prev | rfl <;> simp only [extend] <;> split <;> split <;> simp_all <;> omega
+
+/-- A preflight on the last field covers every accessed byte, even when the
+fields appear in a different source order or the record contains padding. -/
+theorem RecordWindow.field_bounds (w : RecordWindow) (inside : w.contains s) (origin cursor : Nat) :
+    w.first.indexAt origin cursor ≤ s.indexAt origin cursor ∧
+    s.indexAt origin cursor + s.layout.bytes ≤ w.last.indexAt origin cursor + w.last.layout.bytes := by
+  obtain ⟨a,lo,hi⟩ := inside
+  have b := w.same
+  simp only [Span.stream, Prod.mk.injEq] at a b
+  simp only [Span.indexAt, ← a.2.2.2.1, ← a.2.2.2.2, ← b.2.2.2.1, ← b.2.2.2.2]
+  unfold Span.endOffset at hi
+  omega
+
+/-- Cross-lap independence licenses parallel access metadata and field-major
+commit of staged writes. Stores in the same lap keep source order. -/
+theorem RecordWindow.writes_disjoint (w : RecordWindow) (origin : Nat) {i j : Nat}
+    (aInside : w.contains a) (bInside : w.contains b)
+    (independent : w.independentWrites) (ordered : i < j) :
+    a.indexAt origin i + a.layout.bytes ≤ b.indexAt origin j := by
+  have left := (w.field_bounds aInside origin i).2
+  have right := (w.field_bounds bInside origin j).1
+  apply Nat.le_trans left
+  apply Nat.le_trans _ right
+  simp [independentWrites, width, Span.endOffset] at independent
+  have same := w.same
+  simp only [Span.stream, Prod.mk.injEq] at same
+  have stride := Nat.mul_le_mul_left w.first.scale (show i + 1 ≤ j from ordered)
   simp [Nat.mul_add] at stride
-  simp [indexAt,divisor]
+  simp [Span.indexAt, ← same.2.2.2.1, ← same.2.2.2.2, independent.1]
   omega
 
 private def scaled (s : Span) (word : Arg → String) (coordinate : String) : String :=
@@ -128,12 +176,16 @@ def Span.indexExpr (s : Span) (word : Arg → String) (lane : Option String := n
 
 /-- Byte length of the envelope for a nonempty fitted group, from its
     first addressed byte to the byte just beyond its final element. -/
-def Span.envelopeExpr (s : Span) (word : Arg → String) (count : String) : String :=
-  if s.contiguous then
+private def envelope (s : Span) (bytes : Nat) (word : Arg → String) (count : String) : String :=
+  if s.divisor == 1 && s.scale == bytes then
     if s.scale == 1 then count else s!"({count} * {word (.lit s.scale.toUInt64)})"
   else
     let cursor := word (.reg s.cursor)
     let final := s!"({cursor} + ({count} - 1))"
-    s!"({scaled s word final} - {scaled s word cursor} + {word (.lit s.layout.bytes.toUInt64)})"
+    s!"({scaled s word final} - {scaled s word cursor} + {word (.lit bytes.toUInt64)})"
+
+def Span.envelopeExpr (s : Span) := envelope s s.layout.bytes
+
+def RecordWindow.envelopeExpr (w : RecordWindow) := envelope w.first w.width
 
 end Vive.Core.Loops.Lanes

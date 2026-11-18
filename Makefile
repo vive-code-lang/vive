@@ -143,7 +143,8 @@ test-core-host-integration:
 	$(PYTHON) core/tests/integration/initialization/check.py
 
 .PHONY: test-core-build-inputs
-test-core-build-inputs:
+test-core-build-inputs: core-native-c
+	$(PYTHON) core/tests/integration/native_artifacts_check.py
 	$(PYTHON) core/tests/integration/embedded_sources.py
 
 .PHONY: test-core-packages
@@ -202,6 +203,11 @@ test-core-byte-integration:
 	cd core && lake build nativeC declarations
 	$(PYTHON) core/tests/integration/fixed_byte_reads.py
 	$(PYTHON) core/tests/integration/named_byte_fields.py
+
+.PHONY: test-stdlib-storage
+test-stdlib-storage:
+	cd core && lake build nativeC
+	$(PYTHON) core/std/tests/storage/check.py
 
 test-stdlib-collections:
 	$(PYTHON) core/std/tests/collections/check.py

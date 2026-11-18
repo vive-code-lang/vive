@@ -20,6 +20,26 @@ static void forward(const byte *src, byte *dst) {
         dst[4 * i + 3] = 255;
     }
 }
+static byte rounded_channel(int value) {
+    return std::clamp((value + 1) >> 1, 0, 255);
+}
+static void direct(const byte *src, byte *__restrict dst) {
+    for (unsigned row = 0; row < 2; ++row) {
+        for (unsigned c = 0; c < 48; ++c) {
+            int u = src[192 + c] - 128, v = src[240 + c] - 128;
+            int r = (13075 * v) >> 12, b = (16525 * u) >> 12;
+            int g = ((-3209 * u) >> 12) + ((-6660 * v) >> 12);
+            for (unsigned dx = 0; dx < 2; ++dx) {
+                unsigned i = row * 96 + 2 * c + dx;
+                int y = (9539 * (src[i] - 16)) >> 12;
+                dst[4 * i] = rounded_channel(y + r);
+                dst[4 * i + 1] = rounded_channel(y + g);
+                dst[4 * i + 2] = rounded_channel(y + b);
+                dst[4 * i + 3] = 255;
+            }
+        }
+    }
+}
 static void inverse(const byte *src, byte *dst) {
     for (unsigned y = 0; y < 12; y += 2) for (unsigned x = 0; x < 16; x += 2) {
         int r = 0, g = 0, b = 0;
@@ -36,9 +56,14 @@ static void inverse(const byte *src, byte *dst) {
     }
 }
 extern "C" bool cpp_video_swscale_planar(const byte *src, size_t n, byte *dst, size_t cap, word mode, word *written) {
-    const unsigned ins = mode == 0 ? 288 : 576, outs = mode == 0 ? 768 : 288;
-    if (!admitted(read(src, n), write(dst, cap), result(written)) || mode > 1 || n < ins || cap < outs) return false;
-    if (mode == 0) forward(src, dst); else inverse(src, dst);
+    const unsigned ins = mode == 1 ? 576 : 288, outs = mode == 1 ? 288 : 768;
+    if (!admitted(read(src, n), write(dst, cap), result(written)) || n < ins || cap < outs) return false;
+    switch (mode) {
+    case 0: forward(src, dst); break;
+    case 1: inverse(src, dst); break;
+    case 2: direct(src, dst); break;
+    default: return false;
+    }
     *written = outs;
     return true;
 }

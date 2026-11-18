@@ -4,12 +4,31 @@ import math.vive
 places: word
 arithmetic wrapping
 
+# Rule 2 signs the angle using the magnitude bit (FFmpeg NEON).
+# Rule 3 compares both lanes with zero inclusively (FFmpeg SSE).
+# Preserve the inactive lane's addition or subtraction of zero.
+private fn uncouple_masked m a rule -> left right
+  if rule == 2
+    delta = a ^ (m & 0x80000000)
+    upper = a && a < 0x80000000
+    up = if upper then 0 else delta
+    down = if upper then delta else 0
+    return vadd(m, up)?, vsub(m, down)?
+  flip = nonnegative(m)?
+  upper = nonnegative(a)?
+  delta = a ^ (flip << 31)
+  down = if upper then 0 else delta
+  up = if upper then delta else 0
+  return vsub(m, down)?, vadd(m, up)?
+
 fn vorbis_couple magnitude:mutbytes angle:mutbytes count inverse big
   for i in 0..count
     m = magnitude.u32(big)[4*i]
     a = angle.u32(big)[4*i]
     positive = vlt(0, m)?
-    if inverse
+    if inverse >= 2
+      m, a = uncouple_masked(m, a, inverse)?
+    else if inverse
       ap = vlt(0, a)?
       if ap
         if positive

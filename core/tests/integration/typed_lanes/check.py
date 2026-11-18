@@ -94,6 +94,27 @@ def packed_frames():
         yield Frame("packed_cells", (), initial, (first, stop, read_base, write_base), ok, bytes(after))
 
 
+def interleaved_frames():
+    src = bytes(range(1, 34))
+    for size, reject in ((264, 0), (264, 19), (167, 0)):
+        # A call validates all eight bytes before its first store. A marker
+        # refusal publishes the high field and keeps the low field pristine.
+        dst = bytes([173]) * size
+        after = bytearray(dst)
+        for i, value in enumerate(src[:size//8]):
+            after[8*i+4:8*i+6] = value.to_bytes(2, "big")
+            if value == reject:
+                break
+            after[8*i+1] = value
+        ok = size >= 8*len(src) and reject not in src
+        yield Frame("scatter", (src,), dst, (len(src), reject), ok, bytes(after))
+
+        # Read the value in the first byte of the same record.
+        initial = bytearray(dst)
+        initial[::8] = after[::8] = src[:len(initial[::8])]
+        yield Frame("scatter_in_place", (), bytes(initial), (len(src), reject), ok, bytes(after))
+
+
 def planar_frames():
     fixtures = CORE.parent / "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar"
     frame = (fixtures / "yuv420-rgb0.input").read_bytes()
@@ -177,7 +198,7 @@ def main():
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")
                          .replace("sobel_pixel", "edge_magnitude"))
         run(sobel, list(sobel_frames()), work, args.bin_dir, args.lake, args.cc)
-        run(HERE / "maps.vive", [*map_frames(), *packed_frames(), *planar_frames()], work, args.bin_dir, args.lake, args.cc)
+        run(HERE / "maps.vive", [*map_frames(), *packed_frames(), *interleaved_frames(), *planar_frames()], work, args.bin_dir, args.lake, args.cc)
 
 
 if __name__ == "__main__":
