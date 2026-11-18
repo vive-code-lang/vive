@@ -14,9 +14,16 @@
     {
       "id": "unselected-external-provider",
       "from": "native_probe(gate:Gate)->Result[Tiny,Code] = raw_identity;",
-      "to": "native_probe(x:Gate)->Result[Tiny,Code] = raw_identity;",
+      "to": "native_probe(x:Gate)->Result[Tiny,Tiny] = raw_identity;",
       "occurrences_per_source": 1,
-      "reason": "The unchanged actual provider names its input x. Correct only the Source external formal name in both treatments; arguments and expected purity refusal remain unchanged."
+      "reason": "The unchanged provider names its input x and publishes no refusal word. Reuse the supported explicit singleton Tiny error contract, reconstructed without reading an absent output. Correct both treatments; expected purity refusal is unchanged.",
+      "prior_correction": {
+        "revision": "a48e35696ba89491373a4fff39b8d102b3e18783",
+        "to": "native_probe(x:Gate)->Result[Tiny,Code] = raw_identity;",
+        "actual_focused_exit": 1,
+        "diagnostic": "S_LIBRARY: raw_identity: refusal needs 1 output words, found 0",
+        "boundary_coverage": false
+      }
     }
   ]
 }
