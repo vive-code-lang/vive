@@ -107,9 +107,17 @@ class ScalarMatchValue(unittest.TestCase):
                     path.write_text(row['control'])
                     load(path,library) # No early type/protocol failure earns coverage.
                     path.write_text(row['candidate'])
-                    with self.assertRaises(Diagnostic) as caught:load(path,library)
-                    self.assertEqual(caught.exception.code,row['expected_code'])
-                    self.assertNotEqual(caught.exception.code,'S_SYNTAX')
+                    if row['id']=='resource-graph-and-owning-operations':
+                        # Exact additive admission; the frozen old row remains historical.
+                        adoption=json.loads((ROOT/'surface/tests/resources/independent-scalar-match/ADOPTION.json').read_text())
+                        self.assertEqual([r['id'] for r in adoption['rows']],[row['id']])
+                        self.assertEqual(adoption['rows'][0]['historical_code'],row['expected_code'])
+                        self.assertIsNone(adoption['rows'][0]['current_code'])
+                        load(path,library)
+                    else:
+                        with self.assertRaises(Diagnostic) as caught:load(path,library)
+                        self.assertEqual(caught.exception.code,row['expected_code'])
+                        self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
     def test_literal_arms_cannot_choose_the_missing_nominal_result_context(self):
         row=next(r for r in ADDITIVE['rows'] if r['id']=='unanchored-literals')
