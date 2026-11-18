@@ -89,6 +89,12 @@ def _link_dependencies(depfile):
         # ld64 dependency_info encodes each input as 0x10, path, NUL.
         return [Path(os.fsdecode(record[1:])) for record in depfile.read_bytes().split(b"\0")
                 if record and record[0] == 0x10]
+    # GNU ld emits one literal path per continuation, indented two spaces.
+    # Splitting this format on whitespace turns one archive into missing files.
+    rule = depfile.read_text().split("\n\n", 1)[0].rstrip("\n")
+    paths = rule.split(" \\\n  ")
+    if len(paths) > 1 and paths[0].endswith(":"):
+        return [Path(name) for name in paths[1:]]
     return read_dependencies(depfile)
 
 
