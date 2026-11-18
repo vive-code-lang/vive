@@ -410,7 +410,7 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
   | .ret s (some e) =>
     if !(← get).ownerScopes.isEmpty then
       if let .call tag #[arg] := e then
-        if tag.text == "Err" then
+        if tag.tagName == "Err" then
           returnError publish s (← eval arg)
           return some false
     let some ty ← typeOf? e | return none
