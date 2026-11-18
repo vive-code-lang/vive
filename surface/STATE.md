@@ -1,8 +1,8 @@
 # Vive recovery checkpoint
 
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index.
-No active build or runtime hold. Read `.local/LOCAL_AGENTS.md` for private
-transport/process details. Keep small Conventional Commits and peer history.
+No active build or runtime hold. Read `.local/LOCAL_AGENTS.md` as a non-secret pointer to external private
+transport/process instructions. Keep small Conventional Commits and peer history.
 
 ## Current delivered work
 
@@ -54,7 +54,7 @@ Original incomplete459 remains unchanged with unknown cause.
 The second incoming Core update `00b6d8bb1` is preserved through merge
 `68d06c8a2`: all-five build0/202.654236s;84Source methods0;7native parser checks0;
 unchanged consumer0;package/mixed-package/ambientf32 each0. Mixed packages
-report12Reference/42native observations. Their separate receipt pins remain.
+report12Reference/42native observations. Their separate [verified intake evidence](../docs/research/results/core-intake-00b6-linux-20261118.json) retains exact pins.
 
 Publish the current #464/#465 checkpoint, verify upstream and announce the push.
 Then continue #434 local acyclic private-call type propagation: exact physical
