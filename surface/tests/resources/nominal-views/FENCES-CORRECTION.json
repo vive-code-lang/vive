@@ -1,0 +1,15 @@
+{
+  "schema": "nominal-resource-view-fence-correction-1",
+  "original_revision": "83820ce7b6fedd388492abac9e8b040de63699b1",
+  "original_file": "FENCES.json",
+  "original_sha256": "ec89e3dbb134282a80d500c081267eaaec2fc057825f5f54e7eff23181227816",
+  "row": "same-carrier-different-source-owner",
+  "original_expected_occurrences": 1,
+  "actual_occurrences": 2,
+  "corrected_occurrences": 2,
+  "reason": "The frozen actor queries Mirror length twice; both original Source bytes and the original one-occurrence recipe remain unchanged. The corrected replay replaces both occurrences and must refuse at the first wrong nominal actual.",
+  "expected_diagnostics": {
+    "same-carrier-different-source-owner": "S_TYPE",
+    "source-view-does-not-grant-edit": "S_RESOURCE"
+  }
+}
