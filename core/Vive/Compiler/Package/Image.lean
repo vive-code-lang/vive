@@ -145,6 +145,7 @@ deriving instance ToJson, FromJson for Core.PlacePath
 deriving instance ToJson, FromJson for Core.CallRange
 deriving instance ToJson, FromJson for Core.RefRelation
 deriving instance ToJson, FromJson for Core.ScalarOp
+deriving instance ToJson, FromJson for Core.WindowSeries
 deriving instance ToJson, FromJson for Core.Operation
 deriving instance ToJson, FromJson for Core.ResidentCall
 
@@ -157,6 +158,7 @@ deriving instance ToJson, FromJson for Core.Requirements.Use
 deriving instance ToJson, FromJson for Source.Formal
 deriving instance ToJson, FromJson for Source.Field
 deriving instance ToJson, FromJson for Source.Exit
+deriving instance ToJson, FromJson for Source.LogicalCall
 deriving instance ToJson, FromJson for Source.Signature
 deriving instance ToJson, FromJson for Source.Line
 deriving instance ToJson, FromJson for Source.Procedure

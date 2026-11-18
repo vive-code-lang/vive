@@ -251,6 +251,33 @@ where
     | .field base field, fields => collect base (field.text :: fields)
     | _, _ => none
 
+/-- Check the argument against the resolved contract before lowering it to a slot.
+    A caller may need to change both its own declaration and the call. -/
+private def callInputPlace? (t : Token) (callee : Callable) (f : Source.Formal)
+    (site : Site) (arg : Expr) (mode : String) : Compile (Option (Token × List String)) := do
+  let contract := callee.mode f
+  let canBorrow := contract.argument.isEmpty || (contract.argument == "edit" && f.type.any (·.startsWith "ref<"))
+  let marker := if !callee.logical || (mode == "&" && canBorrow) then mode else contract.argument
+  if marker.isEmpty && mode.isEmpty then return none
+  let place := placePath arg
+  let reason ← match place with
+    | some (n,_) =>
+      if marker.isEmpty || marker == "&" then pure none
+      else readOnlyReason? (← resolve n.text) (marker == "move")
+    | none => pure none
+  if mode == marker && reason.isNone && place.isSome then return place
+  let declared := if contract.parameter.isEmpty then "" else contract.parameter ++ " "
+  let formal := declared ++ f.name ++ f.type.elim "" (":" ++ ·)
+  let hint := if marker.isEmpty then s!" Remove '{mode}' from the argument."
+    else match place with
+      | some (n,fields) => if mode == marker then "" else
+          let path := String.intercalate "." (n.text :: fields)
+          s!" Pass '{marker} {path}'."
+      | none => s!" Bind the argument to a local place and pass it with '{marker}'."
+  let issue := reason.elim "" (" " ++ ·)
+  syntaxP <| Surface.parseError (site.token "") "S_CALL"
+    s!"'{t.text}' declares '{formal}' at {← declarationSite callee.origin}.{issue}{hint}"
+
 private structure Place where
   root : String
   fields : List String
@@ -275,10 +302,47 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
       pure child
   return "ref<" ++ element ++ ">"
 
+/-- A variant tag gets its family from the expected type. A named record
+    constructor can supply its own type when binding a fresh local. -/
+private def constructorType? (shapes : RecordShapes) (name : String)
+    (expected : Option String) : Option (String × Option String) := do
+  if let some ty := expected then
+    if let .ok (record,_) := Core.typeApplication ty then
+      if let some shape := shapes[record]? then
+        if shape.alternatives.contains name then return (ty,some name)
+        if shape.alternatives.isEmpty && shape.hostName.isNone && name == record then
+          return (ty,none)
+  let .ok (record,_) := Core.typeApplication name | none
+  let shape ← shapes[record]?
+  guard (shape.alternatives.isEmpty && shape.hostName.isNone)
+  return (name,none)
+
+/-- Resolve the source of a transfer. Moving a sole field consumes its
+    wrapper, so no other fields need disposal. -/
+private def transfer (op : Token) (arg : Expr) : Compile (String × String × String) := do
+  match arg with
+  | .name n =>
+    let src ← resolve n.text
+    return ("move",src,(← placeType src).getD "word")
+  | .field (.name n) field =>
+    let src ← resolve n.text
+    let some ty ← placeType src | problem n "unknown record place"
+    let fields ← liftM <| (← get).shapes.fields ty
+    unless fields.map (·.1) == [field.text] do
+      problem field "use explicit destructuring for the other fields"
+    return ("unpack",src,fields.head!.2)
+  | _ => problem op "expected a place to move"
+
 def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
-  if let .unary op arg := e then
+  match e with
+  | .propagate _ v => return ← bindingType v
+  | .call t _ =>
+    if let some (ty,_) := constructorType? (← get).shapes t.text none then return ty
+  | .unary op arg =>
     if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
+    if op.text == "move" then return (← transfer op arg).2.2
+  | _ => pure ()
   return "word"
 
 /-- A declared destination supplies the result type even when the record's
@@ -291,6 +355,103 @@ private def borrowValue (t : Token) (arg : Expr) (dest : Option String) : Compil
   if p.fields.isEmpty then emit t.toSite ["ref.local",out,p.root]
   else emit t.toSite (["borrow place",out,p.root] ++ p.fields)
   return out
+
+structure ResolvedCall where
+  target : Token
+  args : Array Expr
+  callee : Callable
+
+/-- Method syntax supplies the receiver as the first argument to an ordinary
+    procedure. Resolve it before choosing a result context. -/
+def resolveCall? (t : Token) (args : Array Expr) : Compile (Option ResolvedCall) := do
+  if (← get).logical.isSome then
+    if let [receiver,method] := t.text.splitOn "." then
+      if let some ty ← placeType receiver then
+        if ty == "mutbytes" && method == "write" then return none
+        let (carrier,params) ← liftM <| Core.typeApplication ((ty.splitOn "@").head!)
+        let mut receivers := [(carrier,params)]
+        if let ("ref",[pointee]) := (carrier,params) then
+          receivers := receivers ++ [← liftM (Core.typeApplication pointee)]
+        for (name,ps) in receivers do
+          let name ← callTarget (name ++ "_" ++ method)
+          if (← hasCall name) then
+            let target := if ps.isEmpty then name else name ++ "<" ++ String.intercalate "," ps ++ ">"
+            let token := {t with text := target}
+            if let some c ← lookupCall token then
+              let recv := Expr.name {t with text := receiver}
+              return some ⟨token, #[recv] ++ args, c⟩
+  let token := {t with text := ← callTarget t.text}
+  return (← lookupCall token).map fun c => ⟨token, args, c⟩
+
+def expressionCall? : Expr → Compile (Option ResolvedCall)
+  | .propagate _ e => expressionCall? e
+  | .call t args => resolveCall? t args
+  | _ => pure none
+
+private inductive Destination where
+  | place (name : String)
+  | bind (token : Token) (lexical : Bool)
+
+private def Destination.locate (d : Destination) (ty : String) : Compile String :=
+  match d with
+  | .place n => pure n
+  | .bind token true => declare token ty
+  | .bind token false => bindLocal token ty
+
+private def Destination.expectedType : Destination → Compile (Option String)
+  | .place name => placeType name
+  | .bind t lexical => do
+    let declared ← if lexical then pure none else placeType t.text
+    return declared <|> (← get).placeTypes.named[t.text]?
+
+private def inferResultStorage (c : Callable) (args : Std.HashMap String String)
+    (dests : Option (Array Destination)) : Compile Callable := do
+  if c.typeParams.isEmpty then return c
+  let mut evidence := #[]
+  for f in c.inputs do
+    let name := args.get! f.name
+    if let some ty ← placeType name then evidence := evidence.push (f,ty)
+    else if name.front.isDigit then evidence := evidence.push (f,"word")
+  if let some ds := dests then
+    for (f,d) in c.successResults.toArray.zip ds do
+      if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
+  liftM (c.inferStorage evidence)
+
+private def publishResult (site : Site) (dst src : String) : Compile Unit := do
+  if dst == src then return
+  let ty ← placeType src
+  if ty == some "word" || (ty == some "bool" && (← placeType dst) == some "word") then
+    discard <| assignWord site (some dst) src
+    emit site ["clear",src]
+  else emit site ["move",src,dst]
+
+/-- Evaluate fields from left to right before packing. A named moved field
+    stays in its source until every fallible operand has succeeded. -/
+private def construct? (evalField : Expr → Option String → Compile String)
+    (t : Token) (args : Array Expr) (expected : Option String)
+    (dest : Option String := none) : Compile (Option String) := do
+  let shapes := (← get).shapes
+  let some (ty,tag) := constructorType? shapes t.text expected | return none
+  let fields ← liftM <| shapes.fields ty tag
+  unless args.size == fields.length do problem t "wrong number of record fields"
+  let mut operands := #[]
+  for ((_,fieldType),arg) in fields.zip args.toList do
+    if let .unary op (.name src) := arg then
+      if op.text == "move" then
+        operands := operands.push (← resolve src.text)
+        continue
+    let field ← freshSlot fieldType
+    discard <| evalField arg (some field)
+    operands := operands.push field
+  let tmp ← freshSlot ty
+  let head := match tag with
+    | none => ["pack",tmp]
+    | some name => ["inject",tmp,name]
+  emit t.toSite (head ++ operands.toList)
+  if let some dst := dest then
+    emit t.toSite ["move",tmp,dst]
+    return some dst
+  return some tmp
 
 mutual
   /-- Keep typed carriers when projecting or forwarding an argument. Convert a
@@ -321,6 +482,11 @@ mutual
     | .boolean s b => assignBoolean s dest b
     | .name t => assignWord t.toSite dest (← resolve t.text)
     | .unary op arg =>
+      if op.text == "move" then
+        let (instruction,src,ty) ← transfer op arg
+        let dst ← if let some dst := dest then pure dst else freshSlot ty
+        emit op.toSite [instruction,src,dst]
+        return dst
       if op.text == "&" then return ← borrowValue op arg dest
       if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
       let x ← word arg
@@ -415,13 +581,8 @@ mutual
             if ty == "mutbytes" && method == "write" then
               let #[offset,source] := args | problem t "write expects an offset and a byte view"
               return ← writeBytes t root (← word offset) (← word source) dest
-            let (carrier,params) ← liftM <| Core.typeApplication ty
-            let target := carrier ++ "_" ++ method
-            if (← get).calls.contains target then
-              let callee := if params.isEmpty then target else target ++ "<" ++ String.intercalate "," params ++ ">"
-              return ← value (.call {t with text := callee} (#[.name {t with text := receiver}] ++ args)) dest
       let t := {t with text := ← callTarget t.text}
-      if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← get).calls.contains t.text then
+      if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← hasCall t.text) then
         let operands ← args.mapM fun arg => word arg
         let r ← resultPlace dest
         if ["min","max"].contains t.text then
@@ -433,30 +594,7 @@ mutual
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
         return ← word a dest
-      if let some callee ← lookupCall t then
-        let payload := match dest with | some n => [n] | none => []
-        let results ← callResults t args callee payload
-        match results.toList with
-        | [] =>
-          if dest.isSome then problem t "call has no fresh result"
-          return ""
-        | [result] =>
-          let ty := (← placeType result).getD "word"
-          if some result == dest then return result
-          if ty != "word" then
-            if let some dst := dest then
-              if ty == "bool" && (← placeType dst) == some "word" then
-                emit t.toSite ["bool-word",dst,result]
-                emit t.toSite ["clear",result]
-                return dst
-              emit t.toSite ["move",result,dst]
-              return dst
-            return result
-          let r ← resultPlace dest
-          emit t.toSite ["set",r,result]
-          emit t.toSite ["clear",result]
-          return r
-        | _ => problem t "bind the result places together"
+      if let some result ← application? (.call t args) none dest then return result
       let mut inputs := #[]
       for a in args do
         let x ← word a
@@ -477,25 +615,41 @@ mutual
       return r
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
+  /-- Constructors and procedure results produce fresh storage when no
+      destination is supplied. A consuming parameter can receive it directly. -/
+  private partial def application? (e : Expr) (expected dest : Option String) : Compile (Option String) := do
+    match e with
+    | .propagate _ arg => application? arg expected dest
+    | .call t args =>
+      if let some call ← resolveCall? t args then
+        let results ← callResults call (dest.map fun n => #[Destination.place n])
+        match results.toList with
+        | [] => return some ""
+        | [result] => return some result
+        | _ => problem t "bind the result places together"
+      let expected ← match dest with
+        | some dst => placeType dst
+        | none => pure expected
+      construct? (fun e d => value e d) t args expected dest
+    | _ => return none
+
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
     if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
     value e
 
-  partial def callResults (t : Token) (args : Array Expr) (callee : Callable) (refusal : List String := []) : Compile (Array String) := do
-    let t := {t with text := ← callTarget t.text}
-    let formals := callee.frame.formals
-    let inputs := formals.filter (·.live)
+  private partial def callResults (call : ResolvedCall) (dests : Option (Array Destination)) : Compile (Array String) := do
+    let ⟨t,args,callee⟩ := call
+    let inputs := callee.inputs
     let forwarded := fun (arg : Expr) => match arg with
       | .name n => n.text == ".."
       | _ => false
     let args ← if args.any forwarded then do
-      let some edits := callee.edits | problem t "forwarded expression inputs require a logical signature"
+      unless callee.logical do problem t "forwarded expression inputs require a logical signature"
       let fields := inputs.map fun f =>
         let n := Expr.name (t.toSite.token f.name)
-        if callee.consumed.contains f.name then Expr.unary (t.toSite.token "move") n
-        else if edits.contains f.name then Expr.unary (t.toSite.token "edit") n
-        else n
+        let marker := (callee.mode f).argument
+        if marker.isEmpty then n else Expr.unary (t.toSite.token marker) n
       let expanded ← forwardPlaces t args.toList fields (fun a => if forwarded a then ".." else "")
       pure expanded.toArray
     else pure args
@@ -511,40 +665,49 @@ mutual
       let (arg,mode) := match a with
         | .unary op e => if ["edit","move","&"].contains op.text then (e,op.text) else (a,"")
         | _ => (a,"")
-      if let some edits := callee.edits then
-        let borrowing := mode == "&" && f.type.any (·.startsWith "ref<")
-        unless borrowing || (mode == "edit") == edits.contains f.name do problem t s!"wrong edit mode for {f.name}"
-        unless (mode == "move") == callee.consumed.contains f.name do problem t s!"wrong take mode for {f.name}"
-      let v ← if mode == "" then input arg f.type else do
-        let some (n,fields) := placePath arg | problem t "expected an addressable place"
+      let temporary ← if mode.isEmpty && callee.mode f == .take then application? arg f.type none else pure none
+      let v ← if let some n := temporary then pure n
+      else if let some (n,fields) ← callInputPlace? t callee f a.site arg mode then do
         let c ← get
-        if mode != "&" && c.logical.any (fun l => l.readOnly.contains n.text) then problem n "read-only input passed by edit"
         if mode == "&" && fields.isEmpty then
-          let tmp ← freshSlot (f.type.getD "")
+          let ty ← if callee.typeParams.isEmpty then pure (f.type.getD "") else (← resolvePlace n arg).borrowType n
+          let tmp ← freshSlot ty
           borrowValue n arg (some tmp)
         else
           let path := String.intercalate "." (n.text :: fields)
           pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
-      let value ← if callee.edits.isNone && mode.isEmpty && !f.byValue && f.type == some "word" then do
+      else input arg f.type
+      let value ← if !callee.logical && mode.isEmpty && !f.byValue && f.type == some "word" then do
         let tmp ← freshWord
         emit arg.site ["set",tmp,v]
         pure tmp
         else pure v
       names := names.insert f.name value
       i := i+1
+    let callee ← inferResultStorage callee names dests
+    let formals := callee.frame.formals
     let success := callee.successResults
-    let positions := Std.HashMap.ofList (success.zipIdx.map fun (f,i) => (f.name,i))
+    let mut destinations := #[]
+    let mut bound : Std.HashMap String String := {}
+    let typeOf := fun (f : Source.Formal) =>
+      callPlaceType ((f.type <|> callee.frame.resultType f.name).getD "word") fun n => names.getD n n
+    if let some ds := dests then
+      unless ds.size == success.length do
+        problem t s!"{t.text} returns {success.length} results but the caller binds {ds.size}"
+      for (f,d) in success.toArray.zip ds do
+        let n ← d.locate (typeOf f)
+        bound := bound.insert f.name n
+        destinations := destinations.push n
     for f in formals do
       if f.live then actuals := actuals.push (names.get! f.name)
       else
-        let ty := callPlaceType (f.type.getD "word") fun n => names.getD n n
-        let dst := positions[f.name]?.bind fun idx => refusal[idx]?
-        let borrowed := ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
-        let tmp ← if borrowed && dst.isSome then pure dst.get! else freshSlot ty
+        let ty := typeOf f
+        let dst := bound[f.name]?
+        let tmp ← if isBorrowedPlace ty && dst.isSome then pure dst.get! else freshSlot ty
         names := names.insert f.name tmp
         fresh := fresh.push (f,tmp)
         actuals := actuals.push tmp
-    let failure := Std.HashSet.ofList ((callee.freshOn callee.frame.err).map (·.name))
+    let failure := Std.HashSet.ofList ((callee.failureResults).map (·.name))
     let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
     if refused.isEmpty then emit t.toSite (["call",t.text] ++ actuals.toList ++ ["?"])
@@ -554,9 +717,7 @@ mutual
       emit t.toSite (["call",t.text] ++ actuals.toList ++ ["->",ok,err])
       mark t.toSite err
       for (f,tmp) in refused do
-        if let some dst := positions[f.name]?.bind (fun i => refusal[i]?) then
-          if dst == tmp then continue
-          emit t.toSite (if f.type == some "word" then ["set",dst,tmp] else ["move",tmp,dst])
+        if let some dst := bound[f.name]? then publishResult t.toSite dst tmp
         else emit t.toSite ["drop",tmp]
       emitFailure t.toSite
       mark t.toSite ok
@@ -568,6 +729,16 @@ mutual
         let dst ← freshSlot ((← placeType results[pos]!).getD (f.type.getD "word"))
         emit t.toSite ["move",results[pos]!,dst]
         published := published.set! pos dst
+    if dests.isSome then
+      for (src,dst) in published.zip destinations do publishResult t.toSite dst src
+      return destinations
+    -- A vacant call slot must be vacant again on the next iteration. Word
+    -- temporaries used by enclosing expressions can instead be overwritten.
+    if let #[result] := published then
+      if (← placeType result) == some "word" then
+        let tmp ← freshWord
+        publishResult t.toSite tmp result
+        return #[tmp]
     return published
 
   private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
@@ -605,7 +776,17 @@ mutual
     emit e.site ["eq",x,"0","->",no,yes]
 end
 
-def expressionValue (e : Expr) := value e
+def bindCall? (targets : Array Token) (expr : Expr) (declaration := false) : Compile Bool := do
+  let some call ← expressionCall? expr | return false
+  discard <| callResults call (some (targets.map (Destination.bind · declaration)))
+  return true
+
+def returnCall? (destinations : List String) (expr : Expr) : Compile Bool := do
+  let some call ← expressionCall? expr | return false
+  discard <| callResults call (some (destinations.toArray.map Destination.place))
+  return true
+
+def expressionValue (e : Expr) := word e
 
 def expressionTo (dest : String) (e : Expr) : Compile Unit := do
   discard <| word e (some dest)
@@ -632,9 +813,7 @@ def fieldSequence : Compile Unit := do
     | .unary op arg => do
       if op.text != "edit" then pure none else
         let .name n := arg | problem op "an advancing offset must be a word place"
-        if (← get).logical.any (·.readOnly.contains n.text) then
-          problem n "advancing an input offset requires an edit parameter"
-        let place ← resolve n.text
+        let place ← writablePlace n "advancing an input offset"
         unless (← placeType place) == some "word" do problem n "expected a word offset"
         pure (some place)
     | _ => pure none
@@ -659,10 +838,7 @@ def fieldSequence : Compile Unit := do
           pure i
       if reading then
         let field ← name
-        if (← get).logical.any (fun l => l.readOnly.contains field.text) then
-          problem field "assignment requires an edit parameter"
-        let n ← resolve field.text
-        let n ← if (← get).types.contains n then pure n else declare field "word"
+        let n ← bindLocal field "word"
         if cursor == some n then problem field "the cursor and field destination must be distinct"
         emit field.toSite ["bytes.read",n,root,index,layout.text,"?"]
       else

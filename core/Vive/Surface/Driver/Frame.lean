@@ -15,9 +15,8 @@ structure Input where
   files : Source.Files
   checked : Core.Checked
 
-/-- A framed module has physical file imports. Load and check their captured
-    implementations through the same path used by Core and package clients. -/
-private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
+/-- Capture physical file imports through the same loader as Core and package clients. -/
+def capture (path : FilePath) (text : String) (r : Json) : IO Source.Files := do
   let entry ← ModuleGraph.overlayPath ((← IO.currentDir) / path)
   let dir := entry.parent.getD "."
   let mut supplied := [(entry.toString,text)]
@@ -25,7 +24,18 @@ private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
     for (name,value) in (← IO.ofExcept obj.getObj?).fold (fun xs k v => (k,v)::xs) [] do
       let actual ← ModuleGraph.overlayPath (dir / name)
       unless actual == entry do supplied := (actual.toString, ← IO.ofExcept value.getStr?) :: supplied
-  let files ← Source.load entry supplied
+  Source.load entry supplied
+
+def parse (path : FilePath) (text : String) (r : Json) : IO Json := do
+  let files ← capture path text r
+  let (origin,source) :: _ := files.texts | throw (IO.userError "missing frame module")
+  let m ← IO.ofExcept (files.moduleAt origin source)
+  let name ← IO.ofExcept (Frame.moduleName path.toString text)
+  return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
+    json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
+
+private def load (path : FilePath) (text : String) (r : Json) : IO Input := do
+  let files ← capture path text r
   let modules ← IO.ofExcept files.modules
   let checked ← IO.ofExcept (Compiler.check modules)
   let some root := modules.head? | throw (IO.userError "missing frame module")
@@ -101,7 +111,7 @@ private def graph (i : Input) : IO Json := do
   let texts := Std.HashMap.ofList i.files.sourceTexts
   let mut links := #[(root.fileName.getD "",root.toString)]
   for (path,_) in i.files.texts do
-    if let some m := i.files.surfaceModules[path]? then
+    if let some m := i.files.declaredModule? path then
       for d in m.declarations do
         if let ["import",dep] := d.words then
           if dep.endsWith ".vive" || dep.contains '/' then

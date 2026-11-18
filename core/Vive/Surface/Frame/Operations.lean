@@ -57,12 +57,66 @@ def physicalArguments (callee : Callable) : Compile Bool := do
     i := i+1
   return false
 
+private def wordResults : String → Nat
+  | "divmod" => 2
+  | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
+  | "bytes.load" | "bytes.read" | "span.load"
+  | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
+  | "slots.capacity" | "buffer.capacity" => 1
+  | op => if op.startsWith "select." then 1 else 0
+
+/-- A nested physical call can initialize a place assigned later on a
+    different edge. Index assignment targets once on the first such call.
+    Only the normalized statement heads matter, never RHS expressions. -/
+private def assignmentTargets (tokens : Array Token) : Std.HashSet String := Id.run do
+  let mut names := {}
+  let token := fun (i : Nat) => (tokens[i]?.map Token.text).getD ""
+  for i in [1:tokens.size] do
+    let head := token i
+    if head == "=" then
+      let mut j := i-1
+      repeat
+        let annotation := token (j-1) == ":" && tokens[j-1]!.line == tokens[j]!.line
+        if !Identifier.valid (token j) || [".","let"].contains (token (j-1)) || annotation then break
+        names := names.insert (token j)
+        if j < 2 || token (j-1) != "," then break
+        j := j-2
+    if !["{","}",";",":"].contains (token (i-1)) then continue
+    if head == "read" && token (i+2) == "[" then
+      let mut j := i+3
+      let mut depth := 1
+      while j < tokens.size && token j != ";" do
+        if token j == "[" then depth := depth+1
+        if token j == "]" then depth := depth-1
+        if depth == 0 && ["(",","].contains (token (j-1)) then names := names.insert (token j)
+        j := j+1
+    let dotted := token (i+1) == "."
+    let pos := if dotted then i+3 else i+1
+    if token pos == "(" then
+      let op := if dotted then head ++ "." ++ token (i+2) else head
+      for j in [:wordResults op] do names := names.insert (token (pos+1+2*j))
+  return names
+
+private def bindOutput (name : Token) (ty : String) : Compile String := do
+  if !(← get).nested then return ← declare name ty
+  let targets ← match (← get).assignmentTargets with
+    | some names => pure names
+    | none => do
+      let names := assignmentTargets (← get).cursor.tokens
+      modify fun s => {s with assignmentTargets := some names}
+      pure names
+  if targets.contains name.text then bindLocal name ty else declare name ty
+
 def operationHead : Compile (Site × List String) := do
   let start ← peek
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
-  let invoke := explicit || ((← get).logical.isSome && (← get).calls.contains (Source.Targets.name op))
+  let invoke := explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← arguments
+  if !invoke && (← get).logical.isSome then
+    for dst in args.take (wordResults op) do
+      if Identifier.valid dst && !(← get).cursor.hasPlace dst then
+        discard <| bindLocal (start.toSite.token dst) "word"
   let raw ← if invoke then do
     let call ← if (← get).logical.isSome || args.contains ".." then lookupCall (start.toSite.token op) else pure none
     if let some c := call then
@@ -71,7 +125,13 @@ def operationHead : Compile (Site × List String) := do
       if args.contains ".." && !expanded then problem start "forward named places from an expanded frame"
       let actuals ← forwardPlaces start args (formals.map (·.name)) id
       if expanded && (← get).logical.isSome then
-        for (f,n) in formals.zip actuals do
+        let c ← if c.typeParams.isEmpty then pure c else do
+          let mut evidence := #[]
+          for (f,n) in formals.zip actuals do
+            if let some ty := (← placeType n) <|> (← get).placeTypes.named[n]? then
+              evidence := evidence.push (f,ty)
+          liftM (c.inferStorage evidence)
+        for (f,n) in c.frame.formals.zip actuals do
           if !f.live && n != "_" && Identifier.valid n && (← placeType n).isNone then
             let spelling := f.type <|> c.frame.resultType f.name
             let ty := spelling.getD "word"
@@ -82,7 +142,7 @@ def operationHead : Compile (Site × List String) := do
             let actual ← if ty.contains '@' then
                 formals.zip actuals |>.mapM fun (formal,arg) => do return (formal.name,← resolveArgument arg)
               else pure []
-            discard <| declare (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
+            discard <| bindOutput (start.toSite.token n) (callPlaceType ty fun root => (actual.lookup root).getD root)
       pure actuals
     else if args.contains ".." then problem start s!"unknown signature for {op}"
     else pure args
@@ -99,7 +159,7 @@ def operationHead : Compile (Site × List String) := do
         let names ← forwardPlaces start parts (fields.map (·.1)) id
         if op == "unpack" && (← get).logical.isSome then
           for (n,(_,ty)) in names.zip fields do
-            if Identifier.valid n && (← placeType n).isNone then discard <| declare (start.toSite.token n) ty
+            if Identifier.valid n && (← placeType n).isNone then discard <| bindOutput (start.toSite.token n) ty
         pure (record :: names)
       else pure args
     else pure args

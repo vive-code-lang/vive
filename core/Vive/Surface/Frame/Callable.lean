@@ -1,0 +1,121 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Projection
+import Vive.Core.TypeBindings
+
+namespace Vive.Surface.Frame
+
+inductive CallMode where
+  | read | edit | take | value | output | frame
+  deriving BEq, Inhabited
+
+def CallMode.argument : CallMode → String
+  | .edit => "edit"
+  | .take => "move"
+  | _ => ""
+
+def CallMode.parameter : CallMode → String
+  | .value => "val"
+  | .output => "?"
+  | .take => "take"
+  | mode => mode.argument
+
+/-- The source contract follows the procedure through name resolution and
+    specialization. Body elaboration and signature inspection use this view. -/
+structure Callable where
+  modulePath : Option String
+  origin : Source.Line
+  typeParams : List String
+  frame : Source.Signature
+  deriving Inhabited
+
+namespace Callable
+
+def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
+  let d ← Core.declaredProc proc.name
+  return (d.name, ⟨origin.file, origin, d.params, proc.frame⟩)
+
+def logical (c : Callable) := c.frame.logical.isSome
+
+def mode (c : Callable) (f : Source.Formal) : CallMode :=
+  if !f.live then .output
+  else if f.byValue then .value
+  else match c.frame.logical with
+    | none => .frame
+    | some m =>
+      if m.edits.contains f.name then .edit
+      else if m.consumed.contains f.name then .take
+      else .read
+
+def inputs (c : Callable) := c.frame.formals.filter (·.live)
+
+/-- Logical results follow source order, including returned taken inputs.
+    Physical results expose newly live places in frame order. -/
+private def results (c : Callable) (success : Bool) : List Source.Formal :=
+  match c.frame.logical with
+  | some m =>
+    let named := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name, f))
+    (if success then m.success else m.failure).filterMap fun name => named[name]?
+  | none =>
+    let exit_ := if success then c.frame.ok else c.frame.err
+    let named := Std.HashMap.ofList <| exit_.fields.map fun field =>
+      let parts := field.splitOn ":"
+      (parts.head!, parts[1]?)
+    c.frame.formals.filterMap fun f => do
+      if f.live then none else
+      let type ← named[f.name]?
+      if type == some "vacant" then none else
+      some {f with type := type <|> f.type}
+
+def successResults (c : Callable) := c.results true
+
+def failureResults (c : Callable) := c.results false
+
+def specialize (c : Callable) (args : List String) : Except String Callable := do
+  unless args.length == c.typeParams.length do throw "wrong number of call type arguments"
+  let bindings := c.typeParams.zip args
+  let typeOf := fun (ty : String) => do
+    let parts := ty.splitOn "@"
+    let actual ← specializeType bindings parts.head!
+    pure (String.intercalate "@" (actual :: parts.tail!))
+  let entry ← c.frame.entry.mapM fun
+    | .slot f => do pure (Source.Field.slot {f with type := ← f.type.mapM typeOf})
+    | other => pure other
+  let exitOf := fun (e : Source.Exit) => do
+    let fields ← e.fields.mapM fun field => do
+      let [name, ty] := field.splitOn ":" | return field
+      return name ++ ":" ++ (← typeOf ty)
+    pure {e with fields}
+  let ok ← exitOf c.frame.ok
+  let err ← exitOf c.frame.err
+  return {c with typeParams := [], frame := {c.frame with entry, ok, err}}
+
+/-- Infer temporary storage using the same structural matching as checked
+    calls. Nominal aliases can hide their constructors in source; Core checks
+    consistency after resolving aliases and the complete set of actuals. -/
+def inferStorage (c : Callable) (evidence : Array (Source.Formal × String)) : Except String Callable := do
+  if c.typeParams.isEmpty then return c
+  let mut bindings := []
+  for (formal,actual) in evidence do
+    let some declared := formal.type <|> c.frame.resultType formal.name | continue
+    let .ok f := Core.parseTy c.typeParams (declared.splitOn "@").head! | continue
+    let .ok a := Core.parseTy [] (actual.splitOn "@").head! | continue
+    if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
+  let types := c.typeParams.map fun n => (bindings.lookup n).elim n Core.Ty.spelling
+  let resolved ← c.specialize types
+  return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}
+
+end Callable
+
+def isBorrowedPlace (ty : String) :=
+  ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
+
+/-- A temporary returned view acquires its loan from the call edge. Anchored
+    records additionally name the caller's root in their storage type. -/
+def callPlaceType (spelling : String) (actual : String → String) : String := Id.run do
+  let [head,roots] := spelling.splitOn "@" | return spelling
+  if isBorrowedPlace head then return head
+  let root := fun n => ((actual n).splitOn ".").head!
+  let mapped := (roots.splitOn "&").map fun group => String.intercalate "|" ((group.splitOn "|").map root)
+  return head ++ "@" ++ String.intercalate "&" mapped
+
+end Vive.Surface.Frame

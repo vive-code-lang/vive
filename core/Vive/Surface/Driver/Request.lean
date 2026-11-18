@@ -154,9 +154,7 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
         pure text
     if Frame.isModule text then
       if op == "lex" then return .arr <| (← IO.ofExcept (lexFrame path text 1)).map SyntaxJson.token
-      let (name,m) ← IO.ofExcept (Frame.parseNamedModule path text (some path))
-      return json [("profile","frame"),("module",name),("declarations",.arr <| m.declarations.map fun d =>
-        json [("words",toJson d.header.words),("body",toJson (d.body.map (·.words)))])]
+      return ← FrameRequest.parse path text r
     return ← IO.ofExcept <| if op == "parse" then SyntaxJson.parseTree path text else SyntaxJson.lexed path text
   let opts ← loadOptions r
   let path' := FilePath.mk path

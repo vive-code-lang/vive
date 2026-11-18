@@ -73,7 +73,7 @@ private structure LoweredFrame where
 /-- A Core frame supplies the parameter/return contracts of a normal Surface
     function. Resolve signatures once, then check and lower each independent body. -/
 def lowerFramedBodies (path : String) (file : Option String) (decls : Array Source.Declaration)
-    (bodies : Array (Nat × Option String × Nat × String)) : Except String (Array Source.Declaration) := do
+    (bodies : Array (Nat × Option String × Nat × String)) (imports : Frame.Callables := {}) : Except String (Array Source.Declaration) := do
   let mut env : TypeEnv := {domains := ({} : Std.HashMap String NumericDomain).insert "Word" ⟨0,wordMax⟩}
   let mut layouts : Std.HashMap String ProcedureLayout := {}
   let mut pending := #[]
@@ -95,11 +95,26 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
     if let some (sig,layout) := externalFrame p then
       env := {env with signatures := env.signatures.insert p.name sig}
       layouts := layouts.insert p.name layout
+    else uncallable := uncallable.insert p.name
+  -- Only materialize value layouts the bodies actually reference. Without
+  -- imports each worker can keep parsing, checking and lowering together.
+  let mut parsed : Std.HashMap Nat (Array Stmt) := {}
+  if !imports.shared.isEmpty then
+    let declarations ← orderedMap pending fun (i,_,_,line,source) => do
+      return (i,← parseBody path source line true)
+    for (i,body,names) in declarations do
+      parsed := parsed.insert i body
+      for n in names do
+        if layouts.contains n || uncallable.contains n then continue
+        let some target := imports.find? n | continue
+        if let some (sig,layout) := externalFrame ⟨n,target.frame,false⟩ then
+          env := {env with signatures := env.signatures.insert n sig}
+          layouts := layouts.insert n layout
   let checker ← Elaboration.prepareBodies path headers env
-  -- Physical signatures are complete before the first body. Keep the syntax,
-  -- inference and lowering of each definition on the same worker.
   let results ← orderedMap pending fun (i,decl,layout,line,source) => do
-    let body ← parseBody path source line
+    let body ← match parsed[i]? with
+      | some body => pure body
+      | none => Prod.fst <$> parseBody path source line
     let fn ← checker.check path decl body
     -- Every physical return is a word. A task parent must return a Result.
     if !fn.effects.isEmpty then Concurrency.validate {types := env,functions := #[fn]}

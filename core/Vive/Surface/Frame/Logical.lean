@@ -180,7 +180,11 @@ private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse H
   let ordinary := (inputs.filter (·.mode.isEmpty)).map (·.name)
   let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
     if ordinary.contains f.name then some i else none
-  let frame := {frame with requiredReadOnly}
+  let logical : Source.LogicalCall := {
+    edits := (inputs.filter (·.mode == "edit")).map (·.name)
+    consumed := returned.map (·.name)
+    success := outputs.map (·.name), failure := failure.toList }
+  let frame := {frame with requiredReadOnly, logical := some logical}
   let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
   let tail ← if ← Surface.accept "=" then do
     let c ← get
@@ -465,99 +469,6 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
   for _ in levels.drop 1 do result := result.push (last.toSite.token "}")
   return (result.push (last.toSite.token "}")).push last
 
-/-- A comma on the right outside an operand or a call makes this a tuple
-    of word expressions. A single call supplies its own result types. -/
-private def scalarTuple (line : Array Token) (names : Std.HashSet String) : Bool := Id.run do
-  let some eq := line.findIdx? (·.text == "=") | return false
-  if line[eq+1]?.any (·.text == "if") then return true
-  let tokens := (line.extract (eq+1) line.size).push (line.back!.toSite.token "<eof>")
-  let .ok (_,rest) := Pass.finish Surface.expression
-    {path := "", tokens, logicalFrame := true, moduleLimits := false, placeNames := names} | return false
-  return tokens[rest.pos]?.any (·.text == ",")
-
-/-- Bind procedure-local scalar destinations before lowering control flow.
-    A definition in either arm names the same frame place. Core checks that
-    every incoming edge initializes the place before a use. Explicit lets
-    still introduce lexical bindings and allow shadowing. -/
-private def inferredWords (tokens : Array Token) (inputs outputs : List Parameter) : Array Token := Id.run do
-  let mut known := Std.HashSet.ofList ((inputs ++ outputs).map (·.name))
-  let mut words := #[]
-  let mut i := 0
-  while i < tokens.size-1 do
-    let start := i
-    let t := tokens[i]!
-    while i < tokens.size-1 && tokens[i]!.line == t.line do i := i+1
-    let atLine := fun (k : Nat) => if start+k < i then tokens[start+k]? else none
-    let resultCount := match t.text with
-      | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi" => 1
-      | "divmod" => 2
-      | "select" => if tokens[start+1]?.any (·.text == ".") then 1 else 0
-      | "bytes" | "span" | "slots" | "buffer" | "slice" | "owner" =>
-        if tokens[start+2]?.any (fun u => ["len","capacity"].contains u.text ||
-            (["bytes","span"].contains t.text && ["load","read"].contains u.text)) then 1 else 0
-      | _ => 0
-    if resultCount != 0 then
-      let arg := if tokens[start+1]?.any (·.text == ".") then start+4 else start+2
-      if tokens[arg-1]?.any (·.text == "(") then
-        for j in [:resultCount] do
-          if let some n := tokens[arg+j*2]? then
-            if Identifier.valid n.text && !known.contains n.text then
-              known := known.insert n.text
-              words := words.push n
-    if t.text == "read" && (atLine 2).any (·.text == "[") then
-      let mut depth := 1
-      let mut j := start+3
-      while j < i && depth != 0 do
-        if tokens[j]!.text == "[" then depth := depth+1
-        if tokens[j]!.text == "]" then depth := depth-1
-        j := j+1
-      while j < i do
-        let n := tokens[j]!.text
-        if ["(",","].contains tokens[j-1]!.text && Identifier.valid n && !known.contains n then
-          known := known.insert n
-          words := words.push tokens[j]!
-        j := j+1
-    if t.text == "let" then
-      let mut inNames := true
-      let mut angles := 0
-      for j in [start+1:i] do
-        let w := tokens[j]!.text
-        if w == "<" then angles := angles+1
-        else if w == ">" then angles := angles-1
-        else if w == ">>" then angles := angles-2
-        else if w == "," && angles == 0 then inNames := true
-        else if w == ":" || w == "=" then inNames := false
-        else if inNames && Identifier.valid w then known := known.insert w
-    else if t.text == "with" then
-      if tokens[start+3]?.any (·.text == "as") then
-        for j in [start+4:i] do known := known.insert tokens[j]!.text
-    else if tokens[start+1]?.any (·.text == ",") && scalarTuple (tokens.extract start i) known then
-      for j in [start:i] do
-        let n := tokens[j]!.text
-        if n == "=" then break
-        if n != "," && Identifier.valid n && !known.contains n then
-          known := known.insert n
-          words := words.push tokens[j]!
-    else if (atLine 1).any (·.text == "=") && (atLine 3).any (·.text == "=") then
-      let mut targets := #[]
-      let mut j := start
-      while j+1 < i && Identifier.valid tokens[j]!.text && tokens[j+1]!.text == "=" do
-        targets := targets.push tokens[j]!
-        j := j+2
-      for n in targets.reverse do
-        unless known.contains n.text do
-          known := known.insert n.text
-          words := words.push n
-    else if t.text == "for" then known := known.insert tokens[start+1]!.text
-    else if t.text == "static" then known := known.insert tokens[start+2]!.text
-    else if Identifier.valid t.text && !known.contains t.text && !(atLine 2).any (·.text == "&") &&
-        ((atLine 1).any (·.text == "=") ||
-         ((atLine 1).any (fun op => ["+","-","*","/","%","&","|","^","<<",">>","+%","-%","*%","<<%",">>%"].contains op.text) &&
-          ((atLine 2).any (·.text == "=") || ((atLine 2).any (·.text == "%") && (atLine 3).any (·.text == "="))))) then
-      known := known.insert t.text
-      words := words.push t
-  return words
-
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
@@ -580,15 +491,13 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     floatParam, qualifier
     arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
+    declaration := h.declaration.header
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
   let tokens ← expandStatic path (placeCalls tokens)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  let places := h.inputs ++ groupFormals.map (fun f => ⟨f.name,f.type.getD "", ""⟩)
-  let inferred := inferredWords tokens places (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
-  let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred groupFormals defaults tables
-  return {h.declaration with body}
+  Frame.lower path file h.declaration (← layout path tokens) (some logical) shapes calls groupFormals defaults tables
 
 end Vive.Surface.Frame.Logical

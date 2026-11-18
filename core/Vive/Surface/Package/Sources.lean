@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Package.Core
+import Vive.Source.Module
 import Vive.Surface.Provider.Model
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Contracts
@@ -72,7 +73,8 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
         let (path,src) ← readFile root identity filename
         paths := paths.push (root / filename).toString |>.push path
         if isSurface && Frame.isModule src then
-          let (name,frame) ← IO.ofExcept (Frame.parseNamedModule filename src (some path))
+          let name ← IO.ofExcept (Frame.moduleName filename src)
+          let frame ← IO.ofExcept (Source.parse src (some path))
           unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
           for d in frame.declarations do
             if let some p := d.procedure then

@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
 import Vive.Surface.Frame.Statements
 import Lean.Data.Json.Parser
@@ -6,7 +7,7 @@ import Lean.Data.Json.Parser
 namespace Vive.Surface.Frame
 
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
-  return {header := d.header, procedure := some d.procedure, body := ← Frame.lower path file d.procedure.frame d.body}
+  Frame.lower path file {header := d.header, procedure := some d.procedure} d.body
 
 private def trivia (s : String) (pos : String.Pos) : String.Pos := Id.run do
   let mut p := pos
@@ -51,12 +52,8 @@ private def stringValue (t : Token) (raw : String) : Parse String := do
 private def declarationLine (file : Option String) (at_ : Token) (words : List String) : Source.Line :=
   ⟨at_.line,words,file,at_.column⟩
 
-private def declaration (path : String) (file : Option String) : Parse Source.Declaration := do
-  let modifier ← if ← Surface.accept "private" then pure ["private"] else if ← Surface.accept "policy" then pure ["policy"] else pure []
+private def dataDeclaration (file : Option String) (modifier : List String) : Parse Source.Declaration := do
   let head ← Surface.peek
-  if head.text == "proc" then
-    let d ← Frame.parseDeclaration path file
-    return ← liftM <| Declaration.lower {d with header := {d.header with words := modifier ++ d.header.words}} path file
   if head.text == "import" && (← Surface.peekAt 1).text != "(" then
     discard Surface.take
     let t ← Surface.peek
@@ -86,19 +83,36 @@ private def declaration (path : String) (file : Option String) : Parse Source.De
     body := body.push (declarationLine file t words)
   return {header,body}
 
-def parseNamedModule (path source : String) (file : Option String := none) : Except String (String × Source.Module) := do
-  let run : Parse (String × Source.Module) := do
+/-- Keep located procedure tokens until the loader has bound the file's imports.
+    Package admission may remove logical import declarations, so identify each
+    body by its declaration site. -/
+structure Pending where
+  unit : Source.Module
+  bodies : Std.HashMap (Nat × Nat) (Array Token)
+  deriving Inhabited
+
+def readModule (path source : String) (file : Option String := none) : Except String (String × Pending) := do
+  let run : Parse (String × Pending) := do
     Surface.expect "frame"
     Surface.expect "module"
     let name ← Surface.reference
     Surface.expect ";"
-    let mut declarations := #[]
+    let mut declarations : Array Source.Declaration := #[]
+    let mut bodies := {}
     while (← Surface.peek).text != "<eof>" do
-      declarations := declarations.push (← declaration path file)
-    return (name.text,{file,declarations})
+      let modifier ← if ← Surface.accept "private" then pure ["private"] else if ← Surface.accept "policy" then pure ["policy"] else pure []
+      if (← Surface.peek).text == "proc" then
+        let d ← Frame.parseDeclaration path file
+        let header := {d.header with words := modifier ++ d.header.words}
+        declarations := declarations.push {header,procedure := some d.procedure}
+        bodies := bodies.insert (header.number,header.column) d.body
+      else
+        let mut d ← dataDeclaration file modifier
+        if d.words.head? == some "foreign" then
+          let binding ← liftM d.foreignBinding
+          d := {d with procedure := some binding.procedure}
+        declarations := declarations.push d
+    return (name.text, ⟨{file,declarations}, bodies⟩)
   return (← Pass.finish run {path,tokens := ← lexFrame path source 1}).1
-
-def parseModule (path source : String) (file : Option String := none) : Except String Source.Module := do
-  return (← parseNamedModule path source file).2
 
 end Vive.Surface.Frame

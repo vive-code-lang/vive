@@ -30,12 +30,18 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
 def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
   match d.words with
   | "foreign" :: _ => return (← d.foreignBinding).procedure
-  | "proc" :: name :: raw =>
+  | "proc" :: name :: raw | "method" :: name :: raw | "asm" :: "proc" :: name :: raw =>
     let cold := raw.head? == some "cold"
     let signature := if cold then raw.drop 1 else raw
     let frame ← (Signature.parse signature).mapError fun e => s!"{d.header.location}: {name}: {e}"
     return ⟨name, frame, cold⟩
   | _ => d.header.problem "expected a procedure declaration"
+
+def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) := do
+  if let some p := d.procedure then return some p
+  if d.words.head?.any (["proc","foreign","method","asm"].contains ·) then
+    return some (← d.parseProcedure)
+  return none
 
 /-- Procedure modifiers precede the proc keyword. Renaming a foreign
     procedure changes its Vive name and preserves its provider symbol. -/
