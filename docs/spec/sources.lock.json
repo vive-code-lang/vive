@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b406e97c0f79ce8c64a208442599f151012accfc",
+  "reviewed_commit": "a3afc0a1b5da33054b09c2f70ae679b37f6dbe5b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3068,7 +3068,25 @@
     },
     {
       "path": "surface/tests/resources/modular-compound-scopes/control/worker.vive"
+    },
+    {
+      "path": "surface/tests/resources/count-compound-scopes/RawRoute.lean"
+    },
+    {
+      "path": "surface/tests/resources/count-compound-scopes/RawRouteAdopted.lean"
+    },
+    {
+      "path": "surface/tests/resources/count-compound-scopes/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/count-compound-scopes/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/count-compound-scopes/record-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/count-compound-scopes/record-control.vive"
     }
   ],
-  "review_reason": "Review S028 exact modular scope route, separate qualified Err cleanup correction, canonical worker finalizer and preserved default/count/while guards"
+  "review_reason": "Review S029 counted profile plus exact outer-count body context, unchanged acquisition/backedge rules, independent loop boundaries and runtime"
 }
