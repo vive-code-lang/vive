@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Native.Region.Plan
+import Vive.Core.Optimize.ArithmeticRegion.Plan
+import Vive.Core.Native.Scalar
 import Vive.Core.Native.Operands
 
 /-! A shape-only walk admits the complete memory trace before a target-policy
@@ -7,13 +8,14 @@ import Vive.Core.Native.Operands
     its checked exits, including any observable stores before refusal. -/
 namespace Vive.Core.Native.Region
 
+open Optimizer.ArithmeticRegion
+
 private inductive Phase where | shape | data
   deriving BEq
 
 private structure Render where
   proc : CheckedProc
   slots : Array Slot
-  table : Leaves
   plan : Plan
   stem : String
 
@@ -47,24 +49,16 @@ private def binary (fn : Bin) (a b : Arg) := Id.run do
     | .xor => "^" | .shl => "<<" | .shr => ">>" | _ => unreachable!
   return word a ++ " " ++ op ++ " " ++ right
 
-private def Render.payloadWord (r : Render) : Arg → Bool
-  | .reg i => r.plan.payload[i]! != 0
-  | .lit _ => false
-
 private def Render.shapeOutput (r : Render) (i : Nat) :=
   r.slots[i]!.ty == .word && r.plan.payload[i]! == 0
-
-private def Render.fit (r : Render) (arg : Arg) (bits : Nat) : List String :=
-  if bits == 64 || r.payloadWord arg then []
-  else if let .lit n := arg then
-    if n.toNat < 2^bits then [] else ["return false;"]
-  else [s!"if ({word arg} > UINT{bits}_MAX) return false;"]
 
 private def Render.numeric (r : Render) (leaf : Leaf) (args : List Nat) := Id.run do
   let actual := args.toArray
   let atIndex := fun (i : Nat) => value actual[i]!
   let expression := match leaf with
-    | .expression p f => f.render p atIndex (fun n => s!"vv_ieee_{p.spelling}(UINT{p.width}_C({n}))")
+    | .expression p f kinds _ =>
+      let input := fun i => nativeWordOperand kinds[i]! (atIndex i)
+      f.render p input (fpLiteral p)
     | .fromWord => "(double)(uint32_t)" ++ atIndex 0
     | .convert p q => castName r p q ++ "(" ++ atIndex 0 ++ ")"
   return value args.getLast! ++ " = " ++ expression ++ ";"
@@ -82,45 +76,58 @@ private def Render.address (r : Render) (pc view : Nat) (index : Arg) (layout : 
     return "((" ++ ptr ++ ")" ++ bridge ++ base ++ ")[" ++ offset ++ "]"
   | none => return "*(" ++ ptr ++ ")" ++ bridge ++ "(" ++ base ++ " + " ++ word index ++ ")"
 
-private def inside (view : Nat) (index : Arg) (layout : ByteLayout) :=
-  s!"if ({word index} > n{view} || n{view} - {word index} < {layout.bytes}) return false;"
+private def checkedWord (arg : Arg) (signed32 : Bool) :=
+  if signed32 then signed32Offset (word arg) else word arg
 
-private def Render.step (r : Render) (phase : Phase) (pc : Nat) : List String := Id.run do
+private def checkBound (c : Optimizer.ArithmeticRegion.Check) :=
+  let v := checkedWord c.arg c.signed32
+  match c.bound with
+  | .maximum n => s!"if ({v} > UINT64_C({n})) return false;"
+  | .extent view bytes => s!"if ({v} > n{view} || n{view} - {v} < {bytes}) return false;"
+
+private def Render.dataStep (r : Render) (pc : Nat) : Op → String
+  | .byteLoad d v i l => s!"v{d} = {ordered l (r.address pc v i l false)};"
+  | .byteStore v i a l => s!"{r.address pc v i l true} = {ordered l (word a)};"
+  | .scalar d (.fromBits p a) => s!"v{d} = vv_ieee_{p.spelling}({word a});"
+  | .scalar d (.bits p s) => s!"v{d} = vv_ieee_bits{p.width}(v{s});"
+  | .call _ _ args [] => r.numeric r.plan.calls[pc]!.get! args
+  | _ => unreachable!
+
+private def Render.step (r : Render) (phase : Phase) (pc : Nat) : List String :=
   let shape := phase == .shape
-  match r.proc.code[pc]! with
-  | .ret ok => return [if ok then "goto finished;" else "return false;"]
+  let checks := if shape then r.plan.checks[pc]!.map checkBound else []
+  checks ++ match r.proc.code[pc]! with
+  | .ret ok => [if ok then "goto finished;" else "return false;"]
   | .step op .. => match op with
-    | .drop _ | .clear _ => return []
-    | .set d a => return [s!"v{d} = {word a};"]
+    | .drop _ | .clear _ => []
+    | .set d a => [s!"v{d} = {word a};"]
     | .bin b d a c =>
       let capture := match r.plan.scales[pc]! with
         | none => []
-        | some s => if shape then [s!"if ({word s.index} > UINT64_MAX / {s.width}) return false;"]
-                    else [s!"e{pc} = {word s.index};"]
-      return capture ++ [s!"v{d} = {binary b a c};"]
-    | .len d v => return [s!"v{d} = n{v};"]
+        | some s => if shape then [] else [s!"e{pc} = {word s.index};"]
+      capture ++ [s!"v{d} = {binary b a c};"]
+    | .len d v => [s!"v{d} = n{v};"]
     | .scalar d (.copy s) | .move s d =>
-      if shape && r.slots[s]!.ty != .word then return []
-      return [s!"v{d} = v{s};"]
-    | .byteLoad d v i l =>
-      if shape then return [inside v i l]
-      return [s!"v{d} = {ordered l (r.address pc v i l false)};"]
-    | .byteStore v i a l =>
-      if shape then return inside v i l :: r.fit a (8*l.bytes)
-      return [s!"{r.address pc v i l true} = {ordered l (word a)};"]
-    | .scalar d (.fromBits p a) =>
-      if shape then return r.fit a p.width
-      return [s!"v{d} = vv_ieee_{p.spelling}({word a});"]
-    | .scalar d (.bits p s) =>
-      if shape then return []
-      return [s!"v{d} = vv_ieee_bits{p.width}(v{s});"]
-    | .call n _ args [] =>
-      let leaf := r.table[n]!
-      if !shape then return [r.numeric leaf args]
-      if leaf matches .fromWord then return r.fit (.reg args.head!) 32
-      return []
-    | _ => unreachable!
+      if shape && r.slots[s]!.ty != .word then [] else [s!"v{d} = v{s};"]
+    | _ => if shape then [] else [r.dataStep pc op]
   | _ => unreachable!
+
+/-- The last iteration supplies the ordinary upper-bound checks and final
+    geometry. Walking back to the first must stay above zero in each checked
+    operand's interval. Bias sign-extended i32 values into [0, UINT32_MAX]. -/
+private def Render.window (r : Render) (rank : Nat) (w : Window) (body : Array Body) := Id.run do
+  let limit := word w.limit
+  let mut out := #["if (v" ++ toString rank ++ " < " ++ limit ++ ") {"]
+  unless w.checks.isEmpty do
+    out := out.push s!"const uint64_t preceding = {limit} - v{rank} - 1;"
+  out := out.push s!"v{rank} = {limit} - 1;"
+  for item in body do
+    let .step pc := item | unreachable!
+    for check in w.checks[pc]?.getD [] do
+      let last := checkedWord check.arg check.signed32
+      out := out.push s!"if (preceding > {last} / UINT64_C({check.stride})) return false;"
+    out := out ++ (r.step .shape pc).toArray
+  return out.push "}"
 
 private partial def Render.sequence (r : Render) (phase : Phase) (body : Array Body)
     (lines : Array String) : Array String := Id.run do
@@ -135,7 +142,13 @@ private partial def Render.sequence (r : Render) (phase : Phase) (body : Array B
     | .loop l inside =>
       let condition := if l.positive then test r l.test else "!(" ++ test r l.test ++ ")"
       let prelude := l.before.toList.flatMap (r.step phase)
+      if phase == .data && r.plan.order.headers.contains l.head then
+        out := out ++ #["#if defined(__clang__)", "#pragma clang loop vectorize(disable) interleave(disable)",
+                        "#elif __GNUC__ >= 14", "#pragma GCC novector", "#endif"]
       if phase == .shape then
+        if let some w := l.window then
+          out := out ++ r.window l.rankSlot w inside
+          continue
         -- Each dynamic entry must advance a finite, loop-carried word in one
         -- direction. On a stall or reversal the original path runs from entry.
         out := out.push "{" |>.push "uint64_t last = 0; int direction = 0; bool first = true;"
@@ -186,8 +199,13 @@ private def Render.parameters (r : Render) (e : Emitter) (phase : Phase) : Param
 private def Render.function (r : Render) (phase : Phase) (params : Parameters) := Id.run do
   let designator := if phase == .shape then shapeName r else dataName r
   let argc := r.proc.decl.args.length
-  let mut lines := #[s!"static VV_IEEE_NATIVE_LEAF bool {designator}(" ++
-                      String.intercalate ", " params.formal ++ ") {"]
+  let mut lines := #[]
+  -- GCC before 14 supports the vectorization policy at function granularity.
+  if phase == .data && !r.plan.order.headers.isEmpty then
+    lines := #["#if !defined(__clang__) && __GNUC__ < 14",
+               "__attribute__((optimize(\"no-tree-loop-vectorize\")))", "#endif"]
+  lines := lines.push (s!"static VV_IEEE_NATIVE_LEAF bool {designator}(" ++
+                       String.intercalate ", " params.formal ++ ") {")
   for h : i in [:r.slots.size] do
     let s := r.slots[i]
     if s.ty.isByteView || (i < argc && s.live) then continue
@@ -210,21 +228,18 @@ structure Emission where
   definitions : String
   dispatch : Emitter → List String
 
-def emit? (e : Emitter) (leaves : Leaves) : Option Emission := do
-  guard (e.loopLowering && !e.banked && e.placeResults.isEmpty)
-  let plan ← plan? e.proc leaves
-  guard (!e.faulty.contains e.proc.decl.name)
-  let r : Render := ⟨e.proc,e.slots,leaves,plan,e.toModule.symbol e.proc.decl.name ++ "_region"⟩
+def emit (e : Emitter) (plan : Plan) : Emission := Id.run do
+  let r : Render := ⟨e.proc,e.slots,plan,e.toModule.symbol e.proc.decl.name ++ "_region"⟩
   let guardLine := "#if (defined(__clang__) || defined(__GNUC__)) && defined(VV_BIG_WORD) && defined(VV_LITTLE_WORD)"
   let mut definition := #[guardLine]
   let mut widths := #[]
   let mut casts := #[]
-  for ins in e.proc.code do
-    match ins with
+  for h : pc in [:e.proc.code.size] do
+    match e.proc.code[pc] with
     | .step (.byteLoad _ _ _ l) .. | .step (.byteStore _ _ _ l) .. =>
       unless widths.contains l.bytes do widths := widths.push l.bytes
-    | .step (.call n ..) .. =>
-      if let some (.convert p q) := leaves[n]? then
+    | .step (.call ..) .. =>
+      if let some (.convert p q) := plan.calls[pc]! then
         unless casts.contains (p,q) do casts := casts.push (p,q)
     | _ => pure ()
   for width in widths do

@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
+private ambient project f32.region_expr x0 * from_i32(x1) + from_u32(x2) + from_i64(x3) / from_u64(x4)
+private ambient signed_sample f64.region_expr from_i32(x0)
+
+fn integer_projection input:bytes output:mutbytes first unsigned base divisor count
+  for i in 0..count
+    let x y:f32
+    raw = input.u32le[i * 4]?
+    fp.from_bits x raw ?
+    signed_index = first + i
+    unsigned_index = unsigned + i
+    invoke project x signed_index unsigned_index base divisor y ?
+    output.u32le[i * 4] = y.bits
+    drop x, y
+
+# A sign bit read from a raw u32 is not a sign-extended Core word.
+fn signed_samples input:bytes output:mutbytes count
+  for i in 0..count
+    let y:f64
+    raw = input.u32le[i * 4]?
+    invoke signed_sample raw y ?
+    output.u64le[i * 8] = y.bits
+    drop y

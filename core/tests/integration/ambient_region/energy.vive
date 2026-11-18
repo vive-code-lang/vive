@@ -2,6 +2,8 @@
 places: word
 arithmetic wrapping
 private ambient accumulate f64.region_expr x0 + x1*x1
+private ambient ordered_square f64.region_expr ordered x0 + x1*x1
+extern c observe_sum value = region_observe_sum
 private ambient accumulate32 f32.region_expr x0 + x1*x1
 
 private fn add_energy samples:bytes count, seed:f32 -> total:f32
@@ -22,7 +24,14 @@ fn seeded_energy samples:bytes count seed_bits -> result
   return sum.bits
 
 # One energy per row. A short later row must leave earlier results visible.
-static for (name, layout) in [(energy, u64le), (network_energy, u64be)]
+static for (name, layout, step, combine, watch) in [
+  (energy, u64le, accumulate, false, false),
+  (network_energy, u64be, accumulate, false, false),
+  (ordered_energy, u64le, ordered_square, true, false),
+  (network_ordered_energy, u64be, ordered_square, true, false),
+  (watched_energy, u64le, accumulate, false, true),
+  (network_watched_energy, u64be, accumulate, false, true)
+]
   fn {name} samples:bytes edit output:mutbytes rows width -> written
     let sum sample next:f64
     for row in 0..rows
@@ -30,9 +39,22 @@ static for (name, layout) in [(energy, u64le), (network_energy, u64be)]
       for col in 0..width
         raw = samples.layout[(row * width + col) * 8]?
         fp.from_bits sample raw
-        invoke accumulate sum sample next ?
+        invoke step sum sample next ?
         sum = next
+        static if watch
+          current = sum.bits
+          invoke observe_sum current ?
         drop sample, next
       output.layout[row * 8] = sum.bits
       drop(sum)
+    static if combine
+      # The final fold carries its accumulator in the first output cell.
+      for i in 1..rows
+        head = output.layout[0]?
+        term = output.layout[i * 8]?
+        fp.from_bits sum head
+        fp.from_bits sample term
+        invoke step sum sample next ?
+        output.layout[0] = next.bits
+        drop sum, sample, next
     return rows
