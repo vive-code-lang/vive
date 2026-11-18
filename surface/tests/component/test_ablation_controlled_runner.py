@@ -14,6 +14,11 @@ e = h.e
 
 
 class ControlledLaunchBarriers(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Only synthetic owned receipts go here; private state is external.
+        (r.ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
+
     def test_prerequisite_and_fresh_identity_stop_before_provider_execution(self):
         for case in ('changed-shared-object', 'changed-tool-identity'):
             with self.subTest(case=case), tempfile.TemporaryDirectory(

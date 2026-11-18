@@ -16,6 +16,11 @@ REVISION, BUILD = '1' * 40, '2' * 40
 
 
 class AblationMainRunner(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        # Only synthetic owned receipts go here; private state is external.
+        (r.ROOT / '.local/object-model-research').mkdir(parents=True, exist_ok=True)
+
     def invoke(self, directory, failure=None, environment=None, actor_reply=None):
         objects = {name: format(i + 10, '040x') for i, name in enumerate(e.DEPENDENCIES)}
         calls = []
