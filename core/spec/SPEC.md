@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.308 / contract 320.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `280f02752a2c59a40f93cb477dbe83644d1f7642`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.308 / contract 320.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `08a79ca6d65cf1f26481c531cdd5a75f2e9df48c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4452,6 +4452,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/vector-shrink/application.vive](../../surface/tests/stdlib/vector-shrink/application.vive) |
 | [surface/tests/stdlib/vector-shrink/std/vector.vive](../../surface/tests/stdlib/vector-shrink/std/vector.vive) |
 | [surface/tests/stdlib/vector-shrink/observer.c](../../surface/tests/stdlib/vector-shrink/observer.c) |
+| [surface/tests/stdlib/vector-views/candidate/application.vive](../../surface/tests/stdlib/vector-views/candidate/application.vive) |
+| [surface/tests/stdlib/vector-views/candidate/std/vector.vive](../../surface/tests/stdlib/vector-views/candidate/std/vector.vive) |
+| [surface/tests/stdlib/vector-views/control/application.vive](../../surface/tests/stdlib/vector-views/control/application.vive) |
+| [surface/tests/stdlib/vector-views/control/std/vector.vive](../../surface/tests/stdlib/vector-views/control/std/vector.vive) |
+| [surface/tests/stdlib/vector-views/observer.c](../../surface/tests/stdlib/vector-views/observer.c) |
 <!-- sources:end -->
 
 ## Qualification notes
