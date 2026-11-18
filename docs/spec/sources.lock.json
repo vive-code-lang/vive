@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "b544d62e82b749b28c1184be58baa3a960aaf7bc",
+  "reviewed_commit": "67f2e8300eef0a7cdea148cdca4f447477d6f6be",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2779,5 +2779,5 @@
       "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed cached frame headers and package layout expansion. Visibility diagnostics retain the authored site of a private C binding, and expanded package declarations retain their logical call contracts."
+  "review_reason": "Reviewed package lookups shared across signature scopes and demand-driven inference for incomplete frame headers and fresh call destinations. Complete declarations carry their existing modes and ordered exits through package expansion."
 }

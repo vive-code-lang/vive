@@ -5050,3 +5050,5 @@ Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed 
 Interface review at `7bdf6514f3305c8ede760a83a0d7312a76e347f0`: Reviewed merged duty-free scalar helpers, checked call metadata and import reuse, package headers, invariant loop guards and mutable row loans. Linked the package header command and identified the frozen region source paths at their original review revision.
 
 Interface review at `b544d62e82b749b28c1184be58baa3a960aaf7bc`: Reviewed cached frame headers and package layout expansion. Visibility diagnostics retain the authored site of a private C binding, and expanded package declarations retain their logical call contracts.
+
+Interface review at `67f2e8300eef0a7cdea148cdca4f447477d6f6be`: Reviewed package lookups shared across signature scopes and demand-driven inference for incomplete frame headers and fresh call destinations. Complete declarations carry their existing modes and ordered exits through package expansion.
