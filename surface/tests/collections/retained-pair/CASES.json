@@ -1,0 +1,26 @@
+{
+  "schema": "two-retained-vector-append-cases-1",
+  "status": "independent manual finite sequences and backing requests; no targets",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "core/std/vector_transfer.vive",
+  "entry": "run",
+  "native_symbol": "vive_vector",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "observer": "surface/tests/collections/vector/observer.c",
+  "sequence_encoding": "seed1; pop back; code=code*257+word",
+  "cases": [
+    {"id":"empty","inputs":[0,0,0,0],"deny_allocation":-1,"manual_sequences":{"receiver":[],"donor":[]},"expected":{"status":"returned","words":[0,1,1,1],"raw_words":[0,1,1,1],"allocation_attempts":0,"requested_bytes":[],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,1,1],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"donor-empty","inputs":[2,0,0,0],"deny_allocation":-1,"manual_sequences":{"receiver":[1,2],"donor":[]},"expected":{"status":"returned","words":[0,1,66564,1],"raw_words":[0,1,66564,1],"allocation_attempts":1,"requested_bytes":[16],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,66564,1],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"receiver-empty","inputs":[0,2,0,0],"deny_allocation":-1,"manual_sequences":{"receiver":[101,102],"donor":[]},"expected":{"status":"returned","words":[0,1,92364,1],"raw_words":[0,1,92364,1],"allocation_attempts":2,"requested_bytes":[16,32],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,92364,1],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"spare","inputs":[2,2,2,0],"deny_allocation":-1,"manual_sequences":{"receiver":[1,2,101,102],"donor":[]},"expected":{"status":"returned","words":[0,1,6100550351,1],"raw_words":[0,1,6100550351,1],"allocation_attempts":2,"requested_bytes":[32,16],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,6100550351,1],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"growth","inputs":[2,2,0,0],"deny_allocation":-1,"manual_sequences":{"receiver":[1,2,101,102],"donor":[]},"expected":{"status":"returned","words":[0,1,6100550351,1],"raw_words":[0,1,6100550351,1],"allocation_attempts":3,"requested_bytes":[16,16,32],"successful_allocations":3,"released_blocks":3,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,6100550351,1],"allocation_attempts":3,"elements_held":0,"fault":null}},
+    {"id":"growth-refused","inputs":[2,2,0,0],"deny_allocation":2,"manual_sequences":{"receiver":[1,2],"donor":[101,102]},"expected":{"status":"returned","words":[0,0,66564,92364],"raw_words":[0,0,66564,92364],"allocation_attempts":3,"requested_bytes":[16,16,32],"successful_allocations":2,"released_blocks":2,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,66564,92364],"allocation_attempts":3,"elements_held":0,"fault":null}},
+    {"id":"empty-growth-refused","inputs":[0,2,0,0],"deny_allocation":1,"manual_sequences":{"receiver":[],"donor":[101,102]},"expected":{"status":"returned","words":[0,0,1,92364],"raw_words":[0,0,1,92364],"allocation_attempts":2,"requested_bytes":[16,32],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,1,92364],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"receiver-open-refused","inputs":[2,2,0,0],"deny_allocation":0,"manual_sequences":{"receiver":null,"donor":null},"expected":{"status":"returned","words":[1,0,0,0],"raw_words":[1,0,0,0],"allocation_attempts":1,"requested_bytes":[16],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,0,0],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"donor-open-refused","inputs":[2,2,0,0],"deny_allocation":1,"manual_sequences":{"receiver":null,"donor":null},"expected":{"status":"returned","words":[1,0,0,0],"raw_words":[1,0,0,0],"allocation_attempts":2,"requested_bytes":[16,16],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,0,0],"allocation_attempts":2,"elements_held":0,"fault":null}},
+    {"id":"selected-raw-guard","inputs":[2,2,0,1],"deny_allocation":-1,"manual_sequences":{"receiver":null,"donor":null},"expected":{"status":"trap","words":[],"raw_words":[987654321,987654322,987654323,987654324],"allocation_attempts":3,"requested_bytes":[16,16,32],"successful_allocations":3,"released_blocks":3,"live_blocks":0},"reference_expected":{"status":"trap","words":[],"allocation_attempts":3,"elements_held":0,"fault":null}}
+  ]
+}

@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module two_retained_collections;
+pub domain Count = 0..2;
+pub domain Code = 0..1099511627775;
+domain Capacity = 0..4;
+domain Item = 0..255;
+domain Done = 0..0;
+domain Tiny = 0..0;
+resource Numbers using release;
+acquire(cap:Capacity)->Result[Numbers,Done] = vector_init[word];
+push(edit numbers:Numbers,item:Item)->Result[Done,Done] = vector_push[word];
+pop(edit numbers:Numbers)->Result[Item,Done] = vector_pop[word];
+release(take numbers:Numbers)->Result[Done,Done] = vector_drop[word];
+pub sum Report { Complete(Bool,Code,Code), OpenRefused, BuildRefused, InvariantFailed }
+append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];
+
+pub run(n:Count,m:Count,spare:Count,guard:Bool)->Report {
+  capacity := Capacity(n)+Capacity(spare);
+  match acquire(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      match acquire(Capacity(m)) {
+        Err(_) => { closed_vec := release(vec); return OpenRefused(); }
+        Ok(donor) => {
+          broken := false;
+          if n>0 { match push(vec,1) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if n>1 { match push(vec,2) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if m>0 { match push(donor,101) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if m>1 { match push(donor,102) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if broken {
+            closed_donor := release(donor);
+            closed_vec := release(vec);
+            return BuildRefused();
+          }
+          appended := false;
+          match append(vec,donor) { Ok(_) => { appended = true; } Err(_) => {} }
+          if guard { checked := Tiny(m); }
+          receiver_code:Code := 1;
+          while true {
+            match pop(vec) {
+              Ok(value) => { receiver_code = receiver_code*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          donor_code:Code := 1;
+          while true {
+            match pop(donor) {
+              Ok(value) => { donor_code = donor_code*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          if m>0 {
+            match push(donor,7) {
+              Err(_) => { broken = true; }
+              Ok(_) => {
+                match pop(donor) {
+                  Err(_) => { broken = true; }
+                  Ok(value) => { if value!=7 { broken = true; } }
+                }
+              }
+            }
+          }
+          closed_donor := release(donor);
+          closed_vec := release(vec);
+          if broken { return InvariantFailed(); }
+          return Complete(appended,receiver_code,donor_code);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,110 @@
+{
+  "stdout.json": {
+    "signatures": [
+      {
+        "type_params": [],
+        "success": [],
+        "scope": "local",
+        "public": true,
+        "parameters": [
+          {
+            "type": "Vector<word>",
+            "name": "vec",
+            "mode": "edit"
+          },
+          {
+            "type": "Vector<word>",
+            "name": "donor",
+            "mode": "edit"
+          }
+        ],
+        "name": "vector_append<word>",
+        "kind": "logical",
+        "frame": {
+          "ok": [
+            "vec:Vector<word>",
+            "donor:Vector<word>"
+          ],
+          "err": [
+            "vec:Vector<word>",
+            "donor:Vector<word>"
+          ],
+          "entry": [
+            "vec:Vector<word>",
+            "donor:Vector<word>"
+          ]
+        },
+        "failure": [],
+        "declaration": {
+          "line": 18,
+          "file": "core/std/vector_transfer.vive",
+          "column": 1
+        },
+        "calls": [
+          {
+            "text": "vector_append<word>(edit vec, edit donor)",
+            "form": "statement"
+          },
+          {
+            "text": "invoke vector_append<word>(vec, donor) else refused",
+            "form": "explicit"
+          }
+        ]
+      }
+    ]
+  },
+  "reserve.json": {
+    "signatures": [
+      {
+        "type_params": [],
+        "success": [],
+        "scope": "imported",
+        "public": true,
+        "parameters": [
+          {
+            "type": "Vector<word>",
+            "name": "vec",
+            "mode": "edit"
+          },
+          {
+            "type": "word",
+            "name": "additional",
+            "mode": "read"
+          }
+        ],
+        "name": "vector_reserve<word>",
+        "kind": "logical",
+        "frame": {
+          "ok": [
+            "vec:Vector<word>",
+            "additional:word"
+          ],
+          "err": [
+            "vec:Vector<word>",
+            "additional:word"
+          ],
+          "entry": [
+            "vec:Vector<word>",
+            "additional:word"
+          ]
+        },
+        "failure": [],
+        "declaration": {
+          "line": 35,
+          "file": "core/std/owned_vector.vive",
+          "column": 1
+        },
+        "calls": [
+          {
+            "text": "vector_reserve<word>(edit vec, additional)",
+            "form": "statement"
+          },
+          {
+            "text": "invoke vector_reserve<word>(vec, additional) else refused",
+            "form": "explicit"
+          }
+        ]
+      }
+    ]
+  }
+}
