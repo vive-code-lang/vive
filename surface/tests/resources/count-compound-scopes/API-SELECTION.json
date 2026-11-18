@@ -1,0 +1,30 @@
+{
+  "record": {
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "counted_record",
+      "functions": {"run_keep": {"parameters": [["limit", "Count"], ["mode", "Mode"]], "result": {"Result": ["Total", "Code"]}}},
+      "domains": {"Count": [0, 3], "Mode": [0, 5], "Total": [0, 255], "Code": [0, 255]}
+    },
+    "run_replace": {
+      "profile": "scalar-0",
+      "module": "counted_record",
+      "functions": {"run_replace": {"parameters": [["limit", "Count"], ["mode", "Mode"]], "result": {"Result": ["Total", "Code"]}}},
+      "domains": {"Count": [0, 3], "Mode": [0, 5], "Total": [0, 255], "Code": [0, 255]}
+    }
+  },
+  "named": {
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "counted_named",
+      "functions": {"run_keep": {"parameters": [["limit", "Count"], ["mode", "Mode"]], "result": {"Result": ["Total", "Code"]}}},
+      "domains": {"Count": [0, 3], "Mode": [0, 5], "Total": [0, 255], "Code": [0, 255]}
+    },
+    "run_replace": {
+      "profile": "scalar-0",
+      "module": "counted_named",
+      "functions": {"run_replace": {"parameters": [["limit", "Count"], ["mode", "Mode"]], "result": {"Result": ["Total", "Code"]}}},
+      "domains": {"Count": [0, 3], "Mode": [0, 5], "Total": [0, 255], "Code": [0, 255]}
+    }
+  }
+}
