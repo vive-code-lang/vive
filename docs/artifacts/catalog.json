@@ -4203,5 +4203,15 @@
       "inventory": "docs/artifacts/inventories/ordinary-duty-matches-linux-20261118.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "scoped-duty-matches-linux-20261118": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scoped-duty-matches-linux-20261118.tar.gz",
+      "bytes": 1682587,
+      "directory": ".research-cache/evidence/pattern-in-scope/scoped-duty-matches-linux-20261118",
+      "inventory": "docs/artifacts/inventories/scoped-duty-matches-linux-20261118.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
