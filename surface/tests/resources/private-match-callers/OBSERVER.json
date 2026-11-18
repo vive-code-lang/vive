@@ -1,0 +1,23 @@
+{
+  "schema": "private-copyable-match-caller-observer-1",
+  "status": "source-reviewed unchanged adapter reuse; no targets",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {"run_plain": {"core_export": "caller_plain", "c_symbol": "vive_caller_plain"}, "run_keep": {"core_export": "caller_keep", "c_symbol": "vive_caller_keep"}},
+  "selector_mapping": {"plain-keep": {"3": "run_plain", "4": "run_keep"}},
+  "prototype": "bool entry(uint64_t gate, uint64_t mode, uint64_t *tag, uint64_t *payload)",
+  "invoke": "observer selector gate mode + model.native_args(case.provider) (28 provider-only controls)",
+  "notes": [
+    "Provider, input-only model, physical observer and both headers stay byte-identical. Only compile-time symbols bind plain/keep exports to original selectors3/4.",
+    "Private aggregate helpers keep exact Source types and return through existing checked lowering. Public wrappers remain two scalar inputs plus Result Score/Code, with unchanged native word ABI.",
+    "Actual native callbacks alone observe complete file close events, finalizations and liveness. Reference model uses provider inputs only.",
+    "Selected helper guard raw traps preserve both output sentinels and close BErr64/AOk1 once. Ordinary keep question-finalizer refusal publishes BErr4 then closes AErr3.",
+    "Source/maps plus complete scalar scores constrain selected/caller snapshot independence without observing every internal vector/padding word or exact snapshot timing."
+  ],
+  "host_groups": [{"name": "plain-keep", "entries": ["run_plain", "run_keep"], "compile_defines": ["vive_stack408_run3=vive_caller_plain", "vive_stack408_run4=vive_caller_keep"]}],
+  "selectors": {"run_plain": 3, "run_keep": 4}
+}

@@ -1,0 +1,30 @@
+{
+  "record": {
+    "run_plain": {
+      "profile": "scalar-0",
+      "module": "private_record_callers",
+      "functions": {"run_plain": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 999], "Code": [0, 63]}
+    },
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "private_record_callers",
+      "functions": {"run_keep": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 999], "Code": [0, 63]}
+    }
+  },
+  "named": {
+    "run_plain": {
+      "profile": "scalar-0",
+      "module": "private_named_callers",
+      "functions": {"run_plain": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 999], "Code": [0, 63]}
+    },
+    "run_keep": {
+      "profile": "scalar-0",
+      "module": "private_named_callers",
+      "functions": {"run_keep": {"parameters": [["gate", "Gate"], ["mode", "Mode"]], "result": {"Result": ["Score", "Code"]}}},
+      "domains": {"Gate": [0, 1], "Mode": [0, 2], "Score": [0, 999], "Code": [0, 63]}
+    }
+  }
+}

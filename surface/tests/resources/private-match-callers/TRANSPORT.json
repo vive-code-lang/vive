@@ -1,0 +1,87 @@
+{
+  "schema": "private-copyable-match-caller-transport-1",
+  "status": "source/manual CASES wire projection only; no target results",
+  "basis": "Only no-publication words null becomes the unchanged Reference/observer empty array. Successful words, raw sentinel, events, counts and liveness stay literal.",
+  "rows": [
+    {
+      "id": "record-plain-primary",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [0, 187], "fault": null},
+      "native": {"status": "returned", "words": [0, 187], "raw_words": [0, 187], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-plain-alternate",
+      "reference": {"inputs": [1, 0], "ok": true, "words": [0, 231], "fault": null},
+      "native": {"status": "returned", "words": [0, 231], "raw_words": [0, 231], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-unselected-invalid-right",
+      "reference": {"inputs": [0, 2], "ok": true, "words": [0, 187], "fault": null},
+      "native": {"status": "returned", "words": [0, 187], "raw_words": [0, 187], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-unselected-invalid-left",
+      "reference": {"inputs": [1, 1], "ok": true, "words": [0, 231], "fault": null},
+      "native": {"status": "returned", "words": [0, 231], "raw_words": [0, 231], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-selected-invalid-left-scoped",
+      "reference": {"inputs": [0, 1], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:64", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-selected-invalid-right-scoped",
+      "reference": {"inputs": [1, 2], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:64", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-scoped-primary",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [0, 187], "fault": null},
+      "native": {"status": "returned", "words": [0, 187], "raw_words": [0, 187], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "record-scoped-finalizer-refusal",
+      "reference": {"inputs": [1, 0], "ok": true, "words": [1, 4], "fault": null},
+      "native": {"status": "returned", "words": [1, 4], "raw_words": [1, 4], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-plain-primary",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [0, 184], "fault": null},
+      "native": {"status": "returned", "words": [0, 184], "raw_words": [0, 184], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-plain-alternate",
+      "reference": {"inputs": [1, 0], "ok": true, "words": [0, 228], "fault": null},
+      "native": {"status": "returned", "words": [0, 228], "raw_words": [0, 228], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-unselected-invalid-right",
+      "reference": {"inputs": [0, 2], "ok": true, "words": [0, 184], "fault": null},
+      "native": {"status": "returned", "words": [0, 184], "raw_words": [0, 184], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-unselected-invalid-left",
+      "reference": {"inputs": [1, 1], "ok": true, "words": [0, 228], "fault": null},
+      "native": {"status": "returned", "words": [0, 228], "raw_words": [0, 228], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-selected-invalid-left-scoped",
+      "reference": {"inputs": [0, 1], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:64", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-selected-invalid-right-scoped",
+      "reference": {"inputs": [1, 2], "ok": false, "words": [], "fault": null},
+      "native": {"status": "trap", "words": [], "raw_words": [987654321, 987654322], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:64", "close:A:ok:1"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-scoped-primary",
+      "reference": {"inputs": [0, 0], "ok": true, "words": [0, 184], "fault": null},
+      "native": {"status": "returned", "words": [0, 184], "raw_words": [0, 184], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    },
+    {
+      "id": "named-scoped-finalizer-refusal",
+      "reference": {"inputs": [1, 0], "ok": true, "words": [1, 4], "fault": null},
+      "native": {"status": "returned", "words": [1, 4], "raw_words": [1, 4], "events": ["open:A:ok:1", "open:B:ok:2", "close:B:err:4", "close:A:err:3"], "finalizations": [1, 1, 0, 0], "live": [false, false, false, false]}
+    }
+  ]
+}
