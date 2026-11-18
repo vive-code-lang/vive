@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * FFmpeg Vorbis I decoder, Denes Balatoni. */
-#include "vorbis_dec_setup_abi.h"
+#include "vorbisdec_checked.h"
 
 static int vorbis_floor0_decode(vorbis_context *, vorbis_floor_data *, float *);
 static int vorbis_floor1_decode(vorbis_context *, vorbis_floor_data *, float *);

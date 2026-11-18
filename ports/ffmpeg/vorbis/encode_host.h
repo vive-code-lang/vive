@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * Native Vorbis encoder, copyright 2006 Oded Shimon. */
-#include "vorbis_checked.h"
+#include "vorbisenc_checked.h"
+#include "vorbis_span.h"
 #include "libavutil/intfloat.h"
 
 bool vbe_capacity(uint64_t writer, uint64_t *left)

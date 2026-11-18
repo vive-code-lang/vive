@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
-#include "vorbis_checked.h"
+#include "vorbis_parser_checked.h"
+#include "vorbis_span.h"
 #include "libavutil/avassert.h"
 
 static int parse_id_header(AVVorbisParseContext *s, const uint8_t *data, int size)

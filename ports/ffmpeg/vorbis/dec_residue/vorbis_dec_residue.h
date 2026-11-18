@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later
  * FFmpeg Vorbis I decoder by Denes Balatoni. */
-#include "vorbis_checked.h"
-#include "vorbis_dec_residue_abi.h"
+#include "vorbisdec_checked.h"
 
 typedef struct VDRJob {
     vorbis_context *vc;
