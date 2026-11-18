@@ -3527,6 +3527,15 @@ The [independent packet](../../surface/tests/inference/numeric-predicates/README
 and its golden history unchanged, adopting only that named result refusal.
 No performance, token, size, generic-native or theorem claim follows.
 
+The maintained [std.order](../std/order.vive) module is ordinary Source using
+these existing scheme profiles. `min` and `max` return the exact caller numeric
+T; `same`, `less` and inclusive `within` return intrinsic Bool. Every numeric
+argument retains exact nominal identity. Reversed interval endpoints yield false
+under the declared conjunction. The module adds no conversion, numeric default,
+implicit search path or compiler primitive. Vendor its source explicitly, or use
+existing required package transport. Its [finite application checks](../tests/stdlib/order/QUALIFIED.md)
+cover its own source/module boundary and do not widen S-INFER-007.
+
 <a id="s-infer-006"></a>
 **S-INFER-006 - Intrinsic Bool package auxiliaries.** A required self-contained
 numeric definition under S-INFER-005 MAY additionally declare fixed intrinsic

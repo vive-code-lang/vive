@@ -5347,3 +5347,9 @@ Interface review at `15b524e911de66f837164aec004069a2c1275ea3`: Reviewed package
 Interface review at `a863adadc2f120b92ae60f4691ac92019b92be0f`: Review S-INFER-006 intrinsic Bool package auxiliary eligibility, frozen exact-typed controls and unchanged Core transport
 
 Interface review at `3629b7f03b1e25c38efacc07b3abc360b6350bcd`: Review S-INFER-007 independent numeric request and fixed Bool result plans across Source, discovery, package and matched native wrappers
+
+Editorial standard-module note at paired D295/C307: maintained ordinary
+std.order uses the existing numeric scheme/result rules and guarded word
+transport. Both references link its finite importing-application qualification.
+No language permission, grammar, Core operation or ABI changes; edition and
+contract revision remain unchanged.

@@ -12676,6 +12676,18 @@
         "surface/tests/inference/numeric-predicates/TRANSPORT_CORRECTION.md",
         "surface/tests/inference/numeric-predicates/DIRECT_BOOL.json"
       ]
+    },
+    "standard_order_module": {
+      "source": "surface/std/order.vive",
+      "guide": "surface/std/README.md",
+      "qualification": "surface/tests/stdlib/order/QUALIFIED.md",
+      "implementation_revision": "42a0296d5d68a3d086fcdb359074f15301082b6c",
+      "checked_source": "f08802a46a7e51feb75de5a195a7fdc547a03444",
+      "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0",
+      "packet_revision": "ca644b862dc76b92aaee16640097b0b632f4879d",
+      "status": "ordinary Source library;8 focused methods and45 integration commands exit0,42 Reference/84 native observations over14 frozen rows",
+      "scope": "Exact numeric T min/max and intrinsic Bool same/less/inclusive within; ordinary Source/package rules, explicit vendoring, no Core primitive/ABI/default/search-path changes",
+      "limits": "Finite signed/unsigned/range/refusal application observations; no new full/performance/size/token/theorem claim"
     }
   }
 }

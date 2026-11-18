@@ -833,10 +833,22 @@ methods cover exact diagnostics, inferred private relay, unselected invalid matc
 arms and Source-absent direct Bool wrappers. Original failed setup/receivers stay
 visible; no new full/performance claim follows.
 
-Next make these mechanisms useful through a maintained ordinary std.order
-module with self-contained min/max and equality/order/range predicates, vendored
-through the existing resolver and tested from an importing application. Freeze
-its domain/boundary expectations before implementation and use normal Source,
-package and Core paths. Avoid new compiler special cases or implicit search
-paths. Arbitrary declared-type/helper closures, effects, owning/view transport
-and native generic ABI remain separate.
+## Delivered: maintained ordinary numeric ordering
+
+The17-line [std.order](std/order.vive) module uses the existing generic machinery
+for min/max and equality/order/inclusive interval predicates with exact caller
+nominals. [Qualification](tests/stdlib/order/QUALIFIED.md) records eight focused
+methods and45 all-zero integration commands:42 Reference/84 native observations
+over14 literal rows, both Source modes and actual source-absent packages. Signed
+comparisons, full unsigned high-bit values, private domains, interval endpoints,
+false-as-value and raw/internal guard refusals qualify. No compiler special case,
+rebuild, implicit search path or new ABI is added. First API-receiver assumptions
+and corrected receipts remain separate.
+
+Next inspect copyable outcome-valued match joins beside one ordinary local
+owner, reusing the existing record-site certificate and word-vector machinery
+if its purity, exact custody and tag/padding invariants suffice. Freeze a bounded
+resource/close/refusal packet before permission. This is proposed, not delivered;
+owning carriers, policies, pending/scoped profiles and broader public owner ABI
+must retain their exclusions unless separately justified. Continue focused
+implementation and batch broad regression at stable checkpoints.

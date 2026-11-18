@@ -4228,6 +4228,13 @@ ABI, new native Bool/generic entry, resource authority or theorem is added. The
 [qualification](../../surface/tests/inference/numeric-predicates/QUALIFIED.md) keeps concrete word-wrapper observations
 separate from the predicate's Source-level intrinsic Bool contract.
 
+The maintained [Surface std.order](../../surface/std/order.vive) library uses
+ordinary exact-nominal numeric schemes and existing checked concrete workers.
+Its min/max and comparison/range functions introduce no Core primitive or ABI.
+[Application qualification](../../surface/tests/stdlib/order/QUALIFIED.md) keeps
+signed/unsigned/range/refusal observations finite and separate from the modeled
+machine theorem.
+
 Surface [S-INFER-006](../../surface/spec/SPEC.md#s-infer-006) adds intrinsic
 Bool value auxiliaries to required package numeric definitions, using existing
 Source closed-auxiliary checking. Numeric binder positions remain unchanged;
