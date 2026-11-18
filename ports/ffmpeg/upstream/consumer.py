@@ -16,7 +16,7 @@ from native_exports import locked
 from upstream.packages import find_package
 from upstream.provider_callers import active_roots, inspect_callers
 from upstream.provider_delivery import declaration, dependencies
-from upstream.provider_install import install
+from upstream.provider_install import build_standalone, install
 
 
 def load(path):
@@ -73,8 +73,7 @@ class Installation:
             result = install([package], PORT, self.link, *args, jobs, incremental=True,
                              delivery=self.manifest.get("delivery", "external"))
             return provider(result, package.feature)
-        archive = package.library(self.link, *args)
-        return {**declaration(package), "archives": [str(archive)]}
+        return build_standalone(package, PORT, self.link, *args)
 
     def stale_callers(self, record):
         """Find objects whose depfile still names an older provider installation."""

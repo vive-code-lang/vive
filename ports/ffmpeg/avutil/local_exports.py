@@ -124,6 +124,11 @@ class NativeLibrary:
     def _options(self):
         return dict(procedures=self.procedures, value_roots=self.value_roots, asm_modules=self.asm_modules)
 
+    def installed_locally(self, directory):
+        # embed_exports binds the adapter to its private workers with this macro.
+        adapter = directory / self.adapter
+        return adapter.is_file() and f'#define {self.macro} "' in adapter.read_text()
+
     def embed(self, out, native, runtime, *, incremental=True):
         return embed_exports(out / self.adapter, native, runtime, self.macro, self.header, self.groups,
                              template=self.directory / self.adapter, c_hosts=self.c_hosts,
