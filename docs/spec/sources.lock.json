@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "542d39af1c82ee0f144505c9776a32ad9877f40c",
+  "reviewed_commit": "1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3128,7 +3128,22 @@
     },
     {
       "path": "surface/tests/resources/private-match-callers/record-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/record-payload-consumers/RawMapping.lean"
+    },
+    {
+      "path": "surface/tests/resources/record-payload-consumers/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/record-payload-consumers/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/record-payload-consumers/result-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/record-payload-consumers/result-control.vive"
     }
   ],
-  "review_reason": "Review S032 private closed callers, whole-body purity and exact historical adoptions"
+  "review_reason": "Review S033 shared record payload eligibility, exact resource site checks and independent consumers"
 }

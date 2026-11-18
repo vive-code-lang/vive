@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.304 / contract 316.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `542d39af1c82ee0f144505c9776a32ad9877f40c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.304 / contract 316.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4345,6 +4345,11 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/private-match-callers/named-control.vive](../../surface/tests/resources/private-match-callers/named-control.vive) |
 | [surface/tests/resources/private-match-callers/record-candidate.vive](../../surface/tests/resources/private-match-callers/record-candidate.vive) |
 | [surface/tests/resources/private-match-callers/record-control.vive](../../surface/tests/resources/private-match-callers/record-control.vive) |
+| [surface/tests/resources/record-payload-consumers/RawMapping.lean](../../surface/tests/resources/record-payload-consumers/RawMapping.lean) |
+| [surface/tests/resources/record-payload-consumers/named-candidate.vive](../../surface/tests/resources/record-payload-consumers/named-candidate.vive) |
+| [surface/tests/resources/record-payload-consumers/named-control.vive](../../surface/tests/resources/record-payload-consumers/named-control.vive) |
+| [surface/tests/resources/record-payload-consumers/result-candidate.vive](../../surface/tests/resources/record-payload-consumers/result-candidate.vive) |
+| [surface/tests/resources/record-payload-consumers/result-control.vive](../../surface/tests/resources/record-payload-consumers/result-control.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

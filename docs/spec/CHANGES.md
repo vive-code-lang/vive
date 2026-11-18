@@ -5505,3 +5505,5 @@ Interface review at `eafe5d024d10d84c392c0eeadff3d8161ca100c6`: Review S030 one 
 Interface review at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`: Review S031 independent scalar parameter default, real declaration value-mode opt-in, exact old actor adoption, snapshots and unchanged Core transport
 
 Interface review at `542d39af1c82ee0f144505c9776a32ad9877f40c`: Review S032 private closed callers, whole-body purity and exact historical adoptions
+
+Interface review at `1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191`: Review S033 shared record payload eligibility, exact resource site checks and independent consumers
