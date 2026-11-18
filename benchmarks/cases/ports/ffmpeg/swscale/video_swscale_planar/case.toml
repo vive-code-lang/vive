@@ -8,12 +8,21 @@ evidence = "ports/ffmpeg/swscale/planar.md"
 "band.hpp" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_common/band.hpp"
 "yuv420-rgb0.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/yuv420-rgb0.input"
 "yuv420-rgb0.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/yuv420-rgb0.stock"
+"yuv420-rgb0-direct.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/yuv420-rgb0.input"
+"yuv420-rgb0-direct.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/yuv420-rgb0-direct.stock"
 "bgr24-yuv420.input" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/bgr24-yuv420.input"
 "bgr24-yuv420.stock" = "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar/bgr24-yuv420.stock"
 
 [[cases]]
 name = "swscale-planar-yuv420-rgb0"
 shape = "yuv420-rgb0"
+unit = "output pixel"
+units_per_call = 192
+probe_calls = 32
+
+[[cases]]
+name = "swscale-planar-yuv420-rgb0-direct"
+shape = "yuv420-rgb0-direct"
 unit = "output pixel"
 units_per_call = 192
 probe_calls = 32

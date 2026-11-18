@@ -1,6 +1,6 @@
 # Vive performance suite
 
-Use the suite to compare the same workload across Vive revisions and independent C++ and Rust controls. The maintained selection in [suite.toml](suite.toml) currently contains 42 native cases across 28 workloads: eight Core, 19 standard-library, one Surface, seven FFmpeg and seven DefraDB cases. The default is the curated selection. `./benchmarks/bench list '*'` lists all 117 explicitly selectable native catalog shapes, including cases outside the default. These are native timing cases, not a compile-time workload count. The launcher, not historical result counts, is the current selection authority.
+Use the suite to compare the same workload across Vive revisions and independent C++ and Rust controls. The maintained selection in [suite.toml](suite.toml) currently contains 42 native cases across 28 workloads: eight Core, 19 standard-library, one Surface, seven FFmpeg and seven DefraDB cases. The default is the curated selection. `./benchmarks/bench list '*'` lists all 118 explicitly selectable native catalog shapes, including cases outside the default. These are native timing cases, not a compile-time workload count. The launcher, not historical result counts, is the current selection authority.
 
 ```sh
 ./benchmarks/bench list

@@ -4,9 +4,13 @@ import ../../../../../../ports/ffmpeg/swscale/planar_inverse.vive
 # Y occupies 192 bytes followed by 48-byte U and V planes.
 proc planar_band in src:bytes dst:mutbytes mode:word out?:word ok = out err =
   locals yw?:word uw?:word vw?:word
-  eq mode 0 -> forward inverse
+  eq mode 0 -> forward select
+select: eq mode 2 -> direct inverse
 forward:
   call sws_planar_rgb src[0,192] src[192,48] src[240,48] dst 0 2 2 1 0 0 16 12 16 8 8 64 out ?
+  return ok
+direct:
+  call sws_planar_rgb src[0,192] src[192,48] src[240,48] dst 0 2 2 1 0 1 96 2 96 48 48 384 out ?
   return ok
 inverse: eq mode 1 ?
   call sws_rgb_planar src dst[0,192] dst[192,48] dst[240,48] 0 1 2 1 0 0 16 12 48 16 8 8 yw uw vw ?
