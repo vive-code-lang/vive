@@ -1,9 +1,13 @@
 """Install each checked FFmpeg provider with its own private include directory."""
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 import re
 import shutil
+from time import perf_counter
+
+from .provider_delivery import declaration, embed
 
 
 INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
@@ -49,17 +53,28 @@ def bind_includes(header, *search):
         header.write_text(bound)
 
 
-def install(packages, port, link, compiler, cc, runtime, jobs=1):
+def install(packages, port, link, compiler, cc, runtime, jobs=1, *, delivery="external"):
+    if delivery not in ("external", "co-compiled"):
+        raise ValueError(f"unknown provider delivery {delivery!r}")
     public = link / "provider-headers"
     public.mkdir(exist_ok=True)
     headers = defaultdict(list)
     namespaces = defaultdict(set)
     archives = {}
+    records = []
     def build(package):
         source = port / package.directory
         directory = link / "providers" / package.feature
         directory.mkdir(parents=True, exist_ok=True)
+        started = perf_counter()
         package.library(directory, compiler, cc, runtime)
+        record = declaration(package)
+        record["external_build_seconds"] = perf_counter() - started
+        if delivery == "co-compiled" and package.co_compiled:
+            started = perf_counter()
+            record["co_compiled"] = [{"caller": unit, **embed(owner, directory, compiler, runtime, port)}
+                                     for unit, owner in package.co_compiled]
+            record["local_export_seconds"] = perf_counter() - started
         for original in source.glob("*.h"):
             header = directory / original.name
             if not header.exists():
@@ -81,14 +96,15 @@ def install(packages, port, link, compiler, cc, runtime, jobs=1):
             private.update(namespace.rglob("*.h"))
         for header in private:
             bind_includes(header, include, directory, source)
-        return source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
+        return record, source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
 
     failures = []
     with ThreadPoolExecutor(max_workers=jobs) as workers:
         results = [(package.feature, workers.submit(build, package)) for package in packages]
         for feature, result in results:
             try:
-                source, entries, interface, exported_dirs, libraries = result.result()
+                record, source, entries, interface, exported_dirs, libraries = result.result()
+                records.append(record)
             except Exception as error:
                 failures.append((feature, error))
                 continue
@@ -128,3 +144,6 @@ def install(packages, port, link, compiler, cc, runtime, jobs=1):
         destination = link / name
         destination.unlink(missing_ok=True)
         destination.symlink_to(os.path.relpath(path, link))
+    manifest = {"delivery": delivery, "compiler": str(compiler), "cc": str(cc), "providers": records}
+    (link / "provider-delivery.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
