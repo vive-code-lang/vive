@@ -3,7 +3,7 @@
 The `--enable-libvive-v360` registration builds the eight interpolation windows
 and signed fixed-point tap weights in Surface. Surface traverses each worker's
 stereo views and planes, maps the pixels and clips 8- and 16-bit results. The
-adapter binds FFmpeg's signed-stride source pointers, map tables and frames.
+adapter binds FFmpeg's signed-stride plane views, map tables and frames.
 
 Surface computes rays and sample windows for all 25 output projections and
 all 24 supported input projections. The cube layouts share face selection,
@@ -13,22 +13,15 @@ pyramid use their respective atlas layouts.
 
 The registered map worker also computes the Euler rotation quaternion,
 normalizes each ray, rotates and mirrors it, flips input coordinates, fills
-the interpolation table and emits its alpha mask. The generic checked row
-is selected on all hosts in this provider.
+the interpolation table and emits its alpha mask. A specialized Surface row
+samples a bounded view of the source frame. On x86, FFmpeg can select its
+assembly row through the usual CPU dispatch.
 
-The live C boundary still negotiates pixel formats, configures projection
-options and field of view, selects callbacks, allocates and frees tables,
-partitions the geometry planes and exchanges AVFrames with the filter graph.
-It handles initialization, runtime commands and resource errors.
-
-The partial `config.vive`, `fov.vive` and `layout.vive` implement configuration
-decisions, lens calculations, resolution changes, cube options and rotation
-order. Their roots passed native source export. The registered build still
-uses the original configuration code. To continue, bind the `ff_v360_*`
-operations declared in `config.vive` to the existing context and FFmpeg
-allocator, register its root in `build.py`, replace `config_output` in the
-overlay and rerun the public comparison on both hosts. Frame delivery,
-command handling and teardown remain subsequent work.
+Configuration lives in `config.vive`, `fov.vive` and `layout.vive`. It selects
+the projection pair, computes lens angles and per-eye dimensions, validates
+cube orders, sizes each worker's maps and rebuilds those maps on a runtime
+command. The C boundary negotiates pixel formats, allocates storage,
+schedules the workers and exchanges AVFrames with the filter graph.
 
 Run `python3 -m avfilter.v360.build` with `PYTHONPATH=ports/ffmpeg` to build
 stock and selected binaries. Pass them and a real video clip to `check.py`.
@@ -36,7 +29,7 @@ Its optional `--decode` accepts a full FFmpeg build when the focused binaries
 only contain the rawvideo decoder. The comparisons use three decoded pictures,
 all input/output projection choices and interpolation modes, negative stride,
 stereo, alpha masks, runtime changes and invalid options. On an Apple M5 Max
-and an Intel Xeon Platinum 8573C, each run matched stock on 141 raw or
+and an Intel Xeon Platinum 8573C, each run matched stock on 166 raw or
 framecrc outputs from the FATE H.264 `crew_cif.nal` clip. Nine invalid
 configurations matched the stock exit status and empty stdout on each host.
 

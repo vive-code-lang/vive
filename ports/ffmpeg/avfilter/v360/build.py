@@ -1,11 +1,11 @@
 """Build the registered V360 projection filter against checked Surface workers."""
 from pathlib import Path
 
-from avfilter.registered_build import filter_library
+from avutil.local_exports import archive_exports
 from bsf import annexb_build
 
 HERE = Path(__file__).resolve().parent
-GROUPS = {"kernel": ("v360_kernel", "v360_interpolation"), "remap": ("v360_remap_row", "v360_remap_slice"),
+GROUPS = {"config": ("v360_config", "v360_order", "v360_cube_options"), "remap": ("v360_remap_row", "v360_remap_slice"),
           "project": ("v360_project",), "unproject": ("v360_unproject",),
           "cube": ("v360_cube_project", "v360_cube_unproject"),
           "atlas": ("v360_atlas_project", "v360_atlas_unproject"),
@@ -21,11 +21,18 @@ def build_library(out, core, native, cc, flags, local):
     for module, roots in GROUPS.items():
         source = HERE / (module + ".vive")
         math = (core / "std/ambient_f32.vive", core / "std/ambient_f64.vive") if module != "remap" else ()
-        conversion = (core / "std/native/float_to_int.vive",) if module == "unproject" else ()
+        conversion = (core / "std/native/float_to_int.vive",) if module in ("unproject", "cube", "atlas") else ()
         dependencies = (HERE / "cube.vive", HERE / "unproject.vive") if module == "atlas" else ()
+        if module == "config":
+            dependencies = tuple(HERE / (name + ".vive") for name in ("layout", "fov", "kernel"))
+        if module == "view":
+            dependencies = (HERE / "kernel.vive",)
         groups.append((source, roots, (source, *math, *conversion, *dependencies)))
-    return filter_library(HERE, out, native, cc, core / "runtime", groups, ("v360.h", "adapter.h"), flags,
-                          asm_modules={HERE / "unproject.vive": (core / "std/native/float_to_int.vive",)})
+    return archive_exports(out, native, core / "runtime", cc, "vive_v360.h", "libvive_v360.a", groups,
+                          ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags),
+                          headers=HERE.glob("*adapter.h"), generated_header=True,
+                          asm_modules={HERE / (name + ".vive"): (core / "std/native/float_to_int.vive",)
+                                       for name in ("unproject", "cube", "atlas")})
 
 
 def library(out, native, cc, runtime):

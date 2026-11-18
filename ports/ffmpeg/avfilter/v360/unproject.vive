@@ -215,7 +215,7 @@ fn v360_unproject u v:mutbytes, kind x_bits y_bits z_bits width height range_h r
     xx = pannini_horizontal(d,phi)?
     yy = pannini_vertical(d,theta)?
     seen = positive_depth(z)?
-    limit,zero_fraction,zero_grid = 1,1,1
+    limit,zero_grid = 1,1
   else if kind == 15 || kind == 24
     fp.from_bits field fov_v ?
     phi = longitude(x,z)?

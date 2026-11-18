@@ -2,6 +2,7 @@
 # FFmpeg v360 projection equations, Copyright (c) 2019 Eugene Lyapustin.
 import ../../../../core/std/ambient_f32.vive
 import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
 places: word
 arithmetic wrapping
 
@@ -15,7 +16,12 @@ private ambient relative_pad f32.native_expr bits(0x3f800000) - x0
 private ambient divide f32.native_expr x0 / x1
 private ambient multiply f32.native_expr x0 * x1
 private ambient projected_pixel f32.native_expr bits(0x3f000000) * from_i32(x0) * (x1 + bits(0x3f800000)) - bits(0x3f000000)
-private ambient floor_index f32.native_expr lrint(floor(x0))
+private ambient pixel_floor f32.native_expr floor(x0)
+
+private fn floor_index x:f32 -> index
+  let whole:f32
+  whole = pixel_floor(x)?
+  index = native_f32_trunc_i32(whole)?
 private ambient fraction f32.native_expr x0 - from_i32(x1)
 private ambient edge_coord f32.native_expr bits(0x40000000) * from_i32(x0) / from_i32(x1) - bits(0x3f800000)
 private ambient round_face_pixel f32.native_expr lrint(bits(0x3f000000) * from_i32(x0) * (x1 + bits(0x3f800000)))

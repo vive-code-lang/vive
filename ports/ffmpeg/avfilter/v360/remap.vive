@@ -3,38 +3,66 @@
 places: word
 arithmetic wrapping
 
-# FFmpeg's remap_line ABI supplies a pointer to the first logical row and a
-# signed byte stride. A negative offset remains within the originating frame.
-extern c source_pixel src offset bytes -> pixel = ff_v360_source_pixel
-
 private fn signed_half raw -> value = (raw ^ 32768) - 32768
 
-fn v360_remap_row dst:mutbytes, u v weights:bytes, src width stride taps bytes big
-  for x in 0..width
-    accum = 0
-    for tap in 0..taps
-      index = (x * taps + tap) * 2
-      col = signed_half(u.u16(big)[index])?
-      row = signed_half(v.u16(big)[index])?
-      offset = row * stride + col * bytes
-      pixel = source_pixel(src,offset,bytes)?
-      if taps == 1
-        accum = pixel
+# The coordinate tables are immutable for the lifetime of a configured graph.
+# Specialize the two sample widths and the four tap counts at row granularity.
+family RemapRow(name, taps, sample_width)
+  private fn {name} dst:mutbytes, u v weights src:bytes, origin width stride big
+    for x in 0..width
+      accum = 0
+      for tap in 0..taps
+        index = (x * taps + tap) * 2
+        col = signed_half(u.u16(big)[index])?
+        row = signed_half(v.u16(big)[index])?
+        offset = origin + row * stride + col * sample_width
+        if sample_width == 1
+          pixel = src[offset]
+        else
+          pixel = src.u16(big)[offset]
+        if taps == 1
+          accum = pixel
+        else
+          coefficient = signed_half(weights.u16(big)[index])?
+          accum += coefficient * pixel
+      if taps > 1
+        if accum & 0x80000000
+          accum = 0
+        else
+          accum = min((accum & 0x7fffffff) >> 14,(1 << (sample_width * 8)) - 1)
+      if sample_width == 1
+        dst[x] = accum
       else
-        coefficient = signed_half(weights.u16(big)[index])?
-        accum += coefficient * pixel
-    if taps > 1
-      if accum & 0x80000000
-        accum = 0
-      else
-        accum = (accum & 0x7fffffff) >> 14
-        ceiling = (1 << (bytes * 8)) - 1
-        if accum > ceiling
-          accum = ceiling
-    if bytes == 1
-      dst[x] = accum
+        dst.u16(big)[x * 2] = accum
+
+instantiate RemapRow(near8,1,1)
+instantiate RemapRow(linear8,4,1)
+instantiate RemapRow(quadratic8,9,1)
+instantiate RemapRow(cubic8,16,1)
+instantiate RemapRow(near16,1,2)
+instantiate RemapRow(linear16,4,2)
+instantiate RemapRow(quadratic16,9,2)
+instantiate RemapRow(cubic16,16,2)
+
+fn v360_remap_row dst:mutbytes, u v weights src:bytes, origin width stride taps bytes big
+  if bytes == 1
+    if taps == 1
+      invoke near8 dst u v weights src origin width stride big ?
+    else if taps == 4
+      invoke linear8 dst u v weights src origin width stride big ?
+    else if taps == 9
+      invoke quadratic8 dst u v weights src origin width stride big ?
     else
-      dst.u16(big)[x * 2] = accum
+      invoke cubic8 dst u v weights src origin width stride big ?
+  else
+    if taps == 1
+      invoke near16 dst u v weights src origin width stride big ?
+    else if taps == 4
+      invoke linear16 dst u v weights src origin width stride big ?
+    else if taps == 9
+      invoke quadratic16 dst u v weights src origin width stride big ?
+    else
+      invoke cubic16 dst u v weights src origin width stride big ?
 
 # A worker is invoked once per slice, with an independent remap table for
 # each plane geometry. The host binds the AVFrame and per-slice table views.

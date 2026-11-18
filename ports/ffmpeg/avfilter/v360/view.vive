@@ -89,7 +89,7 @@ private fn transform q mirrors:bytes, xb yb zb dx dy big -> ox oy oz
 
 extern c project ctx i j width height -> x y z visible = ff_v360_project_view
 extern c noescape unproject ctx x y z width height flipped edit xy:mutbytes -> du dv visible = ff_v360_unproject_view
-extern c noescape kernel xy:bytes, edit u v k scratch:mutbytes, method du dv big = vive_v360_kernel
+import kernel.vive
 
 private fn flip xy:mutbytes, width height hflip vflip big
   if hflip
@@ -120,7 +120,7 @@ fn v360_map_plane u v k mask xy scratch:mutbytes, q mirrors:bytes, ctx first las
       kat,ksize = 0,0
       if method
         kat,ksize = at,span
-      invoke kernel xy u[at,span] v[at,span] k[kat,ksize] scratch method du dv big ?
+      invoke v360_kernel xy u[at,span] v[at,span] k[kat,ksize] scratch method du dv big ?
       if mask.len
         pixel = (j - first) * width + i
         alpha = out_valid & in_valid
