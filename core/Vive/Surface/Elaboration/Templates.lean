@@ -182,8 +182,12 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
           (fn.result matches some (.named _)) && (fn.body matches .statements _) &&
           fn.params.all (fun p => p.mode == .value && p.type.isSome) do
         failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one numeric binder and explicit value contracts"
-      unless fn.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) do
-        failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter"
+      let resultType : Option Ty <- match fn.result with
+        | some (.named name) =>
+          if name.text == binder.text then pure none
+          else if name.text == "Bool" && !env.declared name.text then pure (some (.named "Bool"))
+          else failAt path name.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
+        | _ => failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
       let mut parameterTypes := #[]
       for p in fn.params do
         let some ref := p.type | unreachable!
@@ -204,7 +208,7 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
             unless (name == "Bool" && !env.declared name) || publicNames.contains name do
               failAt path p.name.toSite "S_VISIBILITY" s!"public signature exposes private type {name}"
         parameterTypes := parameterTypes.push (some closed)
-      let template : NumericTemplate := {path,decl,binder,arity := fn.params.size,parameterTypes}
+      let template : NumericTemplate := {path,decl,binder,arity := fn.params.size,parameterTypes,resultType}
       discard <| shape template
       templates := templates.insert decl.name.text template
   -- Instantiation cannot retroactively choose monomorphic helper contracts.

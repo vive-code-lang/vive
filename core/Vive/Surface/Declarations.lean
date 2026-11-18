@@ -197,8 +197,10 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
     for p in params do
       unless p.mode == .value && p.type.isSome do
         parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit contracts and value access"
-    unless (match result with | some (.named ty) => ty.text == binder.text | _ => false) do
-      parseError binder "S_UNSUPPORTED" "numeric template result must be its explicit type parameter"
+    unless (match result with
+        | some (.named ty) => ty.text == binder.text || ty.text == "Bool"
+        | _ => false) do
+      parseError binder "S_UNSUPPORTED" "numeric template result must be its type parameter or intrinsic Bool"
     unless (← peek).text == "{" do
       parseError (← peek) "S_UNSUPPORTED" "numeric template headers require an ordinary body without effects or provider binding"
   let effectStart ← peek

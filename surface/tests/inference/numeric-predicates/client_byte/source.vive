@@ -1,0 +1,6 @@
+module client;
+import predicate_library.predicates as p;
+pub domain Byte=0..255;
+pub domain Bit=0..1;
+relay(a,b) { return p.less(a,b); }
+pub run_less(a:Byte,b:Byte)->Bit { if relay(a,b) { return 1; } return 0; }

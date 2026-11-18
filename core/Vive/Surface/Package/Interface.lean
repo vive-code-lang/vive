@@ -92,12 +92,14 @@ private def schemeHeader (path : String) (source : ParsedModule) : Result Decl :
   let .function f := d.value | throw s!"{path}: expected a Source scheme definition"
   let #[binder] := f.typeParameters | throw s!"{path}: expected one numeric binder"
   unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
-      f.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) &&
+      f.result.any (fun t => match t with
+        | .named n => n.text == binder.text || n.text == "Bool"
+        | _ => false) &&
       f.params.all (fun p => p.mode == .value &&
         p.type.any (fun t => match t with
           | .named n => n.text == binder.text || n.text == "Bool"
           | _ => false)) do
-    throw s!"{path}: package schemes require a public pure Source definition with binder or Bool inputs"
+    throw s!"{path}: package schemes require a pure public Source definition with binder/Bool inputs and result"
   discard <| Elaboration.Templates.collect #[(path,source)] {} (.ofList [d.name.text])
   return d
 

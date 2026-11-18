@@ -1,0 +1,2 @@
+module unused_public_predicate;
+pub same[T](a:T,b:T)->Bool { return a==b; }

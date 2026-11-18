@@ -1,0 +1,4 @@
+module lexical_bool_control;
+pub domain Count=0..9;
+numeric_identity[Bool](value:Bool)->Bool { return value; }
+pub run(a:Count,b:Count)->Count { return numeric_identity(a); }

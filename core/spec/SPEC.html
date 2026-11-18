@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.294 / contract 306<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a863adadc2f120b92ae60f4691ac92019b92be0f">a863ada</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.295 / contract 307<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/3629b7f03b1e25c38efacc07b3abc360b6350bcd">3629b7f</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -411,7 +411,9 @@ No broader resource, native refinement or performance claim follows.</p>
 selects an exact match result type when the existing context cell is ungrounded.
 After one scrutinee check, a bounded arm-root scan reads actual ground local or
 payload types, explicit record/domain constructors, non-template helper result
-signatures and builtin Bool literals. Payload names shadow outer names in their
+signatures and builtin Bool literals. S-INFER-007 adds lookup of checked
+fixed-Bool predicate metadata without requesting an instance. Payload names
+shadow outer names in their
 actual arm. Numeric literals, recursive speculation, generic requests and later
 uses cannot supply a nominal default. Ground conflicts refuse S_TYPE; absence
 refuses S_INFERENCE. Every arm then passes ordinary checking once against the
@@ -5634,6 +5636,72 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <tr>
 <td><a href="../../surface/tests/inference/package-bool-auxiliaries/library/source.vive">surface/tests/inference/package-bool-auxiliaries/library/source.vive</a></td>
 </tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/client_byte/source.vive">surface/tests/inference/numeric-predicates/client_byte/source.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/client_count/source.vive">surface/tests/inference/numeric-predicates/client_count/source.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/DeclaredBool.lean">surface/tests/inference/numeric-predicates/controls/DeclaredBool.lean</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/DeclaredBoolCorrected.lean">surface/tests/inference/numeric-predicates/controls/DeclaredBoolCorrected.lean</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/ambiguous-literals.vive">surface/tests/inference/numeric-predicates/controls/ambiguous-literals.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/bool-body-type-error.vive">surface/tests/inference/numeric-predicates/controls/bool-body-type-error.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/bool-for-numeric.vive">surface/tests/inference/numeric-predicates/controls/bool-for-numeric.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/equal-range-nominals.vive">surface/tests/inference/numeric-predicates/controls/equal-range-nominals.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/explicit.vive">surface/tests/inference/numeric-predicates/controls/explicit.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/fixed-domain-result.vive">surface/tests/inference/numeric-predicates/controls/fixed-domain-result.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/lexical-bool-existing.vive">surface/tests/inference/numeric-predicates/controls/lexical-bool-existing.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/lexical-bool-zero-existing.vive">surface/tests/inference/numeric-predicates/controls/lexical-bool-zero-existing.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/match-anchor-corrected.vive">surface/tests/inference/numeric-predicates/controls/match-anchor-corrected.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/match-anchor.vive">surface/tests/inference/numeric-predicates/controls/match-anchor.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/numeric-result-context.vive">surface/tests/inference/numeric-predicates/controls/numeric-result-context.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/only-bool-auxiliary.vive">surface/tests/inference/numeric-predicates/controls/only-bool-auxiliary.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/private-schemes.vive">surface/tests/inference/numeric-predicates/controls/private-schemes.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/source-schemes.vive">surface/tests/inference/numeric-predicates/controls/source-schemes.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/unused-private-predicate.vive">surface/tests/inference/numeric-predicates/controls/unused-private-predicate.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive">surface/tests/inference/numeric-predicates/controls/unused-public-predicate.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive">surface/tests/inference/numeric-predicates/controls/zero-numeric-inputs.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/inference/numeric-predicates/library/source.vive">surface/tests/inference/numeric-predicates/library/source.vive</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end -->
@@ -5727,10 +5795,25 @@ compact keys remain omitted and canonical API annotation semantics are unchanged
 Existing frames, call checking, package cache identity and native authority remain
 unchanged. No Core instruction, ABI, generic native entry or theorem is added.
 See <a href="../../surface/tests/queries/package-signatures/QUALIFIED.md">qualification</a> for exact pins and pending checks.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-infer-007">S-INFER-007</a> permits numeric
+templates to return unshadowed intrinsic Bool under existing private, public
+Source and required package profiles. Numeric request inference and fixed Bool
+expression type remain separate; Bool context cannot select T or create a
+numeric default. Lexical binder Bool priority, exact nominal instance keys,
+finite budgets and closure/effect/custody checks remain authoritative.</p>
+<p>Checked predicate-result metadata may supply an existing S022 match-arm Bool
+anchor without speculative instance requests. Ordinary checking still determines
+numeric T and checks every demanded body, including unselected arms. Required
+package definitions and query/API schema use existing paths; consumer physical
+names, local routing and logical cache invalidation remain. No Core instruction,
+ABI, new native Bool/generic entry, resource authority or theorem is added. The
+<a href="../../surface/tests/inference/numeric-predicates/QUALIFIED.md">qualification</a> keeps concrete word-wrapper observations
+separate from the predicate's Source-level intrinsic Bool contract.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-infer-006">S-INFER-006</a> adds intrinsic
 Bool value auxiliaries to required package numeric definitions, using existing
-Source closed-auxiliary checking. Numeric binder positions and the exact binder
-result remain unchanged; a binder named Bool retains lexical priority. Bool
+Source closed-auxiliary checking. Numeric binder positions remain unchanged;
+results stay exactly the binder except for S-INFER-007 intrinsic Bool predicates.
+A binder named Bool retains lexical priority. Bool
 values do not add instance-key dimensions, numeric defaults, payload fields or
 native generic entries. Other type/helper/import/provider/effect/owner/view
 closures remain excluded from this transport.</p>
@@ -5742,12 +5825,13 @@ compute Bool internally; they do not qualify a new raw native Bool parameter.
 No Core instruction, ABI, authority or theorem changes.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-infer-005">S-INFER-005</a> transports a
 self-contained pure all-T numeric definition as required logical package
-interface content, with only the S-INFER-006 intrinsic Bool input extension. The ordinary Source parser/preflight revalidates each row's
+interface content, with only the S-INFER-006 intrinsic Bool input and
+S-INFER-007 fixed intrinsic Bool result extensions. The ordinary Source parser/preflight revalidates each row's
 name, canonical declaring origin and definition before demand; optional summaries
 or disabled concrete body publication do not remove it. Multiple rows and
 independent ordinary types/members may coexist, but each row contains only its
 one supported definition. Existing helper/import/provider/effect, non-Bool
-auxiliary, non-binder result and owning/view closures remain excluded from this
+auxiliary, other non-binder result and owning/view closures remain excluded from this
 transport.</p>
 <p>Consumers instantiate exact checked concrete Source bodies with consumer-specific
 physical worker names in local source units. Canonical scheme identity is
@@ -5781,7 +5865,8 @@ remain separate Source API metadata, with unused dependent body typing explicitl
 deferred after name/type/call/purity/cycle preflight; every demanded body is
 checked. Private unused templates retain their refusal. Explicit value parameters may use the binder or a
 closed Bool/numeric-domain contract. Each occurrence has a fresh numeric T cell
-only for binder positions and result; closed auxiliary cells keep their own
+only for binder positions and binder-dependent results; S-INFER-007 predicate
+results have a separate fixed intrinsic Bool cell. Closed auxiliary cells keep their own
 exact contracts and ordinary name/type checks. Instance keys remain defining
 declaration plus nominal T, and exact identity survives equal bounds. The original call graph remains acyclic with depth 12,
 and every requested body is checked under its own closed domain. Explicit
@@ -5797,7 +5882,7 @@ changes no Core instruction or ABI, and does not admit generic outcome entries.
 Concrete native APIs, guards, inline/shared workers and native word
 transport are unchanged; Source scheme/header metadata grants no native entry.
 S-INFER-005 separately admits required self-contained all-T package definitions,
-with only S-INFER-006 intrinsic Bool auxiliaries;
+with only S-INFER-006 intrinsic Bool auxiliaries and S-INFER-007 fixed Bool results;
 other compiled-package/archive scheme closures remain excluded. This adds no Core
 instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word
@@ -6339,5 +6424,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a863adadc2f120b92ae60f4691ac92019b92be0f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 3629b7f03b1e25c38efacc07b3abc360b6350bcd -->
 </body></html>

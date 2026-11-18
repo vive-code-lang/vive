@@ -1,0 +1,2 @@
+module unused_private_predicate;
+same[T](a:T,b:T)->Bool { return a==b; }

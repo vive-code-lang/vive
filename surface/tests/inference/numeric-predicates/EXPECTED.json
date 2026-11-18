@@ -1,0 +1,573 @@
+{
+  "schema": "proposed-numeric-predicate-result-manual-packet-1",
+  "status": "PREIMPLEMENTATION SCRATCH; no Source/Core/Reference/native execution by this agent",
+  "oracle": "Manual equality, strict order and inclusive interval [1,upper]; Boolean false is native outer true with word0, distinct from raw contract refusal.",
+  "contexts": [
+    {
+      "id": "count-equality-true",
+      "package": "client_count",
+      "entry": "client.run_same",
+      "source_entry": "run_same",
+      "symbol": "vive_predicate_same",
+      "inputs": [
+        2,
+        2
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "count-equality-false-is-value",
+      "package": "client_count",
+      "entry": "client.run_same",
+      "source_entry": "run_same",
+      "symbol": "vive_predicate_same",
+      "inputs": [
+        2,
+        3
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "byte-less-true",
+      "package": "client_byte",
+      "entry": "client.run_less",
+      "source_entry": "run_less",
+      "symbol": "vive_predicate_less",
+      "inputs": [
+        17,
+        255
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "byte-less-false-is-value",
+      "package": "client_byte",
+      "entry": "client.run_less",
+      "source_entry": "run_less",
+      "symbol": "vive_predicate_less",
+      "inputs": [
+        255,
+        17
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "range-upper-inclusive",
+      "package": "client_count",
+      "entry": "client.run_within",
+      "source_entry": "run_within",
+      "symbol": "vive_predicate_within",
+      "inputs": [
+        5,
+        5
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "range-below-fixed-lower",
+      "package": "client_count",
+      "entry": "client.run_within",
+      "source_entry": "run_within",
+      "symbol": "vive_predicate_within",
+      "inputs": [
+        0,
+        5
+      ],
+      "outer": true,
+      "words": [
+        0
+      ]
+    },
+    {
+      "id": "caller-private-exact-predicate-instance",
+      "package": "client_count",
+      "entry": "client.run_private",
+      "source_entry": "run_private",
+      "symbol": "vive_predicate_private",
+      "inputs": [
+        4,
+        4
+      ],
+      "outer": true,
+      "words": [
+        1
+      ]
+    },
+    {
+      "id": "raw-count-input-refusal",
+      "package": "client_count",
+      "entry": "client.run_same",
+      "source_entry": "run_same",
+      "symbol": "vive_predicate_same",
+      "inputs": [
+        10,
+        0
+      ],
+      "outer": false,
+      "words": [],
+      "pointer_output": "untouched sentinel and adjacent canaries"
+    }
+  ],
+  "old_gate": {
+    "predicate_source": "expected refusal for public and private Source scheme treatments: current parser requires the explicit binder result",
+    "predicate_package_producer": "same parser refusal before artifact generation",
+    "explicit_control": "expected admission; ordinary existing Bool-returning scalar procedures",
+    "lexical_bool_existing": "expected admission; numeric binder literally named Bool retains numeric Count result7 for inputs[7,1]",
+    "lexical_bool_zero_existing": "expected admission; existing numeric result context Count determines binder Bool; result0",
+    "diagnostics": "Root captures actual exit/message; no guessed new diagnostic code or native event is frozen here"
+  },
+  "source_only_controls": [
+    {
+      "source": "controls/match-anchor.vive",
+      "expected": "admit exact Bool arm-root metadata over actual named sum Choice; no template demand during anchor scan, no T from Bool; both arms demand Count normally"
+    },
+    {
+      "source": "controls/unused-public-predicate.vive",
+      "expected": "deferred public zero-instance admission after ordinary lexical/shape/purity preflight"
+    },
+    {
+      "source": "controls/unused-private-predicate.vive",
+      "expected": "existing unused private template refusal remains"
+    },
+    {
+      "source": "controls/lexical-bool-existing.vive",
+      "inputs": [
+        7,
+        1
+      ],
+      "outer": true,
+      "words": [
+        7
+      ],
+      "expected": "lexical binder classification wins over intrinsic Bool result spelling"
+    },
+    {
+      "source": "controls/lexical-bool-zero-existing.vive",
+      "inputs": [],
+      "outer": true,
+      "words": [
+        0
+      ],
+      "expected": "old binder-result context inference remains available"
+    },
+    {
+      "source": "controls/DeclaredBool.lean",
+      "expected": "raw collector refuses declared Bool fixed result but preserves numeric binder literally named Bool; programmatic env hits guard that source parser normally prevents"
+    }
+  ],
+  "refusals": [
+    "ambiguous-literals.vive: no unique T from literals or Bool result context",
+    "zero-numeric-inputs.vive: fixed Bool result cannot select a numeric T",
+    "only-bool-auxiliary.vive: fixed Bool actual/result cannot select T",
+    "numeric-result-context.vive: predicate Bool is not converted to Count",
+    "bool-for-numeric.vive: numeric binder cannot instantiate at intrinsic Bool",
+    "equal-range-nominals.vive: same bounds do not merge Count/Other identities",
+    "bool-body-type-error.vive: demanded Count instance must return Bool rather than its numeric input",
+    "fixed-domain-result.vive: fixed numeric-domain result remains outside selected result profile"
+  ],
+  "phases": [
+    "old-gate Source/package baseline plus unchanged monomorphic and lexical-binder controls",
+    "Source candidate/API/signature/context, with both standalone call modes where supported",
+    "zero-demand package producer check/pack; required Bool-result definitions survive without optional summaries",
+    "provider source absent: artifact-only Count/Byte clients cold/warm admission and actual concrete exports",
+    "batched Reference/native observations against same fixed contexts; actual host headers inspected first"
+  ],
+  "abi": [
+    "All main wrappers take two scalar inputs and return explicit numeric Bit0..1; actual generic predicate helpers still return intrinsic Bool internally",
+    "Package uses module.member and has no --calls option",
+    "Use generated headers; no C prototype or generic native entry is invented",
+    "Source O0/O2 or package profile repetitions are observations of these same eight histories",
+    "Existing package ProbeABI accepts word results, so the packet deliberately does not claim a direct Bool host-export route"
+  ],
+  "limits": [
+    "No representative numeric domain, literal default, new type closure/schema, extra binder, wider result shape, owner/view/provider/effect permission, native theorem or gain claim",
+    "Template instance key stays declaration/exact numeric T; fixed result metadata is not a specialization argument",
+    "Known Bool result does not ground numeric inputs; binder-valued results retain existing numeric context inference"
+  ],
+  "source_treatments": {
+    "public": {
+      "source": "controls/source-schemes.vive",
+      "module": "predicate_source_control"
+    },
+    "private": {
+      "source": "controls/private-schemes.vive",
+      "module": "predicate_private_control"
+    },
+    "monomorphic": {
+      "source": "controls/explicit.vive",
+      "module": "predicate_explicit_control"
+    }
+  },
+  "selected_api_literals": {
+    "public": {
+      "run_same": {
+        "profile": "scalar-0",
+        "module": "predicate_source_control",
+        "functions": {
+          "run_same": {
+            "parameters": [
+              [
+                "a",
+                "Count"
+              ],
+              [
+                "b",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      },
+      "run_less": {
+        "profile": "scalar-0",
+        "module": "predicate_source_control",
+        "functions": {
+          "run_less": {
+            "parameters": [
+              [
+                "a",
+                "Byte"
+              ],
+              [
+                "b",
+                "Byte"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Byte": [
+            0,
+            255
+          ]
+        }
+      },
+      "run_within": {
+        "profile": "scalar-0",
+        "module": "predicate_source_control",
+        "functions": {
+          "run_within": {
+            "parameters": [
+              [
+                "value",
+                "Count"
+              ],
+              [
+                "upper",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      },
+      "run_private": {
+        "profile": "scalar-0",
+        "module": "predicate_source_control",
+        "functions": {
+          "run_private": {
+            "parameters": [
+              [
+                "a",
+                "Count"
+              ],
+              [
+                "b",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      }
+    },
+    "private": {
+      "run_same": {
+        "profile": "scalar-0",
+        "module": "predicate_private_control",
+        "functions": {
+          "run_same": {
+            "parameters": [
+              [
+                "a",
+                "Count"
+              ],
+              [
+                "b",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      },
+      "run_less": {
+        "profile": "scalar-0",
+        "module": "predicate_private_control",
+        "functions": {
+          "run_less": {
+            "parameters": [
+              [
+                "a",
+                "Byte"
+              ],
+              [
+                "b",
+                "Byte"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Byte": [
+            0,
+            255
+          ]
+        }
+      },
+      "run_within": {
+        "profile": "scalar-0",
+        "module": "predicate_private_control",
+        "functions": {
+          "run_within": {
+            "parameters": [
+              [
+                "value",
+                "Count"
+              ],
+              [
+                "upper",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      },
+      "run_private": {
+        "profile": "scalar-0",
+        "module": "predicate_private_control",
+        "functions": {
+          "run_private": {
+            "parameters": [
+              [
+                "a",
+                "Count"
+              ],
+              [
+                "b",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      }
+    },
+    "monomorphic": {
+      "run_same": {
+        "profile": "scalar-0",
+        "module": "predicate_explicit_control",
+        "functions": {
+          "run_same": {
+            "parameters": [
+              [
+                "a",
+                "Count"
+              ],
+              [
+                "b",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      },
+      "run_less": {
+        "profile": "scalar-0",
+        "module": "predicate_explicit_control",
+        "functions": {
+          "run_less": {
+            "parameters": [
+              [
+                "a",
+                "Byte"
+              ],
+              [
+                "b",
+                "Byte"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Byte": [
+            0,
+            255
+          ]
+        }
+      },
+      "run_within": {
+        "profile": "scalar-0",
+        "module": "predicate_explicit_control",
+        "functions": {
+          "run_within": {
+            "parameters": [
+              [
+                "value",
+                "Count"
+              ],
+              [
+                "upper",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      },
+      "run_private": {
+        "profile": "scalar-0",
+        "module": "predicate_explicit_control",
+        "functions": {
+          "run_private": {
+            "parameters": [
+              [
+                "a",
+                "Count"
+              ],
+              [
+                "b",
+                "Count"
+              ]
+            ],
+            "result": "Bit"
+          }
+        },
+        "domains": {
+          "Bit": [
+            0,
+            1
+          ],
+          "Count": [
+            0,
+            9
+          ]
+        }
+      }
+    }
+  },
+  "api_comparison": "Compare these independently fixed selected API fields; fingerprint is observed separately, never regenerated into these literals. Selecting a concrete wrapper does not publish its private Secret type."
+}

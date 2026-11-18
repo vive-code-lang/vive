@@ -820,9 +820,23 @@ headers, nominal distinctions, raw output guards and unchanged instance counts.
 An additive four-method check covers a numeric binder named Bool. Broader full
 regression stays batched; no performance or size claim follows.
 
-Next support reusable numeric predicates returning intrinsic Bool, with T
-inferred only from exact numeric inputs rather than the result. Review every
-request/result-context seam and freeze independent monomorphic, Source-scheme
-and source-absent package histories before broadening permission. The predicate
-slice is proposed, not implemented. Arbitrary declared-type/helper closures,
-effects, owning/view transport and native generic ABI remain separate.
+## Delivered: input-grounded numeric predicates
+
+S-INFER-007 adds private/public Source and required package schemes returning
+intrinsic Bool, separating numeric T requests from fixed expression results in
+both ordinary checking and private-signature discovery. Existing exact nominal
+keys and finite budgets stay. [Qualification](tests/inference/numeric-predicates/QUALIFIED.md)
+records all-five build0, corrected34 focused methods,79 main commands with
+56Reference/112native observations over eight independent histories, and a
+14-command direct logical Bool supplement over three reused histories. Final5
+methods cover exact diagnostics, inferred private relay, unselected invalid match
+arms and Source-absent direct Bool wrappers. Original failed setup/receivers stay
+visible; no new full/performance claim follows.
+
+Next make these mechanisms useful through a maintained ordinary std.order
+module with self-contained min/max and equality/order/range predicates, vendored
+through the existing resolver and tested from an importing application. Freeze
+its domain/boundary expectations before implementation and use normal Source,
+package and Core paths. Avoid new compiler special cases or implicit search
+paths. Arbitrary declared-type/helper closures, effects, owning/view transport
+and native generic ABI remain separate.

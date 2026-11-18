@@ -1,0 +1,3 @@
+module zero_numeric_inputs;
+pub zero[T]()->Bool { return true; }
+pub run()->Bool { return zero(); }

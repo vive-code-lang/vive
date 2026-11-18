@@ -1,0 +1,13 @@
+module match_anchor_control;
+pub domain Count=0..9;
+pub sum Choice { Left(Count), Right(Count) }
+pub same[T](a:T,b:T)->Bool { return a==b; }
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub within[T](value:T,low:T,high:T)->Bool { return low<=value && value<=high; }
+pub run(input:Choice,limit:Count)->Bool {
+    answer := match input {
+        Left(value) => less(value,limit),
+        Right(value) => same(value,limit)
+    };
+    return answer;
+}
