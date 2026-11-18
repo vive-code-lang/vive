@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 284 / contract 296 — pure scalar sites over ordinary duty lists
+
+S-OUTCOME-019 removes only the scalar match's extra zero/one count fence.
+Every already-admitted duty must satisfy the unchanged ordinary local finalizable
+predicate, and the complete ordered state stays exact across scrutinee and every
+arm. S018 purity, caller boundaries, cleanup snapshots and all exclusions remain.
+Ordinary owner limit of four and actual existing profiles, including the prior count-four
+adoption, are unchanged. No Core instruction, emitter, owner ABI or grant changes.
+Both references, VC-003/004 and predecessor/development mirrors preserve the
+original S018 cohort/pins and publication-only native boundary.
+
+The eight-file packet at `11702a171` passes its 16-status old-tools baseline. Implementation/tools `7cc997c4c` passes the all-five build and explicit unchecked/mapping-only rejection. The corrected 94-method focused run at `20445bb86` exits 0 after recognizing the earlier count-four adoption; its original failed expectation remains preserved. At source `e51c7eb42` / tools `7cc997c4c`, the runtime exits 0 with 132 commands: 131 admissions/executions and one required missing-foreign-grant refusal. Across the same eight contextual histories, both treatments and call modes produce 32 Reference and 64 native observations at O0/O2. Complete frozen values, trap raw sentinels, ordered close events, finalization counts and live arrays agree. All eight owned ELFs are retired and absent. Two earlier receiver failures remain separate: a module-wide API query against a selected-entry literal, then duplicate private generated variants when importing independently emitted modules together. Receiver-only fixes query each exact entry and export each independently admitted module without rewriting generated code or output oracles. The earlier 2964-method full pass at source `f456bc5b3` / tools `99d3ae6a1` predates this feature, lazy header collection and the later Core integration; it is not a fresh full pass for ordinary duty-list matches.
+Eight independent contextual histories and an unchanged physical file observer
+are frozen, but observer availability alone is not native qualification. No
+unbounded resource, native theorem, speed/size/token or whole-agent claim follows.
+
 ## Draft 283 / contract 295 — local private word-call graphs
 
 S-FRAME-001 extends private word-input equality inference to local acyclic direct
