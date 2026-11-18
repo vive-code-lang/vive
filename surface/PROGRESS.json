@@ -90,7 +90,8 @@
     "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021).",
     "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification).",
     "Closed copyable Result/named-outcome match joins share exact field/result predicates, complete vacant vectors, active-field and zero-padding guards; resource graphs and nested outcomes remain excluded (S-OUTCOME-023).",
-    "Internally certified copyable record match results beside at most one ordinary policy-free local owner; complete snapshots and actual file cleanup qualify in four contexts, while larger/scoped/tagged-resource profiles remain excluded (S-OUTCOME-024)."
+    "Internally certified copyable record match results beside at most one ordinary policy-free local owner; complete snapshots and actual file cleanup qualify in four contexts, while larger/scoped/tagged-resource profiles remain excluded (S-OUTCOME-024).",
+    "Closed compound match joins retain already admitted standalone non-count/non-loop keep/replace scopes using the existing checked profile and cleanup machinery (S-OUTCOME-027)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -105,7 +106,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify compound joins within existing checked failure-policy scopes without introducing a new lowering mechanism.",
+  "next_milestone": "Compose compound joins with already admitted modular non-count/non-loop failure scopes, retaining exact canonical origins and default-route denial.",
   "milestones": [
     {
       "id": "S0",
@@ -608,164 +609,110 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S026 complete ordered ordinary compound duties focused/reference/native qualified; D297/C309. Publish then inspect existing FailureScopes composition.",
-    "implementation_revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-    "frozen_packet_revision": "730801310fe22c9b9d539323b0d5b79f4f2e0966",
+    "status": "S027 standalone compound failure scopes qualified; D298/C310. Continue modular composition with focused checks.",
+    "implementation_revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
+    "frozen_packet_revision": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
+    "additive_contract_revision": "a13cabbefda33268b64182b189600a60ac1f09cc",
+    "qualification_source_revision": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
     "checks": {
       "baseline": {
         "actual_exit": 0,
-        "commands": 22,
-        "source": "730801310fe22c9b9d539323b0d5b79f4f2e0966",
-        "tools_source": "474f4763efe7c404e46836884e429f6ead72893e"
+        "commands": 25,
+        "source": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
+        "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015"
+      },
+      "adoption_baseline": {
+        "actual_exit": 0,
+        "rows": [
+          {
+            "id": "resource-graph-compound-join",
+            "control": "admit",
+            "candidate": "S_UNSUPPORTED"
+          },
+          {
+            "id": "resource-graph-outcome-result",
+            "control": "admit",
+            "candidate": "S_UNSUPPORTED"
+          }
+        ],
+        "source": "cddbef88f50a16ec9d62dd71d0446ed14220c1ea",
+        "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "source_working_patch_present_but_targets_unrebuilt": true
       },
       "build": {
-        "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
         "tools_source_declared": null,
-        "argv": [
-          ".venv/bin/python",
-          "dev",
-          "--lake",
-          "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
-          "build"
-        ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 88.11106588499388,
-        "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "seconds": 103.45276971202111,
+        "head_after": "f536b14a56d68b408a6f28dc52177428eae663fc",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
+      "focused_first": {
+        "revision": "f536b14a56d68b408a6f28dc52177428eae663fc",
+        "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
+        "actual_exit": 1,
+        "timeout_or_interrupt": false,
+        "seconds": 17.68390665098559,
+        "head_after": "f536b14a56d68b408a6f28dc52177428eae663fc",
+        "methods": 47,
+        "unittest_seconds": 17.449,
+        "status": "failed"
+      },
       "focused": {
-        "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_ordered_compound_sites",
-          "surface.tests.component.test_resource_outcome_sites",
-          "surface.tests.component.test_resource_record_sites",
-          "surface.tests.component.test_outcome_match_value",
-          "surface.tests.component.test_unchanged_scalar_match"
-        ],
+        "revision": "a13cabbefda33268b64182b189600a60ac1f09cc",
+        "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 10.987799621012527,
-        "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "methods": 18,
-        "unittest_seconds": 10.79,
+        "seconds": 15.90917278098641,
+        "head_after": "a13cabbefda33268b64182b189600a60ac1f09cc",
+        "methods": 47,
+        "unittest_seconds": 15.734,
         "status": "passed"
       },
       "runtime": {
-        "status": "passed",
-        "actual_exit": 0,
-        "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "seconds": 154.39014420000603,
-        "counts": {
-          "commands": 208,
-          "expected_exit0": 208,
-          "Reference": 48,
-          "native": 96,
-          "maps": 24,
-          "ELFs": 24,
-          "contextual_histories": 12
-        },
-        "retired_absent": true
-      },
-      "smoke": {
-        "actual_exit": 0,
-        "source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "commands": 5,
-        "row": "record-full-selected-trap",
-        "observed": {
-          "status": "trap",
-          "words": [],
-          "raw_words": [
-            987654321,
-            987654322
-          ],
-          "events": [
-            "open:A:ok:1",
-            "open:B:ok:2",
-            "close:B:ok:0",
-            "close:A:ok:0"
-          ],
-          "finalizations": [
-            1,
-            1,
-            0,
-            0
-          ],
-          "live": [
-            false,
-            false,
-            false,
-            false
-          ]
-        },
-        "new_histories": 0,
-        "retired_allocated": 24576,
-        "seconds": 0.39243248698767275
-      },
-      "full": {
-        "status": "previous3016 full predates S026",
-        "source": "84a5c7127a78f91476884c850093f29f6ec4be35",
-        "tools": "474f4763efe7c404e46836884e429f6ead72893e"
-      },
-      "latest_accumulated_full": {
-        "actual_exit": 0,
-        "source": "84a5c7127a78f91476884c850093f29f6ec4be35",
-        "tools_source": "474f4763efe7c404e46836884e429f6ead72893e",
-        "methods": 3016,
-        "failures": 0,
-        "errors": 0,
-        "skips": 0,
-        "events": 9048,
-        "unique_ids": 3016,
-        "tools_unchanged": true,
-        "unittest_seconds": 709.08,
-        "suite_seconds": 712.8176588429487,
-        "supervisor_seconds": 717.1136576140416,
-        "cargo_target_created": false,
-        "cargo_target": "/tmp/vive-surface-batch-full-numeric-outcome-20261118/cargo-target",
-        "ledger_sha256": "6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec"
-      },
-      "intake": {
-        "revision": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
-        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
-        "argv": [
-          ".venv/bin/python",
-          "-m",
-          "unittest",
-          "surface.tests.component.test_ordered_compound_sites"
-        ],
+        "revision": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
+        "tools_source_declared": "f536b14a56d68b408a6f28dc52177428eae663fc",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 1.8949802460265346,
-        "head_after": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
-        "methods": 3,
-        "unittest_seconds": 1.768,
+        "seconds": 338.9879913960467,
+        "head_after": "874e8c88a37a44e76de6840cc77dfc72a6601b2a",
+        "methods": null,
+        "unittest_seconds": null,
         "status": "passed"
+      },
+      "runtime_counts": {
+        "commands": 360,
+        "exit0": 359,
+        "expected_exit1": 1,
+        "Reference": 64,
+        "native": 128,
+        "ELFs": 16,
+        "maps": 64,
+        "provider_configs": 4,
+        "contextual_histories": 16
+      },
+      "maps": 64,
+      "retirement": {
+        "count": 16,
+        "allocated_bytes": 393216,
+        "logical_bytes": 343184
       }
     },
-    "guide": "surface/tests/resources/ordered-compound-sites/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/ordered-compound-sites-linux-20261118-local",
-    "next": "Compact using keep/replace aggregate score/trap/finalizer-refusal controls, exact old scope validation, before any compound-policy relaxation. Proposed only.",
-    "limits": [
-      "Finite shape/depth cohort, Source/maps/scores establish route; close order alone does not prove join timing or internal vectors.",
-      "Full3016 at84a/tools474 predates S026; no new full/archive/browser/performance/native-theorem claim.",
-      "Exact custody, nominal/finalizer authority, caller bounds, policies and private state boundaries remain unchanged."
+    "guide": "surface/tests/resources/compound-failure-scopes/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/compound-failure-scopes-linux-20261118-local",
+    "previous_checkpoint": "ca474f5462e9c7cd512bb824b8eb9ed4692e8ae6",
+    "next": [
+      "Freeze modular entry/worker actors and literal APIs before candidate permission.",
+      "Baseline old controls and expected candidate refusals, then remove only moduleScope exclusion.",
+      "Qualify worker origins/finalizer decoy, full flow and default/count/while fences."
     ],
-    "integration": {
-      "merge": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
-      "peer_tip": "451d9f652deca892c712e3b9ecdf8dcef554b2b9",
-      "changed_paths": 55,
-      "compiler_changes": false
-    }
+    "limits": [
+      "No module/count/loop permission in S027; trusted internal provenance is not an unforgeable proof.",
+      "No new full, archive, browser, performance, size, token, native theorem or database parity."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",

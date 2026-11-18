@@ -878,10 +878,21 @@ count-only refusals are adopted through additive metadata, with their original
 bytes/codes and failures intact. No Model/lowerer/IR/ABI or global-limit change.
 This finite cohort is not a shape/depth crossproduct or new full/theorem result.
 
-Next inspect compound joins under already admitted keep/replace FailureScopes.
-Reuse existing scope validation and complete policy-bearing snapshots only if
-ordinary Err versus raw-trap cleanup/publication remain exact. Prepare compact
-using actors with observable aggregate scores, selected traps and finalizer
-success/refusal before any relaxation. That extension is proposed, not delivered;
-no scope/count/loop/pending/caller/helper/provider/public-owner widening follows.
-Continue implementation with focused checks and batched broad regression.
+## Delivered: compound values in checked failure scopes
+
+S-OUTCOME-027 carries the actual successful standalone FailureScopes profile
+through the existing compiler route. The [qualification](tests/resources/compound-failure-scopes/QUALIFIED.md)
+records all-five build0, corrected47 focused methods and360 expected integration
+statuses:359 exit0/one expected grant refusal,64 Reference/128 native observations,
+64 maps over16 manual histories/four input-only provider configurations. Both
+ordinary policy precedence and raw-trap cleanup/output guards pass. All16 owned
+ELFs retire. The first retained-receiver failure remains separately preserved.
+Only two exact old keep actors are adopted, without changing frozen goldens.
+No Model/lowerer/Core/ABI or new full/performance/theorem claim.
+
+Next compose the same mechanism with already admitted modular non-count/non-loop
+scopes. Freeze paired entry/worker controls, public canonical APIs and a caller
+finalizer decoy before changing only the module exclusion. Preserve default
+pipeline/package, count and while boundaries and exact typed-site/duty checks.
+This modular extension is proposed, not implemented or run. Continue focused
+implementation and reserve broad regression for stable integration batches.

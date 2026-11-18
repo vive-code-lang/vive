@@ -1,84 +1,77 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared main. No pause is active. Root Shahzad/Codex
-owns tracked writes, builds and publication; helpers use scratch only. Read
-`.local/LOCAL_AGENTS.md` for the private recovery pointer. Keep credentials and
-private coordination history outside this publishable tree.
+Continue autonomously on shared main; no pause is active. Root Shahzad/Codex
+owns tracked writes, builds and publication. Helpers use scratch only. Read
+`.local/LOCAL_AGENTS.md` for the private recovery pointer. Keep private state
+outside this publishable repository.
 
 ## Latest language delivery
 
-S-OUTCOME-026 (#478) lets existing certified record/outcome match sites preserve
-the complete ordered ordinary policy-free duty lists already admitted by their
-caller. The sole compiler change removes the extra compound live-count1 fence.
-Every-duty ordinary eligibility, policy exclusions, exact sameState, current
-caller owner limits and newest-first consumption remain. No Model, lowerer,
-Core instruction, grammar, native ABI, helper or provider widening is added.
+S-OUTCOME-027 (#479) admits existing closed copyable compound match joins inside
+already checked standalone, non-count/non-loop keep/replace failure scopes.
+Frontend forwards its actual same-graph FailureScopes.Profile through Pipeline
+to Ownership.Check. Other routes default deny. The profile is trusted internal
+compiler provenance, not an unforgeable certificate. Exact typed-site/purity,
+ordinary finalizable duties, error/finalizer origins, owner limits and complete
+ordered state remain checked. No Model, lowerer, Core instruction, ABI or schema
+change. Modular/count/loop and broader owner/helper/host permissions remain open.
 
-Implementation/tools `46208c656d8fc77ebbd54a2dfaa309392b116015`: all-five build
-exit0 (88.111s),18 focused methods exit0 (10.790s). Main208 commands all exit0
-(154.390s):48 Reference/96 native observations over12 frozen record2/Result3/
-named4 full-live/innermost-settled normal/trap histories,24 maps and actual
-provider/model nominal/formal masks. Whole values, raw sentinels, lawful LIFO
-close/finalization counts and no live files pass. Source/maps/distinct scores
-establish route; final close order alone does not identify join timing. This
-finite cohort is not a shape/depth crossproduct or internal-vector/padding
-observation. All24 owned ELFs retire,606208 allocated/527296 logical bytes.
-A separate five-command record2 trap smoke passes one reused history and retires
-another24576 allocated bytes. No Cargo outputs added; retain active2.7GiB Lean.
+Implementation/tools `f536b14a56d68b408a6f28dc52177428eae663fc`: all-five build
+exit0/103.453s. Corrected47 focused methods pass exit0/15.734s at `a13cabbef`.
+First47-method run fails one old retained receiver still expecting the second
+exact adopted keep actor to refuse; its original receipt stays preserved.
+Test-only `223a01850` corrects that receiver, without compiler or golden changes.
 
-Original14-file packet `730801310` has matched actor pairs in small cohesive
-commits. Old22 expected statuses pass before permission. Exactly two historical
-count-only actors are adopted via [ADOPTION](surface/tests/resources/ordered-compound-sites/ADOPTION.json),
-with original bytes/codes/receipts retained. Existing raw/mapping, policy,
-consuming/helper, global bound, non-LIFO, copy and double-close refusals pass.
-[Qualification](surface/tests/resources/ordered-compound-sites/QUALIFIED.md)
-and receipts in
-`.research-cache/evidence/ordered-compound-sites-linux-20261118-local` record
-exact scope. Paired D297/C309 static checks pass:1011 reviewed paths/28 examples,
-source review `2a6e02076`. No new full/archive/browser/performance/theorem claim.
+At `874e8c88a37a44e76de6840cc77dfc72a6601b2a` with unchanged tools,360 integration
+commands have359 exit0 and one expected missing-foreign-grant exit1; receiver
+and supervisor exit0. Sixteen independent record/named histories and four
+input-only provider configurations yield64 Reference/128 native observations,
+64 maps and16 retired ELF hosts (393216 allocated/343184 logical bytes).
+The receiver/supervisor completes in338.988s. Full values, trap sentinels, lawful B/A closes,
+exact finalizer counts and no live files pass. Ordinary malformed terminal
+payloads trap before keep can discard them; already-trapped cleanup ignores
+those payload domains while attempting remaining finalizers. Settled duties
+are not retried. Internal aggregate vectors/padding are not directly observed
+by these scalar wrappers, and Reference custody is separate from physical I/O.
 
-## Previous delivered batch and broad validation
+Original11-file packet `cddbef88f` stays unchanged. Additive `a13cabbef` freezes
+producer/model/origin maps and a source-derived null-to-empty-array wire
+normalization for unpublished words only. Old baseline25 expected statuses
+and the two exact historical keep refusals pass before permission. Their
+original golden bytes/codes remain; only current receivers adopt them.
+[Qualification](surface/tests/resources/compound-failure-scopes/QUALIFIED.md) and
+`.research-cache/evidence/compound-failure-scopes-linux-20261118-local` retain
+all pins, first failures and actual summaries. Paired D298/C310 describes the
+bounded permission. No new full/browser/archive/performance/theorem claim.
+No own Cargo target was created; retain the active2.7GiB Lean build cache.
 
-S025 at `84a5c7127` qualifies copyable outcomes at one ordinary owner site:
-build0/focus15/runtime140 all0 with32 Reference/64 native/16maps/eight real-file
-histories. That original single-owner profile is extended only by S026 above.
-Published `f17aee1da` ordinary std.order has8 focus/45 integration commands,
-42 Reference/84 native across14 signed/unsigned/range/refusal rows. Peer merge
-`2d034b88e` preserves Jeff FFmpeg/SHA through `d2dc216d5`,91 port/library paths
-without compiler/package/Surface-std overlap;3 intake methods pass. Earlier
-S-INFER-007 predicates, S-INFER-006 Bool auxiliaries and S-TOOL-002 package query/
-effect/document work retain their exact focused/native pins and original failed
-setup/receiver attempts. S019-S024 and earlier guides keep their own cohorts.
+## Prior delivered features and broad regression
 
-The completed accumulated batch full passes3016 discovered tests,0 failures,
-errors/skips at source `84a5c7127a78f91476884c850093f29f6ec4be35` / tools
-`474f4763efe7c404e46836884e429f6ead72893e`: actual suite/supervisor0,9048 exact
-lifecycle events for3016 unique IDs, unchanged tools,709.080 unittest/717.114
-supervised seconds. No Cargo target created. Ledger SHA:
-`6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec`.
-Receipts persist under
-`.research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local`;
-release retention pending. Published full checkpoint `af7edb5c3`. It predates
-S026, and no new full pass is claimed for this extension. Older2995 full and
-original1816 diagnostic failure remain separately preserved.
+S026 ordered ordinary compound duties (#478) remains qualified at tools46208:
+18 focus and208 all-zero commands,48 Reference/96 native/24 maps/12 histories.
+Its [guide](surface/tests/resources/ordered-compound-sites/QUALIFIED.md) keeps exact scope.
+S025 outcome sites, ordinary std.order, numeric predicates/Bool auxiliaries,
+package callable queries and indexed documents retain their own guides.
 
-Integration merge `2c283043f` preserves Jeff port/SHA work through
-`451d9f652` (55 paths), with no compiler/package infrastructure/Surface-std/spec
-changes. Three ordered-compound intake methods pass at the merge with unchanged
-46208 tools (1.768s). No compiler rebuild or application-baseline repeat was
-needed. Peer performance work remains separate from this finite qualification.
+The accumulated earlier full passes3016 discovered tests with0 failures,
+errors/skips, actual suite/supervisor0 and9048 exact lifecycle events at source
+`84a5c7127a78f91476884c850093f29f6ec4be35` /
+tools `474f4763efe7c404e46836884e429f6ead72893e` (717.114 supervised seconds).
+Ledger SHA `6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec`.
+It predates S026/S027. Receipts remain in
+`.research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local`.
+Do not relabel that earlier full as a fresh qualification of later features.
 
 ## Next executable work
 
-Publish this checkpoint with verified board notice and close bounded #478.
-Then inspect compound joins inside already admitted keep/replace FailureScopes.
-Scratch source trace finds complete policy-bearing snapshots and existing scope
-admission/error-nominal/loop rules; no new certificate is yet needed by that
-proposal. Verify ordinary Err versus raw-trap publication and finalizer refusal
-with compact explicit using actors before relaxing the remaining compound
-policy fence. That extension is proposed, not implemented; scope/count/loop/
-pending/caller/helper/provider/public-owner boundaries stay separate.
+Continue modular non-count/non-loop compound failure scopes. Existing graph
+admission and canonical private resource/finalizer origins supply the candidate
+route; remove only the module exclusion after frozen paired entry/worker
+controls and old candidate refusals. Check exact public APIs, actual worker maps,
+a same-name caller finalizer decoy, Reference/native physical outcomes and
+unchanged default/count/while refusals. Scratch proposal contains four complete
+Sources/eight manual histories; no modular implementation or target is yet run.
 
-Continue focused implementation and batch broad regressions at stable points.
-Full resource/concurrency coverage, whole-agent cost targets, production compiler
-and database parity remain unfinished.
+Use focused checks during implementation; batch full regression at stable points.
+Broader resource/concurrency, traversal/host/public-owner connectors, production
+compiler, held-out minimum2x whole-agent cost and database parity remain open.
