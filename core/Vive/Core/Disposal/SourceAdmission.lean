@@ -7,7 +7,7 @@ namespace Vive.Core.Disposal
 /-- The exact graph and instance list on which the source checker completed both safety passes. -/
 def SafetyImage (raw safe : Checked) (visits : List ProcInstance) : Prop :=
   ∃ sources instances, raw.methodInstances = .ok instances ∧
-    (if raw.methods.preparesInstances then
+    (if raw.methods.preparesInstances || raw.needsLogicalInstances then
       ∃ origins, AdmissionInstances.prepare raw instances sources = .ok (safe,visits,origins)
     else safe = raw ∧ visits = instances) ∧
     Disposal.Admitted safe visits
@@ -18,9 +18,10 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
   unfold check withChecked withCheckedBindings at accepted
   obtain ⟨unit,_,h⟩ := Result.bind_ok accepted
   generalize ready : unit.checked = raw at h
-  cases use : raw.methods.preparesInstances with
+  cases use : raw.methods.preparesInstances || raw.needsLogicalInstances with
     | false =>
       simp only [use,Bool.false_eq_true,if_false,pure_bind] at h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
@@ -36,6 +37,7 @@ theorem checked_safety_image {program : Program} {checked : Checked} (accepted :
       obtain ⟨instances,enumerated,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨⟨safe,visits,origins⟩,prepared,h⟩ := Result.bind_ok h
+      obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
       obtain ⟨rows,disposed,h⟩ := Result.bind_ok h
       obtain ⟨_,_,h⟩ := Result.bind_ok h
