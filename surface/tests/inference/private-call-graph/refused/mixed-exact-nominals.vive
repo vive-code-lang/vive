@@ -1,0 +1,33 @@
+record Left value:word
+record Right value:word
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Existing EBML leaf body; private relays and physical routing authored for this packet.
+private fn ebml_width(byte, maximum, edit marker, edit width)
+  guard maximum in 1..9, 0 < byte
+  marker = 128
+  width = 1
+  while byte < marker
+    marker >>= 1
+    width +%= 1
+    guard width <= maximum
+
+private fn width_step(byte, maximum, edit marker, edit width)
+  ebml_width(byte, maximum, edit marker, edit width)?
+
+private fn width_route(byte, maximum, edit marker, edit width)
+  width_step(byte, maximum, edit marker, edit width)?
+
+proc nominal_left in byte:word maximum:Left marker:word width:word ok byte maximum marker width err byte maximum marker width
+  call width_route byte maximum marker width -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
+proc nominal_right in byte:word maximum:Right marker:word width:word ok byte maximum marker width err byte maximum marker width
+  call width_route byte maximum marker width -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end

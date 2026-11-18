@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Existing EBML leaf body; private relays and physical routing authored for this packet.
+private fn ebml_width(byte, maximum, edit marker, edit width)
+  add(byte, byte, 1)
+  guard maximum in 1..9, 0 < byte
+  marker = 128
+  width = 1
+  while byte < marker
+    marker >>= 1
+    width +%= 1
+    guard width <= maximum
+
+private fn width_step(byte, maximum, edit marker, edit width)
+  ebml_width(byte, maximum, edit marker, edit width)?
+
+private fn width_route(byte, maximum, edit marker, edit width)
+  width_step(byte, maximum, edit marker, edit width)?
+
+proc ebml_width_probe in val byte:word val maximum:word val marker_seed:word val width_seed:word marker?:word width?:word ok = marker width err = marker width
+  set marker marker_seed
+  set width width_seed
+  call width_route byte maximum marker width -> success refused
+success:
+  return ok
+refused:
+  return err
+end
+
+proc ebml_width_status in val byte:word val maximum:word val marker_seed:word val width_seed:word out?:word ok = out err =
+  locals marker:word width:word
+  set marker marker_seed
+  set width width_seed
+  set out 1
+  call width_route byte maximum marker width -> observed refused
+refused:
+  set out 0
+  jump observed
+observed:
+  drop marker
+  drop width
+  return ok
+end
+
+proc ebml_width_marker in val byte:word val maximum:word val marker_seed:word val width_seed:word out?:word ok = out err =
+  locals marker:word width:word
+  set marker marker_seed
+  set width width_seed
+  call width_route byte maximum marker width -> observed observed
+observed:
+  set out marker
+  drop marker
+  drop width
+  return ok
+end
+
+proc ebml_width_width in val byte:word val maximum:word val marker_seed:word val width_seed:word out?:word ok = out err =
+  locals marker:word width:word
+  set marker marker_seed
+  set width width_seed
+  call width_route byte maximum marker width -> observed observed
+observed:
+  set out width
+  drop marker
+  drop width
+  return ok
+end

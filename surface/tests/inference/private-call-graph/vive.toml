@@ -1,0 +1,12 @@
+[package]
+name = "private_header_chain"
+version = "1"
+
+[[module]]
+name = "widths"
+core = ["explicit.vive"]
+
+[exports]
+"widths.ebml_width_status" = "vive_ebml_width_status"
+"widths.ebml_width_marker" = "vive_ebml_width_marker"
+"widths.ebml_width_width" = "vive_ebml_width_width"
