@@ -51,10 +51,10 @@ def _export(native, directory, key, args, source=None, local=None, destinations=
                 names = [local] if local else root['files']
                 root['files'] = [destinations.get(name, name) for name in names]
                 files.update(zip(names, root['files']))
-            for original, name in files.items():
-                publish_if_changed(directory / name, (stage / original).read_bytes())
             for optional in (prior | set(destinations.values())).difference(files.values()):
                 (directory / optional).unlink(missing_ok=True)
+            for original, name in files.items():
+                publish_if_changed(directory / name, (stage / original).read_bytes())
             publish_if_changed(manifest, json.dumps(metadata).encode() + b'\n')
 
         inputs = [program, *metadata['sources']]

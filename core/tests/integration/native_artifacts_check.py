@@ -48,7 +48,7 @@ class NativeArtifacts(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             src = Path(d) / 'entry.vive'
             out = Path(d) / 'out'
-            for name in ('one','two'):
+            for name in ('one','two','Two'):
                 src.write_text(f'fn {name}(x:word) -> y:word = x\n')
                 export_many(CORE/'.lake/build/bin/nativeC',src,out,['--public-prefix','vive_'])
                 self.assertEqual({p.name for p in out.glob('vive_*')},
