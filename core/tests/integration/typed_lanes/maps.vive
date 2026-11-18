@@ -132,3 +132,17 @@ next:
 done:
   return ok
 end
+
+proc scatter_in_place in dst:mutbytes count:word reject:word ok = err =
+  locals i:word value:word off:word
+  set i 0
+next:
+  lt i count else done
+  mul off i 8
+  bytes.load value dst off ?
+  call put_record dst[off,8] value reject ?
+  add i i 1
+  jump next
+done:
+  return ok
+end

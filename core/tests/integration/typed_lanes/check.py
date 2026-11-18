@@ -109,6 +109,11 @@ def interleaved_frames():
         ok = size >= 8*len(src) and reject not in src
         yield Frame("scatter", (src,), dst, (len(src), reject), ok, bytes(after))
 
+        # Read the value in the first byte of the same record.
+        initial = bytearray(dst)
+        initial[::8] = after[::8] = src[:len(initial[::8])]
+        yield Frame("scatter_in_place", (), bytes(initial), (len(src), reject), ok, bytes(after))
+
 
 def planar_frames():
     fixtures = CORE.parent / "benchmarks/cases/ports/ffmpeg/swscale/video_swscale_planar"

@@ -123,6 +123,11 @@ def RecordWindow.extend (w : RecordWindow) (s : Span) (same : w.first.stream = s
   last := if s.endOffset ≤ w.last.endOffset then w.last else s
   same := by have := w.same; split <;> split <;> simp_all
 
+/-- An in-place read can overlap stores of its own lap if the enlarged
+    footprint remains disjoint from every other lap. -/
+def RecordWindow.containsInStride (w : RecordWindow) (src : Span) : Bool :=
+  if same : w.first.stream = src.stream then (w.extend src same).independentWrites else false
+
 theorem RecordWindow.extend_contains (w : RecordWindow) (s : Span) (same : w.first.stream = s.stream)
     (field : w.contains t ∨ t = s) : (w.extend s same).contains t := by
   unfold contains at *

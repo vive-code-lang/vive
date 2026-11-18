@@ -231,9 +231,9 @@ def Plan.separationRules (plan : Plan p) (admitted : Bool) : List (Span × Separ
     | some .always => SeparationRule.disjointViews
     | scope =>
       if scope.isSome && admitted then .admittedLoans
+      else if !plan.body.readsAfterStore && stores.window.containsInStride src then .sameLane
       else if !unitGroup || !src.unitByte then .disjointPrefix
       else if plan.body.readsAfterStore then .disjointGroup
-      else if src == dst then .sameLane
       else .identicalOrDisjointGroup
   return plan.body.reads.toList.eraseDups.map fun src => (src, rule src)
 
