@@ -41,12 +41,14 @@ class PrivateNumericTemplatePackages(unittest.TestCase):
                 result=self.invoke(graph,'run','--entry','generic_max.'+entry,'--inputs',value)
                 self.assertEqual(json.loads(result.stdout),{'status':'ok','result':int(value)})
 
-    def test_public_and_interface_templates_remain_unsupported(self):
+    def test_public_all_T_definition_is_adopted_but_interface_stays_explicit(self):
         candidate=(PACKET/'candidate.vive').read_text()
         with tempfile.TemporaryDirectory() as directory:
             graph=self.setup_package(directory,candidate.replace('max[T]','pub max[T]',1))
-            refused=self.invoke(graph,'check',expected=1)
-            self.assertIn('S_UNSUPPORTED',refused.stderr)
+            # Package scheme transport intentionally adopts this old role refusal.
+            self.invoke(graph,'check')
+            result=self.invoke(graph,'run','--entry','generic_max.run_count','--inputs','0','2')
+            self.assertEqual(json.loads(result.stdout),{'status':'ok','result':2})
         with tempfile.TemporaryDirectory() as directory:
             graph=self.setup_package(directory,candidate)
             (graph/'interface.vive').write_text('module generic_max; max[T](a:T,b:T)->T;')

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Syntax.Declarations
+import Vive.Surface.Declarations
+import Vive.Surface.Elaboration.Templates
 import Vive.Source.Visibility
 import Lean.Data.Json.FromToJson
 
@@ -20,6 +21,13 @@ def memberName (package module name : String) : String := Id.run do
       id := id.push (digit (b.toNat / 16)) |>.push (digit (b.toNat % 16))
   return id
 
+/-- Required authored definition, parsed by the ordinary Source parser. It has no
+    physical ABI until a downstream caller requests a checked closed instance. -/
+structure SourceScheme where
+  source : String
+  unit : ParsedModule
+  deriving Inhabited
+
 structure Member where
   name : Token
   public : Bool
@@ -37,6 +45,7 @@ structure Interface where
   path : String
   types : Std.HashMap String Decl := {}
   members : Std.HashMap String Member := {}
+  schemes : Std.HashMap String SourceScheme := {}
   order : Array String := #[]
   forwards : Std.HashMap String Decl := {}
   /-- Lexical provenance, including file-private helpers, retained only during source admission. -/
@@ -61,7 +70,7 @@ def Interface.privateSite? (m : Interface) (name : String) (external : Bool) : O
   match m.members[name]? with
   | some f => if external && !f.public then some (m.procedureSite name) else none
   | none =>
-    if m.core.contains name || m.forwards.contains name || m.types.contains name then none
+    if m.core.contains name || m.forwards.contains name || m.types.contains name || m.schemes.contains name then none
     else m.procedureSites[name]?
 
 def Interface.checkVisibility (m : Interface) (name caller : String) (site : Site) (external : Bool) : Result Unit := do
@@ -70,10 +79,55 @@ def Interface.checkVisibility (m : Interface) (name caller : String) (site : Sit
     failAt caller site "S_VISIBILITY" (Source.privateMemberMessage "procedure" (m.name ++ "." ++ name) atDecl)
 
 def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
-  if m.members.contains f.name.text || m.forwards.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
+  if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
-def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool) : Result Interface := do
+/-- Each required payload contains one self-contained all-T definition.
+    The common preflight checks its lexical names without a representative T. -/
+private def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
+  unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
+  let #[d] := source.declarations | throw s!"{path}: a package scheme unit must contain one definition"
+  let .function f := d.value | throw s!"{path}: expected a Source scheme definition"
+  let #[binder] := f.typeParameters | throw s!"{path}: expected one numeric binder"
+  unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
+      f.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) &&
+      !f.params.isEmpty && f.params.all (fun p => p.mode == .value &&
+        p.type.any (fun t => match t with | .named n => n.text == binder.text | _ => false)) do
+    throw s!"{path}: package schemes require a public pure all-T Source definition"
+  discard <| Elaboration.Templates.collect #[(path,source)] {} (.ofList [d.name.text])
+  return d
+
+/-- Lexer columns count Unicode scalar values. Slice declarations by characters,
+    not byte offsets, including a non-ASCII comment before a same-line definition. -/
+private def characterOffset (path text : String) (at_ : Token) : Result Nat := do
+  let mut line := 1
+  let mut column := 1
+  let mut offset := 0
+  for ch in text.toList do
+    if line == at_.line && column == at_.column then return offset
+    offset := offset+1
+    if ch == '\n' then
+      line := line+1
+      column := 1
+    else column := column+1
+  throw s!"{path}: invalid authored scheme declaration coordinates"
+
+private def sourceScheme (path text : String) (unit : ParsedModule) (d : Decl) : Result SourceScheme := do
+  let isolated := {unit with imports := #[], declarations := #[d]}
+  discard <| schemeHeader path isolated
+  let first ← characterOffset path text d.span.1
+  let last ← characterOffset path text d.span.2
+  let stop := last+d.span.2.text.length
+  unless first <= last && stop <= text.length do
+    throw s!"{path}: invalid authored scheme declaration extent"
+  let definition := String.mk ((text.toList.drop first).take (stop-first))
+  let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
+  unless source.utf8ByteSize <= 262144 do
+    failAt path d.name.toSite "S_LIMIT" "package scheme source exceeds 256 KiB"
+  return ⟨source,isolated⟩
+
+def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
+    (sourceText : String := "") : Result Interface := do
   if source.name.text != m.name then failAt path source.name.toSite "S_MODULE" s!"expected module {m.name}, found {source.name.text}"
   let mut m := m
   for i in source.imports do
@@ -86,6 +140,15 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
     | .function f =>
       m := m.noteProcedure d.name.text path d.name.toSite (!d.isPublic)
       if body && !d.isPublic then continue
+      if !f.typeParameters.isEmpty then
+        unless body && !sourceText.isEmpty do
+          failAt path d.name.toSite "S_UNSUPPORTED" "a package scheme requires an authored Source definition"
+        if m.schemes.contains d.name.text || m.members.contains d.name.text ||
+            m.types.contains d.name.text || m.core.contains d.name.text || m.forwards.contains d.name.text then
+          failAt path d.name.toSite "S_DUPLICATE" "duplicate shared scheme declaration"
+        let payload ← sourceScheme path sourceText source d
+        m := {m with schemes := m.schemes.insert d.name.text payload}
+        continue
       if !body && !(f.body matches .signature) then
         failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
       if f.body matches .forwarding .. then
@@ -97,7 +160,7 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
       if f.params.any (·.type.isNone) then failAt path d.name.toSite "S_SIGNATURE" "a shared parameter requires an explicit type"
       m ← m.insertMember ⟨d.name,d.isPublic,f.params,result,f.effects.getD #[],f.exits⟩
     | _ =>
-      if m.types.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
+      if m.types.contains d.name.text || m.schemes.contains d.name.text then failAt path d.name.toSite "S_DUPLICATE" s!"duplicate shared type {d.name.text}"
       m := {m with types := m.types.insert d.name.text d}
   return m
 
@@ -191,6 +254,18 @@ def Interface.fromApi (j : Json) : Result Interface := do
   for (n,t) in (← jsonPairs (← j.getObjVal? "types")) do
     m := {m with types := m.types.insert n { name := textToken n,isPublic := exports.contains n,value := ← typeDeclFrom t }}
   for f in (← j.getObjValAs? (Array Json) "functions") do m ← m.insertMember (← memberFrom f)
+  if let .ok value := j.getObjVal? "sourceSchemes" then
+    let rows ← value.getArr?
+    for row in rows do
+      unless (← row.getObjValAs? String "origin") == m.origin do
+        throw "package scheme origin disagrees with its logical module"
+      let source ← row.getObjValAs? String "source"
+      unless source.utf8ByteSize <= 262144 do throw "package scheme source exceeds 256 KiB"
+      let unit ← parseModule m.path source .source
+      let d ← schemeHeader m.path unit
+      unless d.name.text == (← row.getObjValAs? String "name") do
+        throw "package scheme name disagrees with its definition"
+      m ← m.collect unit m.path true source
   if let .ok finalizers := j.getObjValAs? (Array Json) "privateFinalizers" then
     for f in finalizers do
       let routine ← memberFrom f
@@ -216,6 +291,10 @@ def Interface.api (m : Interface) : Json := Id.run do
     ("types",Json.mkObj types.toList),("public_types",toJson publicTypes.mergeSort),("imports",Json.mkObj (m.imports.toList.map fun (k,v) => (k,toJson v))),
     ("functions",toJson (functions.map fun f => f.api.mergeObj (Json.mkObj [("symbol",toJson (memberName m.package m.name f.name.text))])))]
 
+  let names := (m.schemes.toList.map Prod.fst).mergeSort
+  let api := if names.isEmpty then api else api.mergeObj (Json.mkObj [
+    ("sourceSchemes",toJson (names.map fun name => Json.mkObj [
+      ("name",toJson name),("origin",toJson m.origin),("source",toJson m.schemes[name]!.source)]))])
   let api := if finalizers.isEmpty then api else api.mergeObj (Json.mkObj [("privateFinalizers",toJson (finalizers.map Member.api))])
   if m.carriers.isEmpty then return api
   return api.mergeObj (Json.mkObj [("carriers",Json.mkObj (m.carriers.toList.map fun (n,t) => (n,toJson t)))])

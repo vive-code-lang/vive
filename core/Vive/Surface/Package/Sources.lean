@@ -89,7 +89,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
           units := units.push ⟨filename,spec.name,src,none,frame,[]⟩
         else if isSurface then
           let unit ← IO.ofExcept (parseModule filename src .implementation)
-          m ← IO.ofExcept (m.collect unit filename true)
+          m ← IO.ofExcept (m.collect unit filename true src)
           units := units.push ⟨filename,spec.name,src,unit,none,[]⟩
         else
           let (owner,defs) := coreNames m filename headers[path]!
@@ -107,6 +107,9 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
           let some result := f.result | IO.ofExcept (failAt file.disk d.name.toSite "S_SIGNATURE" "resource finalizer needs a result contract")
           m ← IO.ofExcept <| m.insertMember ⟨d.name,false,f.params,result,f.effects.getD #[],f.exits⟩
           m := {m with privateFinalizers := m.privateFinalizers.push d.name.text}
+    for (name,_) in m.schemes do
+      if m.members.contains name || m.types.contains name || m.core.contains name || m.forwards.contains name then
+        throw (IO.userError s!"{spec.name}: duplicate shared scheme declaration {name}")
     modules := modules.push m
     scope := scope.add m true
   let (closed,publicModules) ← IO.ofExcept (closeExports scope modules)
@@ -207,6 +210,14 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
   let mut sources := #[]
   let mut infos := #[]
   let mut claims := {}
+  let localModules := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
+  let mut publicSchemes : Std.HashSet String := {}
+  for (_,m) in inputs.scope.modules do
+    for (name,scheme) in m.schemes do
+      publicSchemes := publicSchemes.insert (memberName m.package m.name name)
+      unless localModules.contains m.origin do
+        let path := m.origin ++ "/" ++ name ++ ".vive"
+        sources := sources.push (path,← linked inputs.scope m path scheme.unit)
   for unit in inputs.units do
     let some parsed := unit.parsed | continue
     let m ← inputs.scope.module? unit.module
@@ -234,7 +245,11 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     for (_,u) in units do
       for d in u.declarations do
         if d.value matches .function {body := .provider ..,..} then external := external.erase d.name.text
-    pure (some (← Pipeline.checkUnits units imported provider {} external))
+    let checked ← Pipeline.checkUnits units imported provider publicSchemes external
+    for scheme in checked.checked.numericSchemes do
+      unless scheme.calls.isEmpty do
+        failAt scheme.path scheme.decl.name.toSite "S_UNSUPPORTED" "package schemes cannot depend on helper procedures"
+    pure (some checked)
   let env := pipeline.elim imported (·.checked.types)
   let mut signatures : Std.HashMap String Frame.Callable := {}
   let mut layouts : Std.HashMap String ABI := {}
@@ -287,7 +302,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         carriers := carriers.insert t.spelling raw
         if env.isOutcome t && !env.ownerTypes.contains t.spelling then sealed := sealed.insert raw
     exports := exports.push (m.origin,{m with carriers}.api)
-  let mut lowered := #[]
+  let mut lowered : Std.HashMap String Source.Module := {}
   if let some p := pipeline then
     let localSymbols := Std.HashSet.ofList (inputs.modules.toList.flatMap fun m =>
       m.order.toList.map (memberName m.package m.name ·))
@@ -297,8 +312,13 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let adapterNames := Std.HashSet.ofList (adapters.toList.map (·.decl.name.text))
     -- Source instance identities are deliberately unspellable in authored code.
     -- Only their private physical workers need an injective Core identifier.
+    -- Instantiations belong to this consumer, not the archive's original graph.
+    -- Two independent consumers must not publish colliding instance workers.
+    let consumer := (inputs.modules[0]?.map (·.package)).getD ""
     let symbol := fun f : CheckedFunction =>
-      if f.templateOrigin.isSome then "mixed_instance_" ++ Identifier.component f.decl.name.text
+      if let some origin := f.templateOrigin then
+        let owner := if publicSchemes.contains origin.declaration then Identifier.component consumer ++ "_" else ""
+        "mixed_instance_" ++ owner ++ Identifier.component f.decl.name.text
       else f.decl.name.text
     let frames := p.layouts symbol (fun f => layouts.contains f.decl.name.text)
     let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
@@ -309,15 +329,24 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
       wrappers := wrappers.alter f.path fun earlier => some (earlier.getD #[] ++ ds)
     let rest := p.checked.functions.filter fun f => !adapterNames.contains f.decl.name.text
     let p := {p with providers,checked := {p.checked with functions := rest}}
-    for (path,ds) in (← p.lowerUnits frames) do
-      let ds := (ds ++ wrappers.getD path #[]).map fun d =>
+    let localSources := inputs.units.filter (·.parsed.isSome)
+    for (authoredPath,ds) in (← p.lowerUnits frames) do
+      let ds := (ds ++ wrappers.getD authoredPath #[])
+      if ds.isEmpty then continue
+      -- Command.loadSources ingests compiled modules only for actual local files.
+      -- Required external definitions never become disk paths or file-stamp inputs.
+      let path ← if localSources.any (·.disk == authoredPath) then pure authoredPath else do
+        let some home := localSources[0]? | throw "a demanded package scheme requires a local Source consumer"
+        pure home.disk
+      let ds := ds.map fun d =>
         match d.header.words with
         | "private" :: "variant" :: n :: args =>
           if sealed.contains n then {d with header := {d.header with content := "sealed" :: "variant" :: n :: args}} else d
         | _ => d
-      lowered := lowered.push (path,⟨some path,ds,[]⟩)
+      let previous := (lowered[path]?).map (·.declarations) |>.getD #[]
+      lowered := lowered.insert path ⟨some path,previous ++ ds,[]⟩
   return {
-    scope := inputs.scope, infos, coreText, frames := physicalSources, signatures, compiled := .ofList lowered.toList
+    scope := inputs.scope, infos, coreText, frames := physicalSources, signatures, compiled := lowered
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }
 
