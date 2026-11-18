@@ -35,18 +35,16 @@ No reader CSS/JS changed; no new browser coverage is claimed.
 
 ## Publication and next work
 
-Push this checkpoint, inspect the remote revision, notify/read back Discord,
-then close bounded #462 and the fresh-qualification gap in #459. Last verified
-published checkpoint is `ee241fe12` until that push completes. #461 scalar match
+Checkpoint `fd2493934` is verified pushed; Discord notice1572422346256687125
+is read back. Bounded #462 and the fresh-full qualification gap #459 are closed. #461 scalar match
 values, its finite effect-order actor and D278 remain separately qualified.
 
-Next inspect the smallest sound scalar-join composition in resource-containing
-graphs. The current blanket resource/owner/private-carrier fence remains active.
-Choose between a proven empty-duty helper context and a checked unchanged-duty
-join only after inspecting actual ownership locals, physical mappings and trap
-cleanup. Do not remove the fence based on a scalar result alone. Freeze valid
-controls and independent effects/finalizer expectations before implementation.
-The feasibility helper is scratch-only; no successor permission is selected yet.
+Next #463 admits whole pure scalar helpers containing joins inside resource
+graphs, with mandatory closure certification and checked empty duty flow; direct
+live-duty joins stay excluded. The packet is frozen at `444a77a2c`; nine baseline
+commands meet their expectations with tools `e0d146031`. No implementation or
+new runtime qualification yet. Helpers prepare /tmp-only compiler/tests and
+runtime patches. Root owns tracked source, index, HEAD and all target execution.
 
 Jeff/Interfaces owns typed host projections, framed visibility/call checks,
 storage views, owner publication, optimizer regions and native package metadata.

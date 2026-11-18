@@ -602,7 +602,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Numeric Result templates462 and finite gates pass, full2946pass0, verified evidence376, D279/C291 generated check0. Ready for checkpoint push.",
+    "status": "Published fd2493934/verifiedboardreadback;462and459closed. Resource-independent scalar helper463 packet frozen and nine baseline statuses pass; implementation pending.",
     "current_Core": {
       "source_revision": "e0d146031649498b3466bc6f8e04d51ea9418a5f",
       "build_exit": 0,
@@ -642,8 +642,11 @@
       "scope": "Fresh full with durable per-test events; does not explain or relabel original incomplete459."
     },
     "next": {
-      "task": "Publish462/full2946, then inspect sound empty-duty or unchanged-duty scalar joins in resource-containing graphs. No successor profile selected yet.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/462"
+      "task": "Implement mandatory whole-helper pure closure certification and checked empty flow for scalar joins in resource graphs. Keep direct live-duty joins and validation bypasses refused.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/463",
+      "packet_revision": "444a77a2cbff28e4b1fd0329b8d2f01c0ef9c458",
+      "baseline_commands": 9,
+      "baseline_tools": "e0d146031649498b3466bc6f8e04d51ea9418a5f"
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
