@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.281 / contract 293.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.282 / contract 294.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2787,15 +2787,16 @@ Incoming bound facts MUST be restored before each arm; post-join facts MUST be
 conservative rather than inherited from the last emitted arm.
 
 The original profile excludes graphs containing resources, owned products or
-private owner carriers; S-OUTCOME-017 separately admits certified duty-free scalar
-helpers in an otherwise admitted resource graph. Host schemas, host/view/text
+private owner carriers; S-OUTCOME-017 preserves the duty-free scalar helper
+cohort and S-OUTCOME-018 separately admits certified expression sites with zero
+or one exactly unchanged ordinary duty in an otherwise admitted resource graph. Host schemas, host/view/text
 signatures, task contexts and spawn effects remain excluded. Logical/physical
 frame expressions, numeric
 templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
 outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
-result is not evidence of unchanged resource duties. Beyond the certified helper
-boundary in S-OUTCOME-017, extending resource-bearing expression contexts requires
-a separate checked duty-join contract and qualification, not a syntax-only permission.
+result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies the
+bounded expression proof for zero or one unchanged ordinary duty. Broader
+resource-bearing joins require a separate checked contract and qualification.
 
 S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
 S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
@@ -2810,10 +2811,12 @@ the separate effect actor provides only its finite trace observations, not
 resource custody, general native refinement, performance or whole-agent gains.
 
 <a id="s-outcome-017"></a>
-**S-OUTCOME-017 - Duty-free scalar helpers in resource graphs.** A checked
-ordinary Source helper containing an S-OUTCOME-016 expression match MAY coexist
-with an otherwise admitted resource graph when the compiler certifies the whole
-helper and its complete pure callable closure:
+**S-OUTCOME-017 - Duty-free scalar helpers in resource graphs.** This preserved
+cohort consists of ordinary Source helpers with a complete pure scalar/Result
+callable closure containing an S-OUTCOME-016 expression match. They MAY coexist
+with an otherwise admitted resource graph. Current admission uses the unified
+expression-site certificate in S-OUTCOME-018; the original whole-helper property
+describes this cohort rather than a separate authorization flag:
 
 ```vive
 scalar_join(gate:Gate)->Tiny {
@@ -2833,12 +2836,17 @@ helper parameters remain scalar. All arms and calls, including dynamically
 unselected ones, contribute. Explicit or inferred effects, external providers,
 framed bodies, owners, borrowed-owner parameters, named sums, records, nested or
 owning Result payloads and host/view/task authority receive no permission inside
-this closure. Empty custody at one site of an owner-producing function MUST NOT
-substitute for whole-helper certification.
+this original helper cohort. Empty custody alone MUST NOT substitute for a
+checked purity certificate. S-OUTCOME-018 supersedes the function-wide
+eligibility mechanism with exact expression-site certification; it preserves
+these helper programs and their original evidence while separately admitting
+pure sites in an otherwise resource-producing caller. No separate function-only
+authorization flag is required by the successor mechanism.
 
-Certification MUST be derived internally from the actual checked functions at
-the mandatory resource admission boundary, never a caller-supplied permit.
-The ownership walk MUST require checked result/scrutinee/payload metadata,
+The current S-OUTCOME-018 certification MUST be derived internally from actual
+checked functions and expression sites at mandatory resource admission, never
+a caller-supplied permit. For this preserved empty-duty helper cohort, the
+ownership walk MUST require checked result/scrutinee/payload metadata,
 an empty incoming duty list and an empty post-scrutinee list. It MUST inspect
 every arm from that same state, bind exact scalar payload types and authored
 tokens in a fresh arm-local scope, and require an empty resulting flow per arm.
@@ -2860,9 +2868,11 @@ already admitted call boundary. A helper trap follows the caller's existing
 refusal/cleanup continuation. Within the helper, S-OUTCOME-016 still evaluates
 one scrutinee, executes only the selected dynamic arm, writes its vacant scalar
 place after successful guards and joins conservative bounds. No owning state is
-joined in the expression emitter. This rule MUST NOT admit a direct expression
-match while duties are live, a general empty-duty site in an owner-producing
-function, an owning result/argument or a new pending-duty or cleanup policy.
+joined in the expression emitter. This original helper rule alone grants no
+direct expression match in an owning caller; S-OUTCOME-018 separately admits
+its bounded pure sites before or after settlement, or with one unchanged
+ordinary duty. Owning results/arguments and new pending-duty or cleanup policies
+receive no permission.
 
 The [complete example](examples/independent-scalar-match.vive) requires the
 unchanged checked provider identified in the
@@ -2877,6 +2887,96 @@ modeled held0 only. They have no C lifecycle event observer: output behavior is
 not a measured finalizer count or order. No Core instruction, owner-return ABI,
 provider grant, new emitter duty join, native theorem, performance or whole-agent
 efficiency claim follows.
+
+<a id="s-outcome-018"></a>
+**S-OUTCOME-018 - Site-pure scalar matches with unchanged ordinary duties.**
+A scalar match MAY appear directly in a resource-producing ordinary Source
+caller when its exact checked expression site is pure and every ordinary
+continuation preserves zero or one eligible local resource duty. No helper
+wrapper is required solely because the surrounding function manages resources.
+
+With one eligible `held:R` already live, the value may be selected directly:
+
+```vive
+checked:Tiny := match scalar_probe(gate) {
+  Ok(value) => value;
+  Err(error) => Tiny(gate);
+};
+```
+
+After the existing explicit finalizer has consumed R, an empty-duty site may
+select a value used by a later guard:
+
+```vive
+selected:Gate := match flag_probe(gate) {
+  Ok(value) => value;
+  Err(error) => error;
+};
+checked:Tiny := Tiny(selected);
+```
+
+The caller MUST have value-only parameters and a result whose exact contracts
+are scalar or Result of scalar payloads; no owning or borrowed-owner input or
+owning result is admitted. Certification MUST use the actual typed AST and its
+checked metadata, keyed by both function identity and exact expression site.
+Every subtree node, arm, nested match and sequential match MUST be checked.
+All subtree types MUST be scalar or Result of scalar payloads. Calls MUST use
+their actual checked resolution: numeric conversions and Result constructors
+are distinct from `CallTarget.procedure` callees. The union of actual procedure
+callees MUST satisfy the existing complete pure ordinary Source scalar/Result
+closure check. Dynamically unselected calls also count.
+
+The selected subtree MUST NOT reference an owner or contain propagation,
+providers, views, host paths, tasks, records or named sums. Reachable callees
+receive no resource/provider/effect authority from a scalar final result.
+The surrounding caller's unrelated acquisitions, settlements and provider calls
+are not expression-purity roots; they remain subject to their existing checks.
+Source operators, exact nominals, constants, result context and all original
+parser, semantic, call and emission budgets remain.
+
+At the site, the live-duty list MUST be empty or contain exactly one ordinary
+locally acquired finalizable resource. A nonempty duty MUST be non-retained,
+unscoped by failure policy, non-pending, and not an operand temporary, product or
+owning envelope. The checker MUST evaluate the scrutinee for flow analysis,
+require ordered exact state equality with the input, inspect every arm from
+that identical state and require the same exact state after each arm. Equality
+includes Duty identity, exact nominal type, retained status and failure policy;
+operand identity is part of Duty identity. Matching counts, type bounds,
+carrier layouts or finalizer spellings alone MUST NOT authorize equality.
+Payloads use fresh arm-local bindings with their exact checked types/tokens,
+including when they shadow an outer owner name.
+
+The shared scalar emitter MUST snapshot and compare `ownerFailure`,
+`ownerParent` and `ownerScopes` around the scrutinee, every arm and the join.
+Each arm starts with the same compatible cleanup state and common bound facts;
+the final join restores that caller state and conservative bounds. Generated
+instructions, fresh slots/labels, helpers and refusal-use information MUST
+survive; restoring an entire emitter state is invalid. Normal selected-arm traps
+use the unchanged caller refusal/cleanup continuation. A trap after settlement
+MUST NOT reuse a stale cleanup edge or consume the settled owner again.
+
+This expression-site certificate is the unified successor authority for both
+the preserved S-OUTCOME-017 empty helpers and these broader caller contexts.
+Typed closed instances also receive the ownership walk. Raw unchecked metadata,
+resource-empty mapping-only environments, nonempty pending/scoped/retained/
+temporary duties, multiple owners, owner mutation/transfer and owner-return ABI
+extensions remain excluded. Actual producer input/exit/output mappings and
+Source nominal/finalizer origins remain authoritative; a common carrier grants
+no nominal equivalence.
+
+The [live-duty example](examples/unchanged-scalar-match.vive) and
+[after-settlement example](examples/scalar-match-after-settlement.vive) use the
+same checked provider. The [frozen packet](../tests/resources/unchanged-scalar-match/DESIGN.md)
+and [qualification guide](../../surface/tests/resources/unchanged-scalar-match/QUALIFIED.md) preserve both contexts and
+the exact two historical S-OUTCOME-017 refusal adoptions.
+
+The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered. The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.
+Reference observes modeled publication/held0; the native scalar host observes
+publication, raw sentinels and canaries. The pure provider supplies no physical
+C finalizer event trace. These results establish no measured finalizer count or
+order, generic native proof, broader resource join, binary/compile/runtime
+performance or whole-agent gain. Core instructions, native owner ABI, provider
+grants and formal theorem boundaries are unchanged.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

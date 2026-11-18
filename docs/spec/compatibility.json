@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.281",
+  "edition": "0.1-draft.282",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 293,
+  "contract_revision": 294,
   "core_reviewed_commit": "7d4c04a08f76d2bfdc5a3d43644addc1c563525d",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -763,7 +763,7 @@
         "example": "surface/spec/examples/scalar-match-value.vive",
         "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
         "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-        "excluded": "Resource/owner/private-carrier graphs except the S-OUTCOME-017 certified whole pure helper slice; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+        "excluded": "Resource/owner/private-carrier graphs beyond S017 preserved helpers and S018 zero/one unchanged ordinary-duty pure sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
         "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
         "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
         "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -799,6 +799,11 @@
           "rule": "S-OUTCOME-017",
           "scope": "Internally certified whole pure scalar helper with checked empty duties; no direct live-duty join.",
           "guide": "surface/tests/resources/independent-scalar-match/QUALIFIED.md"
+        },
+        "site_resource_composition_extension": {
+          "rule": "S-OUTCOME-018",
+          "scope": "Exact typed pure expression site with zero or one unchanged ordinary local duty; preserves S017 empty helpers.",
+          "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md"
         }
       },
       "independent_scalar_match": {
@@ -835,9 +840,45 @@
           "scope": "One Source/API and both actual Core call-mode method; one exact Tiny instance. No additional Reference/native observations.",
           "actual_exit": 0,
           "methods": 1
+        },
+        "eligibility_successor": {
+          "rule": "S-OUTCOME-018",
+          "scope": "Exact checked expression-site authority supersedes the function-only flag; original helper cohort, fixtures, qualification pins and raw receipts remain preserved.",
+          "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md"
         }
       },
-      "framed_interface_example": "core/tests/integration/source_forms/logical_calls.vive"
+      "framed_interface_example": "core/tests/integration/source_forms/logical_calls.vive",
+      "unchanged_scalar_match": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OUTCOME-018",
+        "match_rule": "S-OUTCOME-016",
+        "preserved_helper_rule": "S-OUTCOME-017",
+        "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md",
+        "evidence": "docs/research/results/unchanged-scalar-match-linux-20261118.json",
+        "cases": "surface/tests/resources/unchanged-scalar-match/CASES.json",
+        "after_settlement_cases": "surface/tests/resources/unchanged-scalar-match/AFTER-SETTLEMENT-CASES.json",
+        "profile_fences": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+        "adoption": "surface/tests/resources/unchanged-scalar-match/ADOPTION.json",
+        "source_tests": "surface/tests/component/test_unchanged_scalar_match.py",
+        "examples": [
+          "surface/spec/examples/unchanged-scalar-match.vive",
+          "surface/spec/examples/scalar-match-after-settlement.vive"
+        ],
+        "packet_revision": "79c769a224c69851d8341f7b3d912125df836aef",
+        "implementation_revision": "c28579b950c65f0a2efa785a2a3517a279b1c7c6",
+        "tools_source": "1c4b5de7bffc75eea024bf946a8b97229854e836",
+        "focused_revision": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
+        "qualification_revision": "ced3c9b11e80188345393d78d490d845d7f5e2f5",
+        "scope": "Internally derived exact function/site proof across every typed subtree node, arm/nested match and actual procedure callee closure. Caller value parameters/result scalar or scalar-payload Result, no owners. Zero or one local ordinary finalizable duty remains exactly unchanged.",
+        "purity": "Existing scalarOrResult predicate and checkPure closure, with actual CallTarget.procedure roots unioned once; conversions/Result constructors distinguished. Owner refs, propagation, providers/views/host/tasks and non-scalar values excluded in the subtree. Unrelated caller resource operations are not purity roots.",
+        "custody": "Ordered exact Source duty identity, Ty, retained and policy equality before/scrutinee/every arm; operand identity embedded in DutyId. One nonempty duty must be ordinary finalizable, local/non-retained, no policy, no operand temporary; no pending/product/envelope/multiple-duty permission.",
+        "emission": "Snapshot, compare and restore ownerFailure/ownerParent/ownerScopes around scrutinee, each arm and join; common arm bounds and conservative final bounds. Preserve appended lines, fresh slots/labels, helpers and refusalUsed. Existing caller cleanup handles selected traps; no stale post-settlement cleanup.",
+        "successor": "One exact site authority replaces prior function-only flag, retaining S017 cohorts/pins and closed-instance walking. Two frozen direct-live/empty-site refusals adopted additively without rewriting historical bytes.",
+        "core_compatibility": "Existing Core calls, dispatch, guards, moves, labels and jumps; no IR/instruction, native owner ABI, provider grant, generic representation or theorem change.",
+        "qualification": "The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered.",
+        "full_regression": "The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.",
+        "limits": "Two literal recipes in two Source contexts/four contextual cases. Pure Core provider and scalar host observe no physical C finalizer event trace. No event-count/order, broader resource join, native proof, binary/compile/runtime performance or whole-agent gain."
+      }
     },
     {
       "id": "VC-004",
@@ -1097,9 +1138,45 @@
           "scope": "One Source/API and both actual Core call-mode method; one exact Tiny instance. No additional Reference/native observations.",
           "actual_exit": 0,
           "methods": 1
+        },
+        "eligibility_successor": {
+          "rule": "S-OUTCOME-018",
+          "scope": "Exact checked expression-site authority supersedes the function-only flag; original helper cohort, fixtures, qualification pins and raw receipts remain preserved.",
+          "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md"
         }
       },
-      "framed_interface_example": "core/tests/integration/source_forms/propagate.vive"
+      "framed_interface_example": "core/tests/integration/source_forms/propagate.vive",
+      "unchanged_scalar_match": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OUTCOME-018",
+        "match_rule": "S-OUTCOME-016",
+        "preserved_helper_rule": "S-OUTCOME-017",
+        "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md",
+        "evidence": "docs/research/results/unchanged-scalar-match-linux-20261118.json",
+        "cases": "surface/tests/resources/unchanged-scalar-match/CASES.json",
+        "after_settlement_cases": "surface/tests/resources/unchanged-scalar-match/AFTER-SETTLEMENT-CASES.json",
+        "profile_fences": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+        "adoption": "surface/tests/resources/unchanged-scalar-match/ADOPTION.json",
+        "source_tests": "surface/tests/component/test_unchanged_scalar_match.py",
+        "examples": [
+          "surface/spec/examples/unchanged-scalar-match.vive",
+          "surface/spec/examples/scalar-match-after-settlement.vive"
+        ],
+        "packet_revision": "79c769a224c69851d8341f7b3d912125df836aef",
+        "implementation_revision": "c28579b950c65f0a2efa785a2a3517a279b1c7c6",
+        "tools_source": "1c4b5de7bffc75eea024bf946a8b97229854e836",
+        "focused_revision": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
+        "qualification_revision": "ced3c9b11e80188345393d78d490d845d7f5e2f5",
+        "scope": "Internally derived exact function/site proof across every typed subtree node, arm/nested match and actual procedure callee closure. Caller value parameters/result scalar or scalar-payload Result, no owners. Zero or one local ordinary finalizable duty remains exactly unchanged.",
+        "purity": "Existing scalarOrResult predicate and checkPure closure, with actual CallTarget.procedure roots unioned once; conversions/Result constructors distinguished. Owner refs, propagation, providers/views/host/tasks and non-scalar values excluded in the subtree. Unrelated caller resource operations are not purity roots.",
+        "custody": "Ordered exact Source duty identity, Ty, retained and policy equality before/scrutinee/every arm; operand identity embedded in DutyId. One nonempty duty must be ordinary finalizable, local/non-retained, no policy, no operand temporary; no pending/product/envelope/multiple-duty permission.",
+        "emission": "Snapshot, compare and restore ownerFailure/ownerParent/ownerScopes around scrutinee, each arm and join; common arm bounds and conservative final bounds. Preserve appended lines, fresh slots/labels, helpers and refusalUsed. Existing caller cleanup handles selected traps; no stale post-settlement cleanup.",
+        "successor": "One exact site authority replaces prior function-only flag, retaining S017 cohorts/pins and closed-instance walking. Two frozen direct-live/empty-site refusals adopted additively without rewriting historical bytes.",
+        "core_compatibility": "Existing Core calls, dispatch, guards, moves, labels and jumps; no IR/instruction, native owner ABI, provider grant, generic representation or theorem change.",
+        "qualification": "The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered.",
+        "full_regression": "The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.",
+        "limits": "Two literal recipes in two Source contexts/four contextual cases. Pure Core provider and scalar host observe no physical C finalizer event trace. No event-count/order, broader resource join, native proof, binary/compile/runtime performance or whole-agent gain."
+      }
     },
     {
       "id": "VC-005",
@@ -2810,7 +2887,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "scalar-0-subset",
-      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler\u2019s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
+      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -6973,7 +7050,7 @@
       "feature": "SF-007",
       "corpus": "surface/tests/records/outcomes/errors/",
       "status": "implemented;8 new methods,89 record and40 Result/pattern methods per Python mode,77 units;28 Reference/56 native observations pass",
-      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5\u21924/4\u21925 carriers, snapshots and unchanged public native S_ENTRY.",
+      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5→4/4→5 carriers, snapshots and unchanged public native S_ENTRY.",
       "controls": "Deliberate admission-only scalar transport loses fields:50 instead of manual63. Separate direct/propagated scalar controls pass12 Reference/24 native before and after.",
       "migration": "#341 N07/#343 N06 old record-error exclusions explicitly become Source admission; original CASES retained. Unrelated qualified-pattern S_SYNTAX forecast reviewed against unchanged parser S_UNSUPPORTED separately.",
       "limits": "No Core prototypes, nested/outcome-in-record/owning/loan/host/generic or native compound carrier; scalar observations do not certify all private padding/native refinement. S-OUTCOME-013 now admits copyable record payload patterns with a separate mixed-using boundary.",
@@ -7511,7 +7588,7 @@
       "guide": "surface/tests/libraries/word-spans/forwarding/README.md",
       "freeze": "30c4e245e inputs /3d1d9285d bodies /cd88864ad actors /db12daa1a path alignment",
       "status": "implemented; final post-compatibility runtime24/48,9Source methods normal/-O,72adjacent81unit and paired specs pass; normal tools separate",
-      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit \u00d7inline/shared comparisons over projected reused tapes.",
+      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit ×inline/shared comparisons over projected reused tapes.",
       "companion_review": "Existing typed span/word calls and scalar guards; no Core source, grammar, ABI or reviewed-lock change.",
       "limits": "Original empty/self alias bypasses repaired; initial wrong-SHA zero-command run and interrupted pre-repair run preserved; no new Core baseline/numerical holdouts/Fault/native theorem/whole-agent claim.",
       "counts": {
@@ -8647,7 +8724,7 @@
       "example": "surface/spec/examples/scalar-match-value.vive",
       "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
       "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-      "excluded": "Resource/owner/private-carrier graphs except the S-OUTCOME-017 certified whole pure helper slice; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
+      "excluded": "Resource/owner/private-carrier graphs beyond S017 preserved helpers and S018 zero/one unchanged ordinary-duty pure sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/record/outcome result joins and nonscalar payloads.",
       "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
       "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
       "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -8683,6 +8760,11 @@
         "rule": "S-OUTCOME-017",
         "scope": "Internally certified whole pure scalar helper with checked empty duties; no direct live-duty join.",
         "guide": "surface/tests/resources/independent-scalar-match/QUALIFIED.md"
+      },
+      "site_resource_composition_extension": {
+        "rule": "S-OUTCOME-018",
+        "scope": "Exact typed pure expression site with zero or one unchanged ordinary local duty; preserves S017 empty helpers.",
+        "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md"
       }
     },
     "independent_scalar_match": {
@@ -8719,7 +8801,43 @@
         "scope": "One Source/API and both actual Core call-mode method; one exact Tiny instance. No additional Reference/native observations.",
         "actual_exit": 0,
         "methods": 1
+      },
+      "eligibility_successor": {
+        "rule": "S-OUTCOME-018",
+        "scope": "Exact checked expression-site authority supersedes the function-only flag; original helper cohort, fixtures, qualification pins and raw receipts remain preserved.",
+        "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md"
       }
+    },
+    "unchanged_scalar_match": {
+      "status": "finite-source-core-reference-native-qualified",
+      "rule": "S-OUTCOME-018",
+      "match_rule": "S-OUTCOME-016",
+      "preserved_helper_rule": "S-OUTCOME-017",
+      "guide": "surface/tests/resources/unchanged-scalar-match/QUALIFIED.md",
+      "evidence": "docs/research/results/unchanged-scalar-match-linux-20261118.json",
+      "cases": "surface/tests/resources/unchanged-scalar-match/CASES.json",
+      "after_settlement_cases": "surface/tests/resources/unchanged-scalar-match/AFTER-SETTLEMENT-CASES.json",
+      "profile_fences": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "adoption": "surface/tests/resources/unchanged-scalar-match/ADOPTION.json",
+      "source_tests": "surface/tests/component/test_unchanged_scalar_match.py",
+      "examples": [
+        "surface/spec/examples/unchanged-scalar-match.vive",
+        "surface/spec/examples/scalar-match-after-settlement.vive"
+      ],
+      "packet_revision": "79c769a224c69851d8341f7b3d912125df836aef",
+      "implementation_revision": "c28579b950c65f0a2efa785a2a3517a279b1c7c6",
+      "tools_source": "1c4b5de7bffc75eea024bf946a8b97229854e836",
+      "focused_revision": "5d6f0ef617175a2decfb725b6b1cba12d9de042c",
+      "qualification_revision": "ced3c9b11e80188345393d78d490d845d7f5e2f5",
+      "scope": "Internally derived exact function/site proof across every typed subtree node, arm/nested match and actual procedure callee closure. Caller value parameters/result scalar or scalar-payload Result, no owners. Zero or one local ordinary finalizable duty remains exactly unchanged.",
+      "purity": "Existing scalarOrResult predicate and checkPure closure, with actual CallTarget.procedure roots unioned once; conversions/Result constructors distinguished. Owner refs, propagation, providers/views/host/tasks and non-scalar values excluded in the subtree. Unrelated caller resource operations are not purity roots.",
+      "custody": "Ordered exact Source duty identity, Ty, retained and policy equality before/scrutinee/every arm; operand identity embedded in DutyId. One nonempty duty must be ordinary finalizable, local/non-retained, no policy, no operand temporary; no pending/product/envelope/multiple-duty permission.",
+      "emission": "Snapshot, compare and restore ownerFailure/ownerParent/ownerScopes around scrutinee, each arm and join; common arm bounds and conservative final bounds. Preserve appended lines, fresh slots/labels, helpers and refusalUsed. Existing caller cleanup handles selected traps; no stale post-settlement cleanup.",
+      "successor": "One exact site authority replaces prior function-only flag, retaining S017 cohorts/pins and closed-instance walking. Two frozen direct-live/empty-site refusals adopted additively without rewriting historical bytes.",
+      "core_compatibility": "Existing Core calls, dispatch, guards, moves, labels and jumps; no IR/instruction, native owner ABI, provider grant, generic representation or theorem change.",
+      "qualification": "The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered.",
+      "full_regression": "The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.",
+      "limits": "Two literal recipes in two Source contexts/four contextual cases. Pure Core provider and scalar host observe no physical C finalizer event trace. No event-count/order, broader resource join, native proof, binary/compile/runtime performance or whole-agent gain."
     }
   }
 }
