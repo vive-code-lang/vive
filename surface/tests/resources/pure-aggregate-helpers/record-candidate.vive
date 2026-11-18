@@ -1,0 +1,90 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module pure_record_helpers;
+pub domain Gate = 0..1;
+pub domain Mode = 0..2;
+pub domain Score = 0..99;
+pub domain Code = 0..63;
+domain Positive = 2..9;
+domain Tiny = 0..0;
+domain Done = 0..0;
+record Pair { left:Positive; right:Positive; }
+
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(gate:Gate)->Result[Positive,Code] {
+  if gate==0 { return Ok(2); }
+  return Err(0);
+}
+left_trip(mode:Mode)->Gate {
+  if mode==1 { return 1; }
+  return 0;
+}
+right_trip(mode:Mode)->Gate {
+  if mode==2 { return 1; }
+  return 0;
+}
+safe(value:Positive,trip:Gate)->Positive {
+  checked:Tiny := Tiny(trip);
+  return value;
+}
+pair_leaf(left:Positive,right:Positive,trip:Gate)->Pair {
+  checked:Tiny := Tiny(trip);
+  return Pair(left,right);
+}
+pair_relay(left:Positive,right:Positive,trip:Gate)->Pair {
+  return pair_leaf(left,right,trip);
+}
+
+pub run_plain(gate:Gate,mode:Mode)->Result[Score,Code] {
+  match open_a() {
+    Err(open_error) => { return Err(open_error); }
+    Ok(a) => {
+      match open_b() {
+        Err(open_error) => {
+          closed_a := finish(a);
+          return Err(open_error);
+        }
+        Ok(b) => {
+          picked:Pair := match probe(gate) { Ok(value) => pair_relay(value,9,left_trip(mode)); Err(error) => pair_relay(7,3,right_trip(mode)); };
+          computed := Score(picked.left)*10+Score(picked.right);
+          projected:Positive := match probe(gate) { Ok(value) => pair_relay(value,9,left_trip(mode)).left; Err(error) => pair_relay(7,3,right_trip(mode)).right; };
+          combined := computed + Score(projected);
+          result_b := finish(b);
+          result_a := finish(a);
+          match result_b {
+            Err(code) => { return Err(code); }
+            Ok(_) => {
+              match result_a {
+                Err(code) => { return Err(code); }
+                Ok(_) => { return Ok(combined); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub run_keep(gate:Gate,mode:Mode)->Result[Score,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  picked:Pair := match probe(gate) { Ok(value) => pair_relay(value,9,left_trip(mode)); Err(error) => pair_relay(7,3,right_trip(mode)); };
+  computed := Score(picked.left)*10+Score(picked.right);
+  projected:Positive := match probe(gate) { Ok(value) => pair_relay(value,9,left_trip(mode)).left; Err(error) => pair_relay(7,3,right_trip(mode)).right; };
+  combined := computed + Score(projected);
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(combined);
+}
+
+pub run_projection(gate:Gate,mode:Mode)->Result[Score,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  projected:Positive := match probe(gate) { Ok(value) => pair_relay(value,9,left_trip(mode)).left; Err(error) => pair_relay(7,3,right_trip(mode)).right; };
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(Score(projected));
+}
