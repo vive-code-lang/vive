@@ -109,7 +109,7 @@ def main():
             run(label+'-Core',[tools['vive'],'check',path])
         expected_api=dict(cases['api_literal']);expected_api['fingerprint']=hashlib.sha256(json.dumps(cases['api_literal'],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
         # Count the exact enumerated commands, including one explicit missing-grant refusal.
-        planned=3+2*len(models)+2*len(clients)+len(cells)*(2*len(entries)+2+3*len(groups)+len(opts)*(1+len(rows)))+1
+        planned=3+2*len(models)+(1+len(entries))*len(clients)+len(cells)*(2*len(entries)+2+3*len(groups)+len(opts)*(1+len(rows)))+1
         limits=['Eight contextual histories repeated across treatments/call modes/optimizations give32Reference/64native observations, not more independent histories.',
             'Pure provider Core is rendered from provider inputs only and checked against ordinary public native provider shapes. It supplies values/faults, not physical event/count evidence.',
             'Exact existing observer performs real tmpfile/fclose callbacks; compare complete frozen events/finalizations/live/raw-word arrays. Legacy selectors3/4 name slots, not actual owner counts2/3.',
@@ -130,7 +130,11 @@ def main():
         for treatment,source in clients.items():
             options=['--core-library',provider,'--core-query','compiled','--lake',args.lake]
             checked=json.loads(run(treatment+'-Source',[ROOT/'surface/vive','check',source,*options]));require(checked['status']=='checked','missing Source admission summary')
-            api=json.loads(run(treatment+'-API',[ROOT/'surface/vive','api',source,*options]));report['apis'][treatment]=api;save();require(exact(api,expected_api),'entire frozen public API differs')
+            report['apis'][treatment]={}
+            for entry in entries:
+                literal={**cases['api_literal'],'functions':{entry:cases['api_literal']['functions'][entry]}}
+                expected={**literal,'fingerprint':hashlib.sha256(json.dumps(literal,sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()}
+                api=json.loads(run(treatment+'-'+entry+'-API',[ROOT/'surface/vive','api',source,'--entry',entry,*options]));report['apis'][treatment][entry]=api;save();require(exact(api,expected),'entire frozen selected-entry API differs')
         denied=False
         for treatment,calls in cells:
             label=treatment+'-'+calls;directory=out/'native'/treatment/calls;directory.mkdir(parents=True)
