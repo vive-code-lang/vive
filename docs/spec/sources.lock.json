@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "66213059df124d937d3f7de10c13d6871552cbcc",
+  "reviewed_commit": "aa4473bb0a40e23a67fe737e1f230dfc4a9da79a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3311,7 +3311,16 @@
     },
     {
       "path": "surface/tests/stdlib/vector-replace/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/concurrency/disjoint-byte-workers/source.vive"
+    },
+    {
+      "path": "surface/tests/concurrency/disjoint-byte-workers/control.vive"
+    },
+    {
+      "path": "surface/tests/concurrency/disjoint-byte-workers/host.c"
     }
   ],
-  "review_reason": "Review S-LIBRARY-031 fresh word replacement, explicit val copies, separate compiler/library pins and refusal histories"
+  "review_reason": "Review S-TASK-002 typed complementary mutable byte tasks, immutable extent, checked join dispatch and independent phase/byte expectations"
 }
