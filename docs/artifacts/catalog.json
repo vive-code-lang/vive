@@ -4164,5 +4164,15 @@
       "bytes": 1310202,
       "source_revision": "3e204aa16be8e0e96ee6268a497e12b4ad0ec9e9"
     }
+  ],
+  "core-intake-00b6-linux-20261118": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "core-intake-00b6-linux-20261118.tar.gz",
+      "bytes": 286345,
+      "directory": ".research-cache/evidence/pattern-in-scope/core-intake-00b6-linux-20261118",
+      "inventory": "docs/artifacts/inventories/core-intake-00b6-linux-20261118.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
