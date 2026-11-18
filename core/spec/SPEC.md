@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.302 / contract 314.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.303 / contract 315.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -631,7 +631,8 @@ The shared checker's default remains scalar/scalar-payload Result for numeric
 templates and public schemes. A genuine admitted TypeEnv/functions receiver must
 both reject real aggregate helpers under that default and admit scalar controls;
 it does not itself instantiate templates or execute native workers. The separate
-caller-with-own-expression-match fence and public/native entry gates are unchanged.
+caller-with-own-expression-match fence changes only through S032's private
+closed headers; public/native entry gates are unchanged.
 Existing complete return slots, guards, snapshots, cleanup and call transport
 suffice. No Model, lowerer, Core instruction, schema, ABI or provider changes.
 The [qualification](../../surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md) separates sixteen literal histories,
@@ -650,12 +651,33 @@ The opt-in checks every actual declaration parameter is value mode, including
 records not rejected by earlier elaboration. Named non-value higher refusals
 remain distinct from this new mode guard. Existing composite snapshots, repeated
 actual copying and whole-value reassignment retain caller independence without
-borrow/owner/alias authority. Caller-with-own-expression-match and public/native
-ABI gates stay unchanged; no new Model, lowerer, Core instruction, schema,
+borrow/owner/alias authority. S032 separately admits only private closed
+whole-body-pure expression-match callers; public/native ABI gates stay unchanged.
+No new Model, lowerer, Core instruction, schema,
 grammar, ABI, provider grant or phase follows. The [qualification](../../surface/tests/resources/copyable-helper-parameters/QUALIFIED.md)
 separates sixteen literal histories, exact conditional S030 adoption, independent
 parameter defaults and genuine parsed-mode control. Older S030 default checks
 keep their own scope, and no performance or theorem result is added.
+
+Surface [S-OUTCOME-032](../../surface/spec/SPEC.md#s-outcome-032) admits only
+private value-mode caller headers drawn from scalar/scalar-payload Result,
+validated record or named copyable outcome. A Result-record caller header stays
+excluded. Newly admitted non-scalar headers self-seed into the existing entire-
+body/transitive closed-value purity traversal, including unused functions. Old
+scalar resource callers are not self-seeded or narrowed. Actual Source/package
+public authority survives linking, rather than being inferred from worker names
+or omitted pub text.
+
+Existing typed-site/custody/origin/mask/budget checks, private vector calls,
+complete fresh joins, snapshots and guards remain. The expression scrutinee
+profile is unchanged; this does not admit record payloads there or new public/
+owner/generic/default/scope authority. Existing return-match statements already
+cover the controls; candidates additionally retain a local joined snapshot across
+whole-value overwrite before returning it. No Model, lowerer, Core instruction,
+ABI, grammar or schema changes. The [qualification](../../surface/tests/resources/private-match-callers/QUALIFIED.md)
+separates sixteen literals, whole-body/visibility refusal pairs and two exact
+conditional historical adoptions. No padding/native theorem or speed/size/token
+claim follows; earlier full/native evidence keeps its original pins.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

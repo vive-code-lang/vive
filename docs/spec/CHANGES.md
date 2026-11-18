@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 303 / contract 315 - private closed expression-match callers
+
+S-OUTCOME-032 admits private value-mode scalar/scalar-Result/record/named caller
+headers. Only newly admitted !scalarHeader functions self-seed the existing
+whole-body pure closure, so unused callers cannot hide provider/resource work
+outside a matched subtree. Old scalar resource callers stay unchanged/unseeded.
+Actual Source/package public flags, Result-record header and scrutinee limits,
+public ABI/default/effect/custody gates remain. Return-match controls already
+normalize as statements; candidates preserve joined locals across overwrite.
+Only two exact old S030/S031 caller rows are conditional adoptions, retaining
+original histories. Model, lowerer, Core IR, grammar, ABI and schemas do not change.
+
+S032 qualifies private closed-copyable expression-match callers. All-five build exits 0; 58 focused tests pass, including both exact historical caller adoptions and four paired visibility/purity/header refusals. At source 19b469524 with tools ea4798f35, the integration receiver and supervisor exit 0: 310 expected command statuses, 64 Reference and 128 native observations, 48 maps, 16 independent histories and three provider configurations. Record scores 187/231 and named scores 184/228 preserve saved joined values after overwrite; selected traps, unselected invalid work, keep Err4, raw sentinels and actual B/A finalization/liveness match independent expectations. All 16 owned ELF hosts retire. Existing scalar resource callers and public/default/header/authority gates remain; Model, lowerer, Core IR and ABI do not change. The earlier 3028-test full run predates S030-S032 and retains its separate pins; no new full, performance, size, token or native-proof result is claimed.
+See [qualification](../../surface/tests/resources/private-match-callers/QUALIFIED.md) for exact pins and check scope.
+
 ## Draft 302 / contract 314 - closed copyable helper value parameters
 
 S-OUTCOME-031 adds an independent resource-site parameter predicate and explicit

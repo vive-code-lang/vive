@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.302",
+  "edition": "0.1-draft.303",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 314,
+  "contract_revision": 315,
   "core_reviewed_commit": "44c262b147fe0c69bfa264d1dc7143ec2db119fd",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13458,6 +13458,110 @@
       },
       "evidence": [
         ".research-cache/evidence/copyable-helper-parameters-linux-20261118-local"
+      ]
+    },
+    "private_match_callers": {
+      "rule": "S-OUTCOME-032",
+      "status": "qualified",
+      "implementation_revision": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+      "packet_revision": "7c84800141678b0d23b93f3f0aaa9200282b3525",
+      "guide": "surface/tests/resources/private-match-callers/QUALIFIED.md",
+      "packet": "surface/tests/resources/private-match-callers/PROPOSAL.md",
+      "cases": "surface/tests/resources/private-match-callers/CASES.json",
+      "fences": "surface/tests/resources/private-match-callers/FENCES.json",
+      "adoption": "surface/tests/resources/private-match-callers/ADOPTION-PROPOSAL.json",
+      "scope": "Only newly admitted private value-mode caller headers: scalar/scalar-Result/validated record/named outcome, NOT Result-record. New !scalarHeader functions self-root existing whole-body pure traversal, including unused helpers. Old scalar resource callers unchanged/unseeded.",
+      "compatibility": "Real Source/package declaration visibility retained. No record-payload expression scrutinee, public aggregate-own-expression-match ABI, owner/generic/default/scope/provider expansion. Existing exact site/duty/origin/mask/budgets, Model/lowerer/Core/grammar/schema/ABI unchanged.",
+      "observations": "Sixteen manual record187/231 and named184/228 expectations plus raw traps/Err4. Controls already statement-normalized return matches; candidates bind/save/overwrite joined local then return saved snapshot. Two exact S030/S031 caller rows conditional adoption only; original bytes/codes retained.",
+      "qualification": "S032 qualifies private closed-copyable expression-match callers. All-five build exits 0; 58 focused tests pass, including both exact historical caller adoptions and four paired visibility/purity/header refusals. At source 19b469524 with tools ea4798f35, the integration receiver and supervisor exit 0: 310 expected command statuses, 64 Reference and 128 native observations, 48 maps, 16 independent histories and three provider configurations. Record scores 187/231 and named scores 184/228 preserve saved joined values after overwrite; selected traps, unselected invalid work, keep Err4, raw sentinels and actual B/A finalization/liveness match independent expectations. All 16 owned ELF hosts retire. Existing scalar resource callers and public/default/header/authority gates remain; Model, lowerer, Core IR and ABI do not change. The earlier 3028-test full run predates S030-S032 and retains its separate pins; no new full, performance, size, token or native-proof result is claimed.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 25,
+          "source": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
+          "tools_source": "80123b41232955cfa75bb2a0ef85596ba91cc95b"
+        },
+        "fence-baseline": {
+          "actual_exit": 0,
+          "rows": 4,
+          "source": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
+          "tools_source": "80123b41232955cfa75bb2a0ef85596ba91cc95b"
+        },
+        "adoption-baseline": {
+          "actual_exit": 0,
+          "rows": [
+            {
+              "id": "aggregate-caller-own-expression-match-stays-refused",
+              "control": "admit",
+              "candidate": "S_UNSUPPORTED"
+            },
+            {
+              "id": "aggregate-parameter-own-expression-match-caller-stays-refused",
+              "control": "admit",
+              "candidate": "S_UNSUPPORTED"
+            }
+          ],
+          "source": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
+          "tools_source": "80123b41232955cfa75bb2a0ef85596ba91cc95b"
+        },
+        "build": {
+          "revision": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 90.5078275600099,
+          "head_after": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+          "tools_source_declared": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 49.66758801101241,
+          "head_after": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+          "methods": 58,
+          "unittest_seconds": 49.436,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "counts": {
+            "commands": 310,
+            "exit0": 309,
+            "expected_exit1": 1,
+            "Reference": 64,
+            "native": 128,
+            "ELFs": 16,
+            "maps": 48,
+            "provider_configs": 3,
+            "contextual_histories": 16
+          },
+          "retired_absent": true
+        },
+        "runtime-supervised": {
+          "revision": "19b46952403463181ca75c84ac43d05818b27ffd",
+          "tools_source_declared": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 300.5236106480006,
+          "head_after": "19b46952403463181ca75c84ac43d05818b27ffd",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "retirement": {
+          "ELFs": 16,
+          "allocated_bytes": 393216,
+          "logical_bytes": 344288,
+          "absent": true
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/private-match-callers-linux-20261118-local"
       ]
     }
   }

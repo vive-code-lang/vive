@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.302 / contract 314.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.303 / contract 315.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `44c262b147fe0c69bfa264d1dc7143ec2db119fd`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3612,7 +3612,8 @@ restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
 and every-node/projected-base certificate remain unchanged. S030 separately
 admits permitted aggregate helper results/intermediates, and S031 separately
 admits closed copyable value parameters. Non-value aggregate parameters and
-aggregate-result/parameter callers with their own expression match gain no authority.
+aggregate-result/parameter callers with their own expression match outside S032
+gain no authority.
 
 Ordinary Source error and whole-statement `?` preserve current guarded terminal
 calls in reverse scope order: keep retains the original error; replace updates
@@ -3769,10 +3770,10 @@ checker supplies the same scalar/record/outcome value-shape union used by its
 actual subtree checks. S031 separately extends only explicitly opted-in value
 parameters; other purity gates and all default parameter rules remain.
 
-The separate enclosing-function fence is unchanged. A function containing its
-OWN expression match still requires the existing scalar/scalar-payload Result
-caller result and value parameter profile. This rule does not admit an aggregate-
-returning helper whose own body contains an expression match. Aggregate helpers
+The separate enclosing-function fence is unchanged by this rule. Outside S032,
+a function containing its OWN expression match still requires the existing
+scalar/scalar-payload Result caller result and value parameter profile. S032
+separately admits only its private closed whole-body-pure caller headers. Aggregate helpers
 may use existing ordinary constructors, branches and relay returns instead.
 Public/host entry admission and existing aggregate ABI gates remain separate;
 a copyable helper result alone grants no new public/native entry.
@@ -3829,10 +3830,10 @@ borrow, move/owner transfer, provider effect or native calling convention is
 introduced. Existing return lanes/guards, selected execution, full cleanup state,
 site/duty/policy/count authority and trap publication remain unchanged.
 
-A function with its OWN expression match still retains the existing scalar/
-scalar-payload Result caller parameter/result fence. Aggregate-parameter helpers
-in this profile use ordinary statements, arithmetic, constructors or statement
-matches; this rule does not authorize their own expression match. Public/native
+A function with its OWN expression match retains the existing scalar/
+scalar-payload Result caller fence outside S032. Aggregate-parameter helpers
+in this original profile use ordinary statements, arithmetic, constructors or
+statement matches; S032 separately admits its private closed pure callers. Public/native
 entry and existing aggregate ABI gates remain separate. No Model, lowerer, Core
 instruction, grammar, schema, ABI, provider grant or new owner phase changes.
 
@@ -3846,6 +3847,60 @@ parameter defaults and value modes. Only S030's exact
 after its literal pair qualifies; original bytes/refusal history remain. The
 older S030 true-default receiver remains unchanged. Scalar snapshots do not prove
 full outcome padding, and no speed, size, token or theorem claim follows.
+
+<a id="s-outcome-032"></a>
+**S-OUTCOME-032 - Private closed callers with expression matches.** Under the
+existing resource-graph match checker, a private ordinary Source function MAY
+contain its own expression match with closed copyable parameter/result headers.
+The header set is scalar, scalar-payload Result, validated closed record or
+validated closed NAMED outcome. Result with record payload remains outside this
+caller-header extension, even though existing local/return transport can carry
+it elsewhere. Every actual declaration parameter MUST have value access, and
+exact shape/nominal/visibility rules remain mandatory.
+
+Preserve the old scalar header path exactly: scalar/scalar-payload Result result
+and parameters, with its existing value modes. Only a newly admitted non-scalar
+header MUST seed that function itself into the existing whole-body pure closure
+before its expression sites are checked. Its entire body, all intermediate
+types, effects/annotations, parameters/modes and transitive calls must pass the
+same S030/S031 closed-value purity check, even if the helper is unused. An owner
+or provider operation outside the matched subtree cannot hide behind an unused
+private aggregate caller. Do not self-seed or narrow old scalar/Result callers;
+they may still own resources outside their separately certified pure subtree.
+
+Private status MUST come from actual admitted declaration authority. Normal
+linking preserves Source visibility and canonical origins; package linking uses
+the logical member's declared public flag. Omitted pub in implementation text,
+a private generated worker name or internal remapping MUST NOT turn a public
+logical contract into this private permission. This is trusted checked compiler
+state, not an unforgeable internal metadata claim.
+
+Existing site certification and ownership walk still check exact typed nodes,
+constructors/projected bases, scalar-payload expression scrutinees, ordered
+duties, policies, caller limits, producer/finalizer origins and budgets. This
+rule adds no record-payload scrutinee, owning header, public aggregate expression-
+match entry, generic/default, scope/count/loop or provider permission. Numeric
+and public-scheme purity defaults remain unchanged. Bare return-match controls
+already normalize to statement-match returns; no syntax is introduced for them.
+
+The expression join may now feed later ordinary local work in an eligible
+private caller. Saving its complete selected value, overwriting that local and
+returning the saved value MUST preserve independent snapshots. Existing fresh
+vectors, complete return lanes, recursive guards, cleanup state and private call
+transport provide this behavior; no Model, lowerer, Core instruction, grammar,
+ABI or schema change is added.
+
+The [proposal](../../surface/tests/resources/private-match-callers/PROPOSAL.md),
+[manual histories](../../surface/tests/resources/private-match-callers/CASES.json),
+[refusals](../../surface/tests/resources/private-match-callers/FENCES.json),
+[conditional adoptions](../../surface/tests/resources/private-match-callers/ADOPTION-PROPOSAL.json) and
+[qualification](../../surface/tests/resources/private-match-callers/QUALIFIED.md) distinguish true post-join local snapshot
+work from already-normalized return matches. Only the exact old S030 aggregate-
+result caller and S031 aggregate-parameter caller rows are eligible for additive
+adoption after literal-pair qualification; original bytes/codes/receipts remain.
+Public/mode/provider/owner/Result-record and scrutinee exclusions are not adopted.
+Sixteen literal observations do not establish full padding, a native theorem,
+performance, size, token or whole-agent gains.
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit
