@@ -43,7 +43,7 @@ from h264_mc_chroma.native_build import NAMES as CHROMA_NAMES, library as chroma
 from bsf.build import library as bsf_library
 from swresample.build import library as swr_library, SWR_CALLERS, SWR_CONFIGURED_ROOTS, SWR_PATCHES
 from transpose.build import library as transpose_library
-from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, MPEG_CONFIGURED_ROOTS, MPEG_CALLER_CONDITIONS
+from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, MPEG_CONFIGURED_ROOTS, MPEG_CALLER_CONDITIONS, MPEG_OPTIONAL_PATCHES
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
@@ -70,7 +70,7 @@ PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 NATIVE_PREREQUISITES = ("../srt/native-device-packet", "../srt/native-end-time", "../swscale/frame-backing")
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("checkasm-library-deps", "img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
-                  *SWR_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
+                  *SWR_PATCHES, *MPEG_OPTIONAL_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
@@ -80,8 +80,8 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
                               *PCM_MAPS, *PCM_CODEC_NAMES, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
            **{"libavcodec/" + unit: (entry, *framing) for unit, entry, framing in zip(DISC_CALLERS, DISC_ENTRIES, DISC_FRAMING)},
            "libavcodec/s302m": ("aes3_header", "aes3_unpack"), "libavcodec/s302menc": ("aes3_format", "aes3_pack", "aes3_packet_size"),
-           "libavcodec/ffv1dec": ("ffv1_rice_get", "ffv1_line_get", "ffv1_range_predict", "ffv1_range_restore",
-                                  "ffv1_slice_count", "ffv1_slice_tail", "ffv1_slice_crc"),
+           "libavcodec/ffv1dec": ("ffv1_packet_rice_get", "ffv1_packet_line_get", "ffv1_range_predict", "ffv1_range_restore",
+                                  "ffv1_packet_slice_count", "ffv1_packet_slice", "ffv1_slice_crc"),
            "libavcodec/ffv1enc": ("ffv1_rice_put", "ffv1_line_put", "ffv1_range_predict", "ffv1_range_difference", "ffv1_slice_seal"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",),
@@ -89,7 +89,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": NAL_NAMES,
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
            "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_registered_coefficients",),
-           "libavcodec/h264_slice": CHROMA_NAMES,
+           "libavcodec/h264chroma": CHROMA_NAMES,
            "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": FLAC_ENCODE_ROOTS,
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
@@ -105,7 +105,10 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavfilter/af_volume": VOLUME_ROOTS,
            "libavfilter/settb": ("settb_config", "settb_activate"),
            "libavfilter/vsrc_testsrc": ("allrgb_row", "allyuv_row", "allrgb_init", "allrgb_config",
-                                        "allrgb_activate", "allrgb_paint", "allrgb_uninit")}
+                                        "testsrc_activate", "allrgb_paint", "testsrc_uninit",
+                                        "hald_side", "hald_paint", "hald_samples", "chart_dimensions", "chart_paint", "spectrum_row", "spectrum_paint", "bars_paint", "bar_fill",
+                                        "zone_lut", "zone_slice", "zone_samples", "ramp_line", "ramp_paint",
+                                        "classic_paint", "classic_row", "motion_noise", "motion_paint")}
 BASE_CALLERS = dict(CALLERS)
 for package in PACKAGES:
     for caller, roots in ((package.caller, package.roots), *package.additional_callers):
@@ -131,7 +134,13 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
         directory = Path(tmp)
         base, merged = stock / "configure", directory / "combined"
         shutil.copyfile(base, merged)
-        for feature, patch_name in (PATCHES if features is None else features).items():
+        selected = PATCHES if features is None else features
+        variants = dict(selected)
+        for package in PACKAGES:
+            if package.feature in selected:
+                for path in package.configure_patches:
+                    variants[path] = "../" + path.removesuffix(".patch")
+        for feature, patch_name in variants.items():
             patch = HERE / (patch_name + ".patch")
             variant = directory / "configure"
             shutil.copyfile(base, variant)
@@ -205,7 +214,7 @@ def libraries(out, compiler, cc, jobs=1, *, delivery="external"):
                     nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library):
         library(link, compiler, cc)
     bsf_library(link, compiler, cc, ROOT / "core/runtime")
-    mpaudio_library(link, compiler, cc)
+    mpaudio_library(link, compiler, cc, ffmpeg_source=out / "src-stock")
     pcm_codec_library(link, compiler, ROOT / "core/runtime", cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
     disc_framing_library(link, ROOT / "core", cc, native=compiler)
@@ -282,6 +291,7 @@ def tool_registries(target):
 
 
 def build(args):
+    gpl = getattr(args, "gpl", False)
     out, archive = args.out.resolve(), args.archive.resolve()
     out.mkdir(parents=True, exist_ok=True)
     stock = out / "src-stock"
@@ -300,7 +310,7 @@ def build(args):
     modes = ("stock", "vive") if args.mode == "both" else (args.mode,)
     receipt = {"ffmpeg_revision": REVISION, "vive_revision": args.vive_revision, "profile": args.profile, "system": platform.system(),
                "architecture": platform.machine(), "cc": subprocess.check_output([args.cc, "--version"], text=True).splitlines()[0],
-               "builds": {}}
+               "gpl": gpl, "builds": {}}
     for mode in modes:
         src, target = out / ("src-" + mode), out / mode
         prepare(src, archive)
@@ -319,14 +329,18 @@ def build(args):
                      "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
                      "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
                      "--enable-encoder=s302m,ffv1,movtext", "--enable-parser=mpegaudio"]
+            if gpl:
+                flags += ["--enable-decoder=ahx", "--enable-parser=ahx"]
             add_native_options(flags, PACKAGES)
+        if gpl:
+            flags.append("--enable-gpl")
         flags = [flag for flag in flags if flag not in ("--enable-ffplay", "--disable-ffplay")]
         flags += ["--enable-sdl2", "--enable-ffplay"] if ffplay else ["--disable-ffplay"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
         pkg_config = shutil.which("pkg-config")
         if pkg_config:
             dependencies = dict.fromkeys(dep for package in PACKAGES for dep in (
-                *package.native_pkgconfig, 
+                *package.native_pkgconfig, *(package.native_gpl_pkgconfig if gpl else ()),
                 *(package.stock_pkgconfig if mode == "stock" else ())))
             for flag, module in dependencies:
                 if flag not in flags and subprocess.run([pkg_config, "--exists", module], env=env).returncode == 0:
@@ -362,9 +376,19 @@ def build(args):
             receipt["builds"][mode]["provider_manifest"] = str(link / "provider-delivery.json")
             receipt["builds"][mode]["co_compiled"] = co_compiled
         if mode == "vive" and (out / "stock/ffmpeg").is_file():
-            if registry != tool_registries(out / "stock"):
-                raise RuntimeError("stock and substituted FFmpeg report different available components")
-            receipt["registered_names_match_stock"] = True
+            stock_registry = tool_registries(out / "stock")
+            additions = {}
+            for package in PACKAGES:
+                for kind, name in package.additional_components:
+                    additions.setdefault(kind, []).append(name)
+            for kind, names in stock_registry.items():
+                expected = sorted(names + additions.get(kind, []))
+                if registry[kind] != expected:
+                    missing = sorted(set(expected) - set(registry[kind]))
+                    unexpected = sorted(set(registry[kind]) - set(expected))
+                    raise RuntimeError(f"FFmpeg {kind}: missing {missing}, unexpected {unexpected}")
+            receipt["registered_names_match_stock"] = registry == stock_registry
+            receipt["additional_components"] = additions
     return receipt
 
 
@@ -379,6 +403,7 @@ if __name__ == "__main__":
     p.add_argument("--out", type=Path)
     p.add_argument("--native-c", type=Path, default=ROOT / "core/.lake/build/bin/nativeC")
     p.add_argument("--cc", default=os.environ.get("CC", "clang"))
+    p.add_argument("--gpl", action="store_true", help="enable FFmpeg’s GPL components in both builds")
     p.add_argument("--ffplay", action=argparse.BooleanOptionalAction, default=None,
                    help="build and compare ffplay (default: when SDL2 is installed)")
     p.add_argument("--sdl-prefix", type=Path, help="use SDL2 installed under this prefix")
