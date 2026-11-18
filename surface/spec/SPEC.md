@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.277 / contract 289.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.278 / contract 290.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2641,10 +2641,11 @@ return match work {
 Each arm MUST contain exactly one ordinary expression followed by `;`. The
 closing match brace MUST also be followed by `;`. This is a statement form,
 normalized to the existing match statement with one return in each arm; it is
-not a value-producing match expression. It MUST NOT make match available inside
-a binding, argument, parenthesized expression or arithmetic operand. Block arms,
-empty expressions, per-arm return statements, comma separators and nested match
-expressions are outside this compact form. Ordinary S-OUTCOME-014 matches remain
+not a value-producing match expression. This rule alone grants no match value
+in a binding, argument, parenthesized expression or arithmetic operand.
+S-OUTCOME-016 separately admits known-context scalar match values. Block arms,
+empty expressions, per-arm return statements and comma separators remain outside
+this compact statement form. Ordinary S-OUTCOME-014 matches remain
 available for explicit returning or multi-statement arms, including `return;`.
 
 The normalized arms MUST retain the same logical scope and nesting depth as
@@ -2665,6 +2666,66 @@ Source function. The [frozen packet](../tests/returned-match/CONTRACT.md) compar
 explicit-return-arm control with this form over six literal scalar histories.
 At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md). No temporal side-effect observer, new owning-profile qualification,
 performance or whole-agent gain is implied by those scalar expectations.
+
+<a id="s-outcome-016"></a>
+**S-OUTCOME-016 - Known-context scalar match values.** An ordinary Source
+expression MAY select one scalar value from an exhaustive match when its exact
+result contract is already determined by the enclosing context:
+
+```vive
+picked:Positive := match probe(n) {
+  Ok(value) => value;
+  Err(error) => Positive(2/(1-mode));
+};
+return Out(picked)+Out(mode);
+```
+
+The result contract MUST be one declared numeric domain or Bool. The compiler
+MUST NOT choose a nominal result from literal arm values, matching bounds or
+payload spellings. An unresolved result context rejects S_INFERENCE; a record,
+resource or outcome result is outside this profile. The scrutinee MUST have an
+already determined, nonempty Result or named-outcome contract whose payload
+fields are all copyable scalar domains or Bool. Each arm names one declared
+alternative, binds exactly its payload arity and contains one expression followed
+by `;`. Tags MUST be unique and exhaustive. `_` MAY discard a copyable payload;
+it is not a catch-all alternative. Block/return arms and comma separators are
+not match-value syntax. A binding's ordinary terminating semicolon remains.
+
+Every arm MUST check against the same exact result contract in its own payload
+scope, including arms not dynamically selected. Static constant validity,
+nominal identity, call/effect discovery, expression/block budgets and authored
+match/arrow/payload/expression sites remain checked; payload names MUST NOT
+escape their arm. Existing limits of 48 parser-expression levels, 64 semantic
+expression levels and 32 logical block levels apply. Numeric schemes gain no
+match-body permission from this rule.
+
+The scrutinee executes once, then only the selected expression executes. Lowering
+MUST reserve a vacant scalar result place, write it after that arm's ordinary
+result guard succeeds, and continue through the join. It MUST NOT fabricate a
+zero or default value; Positive2..9 excludes zero in the example. A selected
+trap takes ordinary refusal before a joined value is read or published.
+Incoming bound facts MUST be restored before each arm; post-join facts MUST be
+conservative rather than inherited from the last emitted arm.
+
+The initial profile excludes graphs containing resources, owned products,
+private owner carriers, host schemas or host/view/text signatures, and excludes
+task contexts or spawn effects. Logical/physical frame expressions, numeric
+templates, owning/pending/record/outcome-result joins and non-scalar outcome
+payloads are not admitted. A scalar result is not evidence of unchanged resource
+duties. Extending those contexts requires a separate checked duty-join contract
+and qualification, not a syntax-only permission.
+
+S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
+S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
+scalar match uses this separate expression rule when its result context is
+known. The frozen prior refusals retain their historical scope; active adoption
+is recorded additively. No Core instruction, frame syntax, ABI, provider grant
+or theorem is added. The [complete example](examples/scalar-match-value.vive)
+and [frozen packet](../tests/scalar-match-value/SEAMS.md) separate the numeric
+runtime proposal from Bool Source/API coverage. At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits.
+The numeric histories do not establish temporal effect counts or Bool runtime;
+the separate effect actor provides only its finite trace observations, not
+resource custody, general native refinement, performance or whole-agent gains.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

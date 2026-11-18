@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.277 / contract 289.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.278 / contract 290.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2f52782fd60907863114e48cd68e123b80f192a7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -252,6 +252,18 @@ publication remain unchanged. Core needs no instruction, representation, frame
 syntax, ABI, grant or theorem extension. Finite Source qualification does not
 establish general frontend/native correspondence or admit a new owning profile.
 [Surface returned-match rule](../../surface/spec/SPEC.md#s-outcome-015).
+
+Surface S-OUTCOME-016 separately adds a known-context scalar match value.
+The frontend checks an exact numeric-domain/Bool result and scalar-payload
+outcome, checks every arm in its payload scope, evaluates one scrutinee and only
+the selected dynamic arm, and lowers through an initially vacant word result
+place written on that arm. No default domain value is invented; selected traps
+refuse before publication. Conservative bounds are restored across the join.
+Existing checked dispatch, guards, moves, labels and jumps suffice; Core needs
+no instruction, frame syntax, representation, ABI, grant or theorem extension.
+Initial resource/owner/private-carrier, host/view/text, task and numeric-template
+contexts remain excluded. This is not a general custody-neutral or native
+refinement proof. [Surface scalar match rule](../../surface/spec/SPEC.md#s-outcome-016).
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

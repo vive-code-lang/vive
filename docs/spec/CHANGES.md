@@ -1,5 +1,26 @@
 # Specification changes
 
+## Draft 278 / contract 290 — known-context scalar match values
+
+S-OUTCOME-016 adds an expression node with exact already determined scalar
+result context and copyable scalar-payload outcome. All arms retain exact nominal,
+static-constant, payload-scope, call/effect, budget and source-origin checks.
+A fresh vacant scalar place is written only after the selected arm succeeds;
+no zero/default is fabricated and branch bounds are conservatively joined.
+
+Core dispatch, guards, moves and jumps are sufficient; its IR, frame grammar,
+ABI, grants and theorem boundary remain compatible. Both references and the
+VC-003/development mirrors distinguish this expression profile from terminal
+S-OUTCOME-015 and ordinary S-OUTCOME-014. Resource/owner/private-carrier,
+host/view/text, task, numeric-template and frame contexts remain excluded.
+Historical returned-match refusals are preserved, with explicit additive
+adoption for the newly available scalar expression context and a now-semantic
+missing-return refusal. No old qualification is relabeled as a new pass.
+
+At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime,
+universal effect ordering, resource custody, general native refinement, performance or
+whole-agent gains. The incomplete full regression #459 remains separate.
+
 ## Draft 277 / contract 289 — explicit returned match statements
 
 S-OUTCOME-015 shares an explicit outer return marker across expression arms and
