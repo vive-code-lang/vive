@@ -21,7 +21,7 @@ def callWindows? (caller callee : Proc) (args : List Nat) : Option (List Nat) :=
     let count ← args[2*i+2]?
     window? caller root (.reg start) (.reg count)
 
-private def conflicts (root : Nat) (windows : List Nat) : SlotState → Bool
+def conflicts (root : Nat) (windows : List Nat) : SlotState → Bool
   | .child owner first => owner == root && windows.contains first
   | s => s.retains root
 

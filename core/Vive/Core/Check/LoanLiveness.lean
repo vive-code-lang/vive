@@ -123,6 +123,28 @@ private def liveBefore (canRefuse : Op → Bool) (code : Array Instr) (info : Ar
       | _ => 0
     return close parents (u.read ||| next)
 
+/-- Reconstruct the reaching bindings for a rejected access using the same
+    per-exit effects as the lifetime solve. Carry one demand backwards until
+    the slot is bound or vacated. Successful admission keeps no history. -/
+def bindingSites (p : Program) (d : Proc) (code : Array Instr) (pc holder : Nat) : List String := Id.run do
+  let slots := d.slots.toArray
+  let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
+  let edges := code.map fun ins =>
+    let u := uses callees d slots ins
+    ins.edges none fun _ ok =>
+      let e := if ok then u.yes else u.no
+      if e.live.testBit holder then (if u.read.testBit holder then none else some true)
+      else if e.written.testBit holder then some false else none
+  let reaches := backwardBits code fun i live =>
+    if i == pc || edges[i]!.any (fun (dst,change) => change.isNone && live[dst]! != 0) then 1 else 0
+  let slot := slots[holder]!
+  let mut sites : Std.TreeSet String := {}
+  if reaches[0]! != 0 && slot.live then sites := sites.insert (slot.location.getD d.location)
+  for h : i in [:edges.size] do
+    if edges[i].any (fun (dst,change) => change == some true && reaches[dst]! != 0) then
+      sites := sites.insert d.body[i]!.location
+  return sites.toList
+
 /-- Insert edge-local lifetime ends in the executable graph. A dead reference
     has no destructor. The checker still verifies that every surviving child
     keeps its parent, including on a refusal or backedge. -/

@@ -107,20 +107,41 @@ private def PlaceLoans.overlaps (loans : PlaceLoans) (ps : Places) (i : Nat) : B
     k := k &&& (k-1)
   return count > 0
 
-def checkPlaceAccess (ps : Places) (slots : Array Slot)
+/-- Fixed inputs shared across an entire procedure's ownership transfers. -/
+structure TransferScope where
+  program : Program
+  decl : Proc
+  slot : Nat → Slot
+  bindingSites : (pc holder : Nat) → List String := fun _ _ => []
+
+private def TransferScope.finishLoan (scope : TransferScope) (pc holder : Nat) : String :=
+  let origin := match scope.bindingSites pc holder with
+    | [] => ""
+    | [site] => s!" (bound at {site})"
+    | sites => s!" (possible bindings at {String.intercalate ", " sites})"
+  s!". Finish using '{(scope.slot holder).name}'{origin} before this operation"
+
+/-- Find an actual holder only when the indexed permission check fails. -/
+def TransferScope.loanNote (scope : TransferScope) (pc : Nat) (states : Array SlotState)
+    (blocks : Nat → SlotState → Bool) : String := Id.run do
+  for h : i in [:states.size] do
+    if blocks i states[i] then return scope.finishLoan pc i
+  return ""
+
+def checkPlaceAccess (scope : TransferScope) (pc : Nat) (ps : Places)
     (states : Array SlotState) (loans : PlaceLoans) (op : Op) : Result Unit := do
   match op with
-  | .pack root fields | .unpack root fields => if partition (slots[·]!) root fields then return
+  | .pack root fields | .unpack root fields => if partition scope.slot root fields then return
   | _ => pure ()
   let touched := op.foldOperands [] (fun xs role i => (role,i) :: xs) (fun xs _ => xs)
   for (role,i) in touched do
     if role matches .read | .address then continue
     if loans.overlaps ps i then
-      for st in states do
-        if let some other := st.parents.find? (ps.overlaps i) then
-          throw s!"'{slots[i]!.name}' overlaps a live loan of '{slots[other]!.name}'"
+      for h : holder in [:states.size] do
+        if let some other := states[holder].parents.find? (ps.overlaps i) then
+          throw s!"'{(scope.slot i).name}' overlaps a live loan of '{(scope.slot other).name}'{scope.finishLoan pc holder}"
     if let some (_,other) := touched.find? (fun (_,j) => ps.overlaps i j) then
-      throw s!"overlapping places '{slots[i]!.name}' and '{slots[other]!.name}'"
+      throw s!"overlapping places '{(scope.slot i).name}' and '{(scope.slot other).name}'"
 
 
 end Vive.Core.Check

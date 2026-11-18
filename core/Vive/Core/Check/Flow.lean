@@ -1,4 +1,5 @@
 import Vive.Core.Check.SlotEffects
+import Vive.Core.Check.LoanLiveness
 import Vive.Core.IR.Operands
 import Vive.Core.SourceScope
 import Vive.Core.VacantSuffix
@@ -76,6 +77,7 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
   let loanStates := slots.any fun s => !s.ty.isScalar
   let mut snapshots := Array.replicate code.size (none : Option α)
   let mut seen : Array (Option Live) := Array.replicate code.size none
+  let scope : TransferScope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
   let places := Places.ofSlots slots
   let entryBits := occupancyOf entry
   let entryLoans := if loanStates then PlaceLoans.ofState places slots entry else {}
@@ -102,16 +104,17 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
     | .fault => pure ()
     | .jump dst => work := (dst,s,occupancy,cleanup,loans) :: work
     | .step op yes no =>
-      if let some ps := places then d.atInstruction pc (checkPlaceAccess ps slots s loans op)
+      if let some ps := places then d.atInstruction pc (checkPlaceAccess scope pc ps s loans op)
       if mutableWindows then
         let inputs := op.foldOperands [] (fun xs role i => match role with
           | .read | .update | .address | .actual => i :: xs
           | _ => xs) (fun xs _ => xs)
         for i in inputs do
           if slots[i]!.ty.isByteView && loans.mutableRoots.contains i then
-            throw s!"'{slots[i]!.name}' has a live mutable window"
+            let note := scope.loanNote pc s (fun j st => slots[j]!.ty == .mutbytes && st.retains i)
+            d.atInstruction pc (throw s!"'{slots[i]!.name}' has a live mutable window{note}")
       let held := if loanStates then loans.roots.contains else fun _ => false
-      let (onYes, onNo) ← d.atInstruction pc (transfer p d (slots[·]!) held s op)
+      let (onYes, onNo) ← d.atInstruction pc (transfer scope pc held s op)
       -- A failed window preflight hasn't transferred any arguments. The shared
       -- refusal edge must admit both that state and the callee's declared exit.
       let onNo ← match op with

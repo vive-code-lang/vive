@@ -92,16 +92,21 @@ private def pairedMembers (p : Program) (d : Proc) (wrapper left right : Nat)
     unless (← slotIndex d view) == root do throw "paired field belongs to a different view"
     return (member,root)
 
-def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
+def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s : Live) (op : Op) : Result (Live × Live) := do
+  let p := scope.program
+  let d := scope.decl
+  let slot := scope.slot
   let read := fun i => requireState d s i true
+  let conflict := fun i blocks =>
+    s!"'{(slot i).name}' has a live read span or reference" ++ scope.loanNote pc s (fun _ st => blocks st)
   let available := fun i => do
-    if held i then throw s!"'{(slot i).name}' has a live read span or reference"
+    if held i then throw (conflict i (·.retains i))
   let availableIn := fun (i : Nat) (windows : Option (List Nat)) => do
     match windows with
     | none => available i
     | some bounds =>
       unless ChildLoans.allows s i bounds do
-        throw s!"'{(slot i).name}' has a live read span or reference"
+        throw (conflict i (ChildLoans.conflicts i bounds))
   let need := fun i => do read i; available i
   let word := readWord d slot s
   let fresh := fun i => do available i; newValue d slot s i
@@ -120,7 +125,8 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
     for i in loans do
       unless i ≥ d.args.length && (slot i).ty.isLoan do
         throw "only a local loan may end at its last use"
-      if SlotState.hasLoan rest i then throw s!"'{(slot i).name}' still has a live loan"
+      if SlotState.hasLoan rest i then
+        throw (s!"'{(slot i).name}' still has a live loan" ++ scope.loanNote pc rest (fun _ st => st.retains i))
     pure rest
   | .clear src => unchanged do
     unless (slot src).canForget do throw "clear requires a type that permits forgetting"
@@ -323,7 +329,8 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
         let passed := bindings.filterMap fun (i, arg) =>
           if arg.live && arg.ty.scopeRoot? p.records == some .mutbytes then some i else none
         unless ScopedRecords.coversMutableLoans s actual passed do
-          throw "mutable byte call would bypass a live record position"
+          throw (s!"mutable byte call would bypass a live record position on '{(slot actual).name}'" ++
+            scope.loanNote pc s (fun j st => st.retains actual && !passed.contains j))
       if let some named := formal.origins then
         let origins ← named.mapM (fun n => do return args[← slotIndex callee n]!) (fun _ => none)
         let parent := origins.first
@@ -353,7 +360,7 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
     return (yes, no)
 
 def Check.effect (p : Program) (d : Proc) (s : Live) (op : Op) :=
-  transfer p d (slotAt d) (SlotState.hasLoan s) s op
+  transfer {program := p, decl := d, slot := slotAt d} 0 (SlotState.hasLoan s) s op
 
 def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
   let mut i := 0

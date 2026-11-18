@@ -23,6 +23,7 @@ def rejected(root, name, source, reason):
     path.write_text(source)
     result = subprocess.run([TOOLS / 'vive', 'check', path], capture_output=True, text=True)
     assert result.returncode and reason in result.stderr, (name, result.stderr)
+    return result.stderr
 
 
 def native(root, name, *args, source=SOURCE):
@@ -153,6 +154,21 @@ miss:
   return err
 end
 ''', 'live read span or reference')
+        # The first borrow of 'loan' expires. The second still spans the edit call.
+        error = rejected(root, 'rebound', """places: word
+private fn overwrite(edit n)
+  n = 1
+  return
+fn invalid(edit n, src) -> dst
+  loan = &src
+  ref.word dst loan
+  loan = &n
+  overwrite(edit n)
+  ref.word dst loan
+  return
+""", "'n' has a live read span or reference")
+        assert "rebound.vive:9:" in error and "'loan'" in error, error
+        assert "rebound.vive:8" in error and "rebound.vive:6" not in error, error
         rejected(root, 'caseorigin', base + '''
 proc invalid in first:ref<Reply<word>> second:ref<Reply<word>> value?:ref<word>@first ok = value err =
   case second Kept value -> hit miss
