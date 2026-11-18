@@ -42,8 +42,10 @@ slice. No owned Cargo output exists; retain Lean2.7GiB for continued work.
 
 ## Next
 
-Finish371metadata, fetch/intake Jeff's published727f372d FFmpeg checkpoint (verify
-ports-only scope), publish D277 and close bounded#460 with exact limits. Preserve
+Publish D277 and close bounded#460 with exact limits. Incoming88cc1c5e6
+Vorbis/FFmpeg work and363f floating transport are preserved at merge2f52782fd;
+the affected local ambient integration exits0/3.151300s with compiledb87.
+That smoke receipt remains local pending the next combined evidence checkpoint. Preserve
 published history and mandatory push/readback. Continue features autonomously;
 value-producing match/join feasibility is being inspected in scratch only, with
 no implementation or selected default. Never introduce a fake zero initializer

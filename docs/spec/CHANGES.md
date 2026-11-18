@@ -4942,3 +4942,5 @@ Interface review at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`: Reviewed45a7 clo
 Interface review at `a1a8af4091738d1dec85aa40034619c57707fa7e`: Reviewed Source-only public numeric schemes, canonical auxiliary closure, lexical and pure-callee preflight, separate scheme API/context and legacy CheckedModule constructors atc702; added existing Interface/Context readers to review coverage. Retain targeted qualification and incomplete full separately
 
 Interface review at `3672021abd9cd9462dc85a94515b0b55ff763192`: Reviewed b87 returned-match normalization, distinct authored-arrow return sites and outer statement heads, unchanged Scope/custody/lowering and depth budgets; include existing SyntaxJson reader in source coverage. Source/Core/native finite gates remain separate from unresolved full459
+
+Interface review at `2f52782fd60907863114e48cd68e123b80f192a7`: Reviewed363f91e07 floating bit transport builtin/fallback and embedding controls; preserves existing exact bit transport and native evaluation-mode contract. Incoming FFmpeg paths remain separately qualified. Returned-match Source/Core/ABI unchanged
