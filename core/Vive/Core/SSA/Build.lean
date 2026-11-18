@@ -172,6 +172,23 @@ private partial def Renaming.read (r : Renaming s) (pc slot : Nat) : ST s Value 
   r.values.modify (·.record pc slot v)
   return v
 
+-- The operand traversal specializes at each opcode. Keep reaching-definition
+-- lookups shared across its arms.
+@[noinline] private def SiteEffects.bindSlot (info : SiteEffects) (fixed : Array Bool)
+    (row : Std.TreeMap Nat Value) (reachable : Bool) (_role : IR.Role) (i : Nat) : Binding :=
+  let atSlot := fun slot => (valueIn fixed row slot).getD .vacant
+  let result := fun ok => (info.definition (if ok then .success else .refusal) i).map fun
+    | .value v => v
+    | .copy src => atSlot src
+  if reachable then
+    .value i (if info.reads.contains i then some (atSlot i) else none) (result true) (result false)
+  else .place ⟨i⟩
+
+@[noinline] private def bindWord (fixed : Array Bool) (row : Std.TreeMap Nat Value)
+    (reachable : Bool) : Arg → Word
+  | .reg i => if reachable then .use ((valueIn fixed row i).getD .vacant) else .load ⟨i⟩
+  | .lit n => .literal n
+
 /-- Name slot contents independently of their storage. An address operand
     observes those contents in its original home. A declined preflight keeps
     every incoming value, including the caller's loans. -/
@@ -230,16 +247,9 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     let atSlot := fun i => (lookup i).getD .vacant
     let use := fun i => (⟨i,atSlot i⟩ : Use)
     let info := effects[pc]!
-    let result := fun ok i => (info.definition (if ok then .success else .refusal) i).map fun
-      | .value v => v
-      | .copy src => atSlot src
     let reachable := live[pc]?.getD false
-    let binding := fun _ i => if reachable then
-      Binding.value i (if info.reads.contains i then some (atSlot i) else none) (result true i) (result false i)
-      else .place ⟨i⟩
-    let word := fun (a : Arg) => match a with
-      | .reg i => if reachable then Word.use (atSlot i) else .load ⟨i⟩
-      | .lit n => .literal n
+    let binding := info.bindSlot cfg.fixedInputs row reachable
+    let word := bindWord cfg.fixedInputs row reachable
     match ins with
     | .step op yes no =>
       let results := (info.success ++ info.refusal).filterMap fun (_,defn) => match defn with
