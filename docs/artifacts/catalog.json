@@ -4243,5 +4243,14 @@
       "inventory": "docs/artifacts/inventories/copyable-outcome-matches-linux-20261118.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "ffmpeg-811-combined-969": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-811-combined-969-20261118.tar.gz",
+      "directory": "ports/ffmpeg/checkpoints/2026-11-18/combined-969",
+      "bytes": 11589939,
+      "source_revision": "e62b9fd94c63e8eb4c32779f34d2d74e72ffe420"
+    }
   ]
 }

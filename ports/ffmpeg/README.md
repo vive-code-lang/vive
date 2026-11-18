@@ -2,6 +2,7 @@
 
 This port uses FFmpeg 8.1.1 as an executable compatibility target for Vive. Checked `.vive` procedures implement the codec and container profiles below. The standalone command uses C for options, file and pipe I/O, and the native buffer boundary. Optional upstream builds run checked code in registered FFmpeg callbacks, with the original FFmpeg build as the control. The stock source revision is `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. [Upstream source](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1) · [Component inventory](results/inventory.json)
 
+The [combined qualification](checkpoints/2026-11-18/README.md) reports software FATE results on M5 and Xeon, focused codec comparisons, and the remaining upstream C units.
 
 ## Find a command or component
 
