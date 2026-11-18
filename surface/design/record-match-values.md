@@ -17,7 +17,7 @@ wrappers around records and results without changing their existing transport.
 Keep every graph with resource/owner/private-carrier metadata on the current
 scalar-only certificate for this first successor. Do not implicitly widen
 Ownership's pure site/result/caller closure. Host/view/task exclusions and
-compound native `S_ENTRY` remain. Export scalar wrappers for native qualification;
+existing provider-bound/unsupported record-entry `S_ENTRY` remain. Export scalar wrappers for native qualification;
 a new local compound value is not a new public native ABI.
 
 Freeze the record-result and record-payload controls before implementing this

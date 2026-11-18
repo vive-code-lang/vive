@@ -102,7 +102,7 @@ actual receipts are preserved; do not repeat completed target campaigns.
 The next independent packet is closed record-valued match expressions in
 resource-free graphs. It must use complete fresh word vectors, exact widths,
 recursive selected-value guards and snapshots, without a fabricated default.
-Keep resource graphs scalar-only and compound native entries at S_ENTRY.
+Keep resource graphs scalar-only and existing provider-bound/unsupported record entries at S_ENTRY.
 Outcome-valued results remain deferred. Helpers prepare scratch packets and
 patches; Root must review/freeze/baseline before granting new permission.
 

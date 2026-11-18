@@ -691,7 +691,7 @@ resource-free word-vector join for exact copyable records, with scalar or record
 outcome payloads. Reuse validated finite layouts, full fresh result lanes,
 recursive selected-value guards and snapshot assignment; never fabricate a zero
 default for positive fields. Preserve current scalar-only resource certificates,
-host/view/task exclusions and compound native S_ENTRY. Outcome-valued results
+host/view/task exclusions and existing provider-bound/unsupported record-entry S_ENTRY. Outcome-valued results
 remain a later gate. Freeze asymmetric records, aliases, selected/unselected
 traps and exact nominal/scoping refusals before permission or target execution.
 This candidate has no implementation, native or cost qualification yet.
