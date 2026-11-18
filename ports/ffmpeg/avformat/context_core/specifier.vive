@@ -62,7 +62,9 @@ private fn metadata stream, text:bytes start nomem -> status
     if stop < text.len
       at = stop + 1
       left = text.len - at
-      invoke fs_equals val text[at,left] yes ?
+      let answer
+      invoke fs_equals val text[at,left] answer ?
+      yes = answer
   fs_free(key)?
   return yes
 
