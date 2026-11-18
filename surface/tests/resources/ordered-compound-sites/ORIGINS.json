@@ -1,0 +1,264 @@
+{
+  "schema": "multi-duty-aggregate-origin-proposal-1",
+  "status": "source and Git object review only; no targets or builds",
+  "source_revision": "84a5c7127a78f91476884c850093f29f6ec4be35",
+  "references": {
+    "core/Vive/Surface/Ownership/Check.lean": {
+      "git_blob": "5dadfb43dd52865add3bc98ae75cfaff2bb60214",
+      "sha256": "694bea2da2a05125a75c7b07b2361975036dfd956f6b989a356c9256448b8ba5"
+    },
+    "core/Vive/Surface/Ownership/Model.lean": {
+      "git_blob": "ebe9d39dfa5bdda9a1c0f20e860879347c11e2a3",
+      "sha256": "8a00624ddb95c18f18ba846032b86ec188b1c5d8857c4644dfc7e58260980f27"
+    },
+    "core/Vive/Surface/Ownership/Lower.lean": {
+      "git_blob": "427270c53bf987626cf2c31ec00f75cb6a69817e",
+      "sha256": "2ed6abdd9dc1cb489f504be5a972de702cf95493a095d0d2029713724cf9cb43"
+    },
+    "core/Vive/Surface/Lowering/Emit.lean": {
+      "git_blob": "f7f519fa5bb8d892d0bd46f3c5cc29cb1868080e",
+      "sha256": "fe73fe521aa12e2aa3387e42cabd9bb5b49c3ceb608df1e4867970ea1f9d209a"
+    },
+    "core/Vive/Surface/Aggregate.lean": {
+      "git_blob": "b46a10f3811146497e702568cc95d8639c1aa330",
+      "sha256": "552604c3d5df5095616d57bc18ecf527c67747299d69f3ab272a199f0333b7ec"
+    },
+    "core/Vive/Surface/Body.lean": {
+      "git_blob": "7a446c3e5b6e1c930c39516b7cb7bcffbac266bb",
+      "sha256": "937a8c51aa3807a14e6ad9bad4888e1f8c8c0ab4e1ae8db2afca0618cdaf3d23"
+    },
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "git_blob": "9880d4f0b50816e109c270742cd35d91b4d464f8",
+      "sha256": "4e725263e628a22d967d993933eb048fa7db90f566b53cbac0e69db60d911438"
+    },
+    "core/Vive/Surface/Elaboration/Templates.lean": {
+      "git_blob": "bb2a83e1d4bc6c85f59206d5be6cc4f9fca024df",
+      "sha256": "503598d7b5bda2e0a2c64b72f6fa59abdb0470b229fff0021661e5504220e700"
+    },
+    "core/Vive/Surface/Resolve/Names.lean": {
+      "git_blob": "a08ab52f28cdb303acbef2f2a842a58cd79934b2",
+      "sha256": "ad90587b447d8ccb4b78d08a4ab78bf633df8dcf8db8c9d76aeb43cccd6c5490"
+    },
+    "core/Vive/Surface/Driver/Interface.lean": {
+      "git_blob": "8912f67412643c05e0c3124b053acdd2a4162f1c",
+      "sha256": "aa17aeab4f1efc442e5876237ac07355e0626a6c4dc2f3b812f6cfa0c899e6fe"
+    },
+    "surface/tests/resources/stack-four/library.vive": {
+      "git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5",
+      "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03"
+    },
+    "surface/tests/resources/stack-four/model.py": {
+      "git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4",
+      "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457"
+    },
+    "surface/tests/resources/stack-four/observer.c": {
+      "git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3",
+      "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901"
+    },
+    "surface/tests/resources/stack-four/PROVIDERS.h": {
+      "git_blob": "a3f202475b366705de43b33acb653a58c2c31913",
+      "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744"
+    },
+    "surface/tests/resources/stack-four/CALLER.h": {
+      "git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168",
+      "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf"
+    },
+    "surface/tests/resources/ordinary-duty-matches/candidate.vive": {
+      "git_blob": "a4d7f0c6975b9928ae33a70c84e4543b011aee4c",
+      "sha256": "d872ac363411f381373c414076b18bc467ef656674581b33cc2dce6f85d54edc"
+    },
+    "surface/tests/resources/ordinary-duty-matches/CASES.json": {
+      "git_blob": "403c829e74617bf65b10783e38b97ec8b2f94154",
+      "sha256": "b12471434f60dfbf55b65bd4337866df11ba608b36ab86ac5b79d1a2472aa2df"
+    },
+    "surface/tests/resources/record-match-sites/FENCES.json": {
+      "git_blob": "d5639848ddecd0c450d4cf0c0382047cc64854ec",
+      "sha256": "a5ad387f76c8c977f7f74a79bf566420bef6bb9b1381edaaeb3346526a5564a9"
+    },
+    "surface/tests/resources/outcome-match-sites/TWO-OWNER.json": {
+      "git_blob": "705e3d4ece3e7a053e08aed33954086899677680",
+      "sha256": "b299e779eaf55499ce0b5b3262e97346ebf2c254596e643d485c0b8c5502e3a6"
+    }
+  },
+  "provider_formals": {
+    "open_a": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ],
+    "open_b": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ],
+    "open_c": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ],
+    "open_d": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": false,
+        "ok": true,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ],
+    "finish": [
+      {
+        "name": "owner",
+        "ty": {
+          "kind": "nominal",
+          "name": "Lease",
+          "arguments": []
+        },
+        "entry": true,
+        "ok": false,
+        "err": false,
+        "loanFrom": null
+      },
+      {
+        "name": "data",
+        "ty": {
+          "kind": "word"
+        },
+        "entry": false,
+        "ok": true,
+        "err": true,
+        "loanFrom": null
+      }
+    ]
+  },
+  "binding_basis": {
+    "record": {
+      "Source_nominal": "multi_record_duties.Lease",
+      "Source_record": "multi_record_duties.Pair",
+      "Source_match_result": "multi_record_duties.Pair",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[multi_record_duties.Done,multi_record_duties.Code]",
+      "Core_provider_nominal": "Lease",
+      "Core_acquisitions": ["open_a", "open_b"],
+      "Core_terminal": "finish",
+      "ordinary_live_counts": {
+        "full": 2,
+        "partial": 1
+      },
+      "explicit_partial_settlement": "b",
+      "limits": "Only newest live owner is explicitly settled; the physical final close order can equal the full-live route. Aggregate-derived score and Source/map sites identify the selected route. No carrier equivalence or internal join-vector observation is inferred."
+    },
+    "result": {
+      "Source_nominal": "multi_result_duties.Lease",
+      "Source_record": "multi_result_duties.Pair",
+      "Source_match_result": "Result[multi_result_duties.Pair,multi_result_duties.Code]",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[multi_result_duties.Done,multi_result_duties.Code]",
+      "Core_provider_nominal": "Lease",
+      "Core_acquisitions": ["open_a", "open_b", "open_c"],
+      "Core_terminal": "finish",
+      "ordinary_live_counts": {
+        "full": 3,
+        "partial": 2
+      },
+      "explicit_partial_settlement": "c",
+      "limits": "Only newest live owner is explicitly settled; the physical final close order can equal the full-live route. Aggregate-derived score and Source/map sites identify the selected route. No carrier equivalence or internal join-vector observation is inferred."
+    },
+    "named": {
+      "Source_nominal": "multi_named_duties.Lease",
+      "Source_record": "multi_named_duties.Pair",
+      "Source_match_result": "multi_named_duties.Choice",
+      "Source_finalizer": "finish",
+      "Source_finalizer_mode": "take",
+      "Source_finalizer_result": "Result[multi_named_duties.Done,multi_named_duties.Code]",
+      "Core_provider_nominal": "Lease",
+      "Core_acquisitions": ["open_a", "open_b", "open_c", "open_d"],
+      "Core_terminal": "finish",
+      "ordinary_live_counts": {
+        "full": 4,
+        "partial": 3
+      },
+      "explicit_partial_settlement": "d",
+      "limits": "Only newest live owner is explicitly settled; the physical final close order can equal the full-live route. Aggregate-derived score and Source/map sites identify the selected route. No carrier equivalence or internal join-vector observation is inferred."
+    }
+  },
+  "implementation_transition_paths": ["core/Vive/Surface/Ownership/Check.lean"],
+  "implementation_seam": "Remove only the aggregate live.length>1 fence inside existing ordinary policy-free duty admission; no new record/outcome connector, lowering state or authority.",
+  "provider_reuse": "Five original stack-four files exactly equal the frozen S024 origin hashes.",
+  "ordinary_LIFO_source_rule": "Ownership.Check.takeDuty rejects a non-innermost nonretained duty; Ownership.Lower.removeDuty restores the checked parent chain. Oldest-first settlement stays refused.",
+  "lowering_basis": "Aggregate.sameOwners snapshots and compares ownerFailure/ownerParent/ownerScopes in full for the scrutinee, every arm and the join. The new scope does not change those operations.",
+  "limits": "Shape/depth actors record2/Result3/named4 are a bounded cohort, not a full shape-by-count cross product. Explicit provider refusal controls remain unchanged; no new profile/ABI/temporal/native theorem claim."
+}

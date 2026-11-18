@@ -1,0 +1,200 @@
+module multi_result_duties;
+pub domain Gate = 0..1;
+pub domain Positive = 2..9;
+pub domain Score = 0..99;
+pub domain Code = 0..63;
+domain Tiny = 0..0;
+domain Done = 0..0;
+pub record Pair { left:Positive; right:Positive; }
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+open_c()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+probe(gate:Gate)->Result[Positive,Code] {
+    if gate==0 { return Ok(2); }
+    return Err(0);
+}
+safe(value:Positive,fail:Gate)->Positive {
+    checked:Tiny := Tiny(fail);
+    return value;
+}
+safe_error(value:Code,fail:Gate)->Code {
+    checked:Tiny := Tiny(fail);
+    return value;
+}
+pub run(gate:Gate,fail:Gate)->Result[Score,Code] {
+    match open_a() {
+        Ok(a) => {
+            match open_b() {
+                Ok(b) => {
+                    match open_c() {
+                        Ok(c) => {
+                            if gate==0 {
+                                original := Pair(2,9);
+                                picked:Result[Pair,Code] := match probe(gate) {
+                                    Ok(a) => Ok(Pair(a,safe(original.right,fail)));
+                                    Err(error) => Err(safe_error(error,fail));
+                                };
+                                original = Pair(9,2);
+                                computed:Score := 0;
+                                match picked {
+                                    Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }
+                                    Err(code) => { computed = Score(code)+17; }
+                                }
+                                match finish(c) {
+                                    Ok(_) => {
+                                        match finish(b) {
+                                            Ok(_) => {
+                                                match finish(a) {
+                                                    Ok(_) => {
+                                                        return Ok(computed);
+                                                    }
+                                                    Err(close_error_a) => {
+                                                        return Err(close_error_a);
+                                                    }
+                                                }
+                                            }
+                                            Err(close_error_b) => {
+                                                match finish(a) {
+                                                    Ok(_) => {
+                                                        return Err(close_error_b);
+                                                    }
+                                                    Err(_) => {
+                                                        return Err(close_error_b);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    Err(close_error_c) => {
+                                        match finish(b) {
+                                            Ok(_) => {
+                                                match finish(a) {
+                                                    Ok(_) => {
+                                                        return Err(close_error_c);
+                                                    }
+                                                    Err(_) => {
+                                                        return Err(close_error_c);
+                                                    }
+                                                }
+                                            }
+                                            Err(_) => {
+                                                match finish(a) {
+                                                    Ok(_) => {
+                                                        return Err(close_error_c);
+                                                    }
+                                                    Err(_) => {
+                                                        return Err(close_error_c);
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            match finish(c) {
+                                Ok(_) => {
+                                    original := Pair(2,9);
+                                    picked:Result[Pair,Code] := match probe(gate) {
+                                        Ok(a) => Ok(Pair(a,safe(original.right,fail)));
+                                        Err(error) => Err(safe_error(error,fail));
+                                    };
+                                    original = Pair(9,2);
+                                    computed:Score := 0;
+                                    match picked {
+                                        Ok(pair) => { computed = Score(pair.left)*10+Score(pair.right); }
+                                        Err(code) => { computed = Score(code)+17; }
+                                    }
+                                    match finish(b) {
+                                        Ok(_) => {
+                                            match finish(a) {
+                                                Ok(_) => {
+                                                    return Ok(computed);
+                                                }
+                                                Err(close_error_a) => {
+                                                    return Err(close_error_a);
+                                                }
+                                            }
+                                        }
+                                        Err(close_error_b) => {
+                                            match finish(a) {
+                                                Ok(_) => {
+                                                    return Err(close_error_b);
+                                                }
+                                                Err(_) => {
+                                                    return Err(close_error_b);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                Err(partial_error) => {
+                                    match finish(b) {
+                                        Ok(_) => {
+                                            match finish(a) {
+                                                Ok(_) => {
+                                                    return Err(partial_error);
+                                                }
+                                                Err(_) => {
+                                                    return Err(partial_error);
+                                                }
+                                            }
+                                        }
+                                        Err(_) => {
+                                            match finish(a) {
+                                                Ok(_) => {
+                                                    return Err(partial_error);
+                                                }
+                                                Err(_) => {
+                                                    return Err(partial_error);
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        Err(open_error) => {
+                            match finish(b) {
+                                Ok(_) => {
+                                    match finish(a) {
+                                        Ok(_) => {
+                                            return Err(open_error);
+                                        }
+                                        Err(_) => {
+                                            return Err(open_error);
+                                        }
+                                    }
+                                }
+                                Err(_) => {
+                                    match finish(a) {
+                                        Ok(_) => {
+                                            return Err(open_error);
+                                        }
+                                        Err(_) => {
+                                            return Err(open_error);
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                Err(open_error) => {
+                    match finish(a) {
+                        Ok(_) => {
+                            return Err(open_error);
+                        }
+                        Err(_) => {
+                            return Err(open_error);
+                        }
+                    }
+                }
+            }
+        }
+        Err(open_error) => {
+            return Err(open_error);
+        }
+    }
+}

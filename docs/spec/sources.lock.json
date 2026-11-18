@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4d36953ddcf0930d68d2302773187f7662d8fd90",
+  "reviewed_commit": "2a6e02076a3bf694e2b694b976d05c7369b54502",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3017,7 +3017,25 @@
     },
     {
       "path": "surface/tests/resources/outcome-match-sites/result-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/ordered-compound-sites/named-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/ordered-compound-sites/named-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/ordered-compound-sites/record-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/ordered-compound-sites/record-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/ordered-compound-sites/result-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/ordered-compound-sites/result-control.vive"
     }
   ],
-  "review_reason": "Review S-OUTCOME-025 structural outcome shape, exact typed-site custody and frozen real-resource/metadata refusal fixtures"
+  "review_reason": "Review S-OUTCOME-026 existing ordered duty snapshot/count permission, exact two historical adoptions and frozen real-resource controls"
 }

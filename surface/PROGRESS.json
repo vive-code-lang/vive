@@ -103,9 +103,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "4d36953ddcf0930d68d2302773187f7662d8fd90",
+  "reviewed_core_revision": "2a6e02076a3bf694e2b694b976d05c7369b54502",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Deliver compound joins over complete admitted ordinary duty lists under #478.",
+  "next_milestone": "Qualify compound joins within existing checked failure-policy scopes without introducing a new lowering mechanism.",
   "milestones": [
     {
       "id": "S0",
@@ -263,15 +263,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.296",
-    "contract_revision": 308,
+    "edition": "0.1-draft.297",
+    "contract_revision": 309,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "4d36953ddcf0930d68d2302773187f7662d8fd90",
+    "reviewed_core_revision": "2a6e02076a3bf694e2b694b976d05c7369b54502",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -608,19 +608,18 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S025 delivered and accumulated3016-test full passed with stable tools; #478 ordered compound duties next.",
-    "implementation_revision": "474f4763efe7c404e46836884e429f6ead72893e",
-    "frozen_packet_revision": "60d5468c1226394899e85bcb1000110d8a4eab46",
-    "contract_revision": "f3997b7608487a263133ff11bdc042587e04ac68",
+    "status": "S026 complete ordered ordinary compound duties focused/reference/native qualified; D297/C309. Publish then inspect existing FailureScopes composition.",
+    "implementation_revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+    "frozen_packet_revision": "730801310fe22c9b9d539323b0d5b79f4f2e0966",
     "checks": {
       "baseline": {
         "actual_exit": 0,
-        "commands": 15,
-        "source": "60d5468c1226394899e85bcb1000110d8a4eab46",
-        "tools_source": "cdb6dd31765b87234902f8c56deaf4ed7501f5e0"
+        "commands": 22,
+        "source": "730801310fe22c9b9d539323b0d5b79f4f2e0966",
+        "tools_source": "474f4763efe7c404e46836884e429f6ead72893e"
       },
       "build": {
-        "revision": "474f4763efe7c404e46836884e429f6ead72893e",
+        "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
         "tools_source_declared": null,
         "argv": [
           ".venv/bin/python",
@@ -631,19 +630,20 @@
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 128.04118358099367,
-        "head_after": "474f4763efe7c404e46836884e429f6ead72893e",
+        "seconds": 88.11106588499388,
+        "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
-        "tools_source_declared": "474f4763efe7c404e46836884e429f6ead72893e",
+        "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
         "argv": [
           ".venv/bin/python",
           "-m",
           "unittest",
+          "surface.tests.component.test_ordered_compound_sites",
           "surface.tests.component.test_resource_outcome_sites",
           "surface.tests.component.test_resource_record_sites",
           "surface.tests.component.test_outcome_match_value",
@@ -651,34 +651,70 @@
         ],
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 7.532024058979005,
-        "head_after": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
-        "methods": 15,
-        "unittest_seconds": 7.358,
+        "seconds": 10.987799621012527,
+        "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "methods": 18,
+        "unittest_seconds": 10.79,
         "status": "passed"
       },
       "runtime": {
         "status": "passed",
         "actual_exit": 0,
-        "revision": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
-        "tools_source_declared": "474f4763efe7c404e46836884e429f6ead72893e",
-        "head_after": "6b232e1b47eaf5362eb13bc54abe7aef113f70b2",
-        "seconds": 92.86843931500334,
+        "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "seconds": 154.39014420000603,
         "counts": {
-          "commands": 140,
-          "expected_exit0": 140,
-          "Reference": 32,
-          "native": 64,
-          "maps": 16,
-          "ELFs": 16,
-          "contextual_histories": 8
+          "commands": 208,
+          "expected_exit0": 208,
+          "Reference": 48,
+          "native": 96,
+          "maps": 24,
+          "ELFs": 24,
+          "contextual_histories": 12
         },
         "retired_absent": true
       },
+      "smoke": {
+        "actual_exit": 0,
+        "source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "commands": 5,
+        "row": "record-full-selected-trap",
+        "observed": {
+          "status": "trap",
+          "words": [],
+          "raw_words": [
+            987654321,
+            987654322
+          ],
+          "events": [
+            "open:A:ok:1",
+            "open:B:ok:2",
+            "close:B:ok:0",
+            "close:A:ok:0"
+          ],
+          "finalizations": [
+            1,
+            1,
+            0,
+            0
+          ],
+          "live": [
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        "new_histories": 0,
+        "retired_allocated": 24576,
+        "seconds": 0.39243248698767275
+      },
       "full": {
-        "status": "previous2995 predates query/Bool/stdlib/S025; accumulated refresh planned at next stable batch",
-        "source": "d3454abe8173ffbdedfb1c515220a6128e858a29",
-        "tools": "81baeb9179b27bad09e6b788fbd44e7c522b8bc1"
+        "status": "previous3016 full predates S026",
+        "source": "84a5c7127a78f91476884c850093f29f6ec4be35",
+        "tools": "474f4763efe7c404e46836884e429f6ead72893e"
       },
       "latest_accumulated_full": {
         "actual_exit": 0,
@@ -697,16 +733,39 @@
         "cargo_target_created": false,
         "cargo_target": "/tmp/vive-surface-batch-full-numeric-outcome-20261118/cargo-target",
         "ledger_sha256": "6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec"
+      },
+      "intake": {
+        "revision": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
+        "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+        "argv": [
+          ".venv/bin/python",
+          "-m",
+          "unittest",
+          "surface.tests.component.test_ordered_compound_sites"
+        ],
+        "actual_exit": 0,
+        "timeout_or_interrupt": false,
+        "seconds": 1.8949802460265346,
+        "head_after": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
+        "methods": 3,
+        "unittest_seconds": 1.768,
+        "status": "passed"
       }
     },
-    "guide": "surface/tests/resources/outcome-match-sites/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/resource-outcome-sites-linux-20261118-local",
-    "next": "Freeze independent multi-owner compound packet, baseline controls/old refusals, adopt exact two old negatives, implement one-file count-fence removal and focused/native qualify.",
+    "guide": "surface/tests/resources/ordered-compound-sites/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/ordered-compound-sites-linux-20261118-local",
+    "next": "Compact using keep/replace aggregate score/trap/finalizer-refusal controls, exact old scope validation, before any compound-policy relaxation. Proposed only.",
     "limits": [
-      "Internal3-word/padding vectors are manual only, scalar wrappers do not expose them.",
-      "Fresh3016 batch full passed at84a/tools474; archive/performance/native theorem claims remain open.",
-      "Exact nominal authority, custody, Core ABI and private state boundaries remain unchanged."
-    ]
+      "Finite shape/depth cohort, Source/maps/scores establish route; close order alone does not prove join timing or internal vectors.",
+      "Full3016 at84a/tools474 predates S026; no new full/archive/browser/performance/native-theorem claim.",
+      "Exact custody, nominal/finalizer authority, caller bounds, policies and private state boundaries remain unchanged."
+    ],
+    "integration": {
+      "merge": "2c283043fedebf5d6b2eab34e957f1d800f05a7f",
+      "peer_tip": "451d9f652deca892c712e3b9ecdf8dcef554b2b9",
+      "changed_paths": 55,
+      "compiler_changes": false
+    }
   },
   "history": {
     "index": "surface/history/README.md",
@@ -1280,6 +1339,10 @@
       {
         "checkpoint": "f17aee1daa98e0150d0cfd265ca08d0f3117a2c4",
         "status": "Ordinary std.order delivered; peer port/SHA merge preserved, source/native qualification and all original failures retained."
+      },
+      {
+        "checkpoint": "af7edb5c37bc5426b55bdb72f9912af382400b7a",
+        "status": "S025 delivered and accumulated3016 full passed at84a/tools474; original full/evidence retained separately."
       }
     ]
   },

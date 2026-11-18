@@ -38,7 +38,7 @@ class ResourceOutcomeSites(unittest.TestCase):
                             path.write_text(core)
                             self.core_admits(path)
 
-    def test_two_owner_outcome_site_refuses_after_admitting_scalar_control(self):
+    def test_two_owner_outcome_site_adopts_its_exact_historical_control(self):
         spec = json.loads((PACKET / 'TWO-OWNER.json').read_text())
         rows = json.loads((ROOT / spec['base_fixture']).read_text())['rows']
         text = next(row[spec['control_field']] for row in rows if row['id'] == spec['base_row'])
@@ -51,9 +51,12 @@ class ResourceOutcomeSites(unittest.TestCase):
             path = directory / 'two-owner.vive'
             load(path, library, source=text)
             candidate = text.replace(spec['original_site'], spec['replacement_site'], spec['replace_count'])
-            with self.assertRaises(Diagnostic) as caught:
-                load(path, library, source=candidate)
-            self.assertEqual(caught.exception.code, spec['expected_code'])
+            checked = load(path, library, source=candidate)
+            for mode in ('inline', 'shared'):
+                core, _ = export(checked, 'run2', calls=mode)
+                target = directory / ('adopted-outcome-' + mode + '.vive')
+                target.write_text(core)
+                self.core_admits(target)
 
     def test_raw_analysis_and_mapping_only_shapes_do_not_authorize_a_site(self):
         result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',

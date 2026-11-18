@@ -1,0 +1,868 @@
+{
+  "schema": "proposed-multi-ordinary-duty-compound-match-1",
+  "status": "Independent manual packet before all Source/Core/Reference/native checks; no process result supplied",
+  "actors": {
+    "record": {
+      "candidate": "record-candidate.vive",
+      "control": "record-control.vive",
+      "module": "multi_record_duties",
+      "owner_count": 2,
+      "entry": "run"
+    },
+    "result": {
+      "candidate": "result-candidate.vive",
+      "control": "result-control.vive",
+      "module": "multi_result_duties",
+      "owner_count": 3,
+      "entry": "run"
+    },
+    "named": {
+      "candidate": "named-candidate.vive",
+      "control": "named-control.vive",
+      "module": "multi_named_duties",
+      "owner_count": 4,
+      "entry": "run"
+    }
+  },
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "api_literals": {
+    "record": {
+      "profile": "scalar-0",
+      "module": "multi_record_duties",
+      "domains": {
+        "multi_record_duties.Gate": [0, 1],
+        "multi_record_duties.Score": [0, 99],
+        "multi_record_duties.Code": [0, 63]
+      },
+      "functions": {
+        "run": {
+          "parameters": [["gate", "multi_record_duties.Gate"], ["fail", "multi_record_duties.Gate"]],
+          "result": {
+            "Result": ["multi_record_duties.Score", "multi_record_duties.Code"]
+          }
+        }
+      }
+    },
+    "result": {
+      "profile": "scalar-0",
+      "module": "multi_result_duties",
+      "domains": {
+        "multi_result_duties.Gate": [0, 1],
+        "multi_result_duties.Score": [0, 99],
+        "multi_result_duties.Code": [0, 63]
+      },
+      "functions": {
+        "run": {
+          "parameters": [["gate", "multi_result_duties.Gate"], ["fail", "multi_result_duties.Gate"]],
+          "result": {
+            "Result": ["multi_result_duties.Score", "multi_result_duties.Code"]
+          }
+        }
+      }
+    },
+    "named": {
+      "profile": "scalar-0",
+      "module": "multi_named_duties",
+      "domains": {
+        "multi_named_duties.Gate": [0, 1],
+        "multi_named_duties.Score": [0, 99],
+        "multi_named_duties.Code": [0, 63]
+      },
+      "functions": {
+        "run": {
+          "parameters": [["gate", "multi_named_duties.Gate"], ["fail", "multi_named_duties.Gate"]],
+          "result": {
+            "Result": ["multi_named_duties.Score", "multi_named_duties.Code"]
+          }
+        }
+      }
+    }
+  },
+  "rows": [
+    {
+      "actor": "record",
+      "owner_count": 2,
+      "id": "record-full-normal",
+      "entry": "run",
+      "inputs": [0, 0],
+      "live_at_match": 2,
+      "explicitly_settled_before_match": [],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [0, 0],
+        "ok": true,
+        "words": [0, 29],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [0, 29],
+        "raw_words": [0, 29],
+        "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 0, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": [2, 9],
+      "reason": "Gate0 selects the full-live Ok payload, whose copied Pair2/9 yields29 after original changes to9/2. The aggregate contributes the observed scalar score."
+    },
+    {
+      "actor": "record",
+      "owner_count": 2,
+      "id": "record-full-selected-trap",
+      "entry": "run",
+      "inputs": [0, 1],
+      "live_at_match": 2,
+      "explicitly_settled_before_match": [],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [0, 1],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [987654321, 987654322],
+        "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 0, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Gate0 selects the full-live Ok payload, whose copied Pair2/9 yields29 after original changes to9/2. The selected payload guard fails, so remaining owners are finalized exactly once in LIFO order and no caller outputs publish."
+    },
+    {
+      "actor": "record",
+      "owner_count": 2,
+      "id": "record-partial-normal",
+      "entry": "run",
+      "inputs": [1, 0],
+      "live_at_match": 1,
+      "explicitly_settled_before_match": ["B"],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [1, 0],
+        "ok": true,
+        "words": [0, 73],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [0, 73],
+        "raw_words": [0, 73],
+        "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 0, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": [7, 3],
+      "reason": "Gate1 explicitly consumes the newest owner before the join; the remaining exact ordinary prefix is preserved. The aggregate contributes the observed scalar score."
+    },
+    {
+      "actor": "record",
+      "owner_count": 2,
+      "id": "record-partial-selected-trap",
+      "entry": "run",
+      "inputs": [1, 1],
+      "live_at_match": 1,
+      "explicitly_settled_before_match": ["B"],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [1, 1],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [987654321, 987654322],
+        "events": ["open:A:ok:1", "open:B:ok:2", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 0, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Gate1 explicitly consumes the newest owner before the join; the remaining exact ordinary prefix is preserved. The selected payload guard fails, so remaining owners are finalized exactly once in LIFO order and no caller outputs publish."
+    },
+    {
+      "actor": "result",
+      "owner_count": 3,
+      "id": "result-full-normal",
+      "entry": "run",
+      "inputs": [0, 0],
+      "live_at_match": 3,
+      "explicitly_settled_before_match": [],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [0, 0],
+        "ok": true,
+        "words": [0, 29],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [0, 29],
+        "raw_words": [0, 29],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": [0, 2, 9],
+      "reason": "Gate0 selects the full-live Ok payload, whose copied Pair2/9 yields29 after original changes to9/2. The aggregate contributes the observed scalar score."
+    },
+    {
+      "actor": "result",
+      "owner_count": 3,
+      "id": "result-full-selected-trap",
+      "entry": "run",
+      "inputs": [0, 1],
+      "live_at_match": 3,
+      "explicitly_settled_before_match": [],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [0, 1],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [987654321, 987654322],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Gate0 selects the full-live Ok payload, whose copied Pair2/9 yields29 after original changes to9/2. The selected payload guard fails, so remaining owners are finalized exactly once in LIFO order and no caller outputs publish."
+    },
+    {
+      "actor": "result",
+      "owner_count": 3,
+      "id": "result-partial-normal",
+      "entry": "run",
+      "inputs": [1, 0],
+      "live_at_match": 2,
+      "explicitly_settled_before_match": ["C"],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [1, 0],
+        "ok": true,
+        "words": [0, 17],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [0, 17],
+        "raw_words": [0, 17],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": [1, 0, 0],
+      "reason": "Gate1 explicitly consumes the newest owner before the join; the remaining exact ordinary prefix is preserved. The aggregate contributes the observed scalar score."
+    },
+    {
+      "actor": "result",
+      "owner_count": 3,
+      "id": "result-partial-selected-trap",
+      "entry": "run",
+      "inputs": [1, 1],
+      "live_at_match": 2,
+      "explicitly_settled_before_match": ["C"],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [1, 1],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [987654321, 987654322],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 0],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Gate1 explicitly consumes the newest owner before the join; the remaining exact ordinary prefix is preserved. The selected payload guard fails, so remaining owners are finalized exactly once in LIFO order and no caller outputs publish."
+    },
+    {
+      "actor": "named",
+      "owner_count": 4,
+      "id": "named-full-normal",
+      "entry": "run",
+      "inputs": [0, 0],
+      "live_at_match": 4,
+      "explicitly_settled_before_match": [],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [0, 0],
+        "ok": true,
+        "words": [0, 29],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [0, 29],
+        "raw_words": [0, 29],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 1],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": [1, 2, 9],
+      "reason": "Gate0 selects the full-live Ok payload, whose copied Pair2/9 yields29 after original changes to9/2. The aggregate contributes the observed scalar score."
+    },
+    {
+      "actor": "named",
+      "owner_count": 4,
+      "id": "named-full-selected-trap",
+      "entry": "run",
+      "inputs": [0, 1],
+      "live_at_match": 4,
+      "explicitly_settled_before_match": [],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [0, 1],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [987654321, 987654322],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 1],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Gate0 selects the full-live Ok payload, whose copied Pair2/9 yields29 after original changes to9/2. The selected payload guard fails, so remaining owners are finalized exactly once in LIFO order and no caller outputs publish."
+    },
+    {
+      "actor": "named",
+      "owner_count": 4,
+      "id": "named-partial-normal",
+      "entry": "run",
+      "inputs": [1, 0],
+      "live_at_match": 3,
+      "explicitly_settled_before_match": ["D"],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [1, 0],
+        "ok": true,
+        "words": [0, 73],
+        "fault": null
+      },
+      "native": {
+        "status": "returned",
+        "words": [0, 73],
+        "raw_words": [0, 73],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 1],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": [0, 7, 0],
+      "reason": "Gate1 explicitly consumes the newest owner before the join; the remaining exact ordinary prefix is preserved. The aggregate contributes the observed scalar score."
+    },
+    {
+      "actor": "named",
+      "owner_count": 4,
+      "id": "named-partial-selected-trap",
+      "entry": "run",
+      "inputs": [1, 1],
+      "live_at_match": 3,
+      "explicitly_settled_before_match": ["D"],
+      "provider": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "reference": {
+        "inputs": [1, 1],
+        "ok": false,
+        "words": [],
+        "fault": null
+      },
+      "native": {
+        "status": "trap",
+        "words": [],
+        "raw_words": [987654321, 987654322],
+        "events": ["open:A:ok:1", "open:B:ok:2", "open:C:ok:3", "open:D:ok:4", "close:D:ok:0", "close:C:ok:0", "close:B:ok:0", "close:A:ok:0"],
+        "finalizations": [1, 1, 1, 1],
+        "live": [false, false, false, false]
+      },
+      "join_vector_manual_only": null,
+      "reason": "Gate1 explicitly consumes the newest owner before the join; the remaining exact ordinary prefix is preserved. The selected payload guard fails, so remaining owners are finalized exactly once in LIFO order and no caller outputs publish."
+    }
+  ],
+  "old_gate": {
+    "controls": "expected actual Source/Core admission under unchanged ordinary scalar helper calls and explicit finalization",
+    "candidates": "expected current compound cardinality refusal; gate0 code contains2/3/4 live ordinary duties even where gate1 prefix might already fit",
+    "baseline_note": "Preserve actual exits and diagnostics; do not infer control admission from this draft"
+  },
+  "scope": {
+    "independent_contexts": 12,
+    "coverage": "one compound shape per depth:2record,3Result,4named; full-live/one innermost settled x normal/selected trap",
+    "count_shape_confounding": "This bounded cohort is not an exhaustive shape-by-depth crossproduct or proof for every admitted list.",
+    "owner_contract": "ordinary locally acquired finalizable Lease duties, exact complete order; no policies/retention/operand/pending/carrier/owner boundary",
+    "global_owner_limit": "existing4 unchanged; no loop/count/import/helper permission is added"
+  },
+  "phase_observation_limit": "Lawful newest-first explicit partial settlement produces the same final physical LIFO event order as a full cleanup. Source/mappings select the lifetime site; callback flags detect stale/duplicate settled-owner cleanup. No timestamp, join-instant or oldest-first permission is inferred.",
+  "value_observation_limit": "Every aggregate feeds an observed score; join_vector_manual_only states full internal vectors but scalar host outputs do not directly expose inactive lanes. Existing complete-vector/guard/padding qualification remains distinct.",
+  "frozen_refusal_adoptions": [{"file": "surface/tests/resources/record-match-sites/FENCES.json", "id": "two-live-ordinary-record-site"}, {"file": "surface/tests/resources/outcome-match-sites/TWO-OWNER.json", "schema": "resource-outcome-two-owner-refusal-1"}],
+  "unchanged_refusals": ["consume innermost live owner first", "keep/replace compound policy site", "raw/mapping-only metadata", "pending/retained/operand/owner product or carrier duties", "resourceful/provider/view/host/task subtrees", "unsupported aggregate helper roots", "five live owners/global bound"],
+  "limits": ["No acquisition or finalizer refusal runtime cohort is claimed; all configured opens/closes succeed, only actual used callbacks occur", "Source code still settles every ordinary refusal path; these unrun controls require actual baseline admission", "Callback close suffix0 is configured close payload, not a remaining-live count", "No new Core/native ABI/theorem/performance or whole-agent claim; repetitions across treatments/call modes/native optimization are the same12 histories"]
+}

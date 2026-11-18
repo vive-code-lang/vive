@@ -1,0 +1,167 @@
+{
+  "schema": "multi-ordinary-compound-preserved-fences-1",
+  "status": "Prospective exact existing control/candidate references; no new run or prior failure relabeling",
+  "retained_rows": [
+    {
+      "file": "surface/tests/resources/record-match-sites/FENCES.json",
+      "row": "consuming-helper-in-record-site",
+      "sha256": "a5ad387f76c8c977f7f74a79bf566420bef6bb9b1381edaaeb3346526a5564a9",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/outcome-match-value/FENCES.json",
+      "row": "resource-graph-outcome-result",
+      "sha256": "820f1e4ebd6fbca34b5cbdddb05c03d91a62dd343af3a54aba7d733db0bbfca4",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "owner-reference-through-borrow",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "hidden-resource-callee",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "hidden-external-provider",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "propagation-in-expression",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "private-pending-role-boundary",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_UNSUPPORTED",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "same-range-wrong-nominal",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_TYPE",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "cross-arm-payload-escape",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_NAME",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    },
+    {
+      "file": "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json",
+      "row": "wrong-payload-arity",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c",
+      "control_field": "control",
+      "candidate_field": "candidate",
+      "expected_code": "S_MATCH",
+      "note": "Resolve the complete existing actors and their own provider fields; original bytes/old receipts remain unchanged. Current control admission/refusal must be checked before credit."
+    }
+  ],
+  "standalone_neighbors": [
+    {
+      "file": "surface/tests/resources/stack-four/NEIGHBORS.json",
+      "sha256": "be56d94e3d6b4700ea2a9aa985b5d8755e6f941c6b2d7a13d717bf8f77310a0d",
+      "row": "five-live-owners",
+      "row_field": "negative",
+      "literal_existing_actor": {
+        "id": "five-live-owners",
+        "source": "negative/five-live-owners.vive",
+        "provider": "library.vive",
+        "expected_diagnostic": "S_RESOURCE",
+        "reason": "Fifth ordinary acquisition exceeds proposed cap4. This is an admission actor, never a native provider run.",
+        "status": "prospective-not-checked"
+      },
+      "control": "surface/tests/resources/stack-four/program.vive",
+      "note": "Use this complete existing control and the literal neighboring actor/provider mapping; current statuses remain actual checks, not claimed by this proposal."
+    },
+    {
+      "file": "surface/tests/resources/stack-four/NEIGHBORS.json",
+      "sha256": "be56d94e3d6b4700ea2a9aa985b5d8755e6f941c6b2d7a13d717bf8f77310a0d",
+      "row": "wrong-order-outer-close",
+      "row_field": "negative",
+      "literal_existing_actor": {
+        "id": "wrong-order-outer-close",
+        "source": "negative/wrong-order-outer-close.vive",
+        "provider": "library.vive",
+        "expected_diagnostic": "S_RESOURCE",
+        "reason": "A cannot be consumed while newer B/C/D owners remain live.",
+        "status": "prospective-not-checked"
+      },
+      "control": "surface/tests/resources/stack-four/program.vive",
+      "note": "Use this complete existing control and the literal neighboring actor/provider mapping; current statuses remain actual checks, not claimed by this proposal."
+    },
+    {
+      "file": "surface/tests/resources/stack-four/NEIGHBORS.json",
+      "sha256": "be56d94e3d6b4700ea2a9aa985b5d8755e6f941c6b2d7a13d717bf8f77310a0d",
+      "row": "copy-live-owner",
+      "row_field": "negative",
+      "literal_existing_actor": {
+        "id": "copy-live-owner",
+        "source": "negative/copy-live-owner.vive",
+        "provider": "library.vive",
+        "expected_diagnostic": "S_RESOURCE",
+        "reason": "Opaque a is not copyable merely because all four owner types have the same nominal name.",
+        "status": "prospective-not-checked"
+      },
+      "control": "surface/tests/resources/stack-four/program.vive",
+      "note": "Use this complete existing control and the literal neighboring actor/provider mapping; current statuses remain actual checks, not claimed by this proposal."
+    },
+    {
+      "file": "surface/tests/resources/stack-four/NEIGHBORS.json",
+      "sha256": "be56d94e3d6b4700ea2a9aa985b5d8755e6f941c6b2d7a13d717bf8f77310a0d",
+      "row": "double-close-d",
+      "row_field": "negative",
+      "literal_existing_actor": {
+        "id": "double-close-d",
+        "source": "negative/double-close-d.vive",
+        "provider": "library.vive",
+        "expected_diagnostic": "S_RESOURCE",
+        "reason": "First close consumes D on both ordinary exits; a second close cannot reuse it.",
+        "status": "prospective-not-checked"
+      },
+      "control": "surface/tests/resources/stack-four/program.vive",
+      "note": "Use this complete existing control and the literal neighboring actor/provider mapping; current statuses remain actual checks, not claimed by this proposal."
+    }
+  ],
+  "raw_metadata": {
+    "control_and_receivers": ["surface/tests/resources/record-match-sites/Unchecked.lean", "surface/tests/resources/outcome-match-sites/Unchecked.lean"],
+    "expected": "Existing ordinary resource-free controls must check first; raw Ownership.analyze, owner-only and private-carrier-only environments remain refusals. Receivers retain actual whole programs."
+  },
+  "rule_proof_limits": ["Only compound cardinality changes; strict helper/caller/custody/type/carrier and scalar-scrutinee requirements remain from existing source. These references are not additional runtime histories.", "Imported/count or other older profile statuses are not guessed from stale names; their current independent tests remain authoritative."]
+}

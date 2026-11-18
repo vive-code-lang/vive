@@ -256,9 +256,9 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     unless (c.model.types.isScalar result.type || record || outcome) && c.model.types.isOutcome input.type &&
         !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
       problem c t.toSite "resource matches require an exact scalar or closed copyable result and scalar payloads" "S_UNSUPPORTED"
-    if (record || outcome) && (live.length > 1 || live.any (fun duty => duty.policy.isSome)) then
+    if (record || outcome) && live.any (fun duty => duty.policy.isSome) then
       let shape := if record then "record" else "outcome"
-      problem c t.toSite (shape ++ " match sites require at most one ordinary policy-free local owner") "S_UNSUPPORTED"
+      problem c t.toSite (shape ++ " match sites require ordinary policy-free local owners") "S_UNSUPPORTED"
     let entry ← eval c ls live value
     unless sameState live entry do problem c value.site "scalar match scrutinee changes owner custody"
     for (tag,names,_,arm) in arms do

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.296",
+  "edition": "0.1-draft.297",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 308,
-  "core_reviewed_commit": "4d36953ddcf0930d68d2302773187f7662d8fd90",
+  "contract_revision": 309,
+  "core_reviewed_commit": "2a6e02076a3bf694e2b694b976d05c7369b54502",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -12799,6 +12799,136 @@
       "receipt_directory": ".research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local",
       "scope": "Subsequent query/effect/Doc/Bool/stdlib/S025 accumulated regression; exact original focused/native qualification pins remain.",
       "limits": "No release-archive, benchmark, whole-agent token or native theorem claim"
+    },
+    "ordered_compound_sites": {
+      "rule": "S-OUTCOME-026",
+      "status": "focused-reference-native-qualified",
+      "implementation_revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+      "packet_revision": "730801310fe22c9b9d539323b0d5b79f4f2e0966",
+      "guide": "surface/tests/resources/ordered-compound-sites/QUALIFIED.md",
+      "packet": "surface/tests/resources/ordered-compound-sites/README.md",
+      "adoption": "surface/tests/resources/ordered-compound-sites/ADOPTION.json",
+      "scope": "Existing certified compound sites preserve already-admitted ordered ordinary policy-free local duties within actual caller ownerLimit; remove only extra live.length>1 refusal. Every-duty eligibility, sameState and newest-first takeDuty remain.",
+      "compatibility": "No Model/IR/lowerer/grammar/native ABI/caller/helper/policy/pending widening. Existing exact result shapes, typed metadata, producer/nominal/finalizer authority and complete vectors/cleanup unchanged.",
+      "observations": "Record2/Result3/named4 actors, 12 full-live/innermost-settled normal/trap histories; not shape/depth crossproduct. Source/maps and observable scores establish join route; final LIFO trace alone does not show timing or internal padding.",
+      "adopted_refusals": [
+        "surface/tests/resources/record-match-sites/FENCES.json#two-live-ordinary-record-site",
+        "surface/tests/resources/outcome-match-sites/TWO-OWNER.json"
+      ],
+      "qualification": "Implementation/tools46208c656d8fc77ebbd54a2dfaa309392b116015 builds all five tools with exit0 in88.111s. Eighteen focused methods pass (10.790 unittest seconds), including three exact actor/API/Core controls, two historical positive adoptions with unchanged original JSON/code bytes, raw/mapping/policy/helper fences and explicit global-bound/LIFO/copy/double-close neighbors. Main208 commands all exit0 in154.390s:48 Reference/96 native observations over12 frozen record2/Result3/named4 full-live/innermost-settled normal/trap histories,24 maps and actual producer/model nominal/formal masks. Complete scores, raw sentinels, LIFO events, finalizations and no live files match; Source/maps/distinct scores establish route, final event order alone does not prove join timing. This finite cohort is not a shape/depth crossproduct or direct internal-vector/padding observation. All24 owned ELFs retire,606208 allocated/527296 logical bytes recovered. Separate five-command record2 trap smoke passes one reused history and retires24576 allocated bytes. Old22 expected baseline statuses passed before Check-only change; no Model/IR/lowerer/ABI/global owner-limit/policy widening. Prior3016 full at84a/tools474 predates this extension, and no new full/archive/browser/performance/theorem claim follows.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 22,
+          "source": "730801310fe22c9b9d539323b0d5b79f4f2e0966",
+          "tools_source": "474f4763efe7c404e46836884e429f6ead72893e"
+        },
+        "build": {
+          "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "tools_source_declared": null,
+          "argv": [
+            ".venv/bin/python",
+            "dev",
+            "--lake",
+            "/home/shahzad/~~/vive/.local/spec-tools/lean-4.19.0-linux/bin/lake",
+            "build"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 88.11106588499388,
+          "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "argv": [
+            ".venv/bin/python",
+            "-m",
+            "unittest",
+            "surface.tests.component.test_ordered_compound_sites",
+            "surface.tests.component.test_resource_outcome_sites",
+            "surface.tests.component.test_resource_record_sites",
+            "surface.tests.component.test_outcome_match_value",
+            "surface.tests.component.test_unchanged_scalar_match"
+          ],
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 10.987799621012527,
+          "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "methods": 18,
+          "unittest_seconds": 10.79,
+          "status": "passed"
+        },
+        "runtime": {
+          "status": "passed",
+          "actual_exit": 0,
+          "revision": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "tools_source_declared": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "head_after": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "seconds": 154.39014420000603,
+          "counts": {
+            "commands": 208,
+            "expected_exit0": 208,
+            "Reference": 48,
+            "native": 96,
+            "maps": 24,
+            "ELFs": 24,
+            "contextual_histories": 12
+          },
+          "retired_absent": true
+        },
+        "smoke": {
+          "actual_exit": 0,
+          "source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "tools_source": "46208c656d8fc77ebbd54a2dfaa309392b116015",
+          "commands": 5,
+          "row": "record-full-selected-trap",
+          "observed": {
+            "status": "trap",
+            "words": [],
+            "raw_words": [
+              987654321,
+              987654322
+            ],
+            "events": [
+              "open:A:ok:1",
+              "open:B:ok:2",
+              "close:B:ok:0",
+              "close:A:ok:0"
+            ],
+            "finalizations": [
+              1,
+              1,
+              0,
+              0
+            ],
+            "live": [
+              false,
+              false,
+              false,
+              false
+            ]
+          },
+          "new_histories": 0,
+          "retired_allocated": 24576,
+          "seconds": 0.39243248698767275
+        },
+        "full": {
+          "status": "previous3016 full predates S026",
+          "source": "84a5c7127a78f91476884c850093f29f6ec4be35",
+          "tools": "474f4763efe7c404e46836884e429f6ead72893e"
+        }
+      },
+      "evidence": [
+        "surface/tests/resources/ordered-compound-sites/runtime.py",
+        "surface/tests/resources/ordered-compound-sites/ADOPTION.json",
+        "surface/tests/resources/ordered-compound-sites/FENCES.json",
+        "surface/tests/resources/ordered-compound-sites/ORIGINS.json",
+        "surface/tests/resources/ordered-compound-sites/SOURCE-MAPS.json"
+      ]
     }
   }
 }
