@@ -42,6 +42,12 @@ private def batch : Cost := {scalar := {loads := 1}, grouped := {loads := 1},
 #guard batch.quote.breakEven == some 8
 #guard ({batch with trips := some 4}.quote.score < 0) && ({batch with trips := some 8}.quote.score > 0)
 
+-- A copy with a bounded endpoint transfer can pay for setup before the
+-- second full group. Its profitable short tail stays visible to selection.
+private def endpoints : Cost := {batch with tailWork := some {loads := 1}}
+#guard ({endpoints with trips := some 7}.quote.score > 0) && ({batch with trips := some 7}.quote.score < 0)
+#guard endpoints.quote.breakEven == some 7
+
 -- Failed speculation and the actually replayed prefix have different costs.
 -- The first trace commits 32 groups. The second refuses in its first lap
 -- every time, so the grouped candidate loses even with the same entry count.
