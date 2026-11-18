@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/rkmppenc.c, Copyright (c) 2025 Zhao Zhili.
+import config.vive
 places: word
 arithmetic wrapping
 extern c support job coding -> r = ff_vive_rke_support
@@ -7,7 +8,6 @@ extern c create job -> r = ff_vive_rke_create
 extern c init job coding -> r = ff_vive_rke_init
 extern c init_config job -> r = ff_vive_rke_new_config
 extern c get_config job -> r = ff_vive_rke_get_config
-extern c config job -> r = ff_vive_rke_config
 extern c set_config job -> r = ff_vive_rke_set_config
 extern c alloc_frame job -> ok = ff_vive_rke_alloc_frame
 extern c group job -> r = ff_vive_rke_group
@@ -37,7 +37,7 @@ fn rke_open job coding hardware global external nomem -> status
   if r return external
   r = get_config(job)?
   if r return external
-  r = config(job)?
+  r = rke_config(job)?
   if (r >> 63) != 0 return r
   r = set_config(job)?
   if r return external

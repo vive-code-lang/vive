@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/rkmppenc.c, Copyright (c) 2025 Zhao Zhili.
+import config.vive
+import packet.vive
 places: word
 arithmetic wrapping
 extern c hw_layout job -> ok pitch uv_offset previous_pitch previous_rows = ff_vive_rke_hw_layout
-extern c strides job pitch rows = ff_vive_rke_strides
 extern c set_config job -> r = ff_vive_rke_set_config
 extern c frame_strides job pitch rows = ff_vive_rke_frame_strides
 extern c import_buffer job -> r = ff_vive_rke_import_buffer
@@ -19,7 +20,6 @@ extern c describe job = ff_vive_rke_describe
 extern c eos_picture job = ff_vive_rke_eos_picture
 extern c submit job -> r = ff_vive_rke_submit
 extern c get job -> r have = ff_vive_rke_get
-extern c output job -> r = ff_vive_rke_output
 extern c finish_packet job = ff_vive_rke_finish_packet
 extern c eof_state job -> sent = ff_vive_rke_eof_state
 extern c input job -> have hardware = ff_vive_rke_input
@@ -32,7 +32,7 @@ private fn set_hw job invalid external -> status
   if !ok return invalid
   rows = offset / pitch
   if pitch != old_pitch || rows != old_rows
-    strides job pitch rows?
+    rke_strides(job, pitch, rows)?
     r = set_config(job)?
     if r return external
   frame_strides job pitch rows?
@@ -77,7 +77,7 @@ fn rke_receive job invalid external eof -> status
   while 1
     code, ready = get(job)?
     if code == 0 && ready
-      r = output(job)?
+      r = rke_output(job, eof, external)?
       finish_packet job?
       return r
     done = eof_state(job)?
