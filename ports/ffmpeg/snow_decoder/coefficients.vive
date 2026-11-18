@@ -140,10 +140,10 @@ fn snow_expand_row coeffs:bytes edit data:mutbytes first w mul add shift big -> 
   return i + 1
 
 fn snow_dequantize_row edit data:mutbytes width mul add shift big
-  snow_dequantize_samples(data,width,mul,add,shift,big)?
+  snow_dequantize_samples(..)?
 
 fn snow_correlate_row prev:bytes edit data:mutbytes w y median big
-  snow_reconstruct_row(prev,data,w,y,median,big)?
+  snow_reconstruct_row(.., y, median, big)?
 
 fn snow_project_band table:bytes job mode from_y end_y width initial qlog band_q bias direct median shift -> result
   index = initial
