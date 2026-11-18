@@ -44,7 +44,7 @@ class PrivateScalarReturns(unittest.TestCase):
                     if row['id'] == adoption['original_fence']:
                         old, new = adoption['additional_recursive_actor_edit']
                         with self.assertRaises(Diagnostic) as grounded:
-                            load(path, source=row['candidate'].replace(old, new))
+                            load(path, source=row['candidate'].replace(old, new, 1))
                         self.assertEqual(grounded.exception.code, adoption['additional_expected'])
 
     def test_body_edit_changes_exact_private_result_without_public_API_drift(self):
