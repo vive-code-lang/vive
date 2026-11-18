@@ -49,6 +49,29 @@ class PackageNumericSchemes(unittest.TestCase):
                         '--inputs', *map(str, row['inputs'])).stdout)
                     self.assertEqual(actual, {'status': 'ok', 'result': row['words'][0]})
 
+    def test_equal_range_nominals_and_private_schemes_do_not_cross_authority(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name in ('library', 'client_count'):
+                shutil.copytree(PACKET / name, root / name)
+            library, client = root / 'library', root / 'client_count'
+            self.invoke(root, 'pack', library, '--no-summaries', '-o', root / 'scheme-library.vpkg')
+            self.invoke(root, 'check', client)
+            (client / 'source.vive').write_bytes((PACKET / 'controls/mixed-nominals.vive').read_bytes())
+            refused = self.invoke(root, 'check', client, expected=1)
+            self.assertIn('S_TYPE', refused.stderr)
+            visibility = json.loads((PACKET / 'VISIBILITY.json').read_text())
+            (library / 'source.vive').write_text(visibility['library'])
+            self.invoke(root, 'pack', library, '--body', '*', '-o', root / 'scheme-library.vpkg')
+            shutil.rmtree(library)
+            (client / 'source.vive').write_text(visibility['control'])
+            actual = json.loads(self.invoke(root, 'run', client, '--entry', 'client.run',
+                '--inputs', *map(str, visibility['inputs'])).stdout)
+            self.assertEqual(actual, visibility['expected_control'])
+            (client / 'source.vive').write_text(visibility['candidate'])
+            refused = self.invoke(root, 'check', client, expected=visibility['candidate_exit'])
+            self.assertIn('maximum', refused.stderr)
+
     def test_zero_argument_scheme_uses_the_explicit_caller_contract(self):
         row = json.loads((PACKET / 'ZERO.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:

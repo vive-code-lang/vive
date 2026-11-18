@@ -1,0 +1,10 @@
+{
+  "schema": "private-package-scheme-visibility-1",
+  "library": "module extrema; pub domain N=0..255; maximum[T](a:T,b:T)->T { if a<b { return b; } return a; } pub used(a:N,b:N)->N { return maximum(a,b); }",
+  "control": "module client; import scheme_library.extrema as e; pub domain Count=0..9; pub run(a:Count,b:Count)->Count { return Count(e.used(e.N(a),e.N(b))); }",
+  "candidate": "module client; import scheme_library.extrema as e; pub domain Count=0..9; pub run(a:Count,b:Count)->Count { return e.maximum(a,b); }",
+  "inputs": [2,5],
+  "expected_control": {"status":"ok","result":5},
+  "candidate_exit": 1,
+  "reason": "An actually used private template is a valid producer but is not a public required definition. The artifact exposes only the ordinary public used wrapper; a downstream client cannot name its private maximum."
+}

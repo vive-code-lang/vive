@@ -76,6 +76,7 @@ def main : IO Unit := do
   rejects (<- IO.ofExcept (changeFirst api missing)) "missing required source"
   rejects (api.setObjVal! "sourceSchemes" .null) "malformed required-definition table"
   let invalidBodies := #[
+    "module codec; maximum[T](a:T,b:T)->T { return a; }",
     "module codec; pub maximum[T](a:T,b:T)->T { return missing; }",
     "module codec; pub maximum[T](a:T,b:T)->T { return helper(a); }",
     "module codec; pub maximum[T](a:T,b:T)->T { if true { return a; } }",
