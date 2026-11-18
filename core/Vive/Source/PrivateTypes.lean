@@ -68,10 +68,11 @@ private def inputs (defaults : Frame.PlaceTypes) : Parse (Token × Array Paramet
   return (name,params)
 
 private def selected (path text : String) (line : Nat) (signatures : Frame.Logical.Signatures)
-    (defaults : Frame.PlaceTypes) : Except String (Option Header) := do
+    (defaults : Frame.PlaceTypes) (collectTyped : Bool) : Except String (Option Header) := do
   -- Valid declarations outside the grouped monomorphic profile retain their
   -- ordinary path. Typed eligible nodes are kept as possible graph anchors.
   let ordinary := Frame.Logical.header path (some path) line text signatures defaults
+  if ordinary.isOk && !collectTyped then return none
   let tokens ← lexFrame path text line
   if tokens[3]?.any (fun t => [":","%"].contains t.text) || tokens[4]?.any (·.text == "%") then
     return none
@@ -79,11 +80,14 @@ private def selected (path text : String) (line : Nat) (signatures : Frame.Logic
   if ordinary.isOk && !parsed.isOk then return none
   let ((name,params),_) ← parsed
   let holes := params.any (·.annotation.isNone)
+  if !holes && !collectTyped then return none
   let mut temporary := defaults
   for p in params do
     if p.annotation.isNone then temporary := {temporary with named := temporary.named.insert p.token.text "word"}
   -- Placeholders expose only the authored frame; missing solver cells stay open.
-  let checked ← Frame.Logical.header path (some path) line text signatures temporary
+  let checked ← match ordinary with
+    | .ok h => pure h
+    | .error _ => Frame.Logical.header path (some path) line text signatures temporary
   unless checked.expression.isEmpty do
     if !holes then return none
     failAt path name.toSite "S_UNSUPPORTED" "inferred private helpers require a separate body"
@@ -105,7 +109,8 @@ private def logical (words : List String) : Bool :=
 
 private def top (text : String) : Bool := !text.isEmpty && !text.front.isWhitespace
 
-private def headers (path source : String) : Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
+private def headers (path source : String) (collectTyped := false) :
+    Except String (Array Header × Std.HashSet String × Std.HashSet String) := do
   let mut out := #[]
   let mut names := {}
   let mut ambiguous := {}
@@ -129,7 +134,7 @@ private def headers (path source : String) : Except String (Array Header × Std.
       let (name,sig) ← Frame.Logical.signature path line text defaults
       signatures := signatures.insert name sig
     else if words.take 2 == ["private","fn"] then
-      if let some h ← selected path text line signatures defaults then out := out.push h
+      if let some h ← selected path text line signatures defaults collectTyped then out := out.push h
   return (out,names,ambiguous)
 
 private def readCall : Parse (Token × Array Token) := do
@@ -353,8 +358,11 @@ private def constraints (path source : String) (hs : Array Header) (names : Std.
     Imports/foreign declarations, inline bodies, nested/compound operations and
     parenthesized control heads require explicit private types in this profile. -/
 def infer (path source : String) : Except String (Std.HashMap Nat Frame.PlaceTypes) := do
-  let (hs,names,ambiguous) ← headers path source
-  if !hs.any (fun h => h.params.any (·.annotation.isNone)) then return {}
+  -- Preserve the original typed/default fast path. Only a file with actual
+  -- holes needs the second collection of possible typed component anchors.
+  let (holes,_,_) ← headers path source
+  if holes.isEmpty then return {}
+  let (hs,names,ambiguous) ← headers path source true
   let mut byName : Std.HashMap String Nat := {}
   let mut byLine : Std.HashMap Nat Nat := {}
   for i in [:hs.size] do
