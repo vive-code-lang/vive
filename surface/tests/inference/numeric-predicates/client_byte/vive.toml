@@ -1,0 +1,10 @@
+[package]
+name="byte_predicate_client"
+version="1"
+[dependencies]
+predicate_library={artifact="../predicate-library.vpkg"}
+[[module]]
+name="client"
+surface=["source.vive"]
+[exports]
+"client.run_less"="vive_predicate_less"

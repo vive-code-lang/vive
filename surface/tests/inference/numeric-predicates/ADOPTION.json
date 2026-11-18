@@ -1,0 +1,7 @@
+{
+  "schema": "numeric-predicate-result-adoption-1",
+  "previous_fixture": "surface/tests/inference/package-bool-auxiliaries/controls/result-widening.vive",
+  "original_expectation": "S-INFER-006 requires result exactly T and refuses this intrinsic Bool result",
+  "new_expectation": "The unchanged public self-contained predicate header returning intrinsic Bool is admitted. Exact T must still be grounded by numeric inputs when requested.",
+  "reason": "Fixed intrinsic Bool result metadata is separate from the numeric request cell. No other fixed result or outcome result is newly allowed; original source bytes and old expectation history remain."
+}

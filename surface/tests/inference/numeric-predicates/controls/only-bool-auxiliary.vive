@@ -1,0 +1,3 @@
+module only_bool_auxiliary;
+pub flag[T](value:Bool)->Bool { return value; }
+pub run()->Bool { return flag(true); }

@@ -1,0 +1,6 @@
+module numeric_result_context;
+pub domain Count=0..9;
+pub same[T](a:T,b:T)->Bool { return a==b; }
+pub less[T](a:T,b:T)->Bool { return a<b; }
+pub within[T](value:T,low:T,high:T)->Bool { return low<=value && value<=high; }
+pub run(a:Count,b:Count)->Count { return same(a,b); }

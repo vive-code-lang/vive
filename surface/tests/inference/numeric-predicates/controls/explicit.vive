@@ -1,0 +1,14 @@
+module predicate_explicit_control;
+pub domain Count=0..9;
+pub domain Byte=0..255;
+pub domain Bit=0..1;
+domain Secret=0..9;
+pub run_same(a:Count,b:Count)->Bit { if a!=b { return 0; } return 1; }
+pub run_less(a:Byte,b:Byte)->Bit { if b>a { return 1; } return 0; }
+pub run_within(value:Count,upper:Count)->Bit { if value<Count(1) || value>upper { return 0; } return 1; }
+pub run_private(a:Count,b:Count)->Bit {
+    left:Secret := Secret(a);
+    right:Secret := Secret(b);
+    if left!=right { return 0; }
+    return 1;
+}

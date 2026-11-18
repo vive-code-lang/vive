@@ -1,0 +1,4 @@
+module bool_body_type_error;
+pub domain Count=0..9;
+pub wrong[T](a:T)->Bool { return a; }
+pub run(a:Count,b:Count)->Bool { return wrong(a); }
