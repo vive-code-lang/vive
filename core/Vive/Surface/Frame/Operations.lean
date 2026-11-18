@@ -107,6 +107,27 @@ private def bindOutput (name : Token) (ty : String) : Compile String := do
       pure names
   if targets.contains name.text then bindLocal name ty else declare name ty
 
+private def needsDeclaration (f : Source.Formal) (n : String) : Compile Bool := do
+  if f.live || n == "_" || !Identifier.valid n then return false
+  return (← placeType n).isNone
+
+/-- Core infers the concrete call once the caller's slots are known. Surface
+    only needs a substitution to declare a missing generic destination. -/
+private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
+    (actuals : List String) : Compile Callable := do
+  if c.typeParams.isEmpty then return c
+  let args := formals.zip actuals
+  let needed ← args.anyM fun (f,n) => do
+    unless ← needsDeclaration f n do return false
+    let ty := (f.type <|> c.frame.resultType f.name).getD "word"
+    return needsTypeArgument c.typeParams (ty.splitOn "@").head!
+  unless needed do return c
+  let mut evidence := #[]
+  for (f,n) in args do
+    if let some ty := (← placeType n) <|> (← get).placeTypes.named[n]? then
+      evidence := evidence.push (f,ty)
+  liftM (c.inferStorage evidence)
+
 def operationHead : Compile (Site × List String) := do
   let start ← peek
   let explicit ← accept "invoke"
@@ -125,14 +146,9 @@ def operationHead : Compile (Site × List String) := do
       if args.contains ".." && !expanded then problem start "forward named places from an expanded frame"
       let actuals ← forwardPlaces start args (formals.map (·.name)) id
       if expanded && (← get).logical.isSome then
-        let c ← if c.typeParams.isEmpty then pure c else do
-          let mut evidence := #[]
-          for (f,n) in formals.zip actuals do
-            if let some ty := (← placeType n) <|> (← get).placeTypes.named[n]? then
-              evidence := evidence.push (f,ty)
-          liftM (c.inferStorage evidence)
+        let c ← inferOutputStorage c formals actuals
         for (f,n) in c.frame.formals.zip actuals do
-          if !f.live && n != "_" && Identifier.valid n && (← placeType n).isNone then
+          if ← needsDeclaration f n then
             let spelling := f.type <|> c.frame.resultType f.name
             let ty := spelling.getD "word"
             let ty ← if needsTypeArgument c.typeParams (ty.splitOn "@").head! then
