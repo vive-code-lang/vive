@@ -1,0 +1,14 @@
+{
+  "schema": "independent-scalar-match-adoption-1",
+  "status": "prospective exact named adoption; historical fixture bytes and result retained",
+  "historical_fixture": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+  "historical_sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9",
+  "rows": [
+    {
+      "id": "resource-graph-and-owning-operations",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "reason": "Only the unused whole pure scalar_join helper gains expression-match permission; the ordinary owning run and producer/finalizer mapping stay unchanged. This was a combined graph/profile refusal, not an isolated live-duty check."
+    }
+  ]
+}
