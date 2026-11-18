@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.293 / contract 305.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -262,6 +262,10 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 **scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, explicit bounded numeric templates and Source-only public numeric schemes under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
+
+Package callable discovery uses the admitted source/artifact route in
+[S-TOOL-002](#s-tool-002); it projects logical contracts without native symbols
+or required definition bodies.
 
 `check` performs Surface semantic checks; with `--core-library` it also queries and checks that Core dependency, without admitting the generated client; `emit-core` emits inspectable source and optional source maps. `run` and `build` require actual Core checking/admission. Native `build` uses the existing C renderer/runtime with observation support at `-O0` or `-O2`. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The development frontend is compiled with the Lean toolchain in `core/lean-toolchain`. Native programs execute the generated Core workers.
 
@@ -993,6 +997,50 @@ activity, selected API/hash, real JavaScript JSON/BigInt, CLI and physical edito
 composition are finite evidence. First fixture/observer repairs remain retained;
 no new numeric default, count/capacity admission, native theorem, speed/size win or
 whole-agent minimum 2x result follows.
+
+<a id="s-tool-002"></a>
+**S-TOOL-002 - Checked package callable signatures.**
+`vive package signature ROOT [--entry MODULE.MEMBER]` MUST accept an admitted
+source package directory or root `.vpkg` and describe only that root package's
+public logical Surface contracts. Ordinary members and required checked numeric
+scheme headers use the same compact signature report as Source queries. The
+query MUST perform normal package admission and parse every logical module
+through the existing interface decoder before projection, even when selecting
+one ordinary member. Each map key MUST equal its canonical declaring origin.
+A selected entry MUST NOT bypass malformed or missing required definitions.
+
+Rows MUST retain sorted logical callable names, parameter names/types/access
+modes, binder relationships, result lists, canonical declaration origin and
+import/expression call hints. Type spellings retain their declaring module
+context; physical ABI names are not Source calls. Serialized ordinary members
+may report unknown coordinates as zero; embedded definitions retain their own
+Source coordinates. Reports MUST omit required body text, native symbols and
+private-finalizer data. Required definitions remain in the archive and remain
+semantic input under S-INFER-005; this projection is not their replacement.
+
+Nonempty checked callable effect bounds MUST be reported as `effects`, including
+a declared spawn bound whose body currently does no spawn. Package members use
+their admitted effect contracts; monomorphic Source queries use checked effects,
+including private transitive requirements. Pure numeric templates remain empty.
+An empty bound omits this compact key, preserving prior pure reports; canonical
+API semantics still distinguish an omitted annotation from an explicit empty
+annotation. Reporting adds no effects inference or caller authority. The normal
+S-EFFECT-001 caller obligations remain mandatory.
+
+Private finalizers MUST remain hidden even if a malformed public flag says
+otherwise; explicit selection refuses S_VISIBILITY. Unknown or unqualified names
+refuse S_SIGNATURE. A known physical/Core-only export selected through this
+logical query refuses S_UNSUPPORTED; use its existing Source callable adapter.
+Absent private helpers are not exposed by fallback to physical symbols. The
+query adds no native generic entry, host-side Source parser, new cache identity
+or admission shortcut. Existing package dependency/cache checks remain required.
+
+The [frozen design](../../surface/tests/queries/package-signatures/DESIGN.md),
+[pure expectations](../../surface/tests/queries/package-signatures/EXPECTED.json),
+[effects supplement](../../surface/tests/queries/package-signatures/EFFECTS.md) and
+[qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) retain separate before/after receipts.
+This is metadata projection, not a compile-time, token or runtime performance
+claim, and no Core instruction, ABI, ownership profile or theorem changes.
 
 <a id="s-build-001"></a>
 **S-BUILD-001 - Opt-in standalone size build.** `build --opt s` selects `-Os`

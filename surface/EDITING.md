@@ -207,3 +207,18 @@ Reproduce with:
 ```sh
 .venv/bin/python surface/authoring/edit_cost.py --report /tmp/vive-edit-cost.json
 ```
+
+## Checked callable requirements
+
+Source signature reports include a nonempty `effects` list when the checked
+contract requires it. This includes declared public bounds and private inferred
+transitive requirements. A declared `spawn` bound is still a caller obligation
+when the callee currently does no spawning. Pure and explicit-empty compact
+reports omit this field; the canonical API retains their annotation distinction.
+
+`./vive package signature ROOT [--entry MODULE.MEMBER]` provides the same compact
+header schema for public logical Surface contracts in source packages and root
+`.vpkg` artifacts. It includes numeric binders and import/expression hints while
+retaining required definitions for compilation. The whole package is admitted
+and every required definition validated before selection; this query cannot
+rescue malformed bodies, expose private finalizers or grant a native entry.

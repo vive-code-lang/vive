@@ -27,6 +27,17 @@ Run the query against the file where you’re writing the call. Omit the name to
 
 For `pair`, the report suggests `low, high = pair(x)` and `invoke pair(low, x, high) else refused`. The first form binds results in their declared order. The second passes every frame place in storage order and lets the caller handle refusal at a label. Replace the example names with your own places and label. The JSON includes input modes, the values available on each exit and the declaration location. For a generic frame procedure, quote a specialization such as `'take_payload<word>'` to inspect its concrete types.
 
+For a package's public logical Surface calls, query the source directory or a
+root `.vpkg` directly. For example:
+
+```sh
+./vive package signature surface/tests/inference/package-numeric-schemes/library --entry extrema.maximum
+```
+
+The report includes generic binders, modes, import/call hints and nonempty checked
+effect requirements. Required definition bodies stay in the artifact for the
+compiler. Physical Core-only package entries use the separate Source query.
+
 The query reads headers before lowering indented procedure bodies, so you can use it while writing the caller. Scalar modules use the checked types, including inferred signatures. After building, invoke `./surface/vive signature FILE --entry NAME` directly or send a `signature` request to `./surface/vive serve` with `path`, optional `entry` and source overrides in `files`.
 
 ## Choose a guide

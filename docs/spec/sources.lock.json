@@ -2876,6 +2876,27 @@
     },
     {
       "path": "surface/tests/inference/package-numeric-schemes/library/source.vive"
+    },
+    {
+      "path": "core/Vive/Surface/Document.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Package/Signature.lean"
+    },
+    {
+      "path": "surface/tests/component/test_indexed_document.py"
+    },
+    {
+      "path": "surface/tests/component/test_package_signatures.py"
+    },
+    {
+      "path": "surface/tests/documents/IndexedDocument.lean"
+    },
+    {
+      "path": "surface/tests/queries/package-signatures/source.vive"
+    },
+    {
+      "path": "surface/tests/queries/package-signatures/effects-source.vive"
     }
   ],
   "review_reason": "Reviewed restoration of early explicit access-mode result refusal after full stopped on one exact owner diagnostic; all-five build and35 focused original/inference/package methods pass at81baeb917"

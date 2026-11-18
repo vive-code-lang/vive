@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 293 / contract 305 - checked package callable signatures
+
+S-TOOL-002 adds a compact signature query after normal source-package/artifact
+admission. Every logical API is decoded and canonical origins checked before
+root-package public logical projection. Required definitions remain required;
+private finalizers, physical-only exports and native symbols gain no visibility.
+The existing report schema carries binder/mode/result/origin/call hints and adds
+only nonempty checked effects, preserving pure reports and caller obligations.
+Canonical API empty-vs-omitted annotations remain distinct. The shared Document
+index moves to a neutral Surface module without API or claimed speed changes.
+Core IR, ABI, ownership, native generic authority and cache identity are unchanged.
+
+Initial query/Document implementation b6bcbfb83 builds all five tools with exit0 (42.988 seconds) and12 focused methods pass (11.782 unittest seconds). Final checked-effects implementation/tools aadaf9e6d builds all five with exit0 (11.139 seconds);46 focused query/effects/Unicode/editor/package methods pass (12.457 seconds). At316526cc7/tools aada, all5 strengthened package-signature methods pass (4.737 seconds): exact pure/effects reports, private/malformed/Core-only refusals, Source declared/private inferred bounds, canonical omitted/empty API distinction, source/root-artifact parity after source removal, same-cache effect-header change, invalid required artifact body refusing selected ordinary lookup, and exact restore. No expected output was regenerated. Merge77c013eb3 preserves Jeff FFmpeg518bea048; no compiler/runtime/package infrastructure changes arrive. Its3-command Source/pack/source-absent-artifact smoke passes using unchanged aada tools. The completed2995-test full atd345/tools81b predates this extension; no repeat full/archive/browser campaign or performance/token/native theorem is claimed.
+See [qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) for exact scope and receipts.
+
 ## Draft 292 / contract 304 - required package numeric definitions
 
 S-INFER-005 transports only self-contained pure all-T public definitions in the

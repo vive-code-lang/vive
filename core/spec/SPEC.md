@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.292 / contract 304.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.293 / contract 305.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `81baeb9179b27bad09e6b788fbd44e7c522b8bc1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4152,6 +4152,23 @@ plus admitted wrong-Core controls and a separately classified exact edited
 client. The while control, original 32 histories, seven additions and edited
 reuse remain distinct.
 No new theorem, performance, size or token claim follows.
+
+Surface [S-TOOL-002](../../surface/spec/SPEC.md#s-tool-002) projects checked
+package callable contracts from source directories and root artifacts after
+normal admission. Every logical module is decoded/preflighted before selecting
+root-package public Surface members or numeric schemes; canonical origin keys,
+required definitions and private-finalizer exclusions remain enforced. A selected
+physical/Core-only export is outside this logical adapter and refuses; the
+existing Source procedure-signature query remains its separate route.
+
+The compact report preserves logical names, binders, modes, result contracts,
+origin and import/expression hints without required body text or native symbols.
+Nonempty admitted effects remain visible caller obligations. Source monomorphic
+reports use checked effects, including private transitive requirements; empty
+compact keys remain omitted and canonical API annotation semantics are unchanged.
+Existing frames, call checking, package cache identity and native authority remain
+unchanged. No Core instruction, ABI, generic native entry or theorem is added.
+See [qualification](../../surface/tests/queries/package-signatures/QUALIFIED.md) for exact pins and pending checks.
 
 Surface [S-INFER-005](../../surface/spec/SPEC.md#s-infer-005) transports a
 self-contained pure all-T numeric definition as required logical package
