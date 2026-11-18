@@ -1,5 +1,14 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_swscale_context.h>
+
+/* On inline-MMXEXT builds the segmented provider also replaces the filter JIT. */
+#if defined(CONFIG_LIBVIVE_SWSCALE_GRID) && CONFIG_LIBVIVE_SWSCALE_GRID && \
+    defined(CONFIG_LIBVIVE_SWSCALE_CASCADE) && CONFIG_LIBVIVE_SWSCALE_CASCADE && \
+    defined(CONFIG_LIBVIVE_SWSCALE_SETUP) && CONFIG_LIBVIVE_SWSCALE_SETUP && \
+    (!HAVE_MMXEXT_INLINE || (defined(CONFIG_LIBVIVE_SWSCALE_FAST_BILINEAR) && CONFIG_LIBVIVE_SWSCALE_FAST_BILINEAR))
+#define VIVE_SWS_SINGLE_CONTEXT
+static int swc_single_context(SwsContext *, SwsFilter *, SwsFilter *);
+#endif
 #include "libavutil/intfloat.h"
 
 typedef struct SwcFilters {
@@ -14,9 +23,26 @@ typedef struct SwcRequest {
 static SwsContext *swc_public(uint64_t handle) { return (SwsContext *)(uintptr_t)handle; }
 static SwsInternal *swc_internal(uint64_t handle) { return sws_internal(swc_public(handle)); }
 
-bool ff_vive_swc_allocate(uint64_t *out)
+bool ff_vive_swc_storage(uint64_t *out)
 {
-    *out = (uintptr_t)sws_alloc_context();
+    SwsInternal *c = av_mallocz(sizeof(*c) + SWSINTERNAL_ADDITIONAL_ASM_SIZE);
+    *out = (uintptr_t)(c ? &c->opts : NULL);
+    return true;
+}
+
+bool ff_vive_swc_option_defaults(uint64_t handle)
+{
+    SwsContext *s = swc_public(handle);
+    s->av_class = &ff_sws_context_class;
+    av_opt_set_defaults(s);
+    return true;
+}
+
+bool ff_vive_swc_initialize_warnings(uint64_t handle)
+{
+    SwsInternal *c = swc_internal(handle);
+    atomic_init(&c->stride_unaligned_warned, 0);
+    atomic_init(&c->data_unaligned_warned, 0);
     return true;
 }
 
@@ -51,17 +77,38 @@ bool ff_vive_swc_initialize(uint64_t handle, uint64_t request, uint64_t *code)
     return true;
 }
 
+static SwcRequest swc_request(int sw, int sh, enum AVPixelFormat sf, int dw, int dh,
+                              enum AVPixelFormat df, int flags, SwsFilter *src, SwsFilter *dst,
+                              const double *param)
+{
+    return (SwcRequest){
+        .key = { (uint32_t)sw, (uint32_t)sh, (uint32_t)sf, (uint32_t)dw, (uint32_t)dh,
+                 (uint32_t)df, (uint32_t)flags, av_double2int(param ? param[0] : SWS_PARAM_DEFAULT),
+                 av_double2int(param ? param[1] : SWS_PARAM_DEFAULT) },
+        .filters = { src, dst },
+    };
+}
+
+static SwsContext *swc_construct(const SwcRequest *request)
+{
+    uint64_t handle;
+    av_assert0(vive_swc_construct((uintptr_t)request, &handle));
+    return swc_public(handle);
+}
+
+static SwsContext *swc_configure(int sw, int sh, enum AVPixelFormat sf, int dw, int dh,
+                                 enum AVPixelFormat df, int flags, const double *params)
+{
+    SwcRequest request = swc_request(sw, sh, sf, dw, dh, df, flags, NULL, NULL, params);
+    return swc_construct(&request);
+}
+
 static SwsContext *swc_open(SwsContext *old, int sw, int sh, enum AVPixelFormat sf,
                             int dw, int dh, enum AVPixelFormat df, int flags,
                             SwsFilter *src_filter, SwsFilter *dst_filter, const double *param)
 {
     uint64_t cached[9] = {0}, result;
-    SwcRequest request = {
-        .key = { (uint32_t)sw, (uint32_t)sh, (uint32_t)sf, (uint32_t)dw, (uint32_t)dh,
-                 (uint32_t)df, (uint32_t)flags, av_double2int(param ? param[0] : SWS_PARAM_DEFAULT),
-                 av_double2int(param ? param[1] : SWS_PARAM_DEFAULT) },
-        .filters = { src_filter, dst_filter },
-    };
+    SwcRequest request = swc_request(sw, sh, sf, dw, dh, df, flags, src_filter, dst_filter, param);
     if (old) {
         cached[0] = (uint32_t)old->src_w; cached[1] = (uint32_t)old->src_h;
         cached[2] = (uint32_t)old->src_format; cached[3] = (uint32_t)old->dst_w;

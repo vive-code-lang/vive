@@ -15,12 +15,30 @@ KERNELS = ((1, 123456, 123456), (2, 123456, 123456), (4, 123456, 123456),
            (512, 123456, 0), (512, 2.5, 0), (1024, 0, 0))
 
 
-def build_probe(build, cc, link, exe):
+def stock_layout(stock, cc, directory):
+    source = (stock / "src/libswscale/utils.c").read_text()
+    first = source.index("int ff_shuffle_filter_coefficients(")
+    last = source.index("\n}\n", first) + 3
+    function = source[first:last].replace("ff_shuffle_filter_coefficients", "probe_stock_filter_layout", 1)
+    unit, obj = directory / "stock_layout.c", directory / "stock_layout.o"
+    unit.write_text('#include "config.h"\n#include "libavutil/x86/cpu.h"\n'
+                    '#include "libavutil/mem.h"\n#include "libswscale/swscale_internal.h"\n' + function)
+    subprocess.run([cc, "-std=c11", "-O2", "-I", stock, "-I", (stock / "src").resolve(),
+                    "-c", unit, "-o", obj], check=True)
+    return obj
+
+
+def build_probe(build, cc, link, exe, stock=None):
     config = dict(line.split("=", 1) for line in (build / "ffbuild/config.mak").read_text().splitlines()
                   if "=" in line and not line.startswith("#"))
     cmd = [cc, "-std=c11", "-O2", "-I", build, "-I", (build / "src").resolve(), HERE / "probe.c",
            build / "libswscale/libswscale.a", build / "libavutil/libavutil.a"]
     if link:
+        features = (build / "config.h").read_text().splitlines()
+        if "#define ARCH_X86_64 1" in features and "#define CONFIG_LIBVIVE_SWSCALE 1" in features:
+            # The candidate's actual coefficient-preparation entry now always gives
+            # its checked row readers their canonical layout, even for direct callers.
+            cmd.insert(cmd.index(HERE / "probe.c") + 1, stock_layout(stock, cc, exe.parent))
         cmd.extend(("-L", link))
     for name in ("swscale", "avutil"):
         cmd += shlex.split(config["EXTRALIBS-" + name])
@@ -39,6 +57,16 @@ def cases():
     # Cascade and parameter refusal use the same public call.
     for mode, a in ((512, 3.0), (512, 26.0), (1024, 0.0)):
         yield "yuv420p", "yuv420p", 897, 37, 9, 25, mode, a, 123456, 0, 192
+    # Negative public chroma origins distinguish explicit offsets from the
+    # automatic -513 and -1 sentinels. Resampling exposes the full table.
+    for phase in (-513, -512, -1, 511, 512):
+        yield "yuv420p", "yuv444p", 17, 11, 29, 7, 4, 0, 0.6, 0, phase
+    for support in (25.0, 25.5):
+        yield "gray", "gray", 43, 17, 19, 9, 512, support, 0, 0, 0
+    # Only one vertical channel exceeds the worker's tap limit. The
+    # surviving luma or chroma table is observable on the parent context.
+    for sf, df, height in (("yuv420p","yuv444p",5), ("yuv444p","yuv420p",17)):
+        yield sf, df, 17, 449, 13, height, 512, 123456, 123456, 0, 0
 
 
 def word(pipe):
@@ -116,5 +144,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
         exes = [Path(tmp) / name for name in ("stock", "vive")]
         build_probe(opts.stock.resolve(), opts.cc, None, exes[0])
-        build_probe(opts.vive.resolve(), opts.cc, opts.link.resolve(), exes[1])
+        build_probe(opts.vive.resolve(), opts.cc, opts.link.resolve(), exes[1], opts.stock.resolve())
         run(exes)

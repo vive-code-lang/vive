@@ -1,6 +1,20 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_swscale_grid.h>
 
+static int swg_sample_storage(SwsInternal *c, int sw, int dw, int src_depth,
+                              int dst_depth, int color_input, int *dst_stride)
+{
+    uint64_t scratch, pitch, source, target;
+    av_assert0(vive_swg_storage_plan(sw, dw, src_depth, dst_depth, color_input,
+                                    &scratch, &pitch, &source, &target));
+    if (!FF_ALLOCZ_TYPED_ARRAY(c->formatConvBuffer, scratch))
+        return AVERROR(ENOMEM);
+    c->srcBpc = source;
+    c->dstBpc = target;
+    *dst_stride = pitch;
+    return 0;
+}
+
 static SwsInternal *swg_ctx(uint64_t ctx) { return (SwsInternal *)(uintptr_t)ctx; }
 
 bool ff_vive_swg_filter_taps(uint64_t filter, uint64_t axis, uint64_t *luma, uint64_t *chroma)

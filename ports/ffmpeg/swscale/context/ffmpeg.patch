@@ -1,34 +1,27 @@
 --- a/configure
 +++ b/configure
-@@ -301,6 +301,7 @@
-   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+@@ -302,4 +302,5 @@
    --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
    --enable-libwebp         enable WebP encoding via libwebp [no]
 +  --enable-libvive-swscale-context use Surface scaling context policy [no]
    --enable-libx264         enable H.264 encoding via x264 [no]
    --enable-libx265         enable HEVC encoding via x265 [no]
-   --enable-libxeve         enable EVC encoding via libxeve [no]
-@@ -2103,6 +2104,7 @@
-     libvpx
+@@ -2104,4 +2105,5 @@
      libvvenc
      libwebp
 +    libvive_swscale_context
      libxevd
      libxevdb
-     libxeve
-@@ -7433,6 +7435,8 @@
-                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+@@ -7434,4 +7436,6 @@
  enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
  enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
 +enabled libvive_swscale_context && { require libvive_swscale_context vive_swscale_context.h vive_swc_equal_table -lvive_swscale_context;
 +                                     swscale_extralibs="$swscale_extralibs libvive_swscale_context_extralibs"; }
  enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
  enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
- enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
 --- a/libswscale/utils.c
 +++ b/libswscale/utils.c
-@@ -45,6 +45,9 @@
- #include "libavutil/emms.h"
+@@ -46,4 +46,7 @@
  #include "libavutil/imgutils.h"
  #include "libavutil/intreadwrite.h"
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -36,9 +29,31 @@
 +#endif
  #include "libavutil/libm.h"
  #include "libavutil/mathematics.h"
- #include "libavutil/mem.h"
-@@ -614,6 +617,11 @@
+@@ -69,4 +72,9 @@
+ #endif
  
++#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
++static SwsContext *swc_configure(int sw, int sh, enum AVPixelFormat sf, int dw, int dh,
++                                 enum AVPixelFormat df, int flags, const double *params);
++#endif
++
+ /**
+  * Allocate and return an SwsContext without performing initialization.
+@@ -76,4 +84,7 @@
+                                   int flags, const double *param)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
++    return swc_configure(srcW, srcH, srcFormat, dstW, dstH, dstFormat, flags, param);
++#else
+     SwsContext *sws = sws_alloc_context();
+     if (!sws)
+@@ -94,4 +105,5 @@
+ 
+     return sws;
++#endif
+ }
+ 
+@@ -615,4 +627,9 @@
  static void fill_rgb2yuv_table(SwsInternal *c, const int table[4], int dstRange)
  {
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -48,17 +63,13 @@
 +#else
      int64_t W, V, Z, Cy, Cu, Cv;
      int64_t vr =  table[0];
-     int64_t ub =  table[1];
-@@ -704,6 +712,7 @@
-     }
+@@ -705,4 +722,5 @@
      for(i=0; i<FF_ARRAY_ELEMS(map); i++)
          AV_WL16(p + 16*4 + 2*i, map[i] >= 0 ? c->input_rgb2yuv_table[map[i]] : 0);
 +#endif
  }
  
- #if CONFIG_SMALL
-@@ -847,10 +856,18 @@
-     return !isYUV(format) && !isGray(format);
+@@ -848,8 +866,16 @@
  }
  
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -75,16 +86,13 @@
 +#else
      SwsInternal *c = sws_internal(sws);
      const AVPixFmtDescriptor *desc_dst;
-     const AVPixFmtDescriptor *desc_src;
-@@ -1003,12 +1020,16 @@
-     fill_rgb2yuv_table(c, table, dstRange);
+@@ -1004,4 +1030,5 @@
  
      return 0;
 +#endif
  }
  
- int sws_getColorspaceDetails(SwsContext *sws, int **inv_table,
-                              int *srcRange, int **table, int *dstRange,
+@@ -1010,4 +1037,7 @@
                               int *brightness, int *contrast, int *saturation)
  {
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -92,17 +100,34 @@
 +#else
      SwsInternal *c = sws_internal(sws);
      if (!c)
-         return -1;
-@@ -1028,6 +1049,7 @@
-     *saturation = c->saturation;
+@@ -1029,8 +1059,12 @@
  
      return 0;
 +#endif
  }
  
  SwsContext *sws_alloc_context(void)
-@@ -1146,6 +1168,17 @@
+ {
++#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
++    return swc_construct(NULL);
++#else
+     SwsInternal *c = av_mallocz(sizeof(*c) + SWSINTERNAL_ADDITIONAL_ASM_SIZE);
+     if (!c)
+@@ -1043,4 +1077,5 @@
  
+     return &c->opts;
++#endif
+ }
+ 
+@@ -1123,4 +1158,7 @@
+                                        SwsFilter *dstFilter)
+ {
++#ifdef VIVE_SWS_SINGLE_CONTEXT
++    return swc_single_context(sws, srcFilter, dstFilter);
++#else
+     int i;
+     int usesVFilter, usesHFilter;
+@@ -1147,4 +1185,15 @@
      unscaled = (srcW == dstW && srcH == dstH);
  
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -118,25 +143,28 @@
 +#else
      if (!c->contrast && !c->saturation && !c->dstFormatBpp)
          sws_setColorspaceDetails(sws, ff_yuv2rgb_coeffs[SWS_CS_DEFAULT], sws->src_range,
-                                  ff_yuv2rgb_coeffs[SWS_CS_DEFAULT],
-@@ -1218,6 +1251,7 @@
-             sws->flags = flags;
+@@ -1219,4 +1268,5 @@
          }
      }
 +#endif
  
      if (!dstFilter)
-         dstFilter = &dummyFilter;
-@@ -1846,6 +1880,7 @@
+@@ -1845,6 +1895,12 @@
+     }
      return ret;
- }
- 
+-}
+-
++#endif
++}
++
++#ifdef VIVE_SWS_SINGLE_CONTEXT
++#include <swscale_single_context.h>
++#endif
++
 +#if !CONFIG_LIBVIVE_SWSCALE_CONTEXT
  static int context_init_threaded(SwsContext *sws,
                                   SwsFilter *src_filter, SwsFilter *dst_filter)
- {
-@@ -1893,10 +1928,14 @@
- 
+@@ -1894,8 +1950,12 @@
      return 0;
  }
 +#endif
@@ -149,17 +177,13 @@
 +#else
      SwsInternal *c = sws_internal(sws);
      static AVOnce rgb2rgb_once = AV_ONCE_INIT;
-     enum AVPixelFormat src_format, dst_format;
-@@ -1927,6 +1966,7 @@
-     }
+@@ -1928,4 +1988,5 @@
  
      return ff_sws_init_single_context(sws, srcFilter, dstFilter);
 +#endif
  }
  
- SwsContext *sws_getContext(int srcW, int srcH, enum AVPixelFormat srcFormat,
-@@ -1935,6 +1975,9 @@
-                            SwsFilter *dstFilter, const double *param)
+@@ -1936,4 +1997,7 @@
  {
      SwsContext *sws;
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -167,17 +191,13 @@
 +#else
  
      sws = alloc_set_opts(srcW, srcH, srcFormat,
-                          dstW, dstH, dstFormat,
-@@ -1946,6 +1989,7 @@
-         sws_freeContext(sws);
+@@ -1947,4 +2011,5 @@
          return NULL;
      }
 +#endif
  
      return sws;
- }
-@@ -2262,6 +2306,11 @@
- 
+@@ -2263,4 +2328,9 @@
  void sws_freeContext(SwsContext *sws)
  {
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -187,9 +207,7 @@
 +#else
      SwsInternal *c = sws_internal(sws);
      int i;
-     if (!c)
-@@ -2341,7 +2390,12 @@
-     ff_free_filters(c);
+@@ -2342,5 +2412,10 @@
  
      av_free(c);
 -}
@@ -201,9 +219,7 @@
 +#endif
  
  void sws_free_context(SwsContext **pctx)
- {
-@@ -2361,6 +2415,9 @@
-                                  SwsFilter *dstFilter,
+@@ -2362,4 +2437,7 @@
                                   const double *param)
  {
 +#if CONFIG_LIBVIVE_SWSCALE_CONTEXT
@@ -211,12 +227,9 @@
 +#else
      SwsContext *sws;
      static const double default_param[2] = { SWS_PARAM_DEFAULT,
-                                              SWS_PARAM_DEFAULT };
-@@ -2404,6 +2461,7 @@
-         sws_free_context(&sws);
+@@ -2405,4 +2483,5 @@
  
      return sws;
 +#endif
  }
  
- int ff_range_add(RangeList *rl, unsigned int start, unsigned int len)

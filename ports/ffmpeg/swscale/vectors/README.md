@@ -24,9 +24,7 @@ python3 ports/ffmpeg/swscale/vectors/check.py \
   --stock "$build/stock" --vive "$build/vive" --link "$build/link"
 ```
 
-When two distinct quiet NaNs multiply, Apple's stock build returns a
-different operand's payload in a scalar lane and a vectorized lane. The
-checker reports each differing result separately. It accepts the alternate
-payload only after obtaining both exact bit patterns from the stock library
-for the same operands in short and long vectors. Single-NaN cases still
-compare byte for byte.
+The scale loop receives its checked element count and scalar factor in the
+native floating type. The target compiler selects vector lanes and the final
+scalar tail. The differential compares every result bit, including distinct
+quiet-NaN payloads across short and long vectors.

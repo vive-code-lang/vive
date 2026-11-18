@@ -23,3 +23,9 @@ python3 ports/ffmpeg/swscale/grid/check.py \
 The probe enumerates every advertised source and destination pixel format,
 along with odd and even grids, custom horizontal filtering, ordered and
 error-diffusion dithering, and scaling-ratio limits.
+
+[Sample storage](storage.vive) chooses the working precision, conversion buffer
+size and destination stride before the first filter is planned. An unscaled
+8-bit to float-gray conversion initializes its 256-entry binary32 table
+through the same module. The public test compares every table bit, the chosen
+depths and the floating flags in all four rounding modes.

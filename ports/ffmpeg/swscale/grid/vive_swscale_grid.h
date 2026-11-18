@@ -2,10 +2,16 @@
 #ifndef VIVE_SWSCALE_GRID_H
 #define VIVE_SWSCALE_GRID_H
 #include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
+
+bool vive_swg_storage_plan(uint64_t sw, uint64_t dw, uint64_t src, uint64_t dst, uint64_t color,
+                           uint64_t *scratch, uint64_t *stride, uint64_t *src_bits, uint64_t *dst_bits);
+bool vive_swg_byte_unit_table(uint8_t *table, size_t capacity, uint64_t big);
 
 bool vive_swg_chroma(uint64_t ctx, uint64_t src_filter, uint64_t dst_filter, uint64_t sw, uint64_t sh,
                      uint64_t dw, uint64_t dh, uint64_t *flags, uint64_t *horizontal, uint64_t *vertical);
+bool vive_swg_origin(uint64_t shift, uint64_t pos, uint64_t *offset);
 bool vive_swg_phase(uint64_t sw, uint64_t sh, uint64_t dw, uint64_t dh, uint64_t cw, uint64_t ch,
                     uint64_t tw, uint64_t th, uint64_t flags, uint64_t capabilities,
                     uint64_t src_depth, uint64_t dst_depth, uint64_t *mmx, uint64_t *warning,

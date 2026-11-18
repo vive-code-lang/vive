@@ -1,28 +1,22 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 resampling vectors, Michael Niedermayer.
 import ../../../../core/std/ieee_bits.vive
+import ../../../../core/std/native/float_to_int.vive
 places: word
 places data:mutbytes
 arithmetic wrapping
 
 private ambient exp64 f64.native_expr exp(x0)
 private ambient sqrt64 f64.native_expr sqrt(x0)
-extern c native_int32 raw -> value = ff_vive_swv_int32
-extern c plot_entry bits columns = ff_vive_swv_plot_entry
-private ambient truncate_i32 f64.trunc_i32
+extern c plot_value bits = ff_vive_swv_plot_value
+extern c plot_mark bar = ff_vive_swv_plot_mark
 
 namespace swv
 
-# The public C cast is undefined outside its signed range. Preserve the
-# installed compiler's result there and use checked conversion otherwise.
 fn integer bits -> value
-  let x:f64, n:word
+  let x:f64
   fp.from_bits x bits
-  invoke truncate_i32 x n else outside
-  sext value n 32
-  return
-  outside:
-  return native_int32(bits)?
+  return native_f64_trunc_i32(x)?
 
 fn allocation length
   guard length in 1..0x10000000
@@ -53,22 +47,26 @@ fn fill edit data, bits big
   for i in 0..(data.len >> 3)
     data.u64(big)[i * 8] = bits
 
-private fn product(edit sample, factor)
-  let x k:f64
-  fp.from_bits x sample
-  fp.from_bits k factor
-  x = k * x
-  sample = x.bits
-
-private map swv_scale_le inplace u64le swv_product with word
-private map swv_scale_be inplace u64be swv_product with word
+private ambient lane_product f64.region_expr x0 * x1
+static for (name, layout) in [(little, u64le),(bigendian, u64be)]
+  private fn multiply_{name} edit data, samples, factor:f64
+    guard data.len == samples * 8
+    let x z:f64
+    for i in 0..samples
+      bits = data.layout[i * 8]?
+      fp.from_bits x bits
+      invoke lane_product x factor z ?
+      data.layout[i * 8] = z.bits
+      drop z, x
 
 fn scale edit data, factor big
-  let count
+  let k:f64
+  fp.from_bits k factor
+  count = data.len >> 3
   if big
-    invoke swv_scale_be data factor count ?
+    invoke multiply_bigendian data count k ?
     return
-  invoke swv_scale_le data factor count ?
+  invoke multiply_little data count k ?
 
 fn normalize edit data, height big
   let sum x scale:f64
@@ -157,4 +155,8 @@ fn plot src:bytes big
     value /= span
     value += half
     n = integer(value.bits)?
-    plot_entry bits n ?
+    plot_value bits ?
+    if (n & 0x8000000000000000) == 0
+      for column in 0..n
+        plot_mark 0 ?
+    plot_mark 1 ?
