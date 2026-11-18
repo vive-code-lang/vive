@@ -131,6 +131,27 @@ private def suggestedCoreType (env : TypeEnv) : Ty → Option String
 def coreType? (env : TypeEnv) (ty : Ty) : Option String :=
   env.privateCarriers[ty.spelling]? <|> env.ownerTypes[ty.spelling]? <|> suggestedCoreType env ty
 
+/-- Match payload fields keep the existing scalar/validated-record profile.
+    An outcome is never a field here, even when it would be copyable as a result. -/
+def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
+  env.isScalar ty ||
+    (env.resources.isEmpty && env.ownerTypes.isEmpty && env.privateCarriers.isEmpty &&
+      env.isRecord ty && (coreType? env ty).isNone &&
+      (env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
+
+/-- A result may additionally be one existing closed tagged word vector. Validate
+    every field before computing its width; nested outcomes and owner carriers
+    gain no permission. This predicate does not authorize a native ABI or effect. -/
+def copyableMatchResult (env : TypeEnv) (ty : Ty) : Bool := Id.run do
+  if copyableMatchField env ty then return true
+  unless env.resources.isEmpty && env.ownerTypes.isEmpty && env.privateCarriers.isEmpty &&
+      env.isOutcome ty && (coreType? env ty).isNone do return false
+  let variants := env.alternatives ty
+  unless !variants.isEmpty && variants.all (fun arm => arm.2.all (copyableMatchField env)) do
+    return false
+  let width := env.width ty
+  return 0 < width && width ≤ 256
+
 /-- Allocate every generated physical name once for the compilation. A legal
     source or provider declaration can have exactly the emitter's preferred name. -/
 def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv := Id.run do

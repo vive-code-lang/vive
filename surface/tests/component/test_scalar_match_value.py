@@ -114,6 +114,13 @@ class ScalarMatchValue(unittest.TestCase):
                         self.assertEqual(adoption['rows'][0]['historical_code'],row['expected_code'])
                         self.assertIsNone(adoption['rows'][0]['current_code'])
                         load(path,library)
+                    elif row['id']=='copyable-Result-result':
+                        adoption=json.loads((ROOT/'surface/tests/outcome-match-value/ADOPTION.json').read_text())
+                        item=next(r for r in adoption['rows'] if r['id']==row['id'])
+                        self.assertEqual(item['historical_code'],row['expected_code'])
+                        self.assertIsNone(item['current_code'])
+                        checked=load(path,library)
+                        self.assertEqual(checked.api('run'),load(path,library,source=row['control']).api('run'))
                     elif row['id']=='copyable-record-result':
                         # New exact Source-only adoption; the old packet and its
                         # earlier refusal receipts remain immutable.

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.288 / contract 300.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3ffeb36316af56f841a105a5dcaa862af6dfe60d`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.289 / contract 301.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `88e69f665b2f9d968420ac0b96258533b1498e09`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2861,8 +2861,9 @@ S-OUTCOME-019 admits already-authorized ordinary duty lists at those pure sites;
 S-OUTCOME-020 separately composes existing keep/replace failure scopes. Host schemas, host/view/text
 signatures, task contexts and spawn effects remain excluded. Logical/physical
 frame expressions, numeric
-templates beyond the S-INFER-003 pure scalar/Result slice and owning/pending/
-outcome-result joins remain excluded. S-OUTCOME-021 separately admits checked
+templates beyond the S-INFER-003 pure scalar/Result slice and owning/pending
+joins remain excluded. Copyable outcome results receive no permission from
+this original scalar rule; S-OUTCOME-023 separately admits their bounded shape. S-OUTCOME-021 separately admits checked
 copyable record results and record payloads only in ordinary resource-free
 graphs; it does not widen the scalar resource-site certificates. A scalar
 result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies exact
@@ -3196,7 +3197,8 @@ Source graph, a match expression MAY return an already-known exact copyable
 record type. The matched outcome MAY carry scalar or closed copyable record
 payloads, including previously admitted nested records. A scalar result MAY
 also select a record payload under this same shape restriction. Outcome-valued
-expression results remain outside this successor.
+expression results receive no permission from S021 alone; S-OUTCOME-023 is their
+separate resource-free copyable successor, preserving this record cohort.
 
 A participating record MUST have a checked positive width no greater than
 256 words in the existing record-layout table and no `Ownership.coreType?`
@@ -3302,7 +3304,9 @@ ambiguous earlier match binding.
 This is annotation inference only. Existing S016 scalar and S021 copyable-record
 joins, S018/S019/S020 resource-site certificates, complete cleanup state, actual
 provider effects and native ABI restrictions remain authoritative. Outcome-valued
-or owning results and unsupported host/view/task shapes gain no permission.
+results gain no permission from inference alone; S-OUTCOME-023 separately admits
+their copyable shape. Owning results and unsupported host/view/task shapes gain
+no permission. Bare alternative names still do not provide a ground anchor.
 No syntax, lowering operation, Core instruction, calling convention, grant or
 formal theorem is added. The known-context fast path remains unchanged; inferred
 checking adds one arm-root scan, one scrutinee check and one ordinary arm pass
@@ -3316,6 +3320,68 @@ pairs. The old numeric `unanchored-literals` refusal remains; only the exact old
 record `missing-result-context` row receives the named adoption. The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
 No compiler/runtime speed, deployment size, token ratio or whole-agent gain is
 established by removing these annotations.
+
+<a id="s-outcome-023"></a>
+**S-OUTCOME-023 - Closed copyable outcome match values.** In a Source graph
+without resources, owner mappings or private owner carriers, a match expression
+MAY select an exact closed copyable Result or named-outcome value. Its result
+contract must be known from the ordinary context or derived through the existing
+S022 exact-ground-arm rule. This successor does not infer a result type from
+bare alternative names. The original scalar and closed-record paths remain.
+
+A result outcome MUST have a nonempty declared alternative set, no physical
+`Ownership.coreType?` carrier and a total checked width from 1 through 256 words.
+Every alternative field MUST independently satisfy the existing match-field
+predicate: a scalar domain/Bool, or a validated closed copyable record with
+positive width at most 256, no physical carrier and the same resource-free
+restriction. Validate every field before computing the outcome width. Outcome
+payloads cannot themselves contain another outcome; existing declaration/layout
+validation, nominal identity, visibility and depth/node/slot budgets still apply.
+The matched scrutinee's payload profile is unchanged.
+
+`Ownership.copyableMatchField` defines the unchanged scalar/record field gate;
+`copyableMatchResult` adds only the closed tagged result. Elaboration, aggregate
+lowering and the complete-result guard MUST use the same result predicate.
+A compatible tag count or word width alone cannot establish nominal equality,
+copyability or custody authority. All existing resource-site certificates remain
+scalar-only; this rule grants no owning, pending, retained, scoped, temporary,
+host/view/task or provider permission.
+
+The scrutinee executes once and only the selected arm executes, with all arms
+statically checked against the exact result type. Distinct exhaustive tags,
+payload arity, lexical scope, payload snapshots, constructor field order and
+conservative bounds remain. Lowering reserves the entire fresh word vector,
+checks raw and guarded arities, recursively validates the selected complete
+value and assigns every lane before continuation. It MUST NOT initialize the
+join with a fabricated zero/default outcome or use a truncated assignment.
+
+The tag is its zero-based declaration index. Each selected alternative's active
+fields occupy their existing logical/recursive record order after the tag;
+remaining lanes are zero padding to the maximum payload width. The recursive
+guard MUST check the tag, only that alternative's active field contracts, and
+zero inactive padding separately. Inactive zero words are not values of other
+alternatives' positive or negative domains. A selected trap leaves caller output
+unpublished; it is not ordinary Result Err data. Complete cleanup-state snapshots
+and the existing scalar range path are unchanged.
+
+This is a Source join over existing checked word places, tagged constructors,
+guards, assignments and dispatch. No parser form, Core instruction, owner ABI,
+foreign grant or formal theorem is added. Existing native admission remains:
+provider-free record-bearing producers satisfying the current flat word ABI may
+already expose every tag/payload/padding word. Attaching a provider or choosing
+an otherwise unsupported boundary retains its actual existing gate; Source
+copyability does not grant host transport.
+
+The [complete named example](examples/outcome-match-value.vive),
+[Result example](../tests/outcome-match-value/result-candidate.vive) and
+[qualification](../../surface/tests/outcome-match-value/QUALIFIED.md) preserve eight manual tuples across two
+statement/helper controls and matched expression candidates. They distinguish
+asymmetric snapshot words, Empty padding, ordinary Err0 and selected/unselected
+field traps. Scalar wrappers alone cannot validate inactive padding; full-word
+producer observations are required for that claim. The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
+The named prior copyable-Result-result refusals are adopted additively, with
+frozen JSON and first API failure retained. No performance, binary-size, token
+ratio or whole-agent gain follows from these finite cases.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

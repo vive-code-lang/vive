@@ -347,12 +347,8 @@ mutual
       if unvalidatedMappings || !q.env.hosts.isEmpty || q.task || q.env.signatures.toList.any (fun (_,f) =>
             f.effects.contains "spawn" || restricted f.result || f.params.any (fun p => restricted p.2)) then
         atSite keyword.toSite "S_UNSUPPORTED" "scalar match values require ordinary or validated resource contexts without host, view or task authority"
-      -- Compound joins are word vectors only in ordinary resource-free graphs.
-      -- A record spelling/width alone never proves a physical owner copyable.
-      let records := q.env.resources.isEmpty && q.env.ownerTypes.isEmpty && q.env.privateCarriers.isEmpty
-      let copyable := fun ty => q.env.isScalar ty ||
-        (records && q.env.isRecord ty && (Ownership.coreType? q.env ty).isNone &&
-          (q.env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256))
+      -- Payload fields remain scalar/record; only the result may be tagged.
+      let copyable := Ownership.copyableMatchField q.env
       let inputType : Solve Ty := do
         let input ← expression value
         let inputTy ← known value.site input "match requires an exact outcome contract"
@@ -364,14 +360,14 @@ mutual
       let context ← match expected with | some result => typeOf result | none => pure none
       let (result,inputTy) ← if let (some result,some resultTy) := (expected,context) then do
           -- Preserve the known-context fast path, including its diagnostic order.
-          unless copyable resultTy do
-            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar or closed copyable record in an ordinary graph"
+          unless Ownership.copyableMatchResult q.env resultTy do
+            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value in an ordinary graph"
           pure (result,← inputType)
         else do
           let inputTy ← inputType
           let resultTy ← matchResultAnchor keyword inputTy arms
-          unless copyable resultTy do
-            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a scalar or closed copyable record in an ordinary graph"
+          unless Ownership.copyableMatchResult q.env resultTy do
+            atSite keyword.toSite "S_UNSUPPORTED" "match value results require a closed copyable word value in an ordinary graph"
           let result ← match expected with
             | some cell => specify keyword.toSite cell resultTy; pure cell
             | none => fresh (some resultTy)

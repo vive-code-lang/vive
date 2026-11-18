@@ -1,0 +1,251 @@
+{
+  "schema": "copyable-outcome-canonical-selected-api-1",
+  "basis": "Resolve.Names.collect enables qualifiedTypes for an explicit public record; Names.canonical qualifies all declared nominal type identities. These exact selected roots retain the original numeric bounds, field layouts, alternatives and calling convention. Original CASES.api_selection and first failure remain preserved.",
+  "entries": {
+    "named": {
+      "run": {
+        "profile": "scalar-0",
+        "module": "named_outcome_match",
+        "domains": {
+          "named_outcome_match.Gate": [
+            0,
+            1
+          ],
+          "named_outcome_match.Score": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "named_outcome_match.Gate"
+              ],
+              [
+                "fail",
+                "named_outcome_match.Gate"
+              ]
+            ],
+            "result": "named_outcome_match.Score"
+          }
+        }
+      },
+      "produce": {
+        "profile": "scalar-0",
+        "module": "named_outcome_match",
+        "domains": {
+          "named_outcome_match.Gate": [
+            0,
+            1
+          ],
+          "named_outcome_match.Positive": [
+            2,
+            9
+          ]
+        },
+        "records": {
+          "named_outcome_match.Pair": [
+            [
+              "left",
+              "named_outcome_match.Positive"
+            ],
+            [
+              "right",
+              "named_outcome_match.Positive"
+            ]
+          ]
+        },
+        "record_words": {
+          "named_outcome_match.Pair": [
+            [
+              "left",
+              0,
+              1
+            ],
+            [
+              "right",
+              1,
+              1
+            ]
+          ]
+        },
+        "functions": {
+          "produce": {
+            "parameters": [
+              [
+                "gate",
+                "named_outcome_match.Gate"
+              ],
+              [
+                "fail",
+                "named_outcome_match.Gate"
+              ]
+            ],
+            "result": "named_outcome_match.Choice",
+            "native_words": {
+              "carrier": "word-leaves-v1",
+              "parameters": [
+                [
+                  "gate",
+                  0,
+                  1
+                ],
+                [
+                  "fail",
+                  1,
+                  1
+                ]
+              ],
+              "result_words": 3,
+              "input_formals": [
+                "v3",
+                "v4"
+              ],
+              "output_formals": [
+                "v0",
+                "v1",
+                "v2"
+              ]
+            }
+          }
+        },
+        "sums": {
+          "named_outcome_match.Choice": [
+            [
+              "Empty",
+              []
+            ],
+            [
+              "Have",
+              [
+                "named_outcome_match.Pair"
+              ]
+            ]
+          ]
+        }
+      }
+    },
+    "result": {
+      "run": {
+        "profile": "scalar-0",
+        "module": "result_outcome_match",
+        "domains": {
+          "result_outcome_match.Gate": [
+            0,
+            1
+          ],
+          "result_outcome_match.Score": [
+            0,
+            99
+          ]
+        },
+        "functions": {
+          "run": {
+            "parameters": [
+              [
+                "gate",
+                "result_outcome_match.Gate"
+              ],
+              [
+                "fail",
+                "result_outcome_match.Gate"
+              ]
+            ],
+            "result": "result_outcome_match.Score"
+          }
+        }
+      },
+      "produce": {
+        "profile": "scalar-0",
+        "module": "result_outcome_match",
+        "domains": {
+          "result_outcome_match.Gate": [
+            0,
+            1
+          ],
+          "result_outcome_match.Positive": [
+            2,
+            9
+          ],
+          "result_outcome_match.Code": [
+            0,
+            0
+          ]
+        },
+        "records": {
+          "result_outcome_match.Pair": [
+            [
+              "left",
+              "result_outcome_match.Positive"
+            ],
+            [
+              "right",
+              "result_outcome_match.Positive"
+            ]
+          ]
+        },
+        "record_words": {
+          "result_outcome_match.Pair": [
+            [
+              "left",
+              0,
+              1
+            ],
+            [
+              "right",
+              1,
+              1
+            ]
+          ]
+        },
+        "functions": {
+          "produce": {
+            "parameters": [
+              [
+                "gate",
+                "result_outcome_match.Gate"
+              ],
+              [
+                "fail",
+                "result_outcome_match.Gate"
+              ]
+            ],
+            "result": {
+              "Result": [
+                "result_outcome_match.Pair",
+                "result_outcome_match.Code"
+              ]
+            },
+            "native_words": {
+              "carrier": "word-leaves-v1",
+              "parameters": [
+                [
+                  "gate",
+                  0,
+                  1
+                ],
+                [
+                  "fail",
+                  1,
+                  1
+                ]
+              ],
+              "result_words": 3,
+              "input_formals": [
+                "v3",
+                "v4"
+              ],
+              "output_formals": [
+                "v0",
+                "v1",
+                "v2"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}

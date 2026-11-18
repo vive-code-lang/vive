@@ -1,0 +1,23 @@
+{
+  "schema": "copyable-outcome-match-adoption-1",
+  "status": "prospective named Source permissions; preserve prior frozen JSON",
+  "rows": [
+    {
+      "historical_fixture": "surface/tests/scalar-match-value/ADDITIVE-FENCES.json",
+      "historical_sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9",
+      "id": "copyable-Result-result",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "expected": "admit existing scalar-payload copyable Result value join under known exact context"
+    },
+    {
+      "historical_fixture": "surface/tests/record-match-value/FENCES.json",
+      "historical_sha256": "fb628bafde5622622517ef1d15415eaefa548d0217ddf061487cc5bc648db4c1",
+      "id": "preserved-copyable-Result-result",
+      "historical_code": "S_UNSUPPORTED",
+      "current_code": null,
+      "expected": "same exact earlier row; no additional independent runtime history"
+    }
+  ],
+  "limits": "Only the exact prior copyable Result result refusal changes. S022 does not infer bare alternative names; all graph/custody/native ABI restrictions retain their own authority."
+}

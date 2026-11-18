@@ -1,131 +1,82 @@
-# Surface recovery checkpoint
+# Vive recovery checkpoint
 
-Continue autonomously on shared main. Root Shahzad/Codex owns tracked writes,
-HEAD/index, builds and qualification. Helpers prepare scratch patches only.
-No owner pause is active. Read `.local/ACTIVE_HOLD.md` before source/HEAD/tool
-changes during qualification. Keep private credentials, settings and coordination
-history outside the repository; `.local/LOCAL_AGENTS.md` is a non-secret pointer.
+Continue autonomously on shared main. No owner pause or active qualification
+hold is present. Root Shahzad/Codex owns tracked writes, index/HEAD, compiler
+builds, qualification and publication. Helpers prepare scratch patches only.
+Read `.local/LOCAL_AGENTS.md` for the non-secret private recovery pointer;
+credentials and private coordination history stay outside this repository.
 
-## Implemented language work
+## Current language work
 
-- S019 preserves already-admitted ordinary duty lists at pure scalar match sites.
-- S020 composes those sites with existing keep/replace failure scopes, preserving
-  exact policy state and the distinction between ordinary Err and raw traps.
-- S021 adds resource-free closed record match results and record payloads, using
-  validated 1..256-word layouts, complete vacant joins, exact arities and recursive
-  guards. Existing record ABI admission stays unchanged. Outcome-valued results
-  and compound joins in resource graphs remain outside this extension.
+- S019/S020 preserve admitted ordinary resource duties and keep/replace scopes
+  at pure scalar match sites, with exact cleanup state and owner limits intact.
+- S021 adds resource-free closed record match results and complete word joins.
+- S022 infers a result only from one unique exact typed arm identity. Numeric
+  literals and bare alternatives cannot invent a nominal type. Known-context
+  checking, all-arm static checks and existing authority/ABI gates remain.
+- S023 selects existing closed copyable Result/named-outcome values. Shared
+  field/result predicates preserve scalar/record payloads, total widths 1..256,
+  vacant complete joins, selected active-field guards and zero inactive padding.
+  Resource/owner/private-carrier graphs and nested outcome payloads stay excluded.
 
-Read the [scoped qualification](tests/resources/scoped-duty-matches/QUALIFIED.md)
-and [record qualification](tests/record-match-value/QUALIFIED.md).
-Original frozen packets, API-projection/ABI/map expectation failures and their
-additive corrections are preserved. No compiler behavior was changed to satisfy
-an erroneous output oracle.
+The root Python numeric prototype remains independent. No production compiler,
+full language/database parity, native refinement theorem or minimum whole-agent
+2x gain follows from these finite checks.
 
-## Current: grounded match-result inference
+## Latest checked checkpoint
 
-The prior checkpoint `d55281c04` is pushed and remote-verified; bounded issues
-#467/#468 are closed. S022 is now implemented at `38170e2aa`: ungrounded result
-cells use one unique exact arm-root type, including builtin Bool. The scrutinee
-is checked once; normal arms are checked once after the scan. Payload shadowing,
-nominal conflicts, numeric-literal ambiguity, known-context fast path and all
-existing shape/resource/native gates remain. No speculative retyping, template
-request, later-use default or global fixed point is added.
+Implementation/tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` builds all five
+tools with exit 0 in 118.256 seconds. All 164 focused methods pass (exit 0) in 20.701 unittest
+seconds. Test-only direct parser import `89ddb5960` restores the standalone raw
+ownership/mapping authority check, exit 0; its first missing-import failure stays
+preserved separately.
 
-Packet `41c3bc99f` has a corrected120-status old-gate baseline, actual0. Its
-first24-command CLI preparation failure is preserved. All-five build0/57.279782s,
-136focused0/16.768test seconds and unchecked0/1.137156s pass using38170e2aa.
-Runtime at `c0714a2c5` / tools `38170e2aa` passes all 514 expected
-statuses, 104 Reference / 208 native observations and 52 maps. Twelve record
-histories are reused; fourteen scalar inputs are new. All 20 C pairs and 40 ELF
-pairs are byte-identical. This finite identity does not establish a general
-performance gain. All 80 owned ELFs are retired (1,310,720 allocated bytes).
+At source `ecce7949b61f0a077bace6f953a9f98d49113d4a` / those tools:
 
-Read the [qualification](tests/match-result-inference/QUALIFIED.md).
-Paired D288/C300 and both HTML editions pass static checks: 20 contracts,
-42 features, 24 resource profiles, 926 reviewed sources and 25 grammar examples.
-Verified evidence group `match-result-inference-linux-20261118` preserves the
-first failure and exact pins; upload, fresh download, member/hash/mode checks,
-standard restore and optimized saved inspection all exit 0. The prior 2,973-test
-full below predates this inference extension.
+- Runtime: 92 commands all 0; 32 Reference / 64 native pointer observations, 16 maps and
+  eight actual producer definitions over the same eight manual histories.
+  Three output words expose tags, active payload, padding and trap sentinels.
+  Scalar wrappers have Source/API/Core checks; the value-root route is unrun.
+- Fresh full: 2,981 tests, zero failures/errors/skips, actual suite/supervisor 0;
+  443.614 unittest/446.883207 supervised seconds. All 8,943 exact start/success/stop
+  events cover 2,981 unique IDs. No Cargo target was created.
+- All 16 runtime ELFs are retired (262,144 allocated bytes). The earlier eight
+  control ELFs and six separately pinned compiler-intake ELFs are also retired.
+  Retain the active 2.7 GiB Lean build cache for ongoing development.
 
-## Integrated checks
+The old-gate baseline at `7fc892155` / tools `25a9184ef` passes 48 expected statuses
+(46 zero/two candidate refusals), 16 Reference / 32 native pointer control observations.
+The original three-command API spelling failure remains: public records enable
+existing qualified nominal names. Only the additive API table changed; no value,
+layout, trap or source expectation was rewritten.
 
-Jeff's `2ca3ae608` interface work is preserved in merge `82a915d0a`: lexical
-imports, structured calls/continuations, shared readers and native-cache fixes.
-The all-five Linux build exits 0 in 479.310 seconds. At source `e9b661f1a` with
-those tools, 132 focused/profile tests exit 0 in 13.528 seconds. The Core audit
-exits 0 for 11,161 public theorem declarations with standard axioms propext,
-Quot.sound and Classical.choice. This is separate from the independent Lean4.35
-thirteen-proof project and its own footprint.
+Paired D289/C301 and both generated HTML editions maintain all 20 VC contracts,
+42 features and 24 resource profiles. The inventory retains 933 reviewed paths and
+26 grammar examples. No reader styling changed.
 
-Fresh full discovery at `e9b661f1a` / tools `82a915d0a` passes **2,973 tests**:
-actual test/supervisor exit 0, zero failures/errors/skips, 482.534 unittest seconds
-and 8,919 exact start/success/stop events for 2,973 unique IDs. It includes both
-new compiler features and the interface intake. Later map decoding changes only
-the receiver. No controlled speed comparison follows from the duration.
+## Evidence and integration
 
-Scoped intake replay at the same pins passes 242 expected statuses (241 zero
-plus one required missing-grant refusal), 48 Reference / 96 native observations,
-40 maps and twelve contextual histories. Eight retired ELF hashes match the
-original scoped cohort exactly. Record replay at `d38db6c82` / tools `82a915d0a`
-passes 206 expected statuses (205 zero plus one reachable-provider refusal),
-48 Reference / 96 native observations, 24 maps and twelve contextual histories.
-Complete values, snapshots, selected trace order, trap sentinels and actual file
-finalization/liveness agree. Repetition does not add independent histories.
+Read the [outcome qualification](tests/outcome-match-value/QUALIFIED.md) and [verified retained summary](../docs/research/results/copyable-outcome-matches-linux-20261118.json).
+Group `copyable-outcome-matches-linux-20261118` preserves the original failures,
+corrected controls, new runtime/full and distinct pre-S023 compiler intake.
+Upload, fresh download, member/mode/hash checks, standard restore and optimized
+saved inspection each exit 0. The same eight contexts do not become new histories
+through repetition. Prior S020/S021/S022 evidence remains independently retained.
 
-All 32 owned ELFs from the integrated native runs are retired and absent,
-recovering 606,208 allocated bytes. No Cargo target was created. Retain the
-active 2.7 GiB Lean cache for ongoing compilation.
-
-## Specifications, tooling and evidence
-
-The earlier paired D287/C299 preserves the intervening D285 lexical contract and D286 scoped
-contract. Static checks exit 0: 20 contracts, 42 retained features, 24 resource
-profiles, 926 reviewed sources and 24 candidate grammar examples. No reader
-styling changed; the SSH and wider resource examples remain.
-
-Jeff's later tooling work through `e2ad3e507` is preserved in merge `054ef0e4a`.
-Compiler code is unchanged. The changed interface test module passes 16 methods,
-exit 0; discovery retains exactly the completed full's 2,973 unique case IDs.
-The new spec checker exits 0. Peer M5 parallel-run timings and skips remain
-separate from Root's completed durable serial Linux full. No duplicate full was
-run solely for this tooling intake.
-
-Verified original scoped evidence is in group `scoped-duty-matches-linux-20261118`.
-The combined record/integrated/full group `record-match-values-linux-20261118`
-is verified through upload, fresh download, all nine member/mode/hash checks,
-standard isolated restore and optimized saved inspection, each exit 0. Catalog
-386 preserves all 385 prior groups. The asset retains 1,205 raw captures and
-347 Git objects: 2,426,800 payload / 1,816,366 compressed bytes; SHA256
-`fc97d063d3a2312dd0757f6bcb642977b5a8a612ca6e0841dd3c49b8a2d4fa5f`.
-Keep exact source/tool pins, original failures and both teams' published history.
-No native compiler theorem, minimum whole-agent 2x, deployment-size win or full
-language/database parity follows from these finite gates.
-
-## Latest compiler intake
-
-Jeff's model/syntax/import split through `0c8e1108e` is preserved in merge
-`25a9184ef`, with no conflicts. At that source the all-five build exits 0
-(650.652 seconds), and 160 focused methods exit 0 (13.667 unittest seconds).
-The three-cell native intake exits 0 for 47 expected statuses: 46 successful
-commands and one required missing-grant refusal. Eight Reference / sixteen
-native observations preserve effects, traps, payload anchors and Bool behavior;
-four maps pass and all six owned ELFs are retired (98,304 allocated bytes).
-These small intake checks do not repeat the original 514-command cohort or full.
-The refreshed source inventory retains all seven extracted Lean modules, for
-933 reviewed paths. D288/C300 and the existing language contract are unchanged.
-Saved local receipts are under `.research-cache/evidence/` in the
-`match-result-inference-intake-linux-20261118-local` directory; their release
-retention remains separate from the verified original S022 asset.
+Jeff's model/import refactor through `0c8e1108e` is preserved by merge `25a9184ef`.
+Later FFmpeg-only work through `cc6b3dd13` is preserved in merge `2a6a84db5`.
+Compiler-source diff is empty and the three watched executable hashes match the
+completed runtime. Its 60 port paths and peer app results keep their own scope;
+no compiler rebuild or application-baseline repeat was needed for that merge.
 
 ## Next
 
-Publish this small checkpoint, verify origin/main and its board notice, then
-freeze the next copyable outcome-valued match packet before permission. Reuse
-complete vacant word joins and active-payload guards with zero inactive padding.
-Keep owning/resource graphs and nested outcome payloads excluded. Existing flat
-provider-free entry admission must be inspected before choosing ABI expectations.
-Do not repeat earlier campaigns for a documentation update. Continue focused
-implementation and tests, with the next full regression at a stable checkpoint.
-No owner pause or full feature-completion claim is active.
+Finish the static/checkpoint publication, fetch/reconcile, inspect all outgoing
+Conventional Commit subjects, push normally and read back its board notice.
+Close bounded issue #470 with exact pins. Then freeze the next record-valued
+match packet for internally certified resource sites, before widening admission.
+Read the [next design](design/resource-copyable-matches.md): structural copyability is not custody/site
+authority. Preserve checked helper purity, nominal origins, whole-duty equality,
+raw metadata refusals and actual selected/once-only cleanup. Begin with one
+ordinary owner and scalar scrutinee payloads; broader profiles need their own
+qualification. Continue after publication; full feature completion remains open.

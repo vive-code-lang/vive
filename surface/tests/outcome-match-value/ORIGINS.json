@@ -1,0 +1,79 @@
+{
+  "schema": "copyable-outcome-match-origins-1",
+  "status": "source review only; no actual control/host entry execution",
+  "source_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+  "license": "Apache-2.0 WITH LLVM-exception; repository LICENSE/NOTICE apply",
+  "references": {
+    "core/Vive/Surface/Aggregate.lean": {
+      "git_blob": "cec9ebb7a648eee6bebe27e7ee118530194c678c",
+      "sha256": "36bdd0f713f07c3144df5c4aeb60a96142a72de110c62320a05647ba7717523e"
+    },
+    "core/Vive/Surface/Body.lean": {
+      "git_blob": "2f11cb273cbaef2e61142d94d3cfc648e8b9ea8a",
+      "sha256": "8d161377822facf2c6973610dbb388b08abad437d8cf6cfba3e4c5f3b5e606cd"
+    },
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "git_blob": "c4eb5f1365f5623727bfb8a452087683c92cb677",
+      "sha256": "6a2f60164efedad9136571cb04faf4c865c05d82aef7fad95001606df11fe342"
+    },
+    "core/Vive/Surface/Layout.lean": {
+      "git_blob": "94b0982a5d5c033412c53c8408f52992327e0072",
+      "sha256": "6cc69667faa480812029595461ac0a7d7f4cf3f9665aaba896b578be5542448c"
+    },
+    "core/Vive/Surface/Types.lean": {
+      "git_blob": "e17e0344e0eaed82d5fdccaf46f99282f1deb2fd",
+      "sha256": "5f8583c84fd2db4eb5731f417079fd2625332a82276bbda9eabef94135f46a66"
+    },
+    "core/Vive/Surface/Driver/Interface.lean": {
+      "git_blob": "8912f67412643c05e0c3124b053acdd2a4162f1c",
+      "sha256": "aa17aeab4f1efc442e5876237ac07355e0626a6c4dc2f3b812f6cfa0c899e6fe"
+    },
+    "core/Vive/Surface/Driver/Request.lean": {
+      "git_blob": "16dd4b569bd127a1f6b7420cafbfb1b3caaa51eb",
+      "sha256": "5e3ff8b86bacbf6bd628dd9e4e7fb9870f93bfa9e0cf46b31bc5cd3635600426"
+    },
+    "surface/tests/scalar-match-value/host.c": {
+      "git_blob": "21f3beee3e85101272bdc49621c5b28c0ee76ce7",
+      "sha256": "0afeaa0e7f4abdd5a390270e5f32e6cec0ba781a75d6219ee51db2f811599387"
+    },
+    "surface/tests/records/native/check.py": {
+      "git_blob": "12db51a8ad75045fbca330a2a31eacb038fa2299",
+      "sha256": "1971a29145a8f34da5871f5a51796e64880a7f135cec5e3088110a681aa8bf7f"
+    },
+    "surface/tests/records/native-outcomes/check.py": {
+      "git_blob": "6daeae123ad0cdd9ae9d4cc26b92327d3d540e6f",
+      "sha256": "b9da031a7271a4a78caec6d61644ec3ed779e1a4221a4a63fce98cb5d5cb94fd"
+    },
+    "surface/tests/records/native-outcomes/source.vive": {
+      "git_blob": "429eceb628d53f016803c55d9070462d82102848",
+      "sha256": "76a36d9d3362a0f86e8e5968fb3c8600fd00cadc53e484f98ce8bba20d5348fb"
+    },
+    "surface/tests/records/native-outcomes/CASES.json": {
+      "git_blob": "df1b3b60b881487bd1a147bc47fdfc6ea870e13e",
+      "sha256": "a64bbfed1f0999c603bc5828c6c0c8daf2d4a7178bcfe0ee8ef65902db880133"
+    },
+    "surface/tests/records/native-outcomes/CONTRACT.md": {
+      "git_blob": "eca7bfe62d6ee5fc2c3bf38e21f400fbdbd08df2",
+      "sha256": "2672c5dc2bf3268686b3641b64d30a65645dc5748fe886af3bbce7a9d07fd131"
+    },
+    "surface/tests/scalar-match-value/ADDITIVE-FENCES.json": {
+      "git_blob": "bb4973e1795e6f7a613aa5514c06d32bff3eb582",
+      "sha256": "80d42e3d601f9c9717a4850d92d983023f13e6729ede4e786ebe9fd4c24369f9"
+    },
+    "surface/tests/record-match-value/FENCES.json": {
+      "git_blob": "0c9167f7706bac8ad3c437ed5ab3c51145e4321d",
+      "sha256": "fb628bafde5622622517ef1d15415eaefa548d0217ddf061487cc5bc648db4c1"
+    },
+    "surface/tests/resources/finalizer-owned-results/provider.vive": {
+      "git_blob": "21307a118ee21f906ce96f4c8eafa36eac61db6c",
+      "sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3"
+    }
+  },
+  "route_review": {
+    "Interface.nativeRecord": "hasRecordBoundary plus all scalar/record/outcome contract types and allowsRecordABI",
+    "Request.interface": "allowsRecordABI requires providerNone, no resources/hosts and no view/host input",
+    "raw_producer_basis": "Existing provider-free record-bearing named/Result producers already use word-leaves-v1. New public Choice/Pair/Positive visibility and scalar Gate inputs fit that source predicate; actual control admission remains mandatory.",
+    "harness_reuse": "Reuse generic pointer_header/consumer/value_binding factories from records/native/check.py and pointer_prototype from native-outcomes/check.py. Do not run the old entire pinned harness, which has fixed four/six-word packet assumptions and historical closure pins.",
+    "scalar_host": "Unchanged scalar-match-value/host.c with VIVE_ARITHMETIC_ARITY=2 and export symbol vive_arithmetic_run. No trace or provider unit is needed."
+  }
+}

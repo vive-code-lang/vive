@@ -88,7 +88,8 @@
     "Pure scalar match sites preserve complete already-admitted ordered ordinary duty lists, with existing owner limits and exact cleanup maps unchanged (S-OUTCOME-019).",
     "Pure scalar sites preserve admitted keep/replace policy duties without changing ordinary-error versus raw-trap cleanup (S-OUTCOME-020).",
     "Resource-free scalar/closed record match values use validated complete word-vector joins and recursive guards, retaining existing native record ABI gates (S-OUTCOME-021).",
-    "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification)."
+    "Grounded match-result inference from unique existing arm-root types, including intrinsic Bool; preserves numeric-literal ambiguity, known-context fast path and all current join/authority gates (S-OUTCOME-022; finite Source/Core/Reference/native qualification).",
+    "Closed copyable Result/named-outcome match joins share exact field/result predicates, complete vacant vectors, active-field and zero-padding guards; resource graphs and nested outcomes remain excluded (S-OUTCOME-023)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -101,7 +102,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "3ffeb36316af56f841a105a5dcaa862af6dfe60d",
+  "reviewed_core_revision": "88e69f665b2f9d968420ac0b96258533b1498e09",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Publish retained paired checkpoint, then freeze typed-arm match-result inference controls before permission.",
   "milestones": [
@@ -261,15 +262,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.288",
-    "contract_revision": 300,
+    "edition": "0.1-draft.289",
+    "contract_revision": 301,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "3ffeb36316af56f841a105a5dcaa862af6dfe60d",
+    "reviewed_core_revision": "88e69f665b2f9d968420ac0b96258533b1498e09",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -606,18 +607,20 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Grounded match-result inference qualified at exact pins: baseline/build, 136 focused methods, unchecked controls, 514 expected runtime commands and paired D288/C300 pass. Evidence upload/download/restore/inspection verified; next outcome-join packet drafting.",
+    "status": "S023 closed copyable outcome joins qualify through baseline/build164focused/raw/runtime92 and freshfull2981, pairedD289/C301 and verified retained evidence. Next resource-site record packet is source-only.",
     "current_Core": {
-      "source_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
-      "peer_revision": "0c8e1108e",
+      "source_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
       "build_exit": 0,
-      "build_seconds": 650.6520300919656,
-      "focused_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
-      "focused_methods": 160,
+      "build_seconds": 118.25614505098201,
+      "focused_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "focused_methods": 164,
       "focused_exit": 0,
-      "focused_seconds": 13.667,
-      "focused_supervisor_seconds": 13.865608098043595,
-      "scope": "Merged compiler model/syntax/import refactor plus S022; no repeated full or controlled performance comparison."
+      "focused_seconds": 20.701,
+      "focused_supervisor_seconds": 21.010964958986733,
+      "unchecked_corrected_source": "89ddb5960b3162c86975872811c4fb946319e3d4",
+      "unchecked_corrected_exit": 0,
+      "unchecked_seconds": 0.5175642279791646,
+      "scope": "Source/Core/Reference/native and freshfull evidence; no fresh formal/native theorem or controlled speed claim."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -635,26 +638,25 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "e9b661f1a895e59b8183f6cf987eaf3f59b26bbc",
-      "tools_source": "82a915d0aee79585ceb33510bc7e13c6395d1ce4",
+      "source_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
+      "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
       "actual_exit": 0,
-      "supervisor_exit": 0,
-      "methods": 2973,
+      "methods": 2981,
       "failures": 0,
       "errors": 0,
       "skips": 0,
-      "test_seconds": 482.534,
-      "seconds": 486.5328181730001,
-      "stable_head": true,
-      "durable_events": 8919,
-      "unique_ids": 2973,
-      "evidence": "docs/research/results/record-match-values-linux-20261118.json",
-      "scope": "Includes interface intake2ca and S019/S020/S021 compiler changes. Later map-decoder fix is receiver-only; later e2 tooling intake is separately focused-checked. No complete-language or controlled speed comparison claim. This full predates grounded-match inference38170e2aa; no fresh post-inference full is claimed."
+      "unittest_seconds": 443.614,
+      "supervisor_seconds": 446.88320698798634,
+      "durable_events": 8943,
+      "unique_ids": 2981,
+      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
+      "scope": "Includes S022/S023 and earlier compiler import/model intake. LaterFFmpeg-only merge changes no compiler paths or watched tools; its app results stay separate. No native theorem or controlled performance comparison."
     },
     "next": {
-      "task": "Freeze bounded copyable outcome-valued match controls, literals, traps, padding and refusals before permission.",
-      "scope": "Known exact resource-free tagged values only; preserve active/inactive guards, exact nominal types and ABI. No owner/resource/nested-outcome payload widening.",
-      "state": "S022 build/focused/raw/runtime/spec/evidence complete; next packet drafting."
+      "task": "Freeze record-valued matches at internally certified resource sites before implementation.",
+      "design": "surface/design/resource-copyable-matches.md",
+      "scope": "One ordinary owner, scalar scrutinee payloads; structural copyability distinct from purity/custody authority. Preserve exact duties, origins, owner limits and raw metadata refusal.",
+      "state": "Source-only next candidate; no new permission or target result."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -972,6 +974,43 @@
         "local_receipts": ".research-cache/evidence/match-result-inference-intake-linux-20261118-local",
         "retention": "Saved locally; original514 cohort has separate verified release. No fresh full claim."
       }
+    },
+    "copyable_outcome_match_values": {
+      "packet_revision": "524baa9e1a3879c4513e6f24842999a33f153da3",
+      "api_addendum_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
+      "baseline": {
+        "actual_exit": 0,
+        "commands": 48,
+        "Reference": 16,
+        "native_pointer": 32,
+        "first_expected_API_failure_commands": 3
+      },
+      "runtime": {
+        "actual_exit": 0,
+        "commands": 92,
+        "Reference": 32,
+        "native_pointer": 64,
+        "maps": 16,
+        "pointer_definitions": 8,
+        "ELFs_retired": 16,
+        "retired_allocated_bytes": 262144,
+        "seconds": 48.194386887946166
+      },
+      "histories": 8,
+      "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json",
+      "scope": "Resource-free exact closed tagged result; scalar/record fields,1..256words, active/padding checks, old ABI. Scalar wrappers Source/API/Core; value-rootUNRUN. Frozen original API mistake and missing-parser-import failure retained separately."
+    },
+    "publication_intake": {
+      "merge_revision": "2a6a84db5d1cb87b39c6c4d486c810d78b6e3061",
+      "peer_revision": "cc6b3dd139b9057d2a0fcf1b31ddeb82e68713ad",
+      "changed_paths": 60,
+      "all_paths_under": "ports/",
+      "compiler_source_changes": 0,
+      "watched_tool_hashes_equal": 3,
+      "scope": "No repeated full/build/app baseline; prior full/native keep exact source pins."
     }
   },
   "history": {
@@ -1582,5 +1621,6 @@
     "exit": 0,
     "standalone_Core_products_byte_identical": true,
     "scope": "No repeated full/native gate claimed; inherited peer production-lift and boundary tests retain their own qualification."
-  }
+  },
+  "updated_at": "2026-11-18"
 }

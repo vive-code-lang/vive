@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module result_outcome_match;
+pub domain Gate = 0..1;
+pub domain Positive = 2..9;
+pub domain Code = 0..0;
+pub domain Score = 0..99;
+domain Tiny = 0..0;
+pub record Pair { left:Positive; right:Positive; }
+
+probe(gate:Gate)->Result[Code,Code] {
+  if gate==0 { return Ok(0); }
+  return Err(0);
+}
+safe(value:Positive,fail:Gate)->Positive {
+  checked:Tiny := Tiny(fail);
+  return value;
+}
+
+copy_pair(value:Pair,fail:Gate)->Pair {
+  return Pair(value.left,safe(value.right,fail));
+}
+
+pick_result(original:Pair,gate:Gate,fail:Gate)->Result[Pair,Code] {
+  match probe(gate) {
+    Ok(_) => { return Ok(copy_pair(original,fail)); }
+    Err(error) => { return Err(error); }
+  }
+}
+
+pub produce(gate:Gate,fail:Gate)->Result[Pair,Code] {
+  original := Pair(7,3);
+  picked:Result[Pair,Code] := pick_result(original,gate,fail);
+  original = Pair(2,9);
+  return picked;
+}
+pub run(gate:Gate,fail:Gate)->Score {
+  match produce(gate,fail) {
+    Ok(pair) => { return Score(pair.left)*10+Score(pair.right); }
+    Err(error) => { return Score(error); }
+  }
+}

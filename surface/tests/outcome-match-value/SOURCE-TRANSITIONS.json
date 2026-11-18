@@ -1,0 +1,47 @@
+{
+  "schema": "copyable-outcome-match-source-transitions-1",
+  "baseline_revision": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+  "reason": "Frozen ORIGINS records pre-extension reviewed source. Exactly four implementation paths transition, including Model as explicit additional context. All provider/helper/fixture origins and all other paths remain unchanged. Original frozen packet and API selection addendum are preserved.",
+  "paths": {
+    "core/Vive/Surface/Ownership/Model.lean": {
+      "before": {
+        "sha256": "870f0bb583e8ee119890e12633851b11b1433cbc13daddde81de29eca1323cca",
+        "git_blob": "b1742dec9f145f878356a16052c7229fb3f76114"
+      },
+      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "git_blob": "efbf9fe93edf332b6a5072ca4e3e67a8775de4fc",
+      "sha256": "f1077e138d2cd1c3cffe7050aa76f8eb23613dae1911e8e25f4722a6e350117c",
+      "scope": "Explicit closed copyable outcome shape and full-vector/active-payload guard at existing match sites; resource-free-only, exact widths/nominals, no new ABI."
+    },
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "before": {
+        "sha256": "6a2f60164efedad9136571cb04faf4c865c05d82aef7fad95001606df11fe342",
+        "git_blob": "c4eb5f1365f5623727bfb8a452087683c92cb677"
+      },
+      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "git_blob": "1eb6bb45cd09f920ee662f6c3bc021c7128237f3",
+      "sha256": "f3ccf7e84ebbe9fcd975295ef39728b040102f3a27e7668da4249b79d232596a",
+      "scope": "Explicit closed copyable outcome shape and full-vector/active-payload guard at existing match sites; resource-free-only, exact widths/nominals, no new ABI."
+    },
+    "core/Vive/Surface/Aggregate.lean": {
+      "before": {
+        "sha256": "36bdd0f713f07c3144df5c4aeb60a96142a72de110c62320a05647ba7717523e",
+        "git_blob": "cec9ebb7a648eee6bebe27e7ee118530194c678c"
+      },
+      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "git_blob": "b46a10f3811146497e702568cc95d8639c1aa330",
+      "sha256": "552604c3d5df5095616d57bc18ecf527c67747299d69f3ab272a199f0333b7ec",
+      "scope": "Explicit closed copyable outcome shape and full-vector/active-payload guard at existing match sites; resource-free-only, exact widths/nominals, no new ABI."
+    },
+    "core/Vive/Surface/Body.lean": {
+      "before": {
+        "sha256": "8d161377822facf2c6973610dbb388b08abad437d8cf6cfba3e4c5f3b5e606cd",
+        "git_blob": "2f11cb273cbaef2e61142d94d3cfc648e8b9ea8a"
+      },
+      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "git_blob": "7a446c3e5b6e1c930c39516b7cb7bcffbac266bb",
+      "sha256": "937a8c51aa3807a14e6ad9bad4888e1f8c8c0ab4e1ae8db2afca0618cdaf3d23",
+      "scope": "Explicit closed copyable outcome shape and full-vector/active-payload guard at existing match sites; resource-free-only, exact widths/nominals, no new ABI."
+    }
+  }
+}

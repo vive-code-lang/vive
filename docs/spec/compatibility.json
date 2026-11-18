@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.288",
+  "edition": "0.1-draft.289",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 300,
-  "core_reviewed_commit": "3ffeb36316af56f841a105a5dcaa862af6dfe60d",
+  "contract_revision": 301,
+  "core_reviewed_commit": "88e69f665b2f9d968420ac0b96258533b1498e09",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -209,7 +209,11 @@
         "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
         "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
         "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
+        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "outcome_shape_successor": {
+          "rule": "S-OUTCOME-023",
+          "scope": "Existing exact typed local/helper may anchor an admitted copyable outcome after its shape gate; no new anchor whitelist, bare-tag inference, default, ABI or authority."
+        }
       }
     },
     {
@@ -822,7 +826,7 @@
         "example": "surface/spec/examples/scalar-match-value.vive",
         "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
         "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/outcome result joins and record joins outside S021 ordinary resource-free checked layouts.",
+        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host/view/text and task/spawn authority; logical/physical frame expressions; numeric templates beyond their existing scalar/Result profile; owning or compound joins outside S021/S023 exact resource-free shapes.",
         "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
         "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
         "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -881,6 +885,11 @@
           "rule": "S-OUTCOME-022",
           "guide": "surface/tests/match-result-inference/QUALIFIED.md",
           "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        },
+        "outcome_result_successor": {
+          "rule": "S-OUTCOME-023",
+          "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+          "scope": "Exact resource-free closed tagged results with old scalar/validated-record fields; original scalar cohort and resource certificate unchanged."
         }
       },
       "independent_scalar_match": {
@@ -1082,6 +1091,11 @@
           "rule": "S-OUTCOME-022",
           "guide": "surface/tests/match-result-inference/QUALIFIED.md",
           "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        },
+        "outcome_result_successor": {
+          "rule": "S-OUTCOME-023",
+          "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+          "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
         }
       },
       "grounded_match_results": {
@@ -1114,7 +1128,63 @@
         "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
         "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
         "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
+        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "outcome_shape_successor": {
+          "rule": "S-OUTCOME-023",
+          "scope": "Existing exact typed local/helper may anchor an admitted copyable outcome after its shape gate; no new anchor whitelist, bare-tag inference, default, ABI or authority."
+        }
+      },
+      "copyable_outcome_matches": {
+        "rule": "S-OUTCOME-023",
+        "preserved_scalar_rule": "S-OUTCOME-016",
+        "preserved_record_rule": "S-OUTCOME-021",
+        "grounded_context_rule": "S-OUTCOME-022",
+        "status": "qualified-finite-source-core-reference-native-and-full",
+        "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+        "contract": "surface/tests/outcome-match-value/DESIGN.md",
+        "cases": "surface/tests/outcome-match-value/CASES.json",
+        "origins": "surface/tests/outcome-match-value/ORIGINS.json",
+        "selected_api": "surface/tests/outcome-match-value/API-SELECTION.json",
+        "api_correction": "surface/tests/outcome-match-value/API-SELECTION-NOTE.md",
+        "source_maps": "surface/tests/outcome-match-value/SOURCE-MAPS.json",
+        "fences": "surface/tests/outcome-match-value/FENCES.json",
+        "adoption": "surface/tests/outcome-match-value/ADOPTION.json",
+        "example": "surface/spec/examples/outcome-match-value.vive",
+        "result_example": "surface/tests/outcome-match-value/result-candidate.vive",
+        "packet_revision": "524baa9e1a3879c4513e6f24842999a33f153da3",
+        "selected_API_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+        "source_files": [
+          "core/Vive/Surface/Ownership/Model.lean",
+          "core/Vive/Surface/Elaboration/Expressions.lean",
+          "core/Vive/Surface/Aggregate.lean",
+          "core/Vive/Surface/Body.lean"
+        ],
+        "scope": "Exact closed copyable Result/named-outcome match result, nonempty alternatives and width 1..256, no physical carrier, only in resource/owner/private-carrier-free graphs. Input fields stay the existing scalar/validated-record profile; nested outcome payloads remain excluded.",
+        "predicate": "Shared Ownership.copyableMatchField and copyableMatchResult preserve the old scalar/record path, validate every result field before width computation and align elaboration/Aggregate/Body guard admission.",
+        "lowering": "Complete fresh vector, exact raw/guarded arities, active-tag recursive guards and independent zero inactive padding, all-lane assignment, snapshots and conservative bounds; no fabricated zero/default join.",
+        "compatibility": "No parser/Core instruction, owner ABI, grant, resource profile or theorem. S022 exact anchors unchanged; bare alternative names cannot infer a result type. Existing native provider-free producer ABI and actual unsupported gates stay authoritative.",
+        "observer_boundary": "Scalar run totals do not observe padding. Existing provider-free public produce entries expose all three words for this packet; actual pre-change pointer control observations are separate from post-change candidates. Value-root route remains unrun unless explicitly qualified.",
+        "qualification": "Build ba0/118.256145s; focused164 ba0/20.701test21.010965supervised; first raw parser-import failure1, corrected89/toolsba0/.517564s. Runtime ecce/toolsba actual0:92commands32Reference64nativepointer16maps16retiredELFs. Fresh full same pins actual0:2981tests, zero failures/errors/skips, 8943 exact events. Prior baseline48 and original3-command API expectation failure retain their separate pins.",
+        "full_regression": "Fresh full at source `ecce7949b61f0a077bace6f953a9f98d49113d4a` / tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` exits 0 for 2,981 methods, zero failures/errors/skips, 443.614 unittest / 446.883207 supervised seconds and 8,943 exact start/success/stop events for 2,981 unique IDs. No Cargo target was created. This covers S022/S023 and the earlier compiler-model intake, before the later separate FFmpeg-only commits; no controlled performance comparison or native proof follows.",
+        "baseline": {
+          "source_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+          "tools_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+          "actual_exit": 0,
+          "commands": 48,
+          "exit0": 46,
+          "expected_candidate_S_UNSUPPORTED_exit2": 2,
+          "Reference": 16,
+          "native_pointer": 32,
+          "maps": 8,
+          "retired_ELFs": 8,
+          "scope": "Pre-change statement-control qualification only. Original expression candidates refused; value-root route unrun."
+        },
+        "limits": "Eight manual contexts repeat across treatments/modes/optimizations. Scalar wrappers have Source/API/Core checks; full native pointer producer words/padding/status/sentinels qualify separately. Value-root is unrun. Fresh full2981 passes at ecce/toolsba; no native theorem, performance/binary/token or whole-agent gain.",
+        "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
+        "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
       }
     },
     {
@@ -1961,7 +2031,64 @@
           "rule": "S-OUTCOME-022",
           "guide": "surface/tests/match-result-inference/QUALIFIED.md",
           "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        },
+        "outcome_result_successor": {
+          "rule": "S-OUTCOME-023",
+          "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+          "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
         }
+      },
+      "copyable_outcome_matches": {
+        "rule": "S-OUTCOME-023",
+        "preserved_scalar_rule": "S-OUTCOME-016",
+        "preserved_record_rule": "S-OUTCOME-021",
+        "grounded_context_rule": "S-OUTCOME-022",
+        "status": "qualified-finite-source-core-reference-native-and-full",
+        "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+        "contract": "surface/tests/outcome-match-value/DESIGN.md",
+        "cases": "surface/tests/outcome-match-value/CASES.json",
+        "origins": "surface/tests/outcome-match-value/ORIGINS.json",
+        "selected_api": "surface/tests/outcome-match-value/API-SELECTION.json",
+        "api_correction": "surface/tests/outcome-match-value/API-SELECTION-NOTE.md",
+        "source_maps": "surface/tests/outcome-match-value/SOURCE-MAPS.json",
+        "fences": "surface/tests/outcome-match-value/FENCES.json",
+        "adoption": "surface/tests/outcome-match-value/ADOPTION.json",
+        "example": "surface/spec/examples/outcome-match-value.vive",
+        "result_example": "surface/tests/outcome-match-value/result-candidate.vive",
+        "packet_revision": "524baa9e1a3879c4513e6f24842999a33f153da3",
+        "selected_API_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+        "source_files": [
+          "core/Vive/Surface/Ownership/Model.lean",
+          "core/Vive/Surface/Elaboration/Expressions.lean",
+          "core/Vive/Surface/Aggregate.lean",
+          "core/Vive/Surface/Body.lean"
+        ],
+        "scope": "Exact closed copyable Result/named-outcome match result, nonempty alternatives and width 1..256, no physical carrier, only in resource/owner/private-carrier-free graphs. Input fields stay the existing scalar/validated-record profile; nested outcome payloads remain excluded.",
+        "predicate": "Shared Ownership.copyableMatchField and copyableMatchResult preserve the old scalar/record path, validate every result field before width computation and align elaboration/Aggregate/Body guard admission.",
+        "lowering": "Complete fresh vector, exact raw/guarded arities, active-tag recursive guards and independent zero inactive padding, all-lane assignment, snapshots and conservative bounds; no fabricated zero/default join.",
+        "compatibility": "No parser/Core instruction, owner ABI, grant, resource profile or theorem. S022 exact anchors unchanged; bare alternative names cannot infer a result type. Existing native provider-free producer ABI and actual unsupported gates stay authoritative.",
+        "observer_boundary": "Scalar run totals do not observe padding. Existing provider-free public produce entries expose all three words for this packet; actual pre-change pointer control observations are separate from post-change candidates. Value-root route remains unrun unless explicitly qualified.",
+        "qualification": "Build ba0/118.256145s; focused164 ba0/20.701test21.010965supervised; first raw parser-import failure1, corrected89/toolsba0/.517564s. Runtime ecce/toolsba actual0:92commands32Reference64nativepointer16maps16retiredELFs. Fresh full same pins actual0:2981tests, zero failures/errors/skips, 8943 exact events. Prior baseline48 and original3-command API expectation failure retain their separate pins.",
+        "full_regression": "Fresh full at source `ecce7949b61f0a077bace6f953a9f98d49113d4a` / tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` exits 0 for 2,981 methods, zero failures/errors/skips, 443.614 unittest / 446.883207 supervised seconds and 8,943 exact start/success/stop events for 2,981 unique IDs. No Cargo target was created. This covers S022/S023 and the earlier compiler-model intake, before the later separate FFmpeg-only commits; no controlled performance comparison or native proof follows.",
+        "baseline": {
+          "source_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+          "tools_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+          "actual_exit": 0,
+          "commands": 48,
+          "exit0": 46,
+          "expected_candidate_S_UNSUPPORTED_exit2": 2,
+          "Reference": 16,
+          "native_pointer": 32,
+          "maps": 8,
+          "retired_ELFs": 8,
+          "scope": "Pre-change statement-control qualification only. Original expression candidates refused; value-root route unrun."
+        },
+        "limits": "Eight manual contexts repeat across treatments/modes/optimizations. Scalar wrappers have Source/API/Core checks; full native pointer producer words/padding/status/sentinels qualify separately. Value-root is unrun. Fresh full2981 passes at ecce/toolsba; no native theorem, performance/binary/token or whole-agent gain.",
+        "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
+        "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
       }
     },
     {
@@ -4007,7 +4134,7 @@
         "example": "surface/spec/examples/scalar-match-value.vive",
         "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
         "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/outcome result joins and record joins outside S021 ordinary resource-free checked layouts.",
+        "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host/view/text and task/spawn authority; logical/physical frame expressions; numeric templates beyond their existing scalar/Result profile; owning or compound joins outside S021/S023 exact resource-free shapes.",
         "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
         "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
         "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -4061,6 +4188,11 @@
           "rule": "S-OUTCOME-022",
           "guide": "surface/tests/match-result-inference/QUALIFIED.md",
           "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        },
+        "outcome_result_successor": {
+          "rule": "S-OUTCOME-023",
+          "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+          "scope": "Exact resource-free closed tagged results with old scalar/validated-record fields; original scalar cohort and resource certificate unchanged."
         }
       },
       "independent_scalar_match": {
@@ -4216,6 +4348,11 @@
           "rule": "S-OUTCOME-022",
           "guide": "surface/tests/match-result-inference/QUALIFIED.md",
           "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+        },
+        "outcome_result_successor": {
+          "rule": "S-OUTCOME-023",
+          "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+          "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
         }
       },
       "grounded_match_results": {
@@ -4248,7 +4385,63 @@
         "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
         "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
         "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
+        "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+        "outcome_shape_successor": {
+          "rule": "S-OUTCOME-023",
+          "scope": "Existing exact typed local/helper may anchor an admitted copyable outcome after its shape gate; no new anchor whitelist, bare-tag inference, default, ABI or authority."
+        }
+      },
+      "copyable_outcome_matches": {
+        "rule": "S-OUTCOME-023",
+        "preserved_scalar_rule": "S-OUTCOME-016",
+        "preserved_record_rule": "S-OUTCOME-021",
+        "grounded_context_rule": "S-OUTCOME-022",
+        "status": "qualified-finite-source-core-reference-native-and-full",
+        "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+        "contract": "surface/tests/outcome-match-value/DESIGN.md",
+        "cases": "surface/tests/outcome-match-value/CASES.json",
+        "origins": "surface/tests/outcome-match-value/ORIGINS.json",
+        "selected_api": "surface/tests/outcome-match-value/API-SELECTION.json",
+        "api_correction": "surface/tests/outcome-match-value/API-SELECTION-NOTE.md",
+        "source_maps": "surface/tests/outcome-match-value/SOURCE-MAPS.json",
+        "fences": "surface/tests/outcome-match-value/FENCES.json",
+        "adoption": "surface/tests/outcome-match-value/ADOPTION.json",
+        "example": "surface/spec/examples/outcome-match-value.vive",
+        "result_example": "surface/tests/outcome-match-value/result-candidate.vive",
+        "packet_revision": "524baa9e1a3879c4513e6f24842999a33f153da3",
+        "selected_API_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+        "source_files": [
+          "core/Vive/Surface/Ownership/Model.lean",
+          "core/Vive/Surface/Elaboration/Expressions.lean",
+          "core/Vive/Surface/Aggregate.lean",
+          "core/Vive/Surface/Body.lean"
+        ],
+        "scope": "Exact closed copyable Result/named-outcome match result, nonempty alternatives and width 1..256, no physical carrier, only in resource/owner/private-carrier-free graphs. Input fields stay the existing scalar/validated-record profile; nested outcome payloads remain excluded.",
+        "predicate": "Shared Ownership.copyableMatchField and copyableMatchResult preserve the old scalar/record path, validate every result field before width computation and align elaboration/Aggregate/Body guard admission.",
+        "lowering": "Complete fresh vector, exact raw/guarded arities, active-tag recursive guards and independent zero inactive padding, all-lane assignment, snapshots and conservative bounds; no fabricated zero/default join.",
+        "compatibility": "No parser/Core instruction, owner ABI, grant, resource profile or theorem. S022 exact anchors unchanged; bare alternative names cannot infer a result type. Existing native provider-free producer ABI and actual unsupported gates stay authoritative.",
+        "observer_boundary": "Scalar run totals do not observe padding. Existing provider-free public produce entries expose all three words for this packet; actual pre-change pointer control observations are separate from post-change candidates. Value-root route remains unrun unless explicitly qualified.",
+        "qualification": "Build ba0/118.256145s; focused164 ba0/20.701test21.010965supervised; first raw parser-import failure1, corrected89/toolsba0/.517564s. Runtime ecce/toolsba actual0:92commands32Reference64nativepointer16maps16retiredELFs. Fresh full same pins actual0:2981tests, zero failures/errors/skips, 8943 exact events. Prior baseline48 and original3-command API expectation failure retain their separate pins.",
+        "full_regression": "Fresh full at source `ecce7949b61f0a077bace6f953a9f98d49113d4a` / tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` exits 0 for 2,981 methods, zero failures/errors/skips, 443.614 unittest / 446.883207 supervised seconds and 8,943 exact start/success/stop events for 2,981 unique IDs. No Cargo target was created. This covers S022/S023 and the earlier compiler-model intake, before the later separate FFmpeg-only commits; no controlled performance comparison or native proof follows.",
+        "baseline": {
+          "source_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+          "tools_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+          "actual_exit": 0,
+          "commands": 48,
+          "exit0": 46,
+          "expected_candidate_S_UNSUPPORTED_exit2": 2,
+          "Reference": 16,
+          "native_pointer": 32,
+          "maps": 8,
+          "retired_ELFs": 8,
+          "scope": "Pre-change statement-control qualification only. Original expression candidates refused; value-root route unrun."
+        },
+        "limits": "Eight manual contexts repeat across treatments/modes/optimizations. Scalar wrappers have Source/API/Core checks; full native pointer producer words/padding/status/sentinels qualify separately. Value-root is unrun. Fresh full2981 passes at ecce/toolsba; no native theorem, performance/binary/token or whole-agent gain.",
+        "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
+        "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+        "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
       }
     },
     {
@@ -11105,7 +11298,7 @@
       "example": "surface/spec/examples/scalar-match-value.vive",
       "packet_revision": "27415b301513caab042c19990fe60a8637e95ee9",
       "scope": "Already known exact numeric-domain/Bool result; copyable scalar-payload Result or named outcome; every arm checked in its own payload scope. One dynamic selected value writes a fresh vacant result place, with no fake default and conservative joined bounds.",
-      "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host schemas and host/view/text signatures; task/spawn contexts; logical/physical frame expressions; numeric templates beyond the S-INFER-003 pure scalar-payload Result slice; owning/outcome result joins and record joins outside S021 ordinary resource-free checked layouts.",
+      "excluded": "Resource/owner/private-carrier graphs beyond S017 helpers, S018 zero/one sites, S019 ordinary-list sites and S020 existing checked keep/replace sites; host/view/text and task/spawn authority; logical/physical frame expressions; numeric templates beyond their existing scalar/Result profile; owning or compound joins outside S021/S023 exact resource-free shapes.",
       "core_compatibility": "Existing checked scalar slots, dispatch, guards, moves, labels and jumps; no Core IR/ABI, provider grant or theorem change.",
       "evidence_limits": "At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits. Six numeric histories do not qualify Bool runtime, universal effect ordering, resource custody, general native refinement, performance or whole-agent gains.",
       "implementation_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
@@ -11164,6 +11357,11 @@
         "rule": "S-OUTCOME-022",
         "guide": "surface/tests/match-result-inference/QUALIFIED.md",
         "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+      },
+      "outcome_result_successor": {
+        "rule": "S-OUTCOME-023",
+        "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+        "scope": "Exact resource-free closed tagged results with old scalar/validated-record fields; original scalar cohort and resource certificate unchanged."
       }
     },
     "independent_scalar_match": {
@@ -11398,6 +11596,11 @@
         "rule": "S-OUTCOME-022",
         "guide": "surface/tests/match-result-inference/QUALIFIED.md",
         "scope": "Derive one exact context only from independent ground arm-root evidence. Preserve original cohort/pins, numeric-literal ambiguity, all shape/resource/native gates and the known-context fast path."
+      },
+      "outcome_result_successor": {
+        "rule": "S-OUTCOME-023",
+        "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+        "scope": "Separate checked tagged result permission preserves original record cohort, copyability and ABI gates; no nested outcomes or resource join."
       }
     },
     "grounded_match_results": {
@@ -11430,7 +11633,63 @@
       "tools_source": "38170e2aa61eb06379a04b742184c39f4b5d3762",
       "qualification_revision": "c0714a2c56ea8b913a6d7438062395affcd9d60c",
       "focused_revision": "38170e2aa61eb06379a04b742184c39f4b5d3762",
-      "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178"
+      "baseline_revision": "41c3bc99f422616d78a1ae87bc18787f2b25c178",
+      "outcome_shape_successor": {
+        "rule": "S-OUTCOME-023",
+        "scope": "Existing exact typed local/helper may anchor an admitted copyable outcome after its shape gate; no new anchor whitelist, bare-tag inference, default, ABI or authority."
+      }
+    },
+    "copyable_outcome_matches": {
+      "rule": "S-OUTCOME-023",
+      "preserved_scalar_rule": "S-OUTCOME-016",
+      "preserved_record_rule": "S-OUTCOME-021",
+      "grounded_context_rule": "S-OUTCOME-022",
+      "status": "qualified-finite-source-core-reference-native-and-full",
+      "guide": "surface/tests/outcome-match-value/QUALIFIED.md",
+      "contract": "surface/tests/outcome-match-value/DESIGN.md",
+      "cases": "surface/tests/outcome-match-value/CASES.json",
+      "origins": "surface/tests/outcome-match-value/ORIGINS.json",
+      "selected_api": "surface/tests/outcome-match-value/API-SELECTION.json",
+      "api_correction": "surface/tests/outcome-match-value/API-SELECTION-NOTE.md",
+      "source_maps": "surface/tests/outcome-match-value/SOURCE-MAPS.json",
+      "fences": "surface/tests/outcome-match-value/FENCES.json",
+      "adoption": "surface/tests/outcome-match-value/ADOPTION.json",
+      "example": "surface/spec/examples/outcome-match-value.vive",
+      "result_example": "surface/tests/outcome-match-value/result-candidate.vive",
+      "packet_revision": "524baa9e1a3879c4513e6f24842999a33f153da3",
+      "selected_API_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+      "source_files": [
+        "core/Vive/Surface/Ownership/Model.lean",
+        "core/Vive/Surface/Elaboration/Expressions.lean",
+        "core/Vive/Surface/Aggregate.lean",
+        "core/Vive/Surface/Body.lean"
+      ],
+      "scope": "Exact closed copyable Result/named-outcome match result, nonempty alternatives and width 1..256, no physical carrier, only in resource/owner/private-carrier-free graphs. Input fields stay the existing scalar/validated-record profile; nested outcome payloads remain excluded.",
+      "predicate": "Shared Ownership.copyableMatchField and copyableMatchResult preserve the old scalar/record path, validate every result field before width computation and align elaboration/Aggregate/Body guard admission.",
+      "lowering": "Complete fresh vector, exact raw/guarded arities, active-tag recursive guards and independent zero inactive padding, all-lane assignment, snapshots and conservative bounds; no fabricated zero/default join.",
+      "compatibility": "No parser/Core instruction, owner ABI, grant, resource profile or theorem. S022 exact anchors unchanged; bare alternative names cannot infer a result type. Existing native provider-free producer ABI and actual unsupported gates stay authoritative.",
+      "observer_boundary": "Scalar run totals do not observe padding. Existing provider-free public produce entries expose all three words for this packet; actual pre-change pointer control observations are separate from post-change candidates. Value-root route remains unrun unless explicitly qualified.",
+      "qualification": "Build ba0/118.256145s; focused164 ba0/20.701test21.010965supervised; first raw parser-import failure1, corrected89/toolsba0/.517564s. Runtime ecce/toolsba actual0:92commands32Reference64nativepointer16maps16retiredELFs. Fresh full same pins actual0:2981tests, zero failures/errors/skips, 8943 exact events. Prior baseline48 and original3-command API expectation failure retain their separate pins.",
+      "full_regression": "Fresh full at source `ecce7949b61f0a077bace6f953a9f98d49113d4a` / tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` exits 0 for 2,981 methods, zero failures/errors/skips, 443.614 unittest / 446.883207 supervised seconds and 8,943 exact start/success/stop events for 2,981 unique IDs. No Cargo target was created. This covers S022/S023 and the earlier compiler-model intake, before the later separate FFmpeg-only commits; no controlled performance comparison or native proof follows.",
+      "baseline": {
+        "source_revision": "7fc8921551b2c1fddab1a401e98f951fb68b04b7",
+        "tools_source": "25a9184eff344e1c787f4657aee3a311a4df56ac",
+        "actual_exit": 0,
+        "commands": 48,
+        "exit0": 46,
+        "expected_candidate_S_UNSUPPORTED_exit2": 2,
+        "Reference": 16,
+        "native_pointer": 32,
+        "maps": 8,
+        "retired_ELFs": 8,
+        "scope": "Pre-change statement-control qualification only. Original expression candidates refused; value-root route unrun."
+      },
+      "limits": "Eight manual contexts repeat across treatments/modes/optimizations. Scalar wrappers have Source/API/Core checks; full native pointer producer words/padding/status/sentinels qualify separately. Value-root is unrun. Fresh full2981 passes at ecce/toolsba; no native theorem, performance/binary/token or whole-agent gain.",
+      "implementation_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "tools_source": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "qualification_revision": "ecce7949b61f0a077bace6f953a9f98d49113d4a",
+      "focused_revision": "ba910a1494bcb0a496184ab4040c1657fcbe4843",
+      "evidence": "docs/research/results/copyable-outcome-matches-linux-20261118.json"
     }
   }
 }

@@ -1,5 +1,27 @@
 # Specification changes
 
+## Draft 289 / contract 301 — closed copyable outcome match values
+
+S-OUTCOME-023 adds exact tagged Result/named-outcome results to the resource-free
+word-vector match join. Every alternative field retains the existing scalar or
+validated-record gate; no nested outcome payload, owner carrier or graph/profile
+permission is added. A shared result predicate aligns elaboration, Aggregate and
+Body guarding. Full vacant vectors, exact widths, snapshots and recursive active-
+field guards with independent zero padding retain the existing semantics.
+
+S022 exact-anchor behavior is unchanged; bare tags cannot select a result type.
+Existing provider-free flat outcome producer ABI remains authoritative, as do
+actual unsupported native gates. Scalar totals alone do not validate padding;
+full producer words are a separate observation. No parser/Core instruction,
+owner ABI, grant, theorem or performance claim is added.
+
+Both references, VC-003/007 and all scalar/record/inference/development mirrors
+retain earlier cohorts. Only the named old copyable-Result-result refusals are
+adopted, preserving original JSON and the first canonical-API expectation error.
+The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
+See [qualification](../../surface/tests/outcome-match-value/QUALIFIED.md) for exact source/tool pins,
+pre-change versus post-change outcomes, and the unrun value-root boundary.
+
 ## Draft 288 / contract 300 — exact match result inference
 
 S-OUTCOME-022 derives an ungrounded match-result context from unique exact typed
@@ -5213,5 +5235,7 @@ Interface review at `7dd48a32f46b1506efc5e3c151a78ded80170a17`: Reviewed S021 cl
 Interface review at `68cb8d0f2cd6d18ce2d8f1a905e1c0a35e2c4016`: Review S022 exact arm anchors, known-context preservation and unchanged Core joins after finite Source/Core/Reference/native qualification
 
 Interface review at `25a9184eff344e1c787f4657aee3a311a4df56ac`: Review model/syntax/import split through0c8e1108e merged25a with unchanged S022 semantics; all-five build160focused and three-cell Reference/native intake pass at25a
+
+Interface review at `88e69f665b2f9d968420ac0b96258533b1498e09`: Review S023 shared field/result copyability and four aligned elaboration/lowering paths;164focused,92Reference/native commands and fresh2981 full pass, with original API/parser-import failures retained
 
 Interface review at `3ffeb36316af56f841a105a5dcaa862af6dfe60d`: Reviewed ambient binary16 interchange, strict floating environment and native cast rendering against the paired references
