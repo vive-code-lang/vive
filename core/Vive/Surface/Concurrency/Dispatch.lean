@@ -8,10 +8,11 @@ open Lowering
 
 private inductive Capture where
   | word (home : String) | bytes (root : String) | words (root : String)
+  | mutableBytes (root first stop : String)
   deriving Inhabited
 
 private def Capture.operand : Capture → String
-  | .word s | .bytes s | .words s => s
+  | .word s | .bytes s | .words s | .mutableBytes s _ _ => s
 
 private structure Arm where
   worker : String
@@ -27,6 +28,22 @@ private def arm (call : Expr) (eval : Expr → Emit Value) (worker : Token → E
   let .call token args := call | problem call.site "S_UNSUPPORTED" "task worker must be an ordinary call"
   let mut inputs := #[]
   for arg in args do
+    if let .window root _ first stop := arg then
+      let base <- eval root
+      unless base.kind == .mutableBytes do
+        problem arg.site "S_VIEW" "partitioned task capture requires edit Bytes"
+      let low <- eval first
+      let high <- eval stop
+      let lo <- slot
+      let hi <- slot
+      emit arg.site ["set",lo,low.operand]
+      emit arg.site ["set",hi,high.operand]
+      let count <- slot
+      emit arg.site ["bytes.len",count,base.operand]
+      emit arg.site ["le",lo,hi,"else",<- refusal]
+      emit arg.site ["le",hi,count,"else",<- refusal]
+      inputs := inputs.push (.mutableBytes base.operand lo hi)
+      continue
     let value ← eval arg
     match value.kind with
     | .bytes => inputs := inputs.push (.bytes value.operand)
@@ -77,7 +94,8 @@ private def taskWorker (call : Expr) (a : Arm) : Emit String := do
   let some ty ← typeOf? call | problem site "S_TYPE" "missing checked task result"
   let inputs := a.inputs.mapIdx fun i _ => s!"arg{i}"
   let formals := inputs.zipWith (fun n cap => n ++ match cap with
-    | .word _ => ":word" | .bytes _ => ":bytes" | .words _ => ":span") a.inputs
+    | .word _ => ":word" | .bytes _ => ":bytes" | .words _ => ":span"
+    | .mutableBytes .. => ":mutbytes") a.inputs
   let outputs := a.outputs.mapIdx fun i _ => s!"result{i}"
   let build : Emit Unit := do
     -- The separately checked worker has no inherited parent range facts.
@@ -117,7 +135,7 @@ private def spanArm (site : Site) (a : Arm) (side : String) : Emit SpanArm := do
       inputs := inputs.push (.word name)
       actuals := actuals.push home
       formals := formals.push name
-    | .bytes _ => problem site "S_VIEW" "Words frames require one span and word captures per worker"
+    | .bytes _ | .mutableBytes .. => problem site "S_VIEW" "Words frames require one span and word captures per worker"
   return ⟨{a with inputs,outputs := (Array.range a.outputs.size).map fun i => s!"{side}_out{i}"},actuals,formals⟩
 
 /-- Open two readonly loans in the parent frame. The dispatch procedure
@@ -158,6 +176,58 @@ private def spans (s : Site) (root : String) (l r : Arm) (both unstarted trapped
   mark s other
   emit s ["eq",status,"4","->",unstarted,trapped]
 
+private def mutableArm (site : Site) (a : Arm) (side : String) : Emit SpanArm := do
+  let mut inputs := #[]
+  let mut actuals := #[]
+  let mut formals := #[]
+  for cap in a.inputs do
+    match cap with
+    | .mutableBytes _ _ _ => inputs := inputs.push (.mutableBytes side "0" "0")
+    | .word home =>
+      let name := s!"{side}_in{actuals.size}"
+      inputs := inputs.push (.word name)
+      actuals := actuals.push home
+      formals := formals.push name
+    | _ => problem site "S_VIEW" "mutable tasks require one edit Bytes window and word captures per worker"
+  return {normalized := {a with inputs,outputs := (Array.range a.outputs.size).map fun i => s!"{side}_out{i}"},
+    scalarActuals := actuals, scalarFormals := formals}
+
+/-- Keep one exact mutable root and its cut together until Core checks the
+    call windows. The inner dispatch sees distinct incoming mutable roots.
+    Core closes both argument windows on either ordinary helper exit. -/
+private def partitions (s : Site) (root pivot : String) (l r : Arm)
+    (both unstarted trapped : String) : Emit Unit := do
+  let left <- mutableArm s l "left"
+  let right <- mutableArm s r "right"
+  let dispatch <- helperName "dispatch"
+  let outer <- helperName "partition"
+  let words := (left.scalarFormals ++ right.scalarFormals).toList
+  let formals := words.map (· ++ ":word")
+  let x := left.normalized.outputs.toList
+  let y := right.normalized.outputs.toList
+  let outs := "status" :: x ++ y
+  let labels := ["both","left_only","right_only","neither","unstarted"]
+  let mut body := [parallel left.normalized right.normalized labels]
+  for (label, code, missing) in [("both","0",[]),("left_only","1",y),
+      ("right_only","2",x),("neither","3",x++y),("unstarted","4",x++y)] do
+    body := body ++ [[label++":"]] ++ missing.map (fun dst => ["set",dst,"0"]) ++
+      [["set","status",code],["return","ok"]]
+  helper s dispatch (["left:mutbytes","right:mutbytes"] ++ formals) outs body
+  helper s outer (["root:mutbytes","pivot:word"] ++ formals) outs
+    [["locals","count:word","tail:word"],["bytes.len","count","root"],
+     ["le","pivot","count","else","unopened"],["sub","tail","count","pivot"],
+     ["call",dispatch,"root[0,pivot]","root[pivot,tail]"] ++ words ++ outs ++ ["->","selected","unopened"],
+     ["selected:"],["return","ok"],["unopened:"],["return","err"]]
+  let status <- localSlot "?:word"
+  let done_ <- fresh
+  let other <- fresh
+  emitInvocation s outer ([root,pivot] ++ (left.scalarActuals ++ right.scalarActuals).toList ++
+    (status :: (l.outputs ++ r.outputs).toList)) (.branch done_ trapped)
+  mark s done_
+  emit s ["eq",status,"0","->",both,other]
+  mark s other
+  emit s ["eq",status,"4","->",unstarted,trapped]
+
 def concurrencyStatement
     (eval : Expr → Emit Value) (bindResult : Token → Value → Emit Unit)
     (statements : Array Stmt → Emit Bool) (returnValues : Site → Value → Emit Unit)
@@ -178,7 +248,14 @@ def concurrencyStatement
   let both ← fresh
   let unstarted ← fresh
   let trapped ← refusal
-  if left.isEmpty && right.isEmpty then
+  if (partition? parsed).isSome then
+    let roots := fun (a : Arm) => a.inputs.filterMap fun cap => match cap with
+      | .mutableBytes root lo _ => some (root,lo) | _ => none
+    let #[l] := roots foreground | problem s "S_VIEW" "missing foreground mutable partition"
+    let #[r] := roots child | problem s "S_VIEW" "missing child mutable partition"
+    unless l.1 == r.1 do problem s "S_VIEW" "mutable task windows must share one exact root"
+    partitions s l.1 r.2 foreground child both unstarted trapped
+  else if left.isEmpty && right.isEmpty then
     emit s (parallel foreground child [both,trapped,trapped,trapped,unstarted])
   else
     unless left.size == 1 && left == right do

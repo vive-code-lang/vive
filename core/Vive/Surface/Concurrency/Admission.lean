@@ -30,6 +30,52 @@ private def incoming (fn : CheckedFunction) (token : Token) : Bool :=
   let origin := (fn.origins[token.toSite.key]?).map (·.toSite.key)
   decl.params.any fun p => p.mode == .view && origin == some p.name.toSite.key
 
+private def origin (fn : CheckedFunction) (token : Token) : Option (Prod Nat Nat) :=
+  (fn.origins[token.toSite.key]?).map (·.toSite.key)
+
+private def incomingEdit (fn : CheckedFunction) (token : Token) : Bool :=
+  ((functionDecl fn).params.zip fn.params).any fun (p,(_,ty)) =>
+    p.mode == .edit && ty == .view .mutableBytes && origin fn token == some p.name.toSite.key
+
+/-- An original extent binding is not a current-value proof after assignment.
+    Reject writes and shadowing anywhere in the setup, including nested paths. -/
+private partial def changesExtent (fn : CheckedFunction) (witness : Token) (body : Array Stmt) : Bool :=
+  let same := fun t => origin fn t == some witness.toSite.key
+  let shadows := fun (t : Token) => t.text == witness.text && t.toSite.key != witness.toSite.key
+  body.any fun stmt => match stmt with
+    | .assign t _ | .assignField t .. | .store t .. => same t
+    | .bind t .. | .capture t _ | .usingOwner _ t _ => shadows t
+    | .unpack _ names _ => names.any shadows
+    | .branch _ a b => changesExtent fn witness a || changesExtent fn witness b
+    | .loop _ b | .taskScope _ b => changesExtent fn witness b
+    | .count t _ b => shadows t || changesExtent fn witness b
+    | .patternBind _ names _ b => names.any shadows || changesExtent fn witness b
+    | .matchValue _ _ arms => arms.any fun (_,names,b) => names.any shadows || changesExtent fn witness b
+    | _ => false
+
+private def partition (types : TypeEnv) (fn : CheckedFunction) (setup : Array Stmt)
+    (p : Partition) : Except String Unit := do
+  let bad := fun (site : Site) => failAt (α := Unit) fn.path site "S_UNSUPPORTED"
+    "mutable tasks require complementary windows of one incoming edit Bytes root and an unchanged canonical extent"
+  unless incomingEdit fn p.leftRoot && incomingEdit fn p.rightRoot &&
+      origin fn p.leftRoot == origin fn p.rightRoot do bad p.rightRoot.toSite
+  unless (origin fn p.leftPivot).isSome && origin fn p.leftPivot == origin fn p.rightPivot do
+    bad p.rightPivot.toSite
+  let some extentOrigin := origin fn p.extent | bad p.extent.toSite
+  let some witness := setup.findSome? (fun stmt => match stmt with
+    | .bind t _ e => if t.toSite.key == extentOrigin then some (t,e) else none
+    | _ => none) | bad p.extent.toSite
+  let .call convert #[.field (.name root) field] := witness.2 | bad witness.1.toSite
+  unless field.text == "len" && incomingEdit fn root && origin fn root == origin fn p.leftRoot do
+    bad root.toSite
+  let some (.convert ty) := (fn.exprs[convert.toSite.key]?).bind (·.call) | bad convert.toSite
+  unless (types.domain ty).isSome && !changesExtent fn witness.1 setup do bad witness.1.toSite
+  let mut roots := 0
+  for (param,(_,ty)) in (functionDecl fn).params.zip fn.params do
+    if param.mode == .edit && ty == .view .mutableBytes then roots := roots+1
+    else unless param.mode == .value && copyable types ty do bad param.name.toSite
+  unless roots == 1 do bad p.leftRoot.toSite
+
 private def typeAt (fn : CheckedFunction) (e : Expr) : Except String Ty := do
   let some info := fn.exprs[e.site.key]? |
     failAt fn.path e.site "S_TYPE" "missing checked type for task operand"
@@ -61,48 +107,77 @@ private def captures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Ex
       failAt fn.path arg.site "S_UNSUPPORTED" "worker capture is neither copyable nor an incoming readonly view"
   return spans
 
+private def partitionCaptures (types : TypeEnv) (fn : CheckedFunction) (expr : Expr) : Except String Unit := do
+  let .call _ args := expr | failAt fn.path expr.site "S_UNSUPPORTED" "expected a Source worker call"
+  unless copyable types (<- typeAt fn expr) do
+    failAt fn.path expr.site "S_UNSUPPORTED" "worker return requires a closed copyable value"
+  for arg in args do
+    if arg matches .window .. then
+      unless (<- typeAt fn arg) == .view .mutableBytes do
+        failAt fn.path arg.site "S_VIEW" "partitioned workers require edit Bytes windows"
+    else unless copyable types (<- typeAt fn arg) do
+      failAt fn.path arg.site "S_UNSUPPORTED" "partitioned workers cannot mix mutable and readonly captures"
+
+private inductive Access where
+  | readonly | extent | editable
+  deriving BEq
+
 private def checkedStatements (fn : CheckedFunction) : Option (Array Stmt) :=
   match (functionDecl fn).body with | .statements body => some body | _ => none
 
 /-- Classify executable expressions from typing facts. A host field and a
     scalar record field have identical syntax but different authority. -/
-private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr) : Except String Unit := do
+private partial def pureExpr (types : TypeEnv) (fn : CheckedFunction) (e : Expr) (access := Access.readonly) : Except String Unit := do
   let bad := fun (site : Site) => failAt (α := Unit) fn.path site "S_UNSUPPORTED" "task control requires closed copyable values or an incoming readonly view"
   match e with
   | .literal .. | .boolean .. => pure ()
   | .name t =>
     let ty ← typeAt fn e
-    unless copyable types ty || (readonly ty && incoming fn t) do bad e.site
-  | .call _ args => for a in args do pureExpr types fn a
-  | .unary _ a | .propagate _ a => pureExpr types fn a
-  | .binary _ l r => pureExpr types fn l; pureExpr types fn r
+    unless copyable types ty || (readonly ty && incoming fn t) ||
+        (access == .editable && incomingEdit fn t) do bad e.site
+  | .call _ args => for a in args do pureExpr types fn a access
+  | .unary _ a | .propagate _ a => pureExpr types fn a access
+  | .binary _ l r => pureExpr types fn l access; pureExpr types fn r access
   | .field base f =>
     let ty ← typeAt fn base
+    if f.text == "len" && access != .readonly then
+      if let .name t := base then
+        if incomingEdit fn t then return
     if readonly ty && f.text == "len" then discard <| captureRoot fn base
     else unless types.isRecord ty && copyable types ty do bad f.toSite
-    pureExpr types fn base
+    pureExpr types fn base access
   | .index base _ index =>
-    unless readonly (← typeAt fn base) do bad e.site
-    discard <| captureRoot fn base
-    pureExpr types fn index
+    if access == .editable && (match base with | .name t => incomingEdit fn t | _ => false) then
+      pureExpr types fn index access
+    else
+      unless readonly (<- typeAt fn base) do bad e.site
+      discard <| captureRoot fn base
+      pureExpr types fn index access
   | .window .. | .spawn .. | .awaitTask .. | .matchValue .. => bad e.site
 
-private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) : Except String Unit := do
+private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : Array Stmt) (access := Access.readonly) : Except String Unit := do
   for stmt in body do
     match stmt with
-    | .bind _ _ e | .assign _ e | .unpack _ _ e | .assignField _ _ e => pureExpr types fn e
-    | .ret _ e => for a in e do pureExpr types fn a
+    | .bind _ _ e | .assign _ e | .unpack _ _ e | .assignField _ _ e => pureExpr types fn e access
+    | .ret _ e => for a in e do pureExpr types fn a access
     | .branch test yes no =>
-      pureExpr types fn test
-      pureBlock types fn yes
-      pureBlock types fn no
+      pureExpr types fn test access
+      pureBlock types fn yes access
+      pureBlock types fn no access
     | .loop test next | .count _ test next | .patternBind _ _ test next =>
-      pureExpr types fn test
-      pureBlock types fn next
+      pureExpr types fn test access
+      pureBlock types fn next access
+    | .store root index value =>
+      unless access == .editable do
+        failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable, owning or nested task operations"
+      unless incomingEdit fn root do
+        failAt fn.path root.toSite "S_UNSUPPORTED" "a mutable task may store only through its incoming edit Bytes formal"
+      pureExpr types fn index access
+      pureExpr types fn value access
     | .transfer _ => pure ()
     | .matchValue _ value arms =>
-      pureExpr types fn value
-      for arm in arms do pureBlock types fn arm.2.2
+      pureExpr types fn value access
+      for arm in arms do pureBlock types fn arm.2.2 access
     | _ => failAt fn.path stmt.site "S_UNSUPPORTED" "task control cannot reach mutable, owning or nested task operations"
 
 /-- Check the closed call graph of the parent setup, two workers and settled
@@ -111,7 +186,7 @@ private partial def pureBlock (types : TypeEnv) (fn : CheckedFunction) (body : A
 def validate (m : CheckedModule) : Except String Unit := do
   unless m.functions.any (·.effects.contains "spawn") do return
   let index := m.functions.foldl (fun (map : Std.HashMap String CheckedFunction) f => map.insert f.decl.name.text f) {}
-  let mut todo : Array (String × Site × String) := #[]
+  let mut todo : Array (String × Site × String × Bool) := #[]
   for fn in m.functions do
     let some body := checkedStatements fn | continue
     for offset in [:body.size] do
@@ -120,30 +195,44 @@ def validate (m : CheckedModule) : Except String Unit := do
       unless parentResult m.types fn.result do
         failAt fn.path group.toSite "S_TYPE" "task scope requires a scalar result and a singleton-zero error"
       let parsed ← scope fn.path group statements
-      let left ← captures m.types fn parsed.foreground
-      let right ← captures m.types fn parsed.child
-      if (!left.isEmpty || !right.isEmpty) && (left.size != 1 || left != right) then
-        failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in both workers"
+      let setup := body.extract 0 offset
+      let mutable := (partition? parsed).isSome
+      if let some p := partition? parsed then
+        partition m.types fn setup p
+        partitionCaptures m.types fn parsed.foreground
+        partitionCaptures m.types fn parsed.child
+        pureBlock m.types fn setup .extent
+        pureBlock m.types fn parsed.tail .editable
+      else
+        let left <- captures m.types fn parsed.foreground
+        let right <- captures m.types fn parsed.child
+        if (!left.isEmpty || !right.isEmpty) && (left.size != 1 || left != right) then
+          failAt fn.path group.toSite "S_UNSUPPORTED" "word readers require the same incoming Words root in both workers"
+        pureBlock m.types fn setup
+        pureBlock m.types fn parsed.tail
       discard <| sourceTarget fn parsed.foreground
       discard <| sourceTarget fn parsed.child
-      pureBlock m.types fn (body.extract 0 offset)
-      pureBlock m.types fn parsed.tail
-      for name in fn.calls do todo := todo.push (name,group.toSite,fn.path)
-  let mut seen : Std.HashSet String := {}
+      for name in fn.calls do todo := todo.push (name,group.toSite,fn.path,mutable)
+  let mut seen : Std.HashSet (String × Bool) := {}
   let mut i := 0
   while h : i < todo.size do
-    let (name,site,path) := todo[i]
+    let (name,site,path,mutable) := todo[i]
     i := i+1
-    if seen.contains name then continue
-    seen := seen.insert name
+    if seen.contains (name,mutable) then continue
+    seen := seen.insert (name,mutable)
     let some fn := index[name]? | failAt path site "S_UNSUPPORTED" s!"task worker '{name}' requires a closed Source body"
     let some body := checkedStatements fn | failAt path site "S_UNSUPPORTED" s!"task worker '{name}' requires a closed Source body"
     unless fn.effects.isEmpty && copyable m.types fn.result do
       failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "task worker must be effect-free with a copyable result"
+    let mut roots := 0
     for (param, (_,ty)) in (functionDecl fn).params.zip fn.params do
-      unless (param.mode == .value && copyable m.types ty) || (param.mode == .view && readonly ty) do
+      if mutable && param.mode == .edit && ty == .view .mutableBytes then roots := roots+1
+      else unless (param.mode == .value && copyable m.types ty) ||
+          (!mutable && param.mode == .view && readonly ty) do
         failAt fn.path param.name.toSite "S_UNSUPPORTED" "unsupported task worker formal"
-    pureBlock m.types fn body
-    for callee in fn.calls do todo := todo.push (callee,fn.decl.name.toSite,fn.path)
+    if roots > 1 then
+      failAt fn.path fn.decl.name.toSite "S_UNSUPPORTED" "a mutable task helper requires at most one edit Bytes root"
+    pureBlock m.types fn body (if mutable then .editable else .readonly)
+    for callee in fn.calls do todo := todo.push (callee,fn.decl.name.toSite,fn.path,mutable)
 
 end Vive.Surface.Concurrency

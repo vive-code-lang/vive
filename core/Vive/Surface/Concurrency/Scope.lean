@@ -16,6 +16,23 @@ structure Scope where
   tail : Array Stmt
   deriving Inhabited, Repr
 
+/-- A syntactic candidate only. Admission must establish the checked binding
+    identities and the unchanged canonical extent before lowering this shape. -/
+structure Partition where
+  leftRoot : Token
+  rightRoot : Token
+  leftPivot : Token
+  rightPivot : Token
+  extent : Token
+  deriving Inhabited
+
+def partition? (s : Scope) : Option Partition := do
+  let .call _ left := s.foreground | none
+  let .call _ right := s.child | none
+  let #[.window (.name l) _ (.literal _ 0) (.name p)] := left.filter fun e => e matches .window .. | none
+  let #[.window (.name r) _ (.name q) (.name n)] := right.filter fun e => e matches .window .. | none
+  return {leftRoot := l, rightRoot := r, leftPivot := p, rightPivot := q, extent := n}
+
 mutual
   private partial def occurrence (name : String) : Expr → Option Site
     | .name t => if t.text == name then some t.toSite else none
@@ -42,13 +59,18 @@ mutual
     | .transfer _ => none
 end
 
-private def checkCall (path : String) (observation : Token) (value : Expr) : Except String Unit := do
+private def checkCall (path : String) (observation : Token) (value : Expr) (partitioned := false) : Except String Unit := do
   let .call _ args := value | failAt path value.site "S_UNSUPPORTED" "a task worker must be a direct Source call"
   for arg in args do
     match arg with
     | .name t => if t.text == observation.text then
         failAt path t.toSite "S_SCOPE" "an observation cannot be captured by a worker"
     | .literal .. | .boolean .. => pure ()
+    | .window .. =>
+      unless partitioned do
+        failAt path arg.site "S_UNSUPPORTED" "task captures must be names or literals"
+      if let some site := occurrence observation.text arg then
+        failAt path site "S_SCOPE" "an observation cannot be captured by a worker"
     | _ => failAt path arg.site "S_UNSUPPORTED" "task captures must be names or literals"
 
 def scope (path : String) (group : Token) (body : Array Stmt) : Except String Scope := do
@@ -65,12 +87,15 @@ def scope (path : String) (group : Token) (body : Array Stmt) : Except String Sc
   if observed.text != obs.text then return ← bad observed.toSite "await must name this scope's observation"
   if obs.text == fg.text || obs.text == bg.text || fg.text == bg.text then
     failAt path bg.toSite "S_DUPLICATE" "the observation and worker result bindings must be distinct"
-  checkCall path obs child
-  checkCall path obs foreground
   let tail := body.extract 3 body.size
+  let parsed : Scope := {observation := obs, foregroundName := fg, childName := bg,
+    foregroundAnnotation := fgAnn, childAnnotation := bgAnn, foreground, child, tail}
+  let partitioned := (partition? parsed).isSome
+  checkCall path obs child partitioned
+  checkCall path obs foreground partitioned
   if tail.isEmpty then return ← bad group.toSite "scope must return after awaiting the child"
   if let some site := tail.findSome? (statementOccurrence obs.text) then
     return ← bad site "an observation cannot escape, be awaited twice, or start a nested task"
-  return ⟨obs, fg, bg, fgAnn, bgAnn, foreground, child, tail⟩
+  return parsed
 
 end Vive.Surface.Concurrency
