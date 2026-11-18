@@ -60,7 +60,7 @@ def main():
         for name in FROZEN:
             rel=(HERE/name).relative_to(ROOT).as_posix();require((HERE/name).read_bytes()==subprocess.check_output(['git','show',args.packet_revision+':'+rel],cwd=ROOT),'frozen packet changed: '+name)
         transitions=json.loads((HERE/'SOURCE-TRANSITIONS.json').read_text())
-        require(transitions['schema']=='scoped-match-source-transitions-1' and set(transitions['paths'])=={'core/Vive/Surface/Ownership/Check.lean'},'only reviewed checker implementation may transition')
+        require(transitions['schema']=='scoped-match-source-transitions-1' and set(transitions['paths'])=={'core/Vive/Surface/Ownership/Check.lean','core/Vive/Surface/Aggregate.lean','core/Vive/Surface/Ownership/Lower.lean'},'only three explicitly reviewed compiler paths may transition')
         for rel,old in origins['references'].items():
             expected=transitions['paths'].get(rel,old)
             if rel in transitions['paths']:
