@@ -20,9 +20,9 @@ from upstream.packages.pcm_headers import packages
 from upstream.registered_client import compile_recipe, link_client, overlay, registered_object
 
 
-def clients(stock, work, native):
+def clients(stock, work, native, providers=packages):
     objs, libs, probes = [], [], {}
-    for provider in packages:
+    for provider in providers:
         rel = Path(provider.caller + ".c")
         name = provider.feature
         source = overlay(stock, work, provider)

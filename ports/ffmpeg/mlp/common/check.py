@@ -41,9 +41,10 @@ def check(stock, checked, library, samples):
         assert decoded == pcm + bytes(padding)
         print(f"{codec}: {len(encoded)} encoded bytes and {len(pcm)} PCM bytes")
     if samples:
-        for path in [samples/"lossless-audio/luckynight-partial.mlp",
+        for path in [samples/"lossless-audio/luckynight-partial.mlp", samples/"lossless-audio/truehd_5.1.raw",
                      *sorted(p for p in (samples/"truehd").glob("*") if p.is_file())]:
-            frames = compare(["-i",path,"-f","framecrc","pipe:1"])
+            dialect = "mlp" if path.suffix == ".mlp" else "truehd"
+            frames = compare(["-f",dialect,"-i",path,"-f","framecrc","pipe:1"])
             print(path.name, len(frames.splitlines()), "framecrc lines")
 
 

@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
 from alac.decoder.fixtures import unhex
-from avutil.backptr.build import recipe
+from upstream.native_probe import recipe
 from upstream.avclient import client_link
 from ape.decoder.build import library
 from ape.decoder.cursor_oracle import build as corrected_stock
