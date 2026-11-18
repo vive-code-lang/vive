@@ -23,6 +23,20 @@ proc write_byte in data:mutbytes ok = err =
 end
 """
 cases = {
+    "nested-return-alias": ("""proc subject in data:mutbytes a?:mutbytes@data b?:mutbytes@data ok = a b err =
+  locals both:mutbytes
+  bytes.window both data 0 2 ?
+  bytes.window a both 0 1 ?
+  bytes.window b both 0 1 else bad
+  return ok
+bad:
+  fault""", "has a live mutable window"),
+    "publish-suspended-result": ("""proc subject in data:mutbytes a?:mutbytes@data b?:bytes@data ok = a b err =
+  bytes.window a data 0 1 ?
+  bytes.window b a 0 1 else bad
+  return ok
+bad:
+  fault""", "still borrows mutable result"),
     "direct-store": ("proc subject in data:mutbytes s:Position@data ok = err =\n  bytes.store data 0 1 ?", "has a live read span or reference"),
     "indirect-store": ("proc subject in data:mutbytes s:Position@data ok = err =\n  call write_byte data ?", "mutable byte call would bypass a live record position"),
     "other-descriptor": ("proc subject in a:mutbytes b:mutbytes s:Position@a ok = err =\n  call visit b s ?", "scoped record belongs to a different view"),

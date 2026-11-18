@@ -59,6 +59,10 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
   let origins ← declaredLoan d declared
   unless (src :: otherSources).all (CoveredBy.accepts s origins.roots) do
     throw s!"reference result '{slot.name}' must derive from '{String.intercalate "|" declared.roots}'"
+  -- Preserve the *immediate* descriptor while it is live. The declared
+  -- root establishes where this result may escape, but lending through
+  -- a temporary must also suspend the temporary until its last use.
+  if slot.ty.isByteView then return .fromOrigins src otherSources
   return .loan origins
 
 /-- A nested position retains the wrapper's exact view or its declared field
@@ -373,7 +377,13 @@ def Check.checkReturn (d : Proc) (s : Live) (ok : Bool) : Result Unit := do
     if let some named := arg.origins then
       let expected ← declaredLoan d named
       if d.liveOnExit ok arg && s[i]! != .loan expected then
-        throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
+        if arg.ty.isByteView && CoveredBy.accepts s expected.roots i then
+          for j in s[i]!.parents do
+            let parent := slotAt d j
+            if parent.ty == .mutbytes && parent.origins.isSome then
+              throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
+        else
+          throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"
     i := i + 1
   for localSlot in d.locals do
     unless localSlot.canForget || localSlot.byteSource.isSome do requireState d s i false

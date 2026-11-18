@@ -63,6 +63,36 @@ private def afterOccupancy (before : Occupancy) (state : Live) (op : Op) (includ
       | .read | .address => current
       | _ => current.set i (state[i]!.present == some true || (includePartitions && (state[i]! matches .partitioned _ true)))) (fun current _ => current)
 
+private def remainingParents (live : Live) (ending : List Nat) (parents : List Nat) : List Nat := Id.run do
+  let mut pending := parents
+  let mut visited : Std.HashSet Nat := {}
+  let mut kept := []
+  while !pending.isEmpty do
+    let parent := pending.head!
+    pending := pending.tail!
+    if visited.contains parent then continue
+    visited := visited.insert parent
+    if ending.contains parent then pending := live[parent]!.parents ++ pending
+    else kept := parent :: kept
+  return kept.reverse
+
+/-- An outgoing window keeps its immediate loans through the body. When
+    intermediate local descriptors expire, transfer their outstanding
+    result loans to the nearest surviving parents before ending them. -/
+private def retireWindows (results : List Nat) (live : Live) (op : Op) : Option Live := Id.run do
+  if results.isEmpty then return none
+  let ending ← match op with
+    | .endLoans slots => pure slots
+    | .drop i => pure [i]
+    | _ => return none
+  let mut updated := none
+  for i in results do
+    let parents := live[i]!.parents
+    if parents.any ending.contains then
+      if let first :: rest := remainingParents live ending parents then
+        updated := some ((updated.getD live).set! i (.fromOrigins first rest))
+  return updated
+
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
 private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
@@ -82,6 +112,8 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
   let entryBits := occupancyOf entry
   let entryLoans := if loanStates then PlaceLoans.ofState places slots entry else {}
   let mut work := [(0,entry,entryBits,entryBits,entryLoans)]
+  let returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
+    if arg.ty.isByteView && arg.origins.isSome then some i else none
   let mutableWindows := slots.any (fun slot => !slot.live && slot.ty == .mutbytes)
   let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
@@ -98,6 +130,10 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
       cleanup := if places.isSome then occupancyOf joined true else occupancy
       if loanStates then loans := PlaceLoans.ofState places slots joined
     if materialize || predecessorCount[pc]! > 1 then seen := seen.set! pc (some s)
+    if let .step op .. := code[pc]! then
+      if let some promoted := retireWindows returnedWindows s op then
+        s := promoted
+        loans := PlaceLoans.ofState places slots s
     snapshots := snapshots.set! pc (some (summarize pc s occupancy cleanup))
     match code[pc]! with
     | .ret ok => d.atInstruction pc (checkReturn d s ok)
