@@ -61,8 +61,7 @@ private structure Walk where
   else {c with compoundCountBody := false}
 
 @[noinline] private def loopBodyWalk (c : Walk) (flow : List Duty) (isCount : Bool) : Walk :=
-  {c with loops := some flow, iterationBody := c.loops.isNone, iterationAcquire := none,
-    compoundCountBody := isCount && c.loops.isNone}
+  {c with loops := some flow, iterationBody := c.loops.isNone, iterationAcquire := none, compoundCountBody := isCount && c.loops.isNone}
 
 @[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
   {c with expected}
