@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module private_query_results;
+import std.vector as vector;
+pub domain Mode = 0..7;
+pub domain Word = 0..18446744073709551615;
+pub sum Report { Hit(vector.Count,vector.Count,vector.Value), Absent(vector.Count,vector.Value), ReadFailed, OpenRefused, OperationRefused, Invalid }
+
+size(view vec)->vector.Count {
+  match vector.len(vec) { Ok(value) => { return value; } Err(_) => { return 0; } }
+}
+is_empty(view vec)->Bool { return size(vec)==0; }
+lookup(view vec,key:vector.Value)->vector.Search { return vector.find(vec,key); }
+
+same_pop(edit vec:vector.Vector,expected:vector.Value)->Result[vector.Done,vector.Done] {
+  match vector.pop(vec) {
+    Err(_) => { return Err(0); }
+    Ok(value) => { if value==expected { return Ok(0); } return Err(0); }
+  }
+}
+pub run(mode:Mode,key:Word,first:Word,second:Word)->Report {
+  capacity:vector.Count := 3;
+  if mode==0 { capacity = 0; }
+  if mode==1 { capacity = 4; }
+  if mode==6 { capacity = 2; }
+  match vector.init(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      broken := false;
+      if mode>=2 { match vector.push(vec,vector.Value(first)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && mode>=2 { match vector.push(vec,vector.Value(second)) { Ok(_) => {} Err(_) => { broken = true; } } }
+      if !broken && mode>=2 && mode<=5 {
+        third:vector.Value := 33;
+        if mode==4 { third = vector.Value(first); }
+        match vector.push(vec,third) { Ok(_) => {} Err(_) => { broken = true; } }
+      }
+      if broken { closed := vector.release(vec); return OperationRefused(); }
+      length:vector.Count := size(vec);
+      empty := is_empty(vec);
+      if empty!=(length==0) { closed := vector.release(vec); return Invalid(); }
+      found := false;
+      position:vector.Count := 0;
+      match lookup(vec,vector.Value(key)) {
+        ReadRefused => { closed := vector.release(vec); return ReadFailed(); }
+        Missing => {}
+        Found(index) => { found = true; position = index; }
+      }
+      after:vector.Count := size(vec);
+      still_empty := is_empty(vec);
+      if still_empty!=(after==0) { closed := vector.release(vec); return Invalid(); }
+      if after!=length { closed := vector.release(vec); return Invalid(); }
+      observed:vector.Value := 0;
+      if found {
+        match vector.get(vec,position) { Err(_) => { closed := vector.release(vec); return Invalid(); } Ok(value) => { observed = value; } }
+        if observed!=vector.Value(key) { closed := vector.release(vec); return Invalid(); }
+      }
+      if mode==7 { match vector.push(vec,33) { Ok(_) => {} Err(_) => { closed := vector.release(vec); return OperationRefused(); } } }
+      valid := true;
+      if mode>=2 && mode<=5 {
+       third:vector.Value := 33;
+       if mode==4 { third = vector.Value(first); }
+       match same_pop(vec,third) { Ok(_) => {} Err(_) => { valid = false; } }
+      }
+      if mode==7 { match same_pop(vec,33) { Ok(_) => {} Err(_) => { valid = false; } } }
+      if mode>=2 { match same_pop(vec,vector.Value(second)) { Ok(_) => {} Err(_) => { valid = false; } } match same_pop(vec,vector.Value(first)) { Ok(_) => {} Err(_) => { valid = false; } } }
+      match vector.pop(vec) { Err(_) => {} Ok(_) => { valid = false; } }
+      closed := vector.release(vec);
+      if !valid { return Invalid(); }
+      if found { return Hit(position,length,observed); }
+      return Absent(length,vector.Value(key));
+    }
+  }
+}

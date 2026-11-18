@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module private_lookup;
+import std.vector as v;
+
+lookup(view vec:v.Vector,key:v.Value)->v.Search { return v.find(vec,key); }
+
+pub run(cap:v.Count,item:v.Value,key:v.Value,filled:Bool)->v.Search {
+  match v.init(cap) {
+    Err(_) => { return ReadRefused(); }
+    Ok(vec) => {
+      if filled {
+        match v.push(vec,item) {
+          Err(_) => { closed:=v.release(vec); return ReadRefused(); }
+          Ok(_) => {}
+        }
+      }
+      result:=lookup(vec,key);
+      closed:=v.release(vec);
+      return result;
+    }
+  }
+}

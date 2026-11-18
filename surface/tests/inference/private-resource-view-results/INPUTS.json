@@ -1,0 +1,24 @@
+{
+  "schema": "private-view-query-results-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "f215eea25d782a40406bdf2c48479db75f0b2dc0368e61acae4beab97688114c",
+    "control/std/vector.vive": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+    "candidate/application.vive": "37fdb30f20c26ab18bb05e28f1b9a8a242f2da6df9a12627beace82cf7934c11",
+    "candidate/std/vector.vive": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+    "CASES.json": "db3af3f873085e6e676e29538c18fe8cff82f0f7314cdeed50919d9deac82cc5",
+    "REUSE.json": "8c61759367ea0561e99621930afc5be8ed061f93830a5bda85b5dbfa0aa3d7ce"
+  },
+  "dependencies": {
+    "surface/std/vector.vive": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "production_vendor_sha256": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+  "reuse_packet": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "old_case_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "old_case_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "no_compiler_execution": true
+}

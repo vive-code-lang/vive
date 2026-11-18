@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module private_empty;
+import std.vector as v;
+
+is_empty(view vec)->Bool {
+  match v.len(vec) {
+    Ok(length) => { return length==0; }
+    Err(_) => { return false; }
+  }
+}
+
+pub run(cap:v.Count,item:v.Value,filled:Bool)->Bool {
+  match v.init(cap) {
+    Err(_) => { return false; }
+    Ok(vec) => {
+      if filled {
+        match v.push(vec,item) {
+          Err(_) => { closed:=v.release(vec); return false; }
+          Ok(_) => {}
+        }
+      }
+      result:=is_empty(vec);
+      closed:=v.release(vec);
+      return result;
+    }
+  }
+}

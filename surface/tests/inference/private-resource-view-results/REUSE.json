@@ -1,0 +1,10 @@
+{
+  "schema": "private-view-query-results-reuse-1",
+  "original_revision": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "original_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "original_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "manual_rows_unchanged": true,
+  "difference": "Private scalar size Count, is_empty Bool and lookup flatnamed Search wrappers replace original direct calls; Bool consistency is checked before/after query, all contents/readback/outputs unchanged. Candidate removes exactly three explicit resource type annotations."
+}
