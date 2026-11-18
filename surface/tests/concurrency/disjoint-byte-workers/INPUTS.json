@@ -1,0 +1,35 @@
+{
+  "schema": "disjoint-byte-task-source-inputs-1",
+  "packet_revision": "2b9abe060a42ec48beae23c7a8805ca2325393fb",
+  "source_files": {
+    "source.vive": "6a8b14effafa3afaa4b027a036da3bf35d91248e5c3b18408b54ce229619d011",
+    "control.vive": "7ed87c65715bfca1542a047853c9ab6132b4bfb884e062747633fc67a845be35",
+    "CASES.json": "a4e5774b49cb6942f3904d4f3594d32bcd048c92bb5f587c8d9ecc4a3a8cb753",
+    "DRAFT-CASES.json": "c5d012770c9f5f930c68ed2ed36f4adfd381c8c3a13a671b8b8ec828b737df11",
+    "TRANSPORT.json": "e1ea6416ef9f3c98cf06ffc3e4beb3f342bc22e0bc27ef22b0d633f972edb93c"
+  },
+  "host_sha256": "6eb8236d175144721f5dad3e109189dd21b21d85b2bdef8a4b21dfc2d2dd3876",
+  "dependencies": {
+    "surface/tests/libraries/byte-stores/Reference.lean": "884708200e762b0053b24da5fa95662da27974af87c1e424cfea64423ab0b83e",
+    "core/bench/concurrency/linux_launch_actor.c": "9be3ba263337889c1e239c2535fb0221dd87cf6be5651c9e2972a1530e3fcc4a",
+    "core/bench/concurrency/linux_launch_actor.h": "ae5b6970529462177687e218a3d36761fbcdc356a55d37f57c9de6b3d53d9c2c",
+    "core/bench/concurrency/linux_thread_refusal.h": "35a54edf7da88a3689ee015ce5619676f76044e4f26f9f3fb08f78f11f2bc2ed"
+  },
+  "native_abi": {
+    "input": [
+      "mutbytes-pointer",
+      "size_t-length",
+      "uint64_t",
+      "uint64_t",
+      "uint64_t",
+      "uint64_t",
+      "uint64_t"
+    ],
+    "output": [
+      "uint64_t*",
+      "uint64_t*"
+    ],
+    "basis": "Root actual serial control native definition at control-unit.c: same Source mutableBytes ABI; no invented extern prototype"
+  },
+  "no_compiler_execution": true
+}
