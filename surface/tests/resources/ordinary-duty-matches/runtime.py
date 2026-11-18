@@ -109,7 +109,7 @@ def main():
             run(label+'-Core',[tools['vive'],'check',path])
         expected_api=dict(cases['api_literal']);expected_api['fingerprint']=hashlib.sha256(json.dumps(cases['api_literal'],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
         # Count the exact enumerated commands, including one explicit missing-grant refusal.
-        planned=3+2*len(models)+(1+len(entries))*len(clients)+len(cells)*(2*len(entries)+2+3*len(groups)+len(opts)*(1+len(rows)))+1
+        planned=3+2*len(models)+(1+len(entries))*len(clients)+len(cells)*(3*len(entries)+3*len(groups)+len(opts)*(1+len(rows)))+1
         limits=['Eight contextual histories repeated across treatments/call modes/optimizations give32Reference/64native observations, not more independent histories.',
             'Pure provider Core is rendered from provider inputs only and checked against ordinary public native provider shapes. It supplies values/faults, not physical event/count evidence.',
             'Exact existing observer performs real tmpfile/fclose callbacks; compare complete frozen events/finalizations/live/raw-word arrays. Legacy selectors3/4 name slots, not actual owner counts2/3.',
@@ -139,20 +139,22 @@ def main():
         for treatment,calls in cells:
             label=treatment+'-'+calls;directory=out/'native'/treatment/calls;directory.mkdir(parents=True)
             for entry in entries:emit(label+'-'+entry,clients[treatment],provider,entry,calls,directory/(entry+'.vive'))
-            combined=directory/'all.vive';combined.write_text(''.join('import '+entry+'.vive\n' for entry in entries));register(combined);run(label+'-combined-Core',[tools['vive'],'check',combined])
-            exports=directory/'exports';arguments=[tools['nativeC'],'export-many',combined,exports,*[value for entry in entries for value in [observer['exports'][entry]['core_export'],observer['exports'][entry]['c_symbol']]]]
-            if not denied:
-                refusal=[*arguments];refusal[3]=directory/'refused-exports';run('missing-existing-foreign-grant',refusal,expected=1)
-                diagnostic=report['commands'][-1]['stdout']+'\n'+report['commands'][-1]['stderr']
-                require('requires host trust for declaring module' in diagnostic and str(provider) in diagnostic and 'vstack408_' in diagnostic,'wrong missing-grant refusal');denied=True
-            run(label+'-native-export',[*arguments,'--trust-foreign-module',provider])
-            generated=[]
+            exports=directory/'exports';generated=[]
+            # Each emitted module owns private variants. Admit and export it
+            # independently; never merge or rewrite compiler-generated types.
             for entry in entries:
-                symbol=observer['exports'][entry]['c_symbol'];path=exports/(symbol+'.c');generated.append(path)
+                symbol=observer['exports'][entry]['c_symbol'];destination=exports/entry
+                arguments=[tools['nativeC'],'export-many',directory/(entry+'.vive'),destination,observer['exports'][entry]['core_export'],symbol]
+                if not denied:
+                    refusal=[*arguments];refusal[3]=directory/'refused-exports';run('missing-existing-foreign-grant',refusal,expected=1)
+                    diagnostic=report['commands'][-1]['stdout']+'\n'+report['commands'][-1]['stderr']
+                    require('requires host trust for declaring module' in diagnostic and str(provider) in diagnostic and 'vstack408_' in diagnostic,'wrong missing-grant refusal');denied=True
+                run(label+'-'+entry+'-native-export',[*arguments,'--trust-foreign-module',provider])
+                path=destination/(symbol+'.c');generated.append(path)
                 require(re.search(r'bool\s+'+re.escape(symbol)+r'\s*\(\s*(?:uint64_t\s+\w+\s*,\s*){2}(?:uint64_t\s*\*\s*\w+\s*,\s*)uint64_t\s*\*\s*\w+\s*\)\s*\{',path.read_text()),'actual two-input/two-output C definition differs')
             for path in exports.rglob('*'):
                 if path.is_file():register(path)
-            report['native_exports'].append(dict(treatment=treatment,calls=calls,combined=str(combined),files={str(path.relative_to(out)):stack.identity(path) for path in directory.rglob('*') if path.is_file()}));save()
+            report['native_exports'].append(dict(treatment=treatment,calls=calls,independent_modules=[str(directory/(entry+'.vive')) for entry in entries],files={str(path.relative_to(out)):stack.identity(path) for path in directory.rglob('*') if path.is_file()}));save()
             for entry,serialized,group in groups:
                 item=models[serialized];work=out/'reference'/treatment/calls/entry/item['key'];work.mkdir(parents=True)
                 path=work/'program.vive';emit(label+'-'+entry+'-'+item['key'],clients[treatment],item['path'],entry,calls,path)
