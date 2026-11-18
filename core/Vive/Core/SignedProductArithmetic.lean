@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 namespace Vive.Core.SignedProduct
 

@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! A private word can use 32-bit storage when every read of that word is
     insensitive to its upper bits. This is a use property, so an intervening

@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! Select exhausted compaction closes from their incoming control-flow edges. -/
 namespace Vive.Core.CursorClose

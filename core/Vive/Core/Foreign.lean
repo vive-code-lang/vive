@@ -1,7 +1,7 @@
 import Vive.Identifier
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Foreign.SlotEffects
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 namespace Vive.Core
 

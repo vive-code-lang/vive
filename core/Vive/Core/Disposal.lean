@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.CallEffects
 import Vive.Core.Requirements.Predicate
 

@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! Entry words that determine the state after one successful record. -/
 namespace Vive.Core.RecordReplay

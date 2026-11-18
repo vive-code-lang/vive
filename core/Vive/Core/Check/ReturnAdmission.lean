@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.Check.Effects
 import Vive.Core.Reference.Primitive
 

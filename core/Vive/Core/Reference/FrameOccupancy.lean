@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.Reference.ReturnInventory
 import Vive.Core.Check.Flow
 import Vive.Core.Check.SlotDeclarations

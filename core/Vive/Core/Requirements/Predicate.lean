@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Requirements.Structural
 import Vive.Core.IR.Operation
 
 /-! A type operation reduces to obligations on the parameters it actually observes. -/

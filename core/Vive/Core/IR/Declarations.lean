@@ -1,5 +1,4 @@
 import Vive.Source.Instruction
-import Vive.Analysis.Reachable
 import Vive.Core.Result
 import Vive.Core.IR.LoanOrigin
 import Vive.Core.IR.Assembly
@@ -197,71 +196,6 @@ def Record.orderFieldsAt (r : Record) (args : List Ty) : List Field :=
   let fields := r.fieldsAt args
   if r.hasOrderProjection then fields.filter (·.isOrderField) else fields
 
-/-- A structural permission either finishes here, follows a store's element,
-    or collects obligations from the fields of a nominal specialization. -/
-inductive ParamStep where
-  | done (params : List String := [])
-  | element (ty : Ty)
-  | fields (members : List Field)
-
-def ParamStep.children (step : Ty → Option ParamStep) (t : Ty) : Except String (List Ty) :=
-  match step t with
-  | none => .error ""
-  | some (.done _) => .ok []
-  | some (.element e) => .ok [e]
-  | some (.fields fs) => .ok (fs.map Field.ty)
-
-def ParamStep.parameters (step : Ty → Option ParamStep) (t : Ty) : List String :=
-  match step t with | some (.done ps) => ps | _ => []
-
-/-- Visit each reachable nominal specialization once, in field order.
-    A recursive edge contributes no additional leaf or requirement. -/
-def Ty.collectParams (step : Ty → Option ParamStep) (t : Ty) : Option (List String) :=
-  match step t with
-  | none => none
-  | some (.done ps) => some ps
-  | _ => (Analysis.Reachable.reachableFromRoots [t] (ParamStep.children step)).toOption.map
-      fun nodes => (nodes.flatMap (ParamStep.parameters step)).eraseDups
-
-def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (List String) :=
-  t.collectParams fun
-    | .boolean | .word | .octet | .fp _ | .host _ => some (.done [])
-    | .var n => some (.done [n])
-    | .named name args => do
-      let r ← records.find? (·.name == name)
-      guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
-        r.anchor.isNone && r.pairedFields.isNone)
-      return .fields (r.fieldsAt args)
-    | _ => none
-
-/-- Disposing a polymorphic value requires disposal of the parameters it
-    contains. A declared resource has no implicit disposer. -/
-def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
-    | .host _ | .boolean | .word | .octet | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
-    | .var n => some (.done [n])
-    | .buf e | .slots e | .compact e => some (.element e)
-    | .named name args => do
-      let r ← rs.find? (·.name == name)
-      if r.isResource then none else if r.isHostOwned then do
-        discard r.hostBinding
-        return .done []
-      else return .fields (r.fieldsAt args)
-
-def Ty.dropParams (rs : List Record) (ty : Ty) := ty.collectParams (Ty.dropStep rs)
-
-def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
-  | .named name [] => (rs.find? (·.name == name)).bind (·.hostBinding)
-  | _ => none
-
-/-- Store descriptors do not embed their element payload in the descriptor. -/
-def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
-  (t.collectParams fun
-    | .named name args =>
-      match rs.find? (·.name == name) with
-      | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
-      | none => some (.done [])
-    | _ => some (.done [])).isNone
-
 /-- Program-owned immutable bytes, interned alongside the checked procedures. -/
 structure ByteLiteral where
   data : Array UInt8
@@ -313,12 +247,6 @@ def Slot.addresses (slots : Array Slot) : Array (Nat × List Nat) := Id.run do
       | none => (i,[])
     addresses := addresses.push address
   return addresses
-
-def Slot.canForget (s : Slot) : Bool :=
-  s.derivedForget.isSome || (s.ty.useParams [] .forget).isSome
-
-def Slot.resolveUses (records : List Record) (s : Slot) : Slot :=
-  {s with derivedForget := if s.ty matches .named .. then s.ty.useParams records .forget else none}
 
 def Slot.byteLiteral (slot : Slot) : Option ByteLiteral :=
   match slot.byteSource with | some (.literal b) => some b | _ => none
@@ -431,46 +359,6 @@ inductive AmbientOp where
   | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
   | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision) | truncU32 (p : IEEE.Precision) | truncU64 (p : IEEE.Precision)
   deriving Repr, Inhabited
-
-def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
-  let [ty, name] := spelling.splitOn "." | none
-  let p : IEEE.Precision ← match ty with
-    | "f32" => some .binary32
-    | "f64" => some .binary64
-    | _ => none
-  match name with
-  | "from_u32" => some (.fromU32 p)
-  | "from_i32" => some (.fromI32 p)
-  | "from_u64" => some (.fromU64 p)
-  | "from_i64" => some (.fromI64 p)
-  | "from_f32" => if p == .binary64 then some (.convert .binary32 p) else none
-  | "from_f64" => if p == .binary32 then some (.convert .binary64 p) else none
-  | "add" => some (.binary p .add)
-  | "sub" => some (.binary p .sub)
-  | "mul" => some (.binary p .mul)
-  | "div" => some (.binary p .div)
-  | "mul_add" => some (.expression p (.binary .add (.binary .mul (.input 0) (.input 1)) (.input 2)))
-  | "lt" => some (.compare p .lt)
-  | "le" => some (.compare p .le)
-  | "gt" => some (.compare p .gt)
-  | "ge" => some (.compare p .ge)
-  | "eq" => some (.compare p .eq)
-  | "ne" => some (.compare p .ne)
-  | "sqrt" => some (.sqrt p)
-  | "fma" => some (.fma p)
-  | "rint" => some (.rint p)
-  | "trunc_i32" => some (.truncI32 p)
-  | "trunc_i64" => some (.truncI64 p)
-  | "trunc_u32" => some (.truncU32 p)
-  | "trunc_u64" => some (.truncU64 p)
-  | _ =>
-    if let some fn := IEEE.mathIndex? IEEE.integerMath name then
-      some (.expressionCall p (.mathInteger fn (.input 0)) .nativeCall)
-    else if let some fn := IEEE.mathIndex? IEEE.unaryMath name then
-      some (.expression p (.math1 fn (.input 0)))
-    else if let some fn := IEEE.mathIndex? IEEE.binaryMath name then
-      some (.expression p (.math2 fn (.input 0) (.input 1)))
-    else none
 
 def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
   | .expressionCall p formula .region | .expressionCall p formula .orderedRegion => do

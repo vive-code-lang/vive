@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.ControlFlow
 import Vive.Core.IR.Program
 
 /-! The caller lends the entry handles for the duration of a projected C call.

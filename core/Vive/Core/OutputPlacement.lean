@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Std.Data.TreeSet.Basic
 import Vive.Core.SlotUse
 

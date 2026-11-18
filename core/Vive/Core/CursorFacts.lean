@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 import Vive.Analysis.FactRules
 
 namespace Vive.Core.CursorBounds

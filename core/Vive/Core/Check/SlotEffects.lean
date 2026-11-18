@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.SystemViewCheck
 import Vive.Core.Check.PlaceState
 import Vive.Core.ValueInputs

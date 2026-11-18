@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.CLayout.Recursive
 
 namespace Vive.Core.Native

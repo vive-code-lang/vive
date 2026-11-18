@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! Observable scalar results of checked, straight-line return edges. -/
 namespace Vive.Core.TerminalWords

@@ -1,4 +1,4 @@
-import Vive.Core.IR
+import Vive.Core.IR.Program
 
 /-! A finite-network adapter can account for an endpoint separately and then
     check that its other live inputs contain only data the adapter understands. -/

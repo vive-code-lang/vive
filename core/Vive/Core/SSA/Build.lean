@@ -1,4 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.IR.Program
 import Vive.Core.SSA.Substitution
 import Vive.Core.ValueInputs
 import Vive.ControlFlow
@@ -266,3 +267,32 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
   return Graph.ofSites sites cfg.heads params values calls cfg.fixedInputs
 
 end Vive.Core.SSA
+
+namespace Vive.Core
+
+def CheckedProc.ofFrame (decl : Proc) (code : Array Instr) (cleanup : Cleanup)
+    (occupancy : Array Occupancy := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
+  ⟨decl, SSA.build decl code calls, cleanup, occupancy, [], false⟩
+
+def CheckedProc.ofCode (decl : Proc) (code : Array Instr) (unwind : Array (List Nat) := #[])
+    (occupied : Array Nat := #[]) (calls : SSA.Signatures := {}) : CheckedProc :=
+  .ofFrame decl code (.explicit unwind) (occupied.map Occupancy.narrow) calls
+
+/-- A control-flow or operand edit creates a new graph with new SSA bindings.
+    Certificates remain indexed by the exact checked procedure they describe. -/
+def CheckedProc.withCode (p : CheckedProc) (code : Array Instr)
+    (retained : String → List Nat := fun _ => []) : CheckedProc :=
+  {p with graph := SSA.build p.decl code p.graph.calls retained, excludesExplicitFault := false}
+
+/-- Targets that do not execute ISA instructions take the unchanged refusal
+    exit. Native optimization keeps the original opaque effect boundary. -/
+def Checked.declineAssembly (p : Checked) : Checked :=
+  {p with procs := p.procs.map fun proc =>
+    match proc.decl.nativeLeaf with
+    | some (.assembly _) =>
+      let decl := {proc.decl with nativeLeaf := none}
+      let live := decl.args.zipIdx.foldl (fun mask (s,i) => if s.live then mask ||| (1 <<< i) else mask) (0 : Nat)
+      CheckedProc.ofCode decl #[.ret false] #[[]] #[live] proc.graph.calls
+    | _ => proc}
+
+end Vive.Core

@@ -1,3 +1,4 @@
+import Vive.Core.Requirements.Structural
 import Vive.Core.Check.SlotEffects
 import Vive.Core.Check.LoanLiveness
 import Vive.Core.IR.Operands

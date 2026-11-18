@@ -1,3 +1,4 @@
+import Vive.Core.SSA.Build
 import Vive.Core.Optimize.Loops.Motion
 
 open Vive.Core Vive.Core.Loops
