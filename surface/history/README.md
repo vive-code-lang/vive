@@ -106,3 +106,8 @@ compiler, returned-match gates, unresolved broad regression and next action.
 All earlier owning, concurrency, inference, Fable and integration records remain
 in that snapshot and their owning guides. This is a context reorganization,
 not a new qualification, deletion of features or disposal of raw evidence.
+
+The completed `active_work.returned_match` field is also preserved at
+[`10721fd82`](https://github.com/vive-code-lang/vive/blob/10721fd8276e34cddd4aa508f1fd1ec2d7238a0a/surface/PROGRESS.json).
+Its exact pins remain historical; the current active checkpoint follows scalar
+value joins and links their own qualification guide.

@@ -4106,5 +4106,15 @@
       "bytes": 1575206,
       "source_revision": "596aa968f8764249ea82844578e0cac0650caba7"
     }
+  ],
+  "scalar-match-value-linux-20261118": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "scalar-match-value-linux-20261118.tar.gz",
+      "bytes": 384864,
+      "directory": ".research-cache/evidence/pattern-in-scope/scalar-match-value-linux-20261118",
+      "inventory": "docs/artifacts/inventories/scalar-match-value-linux-20261118.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

@@ -63,6 +63,12 @@ neutrality. There is no new compile-time, binary-size, token-efficiency or
 whole-agent gain claim. The broad incomplete regression
 [#459](https://github.com/vive-code-lang/vive/issues/459) remains open.
 
-Raw receipts are being retained as the combined scalar-match-value evidence
-group; publication and fresh restore verification must complete before claiming
-a durable release checkpoint.
+Raw receipts and exact selected Git inputs are retained in the verified
+[combined evidence summary](../../../docs/research/results/scalar-match-value-linux-20261118.json).
+The immutable private release contains nine members (384,864 payload bytes),
+217 raw captures and 108 exact source objects. Upload, fresh download, all-member
+identity checks, standard isolated restore and the optimized saved-byte reader
+all exit 0. The earlier IEEE transport integration smoke remains a separate
+historical observation in that asset. The first spec metadata parity failure
+and its correction are recorded as tool observations, distinct from raw process
+logs. Restore with `python3 scripts/artifacts.py restore scalar-match-value-linux-20261118 --from release`.

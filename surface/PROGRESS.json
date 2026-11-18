@@ -602,7 +602,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Scalar match values and finite numeric/effect gates pass; D278/C290 generated check0. Combined evidence/publication pending.",
+    "status": "Scalar match values and finite numeric/effect gates pass; D278/C290 check0 and combined release/freshrestore verification0. Ready for checkpoint push.",
     "current_Core": {
       "source_revision": "e3bd3309bedf9c873f058b7102e70523c24e278d",
       "build_exit": 0,
@@ -664,8 +664,9 @@
       "index": "surface/history/README.md"
     },
     "retention": {
-      "status": "pending combined release/fresh-download/standard-restore verification",
-      "group": "scalar-match-value-linux-20261118"
+      "status": "uploaded, fresh-downloaded, member-verified, isolated-standard-restore and optimized saved-reader all exit0",
+      "group": "scalar-match-value-linux-20261118",
+      "summary": "docs/research/results/scalar-match-value-linux-20261118.json"
     },
     "cleanup": {
       "owned_Cargo_outputs": false,
@@ -1204,6 +1205,15 @@
           "typed_ambient_integration"
         ],
         "note": "Completed/historical active fields retained exactly at this Git revision. Current gates and failures use their owning guides; no feature/fixture/evidence removed."
+      },
+      {
+        "revision": "10721fd8276e34cddd4aa508f1fd1ec2d7238a0a",
+        "path": "surface/PROGRESS.json",
+        "pointer": "/active_work",
+        "retired_active_work_fields": [
+          "returned_match"
+        ],
+        "reason": "Completed returned-match gate preserved at its exact prior checkpoint; current active context tracks scalar value joins."
       }
     ]
   },

@@ -29,8 +29,8 @@ No reader CSS/JS changed and no new browser coverage is claimed.
 
 ## Remaining gates
 
-The combined scalar-match evidence release is being prepared and verified;
-publication/restore status must be inspected before claiming durable retention.
+The combined scalar-match evidence release is uploaded and fresh-download/
+standard-restore/saved-reader verified, all exits 0 (group scalar-match-value-linux-20261118).
 It includes the separately pinned IEEE transport smoke at `2f52782fd` / `b87`,
 exit 0/3.151300 s. Last verified pushed revision remains `979bca524` until the
 next checkpoint push and Discord readback. Preserve all peer history.
@@ -43,7 +43,7 @@ Do not relabel it or repeatedly run blind full discovery.
 
 ## Next
 
-Finish evidence/publication for #461, notify the board, then continue the plan.
+Push the completed #461 checkpoint, notify the board, then continue the plan.
 The next candidate is pure scalar-outcome intermediates in numeric templates;
 it requires deliberate purity-profile design and frozen independent examples,
 not merely removing a syntax fence. Unchanged resource-duty joins remain separate.
