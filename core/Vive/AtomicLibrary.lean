@@ -1,3 +1,4 @@
+import Vive.Protocol.Types
 import Vive.Language
 import Vive.Publish
 
@@ -7,16 +8,6 @@ import Vive.Publish
 namespace Vive.AtomicLibrary
 
 open Publish (Raw Reader Ticket)
-
-inductive Ty where
-  | root | writer | reader | granted | observed
-  deriving DecidableEq, Repr
-
-inductive Op where
-  | publish (value : Nat)
-  | poll
-  | read
-  deriving Repr
 
 structure Local where
   cursor : Reader := {}

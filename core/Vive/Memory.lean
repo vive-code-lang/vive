@@ -1,3 +1,4 @@
+import Vive.Memory.Syntax
 import Std
 
 /-!
@@ -9,12 +10,6 @@ namespace Vive.Memory
 
 abbrev Address := Nat × Nat
 abbrev Layout := Array Nat
-
-structure Span where
-  alloc : Nat
-  start : Nat
-  len : Nat
-  deriving DecidableEq, Repr
 
 namespace Span
 
@@ -188,15 +183,6 @@ theorem word_bytes_ne {p : Placement} (hp : p.valid) {bits : Nat} (space : p.add
 
 end Placement
 
-inductive Mode where
-  | read | write
-  deriving DecidableEq, Repr
-
-structure Loan where
-  span : Span
-  mode : Mode
-  deriving DecidableEq, Repr
-
 /-- Exclusive access can read or write. Shared access can only read. -/
 def Loan.grants (l : Loan) (m : Mode) : Prop := l.mode = .write ∨ m = .read
 
@@ -220,19 +206,9 @@ theorem Loan.compatible_reborrow {a b c d : Loan} (hab : a.compatible b)
   · exact Or.inl (Span.disjoint_subspans sep hc.1 hd.1)
   · exact Or.inr ⟨hc.2.resolve_left (by simp [ha]), hd.2.resolve_left (by simp [hb])⟩
 
-inductive Action where
-  | load
-  | store (value : Nat)
-  deriving DecidableEq, Repr
-
 def Action.mode : Action → Mode
   | .load => .read
   | .store _ => .write
-
-structure Instr where
-  index : Nat
-  action : Action
-  deriving DecidableEq, Repr
 
 structure Event where
   addr : Address
@@ -273,13 +249,6 @@ theorem compatible_noRace {a b : Loan} {e f : Event} (h : a.compatible b)
   · have er := mode.resolve_left (by simp [ha])
     have fr := mode'.resolve_left (by simp [hb])
     simp [er, fr] at writes
-
-inductive Program where
-  | skip
-  | access (op : Instr)
-  | seq (first second : Program)
-  | fork (a : Loan) (left : Program) (b : Loan) (right : Program)
-  deriving Repr
 
 namespace Program
 

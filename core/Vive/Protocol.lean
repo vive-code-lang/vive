@@ -1,3 +1,4 @@
+import Vive.Protocol.Types
 import Std
 
 /-!
@@ -7,15 +8,6 @@ checker checks each endpoint independently against its side of a shared protocol
 -/
 
 namespace Vive.Protocol
-
-inductive Kind where
-  | word | bit
-  deriving DecidableEq, Repr
-
-inductive Value where
-  | word (n : UInt64)
-  | bit (b : Bool)
-  deriving DecidableEq, Repr
 
 def Value.kind : Value → Kind
   | .word _ => .word

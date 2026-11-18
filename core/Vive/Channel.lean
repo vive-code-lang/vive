@@ -1,3 +1,4 @@
+import Vive.Protocol.Types
 import Vive.Language
 import Vive.Protocol
 
@@ -11,14 +12,6 @@ namespace Vive.Channel
 
 open Protocol (Kind Value)
 open Language (Effect)
-
-inductive Side where | tx | rx
-  deriving Repr, DecidableEq
-
-structure Rights where
-  tx : Bool := false
-  rx : Bool := false
-  deriving Repr, DecidableEq
 
 namespace Rights
 
@@ -111,14 +104,6 @@ structure Local where
   owned : Rights
   last : Option Value := none
   status : Status := .ok
-  deriving Repr, DecidableEq
-
-inductive Op where
-  | send (blocking : Bool) (v : Value)
-  | recv (blocking : Bool) (kind : Kind)
-  | close (side : Side)
-  | matches (v : Value)
-  | wasClosed
   deriving Repr, DecidableEq
 
 private def bothOut (t : Rights) : Option (Option Rights × Option Rights) := some (some t, some t)
