@@ -5421,3 +5421,5 @@ Interface review at `4d36953ddcf0930d68d2302773187f7662d8fd90`: Review S-OUTCOME
 Interface review at `2a6e02076a3bf694e2b694b976d05c7369b54502`: Review S-OUTCOME-026 existing ordered duty snapshot/count permission, exact two historical adoptions and frozen real-resource controls
 
 Interface review at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`: Review S027 same-graph FailureScopes transport, exact compound policy sites and unchanged Core cleanup against frozen actors and runtime
+
+Interface review at `b406e97c0f79ce8c64a208442599f151012accfc`: Review S028 exact modular scope route, separate qualified Err cleanup correction, canonical worker finalizer and preserved default/count/while guards

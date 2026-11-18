@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.299 / contract 311.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.299 / contract 311.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `b406e97c0f79ce8c64a208442599f151012accfc`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4218,6 +4218,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/compound-failure-scopes/named-control.vive](../../surface/tests/resources/compound-failure-scopes/named-control.vive) |
 | [surface/tests/resources/compound-failure-scopes/record-candidate.vive](../../surface/tests/resources/compound-failure-scopes/record-candidate.vive) |
 | [surface/tests/resources/compound-failure-scopes/record-control.vive](../../surface/tests/resources/compound-failure-scopes/record-control.vive) |
+| [surface/tests/resources/modular-compound-scopes/CheckedRoute.lean](../../surface/tests/resources/modular-compound-scopes/CheckedRoute.lean) |
+| [surface/tests/resources/modular-compound-scopes/RawRoute.lean](../../surface/tests/resources/modular-compound-scopes/RawRoute.lean) |
+| [surface/tests/resources/modular-compound-scopes/candidate/entry.vive](../../surface/tests/resources/modular-compound-scopes/candidate/entry.vive) |
+| [surface/tests/resources/modular-compound-scopes/candidate/worker.vive](../../surface/tests/resources/modular-compound-scopes/candidate/worker.vive) |
+| [surface/tests/resources/modular-compound-scopes/control/entry.vive](../../surface/tests/resources/modular-compound-scopes/control/entry.vive) |
+| [surface/tests/resources/modular-compound-scopes/control/worker.vive](../../surface/tests/resources/modular-compound-scopes/control/worker.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

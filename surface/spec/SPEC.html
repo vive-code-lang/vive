@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.298 / contract 310<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171">f0ef9c9</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.299 / contract 311<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/b406e97c0f79ce8c64a208442599f151012accfc">b406e97</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -3163,7 +3163,8 @@ No new theorem, performance, size, token or whole-agent claim follows.</p>
 <strong>S-OUTCOME-027 - Compound joins in admitted failure scopes.</strong> Existing certified
 record/Result/named-outcome match sites MAY preserve keep/replace duties only
 through the successfully admitted standalone marked FailureScopes profile whose
-module-scope, count and loop-scope flags are false. The compiler MUST carry the
+module-scope, count and loop-scope flags are false. S028 separately extends
+only the module-scope flag while retaining count/loop denial. The compiler MUST carry the
 profile returned for that same original lexical graph from Frontend through
 Pipeline to Ownership. Every other entry route defaults to no permission;
 direct/package checks MUST retain the compound-policy fence without that route.
@@ -3181,8 +3182,8 @@ are introduced.</p>
 <p>Existing lexical admission remains mandatory: uniform policy within a function,
 private resource declarations, an enclosing exact Result error contract and the
 current no-incoming-owner/complete-propagation rules. Mixed policies, public
-resource graphs, excluded operation units and module/count/loop profiles gain
-no permission. Existing retained/pending/operand/product/owning/nested-outcome
+resource graphs, excluded operation units, modular profiles beyond S028 and
+count/loop profiles gain no permission. Existing retained/pending/operand/product/owning/nested-outcome
 restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
 and every-node/projected-base certificate remain unchanged. Pure aggregate-
 returning or record-argument helpers inside the subtree gain no authority.</p>
@@ -3208,6 +3209,49 @@ admission only; the new actors supply observable aggregate computations.
 Actual finalizer/liveness observations remain distinct from modeled custody,
 and scalar totals do not independently observe full tagged padding. No native
 correctness theorem, performance, token or whole-agent claim follows.</p>
+<p><a id="s-outcome-028"></a>
+<strong>S-OUTCOME-028 - Compound joins in admitted modular failure scopes.</strong> The S027
+route MAY retain its already-admitted marked profile when the original Source
+graph is modular. Only the additional module-scope exclusion is removed; count
+and loop-scope flags MUST still be false. The same successfully admitted original
+lexical Profile MUST travel through Frontend, Pipeline and Ownership. Direct or
+package routes without it continue to default deny. This trusted internal route
+fact is not an unforgeable token or independently validated certificate.</p>
+<p>All existing function/site/type/purity, ordinary finalizable-duty, exact nominal
+error/finalizer/producer-mask, actual caller limit and full ordered sameState
+checks remain mandatory. Whole-graph lexical validation still covers every
+loaded declaration, privacy, uniform policy per function, incoming-owner and
+operation exclusions, complete propagation and current budgets. This grants no
+public owning boundary, imported private-helper access, package artifact route,
+count/loop compound permission or new pending/retained/product/helper profile.</p>
+<p>Linked worker resource/finalizer identities MUST remain canonical to their
+actual defining module. A same-spelled root helper or a shared physical carrier
+MUST NOT retarget finalization or imply nominal equivalence. Selected public
+wrapper APIs expose only their closed scalar contracts; private Lease, finalizer,
+record and outcome declarations receive no public authority. Actual source maps
+MUST retain worker origins for its compound sites and private finalizers.</p>
+<p>An import boundary creates no second cleanup stack. Existing linked checked
+functions use complete failure/parent/ordered-scope snapshots, guarded ordinary
+Err/terminal <code>?</code>, keep/replace precedence and already-trapped raw cleanup.
+Settled duties cannot be finalized again. Frontend graph freshness and whole-
+unit expansion charging remain unchanged. The permission change itself is
+Check-only. A separate lowerer repair MUST recognize a resolved ordinary Err
+constructor by its constructor identity, including a qualified worker.Err, so
+already-admitted modular error returns take their intended cleanup path. This
+restores control behavior rather than granting new scope permission. Model,
+Core instructions, Source grammar, native ABI and provider dependencies do not
+change.</p>
+<p>The <a href="../tests/resources/modular-compound-scopes/PROPOSAL.md">proposal</a>,
+<a href="../tests/resources/modular-compound-scopes/API-SELECTION.json">selected API literals</a>,
+<a href="../tests/resources/modular-compound-scopes/ROUTE-NOTES.md">route controls</a> and
+<a href="../tests/resources/modular-compound-scopes/QUALIFIED.md">qualification</a> keep eight inherited manual expectations
+separate from new modular observations. Source-based default/count/loop controls
+must admit their own ordinary controls before candidate refusal is credited;
+they do not supply forged Profiles or qualify loop execution. The root Bool
+<code>finish</code> decoy must remain distinct from worker Lease cleanup. Scalar scores
+observe compound use but do not independently expose every inactive padding
+word. Standalone S027 receipts retain their original scope. No theorem,
+performance, size, token or whole-agent result follows.</p>
 <p><a id="s-infer-007"></a>
 <strong>S-INFER-007 - Numeric predicates with intrinsic Bool results.</strong> An explicit
 numeric template MAY return unshadowed intrinsic Bool instead of its numeric
@@ -7918,5 +7962,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: b406e97c0f79ce8c64a208442599f151012accfc -->
 </body></html>

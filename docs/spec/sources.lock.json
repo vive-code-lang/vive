@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f0ef9c9c55c0c0ef4d37c273b66d8e9bef6fb171",
+  "reviewed_commit": "b406e97c0f79ce8c64a208442599f151012accfc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3050,7 +3050,25 @@
     },
     {
       "path": "surface/tests/resources/compound-failure-scopes/record-control.vive"
+    },
+    {
+      "path": "surface/tests/resources/modular-compound-scopes/CheckedRoute.lean"
+    },
+    {
+      "path": "surface/tests/resources/modular-compound-scopes/RawRoute.lean"
+    },
+    {
+      "path": "surface/tests/resources/modular-compound-scopes/candidate/entry.vive"
+    },
+    {
+      "path": "surface/tests/resources/modular-compound-scopes/candidate/worker.vive"
+    },
+    {
+      "path": "surface/tests/resources/modular-compound-scopes/control/entry.vive"
+    },
+    {
+      "path": "surface/tests/resources/modular-compound-scopes/control/worker.vive"
     }
   ],
-  "review_reason": "Review S027 same-graph FailureScopes transport, exact compound policy sites and unchanged Core cleanup against frozen actors and runtime"
+  "review_reason": "Review S028 exact modular scope route, separate qualified Err cleanup correction, canonical worker finalizer and preserved default/count/while guards"
 }
