@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 from benchmarks.build import lake_for
-from surface.tests.native import export, load
+from surface.tests.native import Diagnostic, export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -37,6 +37,23 @@ class ResourceOutcomeSites(unittest.TestCase):
                             path = directory / (actor + '-' + treatment + '-' + mode + '.vive')
                             path.write_text(core)
                             self.core_admits(path)
+
+    def test_two_owner_outcome_site_refuses_after_admitting_scalar_control(self):
+        spec = json.loads((PACKET / 'TWO-OWNER.json').read_text())
+        rows = json.loads((ROOT / spec['base_fixture']).read_text())['rows']
+        text = next(row[spec['control_field']] for row in rows if row['id'] == spec['base_row'])
+        self.assertEqual(text.count(spec['insert_before']), 1)
+        text = text.replace(spec['insert_before'], spec['declaration'] + spec['insert_before'], 1)
+        self.assertGreaterEqual(text.count(spec['original_site']), spec['replace_count'])
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            library = self.provider(ROOT / 'surface/tests/resources/stack-four/library.vive', directory)
+            path = directory / 'two-owner.vive'
+            load(path, library, source=text)
+            candidate = text.replace(spec['original_site'], spec['replacement_site'], spec['replace_count'])
+            with self.assertRaises(Diagnostic) as caught:
+                load(path, library, source=candidate)
+            self.assertEqual(caught.exception.code, spec['expected_code'])
 
     def test_raw_analysis_and_mapping_only_shapes_do_not_authorize_a_site(self):
         result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',

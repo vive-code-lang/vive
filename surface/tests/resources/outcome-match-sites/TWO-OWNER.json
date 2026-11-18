@@ -1,0 +1,13 @@
+{
+  "schema": "resource-outcome-two-owner-refusal-1",
+  "base_fixture": "surface/tests/resources/record-match-sites/FENCES.json",
+  "base_row": "two-live-ordinary-record-site",
+  "control_field": "control",
+  "insert_before": "resource Lease using finish;",
+  "declaration": "sum TinyChoice { Have(Tiny), Empty }\n",
+  "original_site": "live_checked:Tiny := match scalar_probe(gate) { Ok(value) => value; Err(error) => Tiny(gate); };",
+  "replacement_site": "live_checked:TinyChoice := match scalar_probe(gate) { Ok(value) => Have(value); Err(error) => Empty(); };",
+  "replace_count": 1,
+  "expected_code": "S_UNSUPPORTED",
+  "reason": "Admit the unchanged ordinary scalar multi-owner control with the private sum declaration. Only the first run2 live site gains the outcome result; two ordinary live owners must remain outside the aggregate certificate."
+}
