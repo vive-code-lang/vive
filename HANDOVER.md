@@ -3,108 +3,82 @@
 Continue autonomously on shared main. No owner pause or active qualification
 hold is present. Root Shahzad/Codex owns tracked writes, index/HEAD, compiler
 builds, qualification and publication. Helpers prepare scratch patches only.
-Read `.local/LOCAL_AGENTS.md` for the non-secret private recovery pointer;
-credentials and private coordination history stay outside this repository.
+Read `.local/LOCAL_AGENTS.md` for the private recovery pointer; private state and
+credentials remain outside this publishable repository.
 
-## Current language work
+## Current delivered feature
 
-- S019/S020 preserve admitted ordinary resource duties and keep/replace scopes
-  at pure scalar match sites, with exact cleanup state and owner limits intact.
-- S021 adds resource-free closed record match results and complete word joins.
-- S022 infers a result only from one unique exact typed arm identity. Numeric
-  literals and bare alternatives cannot invent a nominal type. Known-context
-  checking, all-arm static checks and existing authority/ABI gates remain.
-- S023 selects existing closed copyable Result/named-outcome values. Shared
-  field/result predicates preserve scalar/record payloads, total widths 1..256,
-  vacant complete joins, selected active-field guards and zero inactive padding.
-  Resource/owner/private-carrier graphs and nested outcome payloads stay excluded.
+S-INFER-004 lets ordinary private monomorphic scalar helpers omit their result
+contract when one exact nominal type is discovered before ordinary body checking.
+Calls and returns share the existing watched solver cells. Parameters must be
+scalar values; public/provider/generic/non-scalar/access-mode contracts remain
+explicit. No authored effects or numeric nominal defaults are added. Existing
+explicit interface inheritance remains unchanged. All branches, traps, custody
+and public API/native gates still apply. Ground discovered helper signatures can
+anchor the existing S022 match lookup without recursively checking a body there.
 
-The root Python numeric prototype remains independent. No production compiler,
-full language/database parity, native refinement theorem or minimum whole-agent
-2x gain follows from these finite checks.
+Read the [qualification](surface/tests/inference/private-scalar-returns/QUALIFIED.md)
+and [paired Surface rule](surface/spec/SPEC.md#s-infer-004).
 
-## Current focused implementation
+## Checks and recovery pins
 
-S024 adds record-valued matches at internally certified resource sites with at
-most one ordinary local live duty and no duty policy. Scalar caller/scrutinee
-contracts and scalar helper roots stay unchanged; default numeric-template
-purity and resource-graph outcome refusals remain. Only Model/Check and focused
-tests changed; existing lowering is reused.
+Implementation/tools `acf336315cc0a6602af25b69b6dc61d433bbfe4c` builds all five
+tools with exit 0 in 130.090 seconds. Frozen packet `1e492f5a1` predates it;
+14 old-tools baseline commands pass their expected statuses. At `5cf2ecc69`,
+54 inference-focused methods pass (7.190 unittest seconds). At `dfdfc4f65`,
+15 resource/record methods pass (13.647 seconds), and all 270 runtime commands
+pass using those tools:
 
-Implementation/tools `be9905d6c` build all five tools with exit 0 (88.535 seconds).
-The initial 167-method run exposed a missing provider in a reused test fixture;
-a targeted rerun then lacked configured Lake. Test/context fixes preserve those
-failures; all 15 corrected targeted methods pass. Runtime at `b09afb4db` / those
-tools passes 72 commands, 16 Reference / 32 native observations and eight maps
-over four frozen contexts. Every native case closes A exactly once and leaves
-no live files; full words/trap sentinels agree. All eight ELFs are retired.
-Read the [qualification](surface/tests/resources/record-match-sites/QUALIFIED.md).
+- 48 Reference / 96 native observations repeat six manual main histories across
+  explicit/inferred, order, call-mode and optimization treatments.
+- Four package runs qualify the original route then reuse one cache for N/3,
+  Other/7 and restored N/3. The selected public API remains exact. Restoration
+  repeats the original state; there are two distinct cache histories.
+- Actual private contracts, checked Core, complete words, trap sentinel and
+  canaries agree. All 48 native outputs are retired (786,432 allocated bytes),
+  along with the owned package cache. No Cargo outputs were created.
+
+The original diagnostic forecast, replacement-test and package-wire receiver
+failures remain separate; additive corrections change no frozen value or compiler
+rule. A direct Lean probe before rebuilding dependencies used old signatures;
+the dependency-aware build above is the passing result. The first spec generation
+exposed an outdated checkpoint edition; synchronizing D291/C303 resolves it.
+One additional focused test confirms the inferred-helper match anchor (exit 0).
 Selected receipts persist in `.research-cache/evidence/` under
-`resource-record-sites-linux-20261118-local`. New full/archive refresh is deferred
-to a stable batch checkpoint, following the owner's implementation-first request.
-Paired D290/C302 static checks pass; no reader styling changed.
+`private-scalar-returns-linux-20261118-local`. Full/archive refresh is deferred
+to a stable batch. Paired D291/C303 static checks pass with 942 reviewed sources
+and 28 examples; no reader styling changed.
 
-## Previous broad checkpoint
+## Earlier delivered work
 
-Implementation/tools `ba910a1494bcb0a496184ab4040c1657fcbe4843` builds all five
-tools with exit 0 in 118.256 seconds. All 164 focused methods pass (exit 0) in 20.701 unittest
-seconds. Test-only direct parser import `89ddb5960` restores the standalone raw
-ownership/mapping authority check, exit 0; its first missing-import failure stays
-preserved separately.
+S019/S020 preserve ordinary duties and existing failure scopes at pure scalar
+match sites. S021/S022 add copyable record joins and exact grounded match-result
+inference. S023 adds closed copyable Result/named-outcome joins. S024 adds record
+joins beside at most one ordinary owner without a policy. Their independent
+qualification guides and retained groups keep original source/tool pins. S024
+was published at `be0a379fc`; merge `ba3b7fbc1` preserves Jeff's binary16/FFmpeg
+history through `e62b9fd94`, with separate build/focused/native intake receipts.
 
-At source `ecce7949b61f0a077bace6f953a9f98d49113d4a` / those tools:
+The latest broad full predates S024/private returns: source `ecce7949b` / tools
+`ba910a149`, 2,981 tests, zero failures/errors/skips and 8,943 complete events,
+actual suite/supervisor exit 0. Retained group
+[copyable-outcome-matches-linux-20261118](docs/research/results/copyable-outcome-matches-linux-20261118.json)
+includes its original failures and correction provenance. Do not relabel this as
+a fresh full for later features. Retain the active 2.7 GiB Lean build cache.
 
-- Runtime: 92 commands all 0; 32 Reference / 64 native pointer observations, 16 maps and
-  eight actual producer definitions over the same eight manual histories.
-  Three output words expose tags, active payload, padding and trap sentinels.
-  Scalar wrappers have Source/API/Core checks; the value-root route is unrun.
-- Fresh full: 2,981 tests, zero failures/errors/skips, actual suite/supervisor 0;
-  443.614 unittest/446.883207 supervised seconds. All 8,943 exact start/success/stop
-  events cover 2,981 unique IDs. No Cargo target was created.
-- All 16 runtime ELFs are retired (262,144 allocated bytes). The earlier eight
-  control ELFs and six separately pinned compiler-intake ELFs are also retired.
-  Retain the active 2.7 GiB Lean build cache for ongoing development.
+## Next implementation
 
-The old-gate baseline at `7fc892155` / tools `25a9184ef` passes 48 expected statuses
-(46 zero/two candidate refusals), 16 Reference / 32 native pointer control observations.
-The original three-command API spelling failure remains: public records enable
-existing qualified nominal names. Only the additive API table changed; no value,
-layout, trap or source expectation was rewritten.
+Publish this private-return checkpoint and verified board notice; update #434
+without closing its broader production/measurement scope. Continue with public
+numeric-scheme transport through compiled package interfaces/artifacts, currently
+unimplemented. The initial candidate is a self-contained all-T pure scheme with
+required definition payload, consumer-owned instances and existing dependency
+invalidation. Freeze independent two-client archive-only values and edit/restore
+before changing permission. Coordinate shared package paths with Jeff. Do not
+invent a generic native ABI or treat required bodies as optional optimization
+summaries. Use focused checks while implementing; group broad regression/archive
+work at stable checkpoints.
 
-Paired D289/C301 and both generated HTML editions maintain all 20 VC contracts,
-42 features and 24 resource profiles. The inventory retains 933 reviewed paths and
-26 grammar examples. No reader styling changed.
-
-## Evidence and integration
-
-Read the [outcome qualification](surface/tests/outcome-match-value/QUALIFIED.md) and [verified retained summary](docs/research/results/copyable-outcome-matches-linux-20261118.json).
-Group `copyable-outcome-matches-linux-20261118` preserves the original failures,
-corrected controls, new runtime/full and distinct pre-S023 compiler intake.
-Upload, fresh download, member/mode/hash checks, standard restore and optimized
-saved inspection each exit 0. The same eight contexts do not become new histories
-through repetition. Prior S020/S021/S022 evidence remains independently retained.
-
-Jeff's model/import refactor through `0c8e1108e` is preserved by merge `25a9184ef`.
-Later FFmpeg-only work through `cc6b3dd13` is preserved in merge `2a6a84db5`.
-Compiler-source diff is empty and the three watched executable hashes match the
-completed runtime. Its 60 port paths and peer app results keep their own scope;
-no compiler rebuild or application-baseline repeat was needed for that merge.
-
-## Next
-
-Publish the focused S024 checkpoint and verified board notice, close bounded
-issue #471, then continue main feature implementation. Use targeted checks while
-building; group broad regressions and archive work at stable checkpoints. Keep
-the previous 2,981-test full at its own pins, not as a new S024 result. Larger
-owner/policy/result profiles require their own independent controls. No owner
-pause is active; continue autonomously.
-
-## Compiler integration replay
-
-Merge `ba3b7fbc1` preserves Jeff's binary16 and FFmpeg history through
-`e62b9fd94`. All five tools rebuild with exit 0 in 349.650 seconds.
-The 15 targeted methods pass (exit 0, 5.817 unittest seconds). The same runtime
-receiver, frozen four histories and Model/Check implementation `be9905d6c`
-pass 72 commands, 16 Reference / 32 native observations and eight maps using
-source/tools `ba3b7fbc1`. Eight additional owned ELFs are retired. These
-are integration repetitions, not new histories or a new full-suite result.
+No production compiler, complete language/database parity, native refinement
+proof, performance/size improvement or minimum whole-agent 2x gain follows from
+these finite checks. The root Python numeric control remains independent.
