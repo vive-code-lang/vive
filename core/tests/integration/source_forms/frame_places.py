@@ -30,6 +30,51 @@ def run_cases(path, name, work, cases=CASES):
         assert exported(x, ctypes.byref(value)) and value.value == expected, (name, x, value.value)
 
 
+def imported_split(work):
+    bridge = work/'bridge.vive'
+    bridge.write_text("""import frame_places.vive
+places: word
+fn select_pair(val x) -> low high ! low
+  low, high = split(x)?
+""")
+    frame = work/'consumer.vive'
+    frame.write_text("""frame module consumer;
+import "bridge.vive";
+proc consume(val x:word, out?:word) ok(=,out) err(=) {
+  let low:word, high:word;
+  invoke select_pair(..) -> both, one;
+both:
+  return ok(out = high -% low);
+one:
+  return ok(out = low);
+}
+""")
+    inline = work/'inline.vive'
+    inline.write_text("""import consumer.vive
+proc observe in val x:word out?:word ok = out err =
+  surface frame {
+    invoke consume(..) ?;
+    return ok;
+  }
+end
+""")
+    value = work/'value.vive'
+    value.write_text("""import inline.vive
+proc apply in val x:word out?:word ok = out err =
+  surface {
+    return observe(x);
+  }
+end
+""")
+    run_cases(value, 'apply', work)
+    snapshot = work/'split.vir'
+    opt = [BIN/'vive', 'opt']
+    subprocess.run([*opt, 'repro', value, 'apply', '--out', snapshot], check=True)
+    bridge.unlink()
+    obs = subprocess.check_output([*opt, 'replay', snapshot, 'apply', '--emit', 'reference', '--', '0'])
+    assert json.loads(obs)['result'] == 7
+
+
 def mixed_calls(work):
     path = work/'mixed.vive'
     path.write_text("""module mixed;
@@ -52,18 +97,57 @@ pub main(x:Word)->Word { return twice(x); }
     assert refused.returncode and b"y" in refused.stderr
 
 
+def edit_origins(work):
+    provider = work / 'counter.vive'
+    provider.write_text('fn bump(edit cursor:word) -> next:word\n'
+                        '  cursor = cursor +% 1\n'
+                        '  return cursor\n'
+                        'fn update(counts:mutbytes) -> status:word\n'
+                        '  counts[0] = 1\n'
+                        '  return 0\n')
+    client = work / 'client.vive'
+    source = 'import counter.vive\nfn entry(start:word) -> out:word\n'
+
+    def refusal(body):
+        client.write_text(source + body)
+        result = subprocess.run([BIN/'vive', 'check', client], capture_output=True, text=True)
+        assert result.returncode == 1, result
+        return result.stderr
+
+    message = refusal('  return bump(start)\n')
+    assert 'client.vive:3:15' in message and 'counter.vive:1:' in message, message
+    assert 'edit cursor' in message and 'edit start' in message and 'val start' in message, message
+    # Physical forwarding has no argument marker. The checked graph supplies the write site.
+    message = refusal('  invoke bump(start, out) ?\n  return out\n')
+    assert 'counter.vive:2' in message and 'edit start' in message, message
+
+    client.write_text(source.replace('(start:', '(val start:') + '  return bump(edit start)\n')
+    result = subprocess.check_output([BIN/'vive', 'run', client, 'entry', '41'])
+    assert json.loads(result) == {'status': 'ok', 'result': 42}
+
+    source = 'import counter.vive\nfn entry(counters:mutbytes) -> out:word\n'
+    message = refusal('  return update(edit counters)\n')
+    assert 'counts:mutbytes' in message and "Remove 'edit'" in message, message
+
+
 def package_calls(work):
     project = work/'packet'
     shutil.copytree(CORE/'tests/integration/packages/mixed',project)
     (project/'policy.vive').write_text("""frame module packet;
 proc valid(input:bytes, val index:word, answer?:word) ok(input,index,answer) err(input,index) {
   let value:word;
-  invoke read(input,index,value) -> found, short;
+  invoke packet.read(..) -> found, short;
 found:
   return ok(answer = value != 0);
 short:
   return ok(answer = 0);
 }
+""")
+    # Forward by interface names across languages, independent of the reader's locals.
+    (project/'reader.vive').write_text("""implements read in src offset decoded?
+  bytes.read decoded src offset u32le ?
+  return ok
+end
 """)
     for data, expected in [('01000000',1),('01',0)]:
         response = subprocess.check_output([CORE.parent/'vive','package','run',project,
@@ -84,6 +168,8 @@ def main():
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)
+        edit_origins(work)
+        imported_split(work)
         mixed_calls(work)
         package_calls(work)
         # Consuming an affine input on both paths invalidates a later release.

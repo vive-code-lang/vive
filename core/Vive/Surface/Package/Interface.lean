@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Declarations
+import Vive.Source.Visibility
 import Lean.Data.Json.FromToJson
 
 namespace Vive.Surface.Package
@@ -38,6 +39,8 @@ structure Interface where
   members : Std.HashMap String Member := {}
   order : Array String := #[]
   forwards : Std.HashMap String Decl := {}
+  /-- Lexical provenance, including file-private helpers, retained only during source admission. -/
+  procedureSites : Std.HashMap String (String × Site) := {}
   privateFinalizers : Array String := #[]
   core : Std.HashMap String String := {}
   imports : Std.HashMap String String := {}
@@ -45,6 +48,26 @@ structure Interface where
   deriving Inhabited
 
 def Interface.origin (m : Interface) := m.package ++ "/" ++ m.name
+
+def Interface.noteProcedure (m : Interface) (name path : String) (site : Site) (isPrivate : Bool) : Interface :=
+  if isPrivate && m.procedureSites.contains name then m
+  else {m with procedureSites := m.procedureSites.insert name (path,site)}
+
+def Interface.procedureSite (m : Interface) (name : String) : String × Site :=
+  m.procedureSites.getD name (m.path,Site.atPosition 0 0)
+
+/-- A shared signature takes precedence over file-private declarations of the same name. -/
+def Interface.privateSite? (m : Interface) (name : String) (external : Bool) : Option (String × Site) :=
+  match m.members[name]? with
+  | some f => if external && !f.public then some (m.procedureSite name) else none
+  | none =>
+    if m.core.contains name || m.forwards.contains name || m.types.contains name then none
+    else m.procedureSites[name]?
+
+def Interface.checkVisibility (m : Interface) (name caller : String) (site : Site) (external : Bool) : Result Unit := do
+  if let some (path,decl) := m.privateSite? name external then
+    let atDecl := if decl.line == 0 then path else s!"{path}:{decl.line}:{decl.column}"
+    failAt caller site "S_VISIBILITY" (Source.privateMemberMessage "procedure" (m.name ++ "." ++ name) atDecl)
 
 def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
@@ -61,6 +84,7 @@ def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (b
     match d.value with
     | .implements .. | .projection .. => continue
     | .function f =>
+      m := m.noteProcedure d.name.text path d.name.toSite (!d.isPublic)
       if body && !d.isPublic then continue
       if !body && !(f.body matches .signature) then
         failAt path d.name.toSite "S_SIGNATURE" "a package interface declares procedures without bodies"
@@ -257,8 +281,8 @@ private partial def forwarded (scope : Scope) (m : Interface) (name : String) :
   let some targetName := m.imports[qualifier]? | throw s!"{m.path}:{t.line}: qualification requires an import of {qualifier}"
   let owner ← scope.module? targetName
   modify fun s => {s with active := s.active.insert key}
+  owner.checkVisibility callee (m.procedureSite name).1 t.toSite true
   let target ← forwarded scope owner callee
-  unless target.public do throw s!"{m.path}:{t.line}: unknown or private member {t.text}"
   let bound := Std.HashSet.ofList (bindings.toList.map (·.1.text))
   let mut params := #[]
   for p in target.params do

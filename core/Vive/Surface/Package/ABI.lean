@@ -49,10 +49,12 @@ private def exitName (names : Array String) := Source.Exit.mk false names.toList
 def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
   let symbol := memberName m.package m.name f.name.text
   let ty := env.signatures[symbol]!
-  let site := s!"{m.path}:{f.name.line}: {m.name}.{f.name.text}"
+  let site := s!"{(m.procedureSite f.name.text).1}:{f.name.line}: {m.name}.{f.name.text}"
   let mut formals := #[]
   let mut inputGroups := #[]
   let mut live := #[]
+  let mut edits := #[]
+  let mut consumed := #[]
   let mut contracts := #[]
   for ((n,t),mode) in ty.params.zip ty.modes do
     contracts := contracts ++ ranges env t formals.size "entry"
@@ -60,7 +62,8 @@ def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
     formals := formals ++ slots
     let names := slots.map (·.name)
     inputGroups := inputGroups.push names
-    if mode != .take then live := live ++ names
+    if mode == .edit then edits := edits ++ names
+    if mode == .take then consumed := consumed ++ names else live := live ++ names
   let mut outputs := #[]
   let mut yes := live
   let mut no := live
@@ -104,7 +107,9 @@ def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
         payload := payload ++ (physical env field.type p.text false false).map (·.name)
       if edge == "ok" then yes := live ++ edgeSlots else no := live ++ edgeSlots
       projections := projections.push (⟨edge == "ok",a.ordinal,payload⟩ : ExitProjection)
-  let frame : Source.Signature := {entry := formals.toList.map .slot,ok := exitName yes,err := exitName no}
+  let logical : Source.LogicalCall := ⟨edits.toList,consumed.toList,
+    (yes.extract live.size yes.size).toList,(no.extract live.size no.size).toList⟩
+  let frame : Source.Signature := {entry := formals.toList.map .slot,ok := exitName yes,err := exitName no,logical := some logical}
   return ⟨{name := symbol,frame,inputs := inputGroups,outputs,isPrivate := false,
             checkedInputs := true,exits := if f.exits.isEmpty then none else some projections},
           ⟨symbol,site,contracts.toList,!f.exits.isEmpty,f.effects.any (·.text == "spawn")⟩⟩

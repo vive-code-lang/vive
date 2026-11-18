@@ -15,6 +15,19 @@ from manifest import closure, encode
 def contracts(image):
     index = {}
     bound = {target for _, row in image["methods"] for target in method_targets(row)}
+    # A mode or result-order edit can change a caller's lowering without
+    # changing the provider's checked physical frame.
+    logical_calls = {}
+    vocabulary = []
+    for module in image["headers"]:
+        for d in module["declarations"]:
+            words = d["header"]["words"]
+            proc = d.get("procedure")
+            if proc:
+                if words[0] != "private" and (logical := proc["frame"].get("logical")):
+                    logical_calls[proc["name"].partition("<")[0]] = logical
+            elif words[0] not in ("import", "record", "resource", "variant"):
+                vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     for m in image["members"]:
         if "requiredReadOnly" not in m["signature"]:
             raise ValueError("package lacks logical readonly admission metadata; rebuild it with the current compiler")
@@ -23,6 +36,8 @@ def contracts(image):
             raise ValueError("client signature lacks logical readonly admission metadata; rebuild it with the current compiler")
         if s["isPrivate"] and s["name"] not in bound:
             continue
+        if s["name"] in logical_calls:
+            s["logicalCall"] = logical_calls[s["name"]]
         for field in ("body", "labels", "locals", "location", "cold"):
             s.pop(field, None)
         s["args"] = [dict(a, location=None) for a in s["args"]]
@@ -32,13 +47,6 @@ def contracts(image):
                                      m["abi"]["readOnly"], obligations]
     for r in image["records"]:
         index["type/" + r["name"]] = r
-    # Layout definitions and method bindings also affect lexical resolution.
-    vocabulary = []
-    for module in image["headers"]:
-        for d in module["declarations"]:
-            words = d["header"]["words"]
-            if d.get("procedure") is None and words[0] not in ("import", "record", "resource", "variant"):
-                vocabulary.append([module["file"], words, [line["words"] for line in d["body"]]])
     index["vocabulary"] = vocabulary + image["slices"]
     index["bindings"] = image["methods"]
     for name, module in image.get("logical", {}).items():
@@ -59,7 +67,11 @@ def dependencies_of(product, available):
         for _, row in methods:
             for target in method_targets(row):
                 used.update(("impl/" + target, "proc/" + target))
-    return {name: value for name, value in available.items() if name in used}
+    observed = {name: value for name, value in available.items() if name in used}
+    for name in product["missingCalls"]:
+        key = "proc/" + name
+        observed[key] = available.get(key)
+    return observed
 
 
 def public_contracts(index, providers):
@@ -121,9 +133,12 @@ class Visibility:
                     self.first[name] = value
             self.native.update(facts)
 
-    def independent(self, names=()):
+    def independent(self, product=None):
         with self.lock:
-            return self.simple and self.names.isdisjoint(names)
+            if not self.simple or product is None:
+                return self.simple
+            names = (m["signature"]["name"] for m in product["image"]["members"])
+            return self.names.isdisjoint(names) and self.names.isdisjoint(product["missingCalls"])
 
     def needs_environment(self, package, old, used, observed, changed):
         if not package.dependencies:
@@ -261,8 +276,7 @@ def admit(packages, compiler, compiler_id, store, work, stats):
                                 standalone = json.loads(dest.read_bytes())
                             except ValueError:
                                 standalone = None
-                            if standalone is None or not visibility.independent(
-                                    m["signature"]["name"] for m in standalone["image"]["members"]):
+                            if standalone is None or not visibility.independent(standalone):
                                 independent = False
                                 load_environment()
                                 req["imports"] = [images.admission_path(d) for d in deps]

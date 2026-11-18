@@ -111,6 +111,29 @@ def package_framed_peer(tmp):
         'status':'ok','result':42}
 
 
+def package_generated_peer(tmp):
+    project = tmp / 'generated'
+    project.mkdir()
+    (project/'vive.toml').write_text('[package]\nname="neighbors"\nversion="1"\n'
+        '[[module]]\nname="math"\ncore=["ops.vive"]\n'
+        '[[module]]\nname="user"\ncore=["user.vive"]\n[exports]\n"user.score"="vive_score"\n')
+    (project/'family.vive').write_text("""family Pair(name)
+  places: word
+  fn {name}_pair(?second, x, ?first) -> first second
+    first = x
+    second = x +% 1
+""")
+    (project/'ops.vive').write_text('import family.vive\nnamespace lane\ninstantiate Pair(next)\n')
+    (project/'user.vive').write_text("""import math as m
+places: word
+fn score(x) -> out
+  a, b = m.lane_next_pair(x)?
+  out = 10 *% a +% b
+""")
+    assert command('run', project, tmp/'neighbors-cache', '--entry', 'user.score', '--inputs', '3') == {
+        'status': 'ok', 'result': 34}
+
+
 def framed_windows(tmp):
     """A window has its own extent. Its lifetime ends on either call exit."""
     source = tmp/'windows.vive'
@@ -187,6 +210,7 @@ def main():
         framed_calls(tmp)
         framed_call_graph(tmp)
         package_framed_peer(tmp)
+        package_generated_peer(tmp)
         framed_windows(tmp)
         checked_offsets(tmp)
         p=tmp/'lib'

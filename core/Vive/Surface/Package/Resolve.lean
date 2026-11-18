@@ -38,15 +38,23 @@ def Names.local (ctx : Names) (name : String) : String := Id.run do
   if ctx.owner.types.contains name || ctx.owner.members.contains name then return memberName ctx.owner.package ctx.owner.name name
   return ctx.owner.core.getD name name
 
+private def Names.qualifiedModule (ctx : Names) (qualifier : String) (site : Site) : Result Interface := do
+  if qualifier == ctx.owner.name then return ctx.owner
+  let some key := ctx.owner.imports[qualifier]? | failAt ctx.file site "S_IMPORT" s!"module {qualifier} is not imported"
+  ctx.scope.module? key
+
+def Names.hiddenProcedure? (ctx : Names) (n : String) : Option (String × Site) := do
+  let (qualifier,name) ← qualified n
+  let owner ← (ctx.qualifiedModule qualifier (Site.atPosition 0 0)).toOption
+  owner.privateSite? name (owner.origin != ctx.owner.origin)
+
 def Names.resolve (ctx : Names) (t : Token) : Result Token := do
   if t.text.startsWith "mixed_" && ctx.local t.text == t.text then
     failAt ctx.file t.toSite "S_VISIBILITY" s!"unknown or private member {ctx.owner.name}.{t.text}"
   let some (qualifier,name) := qualified t.text | return {t with text := ctx.local t.text}
-  let module ← if qualifier == ctx.owner.name then pure ctx.owner else do
-    let some key := ctx.owner.imports[qualifier]? | failAt ctx.file t.toSite "S_IMPORT" s!"module {qualifier} is not imported"
-    ctx.scope.module? key
-  if let some f := module.members[name]? then
-    if module.origin != ctx.owner.origin && !f.public then throw s!"{ctx.file}:{t.line}: {module.name}.{name} is private"
+  let module ← ctx.qualifiedModule qualifier t.toSite
+  module.checkVisibility name ctx.file t.toSite (module.origin != ctx.owner.origin)
+  if module.members.contains name then
     return {t with text := memberName module.package module.name name}
   if let some d := module.types[name]? then
     if module.origin != ctx.owner.origin && !d.isPublic then throw s!"{ctx.file}:{t.line}: {module.name}.{name} is private"

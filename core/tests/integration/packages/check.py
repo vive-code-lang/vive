@@ -225,6 +225,71 @@ end
         assert fn(b"A", 1, ctypes.byref(value)) and value.value == ord("A")+1+2
 
 
+def namespace_lookup(work):
+    steps, caller, cache = work/"steps", work/"lane", work/"lane-cache"
+    for pkg in (steps, caller):
+        pkg.mkdir()
+        (pkg/"vive.toml").write_text(f'[package]\nname="{pkg.name}"\nversion="1"\n')
+    with (caller/"vive.toml").open("a") as f:
+        f.write('[dependencies]\nsteps={path="../steps"}\n')
+    (caller/"lib.vive").write_text("""places: word
+private fn step(x) -> value = x +% 1
+namespace lane
+fn observe(x) -> value = step(x)?
+""")
+
+    def observe(cache):
+        return invoke(caller, cache, "run", "--entry", "lane_observe", "--inputs", "9")["result"]
+
+    lib = steps/"lib.vive"
+    lib.write_text("places: word\nfn other(x) -> value = x\n")
+    assert observe(cache) == 10
+    lib.write_text(lib.read_text() + "fn lane_step(x) -> value = x +% 2\n")
+    assert observe(cache) == observe(work/"lane-cold") == 11
+
+
+def logical_results(work):
+    provider, app, cache = work/"update", work/"counter", work/"counter-cache"
+    provider.mkdir()
+    app.mkdir()
+    (provider/"vive.toml").write_text('[package]\nname="update"\nversion="1"\n')
+    step = provider/"lib.vive"
+    step.write_text("""places: word
+fn step(?right, edit count, ?left) -> left right ! left
+  count +%= 1
+  left = count
+  guard count < 10
+  right = 7
+""")
+    (app/"lib.vive").write_text("""places: word
+fn observe(n) -> first second count
+  count = n
+  first, second = 3, 5
+  on fail return
+  first, second = step(edit count)?
+""")
+    manifest = '[package]\nname="counter"\nversion="1"\n[exports]\nobserve="vive_observe"\n[dependencies]\n'
+    invoke(provider, cache, "pack", "-o", work/"update.vpkg")
+    for mode, dependency in (("source", 'path="../update"'), ("archive", 'artifact="../update.vpkg"')):
+        (app/"vive.toml").write_text(manifest + 'update={' + dependency + '}\n')
+        out = work/(mode+"-counter.so")
+        invoke(app, cache, "build", "-o", out)
+        fn = ctypes.CDLL(str(out)).vive_observe
+        word = ctypes.c_uint64
+        fn.restype = ctypes.c_bool
+        for n, expected in [(1, (2, 7, 2)), (9, (10, 5, 10))]:
+            fields = [word() for _ in expected]
+            assert fn(word(n), *(ctypes.byref(v) for v in fields))
+            assert tuple(v.value for v in fields) == expected
+        if mode == "source":
+            # Returning a consumed count on both exits has the same physical
+            # frame as editing it. The caller now requires a move and three bindings.
+            step.write_text(step.read_text().replace('edit count', 'take count').replace(
+                '-> left right ! left', '-> count left right ! count left'))
+            invoke(app, cache, "check", success=False)
+            shutil.rmtree(provider)
+
+
 def split_frames(work):
     cuts, user = work/"cuts", work/"lend"
     cuts.mkdir()
@@ -463,6 +528,8 @@ if __name__ == "__main__":
         suite(Path(directory))
         ownership(Path(directory))
         partial_write(Path(directory))
+        namespace_lookup(Path(directory))
+        logical_results(Path(directory))
         split_frames(Path(directory))
         host_grants(Path(directory))
         propagated_effect(Path(directory))

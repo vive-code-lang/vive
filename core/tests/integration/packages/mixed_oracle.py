@@ -81,7 +81,8 @@ end
     (p/'cast.vive').write_text(cast)
     policy.write_text(body+'\nhidden(x:N)->N { return x; }\n')
     (p/'cast.vive').write_text('module casts; import probe; pub nominal_cast(x:probe.N)->probe.N { return probe.hidden(x); }')
-    command('check',p,cache,error='probe.hidden')
+    line = len(policy.read_text().splitlines())
+    command('check',p,cache,error=f"'probe.hidden' is private to its module (declared at policy.vive:{line}:1)")
     policy.write_text(body)
     (p/'cast.vive').write_text(cast)
 
@@ -364,7 +365,7 @@ def owned_provider_package(tmp):
     assert not run(1,4,2,1,*map(ctypes.byref,words)) and [x.value for x in words]==[99]*4
     src=client/'application.vive'
     src.write_text(src.read_text().replace('v.release(numbers)','v.discard(numbers)'))
-    command('check',client,cache,error='discard is private')
+    command('check',client,cache,error="'bag.discard' is private")
     print('Object-only providers share owners and preserve private finalization on a normal exit and a trap.')
 
 

@@ -22,7 +22,8 @@ structure InputFile where
   module : String
   contents : String
   parsed : Option ParsedModule := none
-  framed : Option Source.Module := none
+  framed : Option Frame.Pending := none
+  definitions : List (String × Nat) := []
   deriving Inhabited
 
 structure Inputs where
@@ -48,7 +49,7 @@ private def readFile (root : System.FilePath) (identity file : String) : IO (Str
 /-- Parse each manifest unit once, with the authority of its declaring module. Both
     the lexical and canonical file names enter the incremental cache's input set. -/
 def inputFiles (root : System.FilePath) (identity : String) (ordinary : List String)
-    (specs : List ModuleSpec) (external : List Json) : IO Inputs := do
+    (specs : List ModuleSpec) (external : List Json) (choices : Source.Implementations := {}) : IO Inputs := do
   let root ← IO.FS.realPath root
   let mut names : Std.HashSet String := {}
   let mut disks := Std.HashSet.ofList ordinary
@@ -57,6 +58,14 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
   let mut paths := #[]
   let mut scope : Scope := {}
   for ext in external do scope := scope.add (← IO.ofExcept (Interface.fromApi ext)) false
+  let mut physical : Std.HashMap String (String × String) := {}
+  let mut sources := []
+  for spec in specs do
+    for disk in spec.core.getD [] do
+      let src ← readFile root identity disk
+      physical := physical.insert disk src
+      sources := src :: sources
+  let headers ← Source.declarationHeaders sources choices
   for spec in specs do
     if names.contains spec.name then throw (IO.userError s!"{identity}: duplicate module {spec.name}")
     names := names.insert spec.name
@@ -70,25 +79,22 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
       for filename in files do
         if disks.contains filename then throw (IO.userError s!"{identity}: duplicate source {filename}")
         disks := disks.insert filename
-        let (path,src) ← readFile root identity filename
+        let (path,src) ← if isSurface then readFile root identity filename else pure physical[filename]!
         paths := paths.push (root / filename).toString |>.push path
         if isSurface && Frame.isModule src then
-          let name ← IO.ofExcept (Frame.moduleName filename src)
-          let frame ← IO.ofExcept (Source.parse src (some path))
+          let (name,frame) ← IO.ofExcept (Frame.readModule filename src (some path))
           unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
-          for d in frame.declarations do
-            if let some p := d.procedure then
-              let name := Source.Targets.name p.name
-              unless d.isPrivate || m.members.contains name do
-                m := {m with core := m.core.insert name (memberName m.package m.name name)}
-          units := units.push ⟨filename,spec.name,src,none,frame⟩
+          let env ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit true)
+          m := (coreNames m filename env.calls).1
+          units := units.push ⟨filename,spec.name,src,none,frame,[]⟩
         else if isSurface then
           let unit ← IO.ofExcept (parseModule filename src .implementation)
           m ← IO.ofExcept (m.collect unit filename true)
-          units := units.push ⟨filename,spec.name,src,unit,none⟩
+          units := units.push ⟨filename,spec.name,src,unit,none,[]⟩
         else
-          m := coreNames m src
-          units := units.push ⟨filename,spec.name,src,none,none⟩
+          let (owner,defs) := coreNames m filename headers[path]!
+          m := owner
+          units := units.push ⟨filename,spec.name,src,none,none,defs⟩
     let finalizers := Std.HashSet.ofList (m.types.toList.filterMap fun (_,d) =>
       match d.value with | .resource (some f) => if d.isPublic then some f.text else none | _ => none)
     if !finalizers.isEmpty then
@@ -110,12 +116,24 @@ structure Prepared where
   scope : Scope := {}
   infos : Array SourceInfo := #[]
   coreText : Array (String × String) := #[]
-  frames : Std.HashMap String Source.Module := {}
+  frames : Std.HashMap String Frame.Pending := {}
+  signatures : Std.HashMap String Frame.Callable := {}
   compiled : Std.HashMap String Source.Module := {}
   logical : Json := Json.mkObj []
   uses : List String := []
   rules : List Vive.Compiler.Package.CallContract := []
   paths : Array String := #[]
+
+/-- Resolve the source spelling with the same lexical aliases and visibility
+    used to link the emitted call. One signature table serves every file. -/
+def Prepared.frameScope (p : Prepared) (ctx : Names) (peers calls : Frame.Callables) : Frame.Callables :=
+  let signatures := p.signatures
+  let resolve := fun n => do
+    let target ← (ctx.resolve (textToken n)).toOption
+    signatures[target.text]? <|> peers.find? target.text
+  let hidden := fun n => (ctx.hiddenProcedure? n).map fun (path,site) =>
+    ({number := site.line,column := site.column,file := some path,words := []} : Source.Line)
+  calls.withResolver resolve hidden
 
 private def claim (claims : Std.HashMap String String) (m : Interface) (n file : String) (line : Nat) :
     Result (Std.HashMap String String) := do
@@ -218,24 +236,27 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         if d.value matches .function {body := .provider ..,..} then external := external.erase d.name.text
     pure (some (← Pipeline.checkUnits units imported provider {} external))
   let env := pipeline.elim imported (·.checked.types)
+  let mut signatures : Std.HashMap String Frame.Callable := {}
   let mut layouts : Std.HashMap String ABI := {}
   for (_,m) in inputs.scope.modules do
     for n in m.order do
       let abi ← memberABI env m m.members[n]!
       layouts := layouts.insert abi.layout.name abi
+      let (path,site) := m.procedureSite n
+      let origin : Source.Line := ⟨site.line,["proc",n],some path,site.column⟩
+      let (_,call) ← Frame.Callable.ofProcedure origin ⟨n,abi.layout.frame,false⟩
+      signatures := signatures.insert abi.layout.name call
   let mut coreText := #[]
-  let mut physicalSources : Std.HashMap String Source.Module := {}
+  let mut physicalSources : Std.HashMap String Frame.Pending := {}
   for unit in inputs.units do
     if unit.parsed.isSome then continue
     let m ← inputs.scope.module? unit.module
     let (text,info,defs,imports) ← match unit.framed with
       | some unitFrame => do
-        let (frame,info,defs,imports) ← framedSource inputs.scope m layouts unit.disk unitFrame
-        physicalSources := physicalSources.insert unit.disk frame
-        -- The dependency reader only needs the file imports. Its located
-        -- module is already lowered and travels with the input snapshot.
-        pure (String.intercalate "\n" (frame.imports.map ("import " ++ ·)),info,defs,imports)
-      | none => coreSource inputs.scope m layouts unit.disk unit.contents
+        let (frame,info,defs,imports) ← framedSource inputs.scope m layouts unit.disk unitFrame.unit
+        physicalSources := physicalSources.insert frame.file.get! {unitFrame with unit := frame}
+        pure (unit.contents,info,defs,imports)
+      | none => coreSource inputs.scope m layouts unit.disk unit.contents unit.definitions
     for (n,line) in defs do claims ← claim claims m n unit.disk line
     for key in imports do used := used.insert key
     infos := infos.push info
@@ -296,7 +317,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         | _ => d
       lowered := lowered.push (path,⟨some path,ds,[]⟩)
   return {
-    scope := inputs.scope, infos, coreText, frames := physicalSources, compiled := .ofList lowered.toList
+    scope := inputs.scope, infos, coreText, frames := physicalSources, signatures, compiled := .ofList lowered.toList
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }
 
