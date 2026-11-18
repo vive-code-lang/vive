@@ -139,8 +139,7 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
     let some arm := variants.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
     mark arrow.toSite labels[arm.ordinal]!
-    modify fun b => {b with bounds := before, ownerFailure := owners.ownerFailure,
-      ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
+    modify fun b => {b with bounds := before, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
     discard <| withScope do
       bindFields names arm.fields input
       let selected ← guard arrow.toSite resultTy (← eval expression)
@@ -150,13 +149,11 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
       pure true
     unless sameOwners owners (← get) do
       problem arrow.toSite "S_RESOURCE" "scalar match arm changed cleanup state"
-    modify fun b => {b with ownerFailure := owners.ownerFailure,
-      ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
+    modify fun b => {b with ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
   mark keyword.toSite done_
   unless sameOwners owners (← get) do
     problem keyword.toSite "S_RESOURCE" "scalar match join changed cleanup state"
-  modify fun b => {b with bounds := before.afterWrite, ownerFailure := owners.ownerFailure,
-    ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
+  modify fun b => {b with bounds := before.afterWrite, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
   let kind := kindOf types resultTy
   let mut joined : Value := {operand := result,kind}
   if resultTy == .named "Bool" then joined := {joined with upper := 1}
