@@ -262,7 +262,8 @@ def scalarOrResult (env : TypeEnv) : Ty → Bool
     admitted closed-value predicate. Actuals keep their effects and order. -/
 def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : Std.HashSet String)
     (context : String := "numeric template bodies")
-    (valueAllowed : Ty -> Bool := scalarOrResult env) : Except String Unit := do
+    (valueAllowed : Option (Ty -> Bool) := none) : Except String Unit := do
+  let admittedValue := valueAllowed.getD (scalarOrResult env)
   let index := functions.foldl (fun a f => a.insert f.decl.name.text f) ({} : Std.HashMap String CheckedFunction)
   let mut seen : Std.HashSet String := {}
   let mut pending := instances.toList
@@ -276,9 +277,12 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
       | _ => true
     unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
         !annotatedEffects &&
-        valueAllowed f.result && f.params.all (fun p => env.isScalar p.2) &&
-        f.exprs.fold (fun ok _ info => ok && valueAllowed info.type) true do
-      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " require effect-free Source callees with scalar parameters and admitted closed values")
+        admittedValue f.result && f.params.all (fun p => env.isScalar p.2) &&
+        f.exprs.fold (fun ok _ info => ok && admittedValue info.type) true do
+      let requirement := if valueAllowed.isSome then
+        " require effect-free Source callees with scalar parameters and admitted closed values"
+        else " require pure scalar Source callees or scalar-payload Result computations"
+      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ requirement)
     for callee in f.calls do
       unless index.contains callee do
         failAt f.path f.decl.name.toSite "S_UNSUPPORTED" (context ++ " cannot call an external provider")

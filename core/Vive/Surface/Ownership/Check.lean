@@ -689,7 +689,7 @@ private def certifyScalarMatchSites (types : TypeEnv) (typed : Array CheckedFunc
     roots := proof.roots
     certified := certified.insert checked.decl.name.text proof.sites
   Elaboration.Templates.checkPure types typed roots "scalar match expression callees"
-    (pureMatchValueType types)
+    (some (pureMatchValueType types))
   return certified
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
