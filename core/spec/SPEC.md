@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.315 / contract 327.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `95d9d2823d949f95487265066b654f5e8d5975a8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.315 / contract 327.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d63f20cf95fe95d03337435d20416f195f988da7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4554,6 +4554,20 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/iteration/readonly-count-helpers/control/std/vector.vive](../../surface/tests/iteration/readonly-count-helpers/control/std/vector.vive) |
 | [surface/tests/iteration/readonly-count-helpers/focus-prefix-count.vive](../../surface/tests/iteration/readonly-count-helpers/focus-prefix-count.vive) |
 | [surface/tests/iteration/readonly-count-helpers/focus-prefix-while.vive](../../surface/tests/iteration/readonly-count-helpers/focus-prefix-while.vive) |
+| [surface/tests/inference/private-resource-views/candidate-view-hole.vive](../../surface/tests/inference/private-resource-views/candidate-view-hole.vive) |
+| [surface/tests/inference/private-resource-views/candidate/application.vive](../../surface/tests/inference/private-resource-views/candidate/application.vive) |
+| [surface/tests/inference/private-resource-views/candidate/std/vector.vive](../../surface/tests/inference/private-resource-views/candidate/std/vector.vive) |
+| [surface/tests/inference/private-resource-views/conflicting-nominal.vive](../../surface/tests/inference/private-resource-views/conflicting-nominal.vive) |
+| [surface/tests/inference/private-resource-views/control-explicit.vive](../../surface/tests/inference/private-resource-views/control-explicit.vive) |
+| [surface/tests/inference/private-resource-views/control/application.vive](../../surface/tests/inference/private-resource-views/control/application.vive) |
+| [surface/tests/inference/private-resource-views/control/std/vector.vive](../../surface/tests/inference/private-resource-views/control/std/vector.vive) |
+| [surface/tests/inference/private-resource-views/default-mode-stays-refused.vive](../../surface/tests/inference/private-resource-views/default-mode-stays-refused.vive) |
+| [surface/tests/inference/private-resource-views/edit-hole-stays-refused.vive](../../surface/tests/inference/private-resource-views/edit-hole-stays-refused.vive) |
+| [surface/tests/inference/private-resource-views/other.vive](../../surface/tests/inference/private-resource-views/other.vive) |
+| [surface/tests/inference/private-resource-views/public-hole-stays-refused.vive](../../surface/tests/inference/private-resource-views/public-hole-stays-refused.vive) |
+| [surface/tests/inference/private-resource-views/scalar-cannot-satisfy-view.vive](../../surface/tests/inference/private-resource-views/scalar-cannot-satisfy-view.vive) |
+| [surface/tests/inference/private-resource-views/std/vector.vive](../../surface/tests/inference/private-resource-views/std/vector.vive) |
+| [surface/tests/inference/private-resource-views/unused-unresolved.vive](../../surface/tests/inference/private-resource-views/unused-unresolved.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

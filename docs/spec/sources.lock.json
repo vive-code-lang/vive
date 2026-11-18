@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "95d9d2823d949f95487265066b654f5e8d5975a8",
+  "reviewed_commit": "d63f20cf95fe95d03337435d20416f195f988da7",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3254,7 +3254,49 @@
     },
     {
       "path": "surface/tests/iteration/readonly-count-helpers/focus-prefix-while.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/candidate-view-hole.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/conflicting-nominal.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/control-explicit.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/control/application.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/default-mode-stays-refused.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/edit-hole-stays-refused.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/other.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/public-hole-stays-refused.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/scalar-cannot-satisfy-view.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/inference/private-resource-views/unused-unresolved.vive"
     }
   ],
-  "review_reason": "Review S-ITER-004 one retained readonly resource count helper, unchanged canonical-family/custody/budget checks, exact endpoint/index nominal and ten matched refusal/early-return histories"
+  "review_reason": "Review S-INFER-008 exact private readonly resource facts, explicit modes, prebody gates and independent matched histories"
 }
