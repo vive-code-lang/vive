@@ -1,0 +1,33 @@
+{
+  "schema": "scalar-match-effect-order-origins-1",
+  "status": "exact reused scalar trace provider bytes; new results are unrun",
+  "license": "Apache-2.0 WITH LLVM-exception; repository LICENSE/NOTICE apply",
+  "references": {
+    "native.vive": {
+      "path": "surface/tests/modules/owning-call-arguments/trace/native.vive",
+      "git_blob": "e4d287a0c266a765f0f2d31d36886c9415db2f02",
+      "sha256": "0395a7e347b492c9874d875198546d5f75ed827d951acf1517ead07480c9d46c"
+    },
+    "reference.vive": {
+      "path": "surface/tests/modules/owning-call-arguments/trace/reference.vive",
+      "git_blob": "0855e2730f1d4711d640092716cb67328f40f079",
+      "sha256": "024c748c49cffe47ac4e9d0c393f24bbdf12786c339e86f24e7785394f7a882d"
+    },
+    "trace.c": {
+      "path": "surface/tests/modules/owning-call-arguments/trace/trace.c",
+      "git_blob": "a4fff7fde078ff230c29e194f2494dbe3a32f764",
+      "sha256": "c67653250631b9c73837113923ab243f26dccbf1781a621ffd870b822e414d4f"
+    },
+    "trace.h": {
+      "path": "surface/tests/modules/owning-call-arguments/trace/trace.h",
+      "git_blob": "a6b3c8603da4c2cb25914196b9e33d56c455ebb7",
+      "sha256": "3b22f9d04613d03e0e70d9bd312e79fd5efd408a05256ebd4de3a5324cbc8313"
+    }
+  },
+  "new_authorship": [
+    "match-value candidate and explicit-statement helper control",
+    "four independent marker/publication recipes",
+    "two-input scalar host adapter to follow separately"
+  ],
+  "limits": "Old trace actor/provider are reused exactly; old owning writer host/actor/results do not qualify this scalar gate. Pure Reference stub has no native trace observation."
+}

@@ -1,0 +1,195 @@
+{
+  "schema": "scalar-match-effect-order-1",
+  "status": "independent prospective literals; no compiler targets executed",
+  "treatments": {
+    "candidate": "candidate.vive",
+    "control": "control.vive"
+  },
+  "api_literal": {
+    "profile": "scalar-0",
+    "module": "scalar_match_effects",
+    "domains": {
+      "Gate": [
+        0,
+        1
+      ],
+      "Byte": [
+        0,
+        255
+      ],
+      "Tag": [
+        0,
+        255
+      ],
+      "Done": [
+        0,
+        0
+      ],
+      "Tiny": [
+        0,
+        0
+      ]
+    },
+    "functions": {
+      "run": {
+        "parameters": [
+          [
+            "gate",
+            "Gate"
+          ],
+          [
+            "fail",
+            "Gate"
+          ]
+        ],
+        "result": "Byte"
+      }
+    }
+  },
+  "arities": {
+    "run": 2
+  },
+  "rows": [
+    {
+      "id": "ok-selected-once",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          17
+        ],
+        "raw_words": [
+          17
+        ],
+        "trace": {
+          "tags": [
+            10,
+            20,
+            40
+          ],
+          "overflow": false
+        }
+      }
+    },
+    {
+      "id": "err-selected-once",
+      "entry": "run",
+      "inputs": [
+        1,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": true,
+        "words": [
+          33
+        ],
+        "raw_words": [
+          33
+        ],
+        "trace": {
+          "tags": [
+            10,
+            30,
+            40
+          ],
+          "overflow": false
+        }
+      }
+    },
+    {
+      "id": "ok-selected-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          "18446744073709551614"
+        ],
+        "trace": {
+          "tags": [
+            10,
+            20
+          ],
+          "overflow": false
+        }
+      }
+    },
+    {
+      "id": "err-selected-trap",
+      "entry": "run",
+      "inputs": [
+        1,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          "18446744073709551614"
+        ],
+        "trace": {
+          "tags": [
+            10,
+            30
+          ],
+          "overflow": false
+        }
+      }
+    }
+  ],
+  "expected_scope": {
+    "histories": 4,
+    "treatments": 2,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "optimizations": [
+      "0",
+      "2"
+    ],
+    "Reference_observations": 16,
+    "native_observations": 32,
+    "entry_mode_cells": 4,
+    "Core_graphs": 8,
+    "owned_ELFs": 8
+  },
+  "limits": [
+    "The exact existing arg_stamp Result[Done,Done] provider and trace actor are reused; no new foreign declaration or owning ABI.",
+    "Only native callback marker order/count and final publication are observed. The pure Reference stub qualifies words/held0 only.",
+    "Source scrutinee probe carries marker10, selected arm carries20 or30, and post-join continuation carries40. Trap cases have no40 or output publication.",
+    "This is a finite observer of scrutinee once and selected-arm behavior, not a universal temporal proof or benchmark."
+  ]
+}
