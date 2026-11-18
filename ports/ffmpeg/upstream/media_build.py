@@ -1,7 +1,6 @@
 """Build one FFmpeg with all checked media callbacks, and a matching stock control."""
 
 import argparse
-from collections.abc import Mapping
 import json
 import os
 from pathlib import Path
@@ -48,7 +47,8 @@ from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, M
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
-from upstream.provider_delivery import declaration, qualify
+from upstream.provider_callers import inspect_callers
+from upstream.provider_delivery import declaration
 from upstream.provider_install import install as install_providers
 from upstream.packages import add_native_options, discover_packages
 
@@ -237,7 +237,6 @@ def libraries(out, compiler, cc, jobs=1, *, delivery="external"):
 
 
 def symbols(target, mode, *, callers=None, patches=None, packages=None, manifest=None, local_evidence=None, jobs=1):
-    found = {}
     added_units = set()
     if mode == "stock":
         patch_list = source_patches() if patches is None else patches
@@ -245,55 +244,17 @@ def symbols(target, mode, *, callers=None, patches=None, packages=None, manifest
                        cwd=target, capture_output=True, text=True).stdout if patch_list else "")
         added_units = {line.split()[-1][:-2] for line in summary.splitlines()
                        if line.lstrip().startswith("create ") and line.endswith(".c")}
-    config = {line for header in ("config.h", "config_components.h")
-              for line in (target / header).read_text().splitlines()}
-    def enabled_flag(flags):
-        atoms = (flags,) if isinstance(flags, str) else flags
-        return all((f"#define {name.removeprefix('!')} 1" in config) != name.startswith("!")
-                   for name in atoms)
-
-    conditions = {"fftools/ffplay": ["CONFIG_FFPLAY"]}
-    for unit, flags in MPEG_CALLER_CONDITIONS.items():
-        conditions.setdefault(unit, []).append(flags)
-    configured = {"libavcodec/adpcm": [("!CONFIG_LIBVIVE_ADPCM_FAMILY", "decode_ima_wav_plane")]}
     providers = (manifest["providers"] if manifest is not None else
                  [declaration(p) for p in (PACKAGES if packages is None else packages)])
-    for provider in providers:
-        for unit, flags in provider["conditions"]:
-            conditions.setdefault(unit, []).append(flags)
-        for unit, flags, roots in provider["configured"]:
-            configured.setdefault(unit, []).extend((flags, root) for root in roots)
-    for unit, roots in (*SWR_CONFIGURED_ROOTS.items(), *MPEG_CONFIGURED_ROOTS.items()):
-        configured.setdefault(unit, []).extend(roots)
-    expected_by_unit = CALLERS
-    if isinstance(callers, Mapping):
-        expected_by_unit = callers
-    elif manifest is not None:
-        expected_by_unit = dict(BASE_CALLERS)
-        for provider in providers:
-            for unit, names in provider["callers"].items():
-                expected_by_unit[unit] = (*expected_by_unit.get(unit, ()), *names)
-            for unit, _, _ in provider["configured"]:
-                expected_by_unit.setdefault(unit, ())
-    expected = {}
-    for unit in expected_by_unit if callers is None else callers:
-        if unit in added_units or (unit in conditions and not any(map(enabled_flag, conditions[unit]))):
-            continue
-        roots = set(expected_by_unit[unit])
-        roots.update(name for flag, name in configured.get(unit, ()) if enabled_flag(flag))
-        expected[unit] = {"vive_" + root for root in roots} if mode == "vive" else set()
-    local = qualify(target, expected, providers, jobs) if mode == "vive" else {}
-    if local_evidence is not None:
-        local_evidence.update(local)
-    for unit, roots in expected.items():
-        lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
-        selected = {name for line in lines if line.split()
-                    if (name := line.split()[-1].lstrip("_")).startswith("vive_")}
-        wanted = roots - set(local[unit]["roots"]) if unit in local else roots
-        if selected != wanted:
-            raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)} external roots")
-        found[unit] = sorted(selected)
-    return found
+    builtin = {
+        "callers": BASE_CALLERS,
+        "conditions": [("fftools/ffplay", "CONFIG_FFPLAY"), *MPEG_CALLER_CONDITIONS.items()],
+        "configured": [("libavcodec/adpcm", "!CONFIG_LIBVIVE_ADPCM_FAMILY", ["decode_ima_wav_plane"])]
+                      + [(unit, flags, [root]) for table in (SWR_CONFIGURED_ROOTS, MPEG_CONFIGURED_ROOTS)
+                         for unit, roots in table.items() for flags, root in roots],
+    }
+    return inspect_callers(target, [builtin, *providers], selected=mode == "vive", callers=callers,
+                           excluded=added_units, local_evidence=local_evidence, jobs=jobs)
 
 
 def registered(exe):

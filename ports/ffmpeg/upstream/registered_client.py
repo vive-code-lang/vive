@@ -5,6 +5,8 @@ from pathlib import Path
 import shlex
 import shutil
 import subprocess
+import sys
+from tempfile import TemporaryDirectory
 
 from .avclient import client_link
 
@@ -50,3 +52,27 @@ def link_client(build, source, output, objects=(), archives=()):
 
 
 client_link_cached = cache(client_link)
+
+
+def compare_public_client(source):
+    """Register a public C probe whose stdout records one observation per line."""
+    def compare(stock, build, samples):
+        root = str(Path(__file__).resolve().parents[3])
+        if root not in sys.path:
+            sys.path.insert(0, root)
+        from ports.observations import first_difference
+
+        with TemporaryDirectory() as tmp:
+            def observe(directory, name):
+                client = link_client(directory, source, Path(tmp) / name)
+                return subprocess.check_output([client]).decode().splitlines(keepends=True)
+
+            expected = observe(stock, "stock")
+            diff = first_difference(expected, observe(build, "checked"))
+            if diff:
+                print(f"{source.name}: {diff}")
+                return 1
+            print(f"{source.name}: {len(expected)} observations match stock")
+            return 0
+
+    return compare
