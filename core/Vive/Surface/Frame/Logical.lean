@@ -399,7 +399,8 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
       else if line[1]?.any (·.text == "|") then line.findIdx? (·.text == "=>") else none
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
     let indented := i < tokens.size - 1 && tokens[i]!.column > first.column
-    let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1)
+    let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||
+      (first.text == "on" && line.size == 2 && line.back!.text == "fail")
     if let some recovery := line.findIdx? (·.text == "or") then
       if line[recovery+1]?.any (·.text == "return") && !pending then
         let site := line[recovery]!.toSite

@@ -1,4 +1,4 @@
-"""Check ordinary failure propagation, explicit cleanup and uncatchable callee faults."""
+"""Check ordinary failure propagation, staged cleanup and uncatchable callee faults."""
 
 import json
 import os
@@ -12,8 +12,13 @@ NATIVE = CORE / ".lake/build/bin/nativeC"
 SOURCE = (HERE / "propagate.vive").read_text()
 DRIVER = '''#include <assert.h>
 #include <stdlib.h>
-static unsigned acquired, released;
-static void *acquire(size_t n) { void *p = malloc(n); acquired += p != NULL; return p; }
+static unsigned acquired, released, refuse_nth;
+static void *acquire(size_t n) {
+    if (refuse_nth && !--refuse_nth) return NULL;
+    void *p = malloc(n);
+    acquired += p != NULL;
+    return p;
+}
 static void release(void *p) { released += p != NULL; free(p); }
 #define VV_MALLOC acquire
 #define VV_FREE release
@@ -24,6 +29,10 @@ int main(void) {
     assert(vive_host(1, &result) && result == 17 && acquired == 1 && released == 1);
     assert(!vive_host(2, &result) && result == 17 && acquired == 2 && released == 2);
     assert(vive_host(3, &result) && result == 99 && acquired == 3 && released == 3);
+    assert(vive_host(4, &result) && result == 12 && acquired == 5 && released == 5);
+    assert(vive_host(5, &result) && result == 99 && acquired == 7 && released == 7);
+    refuse_nth = 2;
+    assert(vive_host(4, &result) && result == 99 && acquired == 8 && released == 8);
 }
 '''
 
@@ -33,7 +42,7 @@ def main():
         work = Path(temp)
         path = work / "propagate.vive"
         path.write_text(SOURCE)
-        for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99)]:
+        for mode, expected in [(0, 99), (1, 17), (2, None), (3, 99), (4, 12), (5, 99)]:
             run = subprocess.run([NATIVE, "reference", path, "host", str(mode)], text=True, capture_output=True)
             if expected is None:
                 assert run.returncode and "fault in procedure" in run.stderr, run

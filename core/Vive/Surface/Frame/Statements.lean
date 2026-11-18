@@ -213,13 +213,20 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
     emit t.toSite ["clear",n]
   emit t.toSite ["return",if failing then "err" else "ok"]
 
-private def returnHandler (t : Token) (exits : LogicalExits) : Compile String := do
+/-- Compile the body before installing its handler. Both a propagated
+    refusal and normal completion of cleanup reach the enclosing handler. -/
+private def recoveryHandler (site : Site) (body : Compile Unit) : Compile String := do
+  if ← accept "goto" then
+    let label ← name
+    expect ";"
+    return label.text
   let handler ← freshLabel
   let after ← freshLabel
-  emit t.toSite ["jump",after]
-  emit t.toSite [handler ++ ":"]
-  logicalExit (t.toSite.token "return") exits
-  emit t.toSite [after ++ ":"]
+  emit site ["jump",after]
+  emit site [handler ++ ":"]
+  withScope body
+  if ← fallsThrough then emitFailure site
+  emit site [after ++ ":"]
   return handler
 
 private def tupleAssign : Compile Unit := do
@@ -420,13 +427,7 @@ mutual
     else if t.text == "let" && next != "(" then localPlaces
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
-      let handler ← if ← accept "goto" then do
-        let label ← name
-        expect ";"
-        pure label.text
-      else do
-        expect "return"
-        returnHandler t logical.get!
+      let handler ← recoveryHandler t.toSite statement
       modify fun s => {s with recoveryLabel := some (handler,s.opened.length)}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
