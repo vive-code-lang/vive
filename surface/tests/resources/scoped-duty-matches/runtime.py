@@ -124,11 +124,11 @@ def main():
             lines=path.read_text().splitlines();source_lines=source.read_text().splitlines()
             for item in mapped['mappings']:
                 require(0<item['core_line']<=len(lines) and item['column']>0,'invalid generated origin position')
-                if item.get('source')==str(source):require(0<item['line']<=len(source_lines),'invalid authored origin line')
+                if item.get('source')==source.name:require(0<item['line']<=len(source_lines),'invalid authored origin line')
             treatment=source.stem
             expected_sites=[site for site in authored['sites'] if site['file']==cases['treatments'][treatment] and site['entry']==entry]
             for site in expected_sites:
-                require(any(item.get('source')==str(source) and item['line']==site['line'] for item in mapped['mappings']),'selected entry lost an authored source origin')
+                require(any(item.get('source')==source.name and item['line']==site['line'] for item in mapped['mappings']),'selected entry lost an authored source origin')
             report['source_maps'].append(dict(label=label,treatment=treatment,entry=entry,calls=calls,path=str(mapping),expected_sites=expected_sites,observed=mapped));save()
             run(label+'-Core',[tools['vive'],'check',path])
         expected_api=dict(cases['api_literal']);expected_api['fingerprint']=hashlib.sha256(json.dumps(cases['api_literal'],sort_keys=True,separators=(',',':'),ensure_ascii=False).encode()).hexdigest()
