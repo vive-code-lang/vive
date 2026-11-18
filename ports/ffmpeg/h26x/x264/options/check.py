@@ -29,6 +29,19 @@ def video(path, fmt):
             f.write(array("H" if bits==10 else "B", values).tobytes())
 
 
+def diagnostics(data, folder):
+    # FFmpeg's filter and encoder tasks shut down concurrently. Compare each
+    # task's messages in order, independent of how the two writes interleave.
+    data = data.replace(str(folder).encode(), b"WORK")
+    data = re.sub(rb" @ 0x[0-9a-fA-F]+", b" @ ADDRESS", data)
+    data = re.sub(rb"mpp\[\d+\]", b"mpp[PID]", data)
+    groups = {}
+    for line in data.splitlines():
+        prefix = line.partition(b"]")[0] if line.startswith(b"[") else b""
+        groups.setdefault(prefix, []).append(line)
+    return groups
+
+
 def main(stock, checked, output):
     variants = [
         ("abr","yuv420p",["-b:v","140k","-maxrate","230k","-bufsize","400k","-rc_init_occupancy","75000",
@@ -79,7 +92,7 @@ def main(stock, checked, output):
                 dec = subprocess.run([build/"ffmpeg","-v","error","-threads","1","-f","h264","-i",stream,
                                       "-c:v","rawvideo","-threads:v","1","-f","rawvideo","pipe:1"],capture_output=True,check=True)
                 planes = dec.stdout
-            diagnostic = re.sub(rb" @ 0x[0-9a-fA-F]+", b" @ ADDRESS", r.stderr.replace(str(folder).encode(), b"WORK")) if expect_fail else b""
+            diagnostic = diagnostics(r.stderr, folder) if expect_fail else {}
             result.append((r.returncode,data,planes,diagnostic))
         if result[0] != result[1]:
             raise ValueError(f"{name}: status, encoded stream, or decoded planes differ")
