@@ -1,5 +1,7 @@
 # FFmpeg implementation coverage
 
+The [November 18 audit](checkpoints/2026-11-18/combined-988.md#open-correctness-and-source-coverage) covers the 988-package build and includes current source queues for M5 and Xeon. The November 17 measurements below describe the earlier snapshot.
+
 The November 17 Apple M5 Max build still compiled 17,205 primary-file C function bodies identical to stock after preprocessing. Its 5,341 passing FATE reports cover the configured product’s behavior. The build used FFmpeg 8.1.1 (`239f2c733de417201d7ad3b3b8b0d9b63285b2b1`) and the Vive snapshot at `5d987402c849` with the follow-up edits in the product’s `sources.json`.
 
 ## Definitions and public entry points

@@ -4252,5 +4252,14 @@
       "bytes": 11589939,
       "source_revision": "e62b9fd94c63e8eb4c32779f34d2d74e72ffe420"
     }
+  ],
+  "ffmpeg-811-combined-988": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "ffmpeg-811-combined-988-20261118.tar.gz",
+      "directory": "ports/ffmpeg/checkpoints/2026-11-18/combined-988",
+      "bytes": 29880368,
+      "source_revision": "451d9f652deca892c712e3b9ecdf8dcef554b2b9"
+    }
   ]
 }
