@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module nominal_views;
+pub domain Mode = 0..7;
+pub domain Count = 0..4;
+pub domain Item = 0..63;
+pub domain Code = 0..1099511627775;
+domain Done = 0..0;
+domain Failure = 0..0;
+resource Queue using finish;
+resource Mirror using finish_mirror;
+open(cap:Count)->Result[Queue,Failure] = deque_init[word];
+push(edit queue:Queue,item:Item)->Result[Done,Failure] = deque_push_back[word];
+pop(edit queue:Queue)->Result[Item,Failure] = deque_pop_front[word];
+clear(edit queue:Queue)->Result[Done,Failure] = deque_clear[word];
+finish(take queue:Queue)->Result[Done,Done] = deque_drop[word];
+open_mirror(cap:Count)->Result[Mirror,Failure] = deque_init[word];
+push_mirror(edit queue:Mirror,item:Item)->Result[Done,Failure] = deque_push_back[word];
+pop_mirror(edit queue:Mirror)->Result[Item,Failure] = deque_pop_front[word];
+clear_mirror(edit queue:Mirror)->Result[Done,Failure] = deque_clear[word];
+finish_mirror(take queue:Mirror)->Result[Done,Done] = deque_drop[word];
+pub sum Report { Complete(Code,Count,Code), MutationRefused(Code,Count,Code), OpenRefused, OperationRefused }
+
+pub run(mode:Mode,cap:Count,first:Item,second:Item)->Report {
+  match open(cap) {
+    Err(_) => { return OpenRefused(); }
+    Ok(queue) => {
+      tracked_cap:Count := cap;
+      if cap==3 { tracked_cap = 4; }
+      tracked_len:Count := 0;
+      if mode==7 {
+        match push(queue,first) { Err(_) => { closed := finish(queue); return OperationRefused(); } Ok(_) => {} }
+        match open_mirror(2) {
+          Err(_) => { closed := finish(queue); return OpenRefused(); }
+          Ok(mirror) => {
+            match push_mirror(mirror,second) { Err(_) => { closed_mirror := finish_mirror(mirror); closed := finish(queue); return OperationRefused(); } Ok(_) => {} }
+            qlen:Count := 0; mlen:Count := 0; mcap:Count := 0; mfinal:Count := 0;
+qlen = 1;
+mlen = 1;
+mcap = 2;
+            a:Code := 0; b:Code := 0;
+            match pop(queue) { Err(_) => { closed_mirror := finish_mirror(mirror); closed := finish(queue); return OperationRefused(); } Ok(value) => { a = Code(value); } }
+            match pop_mirror(mirror) { Err(_) => { closed_mirror := finish_mirror(mirror); closed := finish(queue); return OperationRefused(); } Ok(value) => { b = Code(value); } }
+            match clear_mirror(mirror) { Err(_) => { closed_mirror := finish_mirror(mirror); closed := finish(queue); return OperationRefused(); } Ok(_) => {} }
+mfinal = 0;
+            closed_mirror := finish_mirror(mirror);
+            match clear(queue) { Err(_) => { closed := finish(queue); return OperationRefused(); } Ok(_) => {} }
+            closed := finish(queue);
+            return Complete(Code(qlen)*100+Code(mlen)*10+Code(mfinal),mcap,a*100+b);
+          }
+        }
+      }
+      initial:Count := 0; after_push:Count := 0; after_pop:Count := 0; after_clear:Count := 0; observed_cap:Count := 0;
+initial = tracked_len;
+      accepted := true;
+      if mode>=2 {
+        match push(queue,first) {
+          Err(_) => { closed := finish(queue); return OperationRefused(); }
+          Ok(_) => { tracked_len = 1; if tracked_cap==0 { tracked_cap = 4; } }
+        }
+      }
+      if mode>=3 {
+        match push(queue,second) {
+          Err(_) => { accepted = false; }
+          Ok(_) => { tracked_len = 2; if tracked_cap==1 { tracked_cap = 2; } }
+        }
+      }
+after_push = tracked_len;
+      contents:Code := 0;
+      if mode>=2 {
+        match pop(queue) { Err(_) => { closed := finish(queue); return OperationRefused(); } Ok(value) => { contents = Code(value); tracked_len = tracked_len-1; } }
+      }
+after_pop = tracked_len;
+      if mode==3 {
+        match pop(queue) { Err(_) => { closed := finish(queue); return OperationRefused(); } Ok(value) => { contents = contents*100+Code(value); tracked_len = tracked_len-1; } }
+      }
+      match clear(queue) { Err(_) => { closed := finish(queue); return OperationRefused(); } Ok(_) => { tracked_len = 0; } }
+after_clear = tracked_len;
+observed_cap = tracked_cap;
+      closed := finish(queue);
+      code:Code := Code(initial)*1000+Code(after_push)*100+Code(after_pop)*10+Code(after_clear);
+      if !accepted { return MutationRefused(code,observed_cap,contents); }
+      return Complete(code,observed_cap,contents);
+    }
+  }
+}

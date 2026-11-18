@@ -1,0 +1,79 @@
+{
+  "schema": "nominal-resource-view-source-inputs-1",
+  "source_files": {
+    "control.vive": "328ba1e2f57df32cf61d239331efd692300d80e88bc446cb162d5ae788524b25",
+    "candidate.vive": "e2f2c02043c546045da5fcc0614252d1818ff704ab9d11d0bde7694ab575572f"
+  },
+  "cases_sha256": "d61bf946824239ff262e3d1a91dd4ca45066476af2e7863a711a7d44d3febf6d",
+  "dependencies": {
+    "core/std/owned_deque.vive": "dd8b4ab0b5818a2d09586145200266ed5787fbb37bbaa40a60ae034d0cfb2ec5",
+    "core/std/ordered_bound.vive": "618cfc79e6a905b21687aab4c5632571e3aad30f71f83344d628d9a0b6932d9c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "checked_query_shapes": {
+    "length": {
+      "name": "deque_len_ref<word>",
+      "parameters": [
+        {
+          "type": "ref<Deque<word>>",
+          "name": "deq",
+          "mode": "read"
+        }
+      ],
+      "success": [
+        {
+          "type": "word",
+          "name": "len"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "deq:ref<Deque<word>>",
+          "len:word"
+        ],
+        "err": [
+          "deq:ref<Deque<word>>"
+        ],
+        "entry": [
+          "deq:ref<Deque<word>>",
+          "len?:word"
+        ]
+      }
+    },
+    "capacity": {
+      "name": "deque_capacity_ref<word>",
+      "parameters": [
+        {
+          "type": "ref<Deque<word>>",
+          "name": "deq",
+          "mode": "read"
+        }
+      ],
+      "success": [
+        {
+          "type": "word",
+          "name": "cap"
+        }
+      ],
+      "failure": [],
+      "frame": {
+        "ok": [
+          "deq:ref<Deque<word>>",
+          "cap:word"
+        ],
+        "err": [
+          "deq:ref<Deque<word>>"
+        ],
+        "entry": [
+          "deq:ref<Deque<word>>",
+          "cap?:word"
+        ]
+      }
+    }
+  },
+  "authority": "Queries supplied by Root from actual checked producer; no target observations used for values.",
+  "no_compiler_execution": true
+}

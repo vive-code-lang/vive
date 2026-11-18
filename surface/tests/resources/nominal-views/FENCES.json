@@ -1,0 +1,30 @@
+{
+  "schema": "nominal-resource-view-fences-1",
+  "status": "source recipes only; expected diagnostic must be established by Root, not observed here",
+  "cases": [
+    {
+      "id": "same-carrier-different-source-owner",
+      "source": "candidate.vive",
+      "control": {
+        "old": "match length_mirror(mirror)",
+        "new": "match length_mirror(mirror)",
+        "count": 1
+      },
+      "candidate": {
+        "old": "match length_mirror(mirror)",
+        "new": "match length(mirror)",
+        "count": 1
+      },
+      "must_refuse": true,
+      "reason": "Mirror does not become Queue because both finalize Deque<word>."
+    },
+    {
+      "id": "source-view-does-not-grant-edit",
+      "source": "candidate.vive",
+      "append_control": "attempt(edit queue:Queue,item:Item)->Result[Done,Failure] { return push(queue,item); }\n",
+      "append_candidate": "attempt(view queue:Queue,item:Item)->Result[Done,Failure] { return push(queue,item); }\n",
+      "must_refuse": true,
+      "reason": "Existing readonly Source view cannot invoke an edit operation, independently of physical nominal carrier."
+    }
+  ]
+}
