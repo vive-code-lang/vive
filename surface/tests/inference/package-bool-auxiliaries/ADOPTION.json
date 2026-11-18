@@ -1,0 +1,7 @@
+{
+  "schema": "package-intrinsic-bool-auxiliary-adoption-1",
+  "previous_fixture": "surface/tests/inference/package-numeric-schemes/controls/non-all-T.vive",
+  "original_expectation": "The initial all-T artifact profile refused a closed intrinsic Bool parameter",
+  "new_expectation": "Admit the unchanged self-contained Bool-auxiliary definition through the incumbent closed-aux checker",
+  "reason": "Only intrinsic Bool value parameters are newly transported. The original source and expectation history remain in Git. Free helpers, effects, other closed types, modes and non-binder results stay excluded. No new instance key is derived from Bool values."
+}

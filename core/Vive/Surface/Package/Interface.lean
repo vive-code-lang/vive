@@ -83,7 +83,8 @@ def Interface.insertMember (m : Interface) (f : Member) : Result Interface := do
   if m.members.contains f.name.text || m.forwards.contains f.name.text || m.schemes.contains f.name.text then throw s!"{m.path}:{f.name.line}: duplicate shared declaration {f.name.text}"
   return {m with members := m.members.insert f.name.text f, order := m.order.push f.name.text}
 
-/-- Each required payload contains one self-contained all-T definition.
+/-- Each required payload contains one self-contained numeric definition with
+    value inputs in its binder or intrinsic Bool.
     The common preflight checks its lexical names without a representative T. -/
 private def schemeHeader (path : String) (source : ParsedModule) : Result Decl := do
   unless source.imports.isEmpty do throw s!"{path}: package schemes must be self-contained"
@@ -93,8 +94,10 @@ private def schemeHeader (path : String) (source : ParsedModule) : Result Decl :
   unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
       f.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) &&
       f.params.all (fun p => p.mode == .value &&
-        p.type.any (fun t => match t with | .named n => n.text == binder.text | _ => false)) do
-    throw s!"{path}: package schemes require a public pure all-T Source definition"
+        p.type.any (fun t => match t with
+          | .named n => n.text == binder.text || n.text == "Bool"
+          | _ => false)) do
+    throw s!"{path}: package schemes require a public pure Source definition with binder or Bool inputs"
   discard <| Elaboration.Templates.collect #[(path,source)] {} (.ofList [d.name.text])
   return d
 

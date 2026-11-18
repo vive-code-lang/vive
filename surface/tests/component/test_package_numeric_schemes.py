@@ -97,7 +97,7 @@ class PackageNumericSchemes(unittest.TestCase):
             root = Path(temporary)
             shutil.copytree(PACKET / 'library', root / 'library')
             path = root / 'library/source.vive'
-            for name in ('non-all-T', 'free-helper', 'with-effect'):
+            for name in ('free-helper', 'with-effect'):
                 with self.subTest(name=name):
                     path.write_bytes((PACKET / 'controls' / (name + '.vive')).read_bytes())
                     self.invoke(root, 'check', path.parent, expected=1)
