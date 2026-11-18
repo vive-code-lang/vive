@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+host Plan fields:slice.Field
+host Field response:str source:str next_variant:word has_conflict:word
+
+# Jump over a run of identical (response, source) pairs in the indexed suffix.
+# A conflict means the next variant still has the same response.
+fn point_next_variant plan:Plan field:Field start:word -> next conflict:word
+  if start == plan.fields.len return start, 0
+  other = plan.fields[start]
+  if other.response != field.response return start, 0
+  if other.source != field.source return start, 1
+  return other.next_variant, other.has_conflict

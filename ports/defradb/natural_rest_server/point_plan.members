@@ -1,0 +1,7 @@
+type Plan struct point_plan
+type Field struct point_field
+Plan.fields fields count field_count
+Field.response response.data count response.size
+Field.source source.data count source.size
+Field.next_variant next_variant
+Field.has_conflict has_conflict

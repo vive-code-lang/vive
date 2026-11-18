@@ -42,6 +42,9 @@ with tempfile.TemporaryDirectory() as directory:
                 assert request(port, 'PATCH', missing, b'{"age":1}')[0] == 404
                 status, _, syntax = request(port, 'POST', collection, b'{"age":')
                 assert status == 400 and b'cannot parse object value' in syntax
+                fields = {'query': '{Users{z:name a:age z:name a:age}}'}
+                status, _, body = request(port, 'POST', '/api/v1/graphql', json.dumps(fields))
+                assert status == 200 and body == b'{"data":{"Users":[{"a":-25,"z":"John"}]}}\n'
                 query = 'query Lookup{Users(docID:' + json.dumps(doc) + '){z:name z:age z:_docID}}'
                 status, _, body = request(port, 'POST', '/api/v1/graphql', json.dumps({'query': query}))
                 errors = json.loads(body)['errors']
