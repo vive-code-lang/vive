@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.301",
+  "edition": "0.1-draft.302",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 313,
+  "contract_revision": 314,
   "core_reviewed_commit": "eafe5d024d10d84c392c0eeadff3d8161ca100c6",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -13365,6 +13365,99 @@
       },
       "evidence": [
         ".research-cache/evidence/pure-aggregate-helpers-linux-20261118-local"
+      ]
+    },
+    "copyable_helper_parameters": {
+      "rule": "S-OUTCOME-031",
+      "status": "bounded-copyable-parameter-source-core-reference-native-qualified",
+      "implementation_revision": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+      "packet_revision": "145b21dc1092690cb77a188768d304e3b7650dd4",
+      "guide": "surface/tests/resources/copyable-helper-parameters/QUALIFIED.md",
+      "packet": "surface/tests/resources/copyable-helper-parameters/PROPOSAL.md",
+      "cases": "surface/tests/resources/copyable-helper-parameters/CASES.json",
+      "fences": "surface/tests/resources/copyable-helper-parameters/FENCES.json",
+      "adoption": "surface/tests/resources/copyable-helper-parameters/ADOPTION-PROPOSAL.json",
+      "raw_default": "surface/tests/resources/copyable-helper-parameters/RawDefault.lean",
+      "scope": "Independent optional parameter predicate for resource-site purity closure uses current admitted closed types, with every actual FunctionDecl parameter .value. None remains exactly env.isScalar, not scalarOrResult or optional result predicate.",
+      "compatibility": "Numeric/public default purity and diagnostics, body/effects/annotations/transitive external checks, own-expression-match caller/public ABI fences retained. Record modes require new opt-in guard; named modes may fail higher elaboration. No Model/lowerer/Core/grammar/schema/ABI/provider/owner-phase changes.",
+      "observations": "Sixteen manual record216/304 and named213/301 expectations plus traps/Err4, repeated actuals, saved values and whole-parameter reassignment. Conditional exact S030 record-argument adoption only; older default fixture unchanged. New genuine defaults require eight aggregate refusals/four scalar admissions plus parsed record-edit mode refusal.",
+      "qualification": "Original10-file packet145b21dc1 and five API/model/map contract4acef40f4 remain unchanged. Old25 expected statuses, five paired mode/caller boundaries and exact old S030 record-argument control/admission-refusal baseline pass withtools469 before permission. Implementation/tools80123b412 passes all-five build0/72.832s and56 focused methods0/32.428s, including actual defaults/modes, numeric/public/package and previous scope/helper regressions. New default fixture executes four real Frontend admissions, eight fullNone/value-only-omitted-parameter refusals, four scalar positives and one actual parsed edit-record transitive mode refusal; no fabricated checked metadata. Current receiver adopts only the exact old value-record actor while its original Source/code/bytes stay historical. At source68753599e/tools801, integration receiver/supervisor0 checks310 expected statuses:309zero and one expected missing-grant refusal,64 Reference/128 native observations/48 maps over16 independent histories/three input-only configurations. Repeated same aggregate actual, saved callee value after whole-parameter overwrite and independent caller copies/reassignment produce record216/304 and named213/301. Unselected bad work/selected raw traps/keep terminal Err preserve full results/sentinels and actual B/A finalization/liveness; all16 ELF hosts retire. Scalar totals do not expose all vector/padding words or helper call counts. ParameterAllowed defaults exactly env.isScalar independently from result/local predicates; Some opt-in checks ALL actual parsed modes.value. Record edit/view/take refuse at purity, named edit retains its higher Elaboration gate honestly. Caller/public ABI/own-expression-match/effect/provider/default numeric boundaries remain. Prior3028 full074c/tools7a4 predates S030/S031, with no new full/archive/browser/performance/token/native theorem claim. Model/lowerer/CoreIR/ABI/provider schemas unchanged.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "commands": 25,
+          "source": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+          "tools_source": "469f230fe460193e417e4084d85853c170ead3d9"
+        },
+        "fence_baseline": {
+          "actual_exit": 0,
+          "rows": 5,
+          "source": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+          "tools_source": "469f230fe460193e417e4084d85853c170ead3d9"
+        },
+        "adoption_baseline": {
+          "actual_exit": 0,
+          "control": "admit",
+          "candidate": "S_UNSUPPORTED",
+          "source": "4acef40f4fa65a2d34626db97d4262c0b81692c2",
+          "tools_source": "469f230fe460193e417e4084d85853c170ead3d9"
+        },
+        "build": {
+          "revision": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+          "tools_source_declared": null,
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 72.83170713798609,
+          "head_after": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "focused": {
+          "revision": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+          "tools_source_declared": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 32.580624091031495,
+          "head_after": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+          "methods": 56,
+          "unittest_seconds": 32.428,
+          "status": "passed"
+        },
+        "runtime": {
+          "revision": "68753599e4372d4513c0b15c10d049c1ac7b0be4",
+          "tools_source_declared": "80123b41232955cfa75bb2a0ef85596ba91cc95b",
+          "actual_exit": 0,
+          "timeout_or_interrupt": false,
+          "seconds": 261.3207707729889,
+          "head_after": "68753599e4372d4513c0b15c10d049c1ac7b0be4",
+          "methods": null,
+          "unittest_seconds": null,
+          "status": "passed"
+        },
+        "raw_default": {
+          "actual_exit": 0,
+          "scope": "Four actual Frontend admissions: eight default refusals (fullNone plus allowed-value/omitted-parameter),four scalar positives; genuine parsed unused edit-record overlay plus transitive full-opt-in mode refusal. Old S030 default fixture remains unchanged."
+        },
+        "runtime_counts": {
+          "commands": 310,
+          "exit0": 309,
+          "expected_exit1": 1,
+          "Reference": 64,
+          "native": 128,
+          "ELFs": 16,
+          "maps": 48,
+          "provider_configs": 3,
+          "contextual_histories": 16
+        },
+        "retirement": {
+          "count": 16,
+          "allocated_bytes": 397312,
+          "logical_bytes": 348616
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/copyable-helper-parameters-linux-20261118-local"
       ]
     }
   }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.301 / contract 313.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `eafe5d024d10d84c392c0eeadff3d8161ca100c6`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.302 / contract 314.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `eafe5d024d10d84c392c0eeadff3d8161ca100c6`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -622,7 +622,8 @@ required rewrite. Earlier module/standalone receipts retain their original pins.
 Surface [S-OUTCOME-030](../../surface/spec/SPEC.md#s-outcome-030) lets the
 resource-site purity caller supply existing admitted scalar/Result, copyable
 record and closed copyable outcome value shapes for reached helper results and
-checked intermediates only. Helper parameters remain scalar; ordinary bodies,
+checked intermediates only. Helper parameters remain scalar except for the
+separate S031 closed-value opt-in; ordinary bodies,
 effects/annotations and complete transitive external/provider exclusions remain.
 Exact nominal/custody/type/shape/site checks grant no visibility or owner authority.
 
@@ -637,6 +638,24 @@ The [qualification](../../surface/tests/resources/pure-aggregate-helpers/QUALIFI
 actual callbacks/maps, scalar projections, default-purity checks and the corrected
 stronger lexical effect fence. Prior full evidence keeps its own pins; no speed,
 size, token or native theorem result follows.
+
+Surface [S-OUTCOME-031](../../surface/spec/SPEC.md#s-outcome-031) independently
+opts existing resource-site helper parameters into current closed copyable value
+shapes. The shared checker's omitted parameter predicate stays exactly scalar,
+even when S030 supplies a broader result/local-value predicate. Numeric/public
+scheme defaults and diagnostic behavior remain; ordinary bodies, effects,
+annotations and transitive external/provider rejection are unchanged.
+
+The opt-in checks every actual declaration parameter is value mode, including
+records not rejected by earlier elaboration. Named non-value higher refusals
+remain distinct from this new mode guard. Existing composite snapshots, repeated
+actual copying and whole-value reassignment retain caller independence without
+borrow/owner/alias authority. Caller-with-own-expression-match and public/native
+ABI gates stay unchanged; no new Model, lowerer, Core instruction, schema,
+grammar, ABI, provider grant or phase follows. The [qualification](../../surface/tests/resources/copyable-helper-parameters/QUALIFIED.md)
+separates sixteen literal histories, exact conditional S030 adoption, independent
+parameter defaults and genuine parsed-mode control. Older S030 default checks
+keep their own scope, and no performance or theorem result is added.
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,

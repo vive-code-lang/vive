@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 302 / contract 314 - closed copyable helper value parameters
+
+S-OUTCOME-031 adds an independent resource-site parameter predicate and explicit
+all-value declaration-mode guard. Omitted parameters still use env.isScalar,
+independently of S030 result/intermediate permission; numeric/public defaults
+and diagnostics remain. Existing composite snapshots/repeated actuals/whole-value
+assignment suffice. Own-expression-match caller, public ABI, effect/provider and
+all existing exact type/site/duty gates stay. Only the named S030 record-argument
+row is a conditional adoption without historical edits. Model, lowerer, Core IR,
+grammar, schema, ABI and provider authority do not change.
+
+Original10-file packet145b21dc1 and five API/model/map contract4acef40f4 remain unchanged. Old25 expected statuses, five paired mode/caller boundaries and exact old S030 record-argument control/admission-refusal baseline pass withtools469 before permission. Implementation/tools80123b412 passes all-five build0/72.832s and56 focused methods0/32.428s, including actual defaults/modes, numeric/public/package and previous scope/helper regressions. New default fixture executes four real Frontend admissions, eight fullNone/value-only-omitted-parameter refusals, four scalar positives and one actual parsed edit-record transitive mode refusal; no fabricated checked metadata. Current receiver adopts only the exact old value-record actor while its original Source/code/bytes stay historical. At source68753599e/tools801, integration receiver/supervisor0 checks310 expected statuses:309zero and one expected missing-grant refusal,64 Reference/128 native observations/48 maps over16 independent histories/three input-only configurations. Repeated same aggregate actual, saved callee value after whole-parameter overwrite and independent caller copies/reassignment produce record216/304 and named213/301. Unselected bad work/selected raw traps/keep terminal Err preserve full results/sentinels and actual B/A finalization/liveness; all16 ELF hosts retire. Scalar totals do not expose all vector/padding words or helper call counts. ParameterAllowed defaults exactly env.isScalar independently from result/local predicates; Some opt-in checks ALL actual parsed modes.value. Record edit/view/take refuse at purity, named edit retains its higher Elaboration gate honestly. Caller/public ABI/own-expression-match/effect/provider/default numeric boundaries remain. Prior3028 full074c/tools7a4 predates S030/S031, with no new full/archive/browser/performance/token/native theorem claim. Model/lowerer/CoreIR/ABI/provider schemas unchanged.
+See [qualification](../../surface/tests/resources/copyable-helper-parameters/QUALIFIED.md) for exact pins and pending checks.
+
 ## Draft 301 / contract 313 - pure aggregate-result helper reuse
 
 S-OUTCOME-030 supplies current copyable aggregate value shapes only to the
