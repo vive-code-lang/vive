@@ -108,7 +108,8 @@
     "Ordinary Source std.vector.find composes len/get/while to return exact Search first Found(Count), Missing or ReadRefused, preserving owner/contents/capacity without allocation; normal-provider refusal noncoverage and finite full-word-key scope stay explicit, with no compiler/Core/count-loop gate change (S-LIBRARY-027).",
     "Ordinary std.vector insert/remove/swap_remove aliases use existing checked word instances, retain one edited owner and preserve caller item/index scalar snapshots; ordered versus swap-last results and bounds/growth refusal retain distinct finite qualification, with no compiler/Core/owner-count permission change (S-LIBRARY-028).",
     "Immutable resource queries admit existing catalog-revalidated ordinary opaque named all-word carriers while preserving exact Source nominal/finalizer/duty identities, retained-reference/scalar/readonly/drop gates and existing vector behavior; no host/anchor/escaping or Core/native ABI expansion (S-LIBRARY-029).",
-    "Bounded opaque-module count helpers admit one ordinary retained view formal beside edit, preserving family/finalizer/partition/scope/one-owner/readonly/drop/acquisition gates; exact endpoint/index capture semantics distinguish genuine reached read refusal from early return without new Core/grammar/lowerer/ABI authority (S-ITER-004)."
+    "Bounded opaque-module count helpers admit one ordinary retained view formal beside edit, preserving family/finalizer/partition/scope/one-owner/readonly/drop/acquisition gates; exact endpoint/index capture semantics distinguish genuine reached read refusal from early return without new Core/grammar/lowerer/ABI authority (S-ITER-004).",
+    "Exact private monomorphic readonly resource input type inference for one explicit view formal with explicit scalar Result, prepared Source nominal/finalizer authority and prebody determination; scalar extras keep existing inference, with no public/mode/result inference or AST/profile widening (S-INFER-008)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -123,7 +124,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "d63f20cf95fe95d03337435d20416f195f988da7",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation.",
+  "next_milestone": "Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate.",
   "milestones": [
     {
       "id": "S0",
@@ -626,51 +627,51 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-ITER-004 readonly resource count helpers qualified",
-    "implementation_revision": "9b1229ea9341144809bd7fc9ace78e668bcbc410",
-    "library_revision": "cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7",
-    "tools_source": "9b1229ea9341144809bd7fc9ace78e668bcbc410",
-    "frozen_packet_revision": "fec51e4ab3a45e5a9d08cfa40613bc1309dc4890",
-    "qualification_source_revision": "55e9df605ec3fdd5dc8491f3d31ca1ca62e34065",
+    "status": "S-INFER-008 private readonly resource type inference qualified",
+    "implementation_revision": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+    "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+    "frozen_packet_revision": "edbc258c6342988ee789fc5c272d88c35008fd8a",
+    "qualification_source_revision": "4fe7de7cb27df93accca3fc676412f88ba6c5aa4",
     "checks": {
       "build": {
         "actual_exit": 0,
-        "seconds": 60.08637399395229
+        "seconds": 83.26744932599831
+      },
+      "initial_focus": {
+        "actual_exit": 1,
+        "methods": 59,
+        "note": "Incorrect new missing-result diagnostic expectation; original receipt preserved."
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 87,
-        "unittest_seconds": 4.92,
-        "supervised_seconds": 5.0848861539852805
-      },
-      "admission": {
-        "actual_exit": 0,
-        "commands": 12,
-        "seconds": 0.7182344809989445
+        "methods": 60,
+        "unittest_seconds": 3.542,
+        "supervised_seconds": 3.6290599450003356
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 23.000816118030343,
+        "seconds": 16.431264509970788,
         "counts": {
           "commands": 36,
-          "Reference": 40,
-          "native": 80,
+          "Reference": 32,
+          "native": 64,
           "maps": 4,
           "ELFs": 8
         },
-        "note": "Ten new histories repeated across matched while/count treatments; genuine ReadRefused and early return. Production find unchanged; no sanitizer/full rerun."
+        "note": "Eight independent histories across two source editions; unchanged physical observer. No sanitizer/full rerun."
       }
     },
-    "guide": "surface/tests/iteration/readonly-count-helpers/QUALIFIED.md",
-    "previous_checkpoint": {
-      "guide": "surface/tests/resources/nominal-views/QUALIFIED.md",
-      "qualification_source_revision": "b3ed6d35e438aa30367eb1c4a7730bb3889a1ede"
-    },
+    "guide": "surface/tests/inference/private-resource-views/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/private-resource-view-inference-linux-20261118-local",
     "next": [
-      "Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation."
+      "Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate."
     ],
+    "previous_checkpoint": {
+      "guide": "surface/tests/iteration/readonly-count-helpers/QUALIFIED.md",
+      "qualification_source_revision": "55e9df605ec3fdd5dc8491f3d31ca1ca62e34065"
+    },
     "limits": [
-      "Bounded one-owner ordinary retained view count helper, existing canonical family/finalizer/signature/scope/budget gates. Endpoint snapshots once and index inherits exact nominal; no length relation or MAX extent/termination theorem. Readonly/drop/acquisition/take rules and Core/grammar/lowerer/ABI unchanged; no pending/stored-owning/failure-scope/extra-owner widening or performance/native-proof claim."
+      "One private explicit view hole, explicit scalar Result, exact prepared Source nominal/finalizer prebody. Original AST and public/mode/result/count/ownership boundaries remain; no Core/ABI or performance/native theorem change."
     ],
     "batch_full": {
       "actual_exit": 0,
@@ -735,8 +736,7 @@
       ]
     },
     "earlier_batch_full_report": "docs/research/results/surface-batch-library-composition-linux-20261118.json",
-    "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json",
-    "receipt_directory": ".research-cache/evidence/readonly-count-helpers-linux-20261118-local"
+    "latest_batch_report": "docs/research/results/surface-batch-vector-access-linux-20261118.json"
   },
   "history": {
     "index": "surface/history/README.md",

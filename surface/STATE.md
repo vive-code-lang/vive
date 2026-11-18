@@ -7,33 +7,26 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-ITER-004 admits one ordinary retained resource view beside existing edit
-helpers in the bounded opaque-module count profile. Canonical family, explicit
-finalizer, signatures, partitions, scopes, one-owner budget and readonly/drop/
-active-loop acquisition checks remain. Endpoints snapshot once and the index
-inherits its exact zero-based nominal; no collection-length bound is inferred.
-Genuine reached get refusal is distinct from early return before later invalid
-work. Core, grammar, lowerer and native ABI remain unchanged; paired draft314 /
-contract326. Production std.vector.find remains while-based and keeps its Search API.
+S-INFER-008 now determines one omitted private readonly resource input type
+from exact checked monomorphic constraints before body inference/defaults.
+The explicit view mode and scalar Result remain mandatory; other inputs resolve
+to scalar values. Prepared Source nominal/finalizer authority, original public
+visibility and the omitted-type AST remain intact. No mode/return/public
+inference, count-profile widening, Core/grammar/lowering/ABI or production
+std.vector change. Paired draft315 / contract327.
 
-| Pin | Revision |
+| Material | Revision |
 | --- | --- |
-| Frozen ten-history packet | `fec51e4ab3a45e5a9d08cfa40613bc1309dc4890` |
-| Count-profile implementation | `9b1229ea9341144809bd7fc9ace78e668bcbc410` |
-| Production library, unchanged | `cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7` |
-| Compiler tools | `9b1229ea9341144809bd7fc9ace78e668bcbc410` |
-| Qualification source | `55e9df605ec3fdd5dc8491f3d31ca1ca62e34065` |
+| Frozen behavior packet | `edbc258c6342988ee789fc5c272d88c35008fd8a` |
+| Implementation / tools | `1e85866d26c577c99f945b7b81ad7dda46ea2899` |
+| Qualification source | `4fe7de7cb27df93accca3fc676412f88ba6c5aa4` |
+| Unchanged vector library | `cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7` |
 
-Build, 87 focused methods and all twelve Source/API/emit/Core admission commands exit 0. Focus includes the new readonly gate/fences and existing count-instance, opaque-module, imported-helper, full-word, borrow and collection suites. Runtime and supervisor exit 0: all 36 commands, 40 Reference and 80 native observations, four maps, ten independent prefix histories repeated across while/count treatments and inline/shared O0/O2. Zero count, first/last/absent results, genuine reached get Err -> ReadRefused, early return before invalid later work, MAX-limit early/refusal paths and later mutation preserve exact results, pop fingerprints, raw outputs and allocation/free callbacks. Original observer and production std.vector remain unchanged; optional production find rewrite is deferred. Existing family/finalizer/explicit-signature, ownerLimit1, scope/stored-sum, readonly/acquisition/take and depth12/13 guards remain. No Core/grammar/lowerer/ABI, general iterator, MAX-extent/termination, full/sanitizer, performance/size/token or theorem claim follows.
+Build and 60 focused methods exit 0. Initial 59-method focus exits 1 only for a new missing-result diagnostic expectation; corrected test preserves the original receipt, isolates the exact nominal conflict and adds the explicit count-profile fence. Runtime and supervisor exit 0: all 36 commands, 32 Reference and 64 native observations over eight independent histories repeated across explicit/inferred treatments and inline/shared O0/O2. Empty and populated reads, actual get refusal, denied initial/growth allocation, preserved contents, later mutation and release match independent complete output/raw/free-callback/live tuples. Exact private Vector type/view mode and public API match the explicit edition. Distinct Source nominals conflict; unresolved/scalar view holes, edit/default/public/return inference and readonly mutation/consumption remain refused. Original omitted-type AST cannot admit counted helpers. Core, grammar, lowering, ABI and production std.vector remain unchanged. No full/sanitizer, performance/size/token or native-theorem claim follows.
 
-All eight owned ELF hosts retired, recovering 180224 allocated bytes (151776 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
+All eight owned ELF hosts retired, recovering 180224 allocated bytes (151760 logical bytes). No Cargo output was created; the active Lean cache is retained for ongoing development.
 
-Bounded one-owner ordinary retained view count helper, existing canonical family/finalizer/signature/scope/budget gates. Endpoint snapshots once and index inherits exact nominal; no length relation or MAX extent/termination theorem. Readonly/drop/acquisition/take rules and Core/grammar/lowerer/ABI unchanged; no pending/stored-owning/failure-scope/extra-owner widening or performance/native-proof claim.
-
-[Readonly count-helper qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md) records actual gate depth and ten literal histories.
-Earlier [nominal views](tests/resources/nominal-views/QUALIFIED.md),
-[while find](tests/stdlib/vector-find/QUALIFIED.md), mutation/query and
-accumulated full cohorts retain original pins. The full below predates this gate.
+[Private resource-view inference qualification](tests/inference/private-resource-views/QUALIFIED.md) records exact scope and retained failures. Earlier count, nominal-view and collection cohorts retain their own pins. The accumulated full below predates these gates.
 
 The latest accumulated vector-access batch passes 3062 discovered
 methods with no failures, errors or skips. The inspected run exits 0 at source
@@ -123,10 +116,11 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation.
+Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate.
 
-Keep small cohesive commits and independent expectations. Root owns tracked
-writes, builds, publication and coordination; helpers remain scratch-only.
+Root owns tracked writes, builds and publication. Helpers prepare scratch only.
+Keep small cohesive commits and independent expectations; use broader checks at
+stable accumulated checkpoints rather than after every library alias.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

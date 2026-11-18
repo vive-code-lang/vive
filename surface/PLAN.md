@@ -1024,18 +1024,23 @@ qualification at original pins. No Core/compiler change was required there.
 revalidation, exact Source identities and genuine opaque deque query evidence
 at original pins. Physical carrier sharing never merges resource contracts.
 
-## Current checkpoint: retained readonly resource count helpers
+## Delivered: retained readonly resource count helpers
 
-[S-ITER-004 qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md)
-records ten independent matched histories and the narrow edit-or-view helper
-gate. Endpoint/index nominal and capture rules remain unchanged; a reached get
-Err can produce ReadRefused while an early return avoids invalid later work.
-Count budget, readonly/acquisition/take/scope checks and Core/grammar/lowerer/ABI
-stay unchanged. Optional find while-to-count refactoring preserves the API and
-old frozen cohort. No MAX extent/termination or performance/native theorem follows.
-Paired specifications are draft314 / contract326. Earlier full pins stay separate.
+[S-ITER-004 qualification](tests/iteration/readonly-count-helpers/QUALIFIED.md) preserves the exact lexical count gate, endpoint snapshot and independent prefix histories at original pins. Production find remains while-based.
 
-Build, 87 focused methods and all twelve Source/API/emit/Core admission commands exit 0. Focus includes the new readonly gate/fences and existing count-instance, opaque-module, imported-helper, full-word, borrow and collection suites. Runtime and supervisor exit 0: all 36 commands, 40 Reference and 80 native observations, four maps, ten independent prefix histories repeated across while/count treatments and inline/shared O0/O2. Zero count, first/last/absent results, genuine reached get Err -> ReadRefused, early return before invalid later work, MAX-limit early/refusal paths and later mutation preserve exact results, pop fingerprints, raw outputs and allocation/free callbacks. Original observer and production std.vector remain unchanged; optional production find rewrite is deferred. Existing family/finalizer/explicit-signature, ownerLimit1, scope/stored-sum, readonly/acquisition/take and depth12/13 guards remain. No Core/grammar/lowerer/ABI, general iterator, MAX-extent/termination, full/sanitizer, performance/size/token or theorem claim follows.
+## Current checkpoint: private readonly resource type inference
+
+S-INFER-008 now determines one omitted private readonly resource input type
+from exact checked monomorphic constraints before body inference/defaults.
+The explicit view mode and scalar Result remain mandatory; other inputs resolve
+to scalar values. Prepared Source nominal/finalizer authority, original public
+visibility and the omitted-type AST remain intact. No mode/return/public
+inference, count-profile widening, Core/grammar/lowering/ABI or production
+std.vector change. Paired draft315 / contract327.
+
+Build and 60 focused methods exit 0. Initial 59-method focus exits 1 only for a new missing-result diagnostic expectation; corrected test preserves the original receipt, isolates the exact nominal conflict and adds the explicit count-profile fence. Runtime and supervisor exit 0: all 36 commands, 32 Reference and 64 native observations over eight independent histories repeated across explicit/inferred treatments and inline/shared O0/O2. Empty and populated reads, actual get refusal, denied initial/growth allocation, preserved contents, later mutation and release match independent complete output/raw/free-callback/live tuples. Exact private Vector type/view mode and public API match the explicit edition. Distinct Source nominals conflict; unresolved/scalar view holes, edit/default/public/return inference and readonly mutation/consumption remain refused. Original omitted-type AST cannot admit counted helpers. Core, grammar, lowering, ABI and production std.vector remain unchanged. No full/sanitizer, performance/size/token or native-theorem claim follows.
+
+[Qualification](tests/inference/private-resource-views/QUALIFIED.md) retains exact pins, independent histories and the corrected diagnostic expectation.
 
 ## Current accumulated regression
 
@@ -1058,4 +1063,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Investigate exact private incoming readonly-resource type inference with explicit view mode and explicit scalar Result, using existing monomorphic constraint solving. Preserve public contracts, mode/custody authority, Source nominal/finalizer origins and typed profile classification; do not infer ownership from physical carriers or treat a missing AST annotation as a word. Establish the smallest baseline and bounded safety changes before implementation.
+Add a public word std.deque module over existing checked Core deque operations: init, push/pop at either end, len, capacity and release. Reuse the ordinary nominal-view adapter without widening compiler permissions. Freeze ring-order, wrap/growth/refusal and cleanup expectations, then use focused tests and a compact full-flow replay. General iterators, owning elements and performance claims remain separate.
