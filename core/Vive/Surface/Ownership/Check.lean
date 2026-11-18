@@ -260,8 +260,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     let record := copyableRecordShape c.model.types result.type
     let outcome := copyableOutcomeShape c.model.types result.type
     unless (c.model.types.isScalar result.type || record || outcome) && c.model.types.isOutcome input.type &&
-        !variants.isEmpty && variants.all (fun a => a.2.all c.model.types.isScalar) do
-      problem c t.toSite "resource matches require an exact scalar or closed copyable result and scalar payloads" "S_UNSUPPORTED"
+        !variants.isEmpty && variants.all (fun a => a.2.all (copyableMatchField c.model.types)) do
+      problem c t.toSite "resource matches require a closed copyable result and scalar or validated record payloads" "S_UNSUPPORTED"
     let scopedCompound := c.compoundScopes || (c.compoundCountScopes && c.compoundCountBody)
     if (record || outcome) && live.any (fun duty => duty.policy.isSome) && !scopedCompound then
       let shape := if record then "record" else "outcome"

@@ -137,11 +137,12 @@ def copyableRecordShape (env : TypeEnv) (ty : Ty) : Bool :=
   env.isRecord ty && (coreType? env ty).isNone &&
     (env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256)
 
-/-- Match payload fields keep the existing scalar/validated-record profile.
-    An outcome is never a field here, even when it would be copyable as a result. -/
+/-- Match payload fields are scalar or validated scalar-leaf records. Real
+    resource graphs require the existing exact-site ownership certification;
+    mapping-only contexts grant no record permission. Outcomes remain excluded. -/
 def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
   env.isScalar ty ||
-    (env.resources.isEmpty && env.ownerTypes.isEmpty && env.privateCarriers.isEmpty &&
+    ((!env.resources.isEmpty || (env.ownerTypes.isEmpty && env.privateCarriers.isEmpty)) &&
       copyableRecordShape env ty)
 
 /-- Structural tagged value only. Every field is a scalar or a validated
