@@ -91,7 +91,7 @@ private def schemeHeader (path : String) (source : ParsedModule) : Result Decl :
   let #[binder] := f.typeParameters | throw s!"{path}: expected one numeric binder"
   unless d.isPublic && f.effects.isNone && f.exits.isEmpty && (f.body matches .statements _) &&
       f.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) &&
-      !f.params.isEmpty && f.params.all (fun p => p.mode == .value &&
+      f.params.all (fun p => p.mode == .value &&
         p.type.any (fun t => match t with | .named n => n.text == binder.text | _ => false)) do
     throw s!"{path}: package schemes require a public pure all-T Source definition"
   discard <| Elaboration.Templates.collect #[(path,source)] {} (.ofList [d.name.text])

@@ -49,6 +49,19 @@ class PackageNumericSchemes(unittest.TestCase):
                         '--inputs', *map(str, row['inputs'])).stdout)
                     self.assertEqual(actual, {'status': 'ok', 'result': row['words'][0]})
 
+    def test_zero_argument_scheme_uses_the_explicit_caller_contract(self):
+        row = json.loads((PACKET / 'ZERO.json').read_text())
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'vive.toml').write_text('[package]\nname="zero_scheme"\nversion="1"\n'
+                '[[module]]\nname="zero_scheme"\nsurface=["source.vive"]\n'
+                '[exports]\n"zero_scheme.run"="vive_zero_scheme"\n')
+            for treatment in ('control', 'candidate'):
+                (root / 'source.vive').write_text(row[treatment])
+                actual = json.loads(self.invoke(root, 'run', root,
+                    '--entry', row['entry']).stdout)
+                self.assertEqual(actual, row['expected'])
+
     def test_required_definition_codec_and_zero_demand_refusals(self):
         lake = lake_for(ROOT / 'core', None)
         result = subprocess.run([lake, '-d', ROOT / 'core', 'env', 'lean', '--run',
