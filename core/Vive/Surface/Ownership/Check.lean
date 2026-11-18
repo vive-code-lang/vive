@@ -238,14 +238,12 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       | problem c t.toSite "resource scalar matches require checked ownership metadata" "S_UNSUPPORTED"
     unless c.scalarMatchSites.contains t.toSite.key do
       problem c t.toSite "resource scalar matches require checked expression purity" "S_UNSUPPORTED"
-    let ordinary := match live with
-      | [] => true
-      | [d] => !d.retained && d.policy.isNone && d.operand.isNone &&
-          c.model.types.isResource d.ty &&
-          (c.model.types.resources[d.ty.spelling]?).any Option.isSome
-      | _ => false
+    let ordinary := live.all fun d =>
+      !d.retained && d.policy.isNone && d.operand.isNone &&
+        c.model.types.isResource d.ty &&
+        (c.model.types.resources[d.ty.spelling]?).any Option.isSome
     unless ordinary do
-      problem c t.toSite "scalar matches preserve zero or one ordinary unscoped local owner" "S_UNSUPPORTED"
+      problem c t.toSite "scalar matches preserve only ordinary unscoped local owners" "S_UNSUPPORTED"
     let some result := checked.exprs[t.toSite.key]?
       | problem c t.toSite "resource scalar match result metadata is missing" "S_UNSUPPORTED"
     let some input := checked.exprs[value.site.key]?
