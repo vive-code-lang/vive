@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module named_payload_consumers;
+pub domain Gate = 0..1;
+pub domain Mode = 0..2;
+pub domain Score = 0..999;
+pub domain Code = 0..63;
+domain Positive = 2..9;
+domain Tiny = 0..0;
+domain Done = 0..0;
+record Pair { left:Positive; right:Positive; }
+sum Choice { Short(Positive), Have(Pair) }
+resource Lease using finish;
+open_a()->Result[Lease,Code];
+open_b()->Result[Lease,Code];
+finish(take owner:Lease)->Result[Done,Code];
+left_trip(mode:Mode)->Gate {
+  if mode==1 { return 1; }
+  return 0;
+}
+right_trip(mode:Mode)->Gate {
+  if mode==2 { return 1; }
+  return 0;
+}
+score_pair(value:Pair,trip:Gate)->Score {
+  checked:Tiny := Tiny(trip);
+  return Score(value.left)*10+Score(value.right);
+}
+safe_score(value:Score,trip:Gate)->Score {
+  checked:Tiny := Tiny(trip);
+  return value;
+}
+produce(gate:Gate)->Choice {
+  if gate==0 { return Have(Pair(2,9)); }
+  return Short(7);
+}
+library_value(gate:Gate)->Choice {
+  original := produce(gate);
+  kept := original;
+  original = Short(9);
+  return kept;
+}
+pub run_plain(gate:Gate,mode:Mode)->Result[Score,Code] {
+  match open_a() {
+    Err(open_error) => { return Err(open_error); }
+    Ok(a) => {
+      match open_b() {
+        Err(open_error) => {
+          closed_a := finish(a);
+          return Err(open_error);
+        }
+        Ok(b) => {
+          computed:Score := match library_value(gate) { Have(pair) => score_pair(pair,left_trip(mode)); Short(code) => safe_score(Score(code)*10+3,right_trip(mode)); };
+          result_b := finish(b);
+          result_a := finish(a);
+          match result_b {
+            Err(code) => { return Err(code); }
+            Ok(_) => {
+              match result_a {
+                Err(code) => { return Err(code); }
+                Ok(_) => { return Ok(computed); }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+pub run_keep(gate:Gate,mode:Mode)->Result[Score,Code] {
+  using keep a := open_a();
+  using keep b := open_b();
+  computed:Score := match library_value(gate) { Have(pair) => score_pair(pair,left_trip(mode)); Short(code) => safe_score(Score(code)*10+3,right_trip(mode)); };
+  closed_b := finish(b)?;
+  closed_a := finish(a)?;
+  return Ok(computed);
+}

@@ -1,0 +1,1269 @@
+{
+  "schema": "record-payload-library-consumer-prospective-cases-1",
+  "status": "independent manual literals; no target runs",
+  "treatments": {
+    "result": {
+      "control": "result-control.vive",
+      "candidate": "result-candidate.vive"
+    },
+    "named": {
+      "control": "named-control.vive",
+      "candidate": "named-candidate.vive"
+    }
+  },
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "rows": [
+    {
+      "id": "result-plain-record-payload",
+      "shape": "result",
+      "entry": "run_plain",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          29
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-plain-short-payload",
+      "shape": "result",
+      "entry": "run_plain",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          17
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-unselected-invalid-right",
+      "shape": "result",
+      "entry": "run_plain",
+      "inputs": [
+        0,
+        2
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          29
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-unselected-invalid-left",
+      "shape": "result",
+      "entry": "run_plain",
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          17
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-selected-invalid-record-arm",
+      "shape": "result",
+      "entry": "run_keep",
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 1
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": false,
+        "words": null,
+        "raw_trap_preserves_output_words": true,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-selected-invalid-scalar-arm",
+      "shape": "result",
+      "entry": "run_keep",
+      "inputs": [
+        1,
+        2
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 1
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": false,
+        "words": null,
+        "raw_trap_preserves_output_words": true,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-scoped-record-payload",
+      "shape": "result",
+      "entry": "run_keep",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          29
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "result-scoped-finalizer-refusal",
+      "shape": "result",
+      "entry": "run_keep",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "err": 3
+        },
+        "close_b": {
+          "err": 4
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          1,
+          4
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-plain-record-payload",
+      "shape": "named",
+      "entry": "run_plain",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          29
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-plain-short-payload",
+      "shape": "named",
+      "entry": "run_plain",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          73
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-unselected-invalid-right",
+      "shape": "named",
+      "entry": "run_plain",
+      "inputs": [
+        0,
+        2
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          29
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-unselected-invalid-left",
+      "shape": "named",
+      "entry": "run_plain",
+      "inputs": [
+        1,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          73
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-selected-invalid-record-arm",
+      "shape": "named",
+      "entry": "run_keep",
+      "inputs": [
+        0,
+        1
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 1
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": false,
+        "words": null,
+        "raw_trap_preserves_output_words": true,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-selected-invalid-scalar-arm",
+      "shape": "named",
+      "entry": "run_keep",
+      "inputs": [
+        1,
+        2
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 1
+        },
+        "close_b": {
+          "err": 64
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": false,
+        "words": null,
+        "raw_trap_preserves_output_words": true,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:64",
+          "close:A:ok:1"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-scoped-record-payload",
+      "shape": "named",
+      "entry": "run_keep",
+      "inputs": [
+        0,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "ok": 0
+        },
+        "close_b": {
+          "ok": 0
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          0,
+          29
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:ok:0",
+          "close:A:ok:0"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "id": "named-scoped-finalizer-refusal",
+      "shape": "named",
+      "entry": "run_keep",
+      "inputs": [
+        1,
+        0
+      ],
+      "provider": {
+        "bytes": [
+          17,
+          9,
+          25,
+          4
+        ],
+        "open_a": {
+          "ok": null
+        },
+        "open_b": {
+          "ok": null
+        },
+        "open_c": {
+          "ok": null
+        },
+        "open_d": {
+          "ok": null
+        },
+        "read_a": {
+          "ok": null
+        },
+        "read_b": {
+          "ok": null
+        },
+        "read_c": {
+          "ok": null
+        },
+        "read_d": {
+          "ok": null
+        },
+        "close_a": {
+          "err": 3
+        },
+        "close_b": {
+          "err": 4
+        },
+        "close_c": {
+          "ok": 0
+        },
+        "close_d": {
+          "ok": 0
+        }
+      },
+      "expected": {
+        "returned": true,
+        "words": [
+          1,
+          4
+        ],
+        "raw_trap_preserves_output_words": false,
+        "events": [
+          "open:A:ok:1",
+          "open:B:ok:2",
+          "close:B:err:4",
+          "close:A:err:3"
+        ],
+        "finalizations": [
+          1,
+          1,
+          0,
+          0
+        ],
+        "live": [
+          false,
+          false,
+          false,
+          false
+        ]
+      }
+    }
+  ]
+}
