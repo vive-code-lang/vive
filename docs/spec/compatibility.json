@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.282",
+  "edition": "0.1-draft.283",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 294,
+  "contract_revision": 295,
   "core_reviewed_commit": "f279772d50cbcfd61c9dd3a6711014d4227dba3f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -148,8 +148,35 @@
         "rule": "S-FRAME-001",
         "status": "implemented-finite-qualified-at-recorded-pins",
         "guide": "surface/tests/inference/private-package/ebml/CONTRACT.md",
-        "scope": "Private local monomorphic call-free word-input holes from explicit positional physical caller constraints, same overlay at both headers; public/modes/results/exits and body defaults unchanged",
-        "limits": "No imports/foreign/generic or ambiguous selected helpers; no significant annotation, whole-agent or compiler-cost gain established"
+        "scope": "Private local monomorphic word-input holes from exact explicit physical caller constraints and the separate acyclic local direct-call extension; same overlay at both cached headers, public/modes/results/exits/body defaults unchanged",
+        "limits": "No imports/foreign/generic or ambiguous selected helpers; no significant annotation, whole-agent or compiler-cost gain established",
+        "call_graph_extension": {
+          "rule": "S-FRAME-001",
+          "status": "implemented-and-finite-qualified-at-recorded-pins",
+          "guide": "surface/tests/inference/private-call-graph/QUALIFIED.md",
+          "contract": "surface/tests/inference/private-call-graph/CONTRACT.md",
+          "cases": "surface/tests/inference/private-call-graph/CASES.json",
+          "origins": "surface/tests/inference/private-call-graph/ORIGINS.json",
+          "refusals": "surface/tests/inference/private-call-graph/REFUSALS.json",
+          "cache_mutations": "surface/tests/inference/private-call-graph/MUTATIONS.json",
+          "source_tests": "surface/tests/component/test_private_call_graph.py",
+          "example": "core/spec/examples/private-call-graph.vive",
+          "packet_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
+          "implementation_revision": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+          "tools_source": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+          "baseline_tools": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
+          "scope": "Local private monomorphic word-input holes in an acyclic direct-call component. Explicit typed participating relays can anchor either direction; untouched no-hole typed/default paths and unrelated typed generic/inline/signature forms remain ordinary.",
+          "equality": "One cell per exact declaration/formal, ground only header/default contracts or explicit physical caller/local types; private direct formal actuals supply cell equality. Resolve all holes to exact word; reject unknown/conflicting/ambiguous/cyclic cases. Bodies/names/literals do not select defaults.",
+          "edges": "Bare direct parenthesized logical statement calls, optional ?, direct formal places with existing edit/move/& markers checked by normal binder. New edges require absent-or-word annotations for all participating formals including outputs. No arbitrary expression/invoke/nested/compound calls.",
+          "implementation": "Lexical candidate edges followed by existing expression parsing; undirected adjacency from holes and directed Kahn queues O(V+E) after discovery, then existing union solver. No new hard cap, formal resolution proof, or measured compiler speed.",
+          "headers": "Same per-line overlay in both cached header passes; preserve original bytes/sites, modes, readonly effects, output types and both Core exit masks.",
+          "compatibility": "No Core IR/instruction/ABI, implicit default, effect/resource/owner/generic/import/foreign/public inference, provider grant or theorem change.",
+          "qualification": "The packet frozen at `ecefa8fe3` meets eight expected baseline statuses using tools `68d06c8a2`. At implementation/tools `99d3ae6a1`, all five tools build with exit 0 in 75.679958 seconds, and 91 focused methods exit 0 in 11.970 unittest seconds. Each explicit, defaulted and inferred lane passes six commands, 24 Reference and 48 native observations over the same eight input recipes, with O0/O2 and retired executables. At each optimization level, the complete ELFs are byte-identical across the three lanes. Eleven cache steps match seven admissions and four intended refusals; logical-call, frame/generic/loan and package integrations also exit 0. Lazy collection at `35157a9c4` separately passes its build, 91 focused methods and the same runtime/cache/integration matrix. The merged Core update at `9289fd876` separately passes its build, 91 focused methods, that matrix and the native-link parser/consumer checks. Repeated phases and accessors are not additional independent input histories. Native accessors expose helper refusal through a status word with full partial-write values; this is not a direct native helper-refusal ABI qualification. The qualification guide retains original setup, incomplete-budget and preparation failures separately.",
+          "full_regression": "A completed full at source `f456bc5b3` / tools `99d3ae6a1` passes 2,964 methods with zero failures, errors or skips: actual test and supervisor exits 0, 659.158 unittest / 664.603387 supervised seconds, and 8,892 durable start/success/stop events. This run precedes lazy collection `35157a9c4` and Core merge `9289fd876`; no fresh full at either followup is claimed. Original failed and incomplete attempts remain unchanged.",
+          "limits": "Same eight EBML input recipes in three annotation lanes; status/marker/width are full separate observations, not new histories. Original call-free fixtures/pins and baseline refusal remain intact. No token/whole-agent/speed/binary-size gain established.",
+          "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
+          "qualification_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e"
+        }
       },
       "framed_interface_example": "core/tests/integration/source_forms/logical_calls.py"
     },
@@ -2887,7 +2914,7 @@
       "id": "VC-019",
       "title": "Checking is bounded and reproducible",
       "surface_status": "scalar-0-subset",
-      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler\u2019s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
+      "core_status": "bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins.",
       "connector_status": "scalar-0-only",
       "profiles": [
         "system",
@@ -8169,6 +8196,53 @@
         "--trust-foreign-module",
         "tests/integration/ambient_region/energy.vive"
       ]
+    },
+    {
+      "id": "logical-private-word-call-graph",
+      "path": "surface/tests/inference/private-call-graph/type-holes.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ]
+    },
+    {
+      "id": "logical-private-word-call-graph-unanchored",
+      "path": "surface/tests/inference/private-call-graph/refused/no-anchor.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "S_INFERENCE"
+    },
+    {
+      "id": "logical-private-word-call-graph-conflict",
+      "path": "surface/tests/inference/private-call-graph/refused/conflicting-word-bool.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "S_TYPE"
+    },
+    {
+      "id": "logical-private-word-call-graph-cycle",
+      "path": "surface/tests/inference/private-call-graph/refused/mutual-cycle.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "S_UNSUPPORTED"
     }
   ],
   "surface_development_profile": {
@@ -8771,7 +8845,7 @@
       "feature": "SF-007",
       "corpus": "surface/tests/records/outcomes/errors/",
       "status": "implemented;8 new methods,89 record and40 Result/pattern methods per Python mode,77 units;28 Reference/56 native observations pass",
-      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5\u21924/4\u21925 carriers, snapshots and unchanged public native S_ENTRY.",
+      "scope": "Copyable record errors in private/closed public Source Results, complete exact nominal fault ? forwarding across5→4/4→5 carriers, snapshots and unchanged public native S_ENTRY.",
       "controls": "Deliberate admission-only scalar transport loses fields:50 instead of manual63. Separate direct/propagated scalar controls pass12 Reference/24 native before and after.",
       "migration": "#341 N07/#343 N06 old record-error exclusions explicitly become Source admission; original CASES retained. Unrelated qualified-pattern S_SYNTAX forecast reviewed against unchanged parser S_UNSUPPORTED separately.",
       "limits": "No Core prototypes, nested/outcome-in-record/owning/loan/host/generic or native compound carrier; scalar observations do not certify all private padding/native refinement. S-OUTCOME-013 now admits copyable record payload patterns with a separate mixed-using boundary.",
@@ -9309,7 +9383,7 @@
       "guide": "surface/tests/libraries/word-spans/forwarding/README.md",
       "freeze": "30c4e245e inputs /3d1d9285d bodies /cd88864ad actors /db12daa1a path alignment",
       "status": "implemented; final post-compatibility runtime24/48,9Source methods normal/-O,72adjacent81unit and paired specs pass; normal tools separate",
-      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit \u00d7inline/shared comparisons over projected reused tapes.",
+      "scope": "Exactly two window-free normal modules, unbound Words/view root, direct public defined target, exact literals/order/contracts; alias/explicit ×inline/shared comparisons over projected reused tapes.",
       "companion_review": "Existing typed span/word calls and scalar guards; no Core source, grammar, ABI or reviewed-lock change.",
       "limits": "Original empty/self alias bypasses repaired; initial wrong-SHA zero-command run and interrupted pre-repair run preserved; no new Core baseline/numerical holdouts/Fault/native theorem/whole-agent claim.",
       "counts": {
@@ -10559,6 +10633,40 @@
       "qualification": "The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered.",
       "full_regression": "The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.",
       "limits": "Two literal recipes in two Source contexts/four contextual cases. Pure Core provider and scalar host observe no physical C finalizer event trace. No event-count/order, broader resource join, native proof, binary/compile/runtime performance or whole-agent gain."
+    },
+    "logical_private_word_inference": {
+      "rule": "S-FRAME-001",
+      "status": "implemented-finite-qualified-at-recorded-pins",
+      "guide": "surface/tests/inference/private-package/ebml/CONTRACT.md",
+      "scope": "Private local monomorphic word-input holes from exact explicit physical caller constraints and the separate acyclic local direct-call extension; same overlay at both cached headers, public/modes/results/exits/body defaults unchanged",
+      "limits": "No imports/foreign/generic or ambiguous selected helpers; no significant annotation, whole-agent or compiler-cost gain established",
+      "call_graph_extension": {
+        "rule": "S-FRAME-001",
+        "status": "implemented-and-finite-qualified-at-recorded-pins",
+        "guide": "surface/tests/inference/private-call-graph/QUALIFIED.md",
+        "contract": "surface/tests/inference/private-call-graph/CONTRACT.md",
+        "cases": "surface/tests/inference/private-call-graph/CASES.json",
+        "origins": "surface/tests/inference/private-call-graph/ORIGINS.json",
+        "refusals": "surface/tests/inference/private-call-graph/REFUSALS.json",
+        "cache_mutations": "surface/tests/inference/private-call-graph/MUTATIONS.json",
+        "source_tests": "surface/tests/component/test_private_call_graph.py",
+        "example": "core/spec/examples/private-call-graph.vive",
+        "packet_revision": "ecefa8fe3e94c195aaf714885f30b4af1b5ab0ea",
+        "implementation_revision": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+        "tools_source": "99d3ae6a17ac3dc9bdac06350587830e8b5e3f84",
+        "baseline_tools": "68d06c8a295fe95e6f6af6526170b2aca3c8d11b",
+        "scope": "Local private monomorphic word-input holes in an acyclic direct-call component. Explicit typed participating relays can anchor either direction; untouched no-hole typed/default paths and unrelated typed generic/inline/signature forms remain ordinary.",
+        "equality": "One cell per exact declaration/formal, ground only header/default contracts or explicit physical caller/local types; private direct formal actuals supply cell equality. Resolve all holes to exact word; reject unknown/conflicting/ambiguous/cyclic cases. Bodies/names/literals do not select defaults.",
+        "edges": "Bare direct parenthesized logical statement calls, optional ?, direct formal places with existing edit/move/& markers checked by normal binder. New edges require absent-or-word annotations for all participating formals including outputs. No arbitrary expression/invoke/nested/compound calls.",
+        "implementation": "Lexical candidate edges followed by existing expression parsing; undirected adjacency from holes and directed Kahn queues O(V+E) after discovery, then existing union solver. No new hard cap, formal resolution proof, or measured compiler speed.",
+        "headers": "Same per-line overlay in both cached header passes; preserve original bytes/sites, modes, readonly effects, output types and both Core exit masks.",
+        "compatibility": "No Core IR/instruction/ABI, implicit default, effect/resource/owner/generic/import/foreign/public inference, provider grant or theorem change.",
+        "qualification": "The packet frozen at `ecefa8fe3` meets eight expected baseline statuses using tools `68d06c8a2`. At implementation/tools `99d3ae6a1`, all five tools build with exit 0 in 75.679958 seconds, and 91 focused methods exit 0 in 11.970 unittest seconds. Each explicit, defaulted and inferred lane passes six commands, 24 Reference and 48 native observations over the same eight input recipes, with O0/O2 and retired executables. At each optimization level, the complete ELFs are byte-identical across the three lanes. Eleven cache steps match seven admissions and four intended refusals; logical-call, frame/generic/loan and package integrations also exit 0. Lazy collection at `35157a9c4` separately passes its build, 91 focused methods and the same runtime/cache/integration matrix. The merged Core update at `9289fd876` separately passes its build, 91 focused methods, that matrix and the native-link parser/consumer checks. Repeated phases and accessors are not additional independent input histories. Native accessors expose helper refusal through a status word with full partial-write values; this is not a direct native helper-refusal ABI qualification. The qualification guide retains original setup, incomplete-budget and preparation failures separately.",
+        "full_regression": "A completed full at source `f456bc5b3` / tools `99d3ae6a1` passes 2,964 methods with zero failures, errors or skips: actual test and supervisor exits 0, 659.158 unittest / 664.603387 supervised seconds, and 8,892 durable start/success/stop events. This run precedes lazy collection `35157a9c4` and Core merge `9289fd876`; no fresh full at either followup is claimed. Original failed and incomplete attempts remain unchanged.",
+        "limits": "Same eight EBML input recipes in three annotation lanes; status/marker/width are full separate observations, not new histories. Original call-free fixtures/pins and baseline refusal remain intact. No token/whole-agent/speed/binary-size gain established.",
+        "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
+        "qualification_revision": "9289fd876a2d7dbddad661c2a05bbd08be408c1e"
+      }
     }
   }
 }

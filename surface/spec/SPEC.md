@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.282 / contract 294.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f279772d50cbcfd61c9dd3a6711014d4227dba3f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.283 / contract 295.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f279772d50cbcfd61c9dd3a6711014d4227dba3f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -62,17 +62,64 @@ compiled images without the mandatory metadata require rebuilding. Genuine
 logical writers must declare `edit`; this changes no physical argument layout.
 [Independent effect controls](../tests/readonly-effects/CONTRACT.md)
 
-In a plain Core-facing file, a private monomorphic call-free helper may omit
-word input types when explicitly typed physical caller places uniquely determine
-them. Strict positional calls supply equality constraints; literals, names and
-body constants do not choose a word default. Both header passes use the same
-solved types and original source sites. Public and foreign boundaries, modes,
-result types and ordinary exit occupancy remain explicit. Selected inferred
-helpers require a local file without imports/includes or foreign declarations;
-generic, inline, compound and nested calls require annotations. Existing typed,
-defaulted and inherited headers retain their prior path. Unknown/conflicting
-evidence MUST refuse. This bounded profile changes no native transport or
-resource policy. [Private header controls](../tests/inference/private-package/ebml/CONTRACT.md)
+In a plain Core-facing file, a local monomorphic private helper MAY omit word
+input types when exact constraints determine them. A direct positional physical
+call supplies the explicit type of each caller place. A direct private logical
+call equates its actual formal's cell with the corresponding callee input cell.
+Only explicit header annotations, declared defaults and explicitly typed physical
+caller/local places supply ground contracts. Literals, name spellings and body
+arithmetic MUST NOT select a word default. Every missing input MUST resolve to
+exactly `word`; exact conflicting contracts or unresolved cells MUST refuse.
+
+The private-call extension accepts a separate body containing bare direct
+parenthesized call statements, optionally followed by `?`. Each actual MUST be a
+direct authored formal place; the existing `edit`, `move` and `&` spellings may
+mark it, but ordinary call binding still checks the authored mode. It does not
+admit arbitrary expression calls, assignments of call results, `invoke`, nested
+or compound calls. Both sides of each participating new private edge MUST have
+only absent or exactly `word` formal annotations, including explicit outputs.
+A non-word or owning frame requires the ordinary fully annotated path; this
+permission infers no ownership or resource contract.
+
+The participating component MUST include eligible fully typed private headers
+connected to a hole, in either direction. An explicit intermediate header can
+anchor the whole chain without a physical caller; it MUST NOT hide a conflicting
+caller. Formal identities are per declaration and parameter, never shared by
+spelling alone. The directed component MUST be acyclic and selected names
+unambiguous. Candidate edges are discovered lexically and their actual supported
+statements are parsed by the existing expression parser; discovery itself is
+not resolved-call proof. Adjacency reachability and cycle worklists take
+O(V + E) after discovery for V captured declarations and E candidate call
+occurrences. No independent hard graph cap or measured compile-speed gain is
+introduced.
+
+The same solved per-line overlay MUST feed both cached header passes, retaining
+original source bytes and sites. Modes, readonly obligations, result types and
+both ordinary exit masks remain explicit and receive normal Core checking.
+Selected inference requires local metadata without imports/includes or foreign
+declarations. Public, generic, inline, borrowed, owning and foreign interfaces
+receive no new inference permission. Unrelated valid typed generic/inline/
+signature-backed declarations retain their ordinary path. Files with no selected
+holes, including fully typed and declared-default controls, bypass the inference
+prepass. The original call-free cohort and its evidence remain preserved.
+
+```vive
+private fn width_step(byte, maximum, edit marker, edit width)
+  ebml_width(byte, maximum, edit marker, edit width)?
+
+private fn width_route(byte, maximum, edit marker, edit width)
+  width_step(byte, maximum, edit marker, edit width)?
+```
+
+The [complete private-call example](../../core/spec/examples/private-call-graph.vive) retains the
+EBML leaf and physical observers. [Original call-free controls](../tests/inference/private-package/ebml/CONTRACT.md)
+and [private-call contract](../tests/inference/private-call-graph/CONTRACT.md)
+keep their distinct qualification cohorts. The packet frozen at `ecefa8fe3` meets eight expected baseline statuses using tools `68d06c8a2`. At implementation/tools `99d3ae6a1`, all five tools build with exit 0 in 75.679958 seconds, and 91 focused methods exit 0 in 11.970 unittest seconds. Each explicit, defaulted and inferred lane passes six commands, 24 Reference and 48 native observations over the same eight input recipes, with O0/O2 and retired executables. At each optimization level, the complete ELFs are byte-identical across the three lanes. Eleven cache steps match seven admissions and four intended refusals; logical-call, frame/generic/loan and package integrations also exit 0. Lazy collection at `35157a9c4` separately passes its build, 91 focused methods and the same runtime/cache/integration matrix. The merged Core update at `9289fd876` separately passes its build, 91 focused methods, that matrix and the native-link parser/consumer checks. Repeated phases and accessors are not additional independent input histories. Native accessors expose helper refusal through a status word with full partial-write values; this is not a direct native helper-refusal ABI qualification. The qualification guide retains original setup, incomplete-budget and preparation failures separately. A completed full at source `f456bc5b3` / tools `99d3ae6a1` passes 2,964 methods with zero failures, errors or skips: actual test and supervisor exits 0, 659.158 unittest / 664.603387 supervised seconds, and 8,892 durable start/success/stop events. This run precedes lazy collection `35157a9c4` and Core merge `9289fd876`; no fresh full at either followup is claimed. Original failed and incomplete attempts remain unchanged.
+The three scalar accessors separately expose helper status, marker and width;
+accessor success is not helper success. Repeated observations are not new input
+histories. This frontend change adds no Core IR, ABI, default, effect, resource,
+generic, imported or foreign inference, native theorem, or demonstrated token,
+whole-agent, compile/runtime speed or binary-size improvement.
 
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 

@@ -1,5 +1,27 @@
 # Specification changes
 
+## Draft 283 / contract 295 — local private word-call graphs
+
+S-FRAME-001 extends private word-input equality inference to local acyclic direct
+private call components. Typed intermediate headers participate as exact anchors,
+even without physical roots. Direct formal cells connect through existing parsed
+parenthesized statement calls; explicit headers/defaults and typed physical
+places ground them. Missing cells, exact conflicts, ambiguity and cycles refuse.
+New private edges remain word-only across all participating formals. No-hole
+files and unrelated valid typed generic/inline/signature declarations retain the
+ordinary path. Original call-free evidence and independent EBML recipes remain.
+
+The same source-preserving overlay feeds both cached headers. Normal call mode,
+readonly, result and exit checks remain authoritative. Both references, VC-002
+and its development mirror describe the extension; four finite conformance
+fixtures cover admission, no anchor, conflict and cycle. No Core IR/ABI, default,
+effect, resource/owner, generic, imported or foreign inference is added.
+Adjacency queues are linear after candidate discovery, with source-sized bounds;
+this is not a measured compile-speed or formal name-resolution result.
+
+The packet frozen at `ecefa8fe3` meets eight expected baseline statuses using tools `68d06c8a2`. At implementation/tools `99d3ae6a1`, all five tools build with exit 0 in 75.679958 seconds, and 91 focused methods exit 0 in 11.970 unittest seconds. Each explicit, defaulted and inferred lane passes six commands, 24 Reference and 48 native observations over the same eight input recipes, with O0/O2 and retired executables. At each optimization level, the complete ELFs are byte-identical across the three lanes. Eleven cache steps match seven admissions and four intended refusals; logical-call, frame/generic/loan and package integrations also exit 0. Lazy collection at `35157a9c4` separately passes its build, 91 focused methods and the same runtime/cache/integration matrix. The merged Core update at `9289fd876` separately passes its build, 91 focused methods, that matrix and the native-link parser/consumer checks. Repeated phases and accessors are not additional independent input histories. Native accessors expose helper refusal through a status word with full partial-write values; this is not a direct native helper-refusal ABI qualification. The qualification guide retains original setup, incomplete-budget and preparation failures separately. A completed full at source `f456bc5b3` / tools `99d3ae6a1` passes 2,964 methods with zero failures, errors or skips: actual test and supervisor exits 0, 659.158 unittest / 664.603387 supervised seconds, and 8,892 durable start/success/stop events. This run precedes lazy collection `35157a9c4` and Core merge `9289fd876`; no fresh full at either followup is claimed. Original failed and incomplete attempts remain unchanged.
+No new native proof, whole-agent/token, speed or deployment-size gain is claimed.
+
 ## Draft 282 / contract 294 — pure scalar sites with unchanged duties
 
 S-OUTCOME-018 supplies one exact typed expression-site certificate for empty
