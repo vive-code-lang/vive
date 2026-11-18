@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.318 / contract 330.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `aa4473bb0a40e23a67fe737e1f230dfc4a9da79a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.318 / contract 330.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `dc344d60aa6c6c7e4592e5332875628a8203a9c8`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4637,6 +4637,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/concurrency/disjoint-byte-workers/source.vive](../../surface/tests/concurrency/disjoint-byte-workers/source.vive) |
 | [surface/tests/concurrency/disjoint-byte-workers/control.vive](../../surface/tests/concurrency/disjoint-byte-workers/control.vive) |
 | [surface/tests/concurrency/disjoint-byte-workers/host.c](../../surface/tests/concurrency/disjoint-byte-workers/host.c) |
+| [surface/tests/concurrency/disjoint-byte-modules/worker.vive](../../surface/tests/concurrency/disjoint-byte-modules/worker.vive) |
+| [surface/tests/concurrency/disjoint-byte-modules/source.vive](../../surface/tests/concurrency/disjoint-byte-modules/source.vive) |
+| [surface/tests/concurrency/disjoint-byte-modules/host.c](../../surface/tests/concurrency/disjoint-byte-modules/host.c) |
 <!-- sources:end -->
 
 ## Qualification notes

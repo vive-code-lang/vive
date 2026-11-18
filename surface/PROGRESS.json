@@ -125,7 +125,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "aa4473bb0a40e23a67fe737e1f230dfc4a9da79a",
+  "reviewed_core_revision": "dc344d60aa6c6c7e4592e5332875628a8203a9c8",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Continue bounded structured task composition using the checked disjoint-byte connector. Prioritize normal module/editor integration and source-level postjoin reuse with independent byte/effect expectations; keep exact incoming root, immutable extent, pivot, launch/no-start and join boundaries. Do not broaden arbitrary intervals, mixed roots, resource transfer or task escape without separate Core-backed semantics and cases.",
   "milestones": [
@@ -293,7 +293,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "aa4473bb0a40e23a67fe737e1f230dfc4a9da79a",
+    "reviewed_core_revision": "dc344d60aa6c6c7e4592e5332875628a8203a9c8",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"

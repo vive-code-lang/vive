@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "aa4473bb0a40e23a67fe737e1f230dfc4a9da79a",
+  "reviewed_commit": "dc344d60aa6c6c7e4592e5332875628a8203a9c8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3320,7 +3320,16 @@
     },
     {
       "path": "surface/tests/concurrency/disjoint-byte-workers/host.c"
+    },
+    {
+      "path": "surface/tests/concurrency/disjoint-byte-modules/worker.vive"
+    },
+    {
+      "path": "surface/tests/concurrency/disjoint-byte-modules/source.vive"
+    },
+    {
+      "path": "surface/tests/concurrency/disjoint-byte-modules/host.c"
     }
   ],
-  "review_reason": "Review S-TASK-002 typed complementary mutable byte tasks, immutable extent, checked join dispatch and independent phase/byte expectations"
+  "review_reason": "Review existing S-TASK-002 imported worker composition, stale body/effect edits and actual postawait parent byte effects without semantic change"
 }
