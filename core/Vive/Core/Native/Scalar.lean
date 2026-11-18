@@ -154,6 +154,13 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     expressionCallBody p formula [] policy symbol prototype kinds input guards.reverse
   | .expressionGroup p first second rest =>
     expressionCallBody p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
+  | .fromBinary16Bits _ | .toBinary16Bits _ =>
+    let widen := op matches .fromBinary16Bits _
+    let checks := if widen then [s!"  if ({x} > UINT16_MAX) return false;"] else []
+    let expr := if widen then s!"vv_ieee_bits32((float)vv_ieee_f16({x}))"
+                else s!"vv_ieee_bits16((_Float16)vv_ieee_f32({x}))"
+    return String.intercalate "\n" ([prototype ++ " {", "#if VV_IEEE_HAS_BINARY16"] ++ checks ++
+      [s!"  *a1 = {expr};", "  return true;", "#else", "  (void)a0; (void)a1; return false;", "#endif", "}"])
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     return emit [] (fpBits p (fpCast p (input 0)))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))

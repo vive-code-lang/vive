@@ -16,6 +16,10 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   | "from_i32" => some (.fromI32 p)
   | "from_u64" => some (.fromU64 p)
   | "from_i64" => some (.fromI64 p)
+  | "from_f16_bits" | "to_f16_bits" | "native_from_f16_bits" | "native_to_f16_bits" =>
+    guard (p == .binary32)
+    let evaluation := if name.startsWith "native_" then CastEvaluation.driverInline else .strict
+    return if name.endsWith "from_f16_bits" then .fromBinary16Bits evaluation else .toBinary16Bits evaluation
   | "from_f32" => if p == .binary64 then some (.convert .binary32 p) else none
   | "from_f64" => if p == .binary32 then some (.convert .binary64 p) else none
   | "add" => some (.binary p .add)

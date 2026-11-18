@@ -94,6 +94,7 @@ VV_IEEE_BITCAST uint64_t vv_ieee_bits64(double value) {
 #define VV_IEEE_NATIVE_LEAF
 #endif
 
+#include "ieee_half.h"
 #include "ieee_control.h"
 #include "ieee_lanes.h"
 VV_IEEE_STRICT_END
