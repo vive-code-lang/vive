@@ -47,7 +47,7 @@ class ModularCompoundScopes(unittest.TestCase):
 
     def test_default_count_and_while_routes_retain_compound_policy_fences(self):
         result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'RawRoute.lean', PACKET,
+            'env', 'lean', '--run', PACKET / 'CheckedRoute.lean', PACKET,
             ROOT / 'surface/tests/resources/stack-four/library.vive'],
             capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)

@@ -1,0 +1,9 @@
+{
+  "schema": "modular-route-fixture-adoption-1",
+  "original": "RawRoute.lean",
+  "original_sha256": "89bf281bb6f90c46829fe450a1ad08dfb3690c106f1c51ac36b8378785d61944",
+  "replacement": "CheckedRoute.lean",
+  "reason": "The frozen uncompiled route fixture put a two-argument require across a branch indentation boundary. Explicit do blocks preserve the same checks and refusal expectations. Original source and first37-method compilation failure remain.",
+  "changes": "Add only do after two error branches; preserve checks, Sources and manual expectations.",
+  "expectations": "Original ROUTE-EXPECTED.json, unchanged; targets have not run for this corrected fixture."
+}
