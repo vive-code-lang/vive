@@ -1,0 +1,26 @@
+{
+  "schema": "modular-compound-scopes-observer-1",
+  "status": "source-only reuse; no targets",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {
+    "record_keep": {"core_export": "modular_record_keep", "c_symbol": "vive_modular_record_keep"},
+    "record_replace": {"core_export": "modular_record_replace", "c_symbol": "vive_modular_record_replace"},
+    "named_keep": {"core_export": "modular_named_keep", "c_symbol": "vive_modular_named_keep"},
+    "named_replace": {"core_export": "modular_named_replace", "c_symbol": "vive_modular_named_replace"}
+  },
+  "pairs": {
+    "record": {"entries": ["record_keep", "record_replace"], "compile_defines": ["vive_stack408_run3=vive_modular_record_keep", "vive_stack408_run4=vive_modular_record_replace"]},
+    "named": {"entries": ["named_keep", "named_replace"], "compile_defines": ["vive_stack408_run3=vive_modular_named_keep", "vive_stack408_run4=vive_modular_named_replace"]}
+  },
+  "selectors": {"record_keep": 3, "record_replace": 4, "named_keep": 3, "named_replace": 4},
+  "limits": [
+    "Each record or named pair is linked separately into unchanged selector3/4 observer; no four-selector ABI invented.",
+    "All28 provider-only input controls retained; expected outcomes/events never enter the model or observer.",
+    "Logical worker.Lease and worker.finish stay canonical; physical Core Lease does not imply nominal equivalence to another module."
+  ]
+}

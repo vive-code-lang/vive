@@ -1,0 +1,121 @@
+{
+  "schema": "modular-compound-scopes-origins-1",
+  "status": "source/Git/input-renderer review only; no target results",
+  "source_revision": "8ccab68ea8d4b3a79068425c916a626f21e49c34",
+  "references": {
+    "core/Vive/Surface/Frontend.lean": {"git_blob": "2c031af95a1bb5d27802fbe5562b2b283ce4793f", "sha256": "44159b83bbc2877389207517a9c41c7945e80867eb9b44e58d4d469e7745b3b7"},
+    "core/Vive/Surface/Pipeline.lean": {"git_blob": "14e4e366e3ce10ee8011d5d373da65373bde2a41", "sha256": "327fe0d9217764ed682bf44d9e4d9368178971b822b075bc6f2f6935360f2554"},
+    "core/Vive/Surface/Ownership/Check.lean": {"git_blob": "5db332d79acd7dd8d7b3b9e801919c1f63d67a37", "sha256": "9443e7f42700cf99694ccaa4a7ac5b8ae326d9e991b68fa71ba167e443b24374"},
+    "core/Vive/Surface/Ownership/Model.lean": {"git_blob": "ebe9d39dfa5bdda9a1c0f20e860879347c11e2a3", "sha256": "8a00624ddb95c18f18ba846032b86ec188b1c5d8857c4644dfc7e58260980f27"},
+    "core/Vive/Surface/Ownership/Lower.lean": {"git_blob": "427270c53bf987626cf2c31ec00f75cb6a69817e", "sha256": "2ed6abdd9dc1cb489f504be5a972de702cf95493a095d0d2029713724cf9cb43"},
+    "core/Vive/Surface/Lowering/Emit.lean": {"git_blob": "f7f519fa5bb8d892d0bd46f3c5cc29cb1868080e", "sha256": "fe73fe521aa12e2aa3387e42cabd9bb5b49c3ceb608df1e4867970ea1f9d209a"},
+    "core/Vive/Surface/Aggregate.lean": {"git_blob": "b46a10f3811146497e702568cc95d8639c1aa330", "sha256": "552604c3d5df5095616d57bc18ecf527c67747299d69f3ab272a199f0333b7ec"},
+    "core/Vive/Surface/Body.lean": {"git_blob": "7a446c3e5b6e1c930c39516b7cb7bcffbac266bb", "sha256": "937a8c51aa3807a14e6ad9bad4888e1f8c8c0ab4e1ae8db2afca0618cdaf3d23"},
+    "core/Vive/Surface/Elaboration/Expressions.lean": {"git_blob": "9880d4f0b50816e109c270742cd35d91b4d464f8", "sha256": "4e725263e628a22d967d993933eb048fa7db90f566b53cbac0e69db60d911438"},
+    "core/Vive/Surface/Elaboration/Templates.lean": {"git_blob": "bb2a83e1d4bc6c85f59206d5be6cc4f9fca024df", "sha256": "503598d7b5bda2e0a2c64b72f6fa59abdb0470b229fff0021661e5504220e700"},
+    "core/Vive/Surface/Resolve/Names.lean": {"git_blob": "a08ab52f28cdb303acbef2f2a842a58cd79934b2", "sha256": "ad90587b447d8ccb4b78d08a4ab78bf633df8dcf8db8c9d76aeb43cccd6c5490"},
+    "core/Vive/Surface/Driver/Interface.lean": {"git_blob": "8912f67412643c05e0c3124b053acdd2a4162f1c", "sha256": "aa17aeab4f1efc442e5876237ac07355e0626a6c4dc2f3b812f6cfa0c899e6fe"},
+    "surface/tests/resources/stack-four/library.vive": {"git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5", "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03"},
+    "surface/tests/resources/stack-four/model.py": {"git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4", "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457"},
+    "surface/tests/resources/stack-four/observer.c": {"git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3", "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901"},
+    "surface/tests/resources/stack-four/PROVIDERS.h": {"git_blob": "a3f202475b366705de43b33acb653a58c2c31913", "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744"},
+    "surface/tests/resources/stack-four/CALLER.h": {"git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168", "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf"},
+    "surface/tests/results/Reference.lean": {"git_blob": "010c1b644964c5b718a4d67c8b6ca4414fd719a1", "sha256": "84b420e2f625c121ade6c12d0674f084b45a360447cb79482c443a8f58574ea3"},
+    "core/Vive/Surface/Resolve.lean": {"git_blob": "1955174254367040835bd301a0cab838f49f1bb0", "sha256": "0724fed98e4a656b43f4d65a89e01a59e2874ea5195dd4fe03d3446982e8504f"},
+    "core/Vive/Surface/Provider/Prepare.lean": {"git_blob": "6722acb04bc291a6a12a62c09105762b05e625b5", "sha256": "cba86925fde2945d1d9f67d3d022caf7213d6ec6e21c4381355f71ea66e44820"},
+    "core/Vive/Surface/Ownership/Reports.lean": {"git_blob": "8df398a102a205dbecded123b6ae09fb44581c2d", "sha256": "50737ec4a9547317ecad25d3d59d2e6fb2af8323e31e08dac9ef1be7853b2e79"},
+    "core/Vive/Surface/Provider/Inquiry.lean": {"git_blob": "cffd457a5776d366507a78699e939a0903f15e1c", "sha256": "4291eff1e4ca32845b9571e6891fd05a88903c36b72498fcd661afbaac46e8a4"}
+  },
+  "implementation_transition_paths": ["core/Vive/Surface/Ownership/Check.lean"],
+  "provider_formals": {
+    "open_a": [{"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null}, {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}],
+    "open_b": [{"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null}, {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}],
+    "open_c": [{"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null}, {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}],
+    "open_d": [{"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": false, "ok": true, "err": false, "loanFrom": null}, {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}],
+    "finish": [{"name": "owner", "ty": {"kind": "nominal", "name": "Lease", "arguments": []}, "entry": true, "ok": false, "err": false, "loanFrom": null}, {"name": "data", "ty": {"kind": "word"}, "entry": false, "ok": true, "err": true, "loanFrom": null}]
+  },
+  "provider_models": [
+    {
+      "key": "3e0d21f8306266935b58b06376ffbac23cbd17006252938ade79368f56dfca58",
+      "serialized_inputs": "{\"bytes\":[17,9,25,4],\"close_a\":{\"ok\":0},\"close_b\":{\"ok\":0},\"close_c\":{\"ok\":0},\"close_d\":{\"ok\":0},\"open_a\":{\"ok\":null},\"open_b\":{\"ok\":null},\"open_c\":{\"ok\":null},\"open_d\":{\"ok\":null},\"read_a\":{\"ok\":null},\"read_b\":{\"ok\":null},\"read_c\":{\"ok\":null},\"read_d\":{\"ok\":null}}",
+      "inputs": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null},
+        "open_b": {"ok": null},
+        "open_c": {"ok": null},
+        "open_d": {"ok": null},
+        "read_a": {"ok": null},
+        "read_b": {"ok": null},
+        "read_c": {"ok": null},
+        "read_d": {"ok": null},
+        "close_a": {"ok": 0},
+        "close_b": {"ok": 0},
+        "close_c": {"ok": 0},
+        "close_d": {"ok": 0}
+      },
+      "model_sha256": "410f054e3f0a3010d42596f657197d6ad680a43d1b85a43588d34ae1ace621b7",
+      "native_args": ["17", "9", "25", "4", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"]
+    },
+    {
+      "key": "9f7feed206e9875af8dba5ed0e792fc67faa6982f2abb57a7f640a238656acb4",
+      "serialized_inputs": "{\"bytes\":[17,9,25,4],\"close_a\":{\"err\":3},\"close_b\":{\"err\":4},\"close_c\":{\"ok\":0},\"close_d\":{\"ok\":0},\"open_a\":{\"ok\":null},\"open_b\":{\"ok\":null},\"open_c\":{\"ok\":null},\"open_d\":{\"ok\":null},\"read_a\":{\"ok\":null},\"read_b\":{\"ok\":null},\"read_c\":{\"ok\":null},\"read_d\":{\"ok\":null}}",
+      "inputs": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null},
+        "open_b": {"ok": null},
+        "open_c": {"ok": null},
+        "open_d": {"ok": null},
+        "read_a": {"ok": null},
+        "read_b": {"ok": null},
+        "read_c": {"ok": null},
+        "read_d": {"ok": null},
+        "close_a": {"err": 3},
+        "close_b": {"err": 4},
+        "close_c": {"ok": 0},
+        "close_d": {"ok": 0}
+      },
+      "model_sha256": "1823837d4c5261d61fed6e980e68215abd0c2af8c720eec714bd4db2456b4886",
+      "native_args": ["17", "9", "25", "4", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "3", "1", "4", "0", "0", "0", "0"]
+    },
+    {
+      "key": "fb045b784fbc0f959717ea2cc4aeb9172096e8e7b450b5bed47980850ed44b65",
+      "serialized_inputs": "{\"bytes\":[17,9,25,4],\"close_a\":{\"ok\":1},\"close_b\":{\"err\":64},\"close_c\":{\"ok\":0},\"close_d\":{\"ok\":0},\"open_a\":{\"ok\":null},\"open_b\":{\"ok\":null},\"open_c\":{\"ok\":null},\"open_d\":{\"ok\":null},\"read_a\":{\"ok\":null},\"read_b\":{\"ok\":null},\"read_c\":{\"ok\":null},\"read_d\":{\"ok\":null}}",
+      "inputs": {
+        "bytes": [17, 9, 25, 4],
+        "open_a": {"ok": null},
+        "open_b": {"ok": null},
+        "open_c": {"ok": null},
+        "open_d": {"ok": null},
+        "read_a": {"ok": null},
+        "read_b": {"ok": null},
+        "read_c": {"ok": null},
+        "read_d": {"ok": null},
+        "close_a": {"ok": 1},
+        "close_b": {"err": 64},
+        "close_c": {"ok": 0},
+        "close_d": {"ok": 0}
+      },
+      "model_sha256": "35ff03c17315bd158d9e28181d816584b3a2e1c4cd029a3c960e2d613da7e5f6",
+      "native_args": ["17", "9", "25", "4", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "64", "0", "0", "0", "0"]
+    }
+  ],
+  "canonical_binding": {
+    "Source_resource": "worker.Lease",
+    "Source_finalizer": "worker.finish",
+    "Core_finalizer": "finish",
+    "Root_decoy": "finish",
+    "Root_decoy_result": "Bool",
+    "Root_decoy_provider": false,
+    "resource_declaration": "resource Lease using finish;",
+    "finalizer_declaration": "finish(take owner:Lease)->Result[Done,Code];",
+    "worker_type_qualification": "worker.Flow/Gate/Score/Code",
+    "Source_record": "worker.Pair",
+    "Source_named_outcome": "worker.Choice"
+  },
+  "inspection_expected": {"provider_keys": ["worker.open_a", "worker.open_b", "worker.finish"], "resources": ["worker.Lease"], "module_scope": true, "loop_scope": false, "ownership_checked": true, "decoy": {"parameters": [], "result": "Bool", "public": false}},
+  "limits": [
+    "Only !moduleScope may leave the successful Source profile gate. Existing !usesCount and !loopScope, owner budget, eligibility, sameState and no default-route authority remain.",
+    "Actual inspect provider tables/failure scopes plus worker Source/maps verify canonical bindings; a physical provider carrier does not confer nominal equivalence.",
+    "No package artifacts, public owner API, imported private call, loop/count or additional runtime history is introduced."
+  ]
+}
