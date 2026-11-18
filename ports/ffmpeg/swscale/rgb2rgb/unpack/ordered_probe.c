@@ -7,12 +7,22 @@
 #include "libavutil/cpu.h"
 #include "libswscale/rgb2rgb.h"
 
+#ifdef VIVE_UNPACK_DENY_ALLOC
+void *ff_vive_unpack_deny_alloc(size_t n) { return NULL; }
+#endif
+
 typedef void Reader(uint8_t *, uint8_t *, uint8_t *, const uint8_t *, int, int, int, int, int);
 
 int main(int argc, char **argv)
 {
     if (argc != 2) return 1;
     if (!strcmp(argv[1], "scalar")) av_force_cpu_flags(0);
+#if ARCH_X86
+    int flags = av_get_cpu_flags(), mmx = AV_CPU_FLAG_MMX | AV_CPU_FLAG_MMXEXT;
+    if (!strcmp(argv[1], "mmx")) av_force_cpu_flags(flags & mmx);
+    if (!strcmp(argv[1], "sse2")) av_force_cpu_flags(flags & (mmx | AV_CPU_FLAG_SSE | AV_CPU_FLAG_SSE2));
+    if (!strcmp(argv[1], "avx2")) av_force_cpu_flags(flags & ~(AV_CPU_FLAG_AVX512 | AV_CPU_FLAG_AVX512ICL));
+#endif
     ff_sws_rgb2rgb_init();
     Reader *workers[] = {yuyvtoyuv420,uyvytoyuv420,yuyvtoyuv422,uyvytoyuv422};
     int kind, w, h, which, sign;
