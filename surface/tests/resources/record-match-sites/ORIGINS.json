@@ -1,0 +1,125 @@
+{
+  "schema": "resource-record-site-origins-1",
+  "status": "source review only; no provider/targets run",
+  "source_revision": "c41c0940b9a4a9141a01ea43a415157311a67e86",
+  "references": {
+    "surface/design/resource-copyable-matches.md": {
+      "git_blob": "c1c55591ea65885f276989b7dce029edecc7bf3f",
+      "sha256": "d31209124d2648584913b98759e14d4ec089998894a660b829bb2ed105727bf0"
+    },
+    "core/Vive/Surface/Ownership/Check.lean": {
+      "git_blob": "0e6d623f88f5bdb6458329122ea524d68bdab690",
+      "sha256": "2954a39b6045d70abc8df1a42604a4748760d11a029454690bb46a4eb83f5080"
+    },
+    "core/Vive/Surface/Ownership/Model.lean": {
+      "git_blob": "efbf9fe93edf332b6a5072ca4e3e67a8775de4fc",
+      "sha256": "f1077e138d2cd1c3cffe7050aa76f8eb23613dae1911e8e25f4722a6e350117c"
+    },
+    "core/Vive/Surface/Elaboration/Templates.lean": {
+      "git_blob": "5e4ca88042744086930dbdc880cbc2d3af0a6301",
+      "sha256": "2215886249840551761b246c77d53ec06775fcc8fd4a4d0e49e47e426c54dfd4"
+    },
+    "core/Vive/Surface/Elaboration/Expressions.lean": {
+      "git_blob": "1eb6bb45cd09f920ee662f6c3bc021c7128237f3",
+      "sha256": "f3ccf7e84ebbe9fcd975295ef39728b040102f3a27e7668da4249b79d232596a"
+    },
+    "core/Vive/Surface/Aggregate.lean": {
+      "git_blob": "b46a10f3811146497e702568cc95d8639c1aa330",
+      "sha256": "552604c3d5df5095616d57bc18ecf527c67747299d69f3ab272a199f0333b7ec"
+    },
+    "core/Vive/Surface/Body.lean": {
+      "git_blob": "7a446c3e5b6e1c930c39516b7cb7bcffbac266bb",
+      "sha256": "937a8c51aa3807a14e6ad9bad4888e1f8c8c0ab4e1ae8db2afca0618cdaf3d23"
+    },
+    "core/Vive/Surface/Resolve/Names.lean": {
+      "git_blob": "a08ab52f28cdb303acbef2f2a842a58cd79934b2",
+      "sha256": "ad90587b447d8ccb4b78d08a4ab78bf633df8dcf8db8c9d76aeb43cccd6c5490"
+    },
+    "surface/tests/resources/stack-four/library.vive": {
+      "git_blob": "af31249229f3e1818cddc6f0006eaa52585372e5",
+      "sha256": "0b282aa1eaf5258acc58fbdc14616f72c23cb86b71ae339633c3835142176e03"
+    },
+    "surface/tests/resources/stack-four/model.py": {
+      "git_blob": "0f84b002bfc6cf20f19986e8ffb9070cc0dc26a4",
+      "sha256": "99e802e52eafde97b745023e323d90dbd464d2a8a045f9269174939969212457"
+    },
+    "surface/tests/resources/stack-four/observer.c": {
+      "git_blob": "00dbaa9dafde68fd69e140deaef3d28b523b44b3",
+      "sha256": "67fc3980a9831e71885db280d52c9ef3f5ee26128f46897058f53cf7e0f08901"
+    },
+    "surface/tests/resources/stack-four/PROVIDERS.h": {
+      "git_blob": "a3f202475b366705de43b33acb653a58c2c31913",
+      "sha256": "02a2aed9f37e356055c9abb53822203c0e4b9269aa9ddd33b9dc5e29f9d54744"
+    },
+    "surface/tests/resources/stack-four/CALLER.h": {
+      "git_blob": "116d088da5cbf21d52d4cab798e13f2b9c1be168",
+      "sha256": "f94c5c1033693def0c39f2306c84b8090afbb36fcca58decf5e8322717625daf"
+    },
+    "surface/tests/resources/ordinary-duty-matches/CASES.json": {
+      "git_blob": "403c829e74617bf65b10783e38b97ec8b2f94154",
+      "sha256": "b12471434f60dfbf55b65bd4337866df11ba608b36ab86ac5b79d1a2472aa2df"
+    },
+    "surface/tests/resources/ordinary-duty-matches/candidate.vive": {
+      "git_blob": "a4d7f0c6975b9928ae33a70c84e4543b011aee4c",
+      "sha256": "d872ac363411f381373c414076b18bc467ef656674581b33cc2dce6f85d54edc"
+    },
+    "surface/tests/resources/independent-scalar-match/Unchecked.lean": {
+      "git_blob": "234e6f7eae985b8dcf84ef96cde8a16835b6123d",
+      "sha256": "465c80d44953e967e8f7eaea96640740b88db69909a2a7c7613d4271cc052bd1"
+    },
+    "surface/tests/resources/unchanged-scalar-match/ADDITIVE-FENCES.json": {
+      "git_blob": "d46309fb9c075e1114473d419c7860b7f0c96308",
+      "sha256": "c013df238bb0fe8a35092afcc62e8ab4677748609071535ffc0485e88fea429c"
+    },
+    "surface/tests/record-match-value/FENCES.json": {
+      "git_blob": "0c9167f7706bac8ad3c437ed5ab3c51145e4321d",
+      "sha256": "fb628bafde5622622517ef1d15415eaefa548d0217ddf061487cc5bc648db4c1"
+    },
+    "surface/tests/outcome-match-value/FENCES.json": {
+      "git_blob": "6e42cf4350013bc165a0d2fb229d38ed44886d03",
+      "sha256": "820f1e4ebd6fbca34b5cbdddb05c03d91a62dd343af3a54aba7d733db0bbfca4"
+    },
+    "surface/tests/resources/finalizer-owned-results/provider.vive": {
+      "git_blob": "21307a118ee21f906ce96f4c8eafa36eac61db6c",
+      "sha256": "a10865085c3a4199ed682c7193338b96ef614dd8599742e615fbd516eece96b3"
+    }
+  },
+  "binding_basis": {
+    "Source_nominal": "resource_record_site.Lease",
+    "Core_provider_nominal": "Lease",
+    "Source_record": "resource_record_site.Pair",
+    "Source_finalizer": "finish",
+    "Source_finalizer_mode": "take",
+    "Source_finalizer_result": "Result[resource_record_site.Done,resource_record_site.Code]",
+    "Core_acquire": "open_a",
+    "Core_terminal": "finish",
+    "Core_acquire_exit_fields": {
+      "entry": [
+        "owner?:Lease",
+        "data?:word"
+      ],
+      "ok": [
+        "owner",
+        "data"
+      ],
+      "err": [
+        "data"
+      ]
+    },
+    "Core_terminal_exit_fields": {
+      "entry": [
+        "owner:Lease",
+        "data?:word"
+      ],
+      "ok": [
+        "data"
+      ],
+      "err": [
+        "data"
+      ]
+    },
+    "limits": "These are independently source-derived expected masks/nominals. Actual checked snapshots/maps must confirm them; a physical carrier does not create nominal equivalence or transfer authority."
+  },
+  "control_transform": "Candidate removes select_pair helper (all helper params scalar) and replaces its one call with the exact Pair-valued match; common typed scalar helper roots probe/safe, caller, acquisitions/finalizers, assignments and provider boundary unchanged.",
+  "certificate_boundary": "Candidate has no record-parameter/result Source helper inside its expression. Its actual Source roots probe/safe retain the existing scalar/Result pure closure; record constructor and pure record-field base expose the intended typed visitor extension."
+}

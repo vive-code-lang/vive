@@ -1,0 +1,30 @@
+{
+  "schema": "resource-record-site-observer-1",
+  "status": "exact proposed adapter reuse; no target compiled or executed",
+  "provider": "surface/tests/resources/stack-four/library.vive",
+  "pure_model": "surface/tests/resources/stack-four/model.py",
+  "observer": "surface/tests/resources/stack-four/observer.c",
+  "provider_header": "surface/tests/resources/stack-four/PROVIDERS.h",
+  "caller_header": "surface/tests/resources/stack-four/CALLER.h",
+  "trust_foreign_module": "surface/tests/resources/stack-four/library.vive",
+  "exports": {
+    "run": {
+      "core_export": "resource_record_run",
+      "c_symbol": "vive_resource_record_run"
+    }
+  },
+  "compile_defines": [
+    "vive_stack408_run3=vive_resource_record_run",
+    "vive_stack408_run4=vive_resource_record_run"
+  ],
+  "selector": 3,
+  "prototype": "bool vive_resource_record_run(uint64_t gate,uint64_t fail,uint64_t *tag,uint64_t *payload)",
+  "invoke": "observer 3 gate fail + model.native_args(provider) (28 provider-only controls)",
+  "notes": [
+    "Both legacy exported names map to the same one new scalar entry, keeping both branch references linkable without modifying observer/header bytes. Duplicate identical declarations after preprocessing are the same C prototype, not another export.",
+    "Legacy selector3 is transport dispatch, not an owner-count assertion. Exactly one actual A file is acquired in this corpus.",
+    "Force-include both original headers over generated/observer translation units. No callback/provider/grant or public owning/record ABI changes.",
+    "The observed Source result is ordinary scalar-payload Result[Score,Code]; every success returns tag0 and29/73, outer traps retain both distinct sentinels.",
+    "Actual callbacks perform tmpfile/fputc/fflush/fseek/fclose; close count and final live state come only from those callbacks, not Reference or scalar values."
+  ]
+}
