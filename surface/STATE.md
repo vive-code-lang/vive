@@ -64,6 +64,30 @@ contains3051976payload bytes,2575346compressed bytes; SHA256
 Selected415raw captures and935Git objects preserve failures and exact origins.
 No binaries, private state, credentials or build caches are bundled.
 
+## Scoped-policy successor in progress
+
+The frozen #467 packet is `40490188b`; its 16 expected baseline statuses pass.
+Compiler `fd1922a73` removes only the extra policy-absence fence at certified
+pure sites. All five targets build (exit 0, 75.583 seconds). At source `ddf03372e`
+with those tools, 129 focused/profile tests pass (exit 0, 12.552 seconds) and
+unchecked controls exit 0. Existing policy/profile restrictions remain checked.
+
+At source `4adfe177f` / tools `fd1922a73`, the complete runtime exits 0:
+242 expected commands (241 zero and one required missing-grant refusal),
+48 Reference / 96 native observations across twelve contexts, and 40 checked
+source maps. Keep/replace errors, malformed ordinary-cleanup guards, raw trap
+cleanup and post-settlement traps agree with the frozen values and real file
+events. All eight owned ELFs are retired and absent, recovering 212,992 allocated
+bytes. No fresh full or performance claim follows.
+
+Preparation corrections are preserved: the intended checker change needs an
+explicit source-transition record; maps declare basenames, not absolute paths;
+and a short-pin command typo refused before any target command. Frozen packets,
+provider bytes and output expectations remain unchanged. S020's paired draft is
+not yet applied: Jeff reserved D285/C297, and the board asks whether his edition
+will land first or the reservations should swap. Retained evidence is being
+prepared. No active compiler/runtime hold remains.
+
 ## Next
 
 Publish the bounded ordinary-duty checkpoint with verified retained evidence,

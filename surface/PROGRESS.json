@@ -603,7 +603,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Ordinary duty-list scalar matches and paired D284/C296 qualify; evidence upload/download/standard restore/saved inspection verified0. Publish checkpoint then continue scoped pure-site packet.",
+    "status": "Scoped keep/replace pure matches qualify at exact pins; paired S020 draft and retained evidence pending, with Jeff D285/C297 reservation coordinated on the board.",
     "current_Core": {
       "source_revision": "7cc997c4c5f923f7429d7c8e8bb2f30c083e3f24",
       "build_exit": 0,
@@ -644,12 +644,11 @@
       "stable_head": true,
       "durable_events": 8892,
       "evidence": "docs/research/results/private-call-graph-linux-20261118.json",
-      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations. It also precedes ordinary-duty list matches."
+      "scope": "Completed full after initial call-graph implementation and test-only scratch fixes; precedes lazy351 and Core928 followups, separately qualified with focused/runtime/cache/integrations. It also precedes ordinary-duty list matches. It also predates scoped-duty match composition."
     },
     "next": {
-      "task": "Review and freeze pure scalar matches inside already-admitted keep/replace failure scopes, then baseline controls before permission changes.",
-      "scope": "Exact existing policy identity and duty state, raw trap cleanup distinct from policy-sensitive ordinary Err cleanup; preserve actual profile limits, pending/retained/product/owner-input exclusions.",
-      "state": "Source feasibility reviewed; independent packet in preparation only. No scoped-match permission or target qualification."
+      "task": "Finish scoped retention and paired S020 edition after Jeff reservation disposition; then review bounded copyable-record match-value feasibility.",
+      "state": "Scoped actual target matrix complete; compound-value match extension is source-only research with no selected permission."
     },
     "incomplete_full": {
       "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
@@ -768,6 +767,39 @@
         "Second runtime15commands/combinedCore1: duplicate generated private variant; independent module export receiver e51. No output-oracle/provider/compiler changes."
       ],
       "scope": "Existing ordinary ownerLimit4 and narrower profiles; ordered exact list equality and original purity/cleanup snapshots. No scoped/pending/retained/product/temporary or caller-owner permission. No new full/native theorem/performance/whole-agent gain."
+    },
+    "scoped_duty_matches": {
+      "issue": 467,
+      "packet_revision": "40490188b9d7f1ec319ebda6dd4d32a397367ded",
+      "implementation_revision": "fd1922a73792696637fbef48bdbe608bdd829339",
+      "focused_revision": "ddf03372e5f300130204c7ee34a6319344d398f3",
+      "focused_methods": 129,
+      "focused_exit": 0,
+      "focused_seconds": 12.552,
+      "build_exit": 0,
+      "build_seconds": 75.5833430350176,
+      "unchecked_exit": 0,
+      "runtime_revision": "4adfe177f732e73e90e9e80d3905468846bfa901",
+      "runtime_exit": 0,
+      "commands": 242,
+      "exit0": 241,
+      "expected_missing_grant1": 1,
+      "Reference": 48,
+      "native": 96,
+      "source_maps": 40,
+      "contextual_histories": 12,
+      "ELFs_retired": 8,
+      "retired_bytes": 187864,
+      "retired_allocated_bytes": 212992,
+      "design": "surface/tests/resources/scoped-duty-matches/DESIGN.md",
+      "paired_status": "S-OUTCOME-020 draft prepared; awaiting reserved edition coordination, not applied.",
+      "retention_status": "Selected evidence preparation underway; publication not yet qualified.",
+      "corrections": [
+        "Initial preparation1: pre-change checker was classified as unchanged origin; exact reviewed SOURCE-TRANSITIONS added without touching frozen packet/provider.",
+        "First runtime1 after17commands: map source is declared basename. All frozen authored lines existed; receiver-only basename comparison correction.",
+        "Root short-pin prepare typo1 before commands; corrected full-pin preparation0."
+      ],
+      "scope": "Remove only additional policy-absence fence at exact pure sites; actual FailureScopes admission, full policy-bearing state, emitter scopes and all other eligibility/profile limits remain. Ordinary Err cleanup guards every terminal result; raw trapped cleanup retains its distinct path. No new full/performance/native theorem/whole-agent result."
     }
   },
   "history": {
