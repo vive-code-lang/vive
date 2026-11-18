@@ -4,12 +4,11 @@ from pathlib import Path
 import struct
 import subprocess
 import sys
-import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[3]))
 sys.path.insert(0, str(HERE.parents[5]))
-from ports.observations import Difference, deletions, first_difference, run_case, save_case
+from ports.observations import Difference, deletions, first_difference, report_failure, run_case
 from upstream.registered_client import cached_client
 
 ADAPTER = "aac-encoder-twoloop"
@@ -65,8 +64,10 @@ def replay(stock_build, build, case, *, reduce=None):
         raise ValueError("AAC replay requires --stock DIR")
     stock = link(stock_build)
     candidate = link(build)
+
     def probe(options, data):
         return compare(stock, candidate, options, data)[0]
+
     return run_case(case, ADAPTER, probe, reduce=reduce, candidates=candidates)
 
 
@@ -79,10 +80,7 @@ def focused(stock_build, build, samples):
         pcm = subprocess.check_output([stock, "--samples", str(options["channels"])])
         diff, rows = compare(stock, candidate, options, pcm)
         if diff:
-            case = Path(tempfile.mkdtemp(prefix="aac-twoloop-case-"))
-            save_case(case, ADAPTER, options, pcm, diff)
-            print(f"{diff}\nSaved AAC settings and input to {case}", file=sys.stderr)
-            return 1
+            return report_failure(ADAPTER, options, pcm, diff)
         calls += len(rows)
         short += sum(row["windows"] == 8 for row in rows)
         frames += len(pcm) // (options["channels"] * 1024 * 2)

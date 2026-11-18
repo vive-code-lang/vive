@@ -76,28 +76,30 @@ class Store:
         written = self.pending.execute("SELECT 1 FROM writes WHERE kind=? AND key=?", (kind,key)).fetchone()
         return self.generation(kind,key) + int(written is not None)
 
-    def publish_library(self, key, expected, path):
-        # An unchanged large binary should cost one stat. A replaced or
-        # deleted output can be restored from its committed generation.
+    def _publish_product(self, kind, key, generation, path):
+        # An unchanged artifact costs one stat. Restore a deleted or replaced
+        # output from the same committed generation as its companion.
         marker = str(path.absolute())
+        row = self.db.execute("SELECT value FROM artifacts WHERE kind='output' AND key=?", (marker,)).fetchone()
+        saved = json.loads(row[0]) if row else None
+        if saved and path.is_file() and saved == [kind, key, generation, stamp(path)]:
+            return path.stat().st_size
+        payload, = self.db.execute("SELECT value FROM artifacts WHERE kind=? AND key=?", (kind, key)).fetchone()
+        publish(path, payload)
+        self.db.execute("INSERT OR REPLACE INTO artifacts VALUES ('output',?,?,?)",
+                        (marker, self.generation("output", marker) + 1, encode([kind, key, generation, stamp(path)])))
+        return len(payload)
+
+    def publish_products(self, key, expected, outputs):
         fcntl.flock(self.writer, fcntl.LOCK_EX)
         try:
             self.db.execute("BEGIN IMMEDIATE")
-            generation = self.generation("library", key)
-            if generation != expected:
+            if any(self.generation(kind, key) != gen for kind, gen in expected.items()):
                 self.db.rollback()
                 raise CacheRace()
-            row = self.db.execute("SELECT value FROM artifacts WHERE kind='output' AND key=?", (marker,)).fetchone()
-            saved = json.loads(row[0]) if row else None
-            if saved and path.is_file() and saved == [key,generation,stamp(path)]:
-                self.db.commit()
-                return path.stat().st_size
-            payload, = self.db.execute("SELECT value FROM artifacts WHERE kind='library' AND key=?", (key,)).fetchone()
-            publish(path, payload)
-            self.db.execute("INSERT OR REPLACE INTO artifacts VALUES ('output',?,?,?)",
-                            (marker,self.generation("output",marker)+1,encode([key,generation,stamp(path)])))
+            sizes = {kind: self._publish_product(kind, key, expected[kind], path) for kind, path in outputs.items()}
             self.db.commit()
-            return len(payload)
+            return sizes
         finally:
             fcntl.flock(self.writer, fcntl.LOCK_UN)
 

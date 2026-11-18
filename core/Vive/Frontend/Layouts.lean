@@ -64,7 +64,7 @@ private def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Sour
     match p.frame.formals[i]? with
     | none => expanded.length
     | some old => (expanded.findIdx? (·.name == old.name)).getD expanded.length
-  return ({p with frame := {entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err,requiredReadOnly}}, names)
+  return ({p with frame := {p.frame with entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err,requiredReadOnly}}, names)
 
 private def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
     (line : Source.Line) : Except String Source.Line := do

@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
-import ../clock/clock.vive
+import ../../../../core/std/ieee_bits.vive
 
 places: word
-
-private fn refresh_finite(bits)
-  guard (bits & 0x7fffffffffffffff) < 0x7ff0000000000000
 
 # State 0 waits, 1 advances, and 2 advances and rebases a lagging timer.
 namespace play
@@ -13,31 +10,24 @@ namespace play
 fn refresh_schedule timer delay now remaining -> next_timer next_remaining state
   let base step time deadline difference:f64, due elapsed
   static for item in [timer, delay, now]
-    refresh_finite(item)?
+    guard f64_bits_is_finite(item)?
   fp.from_bits base timer
   fp.from_bits step delay
   fp.from_bits time now
   deadline = base + step
   due = deadline.bits
-  right_key = left_key = 0
-  invoke key now left_key ?
-  invoke key due right_key ?
-  if left_key < right_key
-    refresh_finite remaining?
+  if !f64_bits_ge(now, due)?
+    guard f64_bits_is_finite(remaining)?
     difference = deadline - time
     elapsed = difference.bits
-    invoke key remaining left_key ?
-    invoke key elapsed right_key ?
-    select.lt next_remaining left_key right_key remaining elapsed
+    next_remaining = if f64_bits_ge(remaining, elapsed)? then elapsed else remaining
     next_timer, state = timer, 0
     return
-  invoke key delay left_key ?
-  if 0x8000000000000000 < left_key
+  if !f64_bits_ge(0, delay)?
     difference = time - deadline
     elapsed = difference.bits
-    invoke key elapsed left_key ?
     # AV_SYNC_THRESHOLD_MAX, 0.1 seconds.
-    guard 0xbfb999999999999a >= left_key else rebase
+    guard f64_bits_ge(0x3fb999999999999a, elapsed)? else rebase
   next_remaining, next_timer, state = remaining, due, 1
   return
   rebase:
@@ -51,14 +41,11 @@ fn refresh_drop step policy video_master now timer duration -> drop
   if policy >= 0x8000000000000000
     guard video_master == 0 else keep
   static for item in [now, timer, duration]
-    refresh_finite(item)?
+    guard f64_bits_is_finite(item)?
   fp.from_bits base timer
   fp.from_bits span duration
   deadline = base + span
   expiry = deadline.bits
-  limit_key = time_key = 0
-  invoke key now time_key ?
-  invoke key expiry limit_key ?
-  return limit_key < time_key
+  return !f64_bits_ge(expiry, now)?
   keep:
   drop = 0

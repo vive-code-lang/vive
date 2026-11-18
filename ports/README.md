@@ -8,3 +8,23 @@ For each replacement, identify the public command or API, the inputs it handles,
 
 - FFmpeg records the active codec, format or filter registration and the work each callback still delegates. [Port and upstream revision](ffmpeg/README.md) · [Component inventory](ffmpeg/results/inventory.json)
 - DefraDB has a [Rust integration and upstream pin](defradb/README.md), plus a separate [bounded native document service](defradb/natural_rest_server/README.md). The integration guide identifies the checked procedures and the responsibilities retained by Rust. Neither path establishes whole-database parity.
+
+## Test a change through the public caller
+
+Start with `./dev build` and repeat it after changing the compiler. While
+editing a port, keep the build directory so `./dev consumer` can reuse objects.
+For the REST point planner, this command builds the provider used by the server
+and checks the plan obtained from its C API.
+
+```sh
+./dev consumer defradb plan --build /tmp/point-candidate
+```
+
+Use `--stock DIR` to compare against a separately built reference. For FFmpeg,
+`./dev consumer ffmpeg --help` describes how to rebuild a package inside an
+existing configured build. [Vorbis setup and example](ffmpeg/vorbis/README.md#build-and-iterate)
+
+When a comparison saves a failing case, pass `--case DIR` to the consumer
+command to retry that input after each edit. To compare existing builds, use
+`./dev replay CASE --stock STOCK --build CANDIDATE`. Add `--reduce OUTDIR` to
+save a smaller input that preserves the failure. [Capturing and reducing cases](observations.md)

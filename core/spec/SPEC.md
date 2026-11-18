@@ -2584,6 +2584,11 @@ Native emission requires `--trust-asm-module FILE` for each reachable assembly d
 
 #### Native export metadata
 
+Use `./vive package build PACKAGE --kind static -o LIBRARY --header FILE`
+to write a C header for the package's `[exports]` entries. Its declarations
+come from the checked wrappers selected for the library. Shared library
+builds accept the same option. [Building the package and its caller](../design/packages.md)
+
 `nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]` writes a JSON report and a `C_SYMBOL.abi.h` header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. `export-local --interface FILE` writes the report for all source groups and sends the embedded C to standard output. The leading `--interface` option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.
 
 In either command, `--public-prefix PREFIX` can replace the procedure and symbol pairs for a group. It selects public concrete procedures defined by the selected root module in declaration order. Imports, generic procedures, methods, private declarations and foreign or assembly leaves are excluded. Each symbol concatenates the prefix with the procedure name, replacing periods in the name with underscores. The usual symbol, signature and grant checks apply to every selected export. An unsupported export fails the group.
@@ -3831,6 +3836,9 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Core/RowWindows.lean](../Vive/Core/RowWindows.lean) |
 | [core/tests/integration/checked_optimizer/host_callbacks.vive](../tests/integration/checked_optimizer/host_callbacks.vive) |
 | [core/Vive/Core/Optimize/ArithmeticRegion/Window.lean](../Vive/Core/Optimize/ArithmeticRegion/Window.lean) |
+| [core/Vive/Surface/Types/Basic.lean](../Vive/Surface/Types/Basic.lean) |
+| [core/tools/packages/cache.py](../tools/packages/cache.py) |
+| [core/tests/integration/packages/mixed_check.py](../tests/integration/packages/mixed_check.py) |
 <!-- sources:end -->
 
 ## Qualification notes

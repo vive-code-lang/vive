@@ -2194,6 +2194,10 @@ end
 <p>Native emission requires <code>--trust-asm-module FILE</code> for each reachable assembly declaration, independently of module selection and C foreign-symbol grants. The integrated assembler checks opcode and register spelling for the selected target. Assembly stays inside its declaring Vive worker. Surface continues to lower its existing portable source and supplies no machine instructions or trust grants.</p>
 <p><code>checkForeignOrigins_iff</code> characterizes the actual grant selector over a checked program. <code>emitExport_foreign_origin</code> connects that selector to native export: given the successful <code>lowerKeys</code> result and successful export, every foreign leaf in that specialization has its declared origin in the supplied host list. This theorem neither authenticates those origin labels nor proves the generated C or provider behavior.</p>
 <h4 id="native-export-metadata">Native export metadata</h4>
+<p>Use <code>./vive package build PACKAGE --kind static -o LIBRARY --header FILE</code>
+to write a C header for the package's <code>[exports]</code> entries. Its declarations
+come from the checked wrappers selected for the library. Shared library
+builds accept the same option. <a href="../design/packages.md">Building the package and its caller</a></p>
 <p><code>nativeC export-many --interface FILE SOURCE OUT_DIR (PROCEDURE C_SYMBOL)... [flags]</code> writes a JSON report and a <code>C_SYMBOL.abi.h</code> header for each root alongside its C unit. The header contains the public wrapper and reachable provider declarations. <code>export-local --interface FILE</code> writes the report for all source groups and sends the embedded C to standard output. The leading <code>--interface</code> option can appear in either order with other leading options. Each group supplies its own grants, module selections and C host binding.</p>
 <p>In either command, <code>--public-prefix PREFIX</code> can replace the procedure and symbol pairs for a group. It selects public concrete procedures defined by the selected root module in declaration order. Imports, generic procedures, methods, private declarations and foreign or assembly leaves are excluded. Each symbol concatenates the prefix with the procedure name, replacing periods in the name with underscores. The usual symbol, signature and grant checks apply to every selected export. An unsupported export fails the group.</p>
 <p>The report's <code>sources</code> lists absolute input paths for the transitive Vive source closure, including import spellings, selected implementations and export configuration files. Each <code>exports</code> entry gives the group <code>root</code>, <code>procedure</code>, C <code>symbol</code> and <code>declaration</code>, <code>placement</code> (<code>external</code> or <code>embedded</code>), <code>inlineRequested</code>, relative generated <code>files</code>, reachable <code>workers</code> and <code>providers</code>. Embedded entries have an empty <code>files</code> list. Each provider has a symbol and declaration. Each worker identifies its <code>source</code>, <code>location</code>, <code>procedure</code> and concrete <code>instance</code>. Its <code>symbol</code> and <code>declaration</code> are null when lowering consumes the instance without emitting a C worker. Its <code>provider</code> identifies a foreign or linked symbol when present. The report describes C generation. Inlining and retention in a linked executable depend on the C toolchain. <a href="../bench/foreign/local_exports.py">Batch and embedded export replay</a></p>
@@ -5278,6 +5282,15 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 </tr>
 <tr>
 <td><a href="../Vive/Core/Optimize/ArithmeticRegion/Window.lean">core/Vive/Core/Optimize/ArithmeticRegion/Window.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Surface/Types/Basic.lean">core/Vive/Surface/Types/Basic.lean</a></td>
+</tr>
+<tr>
+<td><a href="../tools/packages/cache.py">core/tools/packages/cache.py</a></td>
+</tr>
+<tr>
+<td><a href="../tests/integration/packages/mixed_check.py">core/tests/integration/packages/mixed_check.py</a></td>
 </tr>
 </tbody>
 </table></div>

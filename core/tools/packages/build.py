@@ -22,6 +22,18 @@ from manifest import encode, lock, resolve
 CORE = Path(__file__).resolve().parents[2]
 
 
+def apple_target(target):
+    return ("apple" in target or "darwin" in target) if target else sys.platform == "darwin"
+
+
+def dylib_flags(path, flags):
+    # The linker otherwise records the temporary staging path in LC_ID_DYLIB.
+    overrides = {"-install_name", "-dylib_install_name"}
+    if any(overrides.intersection(flag.split(",")) for flag in flags):
+        return flags
+    return ["-Xlinker", "-install_name", "-Xlinker", "@rpath/" + path.name, *flags]
+
+
 def exported_member(pkg, image, name):
     if '.' not in name:
         return name
@@ -144,6 +156,8 @@ def build(args, packages, store, work, compiler, compiler_id):
             execute([cc, *flags, "-c", c, "-o", obj])
         else:
             obj.write_bytes(store.get("object", key))
+        if recipe["host"]:
+            store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed
 
     with ThreadPoolExecutor() as pool:
@@ -227,9 +241,8 @@ def build(args, packages, store, work, compiler, compiler_id):
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
             if not args.target or "darwin" in args.target or "linux" in args.target or "apple" in args.target:
-                apple = ("apple" in args.target or "darwin" in args.target) if args.target else sys.platform == "darwin"
                 symbols = work / "exports"
-                if apple:
+                if apple_target(args.target):
                     symbols.write_text("".join("_" + e["symbol"] + "\n" for e in exports))
                     linker_flags.extend(["-Wl,-dead_strip", "-Xlinker", "-exported_symbols_list", "-Xlinker", str(symbols)])
                 elif platform.system() == "Linux" or args.target:
@@ -239,6 +252,10 @@ def build(args, packages, store, work, compiler, compiler_id):
         store.save("library", output_key, dest.read_bytes())
         store.save("link-inputs", output_key, encode(inputs))
         stats["linked"] = True
+    fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
+    header = b"#pragma once\n" + b"\n".join(fragments)
+    if header != store.get("public-header", output_key):
+        store.save("public-header", output_key, header)
     store.save("selection", output_key, encode(selection))
     return stats, output_key
 
@@ -261,10 +278,13 @@ def main(args=None):
     p.add_argument("--ldflag", action="append", default=[])
     p.add_argument("--provider-object", type=Path, action="append", default=[])
     p.add_argument("--emit-dir", type=Path)
+    p.add_argument("--header", type=Path, help="write the library's public C declarations to this file")
     p.add_argument("--body", action="append", default=[], help="also publish this checked procedure body, or *")
     p.add_argument("--no-summaries", action="store_true", help="publish only mandatory admission facts and required bodies")
     p.add_argument("-o", "--output", type=Path)
     ns = p.parse_args(args)
+    if ns.header and ns.action != "build":
+        p.error("--header requires package build")
     ns.started = time.perf_counter()
     try:
         packages = resolve(ns.manifest, ns.feature)
@@ -279,17 +299,29 @@ def main(args=None):
         binary = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
         if not binary.is_file():
             raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
+        outputs = {}
+        if ns.action == "build":
+            suffix = ".a" if ns.kind == "static" else (".dylib" if apple_target(ns.target) else ".so")
+            out = ns.output or root.path.parent / ".vive-build" / ("lib" + root.name + suffix)
+            if ns.kind == "shared" and apple_target(ns.target):
+                ns.ldflag = dylib_flags(out, ns.ldflag)
+            outputs["library"] = out
+            if ns.header:
+                if ns.header.resolve() == out.resolve():
+                    raise ValueError("the C header and library need distinct output paths")
+                outputs["public-header"] = ns.header
         while True:
             store = Store(ns.cache)
             try:
                 with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp, package_compiler(binary) as compiler:
                     result, library = build(ns, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
-                expected = store.expected("library",library) if ns.action == "build" else None
+                expected = {kind: store.expected(kind, library) for kind in outputs}
                 store.commit()
-                if ns.action == "build":
-                    suffix = ".a" if ns.kind == "static" else (".dylib" if sys.platform == "darwin" else ".so")
-                    out = ns.output or root.path.parent / ".vive-build" / ("lib" + root.name + suffix)
-                    result.update(output=str(out), binary_bytes=store.publish_library(library, expected, out))
+                if outputs:
+                    sizes = store.publish_products(library, expected, outputs)
+                    result.update(output=str(out), binary_bytes=sizes["library"])
+                    if ns.header:
+                        result["header"] = str(ns.header)
                 break
             except CacheRace:
                 continue

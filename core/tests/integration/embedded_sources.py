@@ -30,8 +30,8 @@ def export(core):
 def main():
     with tempfile.TemporaryDirectory() as tmp:
         core = Path(tmp)
-        for name in ("Vive", "std"):
-            shutil.copytree(CORE / name, core / name)
+        for name in ("Vive", "std", "runtime/source_io"):
+            shutil.copytree(CORE / name, core / name, ignore=shutil.ignore_patterns(".lake"))
         for source in [*CORE.glob("*.lean"), CORE / "lakefile.toml", CORE / "lean-toolchain", CORE / "lake-manifest.json"]:
             shutil.copyfile(source, core / source.name)
 

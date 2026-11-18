@@ -2768,6 +2768,15 @@
     },
     {
       "path": "core/Vive/Core/Optimize/ArithmeticRegion/Window.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Types/Basic.lean"
+    },
+    {
+      "path": "core/tools/packages/cache.py"
+    },
+    {
+      "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
   "review_reason": "Review incoming Core interfaces, exact Surface site purity and ordered duty checks, scalar cleanup snapshots and native link freshness; preserve earlier profile and theorem limits"

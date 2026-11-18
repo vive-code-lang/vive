@@ -49,14 +49,10 @@ def bound_header(header, supplemental, *search):
     return INCLUDE.sub(replace, supplemental.get(header, header).read_text()).encode()
 
 
-def build_provider(package, port, link, compiler, cc, runtime, delivery, incremental):
-    source = port / package.directory
-    installed = link / "providers" / package.feature
-    directory = link / "provider-work" / package.feature if incremental else installed
-    directory.mkdir(parents=True, exist_ok=True)
-
+def export_provider(package, directory, installed, compiler, cc, runtime, delivery):
     started = perf_counter()
-    package.library(directory, compiler, cc, runtime)
+    options = {"local_exports": delivery == "co-compiled"} if package.co_compiled else {}
+    archive = package.library(directory, compiler, cc, runtime, **options)
     record = declaration(package)
     record["external_build_seconds"] = perf_counter() - started
     started = perf_counter()
@@ -66,6 +62,27 @@ def build_provider(package, port, link, compiler, cc, runtime, delivery, increme
         record["co_compiled"] = local
         record["local_export_seconds"] = perf_counter() - started
 
+    return record, archive
+
+
+def build_standalone(package, port, link, compiler, cc, runtime):
+    """Rebuild a flat installation using its selected caller linkage."""
+    local = any(owner.installed_locally(link) for _, owner in package.co_compiled)
+    delivery = "co-compiled" if local else "external"
+    record, archive = export_provider(package, link, link, compiler, cc, runtime, delivery)
+    record["archives"] = [str(archive)]
+    entries, _ = entry_headers(package, port)
+    record["headers"] = {name: str(link / name) for name in entries if (link / name).is_file()}
+    return record
+
+
+def build_provider(package, port, link, compiler, cc, runtime, delivery, incremental):
+    source = port / package.directory
+    installed = link / "providers" / package.feature
+    directory = link / "provider-work" / package.feature if incremental else installed
+    directory.mkdir(parents=True, exist_ok=True)
+
+    record, _ = export_provider(package, directory, installed, compiler, cc, runtime, delivery)
     # Source headers that the library builder did not generate are inputs too.
     # Keep them outside the persistent work tree so edits and deletions are visible.
     fallback = {directory / path.name: path for path in source.glob("*.h") if not (directory / path.name).exists()}

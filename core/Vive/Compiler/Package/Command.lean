@@ -200,9 +200,10 @@ private def run (mode input output : String) : IO PUnit := do
       pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
     | "emit" => do
       let r : Recipe ← read input
-      let (c,remarks) ← IO.ofExcept (render r)
-      IO.FS.writeFile output c
-      IO.FS.writeFile (output ++ ".remarks") (toJson remarks).compress
+      let product ← IO.ofExcept (render r)
+      IO.FS.writeFile output product.code
+      IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
+      if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
       return
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress

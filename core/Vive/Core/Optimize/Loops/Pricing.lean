@@ -54,6 +54,8 @@ structure Cost where
   dispatch : Work := {}
   expandedInstructions : Nat := 0
   constantBytes : Nat := 0
+  /-- Cost to process a nonempty partial group. When absent the scalar tail runs. -/
+  tailWork : Option Work := none
   deriving Inhabited, Repr
 
 /-- Counts from the same target and concrete offer. Scalar steps include
@@ -80,15 +82,27 @@ structure Quote where
 
 /-- Compare like units (1024ths of an issued operation per scalar iteration).
     For an unknown trip report the marginal saving and its break-even guard.
-    An exact trip amortizes setup and charges the original scalar tail. -/
+    An exact trip amortizes setup and charges the selected tail. -/
 def Cost.quote (c : Cost) (p : Prices := {}) : Quote := Id.run do
   let width := max 1 c.lanes
   let entry := c.entry.units p
   let saving := (width * c.scalar.units p + c.scalarGroup.units p : Int) - c.grouped.units p
-  let breakEven := if saving > 0 then some (width * ((entry + c.dispatch.units p) / saving.toNat + 1)) else none
+  let setup := entry + c.dispatch.units p
+  let breakEven := if saving <= 0 then none
+    else if let some tail := c.tailWork then
+      -- For q full groups and r remaining elements the saving before setup is
+      -- q * saving + r * scalar - tail. Bound this below by the average
+      -- saving per element times n minus the tail and any lost group credit.
+      let lost := c.scalarGroup.units p - c.grouped.units p
+      some (width * (setup + tail.units p + lost) / saving.toNat + 1)
+    else some (width * (setup / saving.toNat + 1))
   let score := match c.trips with
     | some 0 => 0
-    | some n => ((n / width : Nat) * saving - entry - c.dispatch.units p) * 1024 / (n : Int)
+    | some n =>
+      let tail := match c.tailWork with
+        | some work => if n % width == 0 then 0 else (n % width * c.scalar.units p : Int) - work.units p
+        | none => 0
+      ((n / width : Nat) * saving + tail - setup) * 1024 / (n : Int)
     | none => saving * 1024 / (width : Int)
   return ⟨saving,breakEven,score,entry + c.dispatch.units p,c.recovery.units p,c.addedInstructions*p.instructionBytes + c.constantBytes,none⟩
 

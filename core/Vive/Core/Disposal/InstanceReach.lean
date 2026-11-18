@@ -36,7 +36,7 @@ theorem Checked.methodInstances_exact {p : Checked}
     (enabled : p.methods.isEmpty = false) (reported : p.methodInstances = .ok found) :
     found.Nodup ∧ (∀ i, i ∈ found ↔ p.MethodPath i) ∧
       ∀ i ∈ found, ∃ children, p.methodCallees i = .ok children ∧ ∀ j ∈ children, j ∈ found := by
-  simp only [Checked.methodInstances,enabled,Bool.false_eq_true,if_false,pure_bind] at reported
+  simp only [Checked.methodInstances,enabled,Bool.false_and,Bool.false_eq_true,if_false,pure_bind] at reported
   exact ProcInstance.reachableFromRoots_exact reported
 
 namespace Disposal

@@ -41,7 +41,7 @@ private def familyHead (s : Substring) :=
   ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
     (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
 private def needsFrameImports (s : String) (includeValues := false) : Bool := hasHeader s fun row =>
-  logicalHead row || familyHead row || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
+  logicalHead row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -95,8 +95,19 @@ private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
   | none => defaults
   | some inferred => {defaults with named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named}
 
+/-- The logical declarations and their bodies share an expansion and line
+    numbering. Keep their parsed headers until the bodies have been lowered. -/
+structure FrameSource where
+  expansion : Option Surface.Frame.Expansion := none
+  headers : Std.HashMap Nat Surface.Frame.Logical.Header := {}
+  scope : FrameInterface := {}
+  privateTables : Surface.Frame.Tables := {}
+  deriving Inhabited
+
 private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
-    (privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}) : Except String FrameInterface := do
+    (privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}) : Except String FrameSource := do
+  let mut headers := {}
+  let mut privateTables := {}
   let mut shapes := {}
   let mut tables := {}
   let mut calls := {}
@@ -120,26 +131,32 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       calls := calls.hide (qualifier ++ tokens[2]!.text) ⟨line,lineTokens slice,file,1⟩
       continue
     if exportedOnly && (slice.dropPrefix? "private table ".toSubstring).isSome then continue
-    if exportedOnly && ["record ","mobile record ","variant ","mobile variant ","type ","host "].any
+    if ["record ","mobile record ","variant ","mobile variant ","type ","host "].any
         (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       shapes := Surface.Frame.RecordShapes.add shapes (lineTokens slice)
     else if ["table ","private table "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let raw := lineTokens slice
-      match (if raw.head? == some "private" then raw.drop 1 else raw) with
-      | ["table",n,_] => tables := tables.insert n none
-      | ["table",n,_,"offsets",offsets,_] => tables := (tables.insert n (some offsets)).insert offsets none
-      | _ => pure ()
+      let add := fun (tables : Surface.Frame.Tables) (words : List String) =>
+        match words with
+        | ["table",n,_] => tables.insert n none
+        | ["table",n,_,"offsets",offsets,_] => (tables.insert n (some offsets)).insert offsets none
+        | _ => tables
+      if raw.head? == some "private" then privateTables := add privateTables raw.tail!
+      else tables := add tables raw
     else if isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes (file.getD "<source>") line slice.toString defaults
     else if (slice.dropPrefix? "signature ".toSubstring).isSome then
       let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString defaults
+      if signatures.contains n then
+        Surface.failAt (file.getD "<source>") (Surface.Site.atPosition line 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
       signatures := signatures.insert n sig
     else if logicalHead slice then
       let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures (privateDefaults defaults privateTypes line) qualifier
+      if !exportedOnly then headers := headers.insert line h
       let (name, callable) ← Surface.Frame.Callable.ofProcedure h.declaration.header h.declaration.procedure.get!
-      if exportedOnly && (slice.dropPrefix? "extern ".toSubstring).isSome then
+      calls := calls.declare name callable exportedOnly
+      if (slice.dropPrefix? "extern ".toSubstring).isSome then
         calls := calls.hide name ⟨line,lineTokens slice,file,1⟩
-      else calls := calls.declare name callable exportedOnly
     else if (slice.dropPrefix? "private ambient ".toSubstring).isSome then
       let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | continue
       let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{file.getD "<source>"}:{line}: {msg}"
@@ -154,7 +171,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let proc ← Declaration.parseProcedure {header}
       let (name, callable) ← Surface.Frame.Callable.ofProcedure header proc
       calls := calls.declare name callable exportedOnly
-  return {calls, shapes, tables}
+  return {headers, scope := {calls, shapes, tables}, privateTables}
 
 /-- Offset zero begins the first row. Each endpoint counts elements of the
     declared width, including every decoded byte of a u8 string. -/
@@ -183,24 +200,25 @@ private def inferredTypes (path source : String) : Except String (Std.HashMap Na
   if hasHeader source (fun row => (row.dropPrefix? "private fn ".toSubstring).isSome) then
     PrivateTypes.infer path source else pure {}
 
-private def expandedHeaders (source file : String) (exportsOnly : Bool)
-    (families : Surface.Frame.DeclarationFamilies) : Except String FrameInterface := do
-  let expansion ← expand (some file) source families
+private def prepareFrame (source : String) (file : Option String)
+    (families : Surface.Frame.DeclarationFamilies) (exportsOnly := false) : Except String FrameSource := do
+  let expansion ← expand file source families
   let source := (expansion.map (·.source)).getD source
-  let types ← if exportsOnly then pure {} else inferredTypes file source
-  let env ← frameHeaders source (some file) exportsOnly types
-  let some e := expansion | return env
-  return {env with calls := env.calls.mapOrigins (locateExpanded e)}
+  let types ← if exportsOnly then pure {} else inferredTypes (file.getD "<source>") source
+  let parsed ← frameHeaders source file exportsOnly types
+  let some e := expansion | return parsed
+  let calls := parsed.scope.calls.mapOrigins (locateExpanded e)
+  return {parsed with expansion, scope := {parsed.scope with calls}}
 
-private def parseCoreBody (source : String) (file : Option String := none) (imports : FrameInterface := {}) : Except String Module := do
+private def parseCoreBody (source : String) (file : Option String) (imports : FrameInterface)
+    (prepared : FrameSource) : Except String Module := do
   let path := file.getD "<source>"
-  let privateTypes ← inferredTypes path source
-  let interface ← if needsFrameImports source then imports.includeProvider <$> frameHeaders source file false privateTypes else pure imports
+  let interface := imports.includeProvider prepared.scope
+  let tables := prepared.privateTables.fold (fun m n t => m.insert n t) interface.tables
   let mut result : Module := { file }
   let mut shapes := imports.shapes
   let mut framePlaces : Std.HashMap String (List Formal) := {}
   let mut arithmetic := Surface.Frame.WordArithmetic.checked
-  let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
   let mut qualifier := ""
   let mut current : Option Declaration := none
@@ -239,7 +257,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if physical then
           let tokens ← Surface.lexFrame path body firstLine
           d ← Surface.Frame.lower path file d tokens
-            (shapes := shapes) (calls := interface.calls) (tables := interface.tables)
+            (shapes := shapes) (calls := interface.calls) (tables := tables)
         else structured := structured.push (result.declarations.size,dest,firstLine,body)
         result := { result with declarations := result.declarations.push d }
         current := none
@@ -257,12 +275,9 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
       defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
       continue
     if current.isNone && (slice.dropPrefix? "signature ".toSubstring).isSome then
-      let (n,sig) ← Surface.Frame.Logical.signature path number slice.toString defaults
-      if signatures.contains n then Surface.failAt path (Surface.Site.atPosition number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
-      signatures := signatures.insert n sig
       continue
     if current.isNone && logicalHead slice then
-      let header ← Surface.Frame.Logical.header path file number slice.toString signatures (privateDefaults defaults privateTypes number) qualifier
+      let header := prepared.headers[number]!
       if header.declaration.words.head? == some "foreign" then
         result := {result with declarations := result.declarations.push header.declaration}
         continue
@@ -274,7 +289,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic interface.tables qualifier
+      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic tables qualifier
       result := {result with declarations := result.declarations.push d}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
@@ -313,14 +328,17 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
     result := {result with declarations := ← Surface.lowerFramedBodies path file result.declarations structured interface.calls}
   return result
 
-private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {}) : Except String Module := do
-  -- Leave existing source on the streaming parser unless it declares a family.
-  if let some expanded ← expand file source imports.families then
-    let m ← parseCoreBody expanded.source file imports
+private def parseCore (source : String) (file : Option String := none) (imports : FrameInterface := {})
+    (prepared? : Option FrameSource := none) : Except String Module := do
+  let prepared ← match prepared? with
+    | some p => pure p
+    | none => if needsFrameImports source then prepareFrame source file imports.families else pure {}
+  if let some expanded := prepared.expansion then
+    let m ← parseCoreBody expanded.source file imports prepared
     let locate := locateExpanded expanded
     return {m with declarations := m.declarations.map fun d =>
       {d with header := locate d.header, body := d.body.map locate}}
-  parseCoreBody source file imports
+  parseCoreBody source file imports prepared
 
 private def readAt (path : System.FilePath) (site : Option String) (action : IO α) : IO α := do
   try action catch e =>
@@ -338,6 +356,7 @@ structure Files where
   frames : Std.HashMap String Surface.Frame.Pending := {}
   surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
   lexicalTexts : Std.HashMap String String := {}
+  preparedFrames : Std.HashMap String FrameSource := {}
   frameImports : Std.HashMap String FrameInterface := {}
   publicCalls : Surface.Frame.Callables := {}
 
@@ -492,12 +511,17 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
   if callers.isEmpty then return files
   let available ← files.availableFamilies
   let mut publicCalls := ({} : Surface.Frame.Callables).publish seed
+  let mut preparedFrames := {}
   let mut headers : Std.HashMap String FrameInterface := {}
   for (file,src) in files.texts do
     let families := files.importedFamilies available file
-    let provider ← match files.declaredModule? file with
-      | some m => FrameInterface.ofModule m true
-      | none => expandedHeaders src file true families
+    let mut provider : FrameInterface := {}
+    if let some m := files.declaredModule? file then
+      provider ← FrameInterface.ofModule m true
+    else
+      let prepared ← prepareFrame src (some file) families
+      provider := prepared.scope
+      preparedFrames := preparedFrames.insert file prepared
     publicCalls := publicCalls.publish provider.calls (symbol file)
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   let mut imported := {}
@@ -508,7 +532,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
     for dep in deps do
       env := env.importFields (headers.getD dep {})
     imported := imported.insert file env
-  return {files with frameImports := imported, publicCalls}
+  return {files with frameImports := imported, preparedFrames, publicCalls}
 
 private def captureRoots (paths : List System.FilePath) (supplied : Texts) (choices : Implementations)
     (frames : Std.HashMap String Surface.Frame.Pending := {}) : IO Files := do
@@ -538,8 +562,8 @@ def declarationHeaders (sources : Texts) (choices : Implementations) :
   let families ← IO.ofExcept files.availableFamilies
   let mut result := {}
   for (file,src) in sources do
-    let h ← IO.ofExcept (expandedHeaders src file true (files.importedFamilies families file))
-    result := result.insert file h.calls
+    let h ← IO.ofExcept (prepareFrame src (some file) (files.importedFamilies families file) true)
+    result := result.insert file h.scope.calls
   return result
 
 
@@ -564,17 +588,18 @@ def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCap
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/
 def Files.moduleAt (files : Files) (path text : String) (origin : Option String := none) : Except String Module := do
-  let label := origin.getD path
-  let prepared ← match files.frames[path]? with
-    | some frame => some <$> lowerFrame frame path (files.frameImports.getD path {})
-    | none => pure (files.surfaceModules[path]?.map (·.unit))
-  let m ← match prepared with
-    | some m =>
-      let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l
-      pure {m with file := some label, declarations := m.declarations.map fun d =>
-        {d with header := locate d.header, body := d.body.map locate}}
-    | none => if let some imports := files.frameImports[path]? then parseCore text (some label) imports else parse text (some label)
-  return {m with dependencies := files.dependencies[path]?.getD []}
+  let m ← match files.frames[path]? with
+    | some frame => lowerFrame frame path (files.frameImports.getD path {})
+    | none =>
+      if let some linked := files.surfaceModules[path]? then pure linked.unit
+      else if let some imports := files.frameImports[path]? then
+        parseCore text (some path) imports files.preparedFrames[path]?
+      else parse text (some path)
+  let m := {m with dependencies := files.dependencies[path]?.getD []}
+  let some label := origin | return m
+  let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l
+  return {m with file := some label, declarations := m.declarations.map fun d =>
+    {d with header := locate d.header, body := d.body.map locate}}
 
 def Files.modules (files : Files) : Except String (List Module) :=
   match files.texts with
@@ -586,13 +611,13 @@ def Files.modules (files : Files) : Except String (List Module) :=
 
 /-- Inspect the caller's lexical interface before lowering its implementation.
     Keep the defining scope even when a declaration originates in a template. -/
-def Files.callScope (files : Files) (path text : String) : Except String Surface.Frame.Callables := do
+def Files.callScope (files : Files) (path : String) : Except String Surface.Frame.Callables := do
   let files ← if files.frameImports.contains path then pure files
     else files.bindFrameImports (some path)
   let imports := files.frameImports.getD path {}
   let declared ← match files.declaredModule? path with
     | some m => FrameInterface.ofModule m
-    | none => expandedHeaders text path false imports.families
+    | none => pure files.preparedFrames[path]!.scope
   return imports.calls.withLocals declared.calls
 
 end Vive.Source

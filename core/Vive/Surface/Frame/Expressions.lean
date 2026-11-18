@@ -596,24 +596,9 @@ mutual
         let #[a] := args | problem t "Word expects one operand"
         return ← word a dest
       if let some result ← application? (.call t args) none dest then return result
-      let mut inputs := #[]
-      for a in args do
-        let x ← word a
-        if let some ty ← placeType x then
-          if ["bytes","mutbytes","span"].contains ty then
-            inputs := inputs.push x
-            continue
-          if !ty.isEmpty && ty != "word" then problem t "pass non-word places with an explicit call"
-        let snapshot ← freshWord
-        emit a.site ["set",snapshot,x]
-        inputs := inputs.push snapshot
-      let out ← freshWord
-      let r ← resultPlace dest
-      emit t.toSite (["call",t.text] ++ inputs.toList ++ [out,"?"])
-      emit t.toSite ["set",r,out]
-      -- A fresh result position must be vacant again on the next loop iteration.
-      emit t.toSite ["clear",out]
-      return r
+      let call := {target := t, args, callee := Callable.valueFrame args.size}
+      let results ← callResults call (dest.map fun n => #[Destination.place n])
+      return results[0]!
     | _ => problem (e.site.token "") "expected a word expression or an explicit place operation"
 
   /-- Constructors and procedure results produce fresh storage when no
@@ -677,8 +662,12 @@ mutual
         else
           let path := String.intercalate "." (n.text :: fields)
           pure (c.projections[path]?.getD (String.intercalate "." ((← resolve n.text) :: fields)))
-      else input arg f.type
-      let value ← if !callee.logical && mode.isEmpty && !f.byValue && f.type == some "word" then do
+      else input arg (f.type <|> some "word")
+      let snapshot ← if callee.logical || f.byValue || !mode.isEmpty then pure false
+        else match f.type with
+          | some ty => pure (ty == "word")
+          | none => pure ((← placeType v).all fun ty => ty.isEmpty || ty == "word")
+      let value ← if snapshot then do
         let tmp ← freshWord
         emit arg.site ["set",tmp,v]
         pure tmp

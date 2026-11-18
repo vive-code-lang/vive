@@ -64,17 +64,15 @@ fn aac_twoloop_search job:word, layout:BandLayout, work scales zeroes:mutbytes, 
   run = 1
   i = 0
   while run && i < iters
-    total,dirty = aac_twoloop_rate(job,layout,work,scales,zeroes,i,upper,lower,big)?
+    total,stale = aac_twoloop_rate(job,layout,work,scales,zeroes,i,upper,lower,big)?
     run = total < lower
-    if dirty
+    if stale
       total = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
     if pns && i > iters/2 && total > lower
       removed = tl_pressure(job,layout,work,scales,zeroes,i,iters,total,upper,lower,pns_start,spread_lo,spread_hi,big)?
-      dirty = removed != 0
       if removed
         run = 1
-    if dirty
-      total = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
+        total = aac_twoloop_measure(job,layout,work,scales,zeroes,big)?
     changed = tl_refine(job,layout,work,scales,zeroes,i,iters,total,budget,lower,big)?
     run = run || changed
     i += 1

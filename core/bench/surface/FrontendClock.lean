@@ -10,14 +10,17 @@ import Lean.Data.Json
     m.declarations.foldl (init := total) fun n d => n+d.body.size
 
 def main (args : List String) : IO Unit := do
-  let [path, count] := args | throw (IO.userError "expected FILE ROUNDS")
+  let (reload, args) := match args with
+    | "--load" :: rest => (true,rest)
+    | rest => (false,rest)
+  let [path, count] := args | throw (IO.userError "expected [--load] FILE ROUNDS")
   let some rounds := count.toNat? | throw (IO.userError "expected a round count")
   let input ← IO.mkRef (← Vive.Source.load path)
   let mut trials := #[]
   let mut lines := 0
   for i in [:rounds+1] do
-    let files ← input.get
     let start ← IO.monoNanosNow
+    let files ← if reload then Vive.Source.load path else input.get
     lines := ← IO.ofExcept (parseFiles files)
     let elapsed := (← IO.monoNanosNow)-start
     if i != 0 then trials := trials.push elapsed

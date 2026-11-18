@@ -47,6 +47,10 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
       {scalar := regionWork.get
        grouped := {loads := 1, stores := 1, calls := if direct then 0 else 1}
        entry := {branches := 4, arithmetic := 2}, lanes := group, trips
+       -- A disjoint copy covers short spans with two endpoint transfers.
+       -- Its size dispatch halves the candidate transfer width at each step.
+       tailWork := if m.identity && m.input == m.output && group > 1 then
+         some {loads := 2, stores := 2, branches := group.log2 + 1} else none
        addedInstructions := r.size}
     | .counted _ variants => Id.run do
       let mut best : Cost := {scalar := {}, trips}

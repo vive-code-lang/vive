@@ -1,6 +1,5 @@
 """Replay a captured public consumer input against supplied builds."""
 import argparse
-import importlib
 import json
 from pathlib import Path
 import subprocess
@@ -9,27 +8,30 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from ports.observations import load_case
+from ports.observations import Replay, load_case
+from ports.defradb.tests.integration import point_plan
 
 
-ADAPTERS = {
-    "vorbis": "ports.ffmpeg.vorbis.check",
-    "defradb-point-plan": "ports.defradb.tests.integration.point_plan",
-    "aac-encoder-twoloop": "ports.ffmpeg.aac.encoder.twoloop.tests.search",
-}
+def _runner(adapter: str) -> Replay:
+    if adapter == point_plan.ADAPTER:
+        return point_plan.replay
+    ffmpeg = str(Path(__file__).resolve().parent / "ffmpeg")
+    if ffmpeg not in sys.path:
+        sys.path.insert(0, ffmpeg)
+    from upstream.packages import find_package
+    observer = find_package(adapter).observer
+    if observer is None:
+        raise ValueError(f"{adapter} has no registered replay")
+    return observer.replay
 
 
 def replay(case, stock, build, *, reduce=None):
     captured = load_case(case)
-    if captured.adapter not in ADAPTERS:
-        raise ValueError(f"unknown public consumer {captured.adapter!r}")
-    runner = importlib.import_module(ADAPTERS[captured.adapter])
-    return runner.replay(stock, build, captured, reduce=reduce)
+    return _runner(captured.adapter)(stock, build, captured, reduce=reduce)
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="./dev replay", description=__doc__,
-                                     epilog="Adapters: " + ", ".join(ADAPTERS))
+    parser = argparse.ArgumentParser(prog="./dev replay", description=__doc__)
     parser.add_argument("case", type=Path, help="directory containing case.json")
     parser.add_argument("--stock", type=Path, help="reference build (required for stock comparisons)")
     parser.add_argument("--build", type=Path, required=True, help="candidate build")

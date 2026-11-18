@@ -59,8 +59,8 @@ private def describe (scope : Callables) (target : String) (c : Callable) : Sign
       ("err",toJson (c.frame.exitFields c.frame.err))] }
 
 def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
-  let (path,text) :: _ := files.texts | throw "missing entry module"
-  let scope ← files.callScope path text
+  let (path,_) :: _ := files.texts | throw "missing entry module"
+  let scope ← files.callScope path
   let infos ← match only with
     | none => pure <| scope.toList.toArray.map fun (name,c) => describe scope name c
     | some target =>

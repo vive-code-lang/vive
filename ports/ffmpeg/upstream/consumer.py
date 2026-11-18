@@ -16,7 +16,7 @@ from native_exports import locked
 from upstream.packages import find_package
 from upstream.provider_callers import active_roots, inspect_callers
 from upstream.provider_delivery import declaration, dependencies
-from upstream.provider_install import install
+from upstream.provider_install import build_standalone, install
 
 
 def load(path):
@@ -73,8 +73,7 @@ class Installation:
             result = install([package], PORT, self.link, *args, jobs, incremental=True,
                              delivery=self.manifest.get("delivery", "external"))
             return provider(result, package.feature)
-        archive = package.library(self.link, *args)
-        return {**declaration(package), "archives": [str(archive)]}
+        return build_standalone(package, PORT, self.link, *args)
 
     def stale_callers(self, record):
         """Find objects whose depfile still names an older provider installation."""
@@ -181,29 +180,28 @@ def main(argv=None):
         installation = Installation.configured(args.build, args.feature, args.link)
         previous = provider(installation.manifest, args.feature)
         package = find_package(args.feature, previous.get("module"))
-        probe = package.replay if args.case else package.focused
-        if args.stock and not probe:
-            parser.error(f"{args.feature} has no registered {'replay' if args.case else 'focused comparison'}")
+        if args.stock and package.observer is None:
+            parser.error(f"{args.feature} has no registered public comparison")
         report = rebuild(installation, package, native, args.core.resolve() / "runtime", args.cc, args.jobs)
         print(f"{package.feature}: {len(report['imports'])} callers, "
               f"{len(report['recompiled_callers'])} recompiled", flush=True)
         status = 0
         if args.stock:
             start = perf_counter()
-            case = args.case or args.samples
             stock = args.stock.resolve()
             for name in ("ffmpeg", "ffprobe"):
                 program = args.build / name
                 reference = stock / name
                 if program.exists() and reference.exists() and program.samefile(reference):
                     raise ValueError(f"both builds resolve {name} to {reference.resolve()}")
-            result = probe(stock, args.build, case.resolve() if case else None)
             if args.case:
+                result = package.observer.replay(stock, args.build, args.case.resolve())
                 print(json.dumps(result, indent=2))
                 report["replay"] = result
                 status = int(result["first_difference"] is not None)
             else:
-                status = result
+                samples = args.samples.resolve() if args.samples else None
+                status = package.observer.focused(stock, args.build, samples)
             report["seconds"]["test"] = perf_counter() - start
             report["test_exit"] = status
         if args.report:

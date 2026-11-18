@@ -1,4 +1,5 @@
 """Build the point planner and its GraphQL workers for the server and probes."""
+from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
 import sys
@@ -16,12 +17,19 @@ def build(core: Path, out: Path, *, probe: Path | None = None) -> Path:
     cc = os.environ.get('CC', 'clang')
     flags = ['-std=c11', '-O2', '-I', out, '-I', core / 'runtime', '-I', HERE]
     archive = out / 'libvive_point.a'
-    with locked(archive):
+
+    def compile(source):
+        obj = out / (source.stem + '.o')
+        compile_object(source, obj, cc, flags)
+        return obj
+
+    with locked(archive), ThreadPoolExecutor() as pool:
         public = ('--public-prefix', 'vive_')
         host = ('--c-host', HERE / 'point_plan.members')
-        export_local(native, [MODULES / 'plan_wire.vive', *public,
-                              '--from', MODULES / 'plan_fields.vive', *public, *host,
-                              '--from', MODULES / 'plan.vive', *public, *host], out / 'plan.inc')
+        plan = [MODULES / 'plan_wire.vive', *public,
+                '--from', MODULES / 'plan_fields.vive', *public, *host,
+                '--from', MODULES / 'plan.vive', *public, *host]
+        local = pool.submit(export_local, native, plan, out / 'plan.inc')
         groups = {
             'request': ('natural_graphql_point_request', 'vive_graphql_point_request'),
             'point': ('--public-prefix', 'vive_graphql_'),
@@ -30,19 +38,16 @@ def build(core: Path, out: Path, *, probe: Path | None = None) -> Path:
         }
         sources = [HERE / 'point_plan.c']
         symbols = []
-        for module, args in groups.items():
-            interface = export_many(native, MODULES / f'{module}.vive', out, args)
-            for entry in interface['exports']:
+        exports = [pool.submit(export_many, native, MODULES / f'{module}.vive', out, args)
+                   for module, args in groups.items()]
+        local.result()
+        for job in exports:
+            for entry in job.result()['exports']:
                 symbols.append(entry['symbol'])
                 sources.extend(out / name for name in entry['files'] if name.endswith('.c'))
         publish_header(out, 'point_exports.h', symbols)
 
-        objects = []
-        for source in sources:
-            obj = out / (source.stem + '.o')
-            compile_object(source, obj, cc, flags)
-            objects.append(obj)
-        assemble_archive(archive, objects)
+        assemble_archive(archive, pool.map(compile, sources))
         if probe is None:
             return archive
         obj = out / 'probe.o'

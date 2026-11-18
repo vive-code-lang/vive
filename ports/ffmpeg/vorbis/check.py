@@ -16,7 +16,7 @@ import wave
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parents[2]))
-from ports.observations import InvalidInput, run_case, save_case
+from ports.observations import InvalidInput, report_failure, run_case, save_case
 from upstream.registered_client import cached_client
 from vorbis.build import CALLERS
 from vorbis.observations import compare_product, first_different_byte, prefixes
@@ -261,10 +261,7 @@ def focused(stock_build, build, samples):
                 options = {"operation": operation, "name": name}
                 diff = pair.compare(options, data)
                 if diff:
-                    case = Path(tempfile.mkdtemp(prefix="vorbis-case-")) / "case"
-                    save_case(case, "vorbis", options, data, diff)
-                    print(f"{diff}\nSaved {name} to {case}", file=sys.stderr)
-                    return 1
+                    return report_failure("vorbis", options, data, diff)
         print("Registered Vorbis parser, decoder and encoder match stock")
         return 0
     except (OSError, ValueError, subprocess.CalledProcessError) as error:

@@ -34,6 +34,17 @@ def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String
   let d ← Core.declaredProc proc.name
   return (d.name, ⟨origin.file, origin, d.params, proc.frame⟩)
 
+/-- A physical body embedded in a scalar module can be parsed before the
+    module's names and inferred signatures are available. Expression calls
+    require one fresh word there. The later linker checks the target against
+    the caller's input slots and both exits. -/
+def valueFrame (arity : Nat) : Callable :=
+  let args := (List.range arity).map fun i =>
+    Source.Field.slot {name := s!"arg{i}",type := none,live := true}
+  let out := Source.Field.slot {name := "result",type := some "word",live := false}
+  let frame : Source.Signature := {entry := args ++ [out],ok := ⟨true,["result"]⟩,err := ⟨true,[]⟩}
+  {modulePath := none,origin := default,typeParams := [],frame}
+
 def logical (c : Callable) := c.frame.logical.isSome
 
 def mode (c : Callable) (f : Source.Formal) : CallMode :=

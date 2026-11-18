@@ -42,7 +42,8 @@ Each row names one original C translation unit in the build. The tool compares t
 `NativeLibrary` for an FFmpeg compilation unit through `Package.co_compiled`.
 Clang then sees the checked procedures and their native callbacks together.
 Other providers use their external archives. Use `--provider-delivery external`
-to keep every registered checked call visible as an external symbol.
+to link independent groups through their archives. A checked projection of a C
+record declared inside the caller shares that translation unit in either mode.
 
 The build report keeps the actual external imports and co-compiled evidence
 separate. The install records the source module and procedure for each local
@@ -56,7 +57,8 @@ original external archive installed. [Delivery qualification](tests/provider_del
 
 ## Iterate on a configured provider
 
-From the repository root, select an installed feature and its configured FFmpeg build.
+Build the compiler with `(cd core && lake build nativeC)`. From the repository
+root, select an installed feature and its configured FFmpeg build.
 Supply the stock build to run the feature's focused public comparison after the rebuild.
 
 ```sh
@@ -69,7 +71,8 @@ then asks FFmpeg's own Makefile to update callers and relink the programs.
 The report names changed checked exports, affected callers, actual imports and
 co-compiled roots. Timings cover provider generation, the FFmpeg build, inspection
 and the public comparison. For providers with a replay adapter, `--case DIR` runs
-the saved input against the rebuilt candidate and stock.
+the saved input against the rebuilt candidate and stock. C probes track their
+headers and the libraries actually opened by the linker. [M5 and Xeon measurements](../../../benchmarks/results/2026-11-17-public-consumers/README.md)
 
 `archive_exports(..., generated_header=True)` composes the public header from
 the compiler's C declarations. Use `incremental=True` with a custom header,

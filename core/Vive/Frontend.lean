@@ -440,9 +440,11 @@ def packageDeclarations (modules imports : List Vive.Source.Module) :
     ["frame","host","record","resource","mobile","variant","sealed","opaque","type","layouts","bytefields","import"].contains (d.words.headD "")
   let imported := (all.drop modules.length).map fun m =>
     {m with declarations := m.declarations.filter vocabulary}
-  let header := fun (d : Vive.Source.Declaration) =>
-    if vocabulary d then some d else if d.procedure.isSome then some {d with body := #[]} else none
-  let headers := own.map fun m => {m with declarations := m.declarations.filterMap header}
+  let header := fun (d : Vive.Source.Declaration) => do
+    if vocabulary d then return some d
+    let some p ← d.procedure? | return none
+    return some {d with procedure := some p, body := #[], missingCalls? := none}
+  let headers ← own.mapM fun m => do return {m with declarations := ← m.declarations.filterMapM header}
   return (← parseLinked (own ++ imported), headers)
 
 /-- Elaborate a linked source set with its module identities and import edges. -/

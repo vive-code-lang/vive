@@ -63,6 +63,16 @@ end
     assert run((1<<64)-1, 7) == {'status':'ok','result':0}
     assert run(22, 0) == {'status':'ok','result':22}
     assert run(18, 255) == {'status':'err','result':None}
+    # The physical body in this scalar module is parsed before m is bound.
+    # The expression supplies a detached word to the mutating physical worker.
+    domain = 'pub domain Word = 0 .. 18446744073709551615; '
+    source.write_text('module ops; ' + domain +
+                      'pub proc adjust(x:word, out?:word) ok(=,out) err(=) { x = x +% 1; return ok(out = x); }')
+    entry = tmp/'entry.vive'
+    entry.write_text('module entry; import ops as m; ' + domain +
+                     'pub proc score(val x:word, out?:word) ok(=,out) err(=) { return ok(out = m.adjust(x) +% x); }')
+    result = subprocess.check_output([bin, 'run', entry, 'score', '7'], text=True)
+    assert json.loads(result) == {'status':'ok','result':15}
     source.write_text('module math; domain Digit=0..9; pub f(x:Digit)->Digit { return x +% 1; }')
     bad=subprocess.run([bin,'check',source],text=True,capture_output=True)
     assert bad.returncode and 'requires an unsigned full-word domain' in bad.stderr, bad
