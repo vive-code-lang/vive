@@ -96,7 +96,8 @@
     "Closed compound matches inside exact outermost standalone counted-loop bodies retain checked keep/replace scopes, iteration custody and cleanup; header/nested/while/post-outer-count/default route permission remains excluded (S-OUTCOME-029).",
     "Pure scalar-argument Source helper chains may return closed copyable records/outcomes inside certified resource match expressions, retaining default numeric purity and caller/parameter/effect/provider fences (S-OUTCOME-030).",
     "Closed-copyable value helper parameters compose inside resource matches with independent scalar defaults, exact actual value-mode checks and existing snapshots (S-OUTCOME-031).",
-    "Private closed-copyable expression-match callers self-seed whole-body purity only for new non-scalar headers, preserving old scalar resource callers and public/default/scrutinee fences (S-OUTCOME-032)."
+    "Private closed-copyable expression-match callers self-seed whole-body purity only for new non-scalar headers, preserving old scalar resource callers and public/default/scrutinee fences (S-OUTCOME-032).",
+    "Pure library Result/named record payloads compose in existing resource match expressions through shared validated field predicates and unchanged site/duty/nominal/mapping authority (S-OUTCOME-033)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -111,7 +112,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Proposed next slice S033: pure library consumers of record-bearing Result/named payloads under live owners, not new caller headers. Independent packet freeze, valid controls and qualification are still required; no permission is selected by this checkpoint.",
+  "next_milestone": "Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run.",
   "milestones": [
     {
       "id": "S0",
@@ -614,62 +615,62 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S032 private closed callers qualified; next S033 direction proposed",
-    "implementation_revision": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
-    "frozen_packet_revision": "7c84800141678b0d23b93f3f0aaa9200282b3525",
-    "additive_contract_revision": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
-    "qualification_source_revision": "19b46952403463181ca75c84ac43d05818b27ffd",
+    "status": "S033 record-payload consumers qualified; next direction awaits independent proposal",
+    "implementation_revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+    "frozen_packet_revision": "0c8e9b50f005aa612e3d71de89b973cbdfd2b225",
+    "additive_contract_revision": "237aa28e1b710459e82c1ff21f2625c4358415ef",
+    "qualification_source_revision": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
     "checks": {
       "baseline": {
         "actual_exit": 0,
         "commands": 25,
-        "source": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
-        "tools_source": "80123b41232955cfa75bb2a0ef85596ba91cc95b"
+        "source": "237aa28e1b710459e82c1ff21f2625c4358415ef",
+        "tools_source": "ea4798f351a85cf51fb2db4c9b2f102f6763087d"
       },
-      "fence-baseline": {
+      "fence_baseline": {
         "actual_exit": 0,
         "rows": 4,
-        "source": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
-        "tools_source": "80123b41232955cfa75bb2a0ef85596ba91cc95b"
-      },
-      "adoption-baseline": {
-        "actual_exit": 0,
-        "rows": [
-          {
-            "id": "aggregate-caller-own-expression-match-stays-refused",
-            "control": "admit",
-            "candidate": "S_UNSUPPORTED"
-          },
-          {
-            "id": "aggregate-parameter-own-expression-match-caller-stays-refused",
-            "control": "admit",
-            "candidate": "S_UNSUPPORTED"
-          }
-        ],
-        "source": "d088e1769eb549b99fc3036b6f9f3fb7c102d55a",
-        "tools_source": "80123b41232955cfa75bb2a0ef85596ba91cc95b"
+        "source": "0c8e9b50f005aa612e3d71de89b973cbdfd2b225",
+        "tools_source": "ea4798f351a85cf51fb2db4c9b2f102f6763087d"
       },
       "build": {
-        "revision": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+        "revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
         "tools_source_declared": null,
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 90.5078275600099,
-        "head_after": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+        "seconds": 139.75094183301553,
+        "head_after": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "focused": {
-        "revision": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
-        "tools_source_declared": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+        "revision": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 49.66758801101241,
-        "head_after": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
-        "methods": 58,
-        "unittest_seconds": 49.436,
+        "seconds": 54.1105655580177,
+        "head_after": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "methods": 83,
+        "unittest_seconds": 53.883,
         "status": "passed"
+      },
+      "original_runner_failure": {
+        "status": "failed",
+        "actual_exit": 1,
+        "counts": null,
+        "retired_absent": null
+      },
+      "original_supervisor_failure": {
+        "revision": "565fcbb238c0c3b6d213e9d855823b2e7ba9cd1e",
+        "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
+        "actual_exit": 1,
+        "timeout_or_interrupt": false,
+        "seconds": 0.17055856896331534,
+        "head_after": "565fcbb238c0c3b6d213e9d855823b2e7ba9cd1e",
+        "methods": null,
+        "unittest_seconds": null,
+        "status": "failed"
       },
       "runtime": {
         "status": "passed",
@@ -687,13 +688,13 @@
         },
         "retired_absent": true
       },
-      "runtime-supervised": {
-        "revision": "19b46952403463181ca75c84ac43d05818b27ffd",
-        "tools_source_declared": "ea4798f351a85cf51fb2db4c9b2f102f6763087d",
+      "runtime_supervised": {
+        "revision": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
+        "tools_source_declared": "bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 300.5236106480006,
-        "head_after": "19b46952403463181ca75c84ac43d05818b27ffd",
+        "seconds": 333.290010532015,
+        "head_after": "93234db329eae512ec4d8f5acfd2cbbf75f5b08d",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
@@ -706,16 +707,16 @@
       },
       "static": {
         "actual_exit": 0,
-        "edition": "0.1-draft.303",
-        "contract_revision": 315,
-        "reviewed_sources": 1042,
+        "edition": "0.1-draft.304",
+        "contract_revision": 316,
+        "reviewed_sources": 1047,
         "candidate_grammar_examples": 28,
-        "reviewed_revision": "542d39af1c82ee0f144505c9776a32ad9877f40c",
+        "reviewed_revision": "1a0a28fdfc523e1d793fb7a6e7bf9fc4aad57191",
         "command": ".venv/bin/python scripts/specs.py --write"
       }
     },
-    "guide": "surface/tests/resources/private-match-callers/QUALIFIED.md",
-    "previous_checkpoint": "564eb061526aba89e429fc960a1b9681dd3aad5a",
+    "guide": "surface/tests/resources/record-payload-consumers/QUALIFIED.md",
+    "previous_checkpoint": "85dfb30a4",
     "batch_full": {
       "actual_exit": 0,
       "source": "074cdd394bfd6538d37af829bbd14064b521c2a7",
@@ -736,12 +737,12 @@
       "receipt_directory": ".research-cache/evidence/surface-batch-compound-scopes-linux-20261118-local"
     },
     "next": [
-      "Proposed next slice S033: pure library consumers of record-bearing Result/named payloads under live owners, not new caller headers. Independent packet freeze, valid controls and qualification are still required; no permission is selected by this checkpoint."
+      "Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run."
     ],
     "limits": [
-      "Public aggregate expression-match ABI, Result-record caller headers, record-payload expression scrutinees, numeric/public defaults and effect/owner/provider boundaries remain unchanged. No new full, performance, token, native theorem or database-parity claim."
+      "Result-record caller headers, public owner/native ABI, numeric/public defaults, effect/provider authority and existing scope/count/ownership profiles remain unchanged. No historical refusal adoption or new full/performance/token/native-theorem/database-parity claim."
     ],
-    "receipt_directory": ".research-cache/evidence/private-match-callers-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/record-payload-consumers-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",

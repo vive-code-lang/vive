@@ -7,26 +7,30 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-OUTCOME-032 (#484) admits actual private value-mode closed caller headers.
-Only newly admitted non-scalar headers self-seed the existing whole-body pure
-traversal, including unused helpers. Old scalar resource callers remain unseeded.
-Local joined values can be saved, overwritten and returned as independent copies;
-bare return-match controls already normalize to statement matches.
+S-OUTCOME-033 consumes closed record payloads from pure Source library
+Result/named values under existing live-owner authority. Elaboration, aggregate
+binding and ownership share the scalar/validated-record field predicate. Exact
+site/purity/duty/nominal/finalizer/mapping checks remain; mapping-only contexts do
+not supply record authority. Existing snapshots/guards/cleanup are reused.
 
 | Pin | Revision |
 | --- | --- |
-| Packet | `7c84800141678b0d23b93f3f0aaa9200282b3525` |
-| Additive contracts | `d088e1769eb549b99fc3036b6f9f3fb7c102d55a` |
-| Implementation/tools | `ea4798f351a85cf51fb2db4c9b2f102f6763087d` |
-| Runtime source | `19b46952403463181ca75c84ac43d05818b27ffd` |
+| Packet | `0c8e9b50f005aa612e3d71de89b973cbdfd2b225` |
+| Additive contracts | `237aa28e1b710459e82c1ff21f2625c4358415ef` |
+| Implementation/tools | `bd6db98eb3922d9f9ba6d56c74ec8e629e5dbc54` |
+| Corrected runtime source | `93234db329eae512ec4d8f5acfd2cbbf75f5b08d` |
 
-All-five build and 58 focused tests exit 0. Before implementation, 25 old-gate commands, four paired boundaries and two exact historical adoption pairs match their expected statuses. Both current adoption receivers pass.
+All-five build and 83 focused methods exit 0. The 25 old-gate commands and four complete refusal pairs match expected statuses before implementation. Mapping-only negative contexts retain their denial.
 
-The integration runner and supervisor exit 0 in 300.524 seconds: 310 expected command statuses (309 exit 0 and one expected grant refusal), 64 Reference and 128 native observations, 48 maps, 16 independent histories and three input configurations. Saved joined values survive later reassignment; branch guards, trap sentinels, keep Err4 and actual B/A finalization/liveness match the frozen expectations. All 16 owned ELF hosts retire, recovering 393216 allocated bytes. The active 2.7 GiB Lean cache is retained for ongoing compilation; no Cargo output was created.
+The corrected integration receiver and supervisor exit 0 in 333.290 seconds: 310 expected command statuses (309 exit 0 and one expected grant refusal), 64 Reference and 128 native observations, 48 maps, 16 independent histories and three provider configurations. Library snapshots, selected payloads, guards, trap sentinels, keep Err4 and actual B/A finalization/liveness match the frozen expectations. The first runner failed before any target execution on a stale treatment label; preserve that original receipt separately.
 
-Public aggregate expression-match ABI, Result-record caller headers, record-payload expression scrutinees, numeric/public defaults and effect/owner/provider boundaries remain unchanged. No new full, performance, token, native theorem or database-parity claim.
+The first runner attempt at565fcbb23 exits1 before any target command: its treatment-set assertion used record rather than result. Preserve that original report. The separate one-literal runner correction does not change frozen Sources, values or compiler permission.
 
-[Qualification](surface/tests/resources/private-match-callers/QUALIFIED.md) records exact receipts and preserved histories.
+All 16 owned ELF hosts retired, recovering 393216 allocated bytes (344288 logical bytes). The active 2.7 GiB Lean cache is retained; no Cargo output was created.
+
+Result-record caller headers, public owner/native ABI, numeric/public defaults, effect/provider authority and existing scope/count/ownership profiles remain unchanged. No historical refusal adoption or new full/performance/token/native-theorem/database-parity claim.
+
+[Qualification](surface/tests/resources/record-payload-consumers/QUALIFIED.md) records exact feature receipts and preserved failures.
 
 The accumulated S026-S029 batch now passes3028 discovered tests,0 failures,
 errors/skips at source `074cdd394bfd6538d37af829bbd14064b521c2a7` /
@@ -41,6 +45,9 @@ performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
 ## Prior deliveries and broad regression
+
+S032 private closed callers remain separately qualified at their
+[original pins](surface/tests/resources/private-match-callers/QUALIFIED.md); old scalar resource callers stay unseeded.
 
 S031 closed-copyable helper parameters remain separately qualified at their
 [original pins](surface/tests/resources/copyable-helper-parameters/QUALIFIED.md); scalar defaults and explicit value-mode guards stay.
@@ -73,11 +80,10 @@ It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Proposed next slice S033: pure library consumers of record-bearing Result/named payloads under live owners, not new caller headers. Independent packet freeze, valid controls and qualification are still required; no permission is selected by this checkpoint.
+Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run.
 
-Keep small cohesive commits, preserve independent controls and first failures,
-and use targeted checks before broader stable checkpoints. Root owns tracked
-writes, builds, publication and coordination; helpers remain scratch-only.
+Root owns tracked writes, builds, publication and coordination. Keep small
+cohesive commits and independent expected behavior; helpers stay scratch-only.
 
 Broader resource/concurrency, traversal/host/public-owner connectors, production
 compiler, held-out minimum2x whole-agent costs and database parity remain open.

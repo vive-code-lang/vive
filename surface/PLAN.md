@@ -950,16 +950,22 @@ retire. Eight actual default refusals/four scalar positives and parsed edit-mode
 refusal stay separate. Only the exact old value-record helper actor is adopted;
 original bytes/codes stay. No Model/lowerer/CoreIR/ABI or new full/native theorem.
 
-## Implemented: private closed expression-match callers
+## Delivered: private closed expression-match callers
 
-S-OUTCOME-032 uses private closed value-mode headers and self-seeds only new
-non-scalar callers into the existing whole-body purity traversal. Old scalar
-resource callers retain their behavior. Joined snapshots survive later whole-
-value overwrite; public ABI, Result-record headers and scalar-payload expression
-scrutinees remain separate. [Qualification](tests/resources/private-match-callers/QUALIFIED.md)
-records actual feature checks and the exact two historical caller adoptions;
-original source/codes/receipts remain. Earlier3028 full keeps its older scope.
+S032 remains qualified at its [original pins](tests/resources/private-match-callers/QUALIFIED.md).
+New private headers self-root whole-body purity; old scalar resource callers do
+not. Public/default/header boundaries retain their separate authority.
+
+## Current checkpoint: closed record-payload consumers
+
+S033 shares the scalar/validated-record payload predicate across existing
+expression/aggregate/resource checks. Exact site/duty/nominal/mapping authority
+and existing complete guards/snapshots/cleanup remain. The runner-only first
+failure and literal correction are retained separately from compiler permission.
+[Qualification](tests/resources/record-payload-consumers/QUALIFIED.md) records
+current gate status; earlier3028 full keeps its older source/tools. Result-record
+caller headers, native ABI, provider/effect/default/scope profiles do not change.
 
 ## Proposed next slice
 
-Proposed next slice S033: pure library consumers of record-bearing Result/named payloads under live owners, not new caller headers. Independent packet freeze, valid controls and qualification are still required; no permission is selected by this checkpoint.
+Implement a bounded direct call to existing Core vector_append<word> with two distinct retained edit collections. The checked Core signature already reports vec/donor on both exits. Review exact formal-name/carrier matching and Source Duty alias rejection, freeze independent transfer controls, and preserve the current single-owner path and public owner ABI. This connector is proposed, not implemented or run.
