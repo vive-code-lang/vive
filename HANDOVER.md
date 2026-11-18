@@ -7,29 +7,28 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-023 (#489) adds the ordinary production std.vector Source module.
-Public Count/Value span the unsigned word range; Vector is opaque using release,
-and singleton Done/Refused/Empty retain exact checked bindings. Private append_impl
-and strict public append reuse S021/S022. No compiler profile or build is added.
+S-LIBRARY-023 (#490) now has a separate shrink execution qualification.
+The production std.vector module, compiler, Core, ABI and public contracts are
+unchanged; the paired specification remains draft307 / contract319.
 
 | Pin | Revision |
 | --- | --- |
-| Production library | `3bf317fa2198c9ce73a0871caaf5322913111abd` |
-| Packet | `6645ba4642e88e1f20641f021039ccac35a1438c` |
-| Unchanged compiler tools | `6b77430670fcbb7c0833d8335b5fed51344b7909` |
-| Runtime source | `d5ff26096184a23971d28c52995e584bca3e68fa` |
+| New frozen shrink packet | `e0201d9fb1bdc251d5eb88619bc934ca78bfc7b1` |
+| Production library, unchanged | `3bf317fa2198c9ce73a0871caaf5322913111abd` |
+| Compiler tools, unchanged | `6b77430670fcbb7c0833d8335b5fed51344b7909` |
+| Runtime source | `f4f12db79ca360511e2268e9ae82104c3460850b` |
 
-The public module and imported application pass eight actual Source/API/emit/Core checks, with 33 focused methods exit 0. All eleven bindings admit; the public API and vendored bytes match, and nominal/private/provider/native-owner boundaries refuse.
+The separate contraction cohort passes six Source/API/emit/Core checks. Runtime receiver and supervisor exit 0 in 17.694 seconds: 22 commands, 16 Reference and 48 native observations, two maps and eight new independent histories. O0/O2 and mandatory O1 AddressSanitizer/UndefinedBehaviorSanitizer run under both call modes, with zero exits and empty sanitizer diagnostics.
 
-Runtime receiver/supervisor exit 0 in 22.181 seconds: 18 commands, 20 Reference and 40 native observations, two maps and ten new independent split/growth/refusal/MAX-index/raw-trap histories. Both call modes and O0/O2 preserve prefix/suffix values, allocation requests, denial contents and zero live backing. Only init/push/pop/release/split execute in this cohort; other declarations retain binding-admission scope.
+The new observer records real raw outputs and completed old/new/min-copy/acceptance events. Contents/counts, refused contraction, no-op/minimum floors, direct empty free, growth then shrink and raw trap cleanup match literal expectations. Original growth observer and production module/compiler/Core remain unchanged.
 
-All four owned ELF hosts retired, recovering 90112 allocated bytes (75328 logical bytes). No Cargo output was created; the active Lean cache remains for ongoing work.
+All six owned ELF hosts retired, recovering 303104 allocated bytes (286432 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
-Only init/push/pop/release/split_off have runtime credit here. Reserve/append/shrink members are Source-binding admission only in this cohort; earlier append keeps its pins. MAX index is not full-word element/exhaustion proof. No len/capacity/Source-borrow/generic/owned-element/native-owner API, compiler-profile or performance/theorem claim.
+Eight finite contraction/refusal/no-op/floor/growth/raw-trap histories. This adds coverage for existing shrink_to/shrink_to_fit and their construction/drain/cleanup paths, not a language permission. Reserve/append execution and older full/split results retain separate pins; no len/capacity/borrow/generic/native-owner/performance/theorem claim.
 
-The original observer asserts nondecreasing realloc sizes and stays unchanged. Real shrink execution needs a separate contraction-aware observer with independent allocation/refusal expectations. It is the next bounded test task, not delivered shrink runtime coverage.
-
-[Qualification](surface/tests/stdlib/vector/QUALIFIED.md) separates binding admission, runtime subset and original receipts.
+[Shrink qualification](surface/tests/stdlib/vector-shrink/QUALIFIED.md) records the new observer and sanitizer results.
+The [original std.vector split cohort](surface/tests/stdlib/vector/QUALIFIED.md)
+keeps its ten histories, 20 Reference/40 native observations and exact original pins.
 
 The latest accumulated library-composition batch passes 3046 executions,
 representing 3041 logical methods and five imported-fixture repeats, with no
@@ -106,7 +105,7 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily.
+Continue useful collection access and borrowing over checked Core. Inspect the existing ref<Vector<word>> len/capacity interfaces before choosing a narrow Source connector; do not copy buffers or add unchecked aliases to avoid the missing provider-view bridge. Keep targeted checks and small commits between stable accumulated regressions.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.

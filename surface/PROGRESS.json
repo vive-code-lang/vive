@@ -100,7 +100,8 @@
     "Pure library Result/named record payloads compose in existing resource match expressions through shared validated field predicates and unchanged site/duty/nominal/mapping authority (S-OUTCOME-033).",
     "Private explicit two-edit ordinary word-collection providers bind exact checked both-exit-retained two-buffer frames and distinct locally owned duties, retaining old Source-body/single-owner/ABI limits (S-LIBRARY-021).",
     "Strict typed retained-pair Source wrappers/export aliases derive seeded provider paths and exact target/site/formal-origin permission, with local-owned external calls and native owner-entry exclusion unchanged (S-LIBRARY-022).",
-    "Ordinary checked std.vector Source module exposes opaque word vectors and full-word Count/Value, with module/API binding admission and a distinct ten-case init/push/pop/release/split runtime cohort; no new compiler profile (S-LIBRARY-023)."
+    "Ordinary checked std.vector Source module exposes opaque word vectors and full-word Count/Value, with module/API binding admission and a distinct ten-case init/push/pop/release/split runtime cohort; no new compiler profile (S-LIBRARY-023).",
+    "Existing std.vector shrink_to/shrink_to_fit have a separate eight-history contraction/refusal/no-op/floor/growth/raw-trap runtime cohort with actual raw resize observations and O1 ASan+UBSan in both call modes; existing S-LIBRARY-023 contract unchanged."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -115,7 +116,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "280f02752a2c59a40f93cb477dbe83644d1f7642",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily.",
+  "next_milestone": "Continue useful collection access and borrowing over checked Core. Inspect the existing ref<Vector<word>> len/capacity interfaces before choosing a narrow Source connector; do not copy buffers or add unchecked aliases to avoid the missing provider-view bridge. Keep targeted checks and small commits between stable accumulated regressions.",
   "milestones": [
     {
       "id": "S0",
@@ -618,72 +619,66 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-LIBRARY-023 std.vector module and split cohort qualified",
+    "status": "S-LIBRARY-023 separate std.vector shrink cohort qualified; contract unchanged",
     "library_revision": "3bf317fa2198c9ce73a0871caaf5322913111abd",
-    "implementation_revision": "3bf317fa2198c9ce73a0871caaf5322913111abd",
+    "implementation_revision": "f4f12db79ca360511e2268e9ae82104c3460850b",
     "tools_source": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-    "frozen_packet_revision": "6645ba4642e88e1f20641f021039ccac35a1438c",
-    "additive_contract_revision": "25eefaa2f543e2ef0e5c27b222144b1714378094",
-    "qualification_source_revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
+    "frozen_packet_revision": "e0201d9fb1bdc251d5eb88619bc934ca78bfc7b1",
+    "qualification_source_revision": "f4f12db79ca360511e2268e9ae82104c3460850b",
     "checks": {
       "admission": {
         "actual_exit": 0,
-        "commands": 8,
-        "source": "6645ba4642e88e1f20641f021039ccac35a1438c",
+        "commands": 6,
+        "source": "e0201d9fb1bdc251d5eb88619bc934ca78bfc7b1",
         "tools_source": "6b77430670fcbb7c0833d8335b5fed51344b7909"
-      },
-      "focused": {
-        "revision": "25eefaa2f543e2ef0e5c27b222144b1714378094",
-        "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
-        "actual_exit": 0,
-        "timeout_or_interrupt": false,
-        "seconds": 3.2435149010270834,
-        "head_after": "25eefaa2f543e2ef0e5c27b222144b1714378094",
-        "methods": 33,
-        "unittest_seconds": 3.052,
-        "status": "passed"
       },
       "runtime": {
         "status": "passed",
         "actual_exit": 0,
         "counts": {
-          "commands": 18,
-          "Reference": 20,
-          "native": 40,
+          "commands": 22,
+          "Reference": 16,
+          "native": 48,
           "maps": 2,
-          "ELFs": 4
+          "ELFs": 6
         },
         "retired_absent": true
       },
       "runtime_supervised": {
-        "revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
+        "revision": "f4f12db79ca360511e2268e9ae82104c3460850b",
         "tools_source_declared": "6b77430670fcbb7c0833d8335b5fed51344b7909",
         "actual_exit": 0,
         "timeout_or_interrupt": false,
-        "seconds": 22.18106146302307,
-        "head_after": "d5ff26096184a23971d28c52995e584bca3e68fa",
+        "seconds": 17.694311546045355,
+        "head_after": "f4f12db79ca360511e2268e9ae82104c3460850b",
         "methods": null,
         "unittest_seconds": null,
         "status": "passed"
       },
       "retirement": {
-        "ELFs": 4,
-        "allocated_bytes": 90112,
-        "logical_bytes": 75328,
+        "ELFs": 6,
+        "allocated_bytes": 303104,
+        "logical_bytes": 286432,
         "absent": true
       },
       "static": {
         "actual_exit": 0,
         "edition": "0.1-draft.307",
         "contract_revision": 319,
-        "reviewed_sources": 1059,
+        "reviewed_sources": 1062,
         "candidate_grammar_examples": 28,
-        "reviewed_revision": "d8081e84e80f4ad0cec78ae0825148475480b87e",
+        "reviewed_revision": "280f02752a2c59a40f93cb477dbe83644d1f7642",
         "command": ".venv/bin/python scripts/specs.py --write"
       }
     },
-    "guide": "surface/tests/stdlib/vector/QUALIFIED.md",
-    "previous_checkpoint": "53ef6f221e1d70326418f544a8c6cdce7d9e007b",
+    "guide": "surface/tests/stdlib/vector-shrink/QUALIFIED.md",
+    "previous_checkpoint": {
+      "guide": "surface/tests/stdlib/vector/QUALIFIED.md",
+      "qualification_source_revision": "d5ff26096184a23971d28c52995e584bca3e68fa",
+      "independent_histories": 10,
+      "Reference": 20,
+      "native": 40
+    },
     "batch_full": {
       "actual_exit": 0,
       "logical_methods": 3041,
@@ -720,12 +715,12 @@
       ]
     },
     "next": [
-      "Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily."
+      "Continue useful collection access and borrowing over checked Core. Inspect the existing ref<Vector<word>> len/capacity interfaces before choosing a narrow Source connector; do not copy buffers or add unchecked aliases to avoid the missing provider-view bridge. Keep targeted checks and small commits between stable accumulated regressions."
     ],
     "limits": [
-      "Only init/push/pop/release/split_off have runtime credit here. Reserve/append/shrink members are Source-binding admission only in this cohort; earlier append keeps its pins. MAX index is not full-word element/exhaustion proof. No len/capacity/Source-borrow/generic/owned-element/native-owner API, compiler-profile or performance/theorem claim."
+      "Eight finite contraction/refusal/no-op/floor/growth/raw-trap histories. This adds coverage for existing shrink_to/shrink_to_fit and their construction/drain/cleanup paths, not a language permission. Reserve/append execution and older full/split results retain separate pins; no len/capacity/borrow/generic/native-owner/performance/theorem claim."
     ],
-    "receipt_directory": ".research-cache/evidence/std-vector-linux-20261118-local"
+    "receipt_directory": ".research-cache/evidence/std-vector-shrink-linux-20261118-local"
   },
   "history": {
     "index": "surface/history/README.md",

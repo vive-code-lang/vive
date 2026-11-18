@@ -974,14 +974,22 @@ S-LIBRARY-022 remains qualified at its [original pins](tests/collections/retaine
 Exact target/site/formal origins govern retained Source forwarding; ordinary
 external callers keep distinct local ownership and native owner entries stay out.
 
-## Current checkpoint: checked std.vector Source module
+## Delivered: checked std.vector Source module
 
-[std.vector](std/vector.vive) is ordinary Source over existing checked word-vector
-bindings; no new compiler profile. [Qualification](tests/stdlib/vector/QUALIFIED.md)
-separates all member/API admission from init/push/pop/release/split_off runtime.
-Ten new independent split/grow/refusal/MAX-index/raw-trap histories do not prove
-full-word element/exhaustion, reserve/append or shrink behavior. Previous append
-and earlier full pins remain separate. No new borrow/generic/native owner API.
+[Original module/split qualification](tests/stdlib/vector/QUALIFIED.md) keeps its
+ten independent histories, 20 Reference/40 native observations and original pins.
+This ordinary Source library adds no compiler profile; prior append stays separate.
+
+## Current checkpoint: separate std.vector shrink qualification
+
+[Shrink qualification](tests/stdlib/vector-shrink/QUALIFIED.md) adds eight new
+contraction/refusal/no-op/floor/growth/raw-trap histories using a separate observer.
+Six admission checks and 22 runtime commands exit 0: 16 Reference/48 native,
+both call modes, O0/O2 and O1 ASan+UBSan. Raw outputs, completed resize events,
+minimum copying and zero live blocks match literal expectations; all six ELF
+hosts retire. Existing compiler/Core/library/API remain unchanged, as do D307/C319.
+Reserve/append and older full evidence retain their own pins. No full-word element,
+exhaustion, borrowing, backing-address/finalizer-order or performance proof follows.
 
 ## Earlier batch regression
 
@@ -993,7 +1001,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Qualify shrink operations with a separate contraction-capable allocator observer and independent preserve-on-refusal histories; retain the original growth observer unchanged. Then continue useful collection access/borrow connectors based on actual checked Core interfaces, without inventing new compiler permissions unnecessarily.
-
-Use a separate contraction-aware observer for shrink; do not relax the original
-nondecreasing realloc assertions or reuse split outcomes as shrink expectations.
+Continue useful collection access and borrowing over checked Core. Inspect the existing ref<Vector<word>> len/capacity interfaces before choosing a narrow Source connector; do not copy buffers or add unchecked aliases to avoid the missing provider-view bridge. Keep targeted checks and small commits between stable accumulated regressions.
