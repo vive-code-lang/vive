@@ -7,31 +7,30 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LIBRARY-027 adds ordinary Source std.vector.find and Search with Found(Count),
-Missing and ReadRefused. Existing len/get and while/statement matches implement
-first-match search while retaining the caller's owner and readonly authority,
-without allocation or changes to contents/capacity. No Core, compiler, grammar,
-ABI, provider or capability changes; paired specifications are draft311/contract323.
-
-Index starts at zero and increments only under index<length, which bounds the
-increment within Count. This is arithmetic reasoning, not a new compiler theorem.
-The ordinary while path is reused; the count-loop resource gate is unchanged.
+S-LIBRARY-028 adds std.vector insert/remove/swap_remove as explicit aliases to
+existing checked word instances. Insert and remove preserve order; swap_remove
+fills the gap from the previous last word. Each call retains the same edited
+owner. Core taking-item/edit-index slots operate on private scalar snapshots,
+preserving Source actuals. Bounds or growth refusal preserves original contents.
+No Core/compiler/grammar/lowerer/ABI/provider or owner-count change; paired
+specifications are draft312 / contract324.
 
 | Pin | Revision |
 | --- | --- |
-| Frozen search packet | `abcf16edc1f704f9db7aaec280b190b77964fd9d` |
-| Source library helper | `e819ab568497f889a50103bf5b1092a1425192a6` |
+| Frozen twelve-history packet | `52b404ff97eef02d76c5b667c587ad33c56b144b` |
+| Source library aliases | `cb6fcb8ae6e7a8663cb1a8df920c2d418009fee7` |
 | Compiler tools, unchanged | `eaae8c3bead5490412b44853fe00ba85f5272f95` |
-| Qualification source | `3ff689ea54da982e688a8f6171f35e7dfc0a1b8b` |
+| Qualification source | `b4a0a966e062721049c98525aed8a6267d539942` |
 
-All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; the separate accumulated regression below follows this cohort.
+All 49 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 24 Reference and 48 native observations, two maps, inline/shared O0/O2. Twelve independent histories distinguish ordered insertion/removal from swap-last removal, live-end insertion, empty/end/MAX-index refusal and refused growth preserving contents. Direct std.Count/std.Value caller arguments survive physical Core index edits/item consumption; Source checks the index against an independent literal and item against a separate input, then publishes item7. Actual fresh removal payloads, ordered content codes, raw outputs, allocation/free callbacks and zero live blocks match literals. Existing observer/compiler/Core/ABI stay unchanged. Prior 3062 full remains separately pinned before these aliases; no new full/sanitizer, generic owning-element, replacement, performance/size/token or theorem claim follows.
 
-All four owned ELF hosts retired, recovering 98304 allocated bytes (83992 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
+All four owned ELF hosts retired, recovering 98304 allocated bytes (84192 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing work.
 
-Ordinary Source search over existing len/get/while; no Core/compiler/grammar/ABI/provider/capability changes. ReadRefused remains unexecuted under normal checked providers. Full-word finite key is not MAX extent/allocation exhaustion. No escaping/generic/owning borrow/native owner ABI/performance/theorem claim.
+Three Source word-instance aliases, same checked single edited owner, immutable caller item/index snapshots and fresh-word/singleton outputs. No Core/compiler/grammar/lowerer/ABI/provider/owner-count change, generic/owning element, escaping borrow, replacement/exchange or native owner permission. Finite MAX-index/refused growth is not full extent/exhaustion or performance/theorem evidence.
 
-[Search qualification](surface/tests/stdlib/vector-find/QUALIFIED.md) records eight literal histories, exact gates and ReadRefused noncoverage.
-Earlier [indexed reads](surface/tests/stdlib/vector-get/QUALIFIED.md),
+[Mutation qualification](surface/tests/stdlib/vector-mutations/QUALIFIED.md) records twelve literal histories and actual gates.
+Earlier [find](surface/tests/stdlib/vector-find/QUALIFIED.md),
+[indexed reads](surface/tests/stdlib/vector-get/QUALIFIED.md),
 [capacity](surface/tests/stdlib/vector-capacity/QUALIFIED.md),
 [length](surface/tests/stdlib/vector-views/QUALIFIED.md),
 [split](surface/tests/stdlib/vector/QUALIFIED.md) and
@@ -121,7 +120,7 @@ there is no new language/ABI permission. The original regression failure and
 
 ## Next executable work
 
-Prepare the next three ordinary std.vector Source aliases for indexed insert, remove and swap_remove against the actual checked Core signatures. They remain proposals until independently frozen controls/cases, Source/Core admission and finite Reference/native qualification; do not infer a new borrowing or native owner ABI permission.
+Extend call-scoped readonly resource queries beyond word buffers to existing closed ordinary Core nominal carriers, preserving exact finalizer/Source nominal identity, no-loan scalar outputs, readonly origin guards and both-exit reference drop. Inspect a genuine existing opaque-resource provider and freeze accepted/refused behavior before widening the current carrier restriction; general escaping/host-owned/anchored borrows remain separate.
 
 Keep small cohesive commits and independent expectations. Root owns tracked
 writes, builds, publication and coordination; helpers remain scratch-only.

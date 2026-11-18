@@ -1005,17 +1005,24 @@ resource-view mapping stays unchanged by the indexed-read extension.
 input mapping, retained-reference-only ownerViews and local/outer drop checks at
 their original pins. Its concrete word copy does not expose a Source reference.
 
-## Current checkpoint: ordinary Source vector search
+## Delivered: ordinary Source vector search
 
-[S027 qualification](tests/stdlib/vector-find/QUALIFIED.md) records find and exact
-Search outcomes: first Found(Count), Missing and ReadRefused. Eight independent
-finite histories keep normal-provider refusal noncoverage explicit; a full-word
-key is not a MAX-extent/exhaustion test. The Source while helper adds no mutation,
-allocation, owner transfer or compiler/Core/grammar/ABI/provider permission.
-Index bounds are local arithmetic reasoning; the count-loop gate stays unchanged.
-Paired specifications are draft311 / contract323.
+[S027 qualification](tests/stdlib/vector-find/QUALIFIED.md) keeps its eight finite
+histories and exact Search outcome/preservation evidence at their original pins.
+ReadRefused remains unexecuted with normal checked providers; the full-word key
+is not MAX extent or allocation-exhaustion coverage.
 
-All 47 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 16 Reference and 32 native observations, two maps, inline/shared O0/O2. Eight independent histories cover empty/spare, first/last, duplicate-first, absence, an actual stored/searched/returned UINT64_MAX word, and later mutation after early return. Pre/post lengths and Source-validated pop order are preserved; actual raw outputs, allocation/free callbacks and zero live blocks match literal expectations. The existing C observer is unchanged. Search ReadRefused remains unexecuted with these normal checked providers. No compiler/Core/ABI change or rebuild, maximum-extent/exhaustion, sanitizer/full-suite, size/performance/token or theorem claim follows; the separate accumulated regression below follows this cohort.
+## Current checkpoint: indexed vector mutation aliases
+
+[S028 qualification](tests/stdlib/vector-mutations/QUALIFIED.md) records ordinary
+Source insert/remove/swap_remove and twelve independent literal histories. Order,
+refusal preservation and reusable item/index snapshots are distinct obligations;
+fresh-word/singleton outputs and exact single-owner maps remain unchanged. This
+adds no Core/compiler/grammar/lowerer/ABI/provider/owner-count permission. Earlier
+search/query and accumulated regression receipts keep their original pins.
+Paired specifications are draft312 / contract324.
+
+All 49 focused methods and six Source/API/emit/Core admission commands exit 0. Runtime and supervisor exit 0: all 18 commands, 24 Reference and 48 native observations, two maps, inline/shared O0/O2. Twelve independent histories distinguish ordered insertion/removal from swap-last removal, live-end insertion, empty/end/MAX-index refusal and refused growth preserving contents. Direct std.Count/std.Value caller arguments survive physical Core index edits/item consumption; Source checks the index against an independent literal and item against a separate input, then publishes item7. Actual fresh removal payloads, ordered content codes, raw outputs, allocation/free callbacks and zero live blocks match literals. Existing observer/compiler/Core/ABI stay unchanged. Prior 3062 full remains separately pinned before these aliases; no new full/sanitizer, generic owning-element, replacement, performance/size/token or theorem claim follows.
 
 ## Current accumulated regression
 
@@ -1038,4 +1045,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Prepare the next three ordinary std.vector Source aliases for indexed insert, remove and swap_remove against the actual checked Core signatures. They remain proposals until independently frozen controls/cases, Source/Core admission and finite Reference/native qualification; do not infer a new borrowing or native owner ABI permission.
+Extend call-scoped readonly resource queries beyond word buffers to existing closed ordinary Core nominal carriers, preserving exact finalizer/Source nominal identity, no-loan scalar outputs, readonly origin guards and both-exit reference drop. Inspect a genuine existing opaque-resource provider and freeze accepted/refused behavior before widening the current carrier restriction; general escaping/host-owned/anchored borrows remain separate.
