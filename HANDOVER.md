@@ -7,83 +7,80 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-OUTCOME-028 (#480) composes checked closed compound match values with already
-admitted modular non-count/non-loop keep/replace scopes. Existing actual
-same-graph profile provenance and exact function/site/type/purity/duty checks
-remain. Check-only permission removes the module exclusion; default Pipeline/
-package, count/while, public owner and native owning ABI permissions stay closed.
-Canonical worker resource/finalizer origins survive imported scalar wrappers,
-including an unrelated private caller `finish()->Bool` decoy. No Model, Core IR,
-ABI, provider/package schema or new cleanup mechanism.
+S-OUTCOME-029 (#481) admits existing closed compound match values inside an
+outermost standalone count BODY under already checked keep/replace scopes.
+A genuine same-graph marked counted profile AND a private structural body fact
+are required. Graph-wide usesCount alone cannot authorize unrelated while sites.
+Headers, nested-loop bodies, while contexts, outside/after the outermost count,
+modular counted graphs and default Pipeline/package routes stay denied. A later
+sibling after an inner loop remains eligible if still lexically in the outermost
+count body. Acquisition-specific iterationBody retains its independent meaning.
+Exact typed-site/purity/duty/order/backedge/transfer checks and budgets remain.
+No Model, lowerer, CoreIR, grammar, Profile schema, ABI or provider change.
 
-The first ordinary statement control exposed a real pre-existing lowerer bug:
-Source/API admit, but Core correctly refuses live `_s8` at an ordinary Err
-return. Linked `worker.Err` bypassed a raw token-text comparison. Separate fix
-`188326e2d55508feda5a67864aa790c66bb394ef` uses preserved constructor identity;
-all-five build0/100.545s, corrected baseline23 expected statuses0 and14 focused
-methods0/4.598s precede compound permission. Original failure stays preserved.
-Frozen fourteen-file packet `33b70a86a` and original Lower origins stay unchanged;
-additive `9620a4658` permits exactly the one-line Lower correction.
+Original11-file packet `b9b440f15` remains immutable. Main25 expected old-gate
+statuses pass with tools6c407: controls/API/Core admit, candidates refuse.
+The extra boundary baseline passes unrelated-while then rejects an invalid
+Positive-domain count-header control with S_TYPE. Additive ROUTE-ADOPTION
+converts Count(endpoint) on both sides of exactly two header recipes, leaving
+five other pairs unchanged. Corrected7 paired boundary controls/refusals pass
+before permission at `83cd40865`; original bytes/first failure remain.
 
-Permission/tools `6c407d5e5f52d2d4714372e73a4031e96423d835`: build0/100.603s.
-Corrected37 focused methods pass0/11.240s at `c08ceee16`. First37-method run
-fails only because the frozen uncompiled RawRoute fixture has two multiline
-branch layout errors;36 other methods pass. Additive CheckedRoute supplies two
-explicit-do corrections with unchanged expectations, no compiler/actor/golden
-edits. Actual default-route, count and while exclusions now pass.
+First compiler build34ab exits1/9.406s on a Lean record-update layout. Source
+fix `78826afa8982e181707067ad58a167904cd6b39f` flattens that update without changing
+permission predicates. All-five build at tools
+`7a4b6cc1755fe3646e842ed2a66f4a45448c571b` exits0/71.896s, and40 focused methods
+pass0/16.143s, including genuine default/profile/header/nested/while/post-outer-
+count refusals. The earlier modular empty-count/post-loop fixture still passes
+unchanged; its compound site remains outside its count body, so no adoption.
 
-At source `0d0eaf0527f5b597b34afca7c71b50a0116e5efc` with unchanged tools,
-integration receiver/supervisor0 checks246 expected statuses:245 exit0 and one
-expected missing-foreign-grant exit1. Eight inherited manual histories/three
-input-only provider configurations yield32 Reference/64 native observations,
-48 maps/two linked inspections/16 retired ELF hosts (405504 allocated/
-355936 logical bytes). Whole values, raw output
-sentinels, B/A closure once, exact finalizer counts and no live files pass.
-Scalar results do not expose every internal aggregate/padding word; Reference
-custody is separate from native physical I/O. The lowerer repair and permission
-have separate pins and receipts.
+At source `3a195d472863a1b96da7f005ef4b37037850fe4f` with unchanged tools,
+integration receiver/supervisor0/237.262s checks334 expected statuses:333 exit0
+and one expected missing-foreign-grant exit1. Sixteen independently specified
+histories/three input-only configurations yield64 Reference/128 native
+observations and56 maps. Zero/repeat/break/continue, selected raw traps, in-loop/
+after-loop ordinary errors and terminal propagation preserve full results,
+output sentinels, exact B/A closure/finalizer counts and no live resources.
+All16 owned ELF hosts retire430080 allocated/380272 logical bytes. Scalar totals
+do not expose every internal aggregate/padding word. Reference custody is
+separate from native physical I/O; no native theorem follows.
 
-[Qualification](surface/tests/resources/modular-compound-scopes/QUALIFIED.md) and
-`.research-cache/evidence/modular-compound-scopes-linux-20261118-local` retain
-original failures, corrected runs and exact source/tools. Paired D299/C311
-records the compatibility boundary. No new full/browser/archive/performance,
-size, token or native theorem claim. No own Cargo target was created; retain
-the active2.7GiB shared Lean cache.
+[Qualification](surface/tests/resources/count-compound-scopes/QUALIFIED.md) and
+`.research-cache/evidence/count-compound-scopes-linux-20261118-local` retain
+all pins, original failure receipts and corrected attempts. Paired D300/C312
+static checks pass:1028 reviewed paths/28 candidate grammar examples. No new
+full/browser/archive/performance/size/token/native theorem claim at this pin.
+No own Cargo target created; retain active2.7GiB shared Lean cache.
 
-## Prior delivered features and broad regression
+## Prior deliveries and broad regression
 
-S027 standalone compound scopes (#479) is published at `1b89630a3`: build0,
-corrected47 focus0,360 expected statuses/64 Reference/128 native/64maps/16
-histories/four configurations,16 retired ELF hosts393216 allocated bytes.
-S026 ordered ordinary duties (#478), S025 outcome sites, std.order, numeric
-predicates/Bool auxiliaries, package callable queries and indexed documents
-retain their own guides and independent pins.
+S028 modular scopes (#480) is published959521d5f: separate linked-Err cleanup
+repair, corrected23 baseline/14 repair-focus, module build/corrected37 focus,
+246 expected runtime statuses/32 Reference/64 native/48maps/two actual linked
+inspections/eight inherited histories,16 retired ELFs405504 allocated bytes.
+S027 standalone scopes (#479) is published1b89630a3: corrected47 focus,360 expected
+statuses/64 Reference/128 native/64maps/16 histories,16 retired393216 bytes.
+S026 ordered ordinary duties and earlier feature guides retain their exact pins.
+Peer FFmpeg history through9e60115d7 is preserved; peer performance stays separate.
 
-The earlier accumulated full passes3016 discovered tests with0 failures,
-errors/skips, actual suite/supervisor0 and9048 exact lifecycle events at source
+The earlier full passes3016 discovered tests,0 failures/errors/skips, suite/
+supervisor0 and9048 exact lifecycle events at source
 `84a5c7127a78f91476884c850093f29f6ec4be35` /
 tools `474f4763efe7c404e46836884e429f6ead72893e` (717.114 supervised seconds).
 Ledger SHA `6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec`.
-It predates S026/S027/S028. Receipts remain in
-`.research-cache/evidence/surface-batch-numeric-outcome-linux-20261118-local`.
-Do not relabel that full as fresh qualification of later features.
-
-Peer integration `8ccab68ea` preserves Jeff FFmpeg qualification through
-`9e60115d7` without compiler/package/Surface-std/spec overlap. Current work
-preserves that history. Peer performance evidence retains its own scope.
+It predates S026-S029; its receipts stay separately preserved.
 
 ## Next executable work
 
-Continue standalone outer count-body compound scopes, using the existing
-admitted counted profile AND a private context bit true only inside an outermost
-count BODY. Graph-wide usesCount alone would wrongly enable unrelated while
-sites. Preserve false permission in headers, nested loops, while and post-loop
-sites; do not repurpose the acquisition-specific iterationBody bit. Keep all
-owner budgets, exact typed-site/purity/duty/backedge/transfer checks and default
-route denial. Scratch has four complete Sources/16 manual histories and a paired
-unrelated-while refusal. This is proposed, not implemented or run. The existing modular empty-count overlay places its compound site after the
-loop and MUST remain refused; no adoption of that old row is needed.
+Run ONE accumulated Surface regression at this stable multi-feature batch with
+HEAD/source/tools held fixed. Durable full wrapper and private recovery record
+must retain discovered/test/event counts, actual exits, unchanged tools and any
+failures. Do not count an interrupted/incomplete run as a pass. No repeated
+archive/browser/application-baseline campaign is needed for these language changes.
 
-Use focused checks during implementation; batch full regression at stable points.
+Prepare the next main-language implementation in scratch while that run owns
+HEAD/tools. Prefer a reusable value/resource/library capability supported by the
+current Core over more audit bookkeeping. Read current PLAN/FEATURES and actual
+Source paths before treating historical issue comments as current blockers.
 Broader resource/concurrency, traversal/host/public-owner connectors, production
-compiler, held-out minimum2x whole-agent cost and database parity remain open.
+compiler, held-out minimum2x whole-agent costs and database parity remain open.

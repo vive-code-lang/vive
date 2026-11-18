@@ -903,11 +903,22 @@ caller decoy separation, values/raw guards/LIFO finalizers/liveness pass; all16
 owned ELFs retire. Default/count/while routes still refuse. No Model/IR/ABI or
 new full/performance/native theorem claim.
 
-Next qualify standalone outer count-body compound matches using actual admitted
-count metadata plus an independent per-body Walk context. Graph-wide usesCount
-must not authorize unrelated while functions. Initially exclude headers, nested
-loops, while bodies and post-loop sites, preserving all custody/budget checks.
-Four Source drafts and16 independent histories cover zero/repeat/break/continue,
-selected traps and both ordinary/propagated error cleanup. This next extension
-is proposed, not implemented or run. Keep focused implementation moving and
-reserve broad regression for stable batches.
+## Delivered: compound values in exact outer count bodies
+
+S-OUTCOME-029 combines actual standalone counted profile provenance with a
+private structural body fact, independent of acquisition permission. Its
+[qualification](tests/resources/count-compound-scopes/QUALIFIED.md) preserves
+main25/corrected7 old-gate baselines, original endpoint fixture failure and
+compiler record-layout failure, corrected build0 and40 focused methods0.
+334 expected integration statuses pass333zero/one grant refusal,64 Reference/
+128 native/56maps over16 manual histories/three input-only configurations.
+Zero/repeat/break/continue/trap/ordinary error/terminal propagation preserve
+values, raw guards and actual LIFO finalization/liveness; all16 ELFs retire.
+Headers, nested/while/outside-outer-count/modular-count/default routes stay denied.
+The old modular empty-count/post-loop negative passes unchanged. No new Model,
+lowerer, CoreIR, grammar, ABI, provider change, performance claim or native theorem.
+
+Run one accumulated full at this stable multi-feature checkpoint, with stable
+HEAD/tools and durable per-test events. During it, prepare the next useful
+language/resource/library implementation in scratch. Continue focused feature
+work after the run; avoid repeated broad audits or archive campaigns.
