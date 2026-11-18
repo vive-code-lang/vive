@@ -36,6 +36,8 @@ static inline void vive_halfpel(uint8_t *dest, const uint8_t *source, ptrdiff_t 
     HPEL_CALLBACK(name, width, 0, rnd, avg) HPEL_CALLBACK(name, width, 1, rnd, avg) \
     HPEL_CALLBACK(name, width, 2, rnd, avg) HPEL_CALLBACK(name, width, 3, rnd, avg)
 #if ARCH_X86 && HAVE_MMXEXT_EXTERNAL
+#include "libavcodec/avcodec.h"
+
 #include "libavutil/x86/cpu.h"
 HPEL_CALLBACK(vpb, 8, 1, 2, 0)
 HPEL_CALLBACK(vpb, 8, 2, 2, 0)
