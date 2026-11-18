@@ -1,7 +1,12 @@
 """Emit the port's procedure-named C files from checked Vive source modules."""
 from pathlib import Path
 import subprocess
+import sys
 import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "core/tools"))
+from native_artifacts import export_local, export_many, publish_header as _publish_header
+from native_build_inputs import locked, publish_if_changed
 
 
 def native_order_procedures(cc, names):
@@ -12,6 +17,8 @@ def native_order_procedures(cc, names):
 
 
 def export_arguments(names, procedures, value_roots):
+    if names is None:
+        return ["--public-prefix", "vive_"]
     arguments = []
     values = []
     for name in names:
@@ -35,22 +42,32 @@ def export_sources(native, out, groups, *, procedures=None, value_roots=(), gran
                 entries = export_arguments(selection, procedures, value_roots)
                 subprocess.run([native, "export-many", source, staging, *entries, *grants],
                                cwd=cwd, check=True)
-            for name in names:
-                symbol = "vive_" + name
-                path = out / (name + ".c")
-                (staging / (symbol + ".c")).replace(path)
-                header = out / "value-results" / (symbol + ".h")
-                if name in value_roots:
-                    header.parent.mkdir(exist_ok=True)
-                    (staging / (symbol + ".h")).replace(header)
+            for filename, destination in _destinations(names).items():
+                product = staging / filename
+                if filename.endswith(".c") or product.exists():
+                    publish_if_changed(out / destination, product.read_bytes())
+                    product.unlink()
                 else:
-                    header.unlink(missing_ok=True)
-                provider = staging / (symbol + ".providers.h")
-                public = out / "provider-headers" / (symbol + ".h")
-                if provider.exists():
-                    public.parent.mkdir(exist_ok=True)
-                    provider.replace(public)
-                else:
-                    public.unlink(missing_ok=True)
-                generated.append(path)
+                    (out / destination).unlink(missing_ok=True)
+            generated.extend(out / (name + ".c") for name in names)
     return generated
+
+
+def _destinations(names):
+    destinations = {}
+    for name in names or ():
+        stem = "vive_" + name
+        destinations[stem + ".c"] = name + ".c"
+        destinations[stem + ".h"] = "value-results/" + stem + ".h"
+        destinations[stem + ".providers.h"] = "provider-headers/" + stem + ".h"
+    return destinations
+
+
+def export_interface(native, out, source, names, *, procedures=None, value_roots=(), grants=(), cwd=None):
+    """Export one checked group in the port's native build layout."""
+    entries = export_arguments(names, procedures or {}, value_roots)
+    return export_many(native, source, out, [*entries, *grants], destinations=_destinations(names), cwd=cwd)
+
+
+def publish_header(directory, file, names):
+    _publish_header(directory, file, ("vive_" + name for name in names))

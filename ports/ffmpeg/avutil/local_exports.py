@@ -2,74 +2,107 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
-import os
+from functools import cache
+import json
 from pathlib import Path
-import shlex
-import shutil
 import subprocess
-import tempfile
 
-from native_exports import export_arguments, export_sources
+from native_exports import export_arguments, export_interface, export_sources
+from native_artifacts import export_local, publish_header
+from native_build_inputs import locked, publish_if_changed, stamp
+from native_objects import assemble_archive, compile_object
 
 
-def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
+def _module_flags(source, grants, asm_modules, c_hosts):
+    modules = (source,) if grants is True else grants or ()
+    flags = [arg for module in modules for arg in ('--trust-foreign-module', module)]
+    for module in (asm_modules or {}).get(source, ()):
+        flags.extend(('--trust-asm-module', module))
+    if host := (c_hosts or {}).get(source):
+        flags.extend(('--c-host', host))
+    return flags
+
+
+def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str | None,
                     library: str, groups, flags=(), *, procedures=None, value_roots=(), asm_modules=None,
-                    root_flags=None, jobs=1):
-    """Build the external roots using exactly the declaring modules granted by each group."""
-    def compile_group(group):
-        source, names, grants = group
-        objects = []
-        trust = [word for module in grants for word in ('--trust-foreign-module', module)]
-        for module in (asm_modules or {}).get(source, ()):
-            trust.extend(('--trust-asm-module', module))
-        for c in export_sources(native, directory, [(source, names)], procedures=procedures,
-                                value_roots=value_roots, grants=trust):
-            obj = c.with_suffix('.o')
-            subprocess.run([cc, '-std=c11', '-O2', '-fPIC', *flags, *(root_flags or {}).get(c.stem, ()),
-                            '-I', runtime, '-include',
-                            directory / header, '-c', c, '-o', obj], check=True)
-            objects.append(obj)
-        return objects
+                    root_flags=None, jobs=1, incremental=False, generated_header=False, c_hosts=None):
+    """Build an archive from checked groups. Fresh exports support frozen compiler studies.
 
-    if jobs == 1:
-        batches = map(compile_group, groups)
-    else:
-        with ThreadPoolExecutor(max_workers=jobs) as pool:
-            batches = pool.map(compile_group, groups)
-    objects = [obj for batch in batches for obj in batch]
+    Incremental consumers reuse unchanged files and get a compiler interface per group.
+    With generated_header, combine the entry and provider declarations in header.
+    Use names=None for all public concrete procedures in a module.
+    """
+    groups = list(groups)
+    incremental = incremental or generated_header or any(names is None for _, names, _ in groups)
     archive = directory / library
-    with tempfile.TemporaryDirectory(dir=directory) as staging:
-        fresh = Path(staging) / library
-        subprocess.run([*shlex.split(os.environ.get('AR', 'ar')), 'rcs', fresh, *objects], check=True)
-        fresh.replace(archive)
+    lookup = cache(stamp)
+
+    def emit(group):
+        source, names, grants = group
+        trust = _module_flags(source, grants, asm_modules, c_hosts)
+        options = dict(procedures=procedures, value_roots=value_roots, grants=trust)
+        if incremental:
+            info = export_interface(native, directory, source, names, **options)
+            files = [(root['symbol'], directory / file)
+                     for root in info['exports'] for file in root['files'] if file.endswith('.c')]
+            return files, info
+        sources = export_sources(native, directory, [(source, names)], **options)
+        return [('vive_' + c.stem, c) for c in sources], None
+
+    def compile_root(item):
+        symbol, c = item
+        name = symbol.removeprefix('vive_')
+        options = ['-std=c11', '-O2', '-fPIC', *flags, *(root_flags or {}).get(name, ()), '-I', runtime]
+        include = symbol + '.abi.h' if generated_header else header
+        if include:
+            options.extend(['-include', directory / include])
+        obj = c.with_suffix('.o')
+        compile_object(c, obj, cc, options, lookup=lookup)
+        return obj
+
+    with locked(archive), ThreadPoolExecutor(max_workers=jobs) as pool:
+        dispatch = map if jobs == 1 else pool.map
+        batches = list(dispatch(emit, groups))
+        files = [file for sources, _ in batches for file in sources]
+        objects = list(dispatch(compile_root, files))
+        assemble_archive(archive, objects)
+        if generated_header:
+            publish_header(directory, header, (symbol for symbol, _ in files))
+        if incremental:
+            metadata = dict(archive=library, groups=[info for _, info in batches])
+            publish_if_changed(directory / (library + '.interface.json'),
+                               json.dumps(metadata).encode() + b'\n')
     return archive
 
 
 def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
-                  *, procedures=None, value_roots=(), asm_modules=None):
+                  *, procedures=None, value_roots=(), asm_modules=None, c_hosts=None,
+                  generated_header=False, incremental=False, template=None):
     directory = adapter.parent / (adapter.stem + '_exports')
     directory.mkdir(exist_ok=True)
-    for header_path in runtime.glob('*.h'):
-        shutil.copyfile(header_path, directory / header_path.name)
+    for path in runtime.glob('*.h'):
+        publish_if_changed(directory / path.name, path.read_bytes())
 
-    command = [native, 'export-local', '--host-prototypes']
+    arguments = [] if generated_header else ['--host-prototypes']
     for index, (source, names, trusted) in enumerate(groups):
         if index:
-            command.append('--from')
-        command.append(source)
-        command.extend(export_arguments(names, procedures or {}, value_roots))
-        grants = (source,) if trusted is True else trusted or ()
-        for module in grants:
-            command.extend(('--trust-foreign-module', module))
-        for module in (asm_modules or {}).get(source, ()):
-            command.extend(('--trust-asm-module', module))
-    with (directory / 'checked.h').open('wb') as output:
-        subprocess.run(command, stdout=output, check=True)
-    shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
-    body = adapter.read_text()
-    adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER "../{header}"\n'
-                       f'#define {include_macro} "{directory.name}/local.h"\n' + body)
-    return directory / "checked.h"
+            arguments.append('--from')
+        arguments.append(source)
+        arguments.extend(export_arguments(names, procedures or {}, value_roots))
+        arguments.extend(_module_flags(source, trusted, asm_modules, c_hosts))
+
+    checked = directory / "checked.h"
+    interface = None
+    if incremental:
+        interface = export_local(native, arguments, checked)
+    else:
+        with checked.open('wb') as output:
+            subprocess.run([native, 'export-local', *arguments], stdout=output, check=True)
+    publish_if_changed(directory / 'local.h', Path(__file__).with_suffix('.h').read_bytes())
+    prefix = '' if generated_header else f'#define VIVE_FFMPEG_HOST_HEADER "../{header}"\n'
+    prefix += f'#define {include_macro} "{directory.name}/local.h"\n'
+    publish_if_changed(adapter, prefix.encode() + (template or adapter).read_bytes())
+    return checked, interface
 
 
 @dataclass(frozen=True)
@@ -85,18 +118,38 @@ class NativeLibrary:
     procedures: dict = field(default_factory=dict)
     host_headers: tuple[str, ...] = ()
     asm_modules: dict = field(default_factory=dict)
+    c_hosts: dict[Path, Path] = field(default_factory=dict)
+    generated_header: bool = False
 
-    def build(self, out, core, native, cc, local_exports=True, *, flags=()):
+    def _options(self):
+        return dict(procedures=self.procedures, value_roots=self.value_roots, asm_modules=self.asm_modules)
+
+    def embed(self, out, native, runtime, *, incremental=True):
+        return embed_exports(out / self.adapter, native, runtime, self.macro, self.header, self.groups,
+                             template=self.directory / self.adapter, c_hosts=self.c_hosts,
+                             generated_header=self.generated_header, incremental=incremental, **self._options())
+
+    def build(self, out, core, native, cc, local_exports=True, *, flags=(), incremental=False):
         out.mkdir(parents=True, exist_ok=True)
-        for name in (self.header, *self.host_headers):
-            shutil.copyfile(self.directory / name, out / name)
-        adapter = out / self.adapter
-        shutil.copyfile(self.directory / self.adapter, adapter)
-        options = dict(procedures=self.procedures, value_roots=self.value_roots, asm_modules=self.asm_modules)
-        if local_exports:
-            embed_exports(adapter, native, core / 'runtime', self.macro, self.header, self.groups, **options)
-        return archive_exports(out, native, core / 'runtime', cc, self.header,
-                               self.archive, self.groups, flags, **options)
+        headers = self.host_headers if self.generated_header else (self.header, *self.host_headers)
+        for name in headers:
+            publish_if_changed(out / name, (self.directory / name).read_bytes())
+
+        # A bound C view uses member declarations from the configured caller.
+        # Configure can still link the independent groups from the archive.
+        independent = tuple(group for group in self.groups if group[0] not in self.c_hosts)
+        options = self._options()
+        if self.generated_header:
+            options['generated_header'] = True
+        if incremental:
+            options['incremental'] = True
+        archive = archive_exports(out, native, core / 'runtime', cc, self.header, self.archive,
+                                  independent, flags, **options)
+        if local_exports or self.c_hosts:
+            self.embed(out, native, core / 'runtime', incremental=incremental or self.generated_header)
+        else:
+            publish_if_changed(out / self.adapter, (self.directory / self.adapter).read_bytes())
+        return archive
 
     def main(self, description):
         parser = argparse.ArgumentParser(description=description)
