@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.279 / contract 291.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ccf82ac86e3df71936778f7e828b95639bd794e3`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.280 / contract 292.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ccf82ac86e3df71936778f7e828b95639bd794e3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -2710,14 +2710,16 @@ trap takes ordinary refusal before a joined value is read or published.
 Incoming bound facts MUST be restored before each arm; post-join facts MUST be
 conservative rather than inherited from the last emitted arm.
 
-The initial profile excludes graphs containing resources, owned products,
-private owner carriers, host schemas or host/view/text signatures, and excludes
-task contexts or spawn effects. Logical/physical frame expressions, numeric
+The original profile excludes graphs containing resources, owned products or
+private owner carriers; S-OUTCOME-017 separately admits certified duty-free scalar
+helpers in an otherwise admitted resource graph. Host schemas, host/view/text
+signatures, task contexts and spawn effects remain excluded. Logical/physical
+frame expressions, numeric
 templates beyond the S-INFER-003 pure scalar/Result slice, owning/pending/record/
 outcome-result joins and non-scalar outcome payloads are not admitted. A scalar
-result is not evidence of unchanged resource duties. Extending resource-bearing
-contexts requires a separate checked duty-join contract and qualification, not
-a syntax-only permission.
+result is not evidence of unchanged resource duties. Beyond the certified helper
+boundary in S-OUTCOME-017, extending resource-bearing expression contexts requires
+a separate checked duty-join contract and qualification, not a syntax-only permission.
 
 S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
 S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
@@ -2730,6 +2732,75 @@ runtime proposal from Bool Source/API coverage. At implementation/tools `e3bd330
 The numeric histories do not establish temporal effect counts or Bool runtime;
 the separate effect actor provides only its finite trace observations, not
 resource custody, general native refinement, performance or whole-agent gains.
+
+<a id="s-outcome-017"></a>
+**S-OUTCOME-017 - Duty-free scalar helpers in resource graphs.** A checked
+ordinary Source helper containing an S-OUTCOME-016 expression match MAY coexist
+with an otherwise admitted resource graph when the compiler certifies the whole
+helper and its complete pure callable closure:
+
+```vive
+scalar_join(gate:Gate)->Tiny {
+  picked:Tiny := match scalar_probe(gate) {
+    Ok(value) => value;
+    Err(error) => Tiny(gate);
+  };
+  return picked;
+}
+```
+
+The selected helper MUST have scalar value parameters and a scalar result. Its
+ordinary checked Source body and every reachable callee MUST satisfy the pure
+scalar/Result computation predicate used by S-INFER-003: intermediate expression
+types and helper results are scalar or Result of two scalar payload contracts;
+helper parameters remain scalar. All arms and calls, including dynamically
+unselected ones, contribute. Explicit or inferred effects, external providers,
+framed bodies, owners, borrowed-owner parameters, named sums, records, nested or
+owning Result payloads and host/view/task authority receive no permission inside
+this closure. Empty custody at one site of an owner-producing function MUST NOT
+substitute for whole-helper certification.
+
+Certification MUST be derived internally from the actual checked functions at
+the mandatory resource admission boundary, never a caller-supplied permit.
+The ownership walk MUST require checked result/scrutinee/payload metadata,
+an empty incoming duty list and an empty post-scrutinee list. It MUST inspect
+every arm from that same state, bind exact scalar payload types and authored
+tokens in a fresh arm-local scope, and require an empty resulting flow per arm.
+A payload shadows a same-spelled outer binding, including a consumed owner;
+reusing outer locals unchanged is invalid. Missing checked metadata MUST reject.
+Certified generated closed instances MUST also receive the ownership walk;
+authored module declarations alone are not the full checked function set.
+
+Global representation maps neither prove nor disprove this independence.
+Ordinary resources may appear in owner-type maps; ordinary acquisition Result
+types may require private carriers. Each actual producer, finalizer and physical
+input/output mapping retains its checked authority. Shared carriers MUST NOT
+identify distinct Source nominals or turn a taken Source duty into a retained
+one. Mapping-only environments without mandatory resource validation MUST reject.
+Existing host/view/text, spawn/task and frame exclusions remain.
+
+An owning caller MAY invoke the certified scalar helper through its ordinary
+already admitted call boundary. A helper trap follows the caller's existing
+refusal/cleanup continuation. Within the helper, S-OUTCOME-016 still evaluates
+one scrutinee, executes only the selected dynamic arm, writes its vacant scalar
+place after successful guards and joins conservative bounds. No owning state is
+joined in the expression emitter. This rule MUST NOT admit a direct expression
+match while duties are live, a general empty-duty site in an owner-producing
+function, an owning result/argument or a new pending-duty or cleanup policy.
+
+The [complete example](examples/independent-scalar-match.vive) requires the
+unchanged checked provider identified in the
+[frozen packet](../tests/resources/independent-scalar-match/ARCHITECTURE.md).
+The [qualification guide](../../surface/tests/resources/independent-scalar-match/QUALIFIED.md) preserves exact pins, the
+combined historical graph-refusal adoption and both invalid provider-control
+attempts before the admitted correction.
+
+At implementation/tools `8f85ea5ea`, the all-five build exits 0 in 78.670562 seconds and the explicit unchecked/mapping-only Lean check exits 0 in 0.969260 seconds. Two original 63-method focused attempts fail at provider control admission: first the input formal, then a missing refusal word. The exact additive correction at `a212f2181` uses the actual `x` formal and `Result[Tiny,Tiny]` singleton refusal contract; corrected 63 methods exit 0 (2.350 unittest / 2.473971 supervised seconds). At runtime source `a1211442e` with these tools and frozen packet `444a77a2c`, all 47 commands exit 0, with 8 Reference and 16 native observations over two independent success/trap histories, both call modes and O0/O2. Eight owned executables retire 125536 logical / 131072 allocated bytes. Separate Source/API and actual Core composition at `4f604408c` with the same tools passes one method (exit 0 / 0.232 unittest seconds): a scalar_join[T] closes one exact Tiny instance from the result context inside the owning caller, and both emitted Core call modes admit. This is no additional Reference/native generic-runtime qualification. The completed 2946-test full regression remains at earlier source `5b8a7974d` / tools `e0d146031`; it is not a fresh full-suite pass after this resource-composition change.
+The pure provider and host observe publication, sentinel/canary integrity and
+modeled held0 only. They have no C lifecycle event observer: output behavior is
+not a measured finalizer count or order. No Core instruction, owner-return ABI,
+provider grant, new emitter duty join, native theorem, performance or whole-agent
+efficiency claim follows.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

@@ -1,5 +1,25 @@
 # Specification changes
 
+## Draft 280 / contract 292 — duty-free scalar helper composition
+
+S-OUTCOME-017 is an explicit successor scope for S-OUTCOME-016 resource-graph
+composition. It requires whole pure scalar helper/callee certification and a
+checked empty-duty walk across scrutinee and each separately scoped arm.
+Representation-map presence is not local custody authority; resource-empty
+mapping environments reject. Owning callers retain their ordinary call/refusal
+cleanup boundary. Direct live-duty matches and arbitrary empty sites in owner-
+producing functions remain excluded. Typed generated instances receive the walk.
+
+Both references, VC-003/VC-004 and development/match mirrors preserve exact Source
+nominals, actual producer/finalizer mappings and existing owner ABI. No emitter
+owner-state join, Core instruction, frame syntax, grant or theorem change is
+required. Exact additive records preserve the historical combined graph refusal
+and both invalid provider attempts before the admitted correction.
+
+At implementation/tools `8f85ea5ea`, the all-five build exits 0 in 78.670562 seconds and the explicit unchecked/mapping-only Lean check exits 0 in 0.969260 seconds. Two original 63-method focused attempts fail at provider control admission: first the input formal, then a missing refusal word. The exact additive correction at `a212f2181` uses the actual `x` formal and `Result[Tiny,Tiny]` singleton refusal contract; corrected 63 methods exit 0 (2.350 unittest / 2.473971 supervised seconds). At runtime source `a1211442e` with these tools and frozen packet `444a77a2c`, all 47 commands exit 0, with 8 Reference and 16 native observations over two independent success/trap histories, both call modes and O0/O2. Eight owned executables retire 125536 logical / 131072 allocated bytes. Separate Source/API and actual Core composition at `4f604408c` with the same tools passes one method (exit 0 / 0.232 unittest seconds): a scalar_join[T] closes one exact Tiny instance from the result context inside the owning caller, and both emitted Core call modes admit. This is no additional Reference/native generic-runtime qualification. The completed 2946-test full regression remains at earlier source `5b8a7974d` / tools `e0d146031`; it is not a fresh full-suite pass after this resource-composition change.
+Finite publication/held0 observations establish no C finalizer event count/order,
+general custody-neutral expression join or performance/whole-agent gain.
+
 ## Draft 279 / contract 291 — pure Result computations in numeric templates
 
 
