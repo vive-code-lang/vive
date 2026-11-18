@@ -1,34 +1,54 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# HEVC and VVC use the first AUD and derive its fields from the access unit.
 family AccessDelimiter(codec, aud_type, vvc)
   places: word
   arithmetic wrapping
 
   extern c unit_type job i -> kind = ff_meta_{codec}_type
   extern c nal job i -> kind tid layer = ff_meta_{codec}_nal
-  extern c slice_type job i -> slice = ff_meta_{codec}_slice
+  extern c hevc_slice job i -> slice first = ff_meta_h265_slice
+  extern c vvc_slice job i -> slice = ff_meta_h266_slice
   extern c picture_header job i -> irap = ff_meta_{codec}_picture
   extern c slice_header job i -> embedded irap = ff_meta_{codec}_embedded
   extern c delete_unit job i = ff_meta_{codec}_delete
-  extern c insert_aud job pic_type tid layer irap = ff_meta_{codec}_insert
+  extern c hevc_aud job index pic_type tid layer = ff_meta_h265_insert
+  extern c vvc_aud job pic_type tid layer irap = ff_meta_h266_insert
   extern c missing_header job = ff_meta_{codec}_missing
 
   fn {codec}_metadata_delimiter job count packet mode
-    if count != 0
-      first = unit_type(job, 0)?
+    if mode == 0
+      return
+    start = 0
+    static if !vvc
+      # H.265 7.4.2.4.4 and F.7.4.2.4.4: a prefix NAL of the next
+      # picture can follow suffix NALs from the previous picture.
+      while start < count
+        kind = unit_type(job, start)?
+        if kind <= 35 || kind == 39
+          goto found
+        if 41 <= kind && kind <= 44
+          goto found
+        if 48 <= kind && kind <= 55
+          goto found
+        start += 1
+    found:
+    if start < count
+      first = unit_type(job, start)?
       if first == aud_type
         if mode == 2
-          delete_unit job 0 ?
+          delete_unit job start ?
         return
     guard packet != 0, mode == 1 else done
-    pic_type, tid, layer, irap = 0, 9, 0, 0
-    seen_slice = seen_header = i = 0
+    pic_type = tid = layer = irap = 0
+    static if vvc
+      tid = 8
+    seen_slice = seen_header = 0
+    i = start
     while i < count
       kind, unit_tid, unit_layer = nal(job, i)?
       if kind >= 64
         goto next
-      tid = min(tid, unit_tid)
       static if vvc
+        tid = min(tid, unit_tid)
         if kind == 19
           irap = picture_header(job, i)?
           seen_header = 1
@@ -38,11 +58,18 @@ family AccessDelimiter(codec, aud_type, vvc)
         if kind >= 4
           if kind < 7
             goto next
+        layer = unit_layer
+        slice = vvc_slice(job, i)?
       static if !vvc
         if kind > 31
           goto next
-      layer = unit_layer
-      slice = slice_type(job, i)?
+        slice, first_segment = hevc_slice(job, i)?
+        if seen_slice == 0
+          if first_segment == 0
+            return
+          seen_slice = 1
+          tid = unit_tid
+          layer = unit_layer
       if slice == 0
         pic_type = 2
       if slice == 1
@@ -63,5 +90,8 @@ family AccessDelimiter(codec, aud_type, vvc)
       if seen_header == 0
         missing_header job ?
         fail
-    insert_aud job pic_type tid layer irap ?
+      vvc_aud job pic_type tid layer irap ?
+    static if !vvc
+      if seen_slice
+        hevc_aud job start pic_type tid layer ?
     done:

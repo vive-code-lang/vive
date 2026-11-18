@@ -78,7 +78,7 @@ bool ff_vive_d2p_avc_operation(uint64_t slice, uint64_t index, uint64_t *op)
 bool ff_vive_d2p_hevc_first(uint64_t ref, uint64_t index, uint64_t *first)
 {
     const H265RawSlice *slice = d2p_call(ref)->s->au.units[index].content;
-    *first = slice->header.first_slice_segment_in_pic_flag;
+    *first = slice && slice->header.first_slice_segment_in_pic_flag;
     return true;
 }
 

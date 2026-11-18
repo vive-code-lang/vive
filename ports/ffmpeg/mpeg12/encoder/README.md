@@ -1,16 +1,27 @@
-# MPEG-1/2 coefficient and motion coding
+# MPEG-1/2 video encoder
 
-The [Surface encoder](coeff.vive) selects run/level codes, writes escapes,
-predicts DC differences and emits motion-vector residuals. It builds the AC
-length, motion penalty and minimum-fcode tables used by motion search. The
-[bit writer](../../bitstream/msb_write.vive) updates FFmpeg's accumulator
-and borrowed output buffer directly.
+The [macroblock writer](macroblock.vive) selects skip runs, field or frame
+motion, quantizer changes and coded blocks. The [coefficient writer](coeff.vive)
+encodes DC differences and run/level escapes and prepares motion-search costs.
+Both write directly to FFmpeg's bit accumulator. [Headers](headers.vive)
+cover sequences, GOPs, pictures, slices, quantization matrices, stereo and
+closed captions. [Encoder options](options.vive) select profiles, levels,
+frame-rate extensions and slice partitions. The adapter connects these
+workers to FFmpeg's frame ownership, generic MPEG video encoder and AVOptions.
 
-Configure with `--enable-libvive-mpeg12-encoder`. Use [the registered codec
-check](../check.py) to compare packets, decoded frames and parser metadata.
+Configure with `--enable-libvive-mpeg12-encoder`. From the repository root:
 
-All nine upstream `fate-vsynth1-mpeg1*` and `fate-vsynth1-mpeg2*` encoder
-tests passed on M5 Max. They cover MPEG-1 B frames, MPEG-2 4:2:2, interlaced
-motion, integer IDCT, alternate intra VLC and threaded encoding. Four
-independent moving-pattern streams produced identical compressed bytes and
-fourteen matching decoded frames apiece.
+```sh
+python3 ports/ffmpeg/mpeg12/check.py "$stock" "$checked"
+python3 ports/ffmpeg/mpeg12/driver.py ports/ffmpeg/mpeg12/encoder/check.c "$stock" "$checked"
+```
+
+The external archive and co-compiled forms both passed on M5 Max and Intel
+Xeon Platinum 8573C. On Xeon, Clang built the M5 Surface frontend's C exports
+with FFmpeg assembly enabled. Each build passed all nine `fate-vsynth1-mpeg1*`
+and `fate-vsynth1-mpeg2*` cases, three upstream MPEG-2 decoder references
+and `fate-mpeg12framerate`. The independent native driver matched 88 rate
+selections and 64 encoder configurations. It compared all 144 packets from
+the 36 accepted configurations, including custom matrices, P/B frames,
+pan-scan, stereo and caption data, and the state and errors from 28 rejected
+configurations.

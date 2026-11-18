@@ -19,14 +19,15 @@ bool META(count)(uint64_t h, uint64_t *n)
     return true;
 }
 
-bool META(slice)(uint64_t h, uint64_t i, uint64_t *type)
+bool META(slice)(uint64_t h, uint64_t i, uint64_t *type, uint64_t *first)
 {
     const H265RawSlice *slice = metadata_job(h)->fragment->units[i].content;
     *type = slice->header.slice_type;
+    *first = slice->header.first_slice_segment_in_pic_flag;
     return true;
 }
 
-bool META(insert)(uint64_t h, uint64_t type, uint64_t tid, uint64_t layer, uint64_t irap)
+bool META(insert)(uint64_t h, uint64_t index, uint64_t type, uint64_t tid, uint64_t layer)
 {
     MetadataJob *job = metadata_job(h);
     MetadataContext *ctx = META_CTX(h);
@@ -35,7 +36,7 @@ bool META(insert)(uint64_t h, uint64_t type, uint64_t tid, uint64_t layer, uint6
                              .nuh_temporal_id_plus1 = tid, .nuh_layer_id = layer },
         .pic_type = type,
     };
-    int ret = ff_cbs_insert_unit_content(job->fragment, 0, HEVC_NAL_AUD, &ctx->aud_nal, NULL);
+    int ret = ff_cbs_insert_unit_content(job->fragment, index, HEVC_NAL_AUD, &ctx->aud_nal, NULL);
     if (ret < 0)
         av_log(job->bsf, AV_LOG_ERROR, "Failed to insert AUD.\n");
     return metadata_result(job, ret);

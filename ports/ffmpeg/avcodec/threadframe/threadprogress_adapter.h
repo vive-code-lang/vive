@@ -5,6 +5,10 @@
 #include <vive_threadframe.h>
 #endif
 
+#if !CONFIG_LIBVIVE_PROGRESSFRAME
+#include <atomic_progress.h>
+#endif
+
 static AVCodecContext *tf_ctx(uint64_t ctx) { return (AVCodecContext *)(uintptr_t)ctx; }
 static PerThreadContext *tf_thread(uint64_t p) { return (PerThreadContext *)(uintptr_t)p; }
 static FrameThreadContext *tf_parent(uint64_t p) { return (FrameThreadContext *)(uintptr_t)p; }
@@ -49,22 +53,10 @@ bool ff_tf_progress_sync(uint64_t p, uint64_t *m, uint64_t *c)
     *c = (uintptr_t)&tf_thread(p)->progress_cond;
     return true;
 }
-bool ff_tf_progress_ptr(uint64_t f, uint64_t *ptr)
+bool ff_tf_progress_word(uint64_t f, uint64_t field, uint64_t *word)
 {
-    *ptr = (uintptr_t)tf_picture(f)->progress;
-    return true;
-}
-bool ff_tf_progress_load(uint64_t ptr, uint64_t fld, uint64_t acquire, uint64_t *value)
-{
-    atomic_int *word = &((ThreadFrameProgress *)(uintptr_t)ptr)->progress[fld];
-    *value = (uint32_t)(acquire ? atomic_load_explicit(word, memory_order_acquire)
-                                : atomic_load_explicit(word, memory_order_relaxed));
-    return true;
-}
-bool ff_tf_progress_store(uint64_t ptr, uint64_t fld, uint64_t value)
-{
-    atomic_store_explicit(&((ThreadFrameProgress *)(uintptr_t)ptr)->progress[fld],
-                          (int32_t)value, memory_order_release);
+    ThreadFrameProgress *p = tf_picture(f)->progress;
+    *word = p ? (uintptr_t)&p->progress[field] : 0;
     return true;
 }
 bool ff_tf_owning_worker(uint64_t f, uint64_t fld, uint64_t *p)
@@ -77,13 +69,14 @@ bool ff_tf_debug_thread(uint64_t p, uint64_t *debug)
     *debug = atomic_load_explicit(&tf_thread(p)->debug_threads, memory_order_relaxed);
     return true;
 }
-bool ff_tf_trace(uint64_t f, uint64_t ptr, uint64_t fld, uint64_t n, uint64_t waiting)
+bool ff_tf_trace(uint64_t f, uint64_t fld, uint64_t n, uint64_t waiting)
 {
     AVCodecContext *ctx = tf_picture(f)->owner[fld];
+    void *progress = tf_picture(f)->progress->progress;
     if (waiting)
-        av_log(ctx, AV_LOG_DEBUG, "thread awaiting %d field %d from %p\n", (int32_t)n, (int)fld, (void *)(uintptr_t)ptr);
+        av_log(ctx, AV_LOG_DEBUG, "thread awaiting %d field %d from %p\n", (int32_t)n, (int)fld, progress);
     else
-        av_log(ctx, AV_LOG_DEBUG, "%p finished %d field %d\n", (void *)(uintptr_t)ptr, (int32_t)n, (int)fld);
+        av_log(ctx, AV_LOG_DEBUG, "%p finished %d field %d\n", progress, (int32_t)n, (int)fld);
     return true;
 }
 bool ff_tf_make_progress(uint64_t f, uint64_t *present)
