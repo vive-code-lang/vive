@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+// PROPOSED ONLY: capture profile awaiting contract helper review; no target run.
+module disjoint_byte_tasks;
+pub domain Index = 0..18446744073709551615;
+pub domain Value = 0..511;
+pub domain Mode = 0..2;
+pub domain Total = 0..65535;
+pub domain Launch = 0..0;
+domain Count = 0..18446744073709551615;
+domain Code = 0..31;
+domain Small = 0..7;
+
+paint(edit lane:Bytes,value:Value,mode:Mode)->Result[Count,Code] {
+  index:Count := 0;
+  while index<Count(lane.len) {
+    lane[index] = value;
+    if mode==1 { return Err(19); }
+    if mode==2 { checked := Small(value); }
+    index=index+1;
+  }
+  return Ok(index);
+}
+
+pub run(edit input:Bytes,split:Index,a:Value,b:Value,front:Mode,back:Mode)->Result[Total,Launch] !{spawn} {
+  extent:Index := Index(input.len);
+  scope jobs {
+    child := (spawn jobs { return paint(input[split..extent],b,back); })?;
+    foreground := paint(input[0..split],a,front);
+    background := await child;
+    match foreground {
+      Ok(left) => {
+        match background {
+          Ok(right) => { return Ok(Total(left)*100+Total(right)); }
+          Err(code) => { return Ok(10000+Total(left)*100+Total(code)); }
+        }
+      }
+      Err(code) => {
+        match background {
+          Ok(right) => { return Ok(20000+Total(code)*100+Total(right)); }
+          Err(other) => { return Ok(30000+Total(code)*100+Total(other)); }
+        }
+      }
+    }
+  }
+}

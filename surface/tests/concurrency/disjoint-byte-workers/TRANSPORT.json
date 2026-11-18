@@ -1,0 +1,13 @@
+{
+  "schema": "disjoint-byte-task-transport-1",
+  "original": "DRAFT-CASES.json",
+  "original_sha256": "c5d012770c9f5f930c68ed2ed36f4adfd381c8c3a13a671b8b8ec828b737df11",
+  "changes": [
+    "Reference byte_regions single frame becomes actual unchanged adapter bytes array plus literal memory_count1.",
+    "Reference id is supplied from unchanged authored row id.",
+    "Native raw_words and final_bytes literals remain byte-for-byte JSON values unchanged.",
+    "Native EAGAIN stays an errno symbol until receiver compares the system errno constant; no observed status is used."
+  ],
+  "basis": "Read existing byte-stores/Reference.lean input/output construction; no target output or semantic oracle calibration.",
+  "semantic_values_unchanged": true
+}

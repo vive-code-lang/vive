@@ -1,0 +1,572 @@
+{
+  "schema": "disjoint-byte-task-draft-cases-1",
+  "status": "independent draft literals; actor contract pending, not frozen, no targets",
+  "input_words": [
+    "split",
+    "a",
+    "b",
+    "front",
+    "back"
+  ],
+  "main_cases": [
+    {
+      "id": "empty",
+      "bytes": [],
+      "inputs": [
+        0,
+        17,
+        33,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "raw_words": [
+          0,
+          0
+        ],
+        "final_bytes": [],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0
+        ],
+        "fault": null,
+        "byte_regions": [
+          []
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "split-zero",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        0,
+        17,
+        33,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          6
+        ],
+        "raw_words": [
+          0,
+          6
+        ],
+        "final_bytes": [
+          33,
+          33,
+          33,
+          33,
+          33,
+          33
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          6
+        ],
+        "fault": null,
+        "byte_regions": [
+          [
+            33,
+            33,
+            33,
+            33,
+            33,
+            33
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "split-length",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        6,
+        17,
+        33,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          600
+        ],
+        "raw_words": [
+          0,
+          600
+        ],
+        "final_bytes": [
+          17,
+          17,
+          17,
+          17,
+          17,
+          17
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          600
+        ],
+        "fault": null,
+        "byte_regions": [
+          [
+            17,
+            17,
+            17,
+            17,
+            17,
+            17
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "asymmetric",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        2,
+        17,
+        33,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          204
+        ],
+        "raw_words": [
+          0,
+          204
+        ],
+        "final_bytes": [
+          17,
+          17,
+          33,
+          33,
+          33,
+          33
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          204
+        ],
+        "fault": null,
+        "byte_regions": [
+          [
+            17,
+            17,
+            33,
+            33,
+            33,
+            33
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "child-ordinary-error-after-write",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        2,
+        17,
+        33,
+        0,
+        1
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          0,
+          10219
+        ],
+        "raw_words": [
+          0,
+          10219
+        ],
+        "final_bytes": [
+          17,
+          17,
+          33,
+          40,
+          50,
+          60
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          10219
+        ],
+        "fault": null,
+        "byte_regions": [
+          [
+            17,
+            17,
+            33,
+            40,
+            50,
+            60
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "child-raw-trap-after-write",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        2,
+        17,
+        33,
+        0,
+        2
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "final_bytes": [
+          17,
+          17,
+          33,
+          40,
+          50,
+          60
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": false,
+        "words": [],
+        "fault": null,
+        "byte_regions": [
+          [
+            17,
+            17,
+            33,
+            40,
+            50,
+            60
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "foreground-raw-trap-after-write",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        2,
+        17,
+        33,
+        2,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "final_bytes": [
+          17,
+          20,
+          33,
+          33,
+          33,
+          33
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 1,
+          "enters": 1,
+          "returns": 1,
+          "joins": 1,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": false,
+        "words": [],
+        "fault": null,
+        "byte_regions": [
+          [
+            17,
+            20,
+            33,
+            33,
+            33,
+            33
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    },
+    {
+      "id": "invalid-split-before-launch",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        7,
+        17,
+        33,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": false,
+        "words": [],
+        "raw_words": [
+          987654321,
+          987654322
+        ],
+        "final_bytes": [
+          10,
+          20,
+          30,
+          40,
+          50,
+          60
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 0,
+          "starts": 0,
+          "enters": 0,
+          "returns": 0,
+          "joins": 0,
+          "create_status": 0
+        }
+      },
+      "reference_expected": {
+        "ok": false,
+        "words": [],
+        "fault": null,
+        "byte_regions": [
+          [
+            10,
+            20,
+            30,
+            40,
+            50,
+            60
+          ]
+        ],
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      }
+    }
+  ],
+  "native_only": [
+    {
+      "id": "actual-launch-refusal-before-workers",
+      "duplicate_of": "asymmetric",
+      "bytes": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        60
+      ],
+      "inputs": [
+        2,
+        17,
+        33,
+        0,
+        0
+      ],
+      "expected": {
+        "native_ok": true,
+        "words": [
+          1,
+          0
+        ],
+        "raw_words": [
+          1,
+          0
+        ],
+        "final_bytes": [
+          10,
+          20,
+          30,
+          40,
+          50,
+          60
+        ],
+        "canaries_unchanged": true,
+        "child": {
+          "attempts": 1,
+          "starts": 0,
+          "enters": 0,
+          "returns": 0,
+          "joins": 0,
+          "create_status": "EAGAIN"
+        }
+      }
+    }
+  ],
+  "limits": [
+    "These eight independent main contexts and one native-only launch boundary are not yet executable or frozen.",
+    "Parent outcome arithmetic must be matched by exact Source actor before qualification.",
+    "No arbitrary interleaving/foreground-event order, native theorem, generic split algebra or performance claim."
+  ]
+}
