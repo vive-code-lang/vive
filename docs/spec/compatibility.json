@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.315",
+  "edition": "0.1-draft.316",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 327,
+  "contract_revision": 328,
   "core_reviewed_commit": "d63f20cf95fe95d03337435d20416f195f988da7",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14375,6 +14375,47 @@
       },
       "evidence": [],
       "limits": "No original public/interface/provider/generic, mode/return/edit/take/value-owner inference, AST filling/count-profile widening, host/view descriptor/record/owning substitute, Core/ABI/runtime metadata or native-proof/performance claim."
+    },
+    "standard_word_deque_module": {
+      "rule": "S-LIBRARY-030",
+      "status": "qualified",
+      "packet_revision": "f3ebb3319d05a19f61fc61fb08c379eea3a50952",
+      "library_revision": "770011919bc24c4a63f360cccbe172830cb40f4b",
+      "qualification_source_revision": "770011919bc24c4a63f360cccbe172830cb40f4b",
+      "tools_source": "1e85866d26c577c99f945b7b81ad7dda46ea2899",
+      "guide": "surface/tests/stdlib/deque/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/deque/README.md",
+      "cases": "surface/tests/stdlib/deque/CASES.json",
+      "library": "surface/std/deque.vive",
+      "core_library": "core/std/owned_deque.vive",
+      "scope": "Ordinary Source module with full-word Count/Value and singleton0 domains; eight existing explicit word bindings: init, front/back push/pop, len, capacity, release. Exact public nominals/opaque finalizer, scalar snapshots/fresh outputs and S029 immutable query mapping; no compiler/Core permission changes.",
+      "qualification": "The public eight-operation std.deque module passes 43 focused methods with exit 0. All eight actual Core frame queries exit 0. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported application, eight independent histories and inline/shared O0/O2. Empty/rounded capacity, mixed front/back order, wrapped storage, growth, refused wrapped growth, reverse pops and denied initial allocation match exact independent output/raw/allocation/free-callback/live tuples. The direct Source item remains available after physical take; refused growth preserves four resident words. Native owner entries, cross-Source resource/equal-range domain substitution, external binding authority and readonly mutation remain refused. The existing compiler, Core producer and ABI stay unchanged; no rebuild is needed. Query ordinary Err, MAX extent/ring limit, generic/owning elements, iterators and clear are not newly qualified. No full/sanitizer, performance/size/token or native-theorem claim follows.",
+      "checks": {
+        "actual_frames": {
+          "actual_exit": 0,
+          "commands": 8
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 43,
+          "unittest_seconds": 3.066,
+          "supervised_seconds": 3.178666134015657
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 19.705293972976506,
+          "counts": {
+            "commands": 18,
+            "Reference": 16,
+            "native": 32,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "note": "One imported application; eight independent ring histories, unchanged c759 observer, no sanitizer/full rerun."
+        }
+      },
+      "evidence": [],
+      "limits": "One imported candidate, eight finite literal histories. Existing direct-deque/S029 pins separate. No clear/iterator/indexed escaping/generic owning API, fields/native owner transport/full allocation/exhaustion/performance/native theorem claim."
     }
   }
 }

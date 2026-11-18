@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.315 / contract 327.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d63f20cf95fe95d03337435d20416f195f988da7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.316 / contract 328.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d63f20cf95fe95d03337435d20416f195f988da7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -7956,6 +7956,44 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-030"></a>
+**S-LIBRARY-030 - The ordinary std.deque word module.** Programs MAY include the
+maintained std.deque Source module and its existing checked owned_deque Core
+library in their explicit source graph. Count and Value span
+0..18446744073709551615; Done, Refused and Empty each span0..0. These remain exact
+declaring-module nominals; equal bounds never equate them with std.vector types.
+Deque is opaque and selects release as its exact finalizer. Large public bounds
+retain S-TOOL-001's canonical decimal-string encoding and existing word transport.
+
+| Public Source operation | Existing checked word binding and result |
+| --- | --- |
+| init(cap:Count) | deque_init[word]; Result[Deque,Refused] |
+| push_front(edit deq:Deque,item:Value) | deque_push_front[word]; Result[Done,Refused] |
+| push_back(edit deq:Deque,item:Value) | deque_push_back[word]; Result[Done,Refused] |
+| pop_front(edit deq:Deque) | deque_pop_front[word]; Result[Value,Empty] |
+| pop_back(edit deq:Deque) | deque_pop_back[word]; Result[Value,Empty] |
+| len(view deq:Deque) | deque_len_ref[word]; Result[Count,Refused] |
+| capacity(view deq:Deque) | deque_capacity_ref[word]; Result[Count,Refused] |
+| release(take deq:Deque) | deque_drop[word]; Result[Done,Done] |
+
+Acquisition creates one owner only on success; release consumes it. Both push/pop
+outcomes retain the original edited owner. Push consumes only a private Core
+word snapshot, leaving the Source Value actual reusable; pop publishes a fresh
+word on success and ordinary Empty(0) on empty input. Front/back operations retain
+logical order through ring wrap and growth. Capacity reports backing element
+slots, not live length: requested initial capacity three rounds to four under the
+existing deque policy. Arithmetic/allocator refusal remains explicit and does
+not promise that every representable Count is allocatable.
+
+Readonly len/capacity use S029's catalog-revalidated ordinary nominal carrier and
+S024/S026's exact retained-reference/scalar/drop rules. Public visibility grants
+no Source fields, owning host entry or additional resource authority. The module
+adds no clear, iterator, indexed/escaping reference or generic/owning-element API.
+The [eight-history module qualification](../../surface/tests/stdlib/deque/QUALIFIED.md) uses one real imported
+candidate and independent literal expectations. Earlier direct-deque and nominal-
+view evidence retains separate pins. No compiler, Core library/checker/IR,
+grammar, ABI, provider or performance/size/token/native theorem change follows.
 
 <a id="s-library-029"></a>
 **S-LIBRARY-029 - Immutable queries over ordinary nominal resources.** S024/S026's

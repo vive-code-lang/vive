@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 316 / contract 328 - ordinary word deque module
+
+S-LIBRARY-030 adds std.deque as an ordinary Source module over eight existing
+checked word procedures. Exact public nominal/finalizer identity, acquisition/
+retained-edit/consuming custody, scalar snapshots/fresh outputs and immutable
+query drop rules remain unchanged. Ring order, capacity rounding and refusal
+follow existing Core policy. Eight literal imported-module histories are new
+qualification, not replayed direct-deque or S029 evidence. No compiler/Core,
+grammar, ABI, provider, clear/iterator/generic-owning/escaping/native-owner or
+full allocation/performance/native theorem changes are introduced.
+
+The public eight-operation std.deque module passes 43 focused methods with exit 0. All eight actual Core frame queries exit 0. Runtime and supervisor exit 0: 18 commands, 16 Reference and 32 native observations across one imported application, eight independent histories and inline/shared O0/O2. Empty/rounded capacity, mixed front/back order, wrapped storage, growth, refused wrapped growth, reverse pops and denied initial allocation match exact independent output/raw/allocation/free-callback/live tuples. The direct Source item remains available after physical take; refused growth preserves four resident words. Native owner entries, cross-Source resource/equal-range domain substitution, external binding authority and readonly mutation remain refused. The existing compiler, Core producer and ABI stay unchanged; no rebuild is needed. Query ordinary Err, MAX extent/ring limit, generic/owning elements, iterators and clear are not newly qualified. No full/sanitizer, performance/size/token or native-theorem claim follows.
+See [qualification](../../surface/tests/stdlib/deque/QUALIFIED.md) for actual pins and scope.
+
 ## Draft 315 / contract 327 - private explicit-view resource type inference
 
 S-INFER-008 transports an exact prepared ordinary Source resource/finalizer fact

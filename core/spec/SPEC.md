@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.315 / contract 327.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d63f20cf95fe95d03337435d20416f195f988da7`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.316 / contract 328.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d63f20cf95fe95d03337435d20416f195f988da7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2402,6 +2402,20 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LIBRARY-030](../../surface/spec/SPEC.md#s-library-030) supplies ordinary
+Source std.deque bindings for existing word init, front/back push/pop, immutable
+len/capacity and consuming drop. Exact Source nominal/finalizer, one-owner,
+scalar snapshot/fresh-output and ordinary exit maps remain unchanged. Ring order,
+capacity rounding and refused growth retain the existing Core library contracts;
+Count transport is not a promise of full-range allocation.
+
+The [module cohort](../../surface/tests/stdlib/deque/QUALIFIED.md) independently qualifies eight finite literal
+histories through one imported Source candidate. Its contents/order/allocation
+observations are distinct from earlier direct-deque and S029 query evidence.
+Readonly references still end before scalar guards/cleanup. No Core library,
+compiler/checker/IR, grammar, ABI or provider change, public native owner entry,
+clear/iterator/escaping/generic-owning API or performance/native theorem follows.
 
 Surface [S-LIBRARY-029](../../surface/spec/SPEC.md#s-library-029) extends the
 single-resource immutable adapter to existing ordinary opaque Core named carriers

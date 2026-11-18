@@ -840,3 +840,19 @@ edit/take guard, reference drop and complete Core admission enforce the body.
 No Core operation, native ABI or ownership permission changes. The
 [private-view qualification](tests/inference/private-resource-views/QUALIFIED.md) records actual
 explicit/inferred evidence; it is not a global purity or native-refinement proof.
+
+## Ordinary Source word deque module
+
+S-LIBRARY-030 binds existing deque_init/push_front/push_back/pop_front/pop_back,
+len_ref/capacity_ref and deque_drop word instances through ordinary std.deque.
+The exact opaque carrier and selected Source finalizer preserve acquisition,
+retained edit, immutable query and consuming release contracts. Scalar push
+arguments remain snapshots; successful pops publish fresh words. Ring capacity
+policy remains deque-specific; equal ranges do not merge module nominals.
+
+No Core/compiler/lowerer/ABI or provider authority changes. Public Source owner
+contracts remain separate from native owner-entry transport; no iterator, clear,
+generic/owning-element or escaping reference API is added. The
+[deque module qualification](tests/stdlib/deque/QUALIFIED.md) records eight new
+literal histories at its own pins, separately from earlier direct-deque/S029
+controls and accumulated regression evidence.
