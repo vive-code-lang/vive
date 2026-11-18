@@ -80,6 +80,14 @@ int main(void) {
 
         run_client(unit.stdout)
 
+        lexical, values = work / 'lexical.vive', work / 'values.vive'
+        values.write_text('module values; pub domain N=0..7; pub echo(n:N)->N{return n;}')
+        lexical.write_text('module lexical; import values as v; pub run(n:v.N)->v.N{return v.echo(n);}')
+        imported = generate('--interface', report, lexical, '--public-prefix', 'vive_')
+        assert imported.returncode == 0, imported.stderr
+        workers = read_interface(report, 'embedded', lexical, values)['vive_run']['workers']
+        assert any(w['procedure'] == 'echo' and w['source'] == str(values) for w in workers), workers
+
         # A transitive replacement resolves imports from its own directory.
         package = work / 'native'
         package.mkdir()

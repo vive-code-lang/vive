@@ -334,7 +334,7 @@ structure Files where
   /-- Requested paths that resolved to a different physical source or implementation. -/
   aliases : Array String := #[]
   /-- A logical Surface import closure elaborates into its owning physical Core module. -/
-  surfaceModules : Std.HashMap String Module := {}
+  surfaceModules : Std.HashMap String Surface.Frontend.LinkedModule := {}
   frames : Std.HashMap String Surface.Frame.Pending := {}
   surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
   lexicalTexts : Std.HashMap String String := {}
@@ -342,7 +342,7 @@ structure Files where
   publicCalls : Surface.Frame.Callables := {}
 
 def Files.declaredModule? (files : Files) (path : String) : Option Module :=
-  files.frames[path]?.map (·.unit) <|> files.surfaceModules[path]?
+  files.frames[path]?.map (·.unit) <|> files.surfaceModules[path]?.map (·.unit)
 
 /-- Include lexical dependencies once without treating them as independently linked Core modules. -/
 def Files.sourceTexts (files : Files) : Texts := Id.run do
@@ -402,8 +402,8 @@ def isSurface (text : String) := Id.run do
       return text.extract start pos == "module" && !(text.get pos).isDigit && text.get pos != '_'
   return false
 
-private def lowerGraph (graph : Surface.ModuleGraph) : Except String Module := do
-  (← Surface.Frontend.admit graph).lowerModule
+private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Frontend.LinkedModule := do
+  (← Surface.Frontend.admit graph).lowerLinked
 
 /-- The pure reader handles standalone text and replay snapshots. File loading also
     supplies all lexical imports captured by the filesystem reader. -/
@@ -411,7 +411,7 @@ def parse (source : String) (file : Option String := none) : Except String Modul
   if isSurface source then
     let path := file.getD "<source>"
     let parsed ← Surface.parseModule path source
-    return ← lowerGraph (Surface.ModuleGraph.single path source parsed)
+    return (← lowerGraph (Surface.ModuleGraph.single path source parsed)).unit
   if Surface.Frame.isModule source then
     let path := file.getD "<source>"
     let (_,frame) ← Surface.Frame.readModule path source file
@@ -567,7 +567,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option String 
   let label := origin.getD path
   let prepared ← match files.frames[path]? with
     | some frame => some <$> lowerFrame frame path (files.frameImports.getD path {})
-    | none => pure files.surfaceModules[path]?
+    | none => pure (files.surfaceModules[path]?.map (·.unit))
   let m ← match prepared with
     | some m =>
       let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l
