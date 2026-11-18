@@ -55,4 +55,11 @@ The earlier full 2,946-method pass remains at `5b8a7974d` / tools `e0d146031`,
 before this change. No new full, native theorem, owner-return ABI, emitter duty
 join, performance or whole-agent efficiency result is claimed.
 
-Combined evidence upload and fresh restore verification are in progress.
+The [combined evidence summary](../../../../docs/research/results/independent-scalar-match-linux-20261118.json)
+records immutable upload, fresh download, all-member checks, standard isolated
+restore and optimized saved-reader verification, each exit 0. Nine members
+retain 281,347 payload bytes, 153 raw captures, 93 selected exact Git objects
+and notices. Retention-preparation selector/indentation failures are preserved
+separately from language-test results. Prefix normalization is disclosed and
+original receipts remain unchanged. Restore with
+`python3 scripts/artifacts.py restore independent-scalar-match-linux-20261118 --from release`.
