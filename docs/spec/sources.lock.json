@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7d4c04a08f76d2bfdc5a3d43644addc1c563525d",
+  "reviewed_commit": "7bdf6514f3305c8ede760a83a0d7312a76e347f0",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2768,7 +2768,16 @@
     },
     {
       "path": "core/Vive/Core/Optimize/ArithmeticRegion/Window.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Types/Basic.lean"
+    },
+    {
+      "path": "core/tools/packages/cache.py"
+    },
+    {
+      "path": "core/tests/integration/packages/mixed_check.py"
     }
   ],
-  "review_reason": "Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting."
+  "review_reason": "Reviewed merged duty-free scalar helpers, checked call metadata and import reuse, package headers, invariant loop guards and mutable row loans. Linked the package header command and identified the frozen region source paths at their original review revision."
 }

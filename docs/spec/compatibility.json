@@ -4,7 +4,7 @@
   "surface_profile": "S0",
   "core_profile": "C0",
   "contract_revision": 293,
-  "core_reviewed_commit": "7d4c04a08f76d2bfdc5a3d43644addc1c563525d",
+  "core_reviewed_commit": "7bdf6514f3305c8ede760a83a0d7312a76e347f0",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -2331,7 +2331,8 @@
         "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd"
       },
       "framed_interface_example": "ports/ffmpeg/h26x/hevc_cbs_sei/state.vive",
-      "native_export_interface_evidence": "core/bench/foreign/local_exports.py"
+      "native_export_interface_evidence": "core/bench/foreign/local_exports.py",
+      "package_header_guide": "core/design/packages.md"
     },
     {
       "id": "VC-013",
@@ -2462,17 +2463,18 @@
           "source_merge": "6bcb48a2899466bb7667afe003211f53050cd835",
           "implementation_commit": "dff9afd33",
           "fixture_revision": "5aea28fa3",
-          "source_paths": [
-            "core/Vive/Core/Native/Region/Plan.lean",
-            "core/Vive/Core/Native/Region/Emit.lean",
-            "core/Vive/Core/Native/WorkerBody.lean"
-          ],
           "evidence": "core/tests/integration/ambient_region/check.py",
           "scope": "Only explicit region-policy arithmetic with homogeneous floating inputs and supported scalar/byte-view frames, admitted geometry/word/conversion operations and structured reducible loops. No banked/place-result/faulty or arbitrary call/control permission. Other native/portable expression policies remain separate.",
           "fallback": "Shape-only preflight checks complete dynamic accesses, narrowing/index scaling and advancing loop rank without payload loads, floating arithmetic or stores. Declining starts the original checked worker with its existing partial-write/refusal behavior. Accepted native region uses target compiler policy; scalar results publish only on success.",
           "compatibility": "Private C implementation helpers only; unchanged public word-bit/view/status ABI, Core instructions/representation, module grants and trusted compiler/native proof boundary. No new Surface scalar-0 floating family or resource authority.",
           "qualification": "All five tools build with exit 0 in 52.157192 seconds at merged source 6bcb48a289. Frozen fixture 5aea28fa3: GCC region exit 0 under default contraction and -ffp-contract=off; nested energy, four rounding modes, exact success flags, partial writes and alias refusal. GCC ambient exit 0 and 20 affected Surface methods exit 0 in 1.310 seconds.",
-          "limits": "No Clang-region, other-target/RISC-V, performance or general native-refinement proof claim. Preserve earlier 4a/048d policy receipts and D266 S014 lifecycle/full-suite evidence as separate checkpoints."
+          "limits": "No Clang-region, other-target/RISC-V, performance or general native-refinement proof claim. Preserve earlier 4a/048d policy receipts and D266 S014 lifecycle/full-suite evidence as separate checkpoints.",
+          "source_paths_at_source_merge": [
+            "core/Vive/Core/Native/Region/Plan.lean",
+            "core/Vive/Core/Native/Region/Emit.lean",
+            "core/Vive/Core/Native/WorkerBody.lean"
+          ],
+          "current_plan": "core/Vive/Core/Optimize/ArithmeticRegion/Plan.lean"
         },
         "typed_positional_inputs": {
           "source_revisions": [

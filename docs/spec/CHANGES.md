@@ -5046,3 +5046,5 @@ Interface review at `ccf82ac86e3df71936778f7e828b95639bd794e3`: Review S-INFER-0
 Interface review at `30989205003c247bfb530c08f108140900283e2a`: Review S-OUTCOME-017 mandatory whole-helper purity derivation, expression-match discovery, exact typed empty-flow ownership walks and generated-instance custody coverage; retain ordinary producer/finalizer mappings, existing emitter and no direct live-duty join. Qualified build/raw/focused/runtime pins are separate from prior full.
 
 Interface review at `7d4c04a08f76d2bfdc5a3d43644addc1c563525d`: Reviewed framed call scope and argument modes, both result lists, scoped refusal handlers, C record mappings and invalidation, native export interfaces, library ownership and traversal, and region legality and reporting.
+
+Interface review at `7bdf6514f3305c8ede760a83a0d7312a76e347f0`: Reviewed merged duty-free scalar helpers, checked call metadata and import reuse, package headers, invariant loop guards and mutable row loans. Linked the package header command and identified the frozen region source paths at their original review revision.
