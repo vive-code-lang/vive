@@ -1,4 +1,4 @@
-"""Build the H.264-only chroma motion compensation substitution at FFmpeg n8.1.1."""
+"""Build the shared chroma motion compensation provider at FFmpeg n8.1.1."""
 import argparse
 import os
 from pathlib import Path
@@ -43,7 +43,7 @@ def build(out, archive, native, runtime, cc, jobs):
                       capture_output=True).returncode:
         subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
     library(link, native, cc, runtime)
-    (src / "libavcodec/h264_slice.c").touch()
+    (src / "libavcodec/h264chroma.c").touch()
     subprocess.run([src / "configure", *FLAGS, "--cc=" + cc, "--enable-version3",
                     "--enable-libvive-h264-mc-chroma", f"--extra-cflags=-I{HERE}", f"--extra-ldflags=-L{link}"],
                    cwd=target, env=env, check=True)

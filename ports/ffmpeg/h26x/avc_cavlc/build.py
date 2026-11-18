@@ -21,10 +21,8 @@ def library(out, compiler, cc, runtime, flags=()):
         copyfile(HERE / header, out / header)
     copyfile(HERE.parent / "bit_context.h", out / "h26x_bit_context.h")
     source = HERE / "macroblock.vive"
-    descriptors = HERE.parent / "avc_macroblock.vive"
     return archive_exports(out, compiler, runtime, cc, "vive_avc_cavlc_mb.h", "libvive_avc_cavlc.a",
-                           [(source, ROOTS, (source,)), (descriptors, ("avc_cavlc_pcm_bits",), ())], flags,
-                           procedures={"avc_cavlc_pcm_bits": "avc_pcm_bits"})
+                           [(source, (*ROOTS, "avc_cavlc_pcm_bits"), (source,))], flags)
 
 
 def registered(args):

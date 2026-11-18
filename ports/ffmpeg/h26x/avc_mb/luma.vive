@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg H.264 macroblock reconstruction, Copyright (c) 2003 Michael Niedermayer.
-import partition.vive
+import ../partition_cache.vive
 places: word
 places mb:mutbytes
 places dc nnz modes:bytes
@@ -25,7 +25,7 @@ private fn has_dc mb plane block high -> yes
 # Inverse dispatch codes select the negotiated 4/8-pixel add-clear,
 # DC-only or full IDCT callback. The DC coefficient is tested after prediction.
 private fn amb_residual job mb nnz plane block large bypass high
-  at = avc_mb_cell(block)?
+  at = avc_partition_slot(block)?
   n = nnz[at + 40 * plane]
   guard n != 0 else done
   if bypass
@@ -42,7 +42,7 @@ private fn amb_residual job mb nnz plane block large bypass high
   done:
 
 private fn amb_predict_block job mb nnz modes plane i large bypass high profile x264 left right
-  at = avc_mb_cell(i)?
+  at = avc_partition_slot(i)?
   dir = modes[at]
   combined = if bypass && profile == 244 && dir <= 1 then 1 else 0
   if large
@@ -108,7 +108,7 @@ fn avc_mb_inverse job mb nnz plane kind bypass high profile direction cbp
       else
         i = 0
         while i < 16
-          at = avc_mb_cell(i)?
+          at = avc_partition_slot(i)?
           n = nnz[40 * plane + at]
           if !n
             n = has_dc(mb, plane, i, high)?
@@ -124,7 +124,7 @@ fn avc_mb_inverse job mb nnz plane kind bypass high profile direction cbp
       step = if large then 4 else 1
       i = 0
       while i < 16
-        at = avc_mb_cell(i)?
+        at = avc_partition_slot(i)?
         if nnz[40 * plane + at]
           amb_idct job i large ?
         i += step

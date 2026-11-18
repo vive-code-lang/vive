@@ -1,4 +1,9 @@
+#include "config.h"
+#include "libavutil/avassert.h"
+#include "libavutil/common.h"
+#ifndef VIVE_MC_CHROMA_SAMPLER_ONLY
 #include "h264_mc_chroma.h"
+#endif
 
 /* Describe only the support required by this phase. FFmpeg supplies the
  * allocation and a signed byte stride for both its reference and output. */
@@ -24,45 +29,38 @@ static void vive_mc_chroma(uint8_t *dst, const uint8_t *src, ptrdiff_t stride, i
         uint8_t *base = da <= sa ? dp : (uint8_t *)sp;
         size_t n = FFMAX(dbase+dn, sbase+sn);
         av_assert0(vive_h264_mc_chroma_shared(base, n, sbase+(size_t)-slo, dbase+(size_t)-dlo,
-                                             (uint64_t)stride, depth, width, height, x, y, avg, &out));
+                                             (uint64_t)stride, depth, width, height, x, y, avg, HAVE_BIGENDIAN, &out));
     } else {
         av_assert0(vive_h264_mc_chroma(sp, sn, dp, dn, (size_t)-slo, (size_t)-dlo, (uint64_t)stride,
-                                      depth, width, height, x, y, avg, &out));
+                                      depth, width, height, x, y, avg, HAVE_BIGENDIAN, &out));
     }
 }
 
+#ifndef VIVE_MC_CHROMA_SAMPLER_ONLY
 #define VIVE_MC(D,W,M)                                                              \
 static void vive_mc_ ## D ## _ ## W ## _ ## M(uint8_t *dst,const uint8_t *src,      \
                                                ptrdiff_t stride,int h,int x,int y)    \
 { vive_mc_chroma(dst,src,stride,h,x,y,W,D,M); }
 #define VIVE_MC_DEPTH(D) VIVE_MC(D,2,0) VIVE_MC(D,4,0) VIVE_MC(D,8,0) \
                          VIVE_MC(D,2,1) VIVE_MC(D,4,1) VIVE_MC(D,8,1)
-VIVE_MC_DEPTH(8)
-VIVE_MC_DEPTH(9)
-VIVE_MC_DEPTH(10)
-VIVE_MC_DEPTH(12)
-VIVE_MC_DEPTH(14)
+#define CHROMA_DEPTHS(X) X(8) X(9) X(10) X(11) X(12) X(13) X(14) X(15) X(16)
+CHROMA_DEPTHS(VIVE_MC_DEPTH)
 
-/* Only the H.264 SPS initialization calls this, after architecture selection. */
 static void vive_h264_mc_chroma_init(H264ChromaContext *c, int depth)
 {
-#define INSTALL(D)                                                                    \
-    case D:                                                                            \
-        c->put_h264_chroma_pixels_tab[0]=vive_mc_ ## D ## _8_0;                       \
-        c->put_h264_chroma_pixels_tab[1]=vive_mc_ ## D ## _4_0;                       \
-        c->put_h264_chroma_pixels_tab[2]=vive_mc_ ## D ## _2_0;                       \
-        c->avg_h264_chroma_pixels_tab[0]=vive_mc_ ## D ## _8_1;                       \
-        c->avg_h264_chroma_pixels_tab[1]=vive_mc_ ## D ## _4_1;                       \
-        c->avg_h264_chroma_pixels_tab[2]=vive_mc_ ## D ## _2_1;                       \
-        break
-    switch (depth) {
-        INSTALL(8);
-        INSTALL(9);
-        INSTALL(10);
-        INSTALL(12);
-        INSTALL(14);
-    }
+#define INSTALL(D) { { vive_mc_ ## D ## _8_0, vive_mc_ ## D ## _4_0, vive_mc_ ## D ## _2_0 }, \
+                     { vive_mc_ ## D ## _8_1, vive_mc_ ## D ## _4_1, vive_mc_ ## D ## _2_1 } },
+    static const H264ChromaContext callbacks[] = { CHROMA_DEPTHS(INSTALL) };
 #undef INSTALL
+    const int index = depth > 8 && depth <= 16 ? depth - 8 : 0;
+    /* FFmpeg initializes the width-8, width-4 and width-2 slots. */
+    for (int i = 0; i < 3; ++i) {
+        c->put_h264_chroma_pixels_tab[i] = callbacks[index].put_h264_chroma_pixels_tab[i];
+        c->avg_h264_chroma_pixels_tab[i] = callbacks[index].avg_h264_chroma_pixels_tab[i];
+    }
 }
+#undef CHROMA_DEPTHS
 #undef VIVE_MC_DEPTH
 #undef VIVE_MC
+
+#endif

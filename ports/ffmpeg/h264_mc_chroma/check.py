@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import tempfile
 
@@ -118,11 +119,32 @@ def compare(tmp,stock,build,trace,path,fmt,frames,frame_bytes,evidence,oracle=No
     return summary
 
 
+
+def shared_consumers(stock, vive, samples):
+    cases = [
+        ("h264/direct-bff.mkv", ()), ("cavs/cavs.mpg", ()), ("real/rv30.rm", ()),
+        ("vc1/ilaced_twomv.vc1", ()), ("ea-vp6/g36.vp6", ()),
+        *(("mpeg2/matrixbench_mpeg2.lq1.mpg", ("-lowres", str(level))) for level in (1, 2, 3)),
+    ]
+    results = {}
+    for sample, options in cases:
+        args = ["-nostdin", "-v", "error", "-threads", "1", *options, "-i", samples / sample,
+                "-map", "0:v:0", "-an", "-frames:v", "32", "-fps_mode", "passthrough",
+                "-threads", "1", "-c:v", "rawvideo", "-f", "rawvideo", "-"]
+        pixels = [subprocess.run([b / "ffmpeg", *args], stdout=subprocess.PIPE, check=True).stdout
+                  for b in (stock, vive)]
+        if not pixels[0] or pixels[0] != pixels[1]:
+            raise ValueError(f"{sample} differs for {options}")
+        results[" ".join((sample, *options))] = len(pixels[0])
+    return results
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--stock",required=True,type=Path)
     p.add_argument("--vive",type=Path,default=OUT/"vive")
     p.add_argument("--runtime",type=Path,default=REPO/"core/runtime")
+    p.add_argument("--samples", type=Path, help="also compare the shared DSP consumers from the FATE sample tree")
     p.add_argument("--extended",type=Path,help="directory containing the retained H.264 reconstruction streams")
     p.add_argument("--cc",default=os.environ.get("CC","cc"))
     p.add_argument("--json",type=Path)
@@ -133,6 +155,8 @@ def main():
     with tempfile.TemporaryDirectory() as folder:
         t=Path(folder)
         result=dict(sanitized=guard(t,stock,build,runtime,a.cc),streams={})
+        if a.samples:
+            result["shared_consumers"] = shared_consumers(stock,build,a.samples.resolve())
         trace=traced(t,build,runtime,a.cc)
         ref=json.loads((HERE.parent/"upstream/h264_pred_lossless_results.json").read_text())["streams"]
         jobs=[]
