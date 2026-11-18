@@ -1,0 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module bag;
+pub domain Count = 0..2;
+pub domain Capacity = 0..4;
+pub domain Item = 0..255;
+pub domain Done = 0..0;
+pub resource Numbers using release;
+pub acquire(cap:Capacity)->Result[Numbers,Done] = vector_init[word];
+pub push(edit numbers:Numbers,item:Item)->Result[Done,Done] = vector_push[word];
+pub pop(edit numbers:Numbers)->Result[Item,Done] = vector_pop[word];
+pub release(take numbers:Numbers)->Result[Done,Done] = vector_drop[word];
+append_impl(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] = vector_append[word];
+pub append(edit vec:Numbers,edit donor:Numbers)->Result[Done,Done] {
+  return append_impl(vec,donor);
+}

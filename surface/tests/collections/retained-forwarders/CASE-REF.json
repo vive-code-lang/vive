@@ -1,0 +1,19 @@
+{
+  "schema": "retained-pair-forwarders-case-reference-1",
+  "revision": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+  "path": "surface/tests/collections/retained-pair/CASES.json",
+  "git_blob": "ac7c3ecf38e3363c038c936c800979e158a1542f",
+  "sha256": "24769f1368eb576882d5b6370196a84daffad0853878b7117ed2ffb087c3825e",
+  "case_count": 10,
+  "treatments": {
+    "control": "control/entry.vive",
+    "wrapper": "wrapper/entry.vive",
+    "alias": "alias/entry.vive"
+  },
+  "provider": "core/std/vector_transfer.vive",
+  "observer": "surface/tests/collections/vector/observer.c",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "entry": "run",
+  "symbol": "vive_vector",
+  "unchanged_manual_outputs": true
+}

@@ -1,0 +1,63 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module retained_pair_forwarders;
+import bag;
+pub domain Count = 0..2;
+pub domain Code = 0..1099511627775;
+domain Tiny = 0..0;
+pub sum Report { Complete(Bool,Code,Code), OpenRefused, BuildRefused, InvariantFailed }
+
+pub run(n:Count,m:Count,spare:Count,guard:Bool)->Report {
+  capacity := bag.Capacity(n)+bag.Capacity(spare);
+  match bag.acquire(capacity) {
+    Err(_) => { return OpenRefused(); }
+    Ok(vec) => {
+      match bag.acquire(bag.Capacity(m)) {
+        Err(_) => { closed_vec := bag.release(vec); return OpenRefused(); }
+        Ok(donor) => {
+          broken := false;
+          if n>0 { match bag.push(vec,1) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if n>1 { match bag.push(vec,2) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if m>0 { match bag.push(donor,101) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if m>1 { match bag.push(donor,102) { Ok(_) => {} Err(_) => { broken = true; } } }
+          if broken {
+            closed_donor := bag.release(donor);
+            closed_vec := bag.release(vec);
+            return BuildRefused();
+          }
+          appended := false;
+          match bag.append(vec,donor) { Ok(_) => { appended = true; } Err(_) => {} }
+          if guard { checked := Tiny(m); }
+          receiver_code:Code := 1;
+          while true {
+            match bag.pop(vec) {
+              Ok(value) => { receiver_code = receiver_code*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          donor_code:Code := 1;
+          while true {
+            match bag.pop(donor) {
+              Ok(value) => { donor_code = donor_code*257+Code(value); }
+              Err(_) => { break; }
+            }
+          }
+          if m>0 {
+            match bag.push(donor,7) {
+              Err(_) => { broken = true; }
+              Ok(_) => {
+                match bag.pop(donor) {
+                  Err(_) => { broken = true; }
+                  Ok(value) => { if value!=7 { broken = true; } }
+                }
+              }
+            }
+          }
+          closed_donor := bag.release(donor);
+          closed_vec := bag.release(vec);
+          if broken { return InvariantFailed(); }
+          return Complete(appended,receiver_code,donor_code);
+        }
+      }
+    }
+  }
+}
