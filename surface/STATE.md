@@ -7,33 +7,23 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LOAN-005 permits typed return-site-certified copied values only over the
-original sole finalized policy-free explicit retained-view parent. Evaluate with
-no destination forwarding, snapshot/full-guard while resident and adapter live,
-drop resident then adapter and restore outer cleanup before publish. Conditional
-fallthrough retains live cleanup; match falls through if either arm falls through.
-Locally owned/edit/pending/viewholes, owned/nested/record results, transfers, propagation
-and escaping loans remain excluded. D325/C337.
+S-LOAN-006 permits validated scalar-leaf record results, including nested
+records, under the same S005 exact retained-view return certificate. Nonzero
+width at most 256 and no physical carrier remain required. Snapshot/full guard,
+resident/adapter closure and publication lowering are unchanged. Outcome-record
+payloads, nested outcomes and owning/borrowed leaves remain excluded. D326/C338.
 
-Build and separate prior 21/corrected 4/production 13 focus exit 0. The first new four-method
-focus exits 1 due three invalid control setups and stays preserved. Corrected record
-reaches its intended shape gate; nested/owning earlier refusals are not new
-certificate-level coverage. Runtime/supervisor exit 0: 88 commands, 44 Reference,
-132 native, 8 maps, 24 ELFs, ordinary O0/O2 before ASan+UBSan. Primary 32 Reference/96 native reuses eight find
-histories; guard 12 Reference/36 native has three NEW 7/8 scenarios. Production find adopts exact qualified
-candidate bytes at its separate source pin, with 13 production-focused tests;
-no second runtime or fresh full is claimed. Public Search/find/get stays unchanged.
+Build and 25 focused methods exit 0. Runtime/supervisor exit 0 in 19.164 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes before ASan+UBSan. Five NEW record-output behaviors use three prior numeric tuples and two new nested-mode tuples, with zero old case/output objects reused. All flat/nested fields are scored after parent replacement/get; selected valid, unselected invalid and selected invalid field guards match new literal outputs/raw/free/live expectations. Only the earlier S005 direct-record refusal is adopted; outcome-record payloads/nested outcomes/owning/edit/escape fences remain. Original and moved-score baselines retain control 0/candidate 2 and admitted control Core receipts. Existing complete snapshot/guard/drop/publication lowering and output ABI are unchanged; only the Model shape predicate changes. No new production API, Core/native ABI, full/performance/size/token or native lifetime theorem is claimed.
 
 | Material | Revision |
 | --- | --- |
-| Frozen main and guard packet | `67a7faf2771930b2a63fd60a48823ea6535bab94` |
-| Implementation/compiler tools | `1c404dd85b60e5177164bc5b59415219c14872b1` |
-| Runtime source | `0129cb63e9da33e4844071255b5f69639b6c5b8a` |
-| Exact-candidate production adoption | `e14a1edf678e2342fc93dfb5c19f37f14ded74a7` |
+| Frozen record packet | `1b8f860caec3e77819f59ce2c93dfe6e0569cab9` |
+| Model implementation/compiler | `588ee8bc84df75f6cb40571649d8292e53c4c1b7` |
+| Runtime source | `227ac8ee3501ca770b8300480f23a1a797b69b54` |
 
-All 24 owned ELF hosts retired: 1409024 allocated bytes (1337664 logical bytes) recovered. This cohort created no Cargo output; retain the active Lean cache for continuing work.
+All 12 owned ELF hosts retired: 638976 allocated bytes (603472 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean cache.
 
-[Copied-return qualification](tests/resources/resident-copied-returns/QUALIFIED.md) preserves both cohorts and failed focus receipts. The accumulated full below predates this change.
+[Record qualification](tests/resources/resident-record-returns/QUALIFIED.md) preserves five NEW outputs and earlier scalar-return history. The full below predates this shape extension.
 
 The accumulated resource/module/concurrency batch passes 3108 distinct methods,
 with no failures, errors or skips at source `a1ac1f58da80f4394e5f783d95fe8a24a8216462`.
@@ -143,7 +133,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Freeze and baseline copied closed-record returns from the same certified retained-view parent, reusing complete word snapshots and Aggregate.guardValue. Keep this a bounded result-shape extension after independent controls and packet freeze; continue useful Source/library delivery without a new research tangent or repeated full suite.
+Validate a Source-only std.deque.get using a private lexical word resident over the genuine deque_get[word] contract. Preserve baseline refusal if an existing gate differs; do not bypass catalog/origin/lifetime checks or invent a new compiler grant.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

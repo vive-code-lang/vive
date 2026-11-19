@@ -1204,7 +1204,7 @@ reachable-profile, Core/Model/lowerer/ABI or fresh full/performance claim.
 
 [Qualification](tests/iteration/function-count-owner-limit/QUALIFIED.md) keeps raw caps and actual count-body restrictions authoritative.
 
-## Current checkpoint: certified resident copied returns
+## Delivered: certified resident copied returns
 
 S-LOAN-005 permits typed return-site-certified copied values only over the
 original sole finalized policy-free explicit retained-view parent. Evaluate with
@@ -1224,6 +1224,26 @@ candidate bytes at its separate source pin, with 13 production-focused tests;
 no second runtime or fresh full is claimed. Public Search/find/get stays unchanged.
 
 [Qualification](tests/resources/resident-copied-returns/QUALIFIED.md) separates exact production adoption, reused main cases and new selected-guard inputs.
+
+## Current checkpoint: copied resident record results
+
+S-LOAN-006 permits validated scalar-leaf record results, including nested
+records, under the same S005 exact retained-view return certificate. Nonzero
+width at most 256 and no physical carrier remain required. Snapshot/full guard,
+resident/adapter closure and publication lowering are unchanged. Outcome-record
+payloads, nested outcomes and owning/borrowed leaves remain excluded. D326/C338.
+
+Build and 25 focused methods exit 0. Runtime/supervisor exit 0 in 19.164 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes before ASan+UBSan. Five NEW record-output behaviors use three prior numeric tuples and two new nested-mode tuples, with zero old case/output objects reused. All flat/nested fields are scored after parent replacement/get; selected valid, unselected invalid and selected invalid field guards match new literal outputs/raw/free/live expectations. Only the earlier S005 direct-record refusal is adopted; outcome-record payloads/nested outcomes/owning/edit/escape fences remain. Original and moved-score baselines retain control 0/candidate 2 and admitted control Core receipts. Existing complete snapshot/guard/drop/publication lowering and output ABI are unchanged; only the Model shape predicate changes. No new production API, Core/native ABI, full/performance/size/token or native lifetime theorem is claimed.
+
+| Material | Revision |
+| --- | --- |
+| Frozen record packet | `1b8f860caec3e77819f59ce2c93dfe6e0569cab9` |
+| Model implementation/compiler | `588ee8bc84df75f6cb40571649d8292e53c4c1b7` |
+| Runtime source | `227ac8ee3501ca770b8300480f23a1a797b69b54` |
+
+All 12 owned ELF hosts retired: 638976 allocated bytes (603472 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean cache.
+
+[Qualification](tests/resources/resident-record-returns/QUALIFIED.md) distinguishes input-tuple reuse from new record behaviors.
 
 ## Current accumulated regression
 
@@ -1270,4 +1290,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Freeze and baseline copied closed-record returns from the same certified retained-view parent, reusing complete word snapshots and Aggregate.guardValue. Keep this a bounded result-shape extension after independent controls and packet freeze; continue useful Source/library delivery without a new research tangent or repeated full suite.
+Validate a Source-only std.deque.get using a private lexical word resident over the genuine deque_get[word] contract. Preserve baseline refusal if an existing gate differs; do not bypass catalog/origin/lifetime checks or invent a new compiler grant.
