@@ -122,7 +122,7 @@ class ResidentCopiedReturns(unittest.TestCase):
 
     def test_records_nested_outcomes_owning_results_and_edit_parents_remain_refused(self):
         shapes = [
-            ('record', 'record ReturnPair { left:Value,right:Value }\n',
+            ('record', 'record ReturnPair { left:Value;right:Value; }\n',
              'ReturnPair', 'ReturnPair(0,0)', 'ReturnPair(saved,0)', 'ReturnPair(Value(cell.value),0)'),
             ('nested', 'sum ReturnInner { Leaf(Value) }\nsum ReturnOuter { Have(ReturnInner), None }\n',
              'ReturnOuter', 'None()', 'Have(Leaf(saved))', 'Have(Leaf(Value(cell.value)))'),
@@ -144,6 +144,23 @@ class ResidentCopiedReturns(unittest.TestCase):
                 candidate = control.replace('saved=Value(cell.value);',
                     'if index==0 { return '+inside+'; } saved=Value(cell.value);', 1)
                 with self.subTest(shape=label):
+                    if label in ('nested', 'owning'):
+                        # These declarations already fail the global module
+                        # profile. Do not call them admitted copied controls or
+                        # attribute their refusal to the new return checker.
+                        vendor.write_text(base)
+                        load(root/'application.vive', self.library)
+                        code, message = {
+                            'nested': ('S_UNSUPPORTED', 'named module outcomes require scalar payloads'),
+                            'owning': ('S_RESOURCE', 'owner results require a private acquisition prototype'),
+                        }[label]
+                        for form in (control, candidate):
+                            vendor.write_text(base+form)
+                            with self.assertRaises(Diagnostic) as caught:
+                                load(root/'application.vive', self.library)
+                            self.assertEqual(caught.exception.code, code)
+                            self.assertIn(message, caught.exception.message)
+                        continue
                     vendor.write_text(base+control)
                     load(root/'application.vive', self.library)
                     vendor.write_text(base+candidate)
