@@ -1,0 +1,26 @@
+{
+  "schema": "resident-record-return-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "c4eb535511ab82ba156af9f36fdafc8b78e13c531c01855f35f160b325d7ff4b",
+    "control/std/vector.vive": "b20af46f3da6de59bc8d147f12ee97592ac2361ccca741a058c2c0eefc75726b",
+    "candidate/application.vive": "c4eb535511ab82ba156af9f36fdafc8b78e13c531c01855f35f160b325d7ff4b",
+    "candidate/std/vector.vive": "286ca03d78bbd202087a9d9a737923ee4011c3d42c795b9c8e1ade5a2c532a80",
+    "CASES.json": "2ab8df84c6ee96ea729b0f8fdd0e4a2cef49bee62b5d234a755bb05b617b5c32",
+    "INPUT-REUSE.json": "398c3fbda6f5cd6250d91c17f122afe1e174eb0c87c645166a9df5f67e02f3d4"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "prior_guard_revision": "67a7faf2771930b2a63fd60a48823ea6535bab94",
+  "prior_guard_path": "surface/tests/resources/resident-copied-returns/guard/CASES.json",
+  "prior_guard_sha256": "faa07a607c2c9091054cee959483a558f35e7581c5ed24f57392ddeffae6067f",
+  "new_behavior_histories": 5,
+  "reused_boundary_input_tuples": 3,
+  "new_boundary_input_tuples": 2,
+  "native_gate": "All ordinary O0/O2 cells first, then separate O1 ASan+UBSan; actual failure preserved without fallback.",
+  "no_compiler_execution": true
+}

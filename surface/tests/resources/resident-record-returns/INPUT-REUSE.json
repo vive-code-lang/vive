@@ -1,0 +1,44 @@
+{
+  "schema": "resident-record-return-input-reuse-1",
+  "original_revision": "67a7faf2771930b2a63fd60a48823ea6535bab94",
+  "original_path": "surface/tests/resources/resident-copied-returns/guard/CASES.json",
+  "original_sha256": "faa07a607c2c9091054cee959483a558f35e7581c5ed24f57392ddeffae6067f",
+  "reused_boundary_input_tuples": [
+    [
+      1,
+      7,
+      1,
+      9
+    ],
+    [
+      1,
+      8,
+      0,
+      9
+    ],
+    [
+      1,
+      8,
+      1,
+      9
+    ]
+  ],
+  "new_boundary_input_tuples": [
+    [
+      1,
+      7,
+      2,
+      9
+    ],
+    [
+      1,
+      8,
+      2,
+      9
+    ]
+  ],
+  "new_behavior_histories": 5,
+  "independent_record_output_oracles": 5,
+  "reused_case_objects": 0,
+  "explanation": "Three numeric four-word inputs overlap prior Boolean-selected scalar-return guard tests, but Mode and multi-field record scores are new contracts/outputs. Two nested mode2 input tuples are new. No scalar-case output is relabeled as a record oracle."
+}
