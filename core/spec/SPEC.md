@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d4c7be77bb1e3b0073dff921e95ca484d1cb8d1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4735,6 +4735,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/resident-word-loops/candidate/std/vector.vive](../../surface/tests/resources/resident-word-loops/candidate/std/vector.vive) |
 | [surface/tests/resources/resident-word-loops/control/source.vive](../../surface/tests/resources/resident-word-loops/control/source.vive) |
 | [surface/tests/resources/resident-word-loops/control/std/vector.vive](../../surface/tests/resources/resident-word-loops/control/std/vector.vive) |
+| [surface/tests/resources/resident-word-count/candidate/source.vive](../../surface/tests/resources/resident-word-count/candidate/source.vive) |
+| [surface/tests/resources/resident-word-count/candidate/std/vector.vive](../../surface/tests/resources/resident-word-count/candidate/std/vector.vive) |
+| [surface/tests/resources/resident-word-count/control/source.vive](../../surface/tests/resources/resident-word-count/control/source.vive) |
+| [surface/tests/resources/resident-word-count/control/std/vector.vive](../../surface/tests/resources/resident-word-count/control/std/vector.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
