@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.321",
+  "edition": "0.1-draft.322",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 333,
+  "contract_revision": 334,
   "core_reviewed_commit": "d5144f0a6284ec9fa65e7994730a88930ee0cfea",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14718,6 +14718,63 @@
         ".research-cache/evidence/resident-word-modules-linux-20261118-local"
       ],
       "limits": "Exact eight original lifetime case objects reused, zero new contexts. No public Cell/producer/loan contract or native Cell ABI, package/loop/nesting/general borrow, ordinary owner/pending authority, ownership/Core/lowerer change or performance/native theorem claim."
+    },
+    "outer_readonly_while_resident_words": {
+      "rule": "S-LOAN-003",
+      "status": "qualified",
+      "packet_revision": "6f85b1873b70a283321820d9649869179ccc3511",
+      "implementation_revision": "4a18fcd4aeaec697acbc561fb47b5d53606cc412",
+      "qualification_source_revision": "604cf59abae02a5abf49fd8c23a865171ba8da8c",
+      "tools_source": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
+      "guide": "surface/tests/resources/resident-word-loops/QUALIFIED.md",
+      "packet": "surface/tests/resources/resident-word-loops/README.md",
+      "cases": "surface/tests/resources/resident-word-loops/CASES.json",
+      "scope": "Direct registered resident matches in outermost WHILE BODY only; sole ordinary policy-free/non-temp retained parent, exact explicitly typed Source.view formal and checked loop-entry/current duty equality. Existing producer/catalog/module/call/binder/DutyId gates; live Ok arm fallthrough/nonloop/nontransfer, references close before later work/backedge. Scalar Result[Value,Value] sum/prefix copying helper.",
+      "qualification": "Build and 63 focused methods exit 0. Corrected runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts, eight new independent scan histories and zero reused inputs. All ordinary O0/O2 cells precede O1 ASan+UBSan. Zero iterations leave the cap3 guard unexecuted; repeated reads, copied sums, ordinary refusal prefixes, later parent mutation and the third-iteration guard trap match frozen literals. The first copied-control Core failure exposed existing scalar literal writeback; the separate fix snapshots word inputs instead of trusting val-header metadata. Frozen Sources/oracles and Core are unchanged; original non-loop Source refusal and failed runtime remain retained. No full-suite/performance/size/token/native-refinement claim.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 62.64322407299187
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 63,
+          "unittest_seconds": 6.0,
+          "seconds": 6.140501511981711
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 29.08421353896847,
+          "counts": {
+            "commands": 44,
+            "Reference": 32,
+            "native": 96,
+            "maps": 4,
+            "ELFs": 12,
+            "new_independent_histories": 8,
+            "reused_input_histories": 0
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 32,
+          "native": 64,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 32,
+          "ELFs": 4
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/resident-word-loops-linux-20261118-local"
+      ],
+      "limits": "Eight NEW scan contexts, not reused snapshot objects. No header/nested/count/edit/localowner blanket permission, annotation inference, live-arm transfers/loops/resourcecalls/nesting/escape, loop-carried loan, new Core/lowerer/ABI/iterator/generic/public-loan/termination/performance/native theorem claim."
     }
   }
 }

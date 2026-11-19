@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 322 / contract 334 - outer readonly while-body residents
+
+S-LOAN-003 admits repeated direct resident matches in an outermost while BODY
+only for one exact explicitly typed view formal's ordinary retained policy-free
+non-temporary duty, with current state equal to checked loop entry. Existing
+registration/origin/readonly and live-arm fallthrough/nonloop/nontransfer rules
+remain. Resident/adapter closure precedes every later statement/backedge; headers,
+nested/count/edit/local-owner contexts gain no blanket permission. Outer context
+resumes after a closed nested scalar loop without admitting nested-body loans.
+Eight NEW sum/prefix scan contexts retain earlier snapshot/module receipts at
+separate pins. No Core/lowerer/ABI, escaping/generic/iterator/public loan,
+termination, performance or native lifetime theorem is introduced.
+
+Build and 63 focused methods exit 0. Corrected runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts, eight new independent scan histories and zero reused inputs. All ordinary O0/O2 cells precede O1 ASan+UBSan. Zero iterations leave the cap3 guard unexecuted; repeated reads, copied sums, ordinary refusal prefixes, later parent mutation and the third-iteration guard trap match frozen literals. The first copied-control Core failure exposed existing scalar literal writeback; the separate fix snapshots word inputs instead of trusting val-header metadata. Frozen Sources/oracles and Core are unchanged; original non-loop Source refusal and failed runtime remain retained. No full-suite/performance/size/token/native-refinement claim.
+See [scan qualification](../../surface/tests/resources/resident-word-loops/QUALIFIED.md) for exact gates and independent case accounting.
+
 ## Draft 321 / contract 333 - private resident module wrappers
 
 S-LOAN-002 admits a private resident role/producer inside its defining Source

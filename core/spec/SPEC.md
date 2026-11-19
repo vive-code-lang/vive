@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.321 / contract 333.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d5144f0a6284ec9fa65e7994730a88930ee0cfea`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.322 / contract 334.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d5144f0a6284ec9fa65e7994730a88930ee0cfea`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2434,6 +2434,24 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LOAN-003](../../surface/spec/SPEC.md#s-loan-003) permits direct resident
+matches only in an outermost while BODY over the sole policy-free, non-temporary
+ordinary retained duty of an exact explicitly typed incoming view formal. Checked
+entry/current duty state and all existing catalog/module/call/binder/parent-origin
+facts must agree. No header, nested/count body, edit or owned-local loop receives
+this permission. Resuming the outer context after a closed scalar inner loop
+does not admit a loan inside that inner body.
+
+The live Ok arm retains S001's fallthrough/nonloop/nontransfer restrictions;
+resident then adapter must end before later scalar work or backedge. Err closes
+its adapter before ordinary prefix return; traps close live references before
+owning-caller cleanup. Existing Core control flow/reference vacancy checks apply
+per iteration; no Core instruction/checker/IR, lowerer or native ABI changes.
+The [eight new scan histories](../../surface/tests/resources/resident-word-loops/QUALIFIED.md) keep sum/prefix, later mutation
+and third-iteration guard behavior separate from old lifetime contexts. Neither
+finite scans nor completed Core checks prove general loop termination or native
+lifetime refinement; escaping/generic/iterator/public loan ABI stays excluded.
+
 Surface [S-LOAN-002](../../surface/spec/SPEC.md#s-loan-002) admits private resident
 roles/producers inside a Source library behind public scalar-copying wrappers. An
 incoming retained view Vector keeps its exact parent duty; the local resident
@@ -2448,8 +2466,9 @@ is not a certificate of admission or permission for ordinary pending resources.
 Existing ownership/reference checks and drops suffice; no Core/lowerer/ABI change.
 The [module cohort](../../surface/tests/resources/resident-word-modules/QUALIFIED.md) reuses all eight original lifetime contexts
 exactly, rather than creating new inputs; earlier local controls retain their
-own pins. Loop/nested/package/general escaping loans and native lifetime proofs
-remain outside the extension.
+own pins. S-LOAN-003 separately admits outer retained-view while-body reads;
+loop-carried/nested/package/general escaping loans and native lifetime proofs
+remain outside this module extension.
 
 Surface [S-LOAN-001](../../surface/spec/SPEC.md#s-loan-001) separately registers
 a private resident word role and actual vector_get[word] producer in a standalone

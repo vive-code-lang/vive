@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.321 / contract 333.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d5144f0a6284ec9fa65e7994730a88930ee0cfea`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.322 / contract 334.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d5144f0a6284ec9fa65e7994730a88930ee0cfea`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4818,6 +4818,39 @@ below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
 
+<a id="s-loan-003"></a>
+**S-LOAN-003 - Repeated residents in an outer readonly while body.** S001/S002's
+direct registered resident match MAY occur in the BODY of an outermost while
+loop when its sole live parent is an ordinary, policy-free, non-temporary retained
+duty belonging to the exact original explicitly typed Source view formal. Other
+inputs retain the existing scalar restrictions. The current duty state MUST match
+the loop's checked entry state. Actual catalog/producer, Source family/finalizer,
+module, call/binder and parent DutyId checks remain unchanged.
+
+This grants no direct resident-site permission in a loop header, nested loop
+body, count body, edit-formal or locally owned-parent loop. It does not infer an
+annotation or broaden count-profile authority. The immutable outer body context
+resumes after a nested scalar loop ends: a later outer-body match is distinct
+from a match inside that nested body.
+
+Each resident Ok arm MUST still fall through and contain no loop, return,
+break/continue, propagation, using, resource call, acquisition/task or nested
+loan. Numeric copies/guards and scalar branches remain S001's. Normal resident
+and adapter drops MUST precede subsequent loop work and every backedge. Producer
+Err closes only the adapter before its ordinary arm; a scan may then return a
+scalar prefix outside any live resident. Inside-arm trap settlement still closes
+resident/adapter before propagating to the owning caller's existing cleanup.
+No resident or borrowed descriptor is loop-carried, copied, stored, passed or
+returned. Complete emitted Core must check vacancy and parent lifetime per edge.
+
+The [scan qualification](../../surface/tests/resources/resident-word-loops/QUALIFIED.md) has eight NEW independent contexts;
+it does not relabel the earlier snapshot/module cases. The view helper returns
+Result[Value,Value] for sum/prefix, and the caller may mutate only after it returns.
+Third-iteration guard failure occurs after two completed loan lifetimes, not an
+upfront check of all elements. No new Core/lowerer/ABI, iterator/escaping/generic
+loan, broad loop grant, termination, performance/size/token or native lifetime
+proof follows.
+
 <a id="s-loan-002"></a>
 **S-LOAN-002 - Module-private residents behind public copying wrappers.** A Source
 library MAY keep S001's raw Cell role and explicit vector_get[word] producer
@@ -4848,9 +4881,10 @@ Core graph perform this work without new ownership, lowerer or Core operations.
 The [module qualification](../../surface/tests/resources/resident-word-modules/QUALIFIED.md) reuses the exact eight original
 lifetime case objects: zero new independent contexts. Module/retained-helper
 observations and cross-call inside-guard traps keep their own pins; S001's local
-controls remain unchanged. No package/loop/nested/public-loan/native Cell ABI,
-owner/pending authority, general borrowing, performance/size/token or native
-lifetime theorem is added.
+controls remain unchanged. S-LOAN-003 separately admits repeated direct matches in an outer retained-view
+while BODY, with no resident live across a backedge. This module extension adds
+no package/nested/public-loan/native Cell ABI, owner/pending authority, general
+borrowing, performance/size/token or native lifetime theorem.
 
 <a id="s-loan-001"></a>
 **S-LOAN-001 - Lexical resident word loans.** The original standalone local
@@ -4888,7 +4922,8 @@ old terminal-resource candidate refusal retains its original receipt. Ordinary
 control/runtime stages must complete before the separate sanitizer stage; a
 missing/failing sanitizer is not a skipped success. No generic/owning element, loop/nested/escaping loan, public/imported loan-value
 contract or public/native Cell ABI is added. S-LOAN-002 separately permits a
-private module implementation behind a copying wrapper. No full-suite,
+private module implementation behind a copying wrapper; S-LOAN-003 separately
+permits repeated reads in an outer retained-view while BODY. No full-suite,
 performance/size/token or native-refinement claim follows.
 
 <a id="s-owner-001"></a>

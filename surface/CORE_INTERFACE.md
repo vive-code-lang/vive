@@ -955,3 +955,27 @@ resident/adapter drops precede return or caller trap cleanup. The
 all eight original lifetime objects without new contexts, including inside-helper
 and after-caller guards at separate pins. No ownership/Core/lowerer/ABI or broader
 ordinary-pending/public-loan/package/loop/generic borrowing permission is added.
+
+## Resident reads in an outer readonly while body
+
+S-LOAN-003 adds a Source admission route for repeated registered resident matches
+in an outermost while BODY. The sole parent must be an ordinary policy-free,
+non-temporary retained duty of the exact explicitly typed incoming view formal;
+checked loop entry/current state and all producer/module/binder origins remain
+mandatory. No direct header/nested/count/edit/local-owner permission is added.
+
+Each live Ok arm still falls through without loops/transfers/resource calls.
+Normal resident/adapter drops precede later work/backedges; refusal closes its
+adapter before a scalar prefix return. Inside-helper trap cleanup still closes
+references before the owning caller's parent cleanup. Existing Core reference
+vacancy/lifetime and control-flow checks suffice without lowering/ABI changes.
+The [new scan cohort](tests/resources/resident-word-loops/QUALIFIED.md) separately
+records eight independent sum/prefix contexts, including a guard failing on the
+third read after two closed lifetimes. This is not a loop-carried/general loan or
+native lifetime/termination proof; earlier snapshot/module pins remain separate.
+
+The qualified scan also exposed a separate scalar isolation defect: a Core val
+header is not its verified readonly effect summary. Owning-provider calls now
+snapshot every word input, including literals, so a permitted provider writeback
+cannot reuse a caller value or require writable literal storage. This preserves
+Source value semantics; Core operations and declaration metadata are unchanged.
