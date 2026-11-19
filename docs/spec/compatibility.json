@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.325",
+  "edition": "0.1-draft.326",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 337,
+  "contract_revision": 338,
   "core_reviewed_commit": "3c91ceaa29a42e2000133886b9ed6ec146ef4957",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15129,6 +15129,69 @@
       "cohorts": "Main exact8 original find inputs reused/0new; separate3NEW guard scenarios7 selected,8 unselected,8 selectedtrap. No prospective observation totals promoted to results.",
       "adoption": "Only earlier conditional retained-view copied-return rows in while/count tests adopted; local-owned-parent return negative and frozen vendors/oracles preserved. Boolean predecessor production-byte assertion changes to selected API comparison only.",
       "limits": "No records/nesting/owners/resident/host/view result, localowned/edit/pending/viewhole/escape, bare return/transfer/propagation/resourcecall/loop-in-arm/task/acquire/nestedloan, new outer-loop/result/public/mode/generic permission, Core/native ABI/performance/native theorem claim."
+    },
+    "resident_copied_record_returns": {
+      "rule": "S-LOAN-006",
+      "status": "qualified",
+      "packet_revision": "1b8f860caec3e77819f59ce2c93dfe6e0569cab9",
+      "implementation_revision": "588ee8bc84df75f6cb40571649d8292e53c4c1b7",
+      "tools_source": "588ee8bc84df75f6cb40571649d8292e53c4c1b7",
+      "qualification_source_revision": "227ac8ee3501ca770b8300480f23a1a797b69b54",
+      "guide": "surface/tests/resources/resident-record-returns/QUALIFIED.md",
+      "packet": "surface/tests/resources/resident-record-returns/README.md",
+      "cases": "surface/tests/resources/resident-record-returns/CASES.json",
+      "scope": "Direct validated scalar-leaf record result exception to S005; nested records, width 1..256, no physical carrier. Existing certificate/snapshot/guard/drop/publication path unchanged. Outcome record payloads/nested outcomes/owning/borrowed leaves excluded.",
+      "new_behavior_histories": 5,
+      "reused_numeric_input_tuples": 3,
+      "new_nested_input_tuples": 2,
+      "reused_case_objects": 0,
+      "qualification": "Build and 25 focused methods exit 0. Runtime/supervisor exit 0 in 19.164 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes before ASan+UBSan. Five NEW record-output behaviors use three prior numeric tuples and two new nested-mode tuples, with zero old case/output objects reused. All flat/nested fields are scored after parent replacement/get; selected valid, unselected invalid and selected invalid field guards match new literal outputs/raw/free/live expectations. Only the earlier S005 direct-record refusal is adopted; outcome-record payloads/nested outcomes/owning/edit/escape fences remain. Original and moved-score baselines retain control 0/candidate 2 and admitted control Core receipts. Existing complete snapshot/guard/drop/publication lowering and output ABI are unchanged; only the Model shape predicate changes. No new production API, Core/native ABI, full/performance/size/token or native lifetime theorem is claimed.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 106.23487536399625
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 25,
+          "unittest_seconds": 6.295,
+          "seconds": 6.405799011990894
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 19.164258192002308,
+          "counts": {
+            "commands": 44,
+            "Reference": 20,
+            "native": 60,
+            "maps": 4,
+            "ELFs": 12,
+            "new_behavior_histories": 5,
+            "independent_record_output_oracles": 5,
+            "reused_boundary_input_tuples": 3,
+            "new_boundary_input_tuples": 2,
+            "reused_case_objects": 0
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 20,
+          "native": 40,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 20,
+          "ELFs": 4
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/resident-record-returns-linux-20261118-local"
+      ]
     }
   }
 }

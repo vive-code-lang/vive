@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 326 / contract 338 - copied resident record results
+
+S-LOAN-006 adds validated scalar-leaf records, including nested records, to the
+existing retained-view return result predicate. Certificates, full snapshots/
+guards, drops and publication are unchanged; outcome record payloads and nested
+outcomes remain excluded. Only the old S005 direct-record refusal is adopted.
+Five NEW output behaviors use three prior numeric tuples and two new tuples,
+with zero reused case objects. No lowering, Core/ABI or native-proof change.
+
+Build and 25 focused methods exit 0. Runtime/supervisor exit 0 in 19.164 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes before ASan+UBSan. Five NEW record-output behaviors use three prior numeric tuples and two new nested-mode tuples, with zero old case/output objects reused. All flat/nested fields are scored after parent replacement/get; selected valid, unselected invalid and selected invalid field guards match new literal outputs/raw/free/live expectations. Only the earlier S005 direct-record refusal is adopted; outcome-record payloads/nested outcomes/owning/edit/escape fences remain. Original and moved-score baselines retain control 0/candidate 2 and admitted control Core receipts. Existing complete snapshot/guard/drop/publication lowering and output ABI are unchanged; only the Model shape predicate changes. No new production API, Core/native ABI, full/performance/size/token or native lifetime theorem is claimed.
+See [qualification](../../surface/tests/resources/resident-record-returns/QUALIFIED.md).
+
 ## Draft 325 / contract 337 - certified copied resident returns
 
 S-LOAN-005 admits per-return typed certificates only for the sole exact ordinary

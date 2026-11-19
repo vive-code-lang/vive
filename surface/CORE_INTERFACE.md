@@ -1060,3 +1060,14 @@ keeps eight reused find histories separate from three new 7/8 guard cases. It
 adopts only earlier conditional retained-view return refusals; local-owned return
 and all nonreturn live-arm/escape restrictions remain. No generic/public borrowed
 ABI, outer-loop widening, Core operation or native lifetime theorem is added.
+
+## Copied record results from retained resident arms
+
+S-LOAN-006 extends only residentReturnShape with copyableRecordShape: closed,
+nonempty scalar-leaf records, nested records included, width at most 256 and no
+physical Core carrier. S005's typed return certificate, complete word snapshot/
+Aggregate.guardValue and drop-before-publication path are unchanged. No outcome
+record payload, nested outcome or owning/borrowed field is admitted. The
+[record gate](tests/resources/resident-record-returns/QUALIFIED.md) has five NEW
+record-output behaviors despite three reused numeric tuples. No output ABI,
+lowering/Core or native lifetime proof changes.

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.325 / contract 337.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.326 / contract 338.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2435,12 +2435,22 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LOAN-006](../../surface/spec/SPEC.md#s-loan-006) adds validated closed
+scalar-leaf record results, including nested records, to S005's existing copied
+return certificate. Layout width 1..256 and no physical Core carrier are required.
+Complete word snapshots/guards, exact retained-view parent and ordered drops are
+unchanged. Outcome record payloads, nested outcomes and owning/borrowed fields
+remain excluded. The [five new behaviors](../../surface/tests/resources/resident-record-returns/QUALIFIED.md) use three old numeric
+tuples with NEW outputs plus two new tuples; no old case object is reused.
+This Model-only result predicate changes no lowering/Core/native ABI or theorem.
+
 Surface [S-LOAN-005](../../surface/spec/SPEC.md#s-loan-005) permits only typed,
 per-return certified scalar/Bool or flat scalar-outcome copies from a lexical
 resident arm over its sole original explicit retained-view parent. Exact producer,
 role, binder, parent duty, expected custody and expression/result type must agree.
-Local-owned/edit/pending/view-hole and record/nested/owning/borrowed results stay
-out. Existing outer loop and other live-arm restrictions are unchanged.
+Local-owned/edit/pending/view-hole and nested/owning/borrowed results stay out;
+S-LOAN-006 separately permits validated scalar-leaf records, not outcome record
+payloads. Existing outer loop and other live-arm restrictions are unchanged.
 
 Expression evaluation receives no caller publication destination. Independent
 result words and all selected guards complete while both references remain live;

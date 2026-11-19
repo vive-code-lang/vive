@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.325 / contract 337.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.326 / contract 338.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4855,6 +4855,24 @@ below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
 
+<a id="s-loan-006"></a>
+**S-LOAN-006 - Copied scalar-leaf record returns.** S005's certified retained-view
+return result MAY also be a validated closed Source record, including nested
+records with scalar/Bool leaves, nonzero flattened width at most 256 and no physical
+Core carrier. The existing copyableRecordShape predicate supplies this shape;
+exact nominal/site/parent/custody certificates and the complete word snapshot,
+Aggregate.guardValue, resident/adapter closure and publication ordering stay S005's.
+This is a Model result-predicate extension, not new lowering or an output ABI.
+Result/outcome record payloads, nested outcomes, owning/borrowed/host/view leaves
+and all other S005 parent/control/escape restrictions remain excluded.
+
+The [record qualification](../../surface/tests/resources/resident-record-returns/QUALIFIED.md) has five NEW record-output behaviors:
+three numeric input tuples overlap earlier scalar guards, two nested-mode tuples
+are new, and zero old case/output objects are reused. Every returned field is
+observed after parent replacement/get. Only the earlier S005 direct record-result
+negative is adopted; other fences and frozen vendors retain their original scope.
+No Core/ABI, general loan, performance or native lifetime theorem follows.
+
 <a id="s-loan-005"></a>
 **S-LOAN-005 - Certified copied returns from retained resident arms.** A value
 return inside a lexical resident Ok arm MAY terminate its function only with a
@@ -4863,8 +4881,9 @@ parent DutyId and result type. The sole live parent MUST be ordinary, finalized,
 policy-free, non-temporary and retained from the original explicitly typed view
 formal; its custody MUST equal the expected function return state. The complete
 return expression MUST have the checked function result type. Scalar domains,
-Bool and nonempty flat scalar-payload Result/named sums qualify; records, nested
-outcomes, owners/residents, host/view or borrowed results do not.
+Bool and nonempty flat scalar-payload Result/named sums qualify. S-LOAN-006
+separately admits validated scalar-leaf records; record payloads inside outcomes,
+nested outcomes, owners/residents, host/view or borrowed results stay excluded.
 
 The return evaluator MUST NOT forward caller publication destinations into the
 expression. It MUST evaluate the selected expression, snapshot the complete word
