@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4d4c7be77bb1e3b0073dff921e95ca484d1cb8d1`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `caeb786abc4f506c386e0b406a80adf5dadf6084`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
