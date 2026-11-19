@@ -1245,7 +1245,7 @@ All 12 owned ELF hosts retired: 638976 allocated bytes (603472 logical bytes) re
 
 [Qualification](tests/resources/resident-record-returns/QUALIFIED.md) distinguishes input-tuple reuse from new record behaviors.
 
-## Current checkpoint: copied std.deque lookup
+## Delivered: copied std.deque lookup
 
 std.deque.get adds a Source copied-word lookup using private DequeWord/
 deque_word over genuine deque_get[word]. Existing catalog resident/copy-return
@@ -1265,6 +1265,27 @@ Source/Core preflight and 14 focused methods exit 0. Runtime/supervisor exit 0 i
 All 12 owned ELF hosts retired: 2232320 allocated bytes (2200240 logical bytes) recovered. This Source-only cohort created no Cargo output or compiler rebuild; retain the active Lean cache.
 
 [Qualification](tests/stdlib/deque-get/QUALIFIED.md) keeps exact catalog/copying scope and eight reused cases distinct from old cohorts.
+
+## Current checkpoint: checked word hash-map subset
+
+std.hashmap adds init/len/capacity/insert/release for concrete word keys/values,
+with exact Source nominals, opaque Map custody and scalar snapshots. Provider
+selection checks actual word properties; strict checked-declaration transport
+preserves residual requirements. Conditional, nominal, binding and selected-call
+obligations are not erased. Missing legacy explanation defaults are not recovered
+source provenance. Core machine/library/ABI are unchanged. Paired D327/C339.
+
+Continued five-tool build exits 0 in 124.562 seconds; the first build remains a separate -9 timeout after 360.650 seconds, not a successful build. All 66 focused methods exit 0 (39.946 unittest / 41.013 supervised seconds). Runtime and supervisor exit 0 in 58.938 seconds: 18 commands, 10 Reference and 20 native observations, two maps and four retired ELF hosts. Five new independent histories cover insertion/duplicate flags, length/capacity, scalar input snapshots and initial/growth allocation refusal, including null frees, through both call modes and native O0/O2 only. No sanitizer or stored-payload lookup observation is claimed. Original Source key-family refusal and direct 3/2 versus wire 0/0 requirement-loss receipts remain. Concrete word property checks and strict residual requirement decoding remain trusted implementation boundaries, not a general key-family or end-to-end theorem. Latest successful full remains 3108; the later 3133 failed attempt and separate 16-method correction retain their own pins.
+
+| Material | Revision |
+| --- | --- |
+| Frozen five-history packet | `1a3f59c901d25fc9c8a9a4e61b44c7f5eb7fa062` |
+| Implementation/library/compiler | `9bf03bec0565e6fde50030bca6eec42bfd172a10` |
+| Runtime source | `229735de13b5dcb0194aa1014867fcfac2ab1e16` |
+
+All four owned ELF hosts retired: 106496 allocated bytes (93696 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean compiler cache.
+
+[Qualification](tests/stdlib/hashmap/QUALIFIED.md) separates finite new histories, original wire-loss/key refusal and first build timeout.
 
 ## Latest accumulated attempt
 
@@ -1326,4 +1347,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Prepare a bounded Source hashmap facade over actual checked Core init/len/capacity/release/insert contracts. Freeze exact APIs and independent behavior first; preserve existing owner/custody/catalog rules without a new permission or machine change.
+Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted.

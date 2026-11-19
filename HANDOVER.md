@@ -7,24 +7,24 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-std.deque.get adds a Source copied-word lookup using private DequeWord/
-deque_word over genuine deque_get[word]. Existing catalog resident/copy-return
-certificates close resident/adapter before publication. Earlier eight public
-contracts and all compiler/Core/lowerer/ABI permissions remain unchanged.
-No rebuild; editorial D326/C338.
+std.hashmap adds init/len/capacity/insert/release for concrete word keys/values,
+with exact Source nominals, opaque Map custody and scalar snapshots. Provider
+selection checks actual word properties; strict checked-declaration transport
+preserves residual requirements. Conditional, nominal, binding and selected-call
+obligations are not erased. Missing legacy explanation defaults are not recovered
+source provenance. Core machine/library/ABI are unchanged. Paired D327/C339.
 
-Source/Core preflight and 14 focused methods exit 0. Runtime/supervisor exit 0 in 83.587 seconds: 44 commands, 32 Reference and 96 native observations, four maps and 12 retired hosts; ordinary O0/O2 completes before ASan+UBSan. All eight original deque input/output case objects are reused with zero new contexts/oracles. First/last/end/MAX/empty reads, front99 mutation/readback/restore and saved-copy checks preserve the original ring/order/allocation/refusal/finalization tuples. Actual catalog/plan checks establish exact deq loan origin, retained inputs and fresh success refword; private DequeWord/producer and the previous eight public contracts stay hidden/unchanged as applicable. Public get adds only a copied Value/Empty query; existing resident/certified copied-return logic closes references before publication. Compiler tools are unchanged and not rebuilt; no Core/lowerer/ABI/general borrowing/native owner API, fresh full/performance/size/token or lifetime theorem is claimed.
+Continued five-tool build exits 0 in 124.562 seconds; the first build remains a separate -9 timeout after 360.650 seconds, not a successful build. All 66 focused methods exit 0 (39.946 unittest / 41.013 supervised seconds). Runtime and supervisor exit 0 in 58.938 seconds: 18 commands, 10 Reference and 20 native observations, two maps and four retired ELF hosts. Five new independent histories cover insertion/duplicate flags, length/capacity, scalar input snapshots and initial/growth allocation refusal, including null frees, through both call modes and native O0/O2 only. No sanitizer or stored-payload lookup observation is claimed. Original Source key-family refusal and direct 3/2 versus wire 0/0 requirement-loss receipts remain. Concrete word property checks and strict residual requirement decoding remain trusted implementation boundaries, not a general key-family or end-to-end theorem. Latest successful full remains 3108; the later 3133 failed attempt and separate 16-method correction retain their own pins.
 
 | Material | Revision |
 | --- | --- |
-| Frozen lookup packet | `866c5172629344388bf44b7b8e82643abfccce55` |
-| Source library adoption | `ab58c2bcc582f39e0782cefc1d4c3c5812c45d6a` |
-| Unchanged compiler tools | `588ee8bc84df75f6cb40571649d8292e53c4c1b7` |
-| Runtime source | `1bda21a57035535610fec456bc7613b52d439c53` |
+| Frozen five-history packet | `1a3f59c901d25fc9c8a9a4e61b44c7f5eb7fa062` |
+| Implementation/library/compiler | `9bf03bec0565e6fde50030bca6eec42bfd172a10` |
+| Runtime source | `229735de13b5dcb0194aa1014867fcfac2ab1e16` |
 
-All 12 owned ELF hosts retired: 2232320 allocated bytes (2200240 logical bytes) recovered. This Source-only cohort created no Cargo output or compiler rebuild; retain the active Lean cache.
+All four owned ELF hosts retired: 106496 allocated bytes (93696 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean compiler cache.
 
-[Lookup qualification](surface/tests/stdlib/deque-get/QUALIFIED.md) preserves original deque cases and finite loan observations. Earlier record-result and full cohorts retain their own pins.
+[Hash-map qualification](surface/tests/stdlib/hashmap/QUALIFIED.md) retains original refusal, wire-loss and timeout receipts; O0/O2 is not a sanitizer claim.
 
 The latest 3133-method accumulated attempt exits 1 at source `c646dcf43d1702fcb1dca9ee153bcbd0f054c115`: one
 historical count-owner expectation fails, with no errors or skips. All 9399
@@ -147,7 +147,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Prepare a bounded Source hashmap facade over actual checked Core init/len/capacity/release/insert contracts. Freeze exact APIs and independent behavior first; preserve existing owner/custody/catalog rules without a new permission or machine change.
+Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

@@ -124,7 +124,8 @@
     "count-owner budget applies per actual function body without lowering ordinary caller budget or raising explicit raw/failure-scope caps",
     "typed site-certified resident copied returns over explicit retained-view parents evaluate/snapshot/guard while live and close resident/adapter before publication, with exact production find adoption",
     "validated closed scalar-leaf record returns reuse resident copied-return certificates and complete snapshots/guards; five new record-output behaviors, no outcome-record or lowering/ABI widening",
-    "Source-only std.deque.get uses genuine catalog resident/copy-return mechanism and preserves saved words after ring mutation, with eight exact original case objects reused and no compiler/Core/ABI change"
+    "Source-only std.deque.get uses genuine catalog resident/copy-return mechanism and preserves saved words after ring mutation, with eight exact original case objects reused and no compiler/Core/ABI change",
+    "std.hashmap provides checked concrete word init/len/capacity/insert/release with scalar snapshots, actual-word property discharge and strict preservation of residual checked-declaration requirements"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -137,9 +138,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f",
+  "reviewed_core_revision": "faa90dc776f957e160a64bde0dfa3552581df5ee",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Prepare a bounded Source hashmap facade over actual checked Core init/len/capacity/release/insert contracts. Freeze exact APIs and independent behavior first; preserve existing owner/custody/catalog rules without a new permission or machine change.",
+  "next_milestone": "Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted.",
   "milestones": [
     {
       "id": "S0",
@@ -297,15 +298,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.326",
-    "contract_revision": 338,
+    "edition": "0.1-draft.327",
+    "contract_revision": 339,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f",
+    "reviewed_core_revision": "faa90dc776f957e160a64bde0dfa3552581df5ee",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -736,70 +737,6 @@
       ]
     },
     "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-    "status": "std.deque.get Source-only copied lookup qualified",
-    "library_revision": "ab58c2bcc582f39e0782cefc1d4c3c5812c45d6a",
-    "tools_source": "588ee8bc84df75f6cb40571649d8292e53c4c1b7",
-    "frozen_packet_revision": "866c5172629344388bf44b7b8e82643abfccce55",
-    "qualification_source_revision": "1bda21a57035535610fec456bc7613b52d439c53",
-    "checks": {
-      "focused": {
-        "actual_exit": 0,
-        "methods": 14,
-        "revision": "ab58c2bcc582f39e0782cefc1d4c3c5812c45d6a",
-        "unittest_seconds": 4.675,
-        "seconds": 4.792788285994902
-      },
-      "runtime": {
-        "actual_exit": 0,
-        "seconds": 83.5869491630001,
-        "counts": {
-          "commands": 44,
-          "Reference": 32,
-          "native": 96,
-          "maps": 4,
-          "ELFs": 12,
-          "new_independent_histories": 0,
-          "reused_input_histories": 8
-        }
-      },
-      "ordinary_gate": {
-        "actual_exit": 0,
-        "status": "passed",
-        "commands": 36,
-        "Reference": 32,
-        "native": 64,
-        "maps": 4,
-        "ELFs": 8
-      },
-      "sanitizers": {
-        "actual_exit": 0,
-        "commands": 8,
-        "native": 32,
-        "ELFs": 4
-      },
-      "paired_specs": {
-        "actual_exit": 0,
-        "edition": "0.1-draft.326",
-        "contract_revision": 338,
-        "reviewed_sources": 1173,
-        "candidate_grammar_examples": 28
-      }
-    },
-    "guide": "surface/tests/stdlib/deque-get/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/std-deque-get-linux-20261118-local",
-    "next": [
-      "Prepare a bounded Source hashmap facade over actual checked Core init/len/capacity/release/insert contracts. Freeze exact APIs and independent behavior first; preserve existing owner/custody/catalog rules without a new permission or machine change."
-    ],
-    "previous_checkpoint": {
-      "guide": "surface/tests/resources/resident-record-returns/QUALIFIED.md",
-      "qualification_source_revision": "227ac8ee3501ca770b8300480f23a1a797b69b54"
-    },
-    "limits": [
-      "Add only std.deque.get Source API; old eight selected APIs and actual mappings remain unchanged.",
-      "Eight original complete case objects/outputs reused, zero new; added read/mutation checks are observations of those histories.",
-      "Genuine catalog parent/output loans and existing registered return-site certificates; no private Cell/escaping/public/native borrowed ABI.",
-      "No compiler build, Core/lowerer/ABI, fresh full/performance/size/token/native lifetime theorem."
-    ],
     "attempted_batch_full": {
       "status": "failed",
       "actual_exit": 1,
@@ -844,7 +781,75 @@
         "Latest successful accumulated batch remains 3108 at its original pins; no semantic/API/spec edition/source-lock change. No performance/native-proof/database-parity claim. Release retention pending."
       ]
     },
-    "latest_batch_attempt_report": "docs/research/results/surface-batch-loan-returns-linux-20261118.json"
+    "latest_batch_attempt_report": "docs/research/results/surface-batch-loan-returns-linux-20261118.json",
+    "status": "std.hashmap concrete word subset qualified",
+    "library_revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
+    "implementation_revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
+    "tools_source": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
+    "frozen_packet_revision": "1a3f59c901d25fc9c8a9a4e61b44c7f5eb7fa062",
+    "qualification_source_revision": "229735de13b5dcb0194aa1014867fcfac2ab1e16",
+    "checks": {
+      "baseline": {
+        "actual_exit": 0,
+        "provider_Core": 0,
+        "provider_snapshot": 0,
+        "Source_expected_refusal": 2,
+        "direct_insert_requirements": 3,
+        "direct_drop_requirements": 2,
+        "old_wire_requirements": 0
+      },
+      "first_build_timeout": {
+        "actual_exit": -9,
+        "timeout_or_interrupt": true,
+        "seconds": 360.65043477201834,
+        "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+      },
+      "continued_build": {
+        "actual_exit": 0,
+        "seconds": 124.5619425639743,
+        "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+      },
+      "focused": {
+        "actual_exit": 0,
+        "methods": 66,
+        "unittest_seconds": 39.946,
+        "seconds": 41.013373041991144,
+        "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+      },
+      "runtime_O0_O2": {
+        "actual_exit": 0,
+        "seconds": 58.93788844998926,
+        "counts": {
+          "commands": 18,
+          "Reference": 10,
+          "native": 20,
+          "maps": 2,
+          "ELFs": 4
+        },
+        "sanitizers": false
+      },
+      "paired_specs": {
+        "actual_exit": 0,
+        "edition": "0.1-draft.327",
+        "contract_revision": 339,
+        "reviewed_sources": 1177,
+        "candidate_grammar_examples": 28
+      }
+    },
+    "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/std-hashmap-linux-20261118-local",
+    "next": [
+      "Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted."
+    ],
+    "previous_checkpoint": {
+      "guide": "surface/tests/stdlib/deque-get/QUALIFIED.md",
+      "qualification_source_revision": "1bda21a57035535610fec456bc7613b52d439c53"
+    },
+    "limits": [
+      "Five new finite histories; flags/length/capacity and scalar inputs do not observe resident duplicate payload without lookup.",
+      "Actual word properties only; residual conditional/nominal/binding/opaque-selected obligations preserved. Wire decoding and explanation defaults do not establish exact recovered provenance or end-to-end proof.",
+      "No general key family, lookup/iterator/collision cohort, native owner ABI, sanitizer, performance/size/token/native proof or fresh successful full claim."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",
