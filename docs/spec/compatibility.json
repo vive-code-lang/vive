@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.323",
+  "edition": "0.1-draft.324",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 335,
+  "contract_revision": 336,
   "core_reviewed_commit": "fbb9ebe6916005e8bbb84a019bc2864ac4124b63",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14966,6 +14966,70 @@
         ".research-cache/evidence/resident-word-count-linux-20261118-local"
       ],
       "limits": "Exact eight S003 case objects reused, zero new contexts; root callers byte-identical, scan while/index/inc to count only. Historical while/failure/snapshot-fix pins separate. No header/nested/edit/localowner/annotation/extraowner/broad count, Core/lowerer/ABI/generic/public-loan/termination/performance/native theorem change."
+    },
+    "function_local_count_owner_limit": {
+      "rule": "S-ITER-005",
+      "status": "qualified",
+      "packet_revision": "a5b4b47b5128cd85b12e3799d85541015862911e",
+      "implementation_revision": "f84b48e1f78a5deca82998b2b9c2d06f90ea859f",
+      "qualification_source_revision": "491ee199b6b92b24a04685e4e6612743958ae3c8",
+      "tools_source": "f84b48e1f78a5deca82998b2b9c2d06f90ea859f",
+      "guide": "surface/tests/iteration/function-count-owner-limit/QUALIFIED.md",
+      "packet": "surface/tests/iteration/function-count-owner-limit/README.md",
+      "cases": "surface/tests/iteration/function-count-owner-limit/CASES.json",
+      "reuse": "surface/tests/iteration/function-count-owner-limit/REUSE.json",
+      "scope": "Unchanged global lexical Counts admission. Normal Frontend base G4 except singleCountOwner failure route G1; old restrictive profile cap C applies only to actual count-bearing authored/numeric-instance bodies as min(G,C), others G. Body facts derived from real statements, no name/cachedflag/reachability exceptions. Raw global maxima cannot rise when C>G.",
+      "qualification": "Build, 88 focused methods and 23 separate count/scope methods exit 0. Runtime/supervisor exit 0: 44 commands, 40 Reference and 120 native observations, four maps and 12 hosts; ordinary O0/O2 completes before ASan+UBSan. Ten exact original transfer cases are reused, zero new histories; copied/count helpers have identical two-owner callers and final tuples. Called/unused counted helpers no longer reduce ordinary caller budget, while genuine counted-body second-owner and raw G1/C4 refusals pass actual Source/Lean/Core checks. Global lexical and failure-scope rules remain. Original global-cap Source refusal and the first fence import-setup driver failure remain separate from corrected baselines. Original observer checks trap sentinels internally and prints allocation/free/live summaries, not raw_words or free order. No Core/Model/lowerer/ABI, complete reachable-profile, full-suite/performance/size/token/native-theorem claim.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 104.42762802599464
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 88,
+          "unittest_seconds": 31.548,
+          "seconds": 31.81443902698811
+        },
+        "scopes": {
+          "actual_exit": 0,
+          "methods": 23,
+          "unittest_seconds": 5.779,
+          "seconds": 6.022411031008232
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 41.66511233203346,
+          "counts": {
+            "commands": 44,
+            "Reference": 40,
+            "native": 120,
+            "maps": 4,
+            "ELFs": 12,
+            "new_independent_histories": 0,
+            "reused_input_histories": 10
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 40,
+          "native": 80,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 40,
+          "ELFs": 4
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/function-count-owner-limit-linux-20261118-local"
+      ],
+      "limits": "Opaque/imported actual count functions remain cap1; standalone implicit count4 retained. Real counted-two-owner/raw-cap refusals distinct from exact10 retained-forwarder runtime inputs reused/0new. No full lexical/profile reachability solution, Model/lowerer/Core/ABI/provider/count/readonly/resident/pending/loop widening or performance/native theorem."
     }
   }
 }

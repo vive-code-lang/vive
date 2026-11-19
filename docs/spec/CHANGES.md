@@ -1,5 +1,24 @@
 # Specification changes
 
+## Draft 324 / contract 336 - function-local count owner budgets
+
+S-ITER-005 leaves global lexical Counts admission unchanged and projects only its
+restrictive owner cap to actual count-bearing bodies: effective min(global G,C),
+non-count G. Count facts come from real authored/checked numeric-instance bodies.
+Normal Frontend base 4, profile-relative count caps, special global failure cap 1
+and explicit raw maxima remain distinct; C>G never raises G. Existing implicit
+count budget 4 versus imported/opaque budget 1 behavior is preserved. Non-count callers may
+hold two ordinary owners while calling an admissible readonly count helper.
+Counted-two-owner/raw-cap refusals, mode/family/scope/pending/backedge checks stay.
+This does not solve per-function/reachable lexical profile selection or change
+Model/lowerer/Core/ABI, provider retention or count semantics. Ten original
+retained-forwarder runtime case objects are reused, with zero new contexts.
+Historical production-find while rationale is clarified for this budget fix;
+production code and old qualification pins remain unchanged.
+
+Build, 88 focused methods and 23 separate count/scope methods exit 0. Runtime/supervisor exit 0: 44 commands, 40 Reference and 120 native observations, four maps and 12 hosts; ordinary O0/O2 completes before ASan+UBSan. Ten exact original transfer cases are reused, zero new histories; copied/count helpers have identical two-owner callers and final tuples. Called/unused counted helpers no longer reduce ordinary caller budget, while genuine counted-body second-owner and raw G1/C4 refusals pass actual Source/Lean/Core checks. Global lexical and failure-scope rules remain. Original global-cap Source refusal and the first fence import-setup driver failure remain separate from corrected baselines. Original observer checks trap sentinels internally and prints allocation/free/live summaries, not raw_words or free order. No Core/Model/lowerer/ABI, complete reachable-profile, full-suite/performance/size/token/native-theorem claim.
+See [qualification](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) for actual raw/Source gates and reuse scope.
+
 ## Draft 323 / contract 335 - additive Boolean vector queries
 
 Ordinary Source contains/is_empty return Result[Bool,Refused], preserving absence/

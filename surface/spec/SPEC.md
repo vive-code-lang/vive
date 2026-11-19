@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.324 / contract 336.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1539,6 +1539,41 @@ compilation remains unqualified. Earlier receipts and failures retain their own
 pins. That historical receipt does not qualify the later owner/count extension.
 No token, speed, deployment-size or native-theorem claim follows.
 
+<a id="s-iter-005"></a>
+**S-ITER-005 - Count owner caps belong to counted functions.** Global lexical
+count admission remains unchanged. After that admission, a restrictive count
+owner cap C applies only to a function whose own actual statement body contains
+count syntax, including nested bodies. Its effective ordinary limit MUST be
+min(G,C), where G is the explicit global ordinary limit; a non-count function
+retains G. With no restrictive C, the existing G applies. A call to a counted
+helper does not itself make the caller counted. Original declarations and checked
+closed numeric instances MUST derive this fact from their actual bodies; names,
+reachability guesses or cached count flags cannot waive the cap.
+
+The normal Frontend uses its existing ordinary base G=4 and separately carries
+the old admitted profile limit as restrictive C when applicable. The existing
+single-count-owner failure-scope route deliberately keeps global G=1. Raw explicit
+Pipeline/Ownership limits remain maxima: optional C can only narrow G, including
+when C>G. There is no new CLI/provider override. Existing additional restrictive
+function limits remain in force. The count cap is profile-relative, not always
+one: the standalone implicit four-owner count profile keeps its existing budget;
+opaque/imported counted helpers retain their one-owner cap.
+
+A non-count two-owner caller may therefore call a valid readonly counted helper
+without inheriting that helper's one-owner cap. A counted function cannot gain a
+second live owner where its C=1, even before the loop or on zero-trip paths.
+Canonical families, complete module/unused-body admission, explicit finalizers,
+pending/mode/scope/acquisition rules, stored sums, loop custody and compiler budgets
+are unchanged. This does not solve function-local or reachable lexical profile
+selection; it localizes only the existing owner-budget projection.
+
+The [independent cap qualification](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) separates real counted-function
+and raw-global-cap refusal fixtures from ten exact reused retained-forwarder
+runtime histories (zero new runtime contexts). Source count syntax, immutable
+cursor/bound, provider retention, readonly/resident rules, lowering and Core/native
+ABI remain unchanged. No wider counted-owner, native theorem, performance/size/
+token or full-range claim follows.
+
 <a id="s-iter-004"></a>
 **S-ITER-004 - Bounded count helpers retain readonly resource formals.** The
 opaque-module count composition of S-ITER-002 MAY use one ordinary explicit view
@@ -1604,9 +1639,10 @@ private Source resource family and a checked consuming terminal. Implicit bindin
 uses an opaque nongeneric unanchored Core nominal. The R3 development extension
 also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
 instances; it does not add general Source generics or new owner transport.
-Up to four Source owners may be live only in the standalone implicit ordinary
-one-family profile. Explicit-instance graphs and the opaque-module composition
-below retain their one-live-owner budgets. All acquisitions remain outside active
+Among actual counted functions, up to four Source owners may be live only in
+the standalone implicit ordinary one-family profile. Explicit-instance and opaque-module counted functions
+retain their one-live-owner cap; S-ITER-005 projects that restrictive cap to actual
+counted bodies while preserving explicit global/failure limits. All acquisitions remain outside active
 loops; count/failure-scope composition follows S-OWNER-012: its all-marked count
 exception admits two to four markers; other scope graphs keep narrower limits. Private `edit` helpers retain their exact
 input on either ordinary outcome. The standalone profile keeps public boundaries
@@ -1634,10 +1670,11 @@ an importer may call only operations visible through the ordinary module rules.
 Public acquisition and consuming terminal declarations retain their existing module rules; resource-bearing
 helpers remain `surface_only`, never native owning entries. Aliases of the same
 module do not create a second resource family. Distinct canonical families MAY
-be used sequentially, but at most one Source owner may be live across the entire
-composition graph. The previous owner MUST be consumed before acquiring another,
-including when the next owner belongs to a different family. Equal Core layout
-MUST NOT unify Source nominals or grant another module's operations.
+be used sequentially. Under S-ITER-005 the one-owner cap remains mandatory inside
+actual counted functions; non-count callers retain their ordinary global budget
+under the unchanged lexical family/module checks. A counted helper must settle
+its previous owner before another acquisition where that cap applies. Equal Core
+layout MUST NOT unify Source nominals or grant another module's operations.
 
 Complete original and linked module declaration partitions MUST be revalidated;
 a cached approval flag, missing group or omitted unused body cannot grant this
@@ -8352,9 +8389,10 @@ occur only after resident/adapter closure. Public Search/find/get contracts and
 get's vector_read_word mapping remain unchanged. All eight original find inputs
 are reused, with zero new independent contexts; their earlier qualification keeps
 its own pins. This is Source-only use of existing permission, not a new rule.
-Production retains while: introducing count in imported std.vector currently
-selects whole-graph count restrictions and a one-owner budget that would constrain
-existing two-owner clients. Per-function profile scoping remains future work.
+Production retains while. At that study's revision, imported count selected a
+global one-owner budget constraining two-owner clients. S-ITER-005 now scopes
+only that restrictive budget to actual counted bodies; global lexical count
+restrictions remain, and full per-function profile selection is future work.
 
 The module additionally provides
 `contains(view vec:Vector,key:Value)->Result[Bool,Refused]` and
@@ -8371,8 +8409,8 @@ find contexts (zero new normal inputs) from four NEW normal/refusal scenarios
 using a genuine checked Core len-refusal fixture. The latter has Source/Core/
 Reference scope only, with no native refusal observation claimed. No compiler,
 Core, ABI, grammar or language permission change is introduced; this is additive
-Source library API. Production retains while to preserve current two-owner-client
-compatibility under the whole-graph count-profile limit.
+Source library API. Production still uses while; S-ITER-005 separately localizes
+the former global count owner cap without removing lexical graph restrictions.
 
 <a id="s-library-026"></a>
 **S-LIBRARY-026 - Nonescaping indexed word reads.** The S024 checked resource-view

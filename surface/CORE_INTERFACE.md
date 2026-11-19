@@ -1005,9 +1005,10 @@ after closure. Public Search/find/get and the get vector_read_word mapping stay
 unchanged. Existing source/body dependency invalidation still applies even when
 the public API fingerprint does not change.
 
-The implementation retains while because adding count to imported std.vector
-currently selects whole-graph count restrictions/one-owner budgets, constraining
-existing two-owner callers. Per-function scoping remains future architecture.
+The implementation retains while. At its qualification revision, imported count
+selected a global one-owner budget constraining two-owner callers. S-ITER-005 now
+localizes that restrictive budget only; lexical graph/profile selection remains
+global and broader per-function scoping remains future architecture.
 Eight exact original find contexts are reused, not new histories. No compiler,
 Core/lowerer/ABI/new permission or performance/native-refinement claim follows;
 older search/resident/full receipts remain at their own pins.
@@ -1027,3 +1028,19 @@ len-refusal scenarios. Those additional scenarios qualify Source/Core/Reference
 only; no native refusal execution is inferred from the normal native matrix.
 Frozen predecessor vendors and receipt meanings remain intact. The production
 while/profile choice and Source-only native owner-entry boundary are unchanged.
+
+## Function-local projection of count owner caps
+
+S-ITER-005 keeps global lexical count admission and derives a restrictive count
+cap only for each actual count-bearing Source body, authored or checked numeric
+instance. Effective limit is min(explicit global G, optional restrictive C), while
+non-count callers retain G regardless of transitive calls. Count facts are not
+name/cache exemptions. Frontend base 4 and the existing global single-count-owner
+failure cap 1 remain distinct; raw G cannot increase even when C is larger.
+
+The [independent cap gate](tests/iteration/function-count-owner-limit/QUALIFIED.md)
+keeps counted-function two-owner and real parsed/linked raw-cap refusals separate
+from ten exact retained-forwarder runtime inputs reused with zero new contexts.
+Implicit standalone count4 and imported/opaque count1 profiles retain their actual
+limits. No Model/lowerer/Core/ABI, loop/provider/readonly/pending or full-profile
+reachability permission changes; existing scalar snapshots and cleanup remain.

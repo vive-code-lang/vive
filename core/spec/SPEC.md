@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.324 / contract 336.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -1071,7 +1071,8 @@ Surface S-ITER-002 also composes ordinary count loops with retained-edit helpers
 (and S-ITER-004's separately admitted retained-view helpers) over opaque resource
 families under S-MODULE-005, including helpers declared
 by an importing module. Distinct families may be used sequentially under Surface's
-unchanged one-live-owner count limit; equal Core layout grants no Source
+one-live-owner cap inside actual counted bodies; S-ITER-005 separately scopes
+that cap away from non-count callers. Equal Core layout grants no Source
 nominal equality. Surface rechecks complete
 module authority and exact continuing owner custody before emitting existing
 Core control flow and calls. Public helper visibility grants no private Core
@@ -2586,9 +2587,10 @@ occur only after resident/adapter closure. Public Search/find/get contracts and
 get's vector_read_word mapping remain unchanged. All eight original find inputs
 are reused, with zero new independent contexts; their earlier qualification keeps
 its own pins. This is Source-only use of existing permission, not a new rule.
-Production retains while: introducing count in imported std.vector currently
-selects whole-graph count restrictions and a one-owner budget that would constrain
-existing two-owner clients. Per-function profile scoping remains future work.
+Production retains while. At that study's revision, imported count selected a
+global one-owner budget constraining two-owner clients. S-ITER-005 now scopes
+only that restrictive budget to actual counted bodies; global lexical count
+restrictions remain, and full per-function profile selection is future work.
 
 The module additionally provides
 `contains(view vec:Vector,key:Value)->Result[Bool,Refused]` and
@@ -2605,8 +2607,8 @@ find contexts (zero new normal inputs) from four NEW normal/refusal scenarios
 using a genuine checked Core len-refusal fixture. The latter has Source/Core/
 Reference scope only, with no native refusal observation claimed. No compiler,
 Core, ABI, grammar or language permission change is introduced; this is additive
-Source library API. Production retains while to preserve current two-owner-client
-compatibility under the whole-graph count-profile limit.
+Source library API. Production still uses while; S-ITER-005 separately localizes
+the former global count owner cap without removing lexical graph restrictions.
 
 Surface [S-LIBRARY-026](../../surface/spec/SPEC.md#s-library-026) admits exactly
 named scalar value inputs beside S024's single ordinary word-buffer resource view;
@@ -4828,6 +4830,22 @@ budget remains unchanged; fewer generated lines may avoid that implementation
 limit, and fixed Reference-fuel outcomes need not be identical. The independent
 guarded baseline and changed-output qualification remain separate evidence.
 
+Surface [S-ITER-005](../../surface/spec/SPEC.md#s-iter-005) projects an admitted
+restrictive count cap C only onto actual count-bearing function bodies, including
+checked closed numeric instances. Their effective limit is min(global G,C);
+non-count callers retain G even when they call a counted helper. Facts are
+recomputed from each actual statement body, not names/cached flags or transitive
+callee classification. Without restrictive C, the existing global limit applies.
+
+Normal Frontend G=4 and profile-relative C preserve the existing standalone
+implicit four-owner count route and opaque/imported count cap1. The special
+single-count-owner failure route still has global G=1. Explicit raw limits cannot
+be raised by C, even if C>G. Global count lexical/family/mode/scope/pending and
+all backedge/provider/readonly rules remain unchanged; this is not whole-profile
+reachability selection. The [cap cohort](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) records actual refusal
+fences separately from ten reused runtime contexts. No Model/lowering/Core/ABI,
+count semantics, native theorem or performance change is introduced.
+
 Surface [S-ITER-004](../../surface/spec/SPEC.md#s-iter-004) extends the bounded
 opaque-module count-helper gate from retained edit to one retained ordinary view
 formal. Existing canonical family/finalizer/signature/partition/scope/budget and
@@ -4847,7 +4865,8 @@ Original edit-count and while-search pins remain separate.
 Surface [S-ITER-002](../../surface/spec/SPEC.md#s-iter-002) composes its existing
 count AST with ordinary synchronous Source owners and selected consuming
 terminals. Its standalone implicit one-family extension admits up to four;
-explicit-instance and imported opaque count graphs retain one. The new
+explicit-instance and imported opaque counted functions retain one; S-ITER-005
+separately preserves the ordinary budget of non-count callers. The new
 [counted packet](../../surface/tests/resources/count-four/CONTRACT.md) has frozen independent histories and passes 24 Reference/48 native observations
 at `330b8ab8a`,159 expected statuses and runner/supervisor exit0. A separately
 admitted route mutation keeps values/custody but fails exact events. Exact continuing custody, terminal function exits, zero-trip cleanup

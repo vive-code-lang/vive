@@ -3446,6 +3446,30 @@
     },
     {
       "path": "surface/tests/stdlib/vector-bool-queries/refusal/provider.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/RawCaps.lean"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/candidate/bag.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/candidate/entry.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/control/bag.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/control/entry.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/fences/bag.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/fences/count-one-owner-control.vive"
+    },
+    {
+      "path": "surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive"
     }
   ],
   "review_reason": "Review additive Source boolean vector APIs, exact predecessor contracts and separate genuine Core-refusal controls"
