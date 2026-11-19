@@ -1,5 +1,23 @@
 # Specification changes
 
+## Draft 323 / contract 335 - additive Boolean vector queries
+
+Ordinary Source contains/is_empty return Result[Bool,Refused], preserving absence/
+empty success versus ordinary query refusal. The full library inventory adds two
+public functions; all prior selected APIs and provider mappings stay unchanged.
+This needs no compiler, Core, ABI, grammar, build or new language permission, so
+the paired edition/revision remains unchanged.
+
+Normal Reference/native crosschecks reuse eight original find inputs (zero new
+contexts). A separate genuine checked Core len-refusal fixture tests four NEW
+normal/refusal scenarios through Source/Core/Reference, eight Reference
+observations across both modes; it does not supply native refusal evidence.
+Original frozen vendors, their API comparisons and receipts retain separate pins.
+Production keeps while to avoid whole-graph count restrictions on two-owner clients.
+
+Source/Core preflight and corrected 81 focused methods exit 0. Normal runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts, with O0/O2 before ASan+UBSan. Exactly eight original find histories are reused, zero new normal histories; candidate crosschecks contains/is_empty against find/len before identical final tuples. Separately, four NEW controlled scenarios invoke genuinely checked normal/fail-only length providers in both modes: eight Reference observations distinguish contains false and empty true from Err0, with allocation_attempts1/elements_held0/faultnull. No native query-refusal coverage follows; pre-existing empty-pop branches are separate. The first focused run failed only because the Core fixture used Surface comment syntax; its corrected header and original failure remain retained, without oracle changes. Two public Source functions are additive; original selected APIs/get mapping stay unchanged. No compiler/Core/lowerer/ABI or fresh full/performance/size/token/native-theorem claim.
+See [Boolean query qualification](../../surface/tests/stdlib/vector-bool-queries/QUALIFIED.md) for distinct cohorts and actual gates.
+
 ## Draft 323 / contract 335 - production find uses existing resident reads
 
 Editorial implementation/qualification update: std.vector.find uses private

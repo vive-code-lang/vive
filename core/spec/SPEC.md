@@ -2590,6 +2590,24 @@ Production retains while: introducing count in imported std.vector currently
 selects whole-graph count restrictions and a one-owner budget that would constrain
 existing two-owner clients. Per-function profile scoping remains future work.
 
+The module additionally provides
+`contains(view vec:Vector,key:Value)->Result[Bool,Refused]` and
+`is_empty(view vec:Vector)->Result[Bool,Refused]` as ordinary Source wrappers.
+Contains maps Found to Ok(true), Missing to Ok(false), and ReadRefused to Err(0).
+Is_empty returns Ok(length==0) after successful len and preserves ordinary len
+refusal. Refused is distinct from successful false or empty: Result tags remain
+part of the value even when payload words are zero. Existing selected public
+contracts and provider mappings remain unchanged; the full public inventory
+intentionally adds exactly these two functions.
+
+The [Boolean query qualification](../../surface/tests/stdlib/vector-bool-queries/QUALIFIED.md) separates eight reused original
+find contexts (zero new normal inputs) from four NEW normal/refusal scenarios
+using a genuine checked Core len-refusal fixture. The latter has Source/Core/
+Reference scope only, with no native refusal observation claimed. No compiler,
+Core, ABI, grammar or language permission change is introduced; this is additive
+Source library API. Production retains while to preserve current two-owner-client
+compatibility under the whole-graph count-profile limit.
+
 Surface [S-LIBRARY-026](../../surface/spec/SPEC.md#s-library-026) admits exactly
 named scalar value inputs beside S024's single ordinary word-buffer resource view;
 S-LIBRARY-029 separately extends the eligible ordinary carrier classification.

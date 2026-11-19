@@ -1011,3 +1011,19 @@ existing two-owner callers. Per-function scoping remains future architecture.
 Eight exact original find contexts are reused, not new histories. No compiler,
 Core/lowerer/ABI/new permission or performance/native-refinement claim follows;
 older search/resident/full receipts remain at their own pins.
+
+## Boolean vector queries preserve refusal
+
+Ordinary Source contains maps find Found/Missing/ReadRefused to Ok(true),
+Ok(false), Err(0). Is_empty uses successful len==0 and preserves len refusal.
+Both return Result[Bool,Refused]; a zero payload does not erase the Result tag.
+The full public std.vector inventory adds two wrappers while previous selected
+APIs/get/provider mappings remain unchanged. Core/ABI/grammar and existing
+compiler/ownership permissions do not change.
+
+The [Boolean query cohorts](tests/stdlib/vector-bool-queries/QUALIFIED.md) keep the
+normal eight reused find contexts separate from four new genuine checked Core
+len-refusal scenarios. Those additional scenarios qualify Source/Core/Reference
+only; no native refusal execution is inferred from the normal native matrix.
+Frozen predecessor vendors and receipt meanings remain intact. The production
+while/profile choice and Source-only native owner-entry boundary are unchanged.

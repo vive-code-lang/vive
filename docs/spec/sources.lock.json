@@ -3428,6 +3428,24 @@
     },
     {
       "path": "surface/tests/stdlib/vector-find-resident/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-bool-queries/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-bool-queries/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-bool-queries/control/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-bool-queries/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-bool-queries/refusal/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-bool-queries/refusal/provider.vive"
     }
   ],
   "review_reason": "Review Source-only private resident std.vector.find implementation, preserved public contracts and frozen API/native controls"

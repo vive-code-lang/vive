@@ -13977,6 +13977,77 @@
         "scope": "Separate finite shrink_to/shrink_to_fit contraction/refusal/no-op/floor/growth/raw-trap execution; init/push/pop/release paths. Both call modes, O0/O2 and O1 ASan+UBSan. Existing S-LIBRARY-023 contract/production sources unchanged.",
         "qualification": "The existing std.vector shrink_to/shrink_to_fit operations now have a separate finite execution cohort. Six Source/API/emit/Core checks exit 0. At source f4f12db79 with unchanged tools 6b7743067, runtime receiver/supervisor exit 0 in 17.694 seconds: 22 commands, 16 Reference and 48 native observations, two maps, six retired ELF hosts and eight NEW independent contraction/refusal/no-op/floor/growth/raw-trap histories. Both call modes run O0/O2 plus O1 AddressSanitizer/UndefinedBehaviorSanitizer; all actual compiler/process exits are zero and sanitizer stderr is empty. The new contraction-aware observer reports actual raw words and completed resize events, copies min(old,new) and preserves old storage on refusal. Exact contents/counts, allocation requests, min-copy events and zero live blocks match the manual literals; direct empty free and same/above-capacity no-op retain distinct events. Original growth-only observer bytes and seven implementation-source origins stay exact. This is new shrink evidence, not a relabeled split result. Production library/compiler/Core/ABI do not change; no generic/owning-element/borrowed view, capacity-query, backing-address/finalizer-order, performance/size/token/full/native theorem claim.",
         "limits": "No reserve/append execution credit from this cohort; no len/capacity/borrow connector, full-word element/exhaustion, backing-address/finalizer-order, performance/size/token/native theorem claim. Original split and append histories retain separate pins."
+      },
+      "boolean_queries_qualification": {
+        "rule": "S-LIBRARY-023",
+        "related_rule": "S-LIBRARY-027",
+        "status": "qualified",
+        "packet_revision": "875552a2dd3ac020a930a164f365d1dc2d2b9dde",
+        "refusal_fixture_revision": null,
+        "library_revision": "251305f0f503ef68c82c162d29c39034afe17bb0",
+        "qualification_source_revision": "6b4b3cdb2010107068eb25262a43f55faa231563",
+        "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+        "guide": "surface/tests/stdlib/vector-bool-queries/QUALIFIED.md",
+        "packet": "surface/tests/stdlib/vector-bool-queries/README.md",
+        "cases": "surface/tests/stdlib/vector-bool-queries/CASES.json",
+        "library": "surface/std/vector.vive",
+        "language_semantic_change": false,
+        "public_api_change": "Add exactly contains(view Vector,key Value) and is_empty(view Vector), both Result[Bool,Refused]. All prior selected APIs/provider mappings unchanged; whole public inventory intentionally has two extra functions.",
+        "scope": "Source wrappers preserve absent/empty success versus ordinary Refused. Normal native matrix crosschecks contains/find and is_empty/len using exact8 original find contexts (8reused/0new). Separate genuine checked Core len failure fixture has4NEW normal/refusal scenarios through Source/Core/Reference,8Reference over two modes and no native refusal observation.",
+        "qualification": "Source/Core preflight and corrected 81 focused methods exit 0. Normal runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts, with O0/O2 before ASan+UBSan. Exactly eight original find histories are reused, zero new normal histories; candidate crosschecks contains/is_empty against find/len before identical final tuples. Separately, four NEW controlled scenarios invoke genuinely checked normal/fail-only length providers in both modes: eight Reference observations distinguish contains false and empty true from Err0, with allocation_attempts1/elements_held0/faultnull. No native query-refusal coverage follows; pre-existing empty-pop branches are separate. The first focused run failed only because the Core fixture used Surface comment syntax; its corrected header and original failure remain retained, without oracle changes. Two public Source functions are additive; original selected APIs/get mapping stay unchanged. No compiler/Core/lowerer/ABI or fresh full/performance/size/token/native-theorem claim.",
+        "checks": {
+          "admission": {
+            "actual_exit": 0,
+            "commands": 10,
+            "note": "Two Source and four real emit/Core pairs; compiled tools reused without rebuild."
+          },
+          "focused": {
+            "actual_exit": 0,
+            "methods": 81,
+            "unittest_seconds": 29.591,
+            "seconds": 29.765616663033143
+          },
+          "normal_runtime": {
+            "actual_exit": 0,
+            "seconds": 42.77303730597487,
+            "counts": {
+              "commands": 44,
+              "Reference": 32,
+              "native": 96,
+              "maps": 4,
+              "ELFs": 12,
+              "new_independent_histories": 0,
+              "reused_input_histories": 8,
+              "normal_native_refusal_observations": 0
+            }
+          },
+          "controlled_refusal": {
+            "actual_exit": 0,
+            "new_scenarios": 4,
+            "Reference": 8,
+            "native_query_refusal_observations": 0,
+            "note": "One focused method actual-checks both real providers and all emitted Core, then compares all eight Reference dictionaries to independent literals."
+          },
+          "ordinary_gate": {
+            "actual_exit": 0,
+            "status": "passed",
+            "commands": 36,
+            "Reference": 32,
+            "native": 64,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "sanitizers": {
+            "actual_exit": 0,
+            "commands": 8,
+            "native": 32,
+            "ELFs": 4
+          }
+        },
+        "evidence": [
+          ".research-cache/evidence/vector-bool-queries-linux-20261118-local"
+        ],
+        "limits": "Normal providers do not inject query refusal; separate real fixture is not mutated metadata. No compiler/Core/ABI/grammar/build/new language permission or performance/native theorem change. Existing frozen vendor/API comparisons and receipts preserved; whole-graph count restriction remains."
       }
     },
     "resource_view_queries": {
