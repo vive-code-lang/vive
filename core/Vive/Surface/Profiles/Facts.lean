@@ -53,6 +53,9 @@ mutual
     | .transfer _ => s
 end
 
+/-- Count syntax local to this function, including nested bodies. -/
+def countSite? (body : Array Stmt) : Option Site := (body.foldl stmtFacts {}).count
+
 /-- Expression matches only; ordinary statement matches do not request this profile. -/
 def scalarMatchSite? (body : Array Stmt) : Option Site := (body.foldl stmtFacts {}).scalarMatch
 

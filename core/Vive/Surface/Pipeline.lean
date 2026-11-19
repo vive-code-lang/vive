@@ -28,7 +28,8 @@ namespace Pipeline
 def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {})
     (provider : Option Provider.Catalog := none) (publicNames : Std.HashSet String := {})
     (externals : Std.HashSet String := {}) (ownerLimit := 4) (singleOwner : Std.HashSet String := {})
-    (failureScopes : Profiles.FailureScopes.Profile := {}) : Except String Pipeline := do
+    (failureScopes : Profiles.FailureScopes.Profile := {})
+    (countOwnerLimit : Option Nat := none) : Except String Pipeline := do
   let headers ← Elaboration.environment units imports
   if !headers.resources.isEmpty then
     Ownership.Signatures.admit headers units publicNames
@@ -44,7 +45,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
     let storedProviders := providers.fold (init := ({} : Std.HashSet String)) fun names name plan =>
       if plan.stored.isSome then names.insert name else names
     let phasePermission := Ownership.Iteration.classify units checked.types providers
-    ownership <- Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner storedProviders phasePermission failureScopes
+    ownership <- Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner storedProviders phasePermission failureScopes countOwnerLimit
     let mut roots : Std.HashSet String := {}
     for plan in ownership do
       for (_,function) in plan.functions do

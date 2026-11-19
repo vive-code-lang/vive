@@ -729,8 +729,14 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
   }
 
 private def functionWalk (ctx : Context) (path name : String) (fn : FunctionDecl)
-    (result : Ty) (ownerLimit : Nat) (singleOwner : Std.HashSet String) : Walk := {
-  path, model := ctx.model, fn, ownerLimit, result
+    (result : Ty) (ownerLimit : Nat) (singleOwner : Std.HashSet String)
+    (countOwnerLimit : Option Nat) : Walk := {
+  path, model := ctx.model, fn, result
+  -- This optional route cap only narrows the explicit ordinary owner limit.
+  ownerLimit := match fn.body with
+    | .statements body => if (Profiles.countSite? body).isSome then
+        min ownerLimit (countOwnerLimit.getD ownerLimit) else ownerLimit
+    | _ => ownerLimit
   checked := ctx.byName[name]?
   scalarMatchSites := ctx.scalarMatchSites.getD name {}
   -- Trusted route metadata; exact function/site/type/duty checks remain below.
@@ -833,7 +839,7 @@ private def certifyScalarMatchSites (types : TypeEnv) (typed : Array CheckedFunc
   return certified
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
-    (singleOwner : Std.HashSet String) : Except String Plan := do
+    (singleOwner : Std.HashSet String) (countOwnerLimit : Option Nat) : Except String Plan := do
   let model := ctx.model
   let types := model.types
   let mut funcs := {}
@@ -870,7 +876,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
     if let .function fn := d.value then
       if let .statements stmts := fn.body then
         if let some sig := types.signatures[d.name.text]? then
-          let walk := functionWalk ctx path d.name.text fn sig.result ownerLimit singleOwner
+          let walk := functionWalk ctx path d.name.text fn sig.result ownerLimit singleOwner countOwnerLimit
           let plan ← analyzeFunction walk sig stmts
           funcs := funcs.insert d.name.text plan
   -- Closed numeric instances are checked functions outside the authored module
@@ -881,7 +887,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
     let .statements stmts := fn.body | continue
     let some sig := types.signatures[name]?
       | failAt path checked.decl.name.toSite "S_UNSUPPORTED" "checked scalar helper signature is missing"
-    let walk := functionWalk ctx path name fn sig.result ownerLimit singleOwner
+    let walk := functionWalk ctx path name fn sig.result ownerLimit singleOwner countOwnerLimit
     funcs := funcs.insert name (← analyzeFunction walk sig stmts)
   return ⟨model,funcs⟩
 
@@ -891,11 +897,12 @@ def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed
     (ownerLimit := 4) (singleOwner : Std.HashSet String := {})
     (storedProviders : Std.HashSet String := {})
     (phasePermission : Iteration.Permission := {})
-    (failureScopes : Profiles.FailureScopes.Profile := {}) : Except String (Array Plan) := do
+    (failureScopes : Profiles.FailureScopes.Profile := {})
+    (countOwnerLimit : Option Nat := none) : Except String (Array Plan) := do
   let ctx := prepare units types typed storedProviders phasePermission
   let certified ← certifyScalarMatchSites types typed
   let ctx := {ctx with scalarMatchSites := certified, failureScopes}
-  let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
+  let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner countOwnerLimit
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}
   for (path,m) in units, plan in plans do

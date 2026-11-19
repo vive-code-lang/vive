@@ -57,7 +57,10 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
       throw why
   for dep in graph.modules.extract 1 graph.modules.size do
     Operations.checkDutyImport dep.label dep.parsed
-  let ownerLimit := if failureScopes.singleCountOwner then 1 else ordinaryLimit
+  -- Global lexical admission is unchanged. Its count restriction belongs to
+  -- functions containing count syntax, while marked failure limits stay global.
+  let ownerLimit := if failureScopes.singleCountOwner then 1 else 4
+  let countOwnerLimit := if ordinaryLimit < 4 then some ordinaryLimit else none
   let expanded ← graph.modules.mapM fun unit => do
     return {unit with parsed := ← Operations.expandProjections unit.label unit.parsed provider operationOptions}
   let linked ← linkGraph {graph with modules := expanded} provider.isSome
@@ -70,7 +73,7 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
     unless linked.origins.contains n do failAt entry.label entry.parsed.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
     singleOwner := singleOwner.insert n
   let context : TypeEnv := {contextualPositions := mode == .normal && options.profile != some "scalar-0/internal-byte-views"}
-  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} ownerLimit singleOwner failureScopes
+  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} ownerLimit singleOwner failureScopes countOwnerLimit
   let mut linked := linked
   for f in pipeline.checked.functions do
     if let some origin := f.templateOrigin then
