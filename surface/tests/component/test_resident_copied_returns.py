@@ -102,6 +102,8 @@ class ResidentCopiedReturns(unittest.TestCase):
         copied = load(PACKET/'control/std/vector.vive', self.library)
         candidate = load(PACKET/'candidate/std/vector.vive', self.library)
         self.assertEqual(candidate.api(), copied.api())
+        self.assertEqual((ROOT/'surface/std/vector.vive').read_bytes(),
+                         (PACKET/'candidate/std/vector.vive').read_bytes())
         self.assertEqual(candidate.observation['providers']['get'], copied.observation['providers']['get'])
         current = json.loads((PACKET/'CASES.json').read_text())
         prior = json.loads((OLD/'CASES.json').read_text())

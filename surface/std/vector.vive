@@ -39,12 +39,10 @@ pub find(view vec:Vector,key:Value)->Search {
     Ok(length) => {
       index:Count := 0;
       while index<length {
-        value:Value := 0;
         match find_word(vec,index) {
           Err(_) => { return ReadRefused(); }
-          Ok(resident) => { value=Value(resident.value); }
+          Ok(resident) => { if Value(resident.value)==key { return Found(index); } }
         }
-        if value==key { return Found(index); }
         index=index+1;
       }
       return Missing();
