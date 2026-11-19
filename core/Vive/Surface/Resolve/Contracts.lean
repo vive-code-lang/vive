@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Resolve.Names
+import Vive.Surface.Resident.Syntax
 import Vive.Surface.Profiles.Facts
 import Vive.Surface.Ownership.Signatures
 
@@ -140,7 +141,12 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
     Resource providers additionally belong to the module defining the resource. -/
 def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Unit := do
   match d.value with
-  | .resource none => s.problem d.name "S_OPERATION" "pending duties require a single private source module"
+  | .resource none =>
+    -- Match the actual authored declaration, before names were qualified.
+    -- This only defers a candidate to the checked provider/ownership pipeline.
+    let original := s.unit.parsed.declarations.find? (fun raw => raw.name.toSite.key == d.name.toSite.key)
+    unless !d.isPublic && original.any (Resident.candidateRole s.unit.parsed.declarations) do
+      s.problem d.name "S_OPERATION" "pending duties require a single private source module"
   | .resource (some fin) =>
     let provided := ds[fin.text]?.any fun a => a.decl.value matches .function {body := .provider .., ..}
     if d.isPublic && !provided then s.problem fin "S_RESOURCE" "public resource requires an explicit checked finalizer"

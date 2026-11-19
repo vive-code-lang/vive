@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Syntax.Declarations
+import Vive.Surface.Resident.Syntax
 
 namespace Vive.Surface.Profiles
 
@@ -85,7 +86,11 @@ def unitOf (path : String) (m : ParsedModule) : ModuleFacts := Id.run do
     | .domain .. => u := {u with declared := u.declared.insert d.name.text}
     | .record _ => u := {u with declared := u.declared.insert d.name.text, records := true}
     | .resource finalizer =>
-      u := {u with declared := u.declared.insert d.name.text, resources := u.resources.push (d,finalizer)}
+      -- Resident candidates are not ordinary resource families. This is syntax
+      -- only: every candidate still requires the real checked catalog mapping.
+      let resources := if Resident.candidateRole m.declarations d then u.resources
+        else u.resources.push (d,finalizer)
+      u := {u with declared := u.declared.insert d.name.text, resources}
     | .sum alternatives =>
       u := {u with declared := u.declared.insert d.name.text, sums := alternatives.foldl (fun a v => a++v.2) u.sums}
     | .projection .. => u := {u with projections := true}
