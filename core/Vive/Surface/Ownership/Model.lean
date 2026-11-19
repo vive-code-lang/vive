@@ -129,7 +129,9 @@ private def suggestedCoreType (env : TypeEnv) : Ty → Option String
 /-- Resource and stored variant types use a checked provider identity. Other
     linear carriers get a private identity chosen against the complete module. -/
 def coreType? (env : TypeEnv) (ty : Ty) : Option String :=
-  env.privateCarriers[ty.spelling]? <|> env.ownerTypes[ty.spelling]? <|> suggestedCoreType env ty
+  if env.residents.contains ty.spelling then some "ref<word>"
+  else if env.hasResident ty then none
+  else env.privateCarriers[ty.spelling]? <|> env.ownerTypes[ty.spelling]? <|> suggestedCoreType env ty
 
 /-- Shape only: the ordinary layout pass supplies this finite scalar-leaf record.
     A structural word copy is not authority to use it at a resource site. -/
@@ -181,6 +183,7 @@ def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv :=
     order := order.tail!
     if let .result ok bad := ty then order := ok :: bad :: order
     if names.contains ty.spelling || env.ownerTypes.contains ty.spelling || env.isResource ty then continue
+    if env.hasResident ty then continue
     let some base := suggestedCoreType env ty | continue
     let mut serial := 0
     let mut name := base
@@ -220,6 +223,8 @@ structure FunctionPlan where
   operands : OperandTemps := {}
   entries : SiteMap (List Duty) := {}
   failures : SiteMap FailureExit := {}
+  residents : SiteMap ResidentSite := {}
+  residentRoots : Std.HashSet String := {}
   profileViolation : Option Site := none
   deriving Inhabited
 

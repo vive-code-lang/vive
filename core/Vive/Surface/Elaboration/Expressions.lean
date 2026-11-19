@@ -139,6 +139,8 @@ mutual
       let base ← place root
       let ty ← known root.site base "record projection requires an exact input contract; add an annotation"
       let members := env.fields ty
+      if env.residents.contains ty.spelling && member.text == "value" then
+        return <- note e.site (<- fresh (some .rawWord))
       if (ty matches .view .bytes | .view .mutableBytes) && !env.contextualPositions then
         atSite member.toSite "S_UNSUPPORTED" "byte value projections require the normal Source view profile"
       if member.text == "len" && (ty matches .view _) then return ← note e.site (← fresh (some .rawWord))

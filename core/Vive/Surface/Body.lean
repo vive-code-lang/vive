@@ -141,7 +141,19 @@ mutual
       if c.hasHosts then
         if let some v ← hostValue? value e then return v
       if let .field base field := e then
-        if let some v ← Aggregate.fieldValue? value base field then return v
+        if let some baseTy <- typeOf? base then
+          if c.types.residents.contains baseTy.spelling && field.text == "value" then
+            let .name token := base | problem field.toSite "S_RESOURCE" "resident projection requires its exact lexical binding"
+            let some fn := c.fn | problem field.toSite "S_RESOURCE" "resident projection requires checked ownership"
+            let some origin := fn.origins[token.toSite.key]? | problem field.toSite "S_RESOURCE" "resident binding lacks an origin"
+            unless fn.residentSites.toList.any (fun (_,fact) =>
+                fact.binder == origin.toSite.key && fact.role == baseTy.spelling) do
+              problem field.toSite "S_RESOURCE" "resident projection lacks its lexical ownership certificate"
+            let binding <- findVar token
+            let result <- slot
+            emit field.toSite ["ref.word",result,binding.name]
+            return {operand := result}
+        if let some v <- Aggregate.fieldValue? value base field then return v
     | .propagate tok arg =>
       if let some v ← Aggregate.propagate? value publish tok arg then return v
     | _ => pure ()
