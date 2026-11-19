@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ea5dbdbf400c835bedcbdd204fdea6b12f957848",
+  "reviewed_commit": "d5144f0a6284ec9fa65e7994730a88930ee0cfea",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3394,5 +3394,5 @@
       "path": "surface/tests/resources/resident-word-modules/control/std/vector.vive"
     }
   ],
-  "review_reason": "Review S-LOAN-001 separate resident roles, exact parent and lexical certificates, ordered cleanup and frozen accepted/refused controls"
+  "review_reason": "Review S-LOAN-002 provisional private resident import classification, preserved defining-module authority and exact imported scalar wrapper controls"
 }

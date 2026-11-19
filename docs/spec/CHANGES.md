@@ -5834,3 +5834,5 @@ Interface review at `dc344d60aa6c6c7e4592e5332875628a8203a9c8`: Review existing 
 Interface review at `c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34`: Review S-INFER-009 explicit scalar and flat-sum query eligibility, exact resource inference and reused behavior histories
 
 Interface review at `ea5dbdbf400c835bedcbdd204fdea6b12f957848`: Review S-LOAN-001 separate resident roles, exact parent and lexical certificates, ordered cleanup and frozen accepted/refused controls
+
+Interface review at `d5144f0a6284ec9fa65e7994730a88930ee0cfea`: Review S-LOAN-002 provisional private resident import classification, preserved defining-module authority and exact imported scalar wrapper controls
