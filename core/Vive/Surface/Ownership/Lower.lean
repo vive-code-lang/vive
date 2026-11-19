@@ -165,7 +165,8 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
   let args := values.flatMap (·.operands)
   transferArgs sym values
   if let some p := c.providers[sym]? then
-    let yes ← fresh; let no ← fresh
+    if p.resident.isSome then problem s "S_RESOURCE" "a resident producer requires its certified lexical match"
+    let yes <- fresh; let no <- fresh
     let homes ← callFrame s p args yes no
     if let some st := p.stored then
       let outer ← refusal
@@ -334,6 +335,70 @@ private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit
   modify fun b => {b with ownerFailure := next, bounds := base.bounds.afterWrite}
   return falls
 
+/-- A certified lexical arm retains the provider adapter until its resident
+    has ended. Intrinsic drops precede every parent trap cleanup. -/
+private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emit Bool)
+    (site : Site) (expr : Expr) (p : Provider.CallPlan) (loan : Provider.ResidentPlan)
+    (arms : Array (Prod Token (Prod (Array Token) (Array Stmt)))) : Emit Bool := do
+  let c <- read
+  let .call target args := expr | problem site "S_RESOURCE" "resident match requires its direct producer"
+  let some fn := c.fn | problem site "S_RESOURCE" "resident match requires checked ownership"
+  let some fact := fn.residentSites[expr.site.key]? | problem site "S_RESOURCE" "resident match lacks its ownership certificate"
+  let some registered := c.types.residents[loan.role]? | problem site "S_RESOURCE" "resident role is unregistered"
+  let some (.name parent) := args[loan.parentInput]? | problem site "S_RESOURCE" "resident parent must be named"
+  unless fact.producer == target.text && fact.role == loan.role && registered.producer == target.text &&
+      registered.parentInput == loan.parentInput &&
+      (fn.origins[parent.toSite.key]?).any (fun t => t.toSite.key == fact.parent) do
+    problem site "S_RESOURCE" "resident ownership certificate differs from the call"
+  let .result (.named role) err := (fn.exprs[expr.site.key]?).map (·.type) |>.getD (.named "")
+    | problem site "S_RESOURCE" "resident call result differs"
+  unless role == loan.role && p.ownerViews == #[loan.reference] do
+    problem site "S_RESOURCE" "resident physical reference mapping differs"
+  let values <- args.mapM eval
+  let yes <- fresh
+  let no <- fresh
+  let homes <- callFrame expr.site p (values.flatMap (·.operands)) yes no
+  let adapter := homes[loan.reference]!
+  let resident := homes[loan.output]!
+  let base <- get
+  let done_ <- fresh
+  let outer <- refusal
+  let cleanup <- fresh
+  let ready <- fresh
+  let some (_,names,body) := arms.find? (fun (tag,_,_) => tag.text == "Ok")
+    | problem site "S_MATCH" "resident match lacks success"
+  let #[name] := names | problem site "S_MATCH" "resident success requires one lexical binder"
+  unless fact.binder == name.toSite.key do problem name.toSite "S_RESOURCE" "resident binder certificate differs"
+  mark site yes
+  jump site ready
+  mark site cleanup
+  emit site ["drop",resident]
+  emit site ["drop",adapter]
+  jump site outer
+  mark site ready
+  modify fun b => {b with ownerFailure := some cleanup}
+  let alive <- withScope do
+    bind name {name := resident,kind := .place,immutable := true,type := some (.named role)}
+    block body
+  unless alive do problem site "S_RESOURCE" "resident success must fall through"
+  emit site ["drop",resident]
+  emit site ["drop",adapter]
+  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,
+    ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
+  jump site done_
+  mark site no
+  emit site ["drop",adapter]
+  let some (_,errors,body) := arms.find? (fun (tag,_,_) => tag.text == "Err")
+    | problem site "S_MATCH" "resident match lacks refusal"
+  let some refused := p.err.singleton | problem site "S_LIBRARY" "resident refusal requires a singleton"
+  discard <| withScope do
+    for name in errors do bindField name err #[toString refused]
+    block body
+  mark site done_
+  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,
+    ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
+  return true
+
 /-- Settle only the owners explicitly marked by a using scope, innermost first.
     The carried error is updated only by a failing replacement terminal. -/
 private def returnError (publish : Site → Value → Emit Unit) (s : Site) (error : Value) : Emit Unit := do
@@ -366,7 +431,11 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
   let c ← read
   match st with
   | .matchValue t e arms =>
-    let some ty ← typeOf? e | return none
+    if let .call target _ := e then
+      if let some p := c.providers[target.text]? then
+        if let some loan := p.resident then
+          return some (<- matchResident eval block t.toSite e p loan arms)
+    let some ty <- typeOf? e | return none
     if (coreType? c.types ty).isSome then return some (← matchOwner eval block t.toSite e ty arms)
   | .usingOwner policy n e =>
     let some resultTy@(.result good bad) ← typeOf? e | problem n.toSite "S_SCOPE" "expected an acquisition Result"

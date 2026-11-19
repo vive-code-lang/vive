@@ -35,7 +35,7 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
     Ownership.ProductBodies.admit headers units
   let (types,providers) ← Provider.prepareModule units headers provider externals
   if !types.resources.isEmpty then Ownership.Product.admit types providers units
-  let checked ← Effects.check (← Elaboration.checkPrepared units types externals publicNames) publicNames
+  let mut checked <- Effects.check (<- Elaboration.checkPrepared units types externals publicNames) publicNames
   Profiles.checkSigned checked provider.isSome
   Concurrency.validate checked
   let mut ownership := #[]
@@ -45,6 +45,15 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
       if plan.stored.isSome then names.insert name else names
     let phasePermission := Ownership.Iteration.classify units checked.types providers
     ownership <- Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner storedProviders phasePermission failureScopes
+    let mut roots : Std.HashSet String := {}
+    for plan in ownership do
+      for (_,function) in plan.functions do
+        roots := function.residentRoots.fold (fun found name => found.insert name) roots
+    unless roots.isEmpty do
+      Elaboration.Templates.checkPure checked.types checked.functions roots "resident scalar work"
+    checked := {checked with functions := checked.functions.map fun fn =>
+      let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
+      {fn with residentSites := sites.getD {}}}
   let scopeCost ← Ownership.scopeCost units checked ownership
   return {units, checked, providers, ownership, scopeCost}
 
