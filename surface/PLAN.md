@@ -1225,7 +1225,7 @@ no second runtime or fresh full is claimed. Public Search/find/get stays unchang
 
 [Qualification](tests/resources/resident-copied-returns/QUALIFIED.md) separates exact production adoption, reused main cases and new selected-guard inputs.
 
-## Current checkpoint: copied resident record results
+## Delivered: copied resident record results
 
 S-LOAN-006 permits validated scalar-leaf record results, including nested
 records, under the same S005 exact retained-view return certificate. Nonzero
@@ -1244,6 +1244,27 @@ Build and 25 focused methods exit 0. Runtime/supervisor exit 0 in 19.164 seconds
 All 12 owned ELF hosts retired: 638976 allocated bytes (603472 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean cache.
 
 [Qualification](tests/resources/resident-record-returns/QUALIFIED.md) distinguishes input-tuple reuse from new record behaviors.
+
+## Current checkpoint: copied std.deque lookup
+
+std.deque.get adds a Source copied-word lookup using private DequeWord/
+deque_word over genuine deque_get[word]. Existing catalog resident/copy-return
+certificates close resident/adapter before publication. Earlier eight public
+contracts and all compiler/Core/lowerer/ABI permissions remain unchanged.
+No rebuild; editorial D326/C338.
+
+Source/Core preflight and 14 focused methods exit 0. Runtime/supervisor exit 0 in 83.587 seconds: 44 commands, 32 Reference and 96 native observations, four maps and 12 retired hosts; ordinary O0/O2 completes before ASan+UBSan. All eight original deque input/output case objects are reused with zero new contexts/oracles. First/last/end/MAX/empty reads, front99 mutation/readback/restore and saved-copy checks preserve the original ring/order/allocation/refusal/finalization tuples. Actual catalog/plan checks establish exact deq loan origin, retained inputs and fresh success refword; private DequeWord/producer and the previous eight public contracts stay hidden/unchanged as applicable. Public get adds only a copied Value/Empty query; existing resident/certified copied-return logic closes references before publication. Compiler tools are unchanged and not rebuilt; no Core/lowerer/ABI/general borrowing/native owner API, fresh full/performance/size/token or lifetime theorem is claimed.
+
+| Material | Revision |
+| --- | --- |
+| Frozen lookup packet | `866c5172629344388bf44b7b8e82643abfccce55` |
+| Source library adoption | `ab58c2bcc582f39e0782cefc1d4c3c5812c45d6a` |
+| Unchanged compiler tools | `588ee8bc84df75f6cb40571649d8292e53c4c1b7` |
+| Runtime source | `1bda21a57035535610fec456bc7613b52d439c53` |
+
+All 12 owned ELF hosts retired: 2232320 allocated bytes (2200240 logical bytes) recovered. This Source-only cohort created no Cargo output or compiler rebuild; retain the active Lean cache.
+
+[Qualification](tests/stdlib/deque-get/QUALIFIED.md) keeps exact catalog/copying scope and eight reused cases distinct from old cohorts.
 
 ## Current accumulated regression
 
@@ -1290,4 +1311,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Validate a Source-only std.deque.get using a private lexical word resident over the genuine deque_get[word] contract. Preserve baseline refusal if an existing gate differs; do not bypass catalog/origin/lifetime checks or invent a new compiler grant.
+Prepare a bounded Source hashmap facade over actual checked Core init/len/capacity/release/insert contracts. Freeze exact APIs and independent behavior first; preserve existing owner/custody/catalog rules without a new permission or machine change.
