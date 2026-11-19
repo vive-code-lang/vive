@@ -5929,3 +5929,5 @@ Interface review at `4d4c7be77bb1e3b0073dff921e95ca484d1cb8d1`: Review S-LOAN-00
 Interface review at `caeb786abc4f506c386e0b406a80adf5dadf6084`: Review Source-only private resident std.vector.find implementation, preserved public contracts and frozen API/native controls
 
 Interface review at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`: Review additive Source boolean vector APIs, exact predecessor contracts and separate genuine Core-refusal controls
+
+Interface review at `1af1dffd05fea286538d73c0832d43c98768a690`: Review S-ITER-005 real-body count cap projection, preserved explicit global caps, genuine raw minimum fence and reused transfer controls

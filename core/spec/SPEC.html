@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.323 / contract 335<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/fbb9ebe6916005e8bbb84a019bc2864ac4124b63">fbb9ebe</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.324 / contract 336<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1af1dffd05fea286538d73c0832d43c98768a690">1af1dff</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -1022,7 +1022,8 @@ Core operation, checked declaration schema, public ABI or native-proof boundary.
 (and S-ITER-004's separately admitted retained-view helpers) over opaque resource
 families under S-MODULE-005, including helpers declared
 by an importing module. Distinct families may be used sequentially under Surface's
-unchanged one-live-owner count limit; equal Core layout grants no Source
+one-live-owner cap inside actual counted bodies; S-ITER-005 separately scopes
+that cap away from non-count callers. Equal Core layout grants no Source
 nominal equality. Surface rechecks complete
 module authority and exact continuing owner custody before emitting existing
 Core control flow and calls. Public helper visibility grants no private Core
@@ -2239,9 +2240,10 @@ occur only after resident/adapter closure. Public Search/find/get contracts and
 get's vector_read_word mapping remain unchanged. All eight original find inputs
 are reused, with zero new independent contexts; their earlier qualification keeps
 its own pins. This is Source-only use of existing permission, not a new rule.
-Production retains while: introducing count in imported std.vector currently
-selects whole-graph count restrictions and a one-owner budget that would constrain
-existing two-owner clients. Per-function profile scoping remains future work.</p>
+Production retains while. At that study's revision, imported count selected a
+global one-owner budget constraining two-owner clients. S-ITER-005 now scopes
+only that restrictive budget to actual counted bodies; global lexical count
+restrictions remain, and full per-function profile selection is future work.</p>
 <p>The module additionally provides
 <code>contains(view vec:Vector,key:Value)-&gt;Result[Bool,Refused]</code> and
 <code>is_empty(view vec:Vector)-&gt;Result[Bool,Refused]</code> as ordinary Source wrappers.
@@ -2256,8 +2258,8 @@ find contexts (zero new normal inputs) from four NEW normal/refusal scenarios
 using a genuine checked Core len-refusal fixture. The latter has Source/Core/
 Reference scope only, with no native refusal observation claimed. No compiler,
 Core, ABI, grammar or language permission change is introduced; this is additive
-Source library API. Production retains while to preserve current two-owner-client
-compatibility under the whole-graph count-profile limit.</p>
+Source library API. Production still uses while; S-ITER-005 separately localizes
+the former global count owner cap without removing lexical graph restrictions.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-library-026">S-LIBRARY-026</a> admits exactly
 named scalar value inputs beside S024's single ordinary word-buffer resource view;
 S-LIBRARY-029 separately extends the eligible ordinary carrier classification.
@@ -6616,6 +6618,30 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <tr>
 <td><a href="../../surface/tests/stdlib/vector-bool-queries/refusal/provider.vive">surface/tests/stdlib/vector-bool-queries/refusal/provider.vive</a></td>
 </tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/RawCaps.lean">surface/tests/iteration/function-count-owner-limit/RawCaps.lean</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/candidate/bag.vive">surface/tests/iteration/function-count-owner-limit/candidate/bag.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/candidate/entry.vive">surface/tests/iteration/function-count-owner-limit/candidate/entry.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/control/bag.vive">surface/tests/iteration/function-count-owner-limit/control/bag.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/control/entry.vive">surface/tests/iteration/function-count-owner-limit/control/entry.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/fences/bag.vive">surface/tests/iteration/function-count-owner-limit/fences/bag.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/fences/count-one-owner-control.vive">surface/tests/iteration/function-count-owner-limit/fences/count-one-owner-control.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive">surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end -->
@@ -6660,6 +6686,20 @@ instruction, callable signature, resource rule or host authority. The instructio
 budget remains unchanged; fewer generated lines may avoid that implementation
 limit, and fixed Reference-fuel outcomes need not be identical. The independent
 guarded baseline and changed-output qualification remain separate evidence.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-iter-005">S-ITER-005</a> projects an admitted
+restrictive count cap C only onto actual count-bearing function bodies, including
+checked closed numeric instances. Their effective limit is min(global G,C);
+non-count callers retain G even when they call a counted helper. Facts are
+recomputed from each actual statement body, not names/cached flags or transitive
+callee classification. Without restrictive C, the existing global limit applies.</p>
+<p>Normal Frontend G=4 and profile-relative C preserve the existing standalone
+implicit four-owner count route and opaque/imported count cap1. The special
+single-count-owner failure route still has global G=1. Explicit raw limits cannot
+be raised by C, even if C&gt;G. Global count lexical/family/mode/scope/pending and
+all backedge/provider/readonly rules remain unchanged; this is not whole-profile
+reachability selection. The <a href="../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md">cap cohort</a> records actual refusal
+fences separately from ten reused runtime contexts. No Model/lowering/Core/ABI,
+count semantics, native theorem or performance change is introduced.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-iter-004">S-ITER-004</a> extends the bounded
 opaque-module count-helper gate from retained edit to one retained ordinary view
 formal. Existing canonical family/finalizer/signature/partition/scope/budget and
@@ -6677,7 +6717,8 @@ Original edit-count and while-search pins remain separate.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-iter-002">S-ITER-002</a> composes its existing
 count AST with ordinary synchronous Source owners and selected consuming
 terminals. Its standalone implicit one-family extension admits up to four;
-explicit-instance and imported opaque count graphs retain one. The new
+explicit-instance and imported opaque counted functions retain one; S-ITER-005
+separately preserves the ordinary budget of non-count callers. The new
 <a href="../../surface/tests/resources/count-four/CONTRACT.md">counted packet</a> has frozen independent histories and passes 24 Reference/48 native observations
 at <code>330b8ab8a</code>,159 expected statuses and runner/supervisor exit0. A separately
 admitted route mutation keeps values/custody but fails exact events. Exact continuing custody, terminal function exits, zero-trip cleanup
@@ -7385,5 +7426,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: fbb9ebe6916005e8bbb84a019bc2864ac4124b63 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 1af1dffd05fea286538d73c0832d43c98768a690 -->
 </body></html>

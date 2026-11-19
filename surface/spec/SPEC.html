@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.323 / contract 335<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/fbb9ebe6916005e8bbb84a019bc2864ac4124b63">fbb9ebe</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.324 / contract 336<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1af1dffd05fea286538d73c0832d43c98768a690">1af1dff</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -1357,6 +1357,37 @@ uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
 compilation remains unqualified. Earlier receipts and failures retain their own
 pins. That historical receipt does not qualify the later owner/count extension.
 No token, speed, deployment-size or native-theorem claim follows.</p>
+<p><a id="s-iter-005"></a>
+<strong>S-ITER-005 - Count owner caps belong to counted functions.</strong> Global lexical
+count admission remains unchanged. After that admission, a restrictive count
+owner cap C applies only to a function whose own actual statement body contains
+count syntax, including nested bodies. Its effective ordinary limit MUST be
+min(G,C), where G is the explicit global ordinary limit; a non-count function
+retains G. With no restrictive C, the existing G applies. A call to a counted
+helper does not itself make the caller counted. Original declarations and checked
+closed numeric instances MUST derive this fact from their actual bodies; names,
+reachability guesses or cached count flags cannot waive the cap.</p>
+<p>The normal Frontend uses its existing ordinary base G=4 and separately carries
+the old admitted profile limit as restrictive C when applicable. The existing
+single-count-owner failure-scope route deliberately keeps global G=1. Raw explicit
+Pipeline/Ownership limits remain maxima: optional C can only narrow G, including
+when C&gt;G. There is no new CLI/provider override. Existing additional restrictive
+function limits remain in force. The count cap is profile-relative, not always
+one: the standalone implicit four-owner count profile keeps its existing budget;
+opaque/imported counted helpers retain their one-owner cap.</p>
+<p>A non-count two-owner caller may therefore call a valid readonly counted helper
+without inheriting that helper's one-owner cap. A counted function cannot gain a
+second live owner where its C=1, even before the loop or on zero-trip paths.
+Canonical families, complete module/unused-body admission, explicit finalizers,
+pending/mode/scope/acquisition rules, stored sums, loop custody and compiler budgets
+are unchanged. This does not solve function-local or reachable lexical profile
+selection; it localizes only the existing owner-budget projection.</p>
+<p>The <a href="../tests/iteration/function-count-owner-limit/QUALIFIED.md">independent cap qualification</a> separates real counted-function
+and raw-global-cap refusal fixtures from ten exact reused retained-forwarder
+runtime histories (zero new runtime contexts). Source count syntax, immutable
+cursor/bound, provider retention, readonly/resident rules, lowering and Core/native
+ABI remain unchanged. No wider counted-owner, native theorem, performance/size/
+token or full-range claim follows.</p>
 <p><a id="s-iter-004"></a>
 <strong>S-ITER-004 - Bounded count helpers retain readonly resource formals.</strong> The
 opaque-module count composition of S-ITER-002 MAY use one ordinary explicit view
@@ -1416,9 +1447,10 @@ private Source resource family and a checked consuming terminal. Implicit bindin
 uses an opaque nongeneric unanchored Core nominal. The R3 development extension
 also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
 instances; it does not add general Source generics or new owner transport.
-Up to four Source owners may be live only in the standalone implicit ordinary
-one-family profile. Explicit-instance graphs and the opaque-module composition
-below retain their one-live-owner budgets. All acquisitions remain outside active
+Among actual counted functions, up to four Source owners may be live only in
+the standalone implicit ordinary one-family profile. Explicit-instance and opaque-module counted functions
+retain their one-live-owner cap; S-ITER-005 projects that restrictive cap to actual
+counted bodies while preserving explicit global/failure limits. All acquisitions remain outside active
 loops; count/failure-scope composition follows S-OWNER-012: its all-marked count
 exception admits two to four markers; other scope graphs keep narrower limits. Private <code>edit</code> helpers retain their exact
 input on either ordinary outcome. The standalone profile keeps public boundaries
@@ -1444,10 +1476,11 @@ an importer may call only operations visible through the ordinary module rules.
 Public acquisition and consuming terminal declarations retain their existing module rules; resource-bearing
 helpers remain <code>surface_only</code>, never native owning entries. Aliases of the same
 module do not create a second resource family. Distinct canonical families MAY
-be used sequentially, but at most one Source owner may be live across the entire
-composition graph. The previous owner MUST be consumed before acquiring another,
-including when the next owner belongs to a different family. Equal Core layout
-MUST NOT unify Source nominals or grant another module's operations.</p>
+be used sequentially. Under S-ITER-005 the one-owner cap remains mandatory inside
+actual counted functions; non-count callers retain their ordinary global budget
+under the unchanged lexical family/module checks. A counted helper must settle
+its previous owner before another acquisition where that cap applies. Equal Core
+layout MUST NOT unify Source nominals or grant another module's operations.</p>
 <p>Complete original and linked module declaration partitions MUST be revalidated;
 a cached approval flag, missing group or omitted unused body cannot grant this
 profile. Defining-module-only bindings, closed nominal identity and ordinary
@@ -7326,9 +7359,10 @@ occur only after resident/adapter closure. Public Search/find/get contracts and
 get's vector_read_word mapping remain unchanged. All eight original find inputs
 are reused, with zero new independent contexts; their earlier qualification keeps
 its own pins. This is Source-only use of existing permission, not a new rule.
-Production retains while: introducing count in imported std.vector currently
-selects whole-graph count restrictions and a one-owner budget that would constrain
-existing two-owner clients. Per-function profile scoping remains future work.</p>
+Production retains while. At that study's revision, imported count selected a
+global one-owner budget constraining two-owner clients. S-ITER-005 now scopes
+only that restrictive budget to actual counted bodies; global lexical count
+restrictions remain, and full per-function profile selection is future work.</p>
 <p>The module additionally provides
 <code>contains(view vec:Vector,key:Value)-&gt;Result[Bool,Refused]</code> and
 <code>is_empty(view vec:Vector)-&gt;Result[Bool,Refused]</code> as ordinary Source wrappers.
@@ -7343,8 +7377,8 @@ find contexts (zero new normal inputs) from four NEW normal/refusal scenarios
 using a genuine checked Core len-refusal fixture. The latter has Source/Core/
 Reference scope only, with no native refusal observation claimed. No compiler,
 Core, ABI, grammar or language permission change is introduced; this is additive
-Source library API. Production retains while to preserve current two-owner-client
-compatibility under the whole-graph count-profile limit.</p>
+Source library API. Production still uses while; S-ITER-005 separately localizes
+the former global count owner cap without removing lexical graph restrictions.</p>
 <p><a id="s-library-026"></a>
 <strong>S-LIBRARY-026 - Nonescaping indexed word reads.</strong> The S024 checked resource-view
 adapter MAY additionally accept scalar value inputs. It MUST still admit exactly
@@ -8974,5 +9008,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: fbb9ebe6916005e8bbb84a019bc2864ac4124b63 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 1af1dffd05fea286538d73c0832d43c98768a690 -->
 </body></html>

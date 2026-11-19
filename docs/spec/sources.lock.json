@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "fbb9ebe6916005e8bbb84a019bc2864ac4124b63",
+  "reviewed_commit": "1af1dffd05fea286538d73c0832d43c98768a690",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3472,5 +3472,5 @@
       "path": "surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive"
     }
   ],
-  "review_reason": "Review additive Source boolean vector APIs, exact predecessor contracts and separate genuine Core-refusal controls"
+  "review_reason": "Review S-ITER-005 real-body count cap projection, preserved explicit global caps, genuine raw minimum fence and reused transfer controls"
 }
