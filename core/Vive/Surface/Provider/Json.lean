@@ -86,10 +86,80 @@ private def formal (j : Json) : Except String Formal := do
   return ⟨name, t, ← field j "entry", ← field j "ok", ← field j "err", ← opt j "loanFrom",
     ← opt j "loanFromAny", ← opt j "pairedFrom", ← opt j "valueInput"⟩
 
+/-- Saved declarations use the existing Core requirement projection. Unknown
+    fields cannot silently erase an authority restriction. -/
+private def requirementFields (j : Json) (fields : List String) : Except String Unit := do
+  let object <- j.getObj?
+  let allowed := fields ++ ["operation","location"]
+  unless Lean.RBNode.fold (fun ok key _ => ok && allowed.contains key) true object do
+    throw "unsupported checked Core requirement field"
+
+private def requirementType (j : Json) : Except String Core.Ty := do
+  let ty <- typeOfJson j
+  unless j == typeJson ty do throw "malformed checked Core requirement type"
+  return ty
+
+private def requirementTypes (j : Json) : Except String (List Core.Ty) := do
+  let types : List Json <- field j "types"
+  types.mapM requirementType
+
+private def requirementApplication (j : Json) : Except String Core.Requirements.Application := do
+  let object <- j.getObj?
+  unless Lean.RBNode.fold (fun ok key _ => ok && ["procedure","types"].contains key) true object do
+    throw "unsupported checked Core requirement application field"
+  let name : String <- field j "procedure"
+  unless validName name do throw "invalid checked Core requirement procedure"
+  let types <- requirementTypes j
+  return .mk name types
+
+private def requirementProperty : String -> Option Core.Requirements.Property
+  | "dispose" => some .dispose | "mobile" => some .mobile
+  | "sharedElement" => some .sharedElement | "key" => some .key
+  | "ord" => some .order | "copy" => some .duplicate | "forget" => some .forget
+  | _ => none
+
+private def requirement (j : Json) : Except String Core.Requirements.Use := do
+  let kind : String <- field j "kind"
+  let location : String := (<- opt j "location").getD ""
+  let description : String := (<- opt j "operation").getD "checked projection"
+  let origin : Core.Requirements.Origin <-
+    if description.startsWith "call '" && description.endsWith "'" then do
+      let name := description.drop 6 |>.dropRight 1
+      unless validName name do throw "invalid checked Core requirement origin"
+      pure (.call name)
+    else pure (.direct description)
+  if kind == "selectedCall" then
+    requirementFields j ["kind","procedure","types"]
+    let name : String <- field j "procedure"
+    unless validName name do throw "invalid checked Core requirement procedure"
+    let types <- requirementTypes j
+    let application : Core.Requirements.Application := .mk name types
+    -- The wire intentionally hides this selected body's private goal. Keep
+    -- its reported call opaque; it must never become a property discharge.
+    return .mk (.binding name types) location origin (some application)
+  if kind == "binding" then
+    requirementFields j ["kind","method","types"]
+    let name : String <- field j "method"
+    unless validName name do throw "invalid checked Core requirement method"
+    let types <- requirementTypes j
+    return .mk (.binding name types) location origin none
+  let some property := requirementProperty kind
+    | throw s!"unsupported checked Core requirement kind '{kind}'"
+  requirementFields j (if kind == "dispose" then ["kind","type","ifFault"] else ["kind","type"])
+  let ty <- requirementType (<- j.getObjVal? "type")
+  if let some condition := optionalField j "ifFault" then
+    let application <- requirementApplication condition
+    return .mk (.disposeOnFault application ty) location origin none
+  return .mk (.property property ty) location origin none
+
 private def proc (j : Json) : Except String Procedure := do
   let rows : List Json ← field j "formals"
   let formals ← rows.mapM formal
   unless (formals.map (·.name)).Nodup do throw "duplicate Core formal name"
+  let rawRequirements : List Json <- match optionalField j "requirements" with
+    | none => pure []
+    | some _ => field j "requirements"
+  let requirements <- rawRequirements.mapM requirement
   let family : Option String ← match optionalField j "finiteDomains" with
     | none => pure none
     | some v => do
@@ -101,6 +171,7 @@ private def proc (j : Json) : Except String Procedure := do
     keyParams := ← field j "keyParams"
     orderParams := ← field j "orderParams"
     formals
+    requirements
     floatParam? := family }
 
 def nominalOfJson (j : Json) : Except String Nominal := do

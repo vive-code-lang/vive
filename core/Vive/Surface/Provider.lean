@@ -8,14 +8,26 @@ def Catalog.select (c : Catalog) (name : String) (types : Array Core.Ty := #[]) 
     Except String (String × Procedure) := do
   if name == "surface_export" then throw s!"{name}: reserved generated entry"
   let p ← c.findProcedure name
-  unless p.keyParams.isEmpty && p.orderParams.isEmpty && p.floatParam?.isNone do
+  unless p.orderParams.isEmpty && p.floatParam?.isNone do
     throw s!"{name}: constrained Core families require a separate binding"
   unless p.params.length == types.size && types.all (· == .word) do
     throw s!"{name}: supply exactly its explicit Core word type arguments"
-  if types.isEmpty then return (name,p)
   let substitution := p.params.zip types.toList
+  for bound in p.keyParams do
+    let some actual := substitution.lookup bound
+      | throw s!"{name}: key bound names an unknown type parameter '{bound}'"
+    let _ <- (Core.Requirements.Property.check .key [] actual).mapError
+      (fun why => s!"{name}: {why}")
+  if types.isEmpty then return (name,p)
+  -- Only unconditional properties of actual word parameters are discharged.
+  -- Conditional, nominal, method and protocol uses remain verbatim.
+  let requirements := p.requirements.filter fun use =>
+    !(use.selectedBody.isNone && (match use.goal with
+      | .property kind (.var parameter) => (substitution.lookup parameter).any fun actual =>
+          actual == .word && (Core.Requirements.Property.check kind [] actual).isOk
+      | _ => false))
   let target := name ++ "<" ++ String.intercalate "," (types.toList.map (·.spelling)) ++ ">"
-  return (target, {p with params := [], formals := p.formals.map fun f => {f with ty := f.ty.subst substitution}})
+  return (target, {p with params := [], keyParams := [], requirements, formals := p.formals.map fun f => {f with ty := f.ty.subst substitution}})
 
 def matchInputs (target : String) (formals : Array Formal) (args : Array (String × Core.Ty)) :
     Except String (Array Nat) := do
