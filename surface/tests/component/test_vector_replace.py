@@ -63,6 +63,37 @@ class VectorReplace(unittest.TestCase):
             'ok': ['vec:Vector<word>', 'index:word', 'item:word', 'old:word'],
             'err': ['vec:Vector<word>', 'index:word', 'item:word']})
 
+    def test_literal_value_inputs_admit_when_actual_Core_can_write_back(self):
+        source = """module literal_replace; import std.vector as v;
+pub run()->Result[v.Value,v.Empty] {
+  match v.init(1) {
+    Err(_) => { return Err(0); }
+    Ok(vec) => {
+      match v.push(vec,11) {
+        Err(_) => { closed:=v.release(vec); return Err(0); }
+        Ok(_) => {}
+      }
+      result:=v.replace(vec,0,7);
+      closed:=v.release(vec);
+      return result;
+    }
+  }
+}
+"""
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/vector.vive')
+            provider = self.provider(CORE, root)
+            checked = load(root/'caller.vive', provider, source=source)
+            for mode in ('inline', 'shared'):
+                with self.subTest(mode=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    path = root/(mode+'.vive')
+                    path.write_text(core)
+                    self.core_admits(path)
+
     def test_Source_API_and_postcall_scalars_in_both_Core_modes(self):
         self.assertEqual(LIBRARY.read_bytes(), (PACKET/'std/vector.vive').read_bytes())
         with tempfile.TemporaryDirectory() as temporary:

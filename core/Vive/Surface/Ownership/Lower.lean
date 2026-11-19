@@ -36,7 +36,8 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
         let child <- vacant f.ty.spelling
         emit s ["ref.local",child,src]
         homes := homes.push child
-      else if f.ty == .word && f.valueInput? != some true then
+      -- A val header is not a verified read-only Core effect summary.
+      else if f.ty == .word then
         let dst ← slot
         moveTo s dst src
         homes := homes.push dst
