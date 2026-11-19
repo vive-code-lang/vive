@@ -1,0 +1,28 @@
+{
+  "schema": "std-vector-find-resident-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "fd4843b91c794b69885b8109e2e46e4d0bffe50b1673acf6e70c0a02d7bfe115",
+    "control/std/vector.vive": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+    "candidate/application.vive": "fd4843b91c794b69885b8109e2e46e4d0bffe50b1673acf6e70c0a02d7bfe115",
+    "candidate/std/vector.vive": "9dac013cc13958e7db6c5aa421cb5305eea116315c15005d6768d2704423e48b",
+    "CASES.json": "f68fc222493cfbbd678dbea5e3104511ddabbd5325e31738a9e5e5f409f9783b",
+    "REUSE.json": "2399024224021c493c5c314f2bd4ef795f0a54c9a04ba535f7ab9232a8bfe3ab"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "reuse_packet": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "old_case_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "old_case_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "production_path": "surface/std/vector.vive",
+  "production_control_revision": "f8d00b397050fe477bb63d382c6abf8ec430762b",
+  "production_control_sha256": "14e6dc5c3d24ba2fa6fc30e1ba6e3fde1a238e8bb8f23984baac2c55676d9867",
+  "production_candidate_sha256": "9dac013cc13958e7db6c5aa421cb5305eea116315c15005d6768d2704423e48b",
+  "compiler_tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+  "native_gate": "All ordinary O0/O2 checks first, then separate O1 ASan+UBSan; no silent fallback.",
+  "no_compiler_execution": true
+}

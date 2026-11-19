@@ -1,0 +1,11 @@
+{
+  "schema": "std-vector-find-resident-reuse-1",
+  "original_revision": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "original_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "original_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "case_objects_unchanged": true,
+  "root_application_bytes_unchanged": true,
+  "difference": "Only private implementation of existing std.vector.find changes from copied get to scoped find_word resident read. Public get/Search/find contracts and all original physical observers remain unchanged."
+}
