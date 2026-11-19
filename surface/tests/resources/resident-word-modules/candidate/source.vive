@@ -1,0 +1,40 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module module_resident_word_queries;
+import std.vector as v;
+domain Small = 0..7;
+pub domain Code = 0..1099511627775;
+pub sum Report { Observed(v.Value,v.Value,Code), Missing(Code), Refused, OperationRefused, Invalid }
+
+pub run(cap:v.Count,item:v.Value,index:v.Count,replacement:v.Value)->Report {
+  match v.init(cap) {
+    Err(_) => { return Refused(); }
+    Ok(vec) => {
+      if cap!=0 {
+        match v.push(vec,item) { Err(_) => { closed:=v.release(vec); return OperationRefused(); } Ok(_) => {} }
+      }
+      saved:v.Value := 0;
+      repeated:v.Value := 0;
+      match v.snapshot(vec,index,cap) {
+        Ok(value) => { saved=value; repeated=value; }
+        Err(_) => {
+          contents:Code := 1;
+          while true { match v.pop(vec) { Err(_) => { break; } Ok(value) => { contents=contents*257+Code(value); } } }
+          closed:=v.release(vec);
+          return Missing(contents);
+        }
+      }
+      if saved!=repeated || saved!=item { closed:=v.release(vec); return Invalid(); }
+      if cap==4 { checked:=Small(saved); }
+      match v.replace(vec,index,replacement) {
+        Err(_) => { closed:=v.release(vec); return Invalid(); }
+        Ok(old) => { if old!=saved { closed:=v.release(vec); return Invalid(); } }
+      }
+      after:v.Value := 0;
+      match v.get(vec,index) { Err(_) => { closed:=v.release(vec); return Invalid(); } Ok(value) => { after=value; } }
+      contents:Code := 1;
+      while true { match v.pop(vec) { Err(_) => { break; } Ok(value) => { contents=contents*257+Code(value); } } }
+      closed:=v.release(vec);
+      return Observed(saved,after,contents);
+    }
+  }
+}
