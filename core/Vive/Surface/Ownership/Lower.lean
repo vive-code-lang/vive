@@ -23,6 +23,7 @@ private def removeDuty (place : String) : Emit Unit := do
 private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     (yes no : String) : Emit (Array String) := do
   let mut homes := #[]
+  let mut wordViews : Array (Prod String String) := #[]
   for (f,i) in p.formals.zipIdx do
     if let some pos := p.inputs.toList.idxOf? i then
       let src := values[pos]!
@@ -36,6 +37,16 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
         let child <- vacant f.ty.spelling
         emit s ["ref.local",child,src]
         homes := homes.push child
+      else if p.wordViews.contains i then
+        unless p.resident.isSome && p.wordViews.size == 1 && f.ty == .ref .word &&
+            f.entry && f.ok && f.err && !Provider.hasLoan f do
+          problem s "S_LIBRARY" "invalid checked scalar word reference adapter"
+        let home <- slot
+        moveTo s home src
+        let child <- vacant f.ty.spelling
+        emit s ["ref.local",child,home]
+        homes := homes.push child
+        wordViews := wordViews.push (child,home)
       -- A val header is not a verified read-only Core effect summary.
       else if f.ty == .word then
         let dst ← slot
@@ -43,7 +54,19 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
         homes := homes.push dst
       else homes := homes.push src
     else homes := homes.push (← vacant f.ty.spelling)
-  emitInvocation s p.callee homes.toList (.branch yes no)
+  if wordViews.isEmpty then emitInvocation s p.callee homes.toList (.branch yes no)
+  else
+    let accepted <- fresh
+    let refused <- fresh
+    emitInvocation s p.callee homes.toList (.branch accepted refused)
+    -- The result borrows only the ordinary parent, never this key snapshot.
+    -- Close the scalar reference before either Source arm or its guards run.
+    for (label,next) in [(accepted,yes),(refused,no)] do
+      mark s label
+      for (child,home) in wordViews.reverse do
+        emit s ["drop",child]
+        emit s ["drop",home]
+      jump s next
   return homes
 
 /-- Supply a raw finalizer on exactly one physical edge. A refused finalizer

@@ -272,16 +272,29 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         unless item.ty == .ref .word && item.ok && !item.err && item.loanFrom == some reference.name &&
             item.loanFromAny?.isNone && item.pairedFrom?.isNone do
           fail "resident output requires one fresh success-only ref<word> of the exact parent"
+        let wordReferences := fs.zipIdx.filter (fun (formal,_) => formal.entry && formal.ty == .ref .word)
+        unless wordReferences.size <= 1 do fail "resident producers admit one scalar word reference input"
         unless fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f &&
-            (f.ty == .ref carrier || f.ty == .word))) do fail "resident inputs must be retained references and words"
+            (f.ty == .ref carrier || f.ty == .word || f.ty == .ref .word))) do
+          fail "resident inputs must be retained references and words"
+        let mut actuals : Array (Prod String Core.Ty) := #[]
+        let mut wordViews : Array Nat := #[]
+        for ((name,ty),i) in sig.params.zipIdx do
+          if i == sourceIndex then actuals := actuals.push (reference.name,.ref carrier)
+          else if let some (formal,physicalIndex) := wordReferences.find? (fun (formal,_) => formal.name == name) then
+            unless (env.domain ty).isSome && sig.modes[i]? == some .value &&
+                fn.params[i]?.any (fun parameter => parameter.type.isSome) do
+              fail "resident word references require an explicit numeric value parameter"
+            actuals := actuals.push (name,formal.ty)
+            wordViews := wordViews.push physicalIndex
+          else actuals := actuals.push (name,.word)
         let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
-        let mapping <- (matchInputs callee fs (sig.params.mapIdx fun i (name,_) =>
-          if i == sourceIndex then (reference.name,.ref carrier) else (name,.word))).mapError diagnostic
+        let mapping <- (matchInputs callee fs actuals).mapError diagnostic
         if types.residents.contains good then fail "a resident role requires exactly one producer"
         let roleInfo := ResidentRole.mk parent d.name.text sourceIndex
         types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
         let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
-        plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
+        plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],wordViews,resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
     unless types.residents.contains role.name.text do
       failAt sources[0]!.1 role.name.toSite "S_LIBRARY" "resident role lacks a checked producer"
   let contains := fun (ty : Ty) => types.residents.contains ty.spelling ||

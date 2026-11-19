@@ -23,6 +23,7 @@ def CallPlan.toJson (plan : CallPlan) : Json := Id.run do
   return obj <| [("callee",Lean.toJson plan.callee),("formals",.arr formals),("inputs",Lean.toJson plan.inputs),
     ("ok",edge plan.ok),("err",edge plan.err),("stored",stored.getD .null)] ++
     (if plan.ownerViews.isEmpty then [] else [("ownerViews",Lean.toJson plan.ownerViews)]) ++
+    (if plan.wordViews.isEmpty then [] else [("wordViews",Lean.toJson plan.wordViews)]) ++
     (match plan.resident with
       | none => []
       | some r => [("resident",obj [("role",Lean.toJson r.role),("parentInput",Lean.toJson r.parentInput),

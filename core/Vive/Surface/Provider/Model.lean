@@ -79,6 +79,9 @@ structure CallPlan where
   inputs : Array Nat := #[]
   /-- Checked call-scoped references opened over the original Source owners. -/
   ownerViews : Array Nat := #[]
+  /-- One retained readonly word reference adapted from a copied numeric input.
+      Only a checked resident mapping may populate this physical index. -/
+  wordViews : Array Nat := #[]
   resident : Option ResidentPlan := none
   ok : EdgePlan := {}
   err : EdgePlan := {}
