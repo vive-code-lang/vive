@@ -16,6 +16,23 @@ structure FunctionType where
   effects : Array String := #[]
   deriving Inhabited, Repr
 
+/-- Private resident roles have an exact Source parent and one checked producer.
+    They are not ordinary owner/finalizer mappings. -/
+structure ResidentRole where
+  parent : Ty
+  producer : String
+  parentInput : Nat
+  deriving Inhabited
+
+/-- Filled by the ownership walk, after resolving an actual live parent DutyId.
+    The first profile admits only original named duties (.inl origin). -/
+structure ResidentSite where
+  producer : String
+  role : String
+  parent : Prod Nat Nat
+  binder : Prod Nat Nat
+  deriving Inhabited
+
 structure TypeEnv where
   domains : Std.HashMap String NumericDomain := {}
   records : Std.HashMap String (Array (String × Ty)) := {}
@@ -25,10 +42,17 @@ structure TypeEnv where
   ownerTypes : Std.HashMap String String := {}
   pendingRoots : Std.HashMap String String := {}
   privateCarriers : Std.HashMap String String := {}
+  residents : Std.HashMap String ResidentRole := {}
+  residentProducers : Std.HashMap String String := {}
   contextualPositions : Bool := true
   hosts : Std.HashMap String (Array (String × Ty)) := {}
   signatures : Std.HashMap String FunctionType := {}
   deriving Inhabited
+
+def TypeEnv.hasResident (env : TypeEnv) : Ty -> Bool
+  | .named n => env.residents.contains n
+  | .result a b => env.hasResident a || env.hasResident b
+  | _ => false
 
 def TypeEnv.domain (e : TypeEnv) : Ty → Option NumericDomain
   | .named n => e.domains[n]?
@@ -128,6 +152,7 @@ structure CheckedFunction where
   calls : Array String := #[]
   effects : Array String := #[]
   templateOrigin : Option TemplateOrigin := none
+  residentSites : SiteMap ResidentSite := {}
   deriving Inhabited
 
 def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key

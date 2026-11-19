@@ -63,6 +63,14 @@ structure StoredVariant where
   copyable : Bool
   deriving Inhabited, Repr
 
+/-- Selected only from one real closed immutable-reference output frame. -/
+structure ResidentPlan where
+  role : String
+  parentInput : Nat
+  reference : Nat
+  output : Nat
+  deriving Inhabited, Repr
+
 /-- Source arguments are indexed in authored order; Core actuals are in formal order.
     Each ordinary exit keeps its own occupancy, payload and possible custody changes. -/
 structure CallPlan where
@@ -71,6 +79,7 @@ structure CallPlan where
   inputs : Array Nat := #[]
   /-- Checked call-scoped references opened over the original Source owners. -/
   ownerViews : Array Nat := #[]
+  resident : Option ResidentPlan := none
   ok : EdgePlan := {}
   err : EdgePlan := {}
   stored : Option StoredVariant := none

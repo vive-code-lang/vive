@@ -22,7 +22,11 @@ def CallPlan.toJson (plan : CallPlan) : Json := Id.run do
       ("ty",typeJson v.ty),("copyable",Lean.toJson v.copyable),("arms",.arr arms)]
   return obj <| [("callee",Lean.toJson plan.callee),("formals",.arr formals),("inputs",Lean.toJson plan.inputs),
     ("ok",edge plan.ok),("err",edge plan.err),("stored",stored.getD .null)] ++
-    (if plan.ownerViews.isEmpty then [] else [("ownerViews",Lean.toJson plan.ownerViews)])
+    (if plan.ownerViews.isEmpty then [] else [("ownerViews",Lean.toJson plan.ownerViews)]) ++
+    (match plan.resident with
+      | none => []
+      | some r => [("resident",obj [("role",toJson r.role),("parentInput",toJson r.parentInput),
+          ("reference",toJson r.reference),("output",toJson r.output)])])
 
 /-- In a saved projection the selected host schemas are authoritative. An unrelated
     nominal contributes only its name to the ambiguity check. -/

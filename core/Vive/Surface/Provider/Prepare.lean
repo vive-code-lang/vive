@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Provider
+import Vive.Surface.Resident.Syntax
 import Vive.Surface.Host
 import Vive.Surface.Operations.Duties
 import Vive.Surface.Ownership.Model
@@ -53,7 +54,7 @@ private def resourceTypes (c : Catalog) (env : TypeEnv) (decls : Std.HashMap Str
     Except String Owners := do
   let mut owners := seed
   for (name, drop?) in env.resources do
-    if owners.contains name then continue
+    if env.residents.contains name || owners.contains name then continue
     if let some drop := drop? then
       if let some decl := decls[drop]? then
         if let .function fn := decl.value then
@@ -229,6 +230,79 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
     else .words ok.size err.size
   bindCall c name types args shape
 
+/-- Establish private raw roles separately, never through ordinary ownerType. -/
+private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedModule))
+    (env : TypeEnv) (decls : Std.HashMap String Decl) : Except String (Prod TypeEnv Plans) := do
+  let candidates := sources.flatMap fun (_,m) => m.declarations.filter (Resident.candidateRole m.declarations)
+  if candidates.isEmpty then return (env,{})
+  let ordinary := {env with resources := env.resources.filter (fun _ finalizer => finalizer.isSome)}
+  let owners <- (resourceTypes c ordinary decls).mapError fun why =>
+    s!"{sources[0]!.1}:{sources[0]!.2.name.line}:{sources[0]!.2.name.column}: S_LIBRARY: {why}"
+  let mut types := env
+  let mut plans : Plans := {}
+  for role in candidates do
+    for (path,m) in sources do
+      for d in m.declarations do
+        let .function fn := d.value | continue
+        let some sig := env.signatures[d.name.text]? | continue
+        let .result (.named good) bad := sig.result | continue
+        if good != role.name.text then continue
+        let fail := fun (why : String) => failAt (α := Unit) path d.name.toSite "S_LIBRARY" why
+        let diagnostic := fun why => s!"{path}:{d.name.line}:{d.name.column}: S_LIBRARY: {why}"
+        unless !d.isPublic && !env.isScalar (.named good) && (fn.body matches .provider ..) &&
+            fn.typeParameters.isEmpty && fn.effects.isNone && sig.params.size == fn.params.size do
+          fail "resident producers require one private explicit provider prototype"
+        let #[((_,parent),sourceIndex)] := sig.params.zipIdx.filter (fun ((_,ty),_) => env.isResource ty)
+          | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one ordinary Source parent"
+        unless (env.resources[parent.spelling]?).any Option.isSome && sig.modes[sourceIndex]? == some .view do
+          fail "resident parent requires an ordinary finalized Source view"
+        for ((_,ty),i) in sig.params.zipIdx do
+          if i != sourceIndex then
+            unless env.isScalar ty && sig.modes[i]? == some .value do fail "resident extras require scalar values"
+        let carrier <- (physical env owners parent).mapError diagnostic
+        let _ <- (ownerType c carrier).mapError diagnostic
+        let (targetName,args) <- (target d fn.body).mapError diagnostic
+        let (callee,procedure) <- (c.select targetName args).mapError diagnostic
+        unless procedure.requirements.isEmpty do fail "resident producer requires no protocol authority"
+        let fs := procedure.formals.toArray
+        let #[(reference,referenceAt)] := fs.zipIdx.filter (fun (f,_) => f.entry && f.ty == .ref carrier)
+          | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one exact incoming reference"
+        let #[(item,itemAt)] := fs.zipIdx.filter (fun (f,_) => !f.entry)
+          | failAt path d.name.toSite "S_LIBRARY" "resident producer requires one fresh output"
+        unless item.ty == .ref .word && item.ok && !item.err && item.loanFrom == some reference.name &&
+            item.loanFromAny?.isNone && item.pairedFrom?.isNone do
+          fail "resident output requires one fresh success-only ref<word> of the exact parent"
+        unless fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f &&
+            (f.ty == .ref carrier || f.ty == .word))) do fail "resident inputs must be retained references and words"
+        let some refused := singleton env #[bad] | failAt path d.name.toSite "S_LIBRARY" "resident refusal requires a singleton"
+        let mapping <- (matchInputs callee fs (sig.params.mapIdx fun i (name,_) =>
+          if i == sourceIndex then (reference.name,.ref carrier) else (name,.word))).mapError diagnostic
+        if types.residents.contains good then fail "a resident role requires exactly one producer"
+        types := {types with residents := types.residents.insert good {parent,producer := d.name.text,parentInput := sourceIndex},
+          residentProducers := types.residentProducers.insert d.name.text good}
+        plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,
+          ownerViews := #[referenceAt],resident := some {role := good,parentInput := sourceIndex,reference := referenceAt,output := itemAt},
+          ok := {outputs := #[itemAt]},err := {singleton := some refused}}
+    unless types.residents.contains role.name.text do
+      failAt sources[0]!.1 role.name.toSite "S_LIBRARY" "resident role lacks a checked producer"
+  let contains := fun (ty : Ty) => types.residents.contains ty.spelling ||
+    (types.alternatives ty).any (fun (_,fields) => fields.any (fun f => types.residents.contains f.spelling))
+  for (path,m) in sources do
+    for d in m.declarations do
+      match d.value with
+      | .record fields =>
+        if fields.any (fun (_,r) => contains (types.resolve r)) then
+          failAt path d.name.toSite "S_RESOURCE" "resident roles cannot be stored in records"
+      | .sum variants =>
+        if variants.any (fun (_,fields) => fields.any (fun r => contains (types.resolve r))) then
+          failAt path d.name.toSite "S_RESOURCE" "resident roles cannot be stored in outcomes"
+      | .function _ =>
+        if let some sig := types.signatures[d.name.text]? then
+          if sig.params.any (fun (_,t) => contains t) || (contains sig.result && !plans.contains d.name.text) then
+            failAt path d.name.toSite "S_RESOURCE" "resident roles require a direct matched producer and cannot cross function boundaries"
+      | _ => pure ()
+  return (types,plans)
+
 /-- Owning variants bind only in their defining module. Public Source-only
     contracts use explicit targets; their owners must have matching visibility. -/
 private def localVariant (m : ParsedModule) (env : TypeEnv) (d : Decl)
@@ -251,7 +325,9 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
     for d in m.declarations do decls := decls.insert d.name.text d
   for (_,sig) in env.signatures do
     for (_,t) in sig.params do if let .host n := t then roots := roots.push n
-  let duties ← Operations.prepareDuties (some c) sources env
+  let (env,residents) <- prepareResidents c sources env decls
+  let operations := {env with resources := env.resources.filter (fun name _ => !env.residents.contains name)}
+  let duties <- Operations.prepareDuties (some c) sources operations
   let mut explicitResources : Std.HashSet String := {}
   for (resource,drop?) in env.resources do
     let some drop := drop? | continue
@@ -273,7 +349,7 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
     s!"{head.1}:{head.2.name.line}:{head.2.name.column}: S_TYPE: {why}"
   let env := {env with hosts := schemas, pendingRoots := duties.roots
                        ownerTypes := owners.fold (init := env.ownerTypes) fun m n t => m.insert n t.spelling}
-  let mut plans := duties.plans
+  let mut plans := residents.fold (init := duties.plans) fun found name plan => found.insert name plan
   for (path,m) in sources do
     for d in m.declarations do
       let .function fn := d.value | continue
