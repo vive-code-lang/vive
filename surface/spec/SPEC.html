@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.321 / contract 333<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d5144f0a6284ec9fa65e7994730a88930ee0cfea">d5144f0</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.322 / contract 334<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c">80b3b8d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -4243,6 +4243,35 @@ The earlier scalar replay is not relabeled as evidence for this combination.</p>
 <p>Cleanup follows dependencies. Reverse acquisition order is the ordinary nested case, not the definition for arbitrary graphs. Fallible cleanup must fit the enclosing outcome/effect contract. The library states whether failure consumes local custody, returns a retry owner or returns a pending obligation, and how primary and cleanup errors combine. S0 imposes no universal cleanup-error wrapper. The implemented bounded spelling
 below requires an explicit <code>keep</code> or <code>replace</code> policy and omits the acquisition
 <code>?</code>; the general spelling in this paragraph remains a candidate.</p>
+<p><a id="s-loan-003"></a>
+<strong>S-LOAN-003 - Repeated residents in an outer readonly while body.</strong> S001/S002's
+direct registered resident match MAY occur in the BODY of an outermost while
+loop when its sole live parent is an ordinary, policy-free, non-temporary retained
+duty belonging to the exact original explicitly typed Source view formal. Other
+inputs retain the existing scalar restrictions. The current duty state MUST match
+the loop's checked entry state. Actual catalog/producer, Source family/finalizer,
+module, call/binder and parent DutyId checks remain unchanged.</p>
+<p>This grants no direct resident-site permission in a loop header, nested loop
+body, count body, edit-formal or locally owned-parent loop. It does not infer an
+annotation or broaden count-profile authority. The immutable outer body context
+resumes after a nested scalar loop ends: a later outer-body match is distinct
+from a match inside that nested body.</p>
+<p>Each resident Ok arm MUST still fall through and contain no loop, return,
+break/continue, propagation, using, resource call, acquisition/task or nested
+loan. Numeric copies/guards and scalar branches remain S001's. Normal resident
+and adapter drops MUST precede subsequent loop work and every backedge. Producer
+Err closes only the adapter before its ordinary arm; a scan may then return a
+scalar prefix outside any live resident. Inside-arm trap settlement still closes
+resident/adapter before propagating to the owning caller's existing cleanup.
+No resident or borrowed descriptor is loop-carried, copied, stored, passed or
+returned. Complete emitted Core must check vacancy and parent lifetime per edge.</p>
+<p>The <a href="../tests/resources/resident-word-loops/QUALIFIED.md">scan qualification</a> has eight NEW independent contexts;
+it does not relabel the earlier snapshot/module cases. The view helper returns
+Result[Value,Value] for sum/prefix, and the caller may mutate only after it returns.
+Third-iteration guard failure occurs after two completed loan lifetimes, not an
+upfront check of all elements. No new Core/lowerer/ABI, iterator/escaping/generic
+loan, broad loop grant, termination, performance/size/token or native lifetime
+proof follows.</p>
 <p><a id="s-loan-002"></a>
 <strong>S-LOAN-002 - Module-private residents behind public copying wrappers.</strong> A Source
 library MAY keep S001's raw Cell role and explicit vector_get[word] producer
@@ -4270,9 +4299,10 @@ Core graph perform this work without new ownership, lowerer or Core operations.<
 <p>The <a href="../tests/resources/resident-word-modules/QUALIFIED.md">module qualification</a> reuses the exact eight original
 lifetime case objects: zero new independent contexts. Module/retained-helper
 observations and cross-call inside-guard traps keep their own pins; S001's local
-controls remain unchanged. No package/loop/nested/public-loan/native Cell ABI,
-owner/pending authority, general borrowing, performance/size/token or native
-lifetime theorem is added.</p>
+controls remain unchanged. S-LOAN-003 separately admits repeated direct matches in an outer retained-view
+while BODY, with no resident live across a backedge. This module extension adds
+no package/nested/public-loan/native Cell ABI, owner/pending authority, general
+borrowing, performance/size/token or native lifetime theorem.</p>
 <p><a id="s-loan-001"></a>
 <strong>S-LOAN-001 - Lexical resident word loans.</strong> The original standalone local
 finalized Vector profile MAY declare a private raw Cell and a private explicit vector_get[word]
@@ -4306,7 +4336,8 @@ old terminal-resource candidate refusal retains its original receipt. Ordinary
 control/runtime stages must complete before the separate sanitizer stage; a
 missing/failing sanitizer is not a skipped success. No generic/owning element, loop/nested/escaping loan, public/imported loan-value
 contract or public/native Cell ABI is added. S-LOAN-002 separately permits a
-private module implementation behind a copying wrapper. No full-suite,
+private module implementation behind a copying wrapper; S-LOAN-003 separately
+permits repeated reads in an outer retained-view while BODY. No full-suite,
 performance/size/token or native-refinement claim follows.</p>
 <p><a id="s-owner-001"></a>
 <strong>S-OWNER-001 - Experimental opaque synchronous owners.</strong> The callable
@@ -8887,5 +8918,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d5144f0a6284ec9fa65e7994730a88930ee0cfea -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c -->
 </body></html>

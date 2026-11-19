@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.321 / contract 333<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d5144f0a6284ec9fa65e7994730a88930ee0cfea">d5144f0</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.322 / contract 334<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c">80b3b8d</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -2105,6 +2105,22 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 <a href="../../surface/tests/resources/finalizer-owned-results/CONTRACT.md">packet and limits</a>.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-loan-003">S-LOAN-003</a> permits direct resident
+matches only in an outermost while BODY over the sole policy-free, non-temporary
+ordinary retained duty of an exact explicitly typed incoming view formal. Checked
+entry/current duty state and all existing catalog/module/call/binder/parent-origin
+facts must agree. No header, nested/count body, edit or owned-local loop receives
+this permission. Resuming the outer context after a closed scalar inner loop
+does not admit a loan inside that inner body.</p>
+<p>The live Ok arm retains S001's fallthrough/nonloop/nontransfer restrictions;
+resident then adapter must end before later scalar work or backedge. Err closes
+its adapter before ordinary prefix return; traps close live references before
+owning-caller cleanup. Existing Core control flow/reference vacancy checks apply
+per iteration; no Core instruction/checker/IR, lowerer or native ABI changes.
+The <a href="../../surface/tests/resources/resident-word-loops/QUALIFIED.md">eight new scan histories</a> keep sum/prefix, later mutation
+and third-iteration guard behavior separate from old lifetime contexts. Neither
+finite scans nor completed Core checks prove general loop termination or native
+lifetime refinement; escaping/generic/iterator/public loan ABI stays excluded.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-loan-002">S-LOAN-002</a> admits private resident
 roles/producers inside a Source library behind public scalar-copying wrappers. An
 incoming retained view Vector keeps its exact parent duty; the local resident
@@ -2118,8 +2134,9 @@ is not a certificate of admission or permission for ordinary pending resources.
 Existing ownership/reference checks and drops suffice; no Core/lowerer/ABI change.
 The <a href="../../surface/tests/resources/resident-word-modules/QUALIFIED.md">module cohort</a> reuses all eight original lifetime contexts
 exactly, rather than creating new inputs; earlier local controls retain their
-own pins. Loop/nested/package/general escaping loans and native lifetime proofs
-remain outside the extension.</p>
+own pins. S-LOAN-003 separately admits outer retained-view while-body reads;
+loop-carried/nested/package/general escaping loans and native lifetime proofs
+remain outside this module extension.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-loan-001">S-LOAN-001</a> separately registers
 a private resident word role and actual vector_get[word] producer in a standalone
 local finalized Vector family. Exact parent DutyId and call/binder certificates
@@ -6504,6 +6521,18 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <tr>
 <td><a href="../../surface/tests/resources/resident-word-modules/control/std/vector.vive">surface/tests/resources/resident-word-modules/control/std/vector.vive</a></td>
 </tr>
+<tr>
+<td><a href="../../surface/tests/resources/resident-word-loops/candidate/source.vive">surface/tests/resources/resident-word-loops/candidate/source.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/resources/resident-word-loops/candidate/std/vector.vive">surface/tests/resources/resident-word-loops/candidate/std/vector.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/resources/resident-word-loops/control/source.vive">surface/tests/resources/resident-word-loops/control/source.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/resources/resident-word-loops/control/std/vector.vive">surface/tests/resources/resident-word-loops/control/std/vector.vive</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end -->
@@ -7273,5 +7302,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d5144f0a6284ec9fa65e7994730a88930ee0cfea -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c -->
 </body></html>
