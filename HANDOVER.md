@@ -7,34 +7,32 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-Production std.vector.find now uses private checked resident reads. It copies
-inside the fallthrough arm, then compares/returns Found after resident/adapter
-closure. All public APIs and get's provider mapping are unchanged. Three old
-production-byte comparisons now check genuine frozen APIs/provider plans;
-original vendors and their evidence remain immutable.
+Production std.vector now exports contains/is_empty as Result[Bool,Refused].
+Contains distinguishes Found/Missing/ReadRefused; is_empty preserves len refusal.
+Existing selected APIs/get mapping are unchanged; the public inventory gains
+exactly two functions. This is Source-only with unchanged compiler/Core/lowerer/
+native owner ABI; compiled tools are reused.
 
-77 focused methods exit 0, including full public API equality and a two-owner
-append client through actual Core in both modes. Runtime/supervisor exit 0:
-44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
-O0/O2 precedes ASan+UBSan. Eight exact original search cases and caller bytes
-are reused; zero new histories. Two-owner compatibility has Source/Core evidence,
-not a new native append cohort. Standard-provider ReadRefused remains unexecuted.
-Compiler/Core/lowerer/ABI are unchanged; compiled tools were reused. Paired
-D323/C335 receives editorial evidence only, with no new language permission.
-
-Find retains while to avoid whole-graph count restrictions for unrelated
-importers. Per-function profile scoping remains future architecture.
+Corrected 81 focused methods exit 0. Normal runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts,
+ordinary O0/O2 before ASan+UBSan. Eight original find histories are reused, zero
+new normal inputs. Separately, four new controlled scenarios use actual checked
+normal/fail-only len providers: eight Reference observations distinguish false/
+empty success from Err(0), with exact allocation/cleanup dictionaries. No native
+query-refusal coverage follows. The first supplemental Core fixture comment
+failure remains retained; no literal oracle changed. D323/C335 editorial update.
 
 | Material | Revision |
 | --- | --- |
-| Frozen copied/resident Source / reused cases | `71a582e5a202dceea66f508bd048696d9c9b2ea5` |
-| Production Surface library | `cce744a887d6f981e4a6688339694d3785a23570` |
+| Initial normal/refusal packet | `516e304e61ef619140da88f6ab37e03c6545c605` |
+| Corrected Core-comment / execution packet | `875552a2dd3ac020a930a164f365d1dc2d2b9dde` |
+| Production Source APIs | `251305f0f503ef68c82c162d29c39034afe17bb0` |
 | Unchanged compiler tools | `332a69f5fc876fff083bd2648b4ea3fcf36a8041` |
-| Runtime qualification source | `131101132f5c953763435d73e6ac02c595fc0208` |
+| Normal runtime qualification source | `6b4b3cdb2010107068eb25262a43f55faa231563` |
 
-All 12 owned ELF hosts retired: 835584 allocated bytes (801376 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
+All 12 owned ELF hosts retired: 937984 allocated bytes (901304 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
 
-[Production search qualification](surface/tests/stdlib/vector-find-resident/QUALIFIED.md) retains exact scope. The accumulated full below predates this Source-only library update.
+[Boolean query qualification](surface/tests/stdlib/vector-bool-queries/QUALIFIED.md) separates reused native and new controlled Reference cohorts. The accumulated full below predates this library update.
 
 The accumulated resource/module/concurrency batch passes 3108 distinct methods,
 with no failures, errors or skips at source `a1ac1f58da80f4394e5f783d95fe8a24a8216462`.
@@ -144,7 +142,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Add explicit public boolean container queries through ordinary Source composition, preserving refusal separately from empty/absent results and keeping existing contracts stable.
+Separate the qualified count-owner cap from ordinary function ownership limits so a non-count caller can retain its existing owners while invoking a checked readonly count helper. Preserve explicit raw global caps, actual count-body caps and existing profile admission.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

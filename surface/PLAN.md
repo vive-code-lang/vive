@@ -1142,7 +1142,7 @@ change or fresh whole-suite/performance/size/token/native-theorem claim.
 
 [Qualification](tests/resources/resident-word-count/QUALIFIED.md) keeps the counted scan and prior while/repair/full pins separate.
 
-## Current checkpoint: resident-backed production search
+## Delivered: resident-backed production search
 
 Production std.vector.find now uses private checked resident reads. It copies
 inside the fallthrough arm, then compares/returns Found after resident/adapter
@@ -1163,6 +1163,25 @@ Find retains while to avoid whole-graph count restrictions for unrelated
 importers. Per-function profile scoping remains future architecture.
 
 [Qualification](tests/stdlib/vector-find-resident/QUALIFIED.md) keeps original search and resident/runtime pins separate.
+
+## Current checkpoint: fallible boolean vector queries
+
+Production std.vector now exports contains/is_empty as Result[Bool,Refused].
+Contains distinguishes Found/Missing/ReadRefused; is_empty preserves len refusal.
+Existing selected APIs/get mapping are unchanged; the public inventory gains
+exactly two functions. This is Source-only with unchanged compiler/Core/lowerer/
+native owner ABI; compiled tools are reused.
+
+Corrected 81 focused methods exit 0. Normal runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts,
+ordinary O0/O2 before ASan+UBSan. Eight original find histories are reused, zero
+new normal inputs. Separately, four new controlled scenarios use actual checked
+normal/fail-only len providers: eight Reference observations distinguish false/
+empty success from Err(0), with exact allocation/cleanup dictionaries. No native
+query-refusal coverage follows. The first supplemental Core fixture comment
+failure remains retained; no literal oracle changed. D323/C335 editorial update.
+
+[Qualification](tests/stdlib/vector-bool-queries/QUALIFIED.md) keeps normal native and controlled Reference observations separate.
 
 ## Current accumulated regression
 
@@ -1209,8 +1228,8 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Add explicit public boolean container queries through ordinary Source composition, preserving refusal separately from empty/absent results and keeping existing contracts stable.
+Separate the qualified count-owner cap from ordinary function ownership limits so a non-count caller can retain its existing owners while invoking a checked readonly count helper. Preserve explicit raw global caps, actual count-body caps and existing profile admission.
 
-Future architecture: move profile selection toward checked per-function/reachable
-contracts so an unused library count body does not constrain unrelated owners.
-This is a source-reviewed placement constraint, not an implemented fix.
+This is a bounded per-function cap refinement, not full reachable-profile scoping.
+Keep existing global profile admission and failure-scope limits while qualifying
+ordinary non-count callers independently from actual count bodies.

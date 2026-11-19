@@ -119,7 +119,8 @@
     "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority",
     "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals",
     "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints",
-    "production std.vector.find uses private lexical resident reads with unchanged public query contracts and get provider mapping"
+    "production std.vector.find uses private lexical resident reads with unchanged public query contracts and get provider mapping",
+    "explicit Source std.vector.contains/is_empty return fallible Bool, with genuine Core refusal distinguished from absent/empty values"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -731,27 +732,28 @@
       ]
     },
     "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-    "status": "Resident-backed production std.vector.find qualified",
-    "implementation_revision": "cce744a887d6f981e4a6688339694d3785a23570",
-    "surface_library_revision": "cce744a887d6f981e4a6688339694d3785a23570",
+    "status": "Fallible boolean std.vector queries qualified",
+    "implementation_revision": "251305f0f503ef68c82c162d29c39034afe17bb0",
+    "surface_library_revision": "251305f0f503ef68c82c162d29c39034afe17bb0",
     "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
-    "frozen_packet_revision": "71a582e5a202dceea66f508bd048696d9c9b2ea5",
-    "qualification_source_revision": "131101132f5c953763435d73e6ac02c595fc0208",
+    "frozen_packet_revision": "875552a2dd3ac020a930a164f365d1dc2d2b9dde",
+    "initial_packet_revision": "516e304e61ef619140da88f6ab37e03c6545c605",
+    "qualification_source_revision": "6b4b3cdb2010107068eb25262a43f55faa231563",
     "checks": {
       "admission": {
         "actual_exit": 0,
         "commands": 10,
-        "note": "Two Sources plus four real emit/Core mode pairs; no fresh compiler build."
+        "note": "Two Source and four real emit/Core pairs; compiled tools reused without rebuild."
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 77,
-        "unittest_seconds": 9.195,
-        "seconds": 9.328451709996443
+        "methods": 81,
+        "unittest_seconds": 29.591,
+        "seconds": 29.765616663033143
       },
-      "runtime": {
+      "normal_runtime": {
         "actual_exit": 0,
-        "seconds": 35.92408383800648,
+        "seconds": 42.77303730597487,
         "counts": {
           "commands": 44,
           "Reference": 32,
@@ -759,8 +761,16 @@
           "maps": 4,
           "ELFs": 12,
           "new_independent_histories": 0,
-          "reused_input_histories": 8
+          "reused_input_histories": 8,
+          "normal_native_refusal_observations": 0
         }
+      },
+      "controlled_refusal": {
+        "actual_exit": 0,
+        "new_scenarios": 4,
+        "Reference": 8,
+        "native_query_refusal_observations": 0,
+        "note": "One focused method actual-checks both real providers and all emitted Core, then compares all eight Reference dictionaries to independent literals."
       },
       "ordinary_gate": {
         "actual_exit": 0,
@@ -778,20 +788,20 @@
         "ELFs": 4
       }
     },
-    "guide": "surface/tests/stdlib/vector-find-resident/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/vector-find-resident-linux-20261118-local",
+    "guide": "surface/tests/stdlib/vector-bool-queries/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/vector-bool-queries-linux-20261118-local",
     "next": [
-      "Add explicit public boolean container queries through ordinary Source composition, preserving refusal separately from empty/absent results and keeping existing contracts stable."
+      "Separate the qualified count-owner cap from ordinary function ownership limits so a non-count caller can retain its existing owners while invoking a checked readonly count helper. Preserve explicit raw global caps, actual count-body caps and existing profile admission."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/resources/resident-word-count/QUALIFIED.md",
-      "qualification_source_revision": "bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4"
+      "guide": "surface/tests/stdlib/vector-find-resident/QUALIFIED.md",
+      "qualification_source_revision": "131101132f5c953763435d73e6ac02c595fc0208"
     },
     "limits": [
-      "Private FindWord/find_word only; compare and Found return after lexical closure. Public Search/find/get APIs and get provider mapping unchanged.",
-      "Eight exact original cases reused; standard-provider ReadRefused remains unexecuted. Two-owner compatibility is Source/Core evidence, not a new native append cohort.",
-      "While retained to avoid whole-graph count-profile restrictions in unrelated two-owner importers; per-function profile scoping remains future architecture.",
-      "No new compiler/Core/std runtime/lowerer/public ABI permission or full/performance/size/token/native-theorem claim."
+      "Normal native cohort: eight reused original find cases; zero new normal histories and no native query-refusal observations.",
+      "Separate supplemental cohort: four new controlled scenarios, eight Source/Core/Reference assertions, no native refusal coverage.",
+      "Public inventory adds only contains/is_empty. Existing selected API/get provider mapping, compiler/Core/lowerer and public native owner ABI unchanged.",
+      "Prior 3108-method full predates later library updates; no fresh full/performance/size/token/native-theorem claim."
     ]
   },
   "history": {
