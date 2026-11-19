@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.322",
+  "edition": "0.1-draft.323",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 334,
+  "contract_revision": 335,
   "core_reviewed_commit": "80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14775,6 +14775,64 @@
         ".research-cache/evidence/resident-word-loops-linux-20261118-local"
       ],
       "limits": "Eight NEW scan contexts, not reused snapshot objects. No header/nested/count/edit/localowner blanket permission, annotation inference, live-arm transfers/loops/resourcecalls/nesting/escape, loop-carried loan, new Core/lowerer/ABI/iterator/generic/public-loan/termination/performance/native theorem claim."
+    },
+    "outer_readonly_count_resident_words": {
+      "rule": "S-LOAN-004",
+      "status": "qualified",
+      "packet_revision": "f4f0cd44a9842aa219cc1f41b2a5edfb4941d6ac",
+      "implementation_revision": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+      "qualification_source_revision": "bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4",
+      "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+      "guide": "surface/tests/resources/resident-word-count/QUALIFIED.md",
+      "packet": "surface/tests/resources/resident-word-count/README.md",
+      "cases": "surface/tests/resources/resident-word-count/CASES.json",
+      "reuse": "surface/tests/resources/resident-word-count/REUSE.json",
+      "scope": "Outer count BODY registered resident reads over S003 exact explicitly typed view formal, sole ordinary policy-free/non-temp retained duty and same loop-entry custody. Existing endpoint snapshot/immutable cursor/type/latch/call snapshots and live-arm/drop/certificate rules remain. Intentional adoption of prior outer-count refusal only.",
+      "qualification": "Build and 67 focused methods exit 0. Runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts. All ordinary O0/O2 cells precede O1 ASan+UBSan. Eight exact original scan case objects are reused, zero new histories; root callers are byte-identical and only scan while/index/increment becomes count syntax. The exact earlier generated outer-count refusal is intentionally adopted with actual Core checks; nested/header/edit/origin/live-arm exclusions remain. Cursor assignment rejects; mutable endpoint has an independent captured bound and complete Core admission, without claiming extra runtime observations for that variant. The prior 3108-method batch and while/failure/scalar-repair pins remain separate. No fresh full-suite, Core/lowerer/ABI, performance/size/token or native-theorem claim.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 67.19662265002262
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 67,
+          "unittest_seconds": 6.331,
+          "seconds": 6.446702554007061
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 22.096134618972428,
+          "counts": {
+            "commands": 44,
+            "Reference": 32,
+            "native": 96,
+            "maps": 4,
+            "ELFs": 12,
+            "new_independent_histories": 0,
+            "reused_input_histories": 8
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 32,
+          "native": 64,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 32,
+          "ELFs": 4
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/resident-word-count-linux-20261118-local"
+      ],
+      "limits": "Exact eight S003 case objects reused, zero new contexts; root callers byte-identical, scan while/index/inc to count only. Historical while/failure/snapshot-fix pins separate. No header/nested/edit/localowner/annotation/extraowner/broad count, Core/lowerer/ABI/generic/public-loan/termination/performance/native theorem change."
     }
   }
 }

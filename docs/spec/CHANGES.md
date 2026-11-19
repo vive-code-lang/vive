@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 323 / contract 335 - outer readonly count-body residents
+
+S-LOAN-004 intentionally adopts the earlier outer-count-body resident refusal
+under S003's exact explicit retained-view parent and unchanged custody/certificate
+gates. Existing once-captured bound, immutable cursor/type/latch and scalar
+snapshots remain; active Ok arms still fall through and close references before
+later work/backedges. No header/nested/edit/local-owner or wider count profile is
+admitted. Exact eight prior while-scan objects and root callers are reused, with
+zero new independent histories. Prior while qualification and failed literal
+control/separate snapshot fix retain their own pins. No Core/lowerer/ABI, generic/
+escaping/public loan, termination, performance or native theorem changes follow.
+
+Build and 67 focused methods exit 0. Runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts. All ordinary O0/O2 cells precede O1 ASan+UBSan. Eight exact original scan case objects are reused, zero new histories; root callers are byte-identical and only scan while/index/increment becomes count syntax. The exact earlier generated outer-count refusal is intentionally adopted with actual Core checks; nested/header/edit/origin/live-arm exclusions remain. Cursor assignment rejects; mutable endpoint has an independent captured bound and complete Core admission, without claiming extra runtime observations for that variant. The prior 3108-method batch and while/failure/scalar-repair pins remain separate. No fresh full-suite, Core/lowerer/ABI, performance/size/token or native-theorem claim.
+See [count qualification](../../surface/tests/resources/resident-word-count/QUALIFIED.md) for actual gates and exact reuse accounting.
+
 ## Draft 322 / contract 334 - outer readonly while-body residents
 
 S-LOAN-003 admits repeated direct resident matches in an outermost while BODY

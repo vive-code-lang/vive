@@ -979,3 +979,19 @@ header is not its verified readonly effect summary. Owning-provider calls now
 snapshot every word input, including literals, so a permitted provider writeback
 cannot reuse a caller value or require writable literal storage. This preserves
 Source value semantics; Core operations and declaration metadata are unchanged.
+
+## Resident reads in an outer readonly count body
+
+S-LOAN-004 additionally permits S003's direct resident match in the outer count
+BODY, preserving the same exact explicitly typed retained-view parent/duty and
+checked entry/current state. Catalog/module/call/binder/readonly authority and
+active-arm fallthrough/drop rules remain. Count captures its endpoint once,
+retains an immutable exact-nominal index and the existing latch/snapshot behavior;
+no resident crosses the backedge. No new Core operation/lowering/ABI is needed.
+
+The [count gate](tests/resources/resident-word-count/QUALIFIED.md) intentionally
+adopts the previous count refusal and reuses eight exact while-scan case objects
+with zero new inputs; root callers stay identical. The old failed literal-control
+and corrected all-word snapshot receipts remain separate. Header/nested/edit/
+locally owned or wider count-resource permission, generic/escaping/public loan
+ABI, termination and native-refinement claims are not introduced.

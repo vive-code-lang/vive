@@ -3404,6 +3404,18 @@
     },
     {
       "path": "surface/tests/resources/resident-word-loops/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-count/candidate/source.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-count/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-count/control/source.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-count/control/std/vector.vive"
     }
   ],
   "review_reason": "Review S-LOAN-003 exact outer readonly while origins, loop custody, scalar provider isolation and independent scan controls"

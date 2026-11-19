@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.322 / contract 334.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2434,12 +2434,29 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LOAN-004](../../surface/spec/SPEC.md#s-loan-004) adds outer count-BODY
+resident reads under S003's same exact explicit retained-view parent, sole
+policy-free/non-temporary duty and checked entry/current custody equality.
+Catalog/module/call/binder and parent origins remain mandatory. Only the prior
+outer-count exclusion is adopted; no header/nested/edit/owned-local or broader
+resource profile is added. Existing count bound capture, immutable index/type,
+scalar snapshots, latch and checked reference vacancy rules remain authoritative.
+
+Every live Ok arm still falls through and closes resident then adapter before
+later work/backedge. Ordinary producer Err closes the adapter before prefix
+return; selected traps retain existing cleanup. The [count cohort](../../surface/tests/resources/resident-word-count/QUALIFIED.md)
+reuses eight exact while-scan case objects with zero new inputs and unchanged root
+callers. Earlier refused count and failed literal-control/corrected-snapshot
+receipts keep their original meaning. No Core/lowerer/ABI, general loop loan,
+termination, performance or native-lifetime proof follows.
+
 Surface [S-LOAN-003](../../surface/spec/SPEC.md#s-loan-003) permits direct resident
 matches only in an outermost while BODY over the sole policy-free, non-temporary
 ordinary retained duty of an exact explicitly typed incoming view formal. Checked
 entry/current duty state and all existing catalog/module/call/binder/parent-origin
-facts must agree. No header, nested/count body, edit or owned-local loop receives
-this permission. Resuming the outer context after a closed scalar inner loop
+facts must agree. The original while profile grants no header, nested/count body,
+edit or owned-local permission; S-LOAN-004 separately admits the outer count BODY
+under the same retained-parent obligations. Resuming the outer context after a closed scalar inner loop
 does not admit a loan inside that inner body.
 
 The live Ok arm retains S001's fallthrough/nonloop/nontransfer restrictions;

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.322 / contract 334.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `80b3b8d1882ca017e6849dcfcfeb06ab92dcde7c`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4818,6 +4818,38 @@ below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
 
+<a id="s-loan-004"></a>
+**S-LOAN-004 - Resident reads in an outer readonly count body.** The direct
+registered match admitted by S003 MAY also occur in the BODY of an outermost
+`for index in 0..limit` loop over the same exact original explicitly typed view
+formal. The parent MUST remain the sole ordinary, policy-free, non-temporary
+retained duty, with current custody equal to the loop's checked entry state.
+Existing catalog/producer, Source family/finalizer/module, call/binder and parent
+DutyId checks remain mandatory. This intentionally adopts the earlier count-body
+refusal; the original while cohort and refused receipt keep their own history.
+
+S-ITER-001's immutable cursor, exact endpoint/index nominal, once-only endpoint
+snapshot, half-open visit order and dedicated latch remain unchanged. The bound
+is not inferred to equal collection length. A reached producer refusal closes
+its adapter before ordinary scalar prefix return; a selected range guard remains
+selected per iteration. No future element is prechecked because count is used.
+Source call snapshots still protect the immutable cursor from Core scalar slots.
+
+Only the outer count BODY gains this direct-site route. Headers, nested bodies,
+edit/local-owned parents, inferred annotations, extra owners and broader count
+resource profiles remain excluded. The live Ok arm still falls through without
+loops, control transfer, propagation, using, resource calls, acquisition/tasks or
+nested loan. Resident then adapter MUST end before later scalar work or backedge.
+No resident becomes a loop-carried value; trap cleanup retains S001/S003 order.
+
+The [count qualification](../../surface/tests/resources/resident-word-count/QUALIFIED.md) reuses all eight exact S003 case objects
+and byte-identical root callers: eight reused, zero new independent histories.
+Only scan's local index/while/manual increment changes to count syntax. The old
+copied-control literal failure and its separate all-word snapshot correction
+remain historical; neither is relabeled as this admission change. No Core,
+lowerer, ABI, iterator/escaping/generic/public loan, termination, performance/
+size/token or native-lifetime theorem is introduced.
+
 <a id="s-loan-003"></a>
 **S-LOAN-003 - Repeated residents in an outer readonly while body.** S001/S002's
 direct registered resident match MAY occur in the BODY of an outermost while
@@ -4827,8 +4859,9 @@ inputs retain the existing scalar restrictions. The current duty state MUST matc
 the loop's checked entry state. Actual catalog/producer, Source family/finalizer,
 module, call/binder and parent DutyId checks remain unchanged.
 
-This grants no direct resident-site permission in a loop header, nested loop
-body, count body, edit-formal or locally owned-parent loop. It does not infer an
+This original while profile grants no direct resident-site permission in a
+loop header, nested loop body, count body, edit-formal or locally owned-parent
+loop. S-LOAN-004 separately admits the same retained parent in an outer count BODY. It does not infer an
 annotation or broaden count-profile authority. The immutable outer body context
 resumes after a nested scalar loop ends: a later outer-body match is distinct
 from a match inside that nested body.
