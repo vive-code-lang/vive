@@ -118,7 +118,8 @@
     "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup",
     "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority",
     "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals",
-    "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints"
+    "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints",
+    "production std.vector.find uses private lexical resident reads with unchanged public query contracts and get provider mapping"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -730,25 +731,27 @@
       ]
     },
     "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-    "status": "S-LOAN-004 outer readonly count resident scans qualified",
-    "implementation_revision": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+    "status": "Resident-backed production std.vector.find qualified",
+    "implementation_revision": "cce744a887d6f981e4a6688339694d3785a23570",
+    "surface_library_revision": "cce744a887d6f981e4a6688339694d3785a23570",
     "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
-    "frozen_packet_revision": "f4f0cd44a9842aa219cc1f41b2a5edfb4941d6ac",
-    "qualification_source_revision": "bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4",
+    "frozen_packet_revision": "71a582e5a202dceea66f508bd048696d9c9b2ea5",
+    "qualification_source_revision": "131101132f5c953763435d73e6ac02c595fc0208",
     "checks": {
-      "build": {
+      "admission": {
         "actual_exit": 0,
-        "seconds": 67.19662265002262
+        "commands": 10,
+        "note": "Two Sources plus four real emit/Core mode pairs; no fresh compiler build."
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 67,
-        "unittest_seconds": 6.331,
-        "seconds": 6.446702554007061
+        "methods": 77,
+        "unittest_seconds": 9.195,
+        "seconds": 9.328451709996443
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 22.096134618972428,
+        "seconds": 35.92408383800648,
         "counts": {
           "commands": 44,
           "Reference": 32,
@@ -775,20 +778,20 @@
         "ELFs": 4
       }
     },
-    "guide": "surface/tests/resources/resident-word-count/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/resident-word-count-linux-20261118-local",
+    "guide": "surface/tests/stdlib/vector-find-resident/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/vector-find-resident-linux-20261118-local",
     "next": [
-      "Use the qualified lexical resident mechanism in production library queries while keeping public contracts and existing copied-read controls stable. Preserve independent outcomes and qualify real module-to-Core-to-native behavior with focused checks."
+      "Add explicit public boolean container queries through ordinary Source composition, preserving refusal separately from empty/absent results and keeping existing contracts stable."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/resources/resident-word-loops/QUALIFIED.md",
-      "qualification_source_revision": "604cf59abae02a5abf49fd8c23a865171ba8da8c"
+      "guide": "surface/tests/resources/resident-word-count/QUALIFIED.md",
+      "qualification_source_revision": "bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4"
     },
     "limits": [
-      "Outer count body only, same original explicitly typed retained Source.view formal, sole ordinary policy-free/non-temp duty and exact loop custody.",
-      "Existing once-only endpoint and immutable cursor remain; no header/nested/edit/local-owner/inferred-AST/extra-owner or live-arm transfer/escape permission.",
-      "Eight exact reused scan histories, zero new inputs. The mutable-endpoint focused variant has source/Core storage evidence only, not new native observations.",
-      "The 3108-method full at a1ac/c5f1 predates count adoption; no new full/performance/size/token/native-theorem claim."
+      "Private FindWord/find_word only; compare and Found return after lexical closure. Public Search/find/get APIs and get provider mapping unchanged.",
+      "Eight exact original cases reused; standard-provider ReadRefused remains unexecuted. Two-owner compatibility is Source/Core evidence, not a new native append cohort.",
+      "While retained to avoid whole-graph count-profile restrictions in unrelated two-owner importers; per-function profile scoping remains future architecture.",
+      "No new compiler/Core/std runtime/lowerer/public ABI permission or full/performance/size/token/native-theorem claim."
     ]
   },
   "history": {

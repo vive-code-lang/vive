@@ -1124,7 +1124,7 @@ Core/std/runtime, frozen Sources/oracles and public/native ABI are unchanged.
 
 [Qualification](tests/resources/resident-word-loops/QUALIFIED.md) retains manual scan inputs and the scalar isolation regression.
 
-## Current checkpoint: readonly resident count scans
+## Delivered: readonly resident count scans
 
 S-LOAN-004 admits resident reads in an outer readonly count body under the same
 exact original explicit view formal and loop-entry custody. The existing cursor
@@ -1141,6 +1141,28 @@ its original while evidence. Paired draft323 / contract335. No Core/lowerer/ABI
 change or fresh whole-suite/performance/size/token/native-theorem claim.
 
 [Qualification](tests/resources/resident-word-count/QUALIFIED.md) keeps the counted scan and prior while/repair/full pins separate.
+
+## Current checkpoint: resident-backed production search
+
+Production std.vector.find now uses private checked resident reads. It copies
+inside the fallthrough arm, then compares/returns Found after resident/adapter
+closure. All public APIs and get's provider mapping are unchanged. Three old
+production-byte comparisons now check genuine frozen APIs/provider plans;
+original vendors and their evidence remain immutable.
+
+77 focused methods exit 0, including full public API equality and a two-owner
+append client through actual Core in both modes. Runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
+O0/O2 precedes ASan+UBSan. Eight exact original search cases and caller bytes
+are reused; zero new histories. Two-owner compatibility has Source/Core evidence,
+not a new native append cohort. Standard-provider ReadRefused remains unexecuted.
+Compiler/Core/lowerer/ABI are unchanged; compiled tools were reused. Paired
+D323/C335 receives editorial evidence only, with no new language permission.
+
+Find retains while to avoid whole-graph count restrictions for unrelated
+importers. Per-function profile scoping remains future architecture.
+
+[Qualification](tests/stdlib/vector-find-resident/QUALIFIED.md) keeps original search and resident/runtime pins separate.
 
 ## Current accumulated regression
 
@@ -1187,4 +1209,8 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Use the qualified lexical resident mechanism in production library queries while keeping public contracts and existing copied-read controls stable. Preserve independent outcomes and qualify real module-to-Core-to-native behavior with focused checks.
+Add explicit public boolean container queries through ordinary Source composition, preserving refusal separately from empty/absent results and keeping existing contracts stable.
+
+Future architecture: move profile selection toward checked per-function/reachable
+contracts so an unused library count body does not constrain unrelated owners.
+This is a source-reviewed placement constraint, not an implemented fix.

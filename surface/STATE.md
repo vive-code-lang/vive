@@ -7,29 +7,34 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LOAN-004 admits resident reads in an outer readonly count body under the same
-exact original explicit view formal and loop-entry custody. The existing cursor
-stays immutable and the endpoint is captured once. Each direct success arm
-closes resident then adapter before the count step/backedge. Header/nested/edit/
-local-owner and live-arm transfer/escape restrictions remain separately gated.
+Production std.vector.find now uses private checked resident reads. It copies
+inside the fallthrough arm, then compares/returns Found after resident/adapter
+closure. All public APIs and get's provider mapping are unchanged. Three old
+production-byte comparisons now check genuine frozen APIs/provider plans;
+original vendors and their evidence remain immutable.
 
-Build and 67 focused methods exit 0. Runtime/supervisor exit 0: 44 commands,
-32 Reference and 96 native observations, four maps and 12 hosts. All ordinary
-O0/O2 cells pass before O1 ASan+UBSan. Eight exact original scan cases are reused,
-zero new input histories; root callers are byte-identical. The earlier dynamic
-outer-count refusal is intentionally adopted with actual Core checks, preserving
-its original while evidence. Paired draft323 / contract335. No Core/lowerer/ABI
-change or fresh whole-suite/performance/size/token/native-theorem claim.
+77 focused methods exit 0, including full public API equality and a two-owner
+append client through actual Core in both modes. Runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
+O0/O2 precedes ASan+UBSan. Eight exact original search cases and caller bytes
+are reused; zero new histories. Two-owner compatibility has Source/Core evidence,
+not a new native append cohort. Standard-provider ReadRefused remains unexecuted.
+Compiler/Core/lowerer/ABI are unchanged; compiled tools were reused. Paired
+D323/C335 receives editorial evidence only, with no new language permission.
+
+Find retains while to avoid whole-graph count restrictions for unrelated
+importers. Per-function profile scoping remains future architecture.
 
 | Material | Revision |
 | --- | --- |
-| Frozen count Source / reused cases | `f4f0cd44a9842aa219cc1f41b2a5edfb4941d6ac` |
-| Admission / compiler tools | `332a69f5fc876fff083bd2648b4ea3fcf36a8041` |
-| Runtime qualification source | `bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4` |
+| Frozen copied/resident Source / reused cases | `71a582e5a202dceea66f508bd048696d9c9b2ea5` |
+| Production Surface library | `cce744a887d6f981e4a6688339694d3785a23570` |
+| Unchanged compiler tools | `332a69f5fc876fff083bd2648b4ea3fcf36a8041` |
+| Runtime qualification source | `131101132f5c953763435d73e6ac02c595fc0208` |
 
-All 12 owned ELF hosts retired: 589824 allocated bytes (554096 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for continuing development.
+All 12 owned ELF hosts retired: 835584 allocated bytes (801376 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
 
-[Count qualification](tests/resources/resident-word-count/QUALIFIED.md) preserves exact reuse and limits. The accumulated batch below predates this count extension.
+[Production search qualification](tests/stdlib/vector-find-resident/QUALIFIED.md) retains exact scope. The accumulated full below predates this Source-only library update.
 
 The accumulated resource/module/concurrency batch passes 3108 distinct methods,
 with no failures, errors or skips at source `a1ac1f58da80f4394e5f783d95fe8a24a8216462`.
@@ -139,7 +144,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Use the qualified lexical resident mechanism in production library queries while keeping public contracts and existing copied-read controls stable. Preserve independent outcomes and qualify real module-to-Core-to-native behavior with focused checks.
+Add explicit public boolean container queries through ordinary Source composition, preserving refusal separately from empty/absent results and keeping existing contracts stable.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at
