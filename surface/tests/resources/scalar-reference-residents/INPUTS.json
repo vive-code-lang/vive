@@ -1,0 +1,56 @@
+{
+  "schema": "scalar-reference-resident-inputs-1",
+  "draft_files": {
+    "control/application.vive": "e19534600becd91bd481b5e0df1beeb9ea6a59263e05381cb5ecbef4d82702bd",
+    "control/std/hashmap.vive": "d34f00af58ddb48457b82696d3c80ece1b45a60b37b7dd41d0ca8007b650a030",
+    "candidate/application.vive": "0a6da8752f30fa8d6e07e8bfe1106df0216b9c10fedb6433d1d86055f06c6b7b",
+    "candidate/std/hashmap.vive": "b20d747856e58f85f836b0fad076b29d933849bec54ba0dc628a708c2073e14a",
+    "Core-control-fixed.vive": "345d4e063c9131f214ea4b9a162807c4c4019fd9d1ac03aef12fb38e30e87f34",
+    "Core-early-key-home-fixed.vive": "f84047b2566e6b1af530917f975d62b5c71817af51d72e1f3f1e2d26f6806e91",
+    "CASES.json": "59ee8a1a54cc268253be2638bc1578623808da4d944ea272c0a5b434b6f3b838",
+    "REUSE.json": "5e13d8b50282c39fd1cb10a9d0a606041c5b3ec80270fb5302cc6b41e8b7480d"
+  },
+  "references": {
+    "core/std/owned_hash_map.vive": {
+      "sha256": "652a4448900d8a6c4b59f0ea91cb90b1c4dd356533fcd410d4dc822d299d47f1",
+      "git_blob": "77d9bca3b7d6e620b9cbb83fc49c0829431b8e7b"
+    },
+    "core/std/packed_bytes.vive": {
+      "sha256": "1e5920152e7b5adef4da18871d44de1661a60a08e4bb8dbb9a5f923b254c063e",
+      "git_blob": "920ae445bf99dab7453c7533f2912591db5f51f3"
+    },
+    "core/std/sparse_clear.vive": {
+      "sha256": "82701c6be34f05dec374515eb03f6967be5fd3ea757f0d31451d8c935486b101",
+      "git_blob": "16ca3163a8ba78430050579caac8d7064d9f7cbb"
+    },
+    "core/runtime/vive_core.h": {
+      "sha256": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+      "git_blob": "51d55154f22037bb1443ea2746dbf714add146af"
+    },
+    "surface/tests/collections/vector/Reference.lean": {
+      "sha256": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+      "git_blob": "feb0219f49073015a38a17113385f517eb8a93a1"
+    },
+    "surface/tests/stdlib/vector-views/observer.c": {
+      "sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+      "git_blob": "f20479bec3cbb488f8af27f3f6dd4d56c99eaf3a"
+    }
+  },
+  "reuse_revision": "da8b2b3d078e878a2f94bbabdaa26a9298c2988c",
+  "old_case_path": "surface/tests/stdlib/hashmap/CASES.json",
+  "old_case_sha256": "37fa38f2218d89590d9adf083bd437d3ee778fdb6f8a5ab4f6d69c429df74849",
+  "original_observer_sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+  "compiler_change": "Only Root-reviewed scalar-reference adapter with genuine checked key constraints and one-parent resident authority; reviewed implementation pin supplied separately",
+  "Core_data_change": false,
+  "controls": {
+    "Core-control-fixed.vive": {
+      "expected_status": "checked",
+      "scope": "query ref closes before key home, borrowed value and parent refs close before return"
+    },
+    "Core-early-key-home-fixed.vive": {
+      "expected_status": "refused",
+      "scope": "cannot drop key home while query reference is live"
+    }
+  },
+  "no_compiler_execution": true
+}

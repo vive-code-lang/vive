@@ -1,0 +1,16 @@
+{
+  "schema": "scalar-reference-resident-reuse-1",
+  "source_revision": "da8b2b3d078e878a2f94bbabdaa26a9298c2988c",
+  "source_path": "surface/tests/stdlib/hashmap/CASES.json",
+  "source_sha256": "37fa38f2218d89590d9adf083bd437d3ee778fdb6f8a5ab4f6d69c429df74849",
+  "selection": "entire cases array, original order and complete nested objects unchanged",
+  "reused_histories": 5,
+  "new_independent_histories": 0,
+  "intermediate_checks": [
+    "empty and maximum-key query Err before first insert",
+    "missing query Err using key+1 except MAX maps to zero",
+    "present query payload equals original value before and after duplicate insertion",
+    "caller scalar key/value/next remain unchanged after all borrowed calls"
+  ],
+  "unchanged_outputs": "All complete original Reference and native tuples including raw words, requests, NULL/allocated free events, held elements and final live blocks."
+}

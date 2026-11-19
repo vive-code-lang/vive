@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashmap_subset_client;
+import std.hashmap as h;
+pub sum Report { Complete(h.Inserted,h.Inserted,h.Count), InsertRefused(h.Count,h.Count), OpenRefused, Invalid }
+
+pub run(reserve:h.Count,key:h.Key,value:h.Value,next:h.Value)->Report {
+  match h.init(reserve) {
+    Err(_) => { return OpenRefused(); }
+    Ok(map) => {
+      initial:h.Count:=0;
+      before_cap:h.Count:=0;
+      match h.len(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { initial=n; } }
+      match h.capacity(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { before_cap=n; } }
+      if initial!=0 { closed:=h.release(map); return Invalid(); }
+      match h.get(map,key) { Err(_) => {} Ok(_) => { closed:=h.release(map); return Invalid(); } }
+      match h.get(map,18446744073709551615) { Err(_) => {} Ok(_) => { closed:=h.release(map); return Invalid(); } }
+      saved_key:h.Key:=key;
+      saved_value:h.Value:=value;
+      saved_next:h.Value:=next;
+      first:h.Inserted:=0;
+      match h.insert(map,key,value) {
+        Err(_) => {
+          after:h.Count:=0;
+          room:h.Count:=0;
+          match h.len(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { after=n; } }
+          match h.capacity(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { room=n; } }
+          match h.get(map,key) { Err(_) => {} Ok(_) => { closed:=h.release(map); return Invalid(); } }
+          match h.get(map,18446744073709551615) { Err(_) => {} Ok(_) => { closed:=h.release(map); return Invalid(); } }
+          closed:=h.release(map);
+          if key!=saved_key || value!=saved_value || after!=0 || room!=before_cap { return Invalid(); }
+          return InsertRefused(after,room);
+        }
+        Ok(inserted) => { first=inserted; }
+      }
+      if key!=saved_key || value!=saved_value { closed:=h.release(map); return Invalid(); }
+      match h.get(map,key) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(found) => { if found!=value { closed:=h.release(map); return Invalid(); } } }
+      missing:h.Key:=0;
+      if key!=18446744073709551615 { missing=key+1; }
+      match h.get(map,missing) { Err(_) => {} Ok(_) => { closed:=h.release(map); return Invalid(); } }
+      match h.get(map,18446744073709551615) {
+        Err(_) => { if key==18446744073709551615 { closed:=h.release(map); return Invalid(); } }
+        Ok(found) => { if key!=18446744073709551615 || found!=value { closed:=h.release(map); return Invalid(); } }
+      }
+      before_duplicate:h.Count:=0;
+      match h.capacity(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { before_duplicate=n; } }
+      duplicate:h.Inserted:=1;
+      match h.insert(map,key,next) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(inserted) => { duplicate=inserted; } }
+      match h.get(map,key) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(found) => { if found!=value { closed:=h.release(map); return Invalid(); } } }
+      match h.get(map,missing) { Err(_) => {} Ok(_) => { closed:=h.release(map); return Invalid(); } }
+      length:h.Count:=0;
+      room:h.Count:=0;
+      match h.len(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { length=n; } }
+      match h.capacity(map) { Err(_) => { closed:=h.release(map); return Invalid(); } Ok(n) => { room=n; } }
+      closed:=h.release(map);
+      if first!=1 || duplicate!=0 || length!=1 || room!=before_duplicate || room<length || key!=saved_key || value!=saved_value || next!=saved_next { return Invalid(); }
+      return Complete(first,duplicate,length);
+    }
+  }
+}

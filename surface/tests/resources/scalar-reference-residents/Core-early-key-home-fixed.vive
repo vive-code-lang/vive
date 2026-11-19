@@ -1,0 +1,21 @@
+import ../../../../core/std/owned_hash_map.vive
+
+proc query_copy in map:HashMap<word,word> key:word copied?:word ok map key copied err map key
+  locals parent:ref<HashMap<word,word>> key_home:word query:ref<word> item:ref<word>
+  set key_home key
+  ref.local parent map
+  ref.local query key_home
+  call map_get<word,word> parent query item -> found missing
+found:
+  drop key_home
+  drop query
+  ref.word copied item
+  drop item
+  drop parent
+  return ok
+missing:
+  drop query
+  drop key_home
+  drop parent
+  return err
+end
