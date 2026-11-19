@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f",
+  "reviewed_commit": "faa90dc776f957e160a64bde0dfa3552581df5ee",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3521,7 +3521,19 @@
     },
     {
       "path": "surface/tests/stdlib/deque-get/control/std/deque.vive"
+    },
+    {
+      "path": "surface/std/hashmap.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/hashmap/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/hashmap/std/hashmap.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review Source-only copied deque lookup using existing loan metadata, unchanged public contracts and frozen wrapped-ring actors"
+  "review_reason": "Review actual-word property discharge, strict residual requirement decoding, and frozen Source map insertion/refusal controls"
 }

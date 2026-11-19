@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.326 / contract 338<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f">e18c4d5</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.327 / contract 339<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/faa90dc776f957e160a64bde0dfa3552581df5ee">faa90dc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -7218,6 +7218,72 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.</p>
+<p><a id="s-library-032"></a>
+<strong>S-LIBRARY-032 - Checked word hash-map subset and requirement transport.</strong>
+The ordinary std.hashmap Source module MAY bind the existing checked
+HashMap<word,word> procedures below. Count, Key and Value span
+0..18446744073709551615, Inserted spans 0..1, and Done/Refused span 0..0.
+Their declaring-module identities remain distinct. Opaque Map selects release
+as its exact finalizer; public Source ownership does not add a native owner ABI.</p>
+<div class="table-scroll" tabindex="0" role="region" aria-label="Scrollable reference table"><table>
+<thead>
+<tr>
+<th>Public operation</th>
+<th>Checked word binding and result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>init(reserve:Count)</td>
+<td>map_init[word,word]; Result[Map,Refused]</td>
+</tr>
+<tr>
+<td>len(view map:Map)</td>
+<td>map_len[word,word]; Result[Count,Refused]</td>
+</tr>
+<tr>
+<td>capacity(view map:Map)</td>
+<td>map_capacity_ref[word,word]; Result[Count,Refused]</td>
+</tr>
+<tr>
+<td>insert(edit map:Map,key:Key,value:Value)</td>
+<td>map_insert[word,word]; Result[Inserted,Refused]</td>
+</tr>
+<tr>
+<td>release(take map:Map)</td>
+<td>map_drop[word,word]; Result[Done,Done]</td>
+</tr>
+</tbody>
+</table></div>
+<p>Init publishes an owner only on success. Reserve requests live-entry capacity,
+not raw buckets; capacity reports usable entries under the existing Core policy,
+not guaranteed allocatability over the full Count range. Insert retains Map on
+both ordinary exits, snapshots Source scalar key/value arguments, and publishes
+a fresh Inserted value 1 for a new key or 0 for a duplicate. A duplicate preserves the
+resident pair rather than replacing its value. Ordinary growth refusal preserves
+the map; returned physical input words do not become new Source result payloads.
+Release consumes the owner. Existing exact nominal/finalizer, checked carrier,
+readonly-reference disposal and scalar publication rules remain mandatory.</p>
+<p>Provider selection MUST preserve declared word arity, ordering and float-family
+restrictions and reject an unbound key parameter. A key bound MAY be discharged
+only by the actual Core property check for its concrete word substitution.
+Only unconditional property requirements on known parameters whose actual word
+type passes that same property check MAY be removed. Conditional disposal,
+method/binding, selected-call and nominal obligations MUST remain represented;
+selected calls do not become unconditional properties or reveal private goals.</p>
+<p>Saved checked declarations MUST decode the existing requirement projection,
+including supported properties, bindings, opaque selected calls and fault-
+conditional disposal. Unknown kinds, fields or malformed types reject that
+entry; malformed transport MUST NOT silently erase its obligations. Missing
+legacy explanatory metadata uses explicit defaults, not a claim to recover exact
+source origins. This transport remains a trusted checked-declaration boundary,
+not an end-to-end theorem or a bypass of actual Core admission.</p>
+<p>The <a href="../tests/stdlib/hashmap/QUALIFIED.md">five-history qualification</a> records independent insertion,
+duplicate, capacity, scalar-snapshot and allocation/refusal observations. Without
+lookup it does not observe the resident payload after a duplicate; collision,
+iteration, generic keys, escaping references, full-range allocation and
+performance/size/token/native-proof claims remain outside this subset. The Core
+machine, standard library and ABI are unchanged.</p>
 <p><a id="s-library-031"></a>
 <strong>S-LIBRARY-031 - Concrete word-vector replacement.</strong> The ordinary std.vector
 module adds <code>replace(edit vec:Vector,index:Count,item:Value)-&gt;Result[Value,Empty]
@@ -9079,5 +9145,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: faa90dc776f957e160a64bde0dfa3552581df5ee -->
 </body></html>

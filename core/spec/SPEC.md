@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.327 / contract 339.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.327 / contract 339.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `faa90dc776f957e160a64bde0dfa3552581df5ee`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4864,6 +4864,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/deque-get/candidate/std/deque.vive](../../surface/tests/stdlib/deque-get/candidate/std/deque.vive) |
 | [surface/tests/stdlib/deque-get/control/application.vive](../../surface/tests/stdlib/deque-get/control/application.vive) |
 | [surface/tests/stdlib/deque-get/control/std/deque.vive](../../surface/tests/stdlib/deque-get/control/std/deque.vive) |
+| [surface/std/hashmap.vive](../../surface/std/hashmap.vive) |
+| [surface/tests/stdlib/hashmap/application.vive](../../surface/tests/stdlib/hashmap/application.vive) |
+| [surface/tests/stdlib/hashmap/std/hashmap.vive](../../surface/tests/stdlib/hashmap/std/hashmap.vive) |
+| [surface/tests/stdlib/hashmap/WordPropertyTransport.lean](../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean) |
 <!-- sources:end -->
 
 ## Qualification notes

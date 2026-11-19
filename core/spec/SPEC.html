@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.326 / contract 338<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f">e18c4d5</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.327 / contract 339<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/faa90dc776f957e160a64bde0dfa3552581df5ee">faa90dc</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -2195,6 +2195,21 @@ expected Core refusals, raw output/free/liveness observations and sanitizer chec
 separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-library-032">S-LIBRARY-032</a> binds the
+existing concrete word/word hash-map init, immutable len/capacity, retained insert
+and consuming drop contracts. Source key/value actuals are scalar snapshots;
+physical input retention/refusal does not publish extra Source outputs. Duplicate
+insert returns 0 while preserving the resident pair. Capacity remains usable
+entry capacity under the existing Core policy.</p>
+<p>The Surface provider now checks actual concrete-word key/property obligations
+and preserves all residual conditional, nominal, binding and opaque selected-call
+requirements. Strict decoding preserves the existing checked-declaration wire
+projection; malformed entries fail rather than dropping requirements. Legacy
+explanation defaults are not exact recovered source origins. This remains a
+trusted transport/admission boundary, not a theorem about arbitrary wire input.
+The <a href="../../surface/tests/stdlib/hashmap/QUALIFIED.md">subset cohort</a> keeps its five independent cases and original
+loss/refusal baselines separate. No Core machine/library/ABI change, lookup,
+resident-payload readback, general key family or performance/native proof follows.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-library-031">S-LIBRARY-031</a> binds concrete
 vector_replace_word through ordinary std.vector.replace. The new Core library
 helper copies its scalar index/item into locals, uses existing checked buffer
@@ -6731,6 +6746,18 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <tr>
 <td><a href="../../surface/tests/stdlib/deque-get/control/std/deque.vive">surface/tests/stdlib/deque-get/control/std/deque.vive</a></td>
 </tr>
+<tr>
+<td><a href="../../surface/std/hashmap.vive">surface/std/hashmap.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/stdlib/hashmap/application.vive">surface/tests/stdlib/hashmap/application.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/stdlib/hashmap/std/hashmap.vive">surface/tests/stdlib/hashmap/std/hashmap.vive</a></td>
+</tr>
+<tr>
+<td><a href="../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean">surface/tests/stdlib/hashmap/WordPropertyTransport.lean</a></td>
+</tr>
 </tbody>
 </table></div>
 <!-- sources:end -->
@@ -7515,5 +7542,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: faa90dc776f957e160a64bde0dfa3552581df5ee -->
 </body></html>
