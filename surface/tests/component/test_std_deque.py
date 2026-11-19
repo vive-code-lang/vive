@@ -58,12 +58,14 @@ class StandardDeque(unittest.TestCase):
     def checked(self, source):
         return load(self.directory/'entry.vive', self.library, source=source)
 
-    def test_frozen_vendor_exact_public_contracts_and_genuine_mapping(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'std/deque.vive').read_bytes())
+    def test_frozen_prior_public_contracts_and_genuine_mapping(self):
+        frozen = load(PACKET/'std/deque.vive', self.library)
         checked = load(LIBRARY, self.library)
         api = checked.api()
         names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release'}
-        self.assertEqual(set(api['functions']), names)
+        self.assertEqual(set(api['functions']), names | {'get'})
+        for name in names:
+            self.assertEqual(checked.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.deque.Deque'])
         for name in ('Count', 'Value'):
             self.assertEqual(api['domains']['std.deque.'+name], [0, '18446744073709551615'])

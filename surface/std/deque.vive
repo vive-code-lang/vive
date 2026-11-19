@@ -15,3 +15,13 @@ pub pop_back(edit deq:Deque)->Result[Value,Empty] = deque_pop_back[word];
 pub len(view deq:Deque)->Result[Count,Refused] = deque_len_ref[word];
 pub capacity(view deq:Deque)->Result[Count,Refused] = deque_capacity_ref[word];
 pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
+
+resource DequeWord;
+deque_word(view deq:Deque,index:Count)->Result[DequeWord,Empty] = deque_get[word];
+
+pub get(view deq:Deque,index:Count)->Result[Value,Empty] {
+  match deque_word(deq,index) {
+    Err(code) => { return Err(code); }
+    Ok(cell) => { return Ok(Value(cell.value)); }
+  }
+}
