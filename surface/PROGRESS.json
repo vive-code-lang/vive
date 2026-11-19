@@ -120,7 +120,8 @@
     "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals",
     "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints",
     "production std.vector.find uses private lexical resident reads with unchanged public query contracts and get provider mapping",
-    "explicit Source std.vector.contains/is_empty return fallible Bool, with genuine Core refusal distinguished from absent/empty values"
+    "explicit Source std.vector.contains/is_empty return fallible Bool, with genuine Core refusal distinguished from absent/empty values",
+    "count-owner budget applies per actual function body without lowering ordinary caller budget or raising explicit raw/failure-scope caps"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -732,76 +733,71 @@
       ]
     },
     "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-    "status": "Fallible boolean std.vector queries qualified",
-    "implementation_revision": "251305f0f503ef68c82c162d29c39034afe17bb0",
-    "surface_library_revision": "251305f0f503ef68c82c162d29c39034afe17bb0",
-    "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
-    "frozen_packet_revision": "875552a2dd3ac020a930a164f365d1dc2d2b9dde",
-    "initial_packet_revision": "516e304e61ef619140da88f6ab37e03c6545c605",
-    "qualification_source_revision": "6b4b3cdb2010107068eb25262a43f55faa231563",
+    "status": "S-ITER-005 function-local count owner budgets qualified",
+    "implementation_revision": "f84b48e1f78a5deca82998b2b9c2d06f90ea859f",
+    "tools_source": "f84b48e1f78a5deca82998b2b9c2d06f90ea859f",
+    "frozen_packet_revision": "a5b4b47b5128cd85b12e3799d85541015862911e",
+    "qualification_source_revision": "491ee199b6b92b24a04685e4e6612743958ae3c8",
     "checks": {
-      "admission": {
+      "build": {
         "actual_exit": 0,
-        "commands": 10,
-        "note": "Two Source and four real emit/Core pairs; compiled tools reused without rebuild."
+        "seconds": 104.42762802599464
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 81,
-        "unittest_seconds": 29.591,
-        "seconds": 29.765616663033143
+        "methods": 88,
+        "unittest_seconds": 31.548,
+        "seconds": 31.81443902698811
       },
-      "normal_runtime": {
+      "scopes": {
         "actual_exit": 0,
-        "seconds": 42.77303730597487,
+        "methods": 23,
+        "unittest_seconds": 5.779,
+        "seconds": 6.022411031008232
+      },
+      "runtime": {
+        "actual_exit": 0,
+        "seconds": 41.66511233203346,
         "counts": {
           "commands": 44,
-          "Reference": 32,
-          "native": 96,
+          "Reference": 40,
+          "native": 120,
           "maps": 4,
           "ELFs": 12,
           "new_independent_histories": 0,
-          "reused_input_histories": 8,
-          "normal_native_refusal_observations": 0
+          "reused_input_histories": 10
         }
-      },
-      "controlled_refusal": {
-        "actual_exit": 0,
-        "new_scenarios": 4,
-        "Reference": 8,
-        "native_query_refusal_observations": 0,
-        "note": "One focused method actual-checks both real providers and all emitted Core, then compares all eight Reference dictionaries to independent literals."
       },
       "ordinary_gate": {
         "actual_exit": 0,
         "status": "passed",
         "commands": 36,
-        "Reference": 32,
-        "native": 64,
+        "Reference": 40,
+        "native": 80,
         "maps": 4,
         "ELFs": 8
       },
       "sanitizers": {
         "actual_exit": 0,
         "commands": 8,
-        "native": 32,
+        "native": 40,
         "ELFs": 4
       }
     },
-    "guide": "surface/tests/stdlib/vector-bool-queries/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/vector-bool-queries-linux-20261118-local",
+    "guide": "surface/tests/iteration/function-count-owner-limit/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/function-count-owner-limit-linux-20261118-local",
     "next": [
-      "Separate the qualified count-owner cap from ordinary function ownership limits so a non-count caller can retain its existing owners while invoking a checked readonly count helper. Preserve explicit raw global caps, actual count-body caps and existing profile admission."
+      "Qualify copied early returns from lexical resident arms for exact original retained view parents. Evaluate and guard while live, close resident then adapter before ordinary publication, preserve conditional fallthrough and trap cleanup; keep owned/edit/pending parents and escape/transfer/nesting separately gated."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/vector-find-resident/QUALIFIED.md",
-      "qualification_source_revision": "131101132f5c953763435d73e6ac02c595fc0208"
+      "guide": "surface/tests/stdlib/vector-bool-queries/QUALIFIED.md",
+      "qualification_source_revision": "6b4b3cdb2010107068eb25262a43f55faa231563"
     },
     "limits": [
-      "Normal native cohort: eight reused original find cases; zero new normal histories and no native query-refusal observations.",
-      "Separate supplemental cohort: four new controlled scenarios, eight Source/Core/Reference assertions, no native refusal coverage.",
-      "Public inventory adds only contains/is_empty. Existing selected API/get provider mapping, compiler/Core/lowerer and public native owner ABI unchanged.",
-      "Prior 3108-method full predates later library updates; no fresh full/performance/size/token/native-theorem claim."
+      "Count bodies receive min(explicit global G, old profile-relative C); other functions retain G. Implicit standalone C4 unchanged, opaque imported C1 retained.",
+      "Actual body count facts apply to authored and closed-instance paths. No name exemptions, raw G increase or relaxation of existing global lexical/failure-scope admission.",
+      "Ten reused transfer histories, zero new inputs. Native observer prints no raw_words/free order; trap sentinel invariants are internal assertions.",
+      "No full reachability/profile-scoping, Core/Model/lowerer/ABI, fresh full/performance/size/token/native-theorem claim."
     ]
   },
   "history": {

@@ -7,32 +7,32 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-Production std.vector now exports contains/is_empty as Result[Bool,Refused].
-Contains distinguishes Found/Missing/ReadRefused; is_empty preserves len refusal.
-Existing selected APIs/get mapping are unchanged; the public inventory gains
-exactly two functions. This is Source-only with unchanged compiler/Core/lowerer/
-native owner ABI; compiled tools are reused.
+S-ITER-005 scopes the existing count budget to each real count-containing
+function body. For explicit global G and profile-relative count C, those bodies
+receive min(G,C); other functions retain G. Ordinary non-count callers can keep
+two owners while calling a checked readonly count helper. Opaque imported C1
+and implicit standalone C4 are preserved; failure-scope global1 and all global
+lexical admission remain unchanged. Raw G1 cannot be raised even by C4.
 
-Corrected 81 focused methods exit 0. Normal runtime/supervisor exit 0:
-44 commands, 32 Reference and 96 native observations, four maps and 12 hosts,
-ordinary O0/O2 before ASan+UBSan. Eight original find histories are reused, zero
-new normal inputs. Separately, four new controlled scenarios use actual checked
-normal/fail-only len providers: eight Reference observations distinguish false/
-empty success from Err(0), with exact allocation/cleanup dictionaries. No native
-query-refusal coverage follows. The first supplemental Core fixture comment
-failure remains retained; no literal oracle changed. D323/C335 editorial update.
+Build, 88 focused methods and 23 separate count/scope methods exit 0. Genuine
+count-body second-owner and real parsed/linked raw-cap refusals pass actual
+Source/Lean/Core checks. Runtime/supervisor exit 0: 44 commands, 40 Reference and
+120 native observations, four maps and 12 hosts, ordinary O0/O2 before ASan+UBSan.
+Ten exact original transfer cases are reused, zero new histories. Original
+observer internally checks trap sentinels and prints allocation/free/live data;
+it does not print raw_words or free order. The original global-cap refusal and
+initial fence import setup failure remain separate. D324/C336. No complete
+reachable-profile, Core/Model/lowerer/ABI or fresh full/performance claim.
 
 | Material | Revision |
 | --- | --- |
-| Initial normal/refusal packet | `516e304e61ef619140da88f6ab37e03c6545c605` |
-| Corrected Core-comment / execution packet | `875552a2dd3ac020a930a164f365d1dc2d2b9dde` |
-| Production Source APIs | `251305f0f503ef68c82c162d29c39034afe17bb0` |
-| Unchanged compiler tools | `332a69f5fc876fff083bd2648b4ea3fcf36a8041` |
-| Normal runtime qualification source | `6b4b3cdb2010107068eb25262a43f55faa231563` |
+| Frozen Sources / reused transfer cases / raw fences | `a5b4b47b5128cd85b12e3799d85541015862911e` |
+| Per-function budget implementation / compiler tools | `f84b48e1f78a5deca82998b2b9c2d06f90ea859f` |
+| Runtime qualification source | `491ee199b6b92b24a04685e4e6612743958ae3c8` |
 
-All 12 owned ELF hosts retired: 937984 allocated bytes (901304 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
+All 12 owned ELF hosts retired: 643072 allocated bytes (602456 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for continuing development.
 
-[Boolean query qualification](surface/tests/stdlib/vector-bool-queries/QUALIFIED.md) separates reused native and new controlled Reference cohorts. The accumulated full below predates this library update.
+[Function budget qualification](surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) preserves limits and old receipts. The accumulated full below predates this compiler change.
 
 The accumulated resource/module/concurrency batch passes 3108 distinct methods,
 with no failures, errors or skips at source `a1ac1f58da80f4394e5f783d95fe8a24a8216462`.
@@ -142,7 +142,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Separate the qualified count-owner cap from ordinary function ownership limits so a non-count caller can retain its existing owners while invoking a checked readonly count helper. Preserve explicit raw global caps, actual count-body caps and existing profile admission.
+Qualify copied early returns from lexical resident arms for exact original retained view parents. Evaluate and guard while live, close resident then adapter before ordinary publication, preserve conditional fallthrough and trap cleanup; keep owned/edit/pending parents and escape/transfer/nesting separately gated.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

@@ -1164,7 +1164,7 @@ importers. Per-function profile scoping remains future architecture.
 
 [Qualification](tests/stdlib/vector-find-resident/QUALIFIED.md) keeps original search and resident/runtime pins separate.
 
-## Current checkpoint: fallible boolean vector queries
+## Delivered: fallible boolean vector queries
 
 Production std.vector now exports contains/is_empty as Result[Bool,Refused].
 Contains distinguishes Found/Missing/ReadRefused; is_empty preserves len refusal.
@@ -1182,6 +1182,27 @@ query-refusal coverage follows. The first supplemental Core fixture comment
 failure remains retained; no literal oracle changed. D323/C335 editorial update.
 
 [Qualification](tests/stdlib/vector-bool-queries/QUALIFIED.md) keeps normal native and controlled Reference observations separate.
+
+## Current checkpoint: function-local count owner budgets
+
+S-ITER-005 scopes the existing count budget to each real count-containing
+function body. For explicit global G and profile-relative count C, those bodies
+receive min(G,C); other functions retain G. Ordinary non-count callers can keep
+two owners while calling a checked readonly count helper. Opaque imported C1
+and implicit standalone C4 are preserved; failure-scope global1 and all global
+lexical admission remain unchanged. Raw G1 cannot be raised even by C4.
+
+Build, 88 focused methods and 23 separate count/scope methods exit 0. Genuine
+count-body second-owner and real parsed/linked raw-cap refusals pass actual
+Source/Lean/Core checks. Runtime/supervisor exit 0: 44 commands, 40 Reference and
+120 native observations, four maps and 12 hosts, ordinary O0/O2 before ASan+UBSan.
+Ten exact original transfer cases are reused, zero new histories. Original
+observer internally checks trap sentinels and prints allocation/free/live data;
+it does not print raw_words or free order. The original global-cap refusal and
+initial fence import setup failure remain separate. D324/C336. No complete
+reachable-profile, Core/Model/lowerer/ABI or fresh full/performance claim.
+
+[Qualification](tests/iteration/function-count-owner-limit/QUALIFIED.md) keeps raw caps and actual count-body restrictions authoritative.
 
 ## Current accumulated regression
 
@@ -1228,8 +1249,7 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Separate the qualified count-owner cap from ordinary function ownership limits so a non-count caller can retain its existing owners while invoking a checked readonly count helper. Preserve explicit raw global caps, actual count-body caps and existing profile admission.
+Qualify copied early returns from lexical resident arms for exact original retained view parents. Evaluate and guard while live, close resident then adapter before ordinary publication, preserve conditional fallthrough and trap cleanup; keep owned/edit/pending parents and escape/transfer/nesting separately gated.
 
-This is a bounded per-function cap refinement, not full reachable-profile scoping.
-Keep existing global profile admission and failure-scope limits while qualifying
-ordinary non-count callers independently from actual count bodies.
+Full per-function/reachable lexical-profile selection remains future architecture;
+S-ITER-005 changes owner-budget projection alone.
