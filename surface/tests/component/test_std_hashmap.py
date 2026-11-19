@@ -43,11 +43,14 @@ class StandardHashmap(unittest.TestCase):
                          f'actual property fixture exit {result.returncode}\n{result.stdout}{result.stderr}')
         self.assertIn('PASS direct and wire word property checks; residual authority and explanations remain fenced', result.stdout)
 
-    def test_five_public_operations_and_real_scalar_snapshots_admit_both_Core_modes(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'std/hashmap.vive').read_bytes())
+    def test_prior_public_operations_and_scalar_snapshots_keep_Core_contracts(self):
+        frozen = load(PACKET/'std/hashmap.vive', self.library)
         module = load(LIBRARY, self.library)
         api = module.api()
-        self.assertEqual(set(api['functions']), {'init', 'len', 'capacity', 'release', 'insert'})
+        prior = {'init', 'len', 'capacity', 'release', 'insert'}
+        self.assertEqual(set(api['functions']), prior | {'get'})
+        for name in prior:
+            self.assertEqual(module.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.hashmap.Map'])
         self.assertEqual(api['domains']['std.hashmap.Inserted'], [0,1])
         for name in ('Count', 'Key', 'Value'):
