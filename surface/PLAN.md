@@ -1266,6 +1266,21 @@ All 12 owned ELF hosts retired: 2232320 allocated bytes (2200240 logical bytes) 
 
 [Qualification](tests/stdlib/deque-get/QUALIFIED.md) keeps exact catalog/copying scope and eight reused cases distinct from old cohorts.
 
+## Latest accumulated attempt
+
+The latest 3133-method accumulated attempt exits 1 at source `c646dcf43d1702fcb1dca9ee153bcbd0f054c115`: one
+historical count-owner expectation fails, with no errors or skips. All 9399
+lifecycle events are retained. It expected a global one-owner limit where
+S-ITER-005 now applies the count cap to actual count-bearing functions.
+The separate test-only adoption focus passes 16 methods at
+`e4542e9c9c88da690580c3e63e501ea9ff75bad9`; it does not make the failed full a pass.
+Compiler tools remain `588ee8bc84df75f6cb40571649d8292e53c4c1b7`, Core library data `0bab1cd80c8860c4766ce2d6f73ef4b60191880a`; no Cargo
+output was created. Unittest/suite/supervisor times are 637.066/638.932/641.180 seconds.
+The [attempt report](../docs/research/results/surface-batch-loan-returns-linux-20261118.json) preserves failed receipts and the separate
+focused correction. Latest successful full evidence remains the 3108-method
+batch below. A later substantive integration will receive the next full;
+no full rerun is attributed to this test-only expectation adoption.
+
 ## Current accumulated regression
 
 The accumulated resource/module/concurrency batch passes 3108 distinct methods,
