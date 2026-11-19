@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.326 / contract 338.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8835909ea69e706dff99afd7b85c825714dcc62a`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.326 / contract 338.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4843,6 +4843,10 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/resident-record-returns/candidate/std/vector.vive](../../surface/tests/resources/resident-record-returns/candidate/std/vector.vive) |
 | [surface/tests/resources/resident-record-returns/control/application.vive](../../surface/tests/resources/resident-record-returns/control/application.vive) |
 | [surface/tests/resources/resident-record-returns/control/std/vector.vive](../../surface/tests/resources/resident-record-returns/control/std/vector.vive) |
+| [surface/tests/stdlib/deque-get/candidate/application.vive](../../surface/tests/stdlib/deque-get/candidate/application.vive) |
+| [surface/tests/stdlib/deque-get/candidate/std/deque.vive](../../surface/tests/stdlib/deque-get/candidate/std/deque.vive) |
+| [surface/tests/stdlib/deque-get/control/application.vive](../../surface/tests/stdlib/deque-get/control/application.vive) |
+| [surface/tests/stdlib/deque-get/control/std/deque.vive](../../surface/tests/stdlib/deque-get/control/std/deque.vive) |
 <!-- sources:end -->
 
 ## Qualification notes
