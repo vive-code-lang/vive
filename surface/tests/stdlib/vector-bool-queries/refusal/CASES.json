@@ -1,0 +1,94 @@
+{
+  "schema": "std-vector-bool-controlled-refusal-1",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "calls": [
+    "inline",
+    "shared"
+  ],
+  "normal_provider": "core/std/vector_transfer.vive",
+  "refusal_provider": "refusal/provider.vive",
+  "vendor": "candidate/std/vector.vive",
+  "source": "refusal/application.vive",
+  "vendor_edit": {
+    "old": "pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];",
+    "new": "pub len(view vec:Vector)->Result[Count,Refused] = refused_vector_len[word];",
+    "count": 1
+  },
+  "new_controlled_scenarios": 4,
+  "new_reference_observations": 8,
+  "native_refusal_observations": 0,
+  "rows": [
+    {
+      "id": "empty-contains-false",
+      "provider": "normal",
+      "entry": "contains_query",
+      "inputs": [
+        0
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "empty-is-empty-true",
+      "provider": "normal",
+      "entry": "empty_query",
+      "inputs": [
+        0
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          0,
+          1
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "contains-read-refused",
+      "provider": "refused",
+      "entry": "contains_query",
+      "inputs": [
+        0
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    },
+    {
+      "id": "is-empty-read-refused",
+      "provider": "refused",
+      "entry": "empty_query",
+      "inputs": [
+        0
+      ],
+      "reference_expected": {
+        "status": "returned",
+        "words": [
+          1,
+          0
+        ],
+        "allocation_attempts": 1,
+        "elements_held": 0,
+        "fault": null
+      }
+    }
+  ]
+}

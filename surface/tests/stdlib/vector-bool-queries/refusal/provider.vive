@@ -1,0 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/vector_transfer.vive
+
+fn refused_vector_len<T>(vec:ref<Vector<T>>) -> size:word
+  fail

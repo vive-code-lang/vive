@@ -1,0 +1,12 @@
+{
+  "schema": "std-vector-bool-query-reuse-1",
+  "original_revision": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "original_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "original_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "case_objects_unchanged": true,
+  "control_application_bytes_unchanged": true,
+  "difference": "Candidate crosschecks new is_empty/contains results against the existing measured length/found state before the unchanged readback/pop verification. All final tuples remain original literals.",
+  "refusal_boundary": "Normal matrix supplies zero len/ReadRefused/native-refusal observations; any separate actual-Core refusal supplement remains separately counted."
+}

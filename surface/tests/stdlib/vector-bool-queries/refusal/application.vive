@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_bool_refusal;
+import std.vector as v;
+
+pub contains_query(key:v.Value)->Result[Bool,v.Refused] {
+  match v.init(1) {
+    Err(_) => { return Err(0); }
+    Ok(vec) => {
+      answer:=v.contains(vec,key);
+      closed:=v.release(vec);
+      return answer;
+    }
+  }
+}
+
+pub empty_query(key:v.Value)->Result[Bool,v.Refused] {
+  match v.init(1) {
+    Err(_) => { return Err(0); }
+    Ok(vec) => {
+      answer:=v.is_empty(vec);
+      closed:=v.release(vec);
+      return answer;
+    }
+  }
+}

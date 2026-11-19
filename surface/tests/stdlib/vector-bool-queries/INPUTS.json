@@ -1,0 +1,28 @@
+{
+  "schema": "std-vector-bool-query-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "fd4843b91c794b69885b8109e2e46e4d0bffe50b1673acf6e70c0a02d7bfe115",
+    "control/std/vector.vive": "9dac013cc13958e7db6c5aa421cb5305eea116315c15005d6768d2704423e48b",
+    "candidate/application.vive": "11e37dc651b0524165964ec781a7ffeff006ded22434bc2e121d6d738493e90c",
+    "candidate/std/vector.vive": "20338a0aa163fb3ab1ad1c969a56f350f009b8e6d24c07453e2d3c59c19bf3b0",
+    "CASES.json": "175115072963fb6e991a35a8723fb1dc2cb80b8e4fcb03295fe9ca5d59a8fff1",
+    "REUSE.json": "64944407d8598968563507a8eaca338c8d41cb98a4691bb883644b1b690a8697"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "reuse_packet": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "old_case_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "old_case_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "production_path": "surface/std/vector.vive",
+  "production_control_revision": "aea1f34bdde5064fbe28397b0a452bc372f5ca31",
+  "production_control_sha256": "9dac013cc13958e7db6c5aa421cb5305eea116315c15005d6768d2704423e48b",
+  "production_candidate_sha256": "20338a0aa163fb3ab1ad1c969a56f350f009b8e6d24c07453e2d3c59c19bf3b0",
+  "compiler_tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+  "native_gate": "NORMAL matrix only: ordinary O0/O2 checks first, then separate O1 ASan+UBSan; no silent fallback. Separate Core refusal supplement is not folded into normal counts.",
+  "no_compiler_execution": true
+}
