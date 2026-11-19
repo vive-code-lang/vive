@@ -1,0 +1,7 @@
+module two_live_count_body;
+import bag;
+pub run(view original:bag.Numbers,limit:bag.Count)->bag.Count {
+  count:bag.Count := 0;
+  for i in 0..limit { count = count+1; }
+  return count;
+}

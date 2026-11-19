@@ -1,0 +1,16 @@
+module two_live_count_body;
+import bag;
+pub run(view original:bag.Numbers,limit:bag.Count)->bag.Count {
+  match bag.acquire(1) {
+    Err(_) => { return 0; }
+    Ok(second) => {
+      count:bag.Count := 0;
+      for i in 0..limit {
+        seen := bag.count_empty(second,0);
+        count = count+1;
+      }
+      closed := bag.release(second);
+      return count;
+    }
+  }
+}

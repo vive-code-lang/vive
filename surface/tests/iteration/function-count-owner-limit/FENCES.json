@@ -1,0 +1,32 @@
+{
+  "schema": "function-count-owner-limit-fences-1",
+  "rows": [
+    {
+      "id": "count-body-two-live-duties",
+      "control": "fences/count-one-owner-control.vive",
+      "candidate": "fences/count-two-owner-candidate.vive",
+      "module": "candidate/bag.vive",
+      "expected_code": "S_RESOURCE",
+      "expected_message": "at most 1 simultaneous Source owners are admitted",
+      "note": "Refusal occurs as second owner enters; both would otherwise remain live through count body/backedge."
+    },
+    {
+      "id": "count-helper-take-mode",
+      "base": "candidate/bag.vive",
+      "control": "pub count_empty(view numbers:Numbers,limit:Count)->Count",
+      "candidate": "pub count_empty(take numbers:Numbers,limit:Count)->Count",
+      "count": 1,
+      "expected_code": "S_RESOURCE",
+      "expected_message": "count loops require an ordinary retained edit or view helper"
+    },
+    {
+      "id": "explicit-raw-one-owner-limit",
+      "fixture": "RawCaps.lean",
+      "expected_code": "S_RESOURCE",
+      "expected_message": "at most 1 simultaneous Source owners are admitted",
+      "note": "Real parsed/resolved counted fence with genuine checked catalog rechecked under G1/C4 must retain minimum1; actual Frontend-linked caller also rejects explicit raw G1.",
+      "count_cap": 4,
+      "global_cap": 1
+    }
+  ]
+}

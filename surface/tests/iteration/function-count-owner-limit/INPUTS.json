@@ -1,0 +1,25 @@
+{
+  "schema": "function-count-owner-limit-source-inputs-1",
+  "source_files": {
+    "control/entry.vive": "6f5e371b0c0f0d7f4fca6c4c9836e22e6795c2fb42ba9f96dc27a2f037d04d4f",
+    "control/bag.vive": "555b1cfafec4b8e35a1176396ca7d45ba3ebf10ce21496d360577eaaaf20bf0e",
+    "candidate/entry.vive": "6f5e371b0c0f0d7f4fca6c4c9836e22e6795c2fb42ba9f96dc27a2f037d04d4f",
+    "candidate/bag.vive": "07af6f94fd5106027d5a00172546ff3c4f9dd3fc3e88d3e580d5921c3229d0df",
+    "CASES.json": "a465167e66ed16e4f7240186c5b571f0e7be2ad9b16524f2434facd9f4095f90",
+    "REUSE.json": "ebb1efd56325cee30d7035561218e6c0e4fbca4fec87a738e3860449ec04ede2"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/collections/vector/observer.c": "37812484fe7c16801434cda4c21a418d681e7b69f7b8b666e044ce50f2f5f526"
+  },
+  "reuse_packet": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+  "old_case_path": "surface/tests/collections/retained-pair/CASES.json",
+  "old_case_sha256": "24769f1368eb576882d5b6370196a84daffad0853878b7117ed2ffb087c3825e",
+  "reused_input_histories": 10,
+  "new_independent_histories": 0,
+  "native_gate": "Original growth-only observer supports ordinary O0/O2 followed by separate O1 ASan+UBSan, actual failures retained without fallback.",
+  "no_compiler_execution": true
+}

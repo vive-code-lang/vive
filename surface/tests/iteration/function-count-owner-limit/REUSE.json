@@ -1,0 +1,14 @@
+{
+  "schema": "function-count-owner-limit-reuse-1",
+  "original_revision": "7ed9ce7065643f6a27dd127408e07dc60239b615",
+  "original_path": "surface/tests/collections/retained-pair/CASES.json",
+  "original_sha256": "24769f1368eb576882d5b6370196a84daffad0853878b7117ed2ffb087c3825e",
+  "prior_forwarder_revision": "d983931f7e7eee6428ebcb381f061adeced831c2",
+  "prior_forwarder_reference": "surface/tests/collections/retained-forwarders/CASE-REF.json",
+  "prior_forwarder_reference_sha256": "d65cb72e0c5cf1b50ea70bfff59b6a6bbc549e7ab60c41d04bf51bab8c9e2077",
+  "reused_histories": 10,
+  "new_independent_histories": 0,
+  "case_objects_unchanged": true,
+  "difference": "Two-owner noncount run queries both drained buffers with count_empty before finalizers. While control/count candidate helper returns the same Count. No extra allocation or published tuple.",
+  "native_projection": "Only raw_words is omitted from compared printed native JSON because the byte-exact old observer asserts sentinels internally; all printed fields remain exact, no added free-order claim."
+}
