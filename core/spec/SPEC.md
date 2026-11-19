@@ -2564,6 +2564,18 @@ Readonly references still end before scalar guards/cleanup. No Core library,
 compiler/checker/IR, grammar, ABI or provider change, public native owner entry,
 clear/iterator/escaping/generic-owning API or performance/native theorem follows.
 
+The additive public `get(view deq:Deque,index:Count)->Result[Value,Empty]`
+returns a copied logical-index word or ordinary Empty(0) for an empty/out-of-live-
+range index. Private DequeWord/deque_word uses existing deque_get[word] and the
+catalog-validated lexical resident/certified copied-return mechanism. Resident and
+adapter end before publication; no reference escapes or new compiler grant is
+introduced. The prior eight public contracts remain unchanged. The
+[lookup qualification](../../surface/tests/stdlib/deque-get/QUALIFIED.md) reuses eight exact original deque case
+objects, including outputs: eight reused, zero new. Added first/last/end/MAX/empty
+checks and temporary front99 mutation/readback/restoration preserve saved copies
+and the original drain/allocation/refusal tuples. Earlier direct/module/query
+cohorts retain separate pins; no Core/lowerer/ABI or generic borrowed API changes.
+
 Surface [S-LIBRARY-029](../../surface/spec/SPEC.md#s-library-029) extends the
 single-resource immutable adapter to existing ordinary opaque Core named carriers
 with exact all-word arguments/arity, no host ownership, construction, anchor or

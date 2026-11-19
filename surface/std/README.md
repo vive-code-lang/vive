@@ -15,7 +15,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
-| [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries and release |
+| [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries and release, copied `get` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -175,3 +175,7 @@ power of two, bounded by the Core ring representation; `Count` does not promise
 that every representable request can allocate. Finish every live deque with
 `release`, including refusal paths. Generic/owning elements and iterators are
 outside this module.
+
+`std.deque.get` returns a copied word or ordinary Empty(0); no reference escapes.
+[Indexed lookup qualification](../tests/stdlib/deque-get/QUALIFIED.md) preserves
+original ring/refusal cases and checks saved copies after front mutation/restore.

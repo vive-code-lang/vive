@@ -1071,3 +1071,13 @@ record payload, nested outcome or owning/borrowed field is admitted. The
 [record gate](tests/resources/resident-record-returns/QUALIFIED.md) has five NEW
 record-output behaviors despite three reused numeric tuples. No output ABI,
 lowering/Core or native lifetime proof changes.
+
+## Copied indexed deque lookup
+
+The additive [std.deque.get gate](tests/stdlib/deque-get/QUALIFIED.md) uses private
+DequeWord/deque_word over actual deque_get[word]. Its fresh success-only refword
+has the exact deq loan origin; both inputs retain their checked ordinary-exit
+contracts. Existing resident/copy-return logic closes references before scalar
+publication. Eight original deque cases/outputs are reused without new inputs;
+post-read front99 replacement/restoration observes saved scalar independence.
+No compiler/build/Core/lowerer/ABI or general borrowed interface changes.

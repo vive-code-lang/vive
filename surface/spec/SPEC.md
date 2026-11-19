@@ -8329,6 +8329,7 @@ retain S-TOOL-001's canonical decimal-string encoding and existing word transpor
 | pop_back(edit deq:Deque) | deque_pop_back[word]; Result[Value,Empty] |
 | len(view deq:Deque) | deque_len_ref[word]; Result[Count,Refused] |
 | capacity(view deq:Deque) | deque_capacity_ref[word]; Result[Count,Refused] |
+| get(view deq:Deque,index:Count) | Source wrapper over private deque_get[word]; Result[Value,Empty] |
 | release(take deq:Deque) | deque_drop[word]; Result[Done,Done] |
 
 Acquisition creates one owner only on success; release consumes it. Both push/pop
@@ -8348,6 +8349,18 @@ The [eight-history module qualification](../../surface/tests/stdlib/deque/QUALIF
 candidate and independent literal expectations. Earlier direct-deque and nominal-
 view evidence retains separate pins. No compiler, Core library/checker/IR,
 grammar, ABI, provider or performance/size/token/native theorem change follows.
+
+The additive public `get(view deq:Deque,index:Count)->Result[Value,Empty]`
+returns a copied logical-index word or ordinary Empty(0) for an empty/out-of-live-
+range index. Private DequeWord/deque_word uses existing deque_get[word] and the
+catalog-validated lexical resident/certified copied-return mechanism. Resident and
+adapter end before publication; no reference escapes or new compiler grant is
+introduced. The prior eight public contracts remain unchanged. The
+[lookup qualification](../../surface/tests/stdlib/deque-get/QUALIFIED.md) reuses eight exact original deque case
+objects, including outputs: eight reused, zero new. Added first/last/end/MAX/empty
+checks and temporary front99 mutation/readback/restoration preserve saved copies
+and the original drain/allocation/refusal tuples. Earlier direct/module/query
+cohorts retain separate pins; no Core/lowerer/ABI or generic borrowed API changes.
 
 <a id="s-library-029"></a>
 **S-LIBRARY-029 - Immutable queries over ordinary nominal resources.** S024/S026's

@@ -14548,7 +14548,63 @@
         }
       },
       "evidence": [],
-      "limits": "One imported candidate, eight finite literal histories. Existing direct-deque/S029 pins separate. No clear/iterator/indexed escaping/generic owning API, fields/native owner transport/full allocation/exhaustion/performance/native theorem claim."
+      "limits": "One imported candidate, eight finite literal histories. Existing direct-deque/S029 pins separate. No clear/iterator/indexed escaping/generic owning API, fields/native owner transport/full allocation/exhaustion/performance/native theorem claim.",
+      "copied_get_qualification": {
+        "rule": "S-LIBRARY-030",
+        "supporting_rule": "S-LOAN-005",
+        "status": "qualified",
+        "packet_revision": "866c5172629344388bf44b7b8e82643abfccce55",
+        "library_revision": "ab58c2bcc582f39e0782cefc1d4c3c5812c45d6a",
+        "tools_source": "588ee8bc84df75f6cb40571649d8292e53c4c1b7",
+        "qualification_source_revision": "1bda21a57035535610fec456bc7613b52d439c53",
+        "guide": "surface/tests/stdlib/deque-get/QUALIFIED.md",
+        "packet": "surface/tests/stdlib/deque-get/README.md",
+        "cases": "surface/tests/stdlib/deque-get/CASES.json",
+        "language_semantic_change": false,
+        "scope": "Add Source std.deque.get with private DequeWord/deque_word over actual deque_get[word], exact fresh success refword loanFrom deq and existing resident copied-return certificates. Old8 case input/output objects reused,0new; added checks restore original sequence.",
+        "qualification": "Source/Core preflight and 14 focused methods exit 0. Runtime/supervisor exit 0 in 83.587 seconds: 44 commands, 32 Reference and 96 native observations, four maps and 12 retired hosts; ordinary O0/O2 completes before ASan+UBSan. All eight original deque input/output case objects are reused with zero new contexts/oracles. First/last/end/MAX/empty reads, front99 mutation/readback/restore and saved-copy checks preserve the original ring/order/allocation/refusal/finalization tuples. Actual catalog/plan checks establish exact deq loan origin, retained inputs and fresh success refword; private DequeWord/producer and the previous eight public contracts stay hidden/unchanged as applicable. Public get adds only a copied Value/Empty query; existing resident/certified copied-return logic closes references before publication. Compiler tools are unchanged and not rebuilt; no Core/lowerer/ABI/general borrowing/native owner API, fresh full/performance/size/token or lifetime theorem is claimed.",
+        "checks": {
+          "focused": {
+            "actual_exit": 0,
+            "methods": 14,
+            "revision": "ab58c2bcc582f39e0782cefc1d4c3c5812c45d6a",
+            "unittest_seconds": 4.675,
+            "seconds": 4.792788285994902
+          },
+          "runtime": {
+            "actual_exit": 0,
+            "seconds": 83.5869491630001,
+            "counts": {
+              "commands": 44,
+              "Reference": 32,
+              "native": 96,
+              "maps": 4,
+              "ELFs": 12,
+              "new_independent_histories": 0,
+              "reused_input_histories": 8
+            }
+          },
+          "ordinary_gate": {
+            "actual_exit": 0,
+            "status": "passed",
+            "commands": 36,
+            "Reference": 32,
+            "native": 64,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "sanitizers": {
+            "actual_exit": 0,
+            "commands": 8,
+            "native": 32,
+            "ELFs": 4
+          }
+        },
+        "evidence": [
+          ".research-cache/evidence/std-deque-get-linux-20261118-local"
+        ],
+        "limits": "One additive Source API; previous8 selected contracts unchanged. No compiler build/Core/lowerer/ABI, escaping/generic owning reference, native owner entry or performance/native theorem claim."
+      }
     },
     "standard_vector_replace": {
       "rule": "S-LIBRARY-031",

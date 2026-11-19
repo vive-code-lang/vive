@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 326 / contract 338 - additive copied deque lookup
+
+Editorial Source-library update only: std.deque.get privately uses genuine
+catalog-validated deque_get[word] and existing lexical resident copied returns.
+It adds no compiler/Core/lowerer/ABI or language permission and needs no build.
+Eight previous public contracts and frozen vendors stay unchanged. Eight exact
+original deque case objects/outputs are reused, with additional indexed reads,
+front99 mutation/readback/restore and saved-copy checks; zero new histories.
+
+Source/Core preflight and 14 focused methods exit 0. Runtime/supervisor exit 0 in 83.587 seconds: 44 commands, 32 Reference and 96 native observations, four maps and 12 retired hosts; ordinary O0/O2 completes before ASan+UBSan. All eight original deque input/output case objects are reused with zero new contexts/oracles. First/last/end/MAX/empty reads, front99 mutation/readback/restore and saved-copy checks preserve the original ring/order/allocation/refusal/finalization tuples. Actual catalog/plan checks establish exact deq loan origin, retained inputs and fresh success refword; private DequeWord/producer and the previous eight public contracts stay hidden/unchanged as applicable. Public get adds only a copied Value/Empty query; existing resident/certified copied-return logic closes references before publication. Compiler tools are unchanged and not rebuilt; no Core/lowerer/ABI/general borrowing/native owner API, fresh full/performance/size/token or lifetime theorem is claimed.
+See [qualification](../../surface/tests/stdlib/deque-get/QUALIFIED.md).
+
 ## Draft 326 / contract 338 - copied resident record results
 
 S-LOAN-006 adds validated scalar-leaf records, including nested records, to the
