@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `caeb786abc4f506c386e0b406a80adf5dadf6084`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.323 / contract 335.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4772,6 +4772,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/vector-find-resident/candidate/std/vector.vive](../../surface/tests/stdlib/vector-find-resident/candidate/std/vector.vive) |
 | [surface/tests/stdlib/vector-find-resident/control/application.vive](../../surface/tests/stdlib/vector-find-resident/control/application.vive) |
 | [surface/tests/stdlib/vector-find-resident/control/std/vector.vive](../../surface/tests/stdlib/vector-find-resident/control/std/vector.vive) |
+| [surface/tests/stdlib/vector-bool-queries/candidate/application.vive](../../surface/tests/stdlib/vector-bool-queries/candidate/application.vive) |
+| [surface/tests/stdlib/vector-bool-queries/candidate/std/vector.vive](../../surface/tests/stdlib/vector-bool-queries/candidate/std/vector.vive) |
+| [surface/tests/stdlib/vector-bool-queries/control/application.vive](../../surface/tests/stdlib/vector-bool-queries/control/application.vive) |
+| [surface/tests/stdlib/vector-bool-queries/control/std/vector.vive](../../surface/tests/stdlib/vector-bool-queries/control/std/vector.vive) |
+| [surface/tests/stdlib/vector-bool-queries/refusal/application.vive](../../surface/tests/stdlib/vector-bool-queries/refusal/application.vive) |
+| [surface/tests/stdlib/vector-bool-queries/refusal/provider.vive](../../surface/tests/stdlib/vector-bool-queries/refusal/provider.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

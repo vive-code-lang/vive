@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "caeb786abc4f506c386e0b406a80adf5dadf6084",
+  "reviewed_commit": "fbb9ebe6916005e8bbb84a019bc2864ac4124b63",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3448,5 +3448,5 @@
       "path": "surface/tests/stdlib/vector-bool-queries/refusal/provider.vive"
     }
   ],
-  "review_reason": "Review Source-only private resident std.vector.find implementation, preserved public contracts and frozen API/native controls"
+  "review_reason": "Review additive Source boolean vector APIs, exact predecessor contracts and separate genuine Core-refusal controls"
 }
