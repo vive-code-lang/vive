@@ -53,3 +53,18 @@ pub find(view vec:Vector,key:Value)->Search {
 }
 
 pub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;
+
+pub contains(view vec:Vector,key:Value)->Result[Bool,Refused] {
+  match find(vec,key) {
+    Found(_) => { return Ok(true); }
+    Missing => { return Ok(false); }
+    ReadRefused => { return Err(0); }
+  }
+}
+
+pub is_empty(view vec:Vector)->Result[Bool,Refused] {
+  match len(vec) {
+    Err(code) => { return Err(code); }
+    Ok(length) => { return Ok(length==0); }
+  }
+}

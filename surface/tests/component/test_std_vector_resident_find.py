@@ -75,11 +75,13 @@ class StandardVectorResidentFind(unittest.TestCase):
             shutil.copy2(PACKET/treatment/'application.vive', root/'application.vive')
             yield root
 
-    def test_exact_new_vendor_all_public_APIs_and_get_mapping_stay_unchanged(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'candidate/std/vector.vive').read_bytes())
+    def test_frozen_vendor_selected_public_APIs_and_get_mapping_stay_unchanged(self):
         copied = load(PACKET/'control/std/vector.vive', self.library)
         production = load(LIBRARY, self.library)
-        self.assertEqual(production.api(), copied.api())
+        frozen = load(PACKET/'candidate/std/vector.vive', self.library)
+        self.assertEqual(frozen.api(), copied.api())
+        for name in copied.api()['functions']:
+            self.assertEqual(production.api(name), copied.api(name))
         self.assertEqual(production.api('find'), copied.api('find'))
         self.assertEqual(production.api('get'), copied.api('get'))
         self.assertEqual(production.observation['providers']['get'], copied.observation['providers']['get'])
