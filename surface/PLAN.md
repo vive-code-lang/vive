@@ -1102,7 +1102,7 @@ provider-parameter rename remain retained. Paired draft321 / contract333.
 
 [Qualification](tests/resources/resident-word-modules/QUALIFIED.md) preserves private authority and exact reused input provenance.
 
-## Current checkpoint: readonly resident while scans
+## Delivered: readonly resident while scans
 
 S-LOAN-003 permits repeated resident reads only in an outer readonly while
 body over the original explicitly typed retained view formal. Entry/current
@@ -1123,6 +1123,24 @@ now snapshot all word inputs, including literals, preserving Source values.
 Core/std/runtime, frozen Sources/oracles and public/native ABI are unchanged.
 
 [Qualification](tests/resources/resident-word-loops/QUALIFIED.md) retains manual scan inputs and the scalar isolation regression.
+
+## Current checkpoint: readonly resident count scans
+
+S-LOAN-004 admits resident reads in an outer readonly count body under the same
+exact original explicit view formal and loop-entry custody. The existing cursor
+stays immutable and the endpoint is captured once. Each direct success arm
+closes resident then adapter before the count step/backedge. Header/nested/edit/
+local-owner and live-arm transfer/escape restrictions remain separately gated.
+
+Build and 67 focused methods exit 0. Runtime/supervisor exit 0: 44 commands,
+32 Reference and 96 native observations, four maps and 12 hosts. All ordinary
+O0/O2 cells pass before O1 ASan+UBSan. Eight exact original scan cases are reused,
+zero new input histories; root callers are byte-identical. The earlier dynamic
+outer-count refusal is intentionally adopted with actual Core checks, preserving
+its original while evidence. Paired draft323 / contract335. No Core/lowerer/ABI
+change or fresh whole-suite/performance/size/token/native-theorem claim.
+
+[Qualification](tests/resources/resident-word-count/QUALIFIED.md) keeps the counted scan and prior while/repair/full pins separate.
 
 ## Current accumulated regression
 
@@ -1169,4 +1187,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Run one accumulated stable regression after the scalar boundary repair, while preparing outer readonly count-body loans in scratch. Preserve once-only bounds, immutable cursors and all existing parent/backedge/escape checks.
+Use the qualified lexical resident mechanism in production library queries while keeping public contracts and existing copied-read controls stable. Preserve independent outcomes and qualify real module-to-Core-to-native behavior with focused checks.

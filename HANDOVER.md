@@ -7,34 +7,29 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LOAN-003 permits repeated resident reads only in an outer readonly while
-body over the original explicitly typed retained view formal. Entry/current
-custody must match. Every selected Ok arm falls through and closes resident then
-adapter before later work or the backedge. Nested/count/header/edit/local-owner
-contexts and live-arm transfers/escape remain separately gated.
+S-LOAN-004 admits resident reads in an outer readonly count body under the same
+exact original explicit view formal and loop-entry custody. The existing cursor
+stays immutable and the endpoint is captured once. Each direct success arm
+closes resident then adapter before the count step/backedge. Header/nested/edit/
+local-owner and live-arm transfer/escape restrictions remain separately gated.
 
-Build and 63 focused methods exit 0. Corrected runtime/supervisor exit 0:
-44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
-Eight new independent scans cover zero/one/multiple reads, copied prefix refusal,
-parent reuse and a third-iteration guard trap. All ordinary O0/O2 cells pass
-before O1 ASan+UBSan. Original Source refusal and the first failed copied-control
-Core run stay retained. Paired draft322 / contract334.
-
-The copied-control failure revealed a separate scalar isolation defect: val
-header metadata is not a verified readonly effect summary. Owning-provider calls
-now snapshot all word inputs, including literals, preserving Source values.
-Core/std/runtime, frozen Sources/oracles and public/native ABI are unchanged.
+Build and 67 focused methods exit 0. Runtime/supervisor exit 0: 44 commands,
+32 Reference and 96 native observations, four maps and 12 hosts. All ordinary
+O0/O2 cells pass before O1 ASan+UBSan. Eight exact original scan cases are reused,
+zero new input histories; root callers are byte-identical. The earlier dynamic
+outer-count refusal is intentionally adopted with actual Core checks, preserving
+its original while evidence. Paired draft323 / contract335. No Core/lowerer/ABI
+change or fresh whole-suite/performance/size/token/native-theorem claim.
 
 | Material | Revision |
 | --- | --- |
-| Frozen scan Source / independent cases | `6f85b1873b70a283321820d9649869179ccc3511` |
-| While-body admission | `4a18fcd4aeaec697acbc561fb47b5d53606cc412` |
-| Scalar isolation repair / compiler tools | `c5f1c6d55d20156bed1d9a04753ed6c3d0838321` |
-| Runtime qualification source | `604cf59abae02a5abf49fd8c23a865171ba8da8c` |
+| Frozen count Source / reused cases | `f4f0cd44a9842aa219cc1f41b2a5edfb4941d6ac` |
+| Admission / compiler tools | `332a69f5fc876fff083bd2648b4ea3fcf36a8041` |
+| Runtime qualification source | `bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4` |
 
-All 12 owned ELF hosts retired: 589824 allocated bytes (554432 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
+All 12 owned ELF hosts retired: 589824 allocated bytes (554096 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for continuing development.
 
-[Scan qualification](surface/tests/resources/resident-word-loops/QUALIFIED.md) preserves exact scope and original failures. The current accumulated batch below includes this feature.
+[Count qualification](surface/tests/resources/resident-word-count/QUALIFIED.md) preserves exact reuse and limits. The accumulated batch below predates this count extension.
 
 The accumulated resource/module/concurrency batch passes 3108 distinct methods,
 with no failures, errors or skips at source `a1ac1f58da80f4394e5f783d95fe8a24a8216462`.
@@ -144,7 +139,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Run one accumulated stable regression after the scalar boundary repair, while preparing outer readonly count-body loans in scratch. Preserve once-only bounds, immutable cursors and all existing parent/backedge/escape checks.
+Use the qualified lexical resident mechanism in production library queries while keeping public contracts and existing copied-read controls stable. Preserve independent outcomes and qualify real module-to-Core-to-native behavior with focused checks.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

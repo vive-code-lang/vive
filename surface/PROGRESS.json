@@ -117,7 +117,8 @@
     "Private explicit-view resource type inference admits explicit scalar/Bool and nonempty flat scalar-sum query returns, preserving exact prepared nominal/finalizer facts and all existing mode/public/result/count/readonly boundaries, with paired explicit/hole Count/Bool/Search treatments (S-INFER-009).",
     "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup",
     "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority",
-    "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals"
+    "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals",
+    "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -728,34 +729,34 @@
         "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
       ]
     },
-    "status": "S-LOAN-003 readonly while resident scans and scalar isolation qualified",
-    "implementation_revision": "4a18fcd4aeaec697acbc561fb47b5d53606cc412",
-    "scalar_isolation_revision": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
-    "tools_source": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
-    "frozen_packet_revision": "6f85b1873b70a283321820d9649869179ccc3511",
-    "qualification_source_revision": "604cf59abae02a5abf49fd8c23a865171ba8da8c",
+    "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
+    "status": "S-LOAN-004 outer readonly count resident scans qualified",
+    "implementation_revision": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+    "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+    "frozen_packet_revision": "f4f0cd44a9842aa219cc1f41b2a5edfb4941d6ac",
+    "qualification_source_revision": "bdc25ba7c22ffbfcf29d8f1559dbe94a5a8852e4",
     "checks": {
       "build": {
         "actual_exit": 0,
-        "seconds": 62.64322407299187
+        "seconds": 67.19662265002262
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 63,
-        "unittest_seconds": 6.0,
-        "seconds": 6.140501511981711
+        "methods": 67,
+        "unittest_seconds": 6.331,
+        "seconds": 6.446702554007061
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 29.08421353896847,
+        "seconds": 22.096134618972428,
         "counts": {
           "commands": 44,
           "Reference": 32,
           "native": 96,
           "maps": 4,
           "ELFs": 12,
-          "new_independent_histories": 8,
-          "reused_input_histories": 0
+          "new_independent_histories": 0,
+          "reused_input_histories": 8
         }
       },
       "ordinary_gate": {
@@ -774,22 +775,21 @@
         "ELFs": 4
       }
     },
-    "guide": "surface/tests/resources/resident-word-loops/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/resident-word-loops-linux-20261118-local",
+    "guide": "surface/tests/resources/resident-word-count/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/resident-word-count-linux-20261118-local",
     "next": [
-      "Implement the frozen outer readonly count-body resident connector, preserving original view origins, immutable cursor, once-only bounds and per-iteration closure. Use focused checks; do not repeat the accumulated full for this next bounded feature."
+      "Use the qualified lexical resident mechanism in production library queries while keeping public contracts and existing copied-read controls stable. Preserve independent outcomes and qualify real module-to-Core-to-native behavior with focused checks."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/resources/resident-word-modules/QUALIFIED.md",
-      "qualification_source_revision": "39b9770238f6e556d58ab22d890a58e2cfa10509"
+      "guide": "surface/tests/resources/resident-word-loops/QUALIFIED.md",
+      "qualification_source_revision": "604cf59abae02a5abf49fd8c23a865171ba8da8c"
     },
     "limits": [
-      "Outer while body only; sole retained policy-free non-temp ordinary parent must be original explicitly typed Source.view formal and match loop entry/current duty state.",
-      "Live arm still fallthrough and non-loop; no transfers/propagation/nested loans/resource calls or escaping handle. Header/nested/count/edit/local-owner contexts remain separate.",
-      "Eight new scan inputs reuse only provider/Reference/observer infrastructure; earlier cohorts retain their pins.",
-      "Scalar header valueInput is not verified readonly authority; all owning-provider word inputs now have local snapshots. No Core/std/runtime or public/native ABI change."
-    ],
-    "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json"
+      "Outer count body only, same original explicitly typed retained Source.view formal, sole ordinary policy-free/non-temp duty and exact loop custody.",
+      "Existing once-only endpoint and immutable cursor remain; no header/nested/edit/local-owner/inferred-AST/extra-owner or live-arm transfer/escape permission.",
+      "Eight exact reused scan histories, zero new inputs. The mutable-endpoint focused variant has source/Core storage evidence only, not new native observations.",
+      "The 3108-method full at a1ac/c5f1 predates count adoption; no new full/performance/size/token/native-theorem claim."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",
