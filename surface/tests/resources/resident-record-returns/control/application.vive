@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module resident_record_return_client;
+import std.vector as v;
+pub domain Mode = 0..2;
+pub domain Code = 0..1099511627775;
+pub sum Report { Returned(v.Value,v.Value,Code), Refused, Invalid }
+
+pub run(cap:v.Count,item:v.Value,mode:Mode,replacement:v.Value)->Report {
+  match v.init(cap) {
+    Err(_) => { return Refused(); }
+    Ok(vec) => {
+      match v.push(vec,item) { Err(_) => { closed:=v.release(vec); return Refused(); } Ok(_) => {} }
+      flat:=v.pair_copy(vec,0,mode==1);
+      nested:=v.envelope_copy(vec,0,mode==2);
+      match v.replace(vec,0,replacement) { Err(_) => { closed:=v.release(vec); return Invalid(); } Ok(old) => { if old!=item { closed:=v.release(vec); return Invalid(); } } }
+      after:v.Value:=0;
+      match v.get(vec,0) { Err(_) => { closed:=v.release(vec); return Invalid(); } Ok(value) => { after=value; } }
+      score:v.Value:=v.Value(flat.narrow)+flat.full+v.Value(nested.pair.narrow)+nested.pair.full+nested.mirror;
+      if nested.selected { score=score+1; }
+      contents:Code:=1;
+      while true { match v.pop(vec) { Err(_) => { break; } Ok(value) => { contents=contents*257+Code(value); } } }
+      closed:=v.release(vec);
+      return Returned(score,after,contents);
+    }
+  }
+}
