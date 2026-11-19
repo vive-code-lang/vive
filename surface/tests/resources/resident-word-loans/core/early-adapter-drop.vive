@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../../../core/std/vector_transfer.vive
+proc read_cell in vec:Vector<word> index:word value?:word ok = value err =
+  locals view?:ref<Vector<word>> cell?:ref<word>
+  ref.local view vec
+  call vector_get<word> view index cell -> got missing
+got:
+  drop view
+  ref.word value cell
+  drop cell
+  return ok
+missing:
+  drop view
+  return err
+end

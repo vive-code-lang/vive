@@ -1,0 +1,22 @@
+{
+  "status": "Core admission controls only; Surface resident loans unimplemented",
+  "cases": [
+    {
+      "source": "ordered.vive",
+      "expected_exit": 0,
+      "purpose": "Drop resident before adapter, retain original parent."
+    },
+    {
+      "source": "early-adapter-drop.vive",
+      "expected_exit": 1,
+      "message_contains": "Finish using 'cell'",
+      "purpose": "A live resident prevents closing its adapter."
+    },
+    {
+      "source": "parent-write.vive",
+      "expected_exit": 1,
+      "message_contains": "Finish using 'view'",
+      "purpose": "The shared adapter prevents parent mutation."
+    }
+  ]
+}

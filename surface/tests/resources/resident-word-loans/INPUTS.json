@@ -1,0 +1,17 @@
+{
+  "schema": "resident-word-loan-source-inputs-1",
+  "source_files": {
+    "control.vive": "d14f4b231e1d70a74621812b2e00234e781e9d8b62a224d91e5eb5a480d28e53",
+    "candidate.vive": "968d95a8449e1dc1f1a50276445e6c8e74317e61b88e3b9fc89a967f51531f1d",
+    "CASES.json": "5c97fc20c73ae34c1ac719be9cd8ae718b82276ae691b7bfc6faed9319ebddac"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "native_gate": "All ordinary O0/O2 cells must pass before each callmode/treatment O1 AddressSanitizer+UndefinedBehaviorSanitizer cell. Unavailable/failing gate preserves actual nonzero, never skip-as-pass.",
+  "no_compiler_execution": true
+}

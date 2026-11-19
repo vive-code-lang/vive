@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module resident_word_queries;
+pub domain Count = 0..18446744073709551615;
+pub domain Value = 0..18446744073709551615;
+domain Done = 0..0;
+domain Empty = 0..0;
+domain Refused = 0..0;
+resource Vector using release;
+init(cap:Count)->Result[Vector,Refused] = vector_init[word];
+push(edit vec:Vector,item:Value)->Result[Done,Refused] = vector_push[word];
+get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;
+replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;
+pop(edit vec:Vector)->Result[Value,Empty] = vector_pop[word];
+release(take vec:Vector)->Result[Done,Done] = vector_drop[word];
+domain Small = 0..7;
+pub domain Code = 0..1099511627775;
+pub sum Report { Observed(Value,Value,Code), Missing(Code), Refused, OperationRefused, Invalid }
+
+pub run(cap:Count,item:Value,index:Count,replacement:Value)->Report {
+  match init(cap) {
+    Err(_) => { return Refused(); }
+    Ok(vec) => {
+      if cap!=0 {
+        match push(vec,item) { Err(_) => { closed:=release(vec); return OperationRefused(); } Ok(_) => {} }
+      }
+      saved:Value := 0;
+      repeated:Value := 0;
+      match get(vec,index) {
+        Ok(value) => {
+          saved=value;
+          repeated=value;
+          if cap==3 { checked:=Small(value); }
+        }
+        Err(_) => {
+          contents:Code := 1;
+          while true { match pop(vec) { Err(_) => { break; } Ok(value) => { contents=contents*257+Code(value); } } }
+          closed:=release(vec);
+          return Missing(contents);
+        }
+      }
+      if saved!=repeated || saved!=item { closed:=release(vec); return Invalid(); }
+      if cap==4 { checked:=Small(saved); }
+      match replace(vec,index,replacement) {
+        Err(_) => { closed:=release(vec); return Invalid(); }
+        Ok(old) => { if old!=saved { closed:=release(vec); return Invalid(); } }
+      }
+      after:Value := 0;
+      match get(vec,index) { Err(_) => { closed:=release(vec); return Invalid(); } Ok(value) => { after=value; } }
+      contents:Code := 1;
+      while true { match pop(vec) { Err(_) => { break; } Ok(value) => { contents=contents*257+Code(value); } } }
+      closed:=release(vec);
+      return Observed(saved,after,contents);
+    }
+  }
+}

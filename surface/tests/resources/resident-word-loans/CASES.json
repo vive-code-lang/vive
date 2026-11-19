@@ -1,0 +1,37 @@
+{
+  "schema": "resident-word-loan-cases-1",
+  "status": "eight independently authored preimplementation lexical resident-loan histories; no targets",
+  "treatments": {
+    "control": "control.vive",
+    "candidate": "candidate.vive"
+  },
+  "provider": "core/std/vector_transfer.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "observer": "surface/tests/stdlib/vector-views/observer.c",
+  "entry": "run",
+  "native_symbol": "vive_vector",
+  "inputs": [
+    "cap",
+    "item",
+    "index",
+    "replacement"
+  ],
+  "report": "Observed(savedCopiedWord,actualReadAfterReplace,popContentsCode) tag0; Missing(popContentsCode) tag1 pad0,0; Refused2; OperationRefused3; Invalid4",
+  "loan_scope": "Direct match at Ok(cell), repeated immediate Value(cell.value), optional immediate Small(cell.value) guard. Normal arm falls through; no parent operation, nested loan, loop, transfer or return while cell is live. Adapter closes after resident ref; parent mutation follows only after arm.",
+  "control": "Local defining-module Vector/finalizer and copied-word get, avoiding imported provider-authority deferral. Original imported prototype refusal is separate historical evidence, not the baseline for this gate.",
+  "cleanup": "cap3/item11 guard traps INSIDE arm; cap4/item11 guard traps AFTER normal arm closure. Both must retain raw sentinels and finalize original backing once. Guardpass cap3/item2 distinguishes selected narrow value behavior.",
+  "limits": [
+    "Free callbacks prove physical parent finalization, not a general lifetime theorem. Actual admitted Core and paired Source negatives establish modeled loan/adapter restrictions separately.",
+    "Source parentmutation/escape while live are refused programs, never unsafe runtime scripts. No owning/generic resident, nested/loop/break/return loan, borrowed return/public native Cell ABI, performance/size/token proof claim."
+  ],
+  "cases": [
+    {"id":"copy-survives-parent-replace","inputs":[1,11,0,7],"deny_allocation":-1,"expected":{"status":"returned","words":[0,11,7,264],"raw_words":[0,11,7,264],"allocation_attempts":1,"requested_bytes":[8],"free_calls":1,"free_events":[[0,8,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,11,7,264],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"repeated-projection","inputs":[2,22,0,9],"deny_allocation":-1,"expected":{"status":"returned","words":[0,22,9,266],"raw_words":[0,22,9,266],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,22,9,266],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"guard-inside-arm-passes","inputs":[3,2,0,5],"deny_allocation":-1,"expected":{"status":"returned","words":[0,2,5,262],"raw_words":[0,2,5,262],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,2,5,262],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"empty-resident-refusal","inputs":[0,11,0,7],"deny_allocation":-1,"expected":{"status":"returned","words":[1,1,0,0],"raw_words":[1,1,0,0],"allocation_attempts":0,"requested_bytes":[],"free_calls":1,"free_events":[[-1,0,false]],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,1,0,0],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"end-resident-refusal","inputs":[2,11,1,7],"deny_allocation":-1,"expected":{"status":"returned","words":[1,268,0,0],"raw_words":[1,268,0,0],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,268,0,0],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"maximum-index-refusal","inputs":[2,11,18446744073709551615,7],"deny_allocation":-1,"expected":{"status":"returned","words":[1,268,0,0],"raw_words":[1,268,0,0],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,268,0,0],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"guard-trap-inside-loan","inputs":[3,11,0,7],"deny_allocation":-1,"expected":{"status":"trap","words":[],"raw_words":[987654321,987654322,987654323,987654324],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"trap","words":[],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"guard-trap-after-loan","inputs":[4,11,0,7],"deny_allocation":-1,"expected":{"status":"trap","words":[],"raw_words":[987654321,987654322,987654323,987654324],"allocation_attempts":1,"requested_bytes":[32],"free_calls":1,"free_events":[[0,32,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"trap","words":[],"allocation_attempts":1,"elements_held":0,"fault":null}}
+  ]
+}
