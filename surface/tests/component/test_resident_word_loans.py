@@ -119,10 +119,12 @@ class ResidentWordLoans(unittest.TestCase):
         for label, statement, message in [
             ('edit', 'changed:=replace(vec,index,replacement);', 'parent cannot be edited or taken'),
             ('take', 'closed:=release(vec);', 'parent cannot be edited or taken'),
-            ('return', 'return Invalid();', 'first resident arm must fall through'),
         ]:
             with self.subTest(gate=label):
                 self.refused(self.replace_one(self.source, marker, '          '+statement+'\n'+marker), message=message)
+        self.refused(self.replace_one(self.source, '          if cap==3 { checked:=Small(cell.value); }',
+            '          if cap==3 { checked:=Small(cell.value); }\n          return Invalid();'),
+            message='first resident arm must fall through')
         loop = 'while false { saved=saved; }'
         control = self.replace_one(self.source, '      if saved!=repeated || saved!=item',
                                    '      '+loop+'\n      if saved!=repeated || saved!=item')
