@@ -34,9 +34,18 @@ Core/std/runtime, frozen Sources/oracles and public/native ABI are unchanged.
 
 All 12 owned ELF hosts retired: 589824 allocated bytes (554432 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
 
-[Scan qualification](tests/resources/resident-word-loops/QUALIFIED.md) preserves exact scope and original failures. The full below predates this feature.
+[Scan qualification](tests/resources/resident-word-loops/QUALIFIED.md) preserves exact scope and original failures. The current accumulated batch below includes this feature.
 
-The latest accumulated collection/ownership batch passes 3082 distinct methods,
+The accumulated resource/module/concurrency batch passes 3108 distinct methods,
+with no failures, errors or skips at source `a1ac1f58da80f4394e5f783d95fe8a24a8216462`.
+Tools remain `c5f1c6d55d20156bed1d9a04753ed6c3d0838321`; Core library data
+retains `0bab1cd80c8860c4766ce2d6f73ef4b60191880a`. All 3082 prior method IDs
+remain, plus 26 new methods; 9324 exact lifecycle events cover 3108 unique IDs.
+Unittest/suite/supervisor times are 548.751/550.958/552.849 seconds. No Cargo
+output was created. The [batch report](../docs/research/results/surface-batch-residents-linux-20261118.json) retains receipts and ledger SHA.
+This is finite accumulated behavior evidence, not a performance or native proof.
+
+The earlier accumulated collection/ownership batch passes 3082 distinct methods,
 with no failures, errors or skips at source `bfabfe282f1708a3c8ba28d4f160870780ef6b62`.
 Compiler tools remain at `1e85866d26c577c99f945b7b81ad7dda46ea2899`;
 Core library data is separately pinned at `0bab1cd80c8860c4766ce2d6f73ef4b60191880a`.

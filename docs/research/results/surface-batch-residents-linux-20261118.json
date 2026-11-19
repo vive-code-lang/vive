@@ -1,0 +1,28 @@
+{
+  "actual_exit": 0,
+  "logical_methods": 3108,
+  "imported_fixture_repeats": 0,
+  "source": "a1ac1f58da80f4394e5f783d95fe8a24a8216462",
+  "tools_source": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
+  "library_source": "0bab1cd80c8860c4766ce2d6f73ef4b60191880a",
+  "methods": 3108,
+  "failures": 0,
+  "errors": 0,
+  "skips": 0,
+  "events": 9324,
+  "unique_ids": 3108,
+  "tools_unchanged": true,
+  "unittest_seconds": 548.751,
+  "suite_seconds": 550.9575048779952,
+  "supervisor_seconds": 552.8487746609608,
+  "cargo_target_created": false,
+  "cargo_target": "/tmp/vive-surface-batch-full-residents-20261118/cargo-target",
+  "ledger_sha256": "c126bc4a29213caa8831c3a0c5b3eddd79afe1ac69cb1579e39b61fa5bb14ec3",
+  "receipt_directory": ".research-cache/evidence/surface-batch-residents-linux-20261118-local",
+  "prior_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
+  "limits": [
+    "Finite accumulated regression, not performance/size/token, native refinement or database parity.",
+    "All 3082 prior batch IDs remain present with 26 new methods; all 3108 lifecycle IDs are unique.",
+    "Core library retains its separate original pin; no current Core/std source diff from it. Earlier failed and qualified cohorts retain their own pins. Release retention pending."
+  ]
+}
