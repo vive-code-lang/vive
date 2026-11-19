@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module std.vector;
+pub domain Count = 0..18446744073709551615;
+pub domain Value = 0..18446744073709551615;
+pub domain Done = 0..0;
+pub domain Refused = 0..0;
+pub domain Empty = 0..0;
+pub resource Vector using release;
+
+pub init(cap:Count)->Result[Vector,Refused] = vector_init[word];
+pub push(edit vec:Vector,item:Value)->Result[Done,Refused] = vector_push[word];
+pub pop(edit vec:Vector)->Result[Value,Empty] = vector_pop[word];
+pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];
+pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];
+pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];
+pub get(view vec:Vector,index:Count)->Result[Value,Empty] = vector_read_word;
+pub len(view vec:Vector)->Result[Count,Refused] = vector_len[word];
+pub release(take vec:Vector)->Result[Done,Done] = vector_drop[word];
+pub capacity(view vec:Vector)->Result[Count,Refused] = vector_capacity[word];
+pub reserve(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve[word];
+pub reserve_exact(edit vec:Vector,additional:Count)->Result[Done,Refused] = vector_reserve_exact[word];
+pub shrink_to(edit vec:Vector,minimum:Count)->Result[Done,Refused] = vector_shrink_to[word];
+pub shrink_to_fit(edit vec:Vector)->Result[Done,Refused] = vector_shrink_to_fit[word];
+pub split_off(edit vec:Vector,at:Count)->Result[Vector,Refused] = vector_split_off[word];
+
+append_impl(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] = vector_append[word];
+pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
+  return append_impl(vec,donor);
+}
+
+pub sum Search { Found(Count), Missing, ReadRefused }
+
+pub find(view vec:Vector,key:Value)->Search {
+  match len(vec) {
+    Err(_) => { return ReadRefused(); }
+    Ok(length) => {
+      index:Count := 0;
+      while index<length {
+        match get(vec,index) {
+          Err(_) => { return ReadRefused(); }
+          Ok(value) => { if value==key { return Found(index); } }
+        }
+        index=index+1;
+      }
+      return Missing();
+    }
+  }
+}
+
+pub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;
