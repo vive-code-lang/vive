@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 323 / contract 335 - production find uses existing resident reads
+
+Editorial implementation/qualification update: std.vector.find uses private
+FindWord/find_word and the existing S-LOAN-003 outer readonly while-body rule.
+The word is copied in a direct fallthrough arm; equality/Found return happens
+after resident/adapter closure. Search/find/get public API and get's provider
+mapping remain unchanged. Eight original find inputs are reused with zero new
+independent contexts; old S027/S003 pins remain intact. No new rule/revision,
+compiler, Core, lowerer or ABI change is introduced.
+
+Production deliberately retains while: a count in imported std.vector currently
+selects whole-graph count restrictions/ownerLimit1 and constrains two-owner
+clients. Per-function profile scoping is future work, not permission added here.
+
+Source controls and actual Core modes pass; 77 focused methods exit 0. Runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts. O0/O2 precedes ASan+UBSan. Eight exact original vector-find cases and caller bytes are reused, zero new histories. Actual production matches the frozen resident candidate. Full public API, selected find/get contracts and get provider mapping are unchanged; a two-owner append client admits actual Core in both modes, without new native append observations. Three historical implementation-byte checks now compare genuine frozen selected APIs/provider plans; original vendors/evidence remain immutable. Compiler/Core tools are reused without a rebuild. No new language permission, Core/lowerer/ABI, full-suite, performance/size/token or native-theorem claim.
+See [resident-find qualification](../../surface/tests/stdlib/vector-find-resident/QUALIFIED.md) for actual coverage and unchanged API.
+
 ## Draft 323 / contract 335 - outer readonly count-body residents
 
 S-LOAN-004 intentionally adopts the earlier outer-count-body resident refusal

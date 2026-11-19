@@ -14181,7 +14181,69 @@
         ".research-cache/evidence/vector-find-linux-20261118-local/vive-vector-find-runtime-first-20261118/summary.json",
         ".research-cache/evidence/vector-find-linux-20261118-local/vive-vector-find-focused-first-20261118/summary.json"
       ],
-      "limits": "Normal-provider cohort does not execute ReadRefused. Finite full-word key is not MAX extent/allocation-exhaustion. No Core/compiler/grammar/ABI/provider/capability change, escaping/generic borrow/native-owner/performance/native theorem claim."
+      "limits": "Normal-provider cohort does not execute ReadRefused. Finite full-word key is not MAX extent/allocation-exhaustion. No Core/compiler/grammar/ABI/provider/capability change, escaping/generic borrow/native-owner/performance/native theorem claim.",
+      "resident_implementation_qualification": {
+        "rule": "S-LIBRARY-027",
+        "supporting_rule": "S-LOAN-003",
+        "status": "qualified",
+        "packet_revision": "71a582e5a202dceea66f508bd048696d9c9b2ea5",
+        "library_revision": "cce744a887d6f981e4a6688339694d3785a23570",
+        "qualification_source_revision": "131101132f5c953763435d73e6ac02c595fc0208",
+        "tools_source": "332a69f5fc876fff083bd2648b4ea3fcf36a8041",
+        "guide": "surface/tests/stdlib/vector-find-resident/QUALIFIED.md",
+        "packet": "surface/tests/stdlib/vector-find-resident/README.md",
+        "cases": "surface/tests/stdlib/vector-find-resident/CASES.json",
+        "library": "surface/std/vector.vive",
+        "semantic_change": false,
+        "scope": "Production find uses private FindWord/find_word vector_get[word] in while; explicit copy inside direct fallthrough arm, comparison/Found return after closure. Search/find/get API and get provider mapping unchanged. Exact eight original vector-find inputs reused, zero new contexts.",
+        "qualification": "Source controls and actual Core modes pass; 77 focused methods exit 0. Runtime/supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts. O0/O2 precedes ASan+UBSan. Eight exact original vector-find cases and caller bytes are reused, zero new histories. Actual production matches the frozen resident candidate. Full public API, selected find/get contracts and get provider mapping are unchanged; a two-owner append client admits actual Core in both modes, without new native append observations. Three historical implementation-byte checks now compare genuine frozen selected APIs/provider plans; original vendors/evidence remain immutable. Compiler/Core tools are reused without a rebuild. No new language permission, Core/lowerer/ABI, full-suite, performance/size/token or native-theorem claim.",
+        "checks": {
+          "admission": {
+            "actual_exit": 0,
+            "commands": 10,
+            "note": "Two Sources plus four real emit/Core mode pairs; no fresh compiler build."
+          },
+          "focused": {
+            "actual_exit": 0,
+            "methods": 77,
+            "unittest_seconds": 9.195,
+            "seconds": 9.328451709996443
+          },
+          "runtime": {
+            "actual_exit": 0,
+            "seconds": 35.92408383800648,
+            "counts": {
+              "commands": 44,
+              "Reference": 32,
+              "native": 96,
+              "maps": 4,
+              "ELFs": 12,
+              "new_independent_histories": 0,
+              "reused_input_histories": 8
+            }
+          },
+          "ordinary_gate": {
+            "actual_exit": 0,
+            "status": "passed",
+            "commands": 36,
+            "Reference": 32,
+            "native": 64,
+            "maps": 4,
+            "ELFs": 8
+          },
+          "sanitizers": {
+            "actual_exit": 0,
+            "commands": 8,
+            "native": 32,
+            "ELFs": 4
+          }
+        },
+        "evidence": [
+          ".research-cache/evidence/vector-find-resident-linux-20261118-local"
+        ],
+        "profile_choice": "While avoids selecting current whole-graph count restrictions/ownerLimit1 for importing two-owner clients; per-function profile scoping remains future architecture.",
+        "limits": "Original S027 and S003 cohorts retain own pins; no compiler/Core/lowerer/ABI/new permission or performance/native theorem change. Normal-provider ReadRefused noncoverage unchanged; no new runtime coverage of two-owner clients inferred from source compatibility."
+      }
     },
     "standard_vector_mutations": {
       "rule": "S-LIBRARY-028",

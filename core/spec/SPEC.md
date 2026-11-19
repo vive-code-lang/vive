@@ -2579,6 +2579,17 @@ full-word-key scope and normal-provider ReadRefused noncoverage distinct. Earlie
 query pins stay separate; no MAX extent/exhaustion, escaping/generic borrow,
 native owner entry or performance/native theorem result follows.
 
+The separate [production resident-find study](../../surface/tests/stdlib/vector-find-resident/QUALIFIED.md) uses private
+FindWord/find_word over vector_get[word] inside the while body under S-LOAN-003.
+Its direct Ok arm copies the word and falls through; equality and Found return
+occur only after resident/adapter closure. Public Search/find/get contracts and
+get's vector_read_word mapping remain unchanged. All eight original find inputs
+are reused, with zero new independent contexts; their earlier qualification keeps
+its own pins. This is Source-only use of existing permission, not a new rule.
+Production retains while: introducing count in imported std.vector currently
+selects whole-graph count restrictions and a one-owner budget that would constrain
+existing two-owner clients. Per-function profile scoping remains future work.
+
 Surface [S-LIBRARY-026](../../surface/spec/SPEC.md#s-library-026) admits exactly
 named scalar value inputs beside S024's single ordinary word-buffer resource view;
 S-LIBRARY-029 separately extends the eligible ordinary carrier classification.

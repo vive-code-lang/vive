@@ -3416,6 +3416,18 @@
     },
     {
       "path": "surface/tests/resources/resident-word-count/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-find-resident/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-find-resident/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-find-resident/control/application.vive"
+    },
+    {
+      "path": "surface/tests/stdlib/vector-find-resident/control/std/vector.vive"
     }
   ],
   "review_reason": "Review S-LOAN-004 exact outer count resident origins, immutable cursor, once-only endpoint and explicit prior count refusal adoption"

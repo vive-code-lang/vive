@@ -995,3 +995,19 @@ with zero new inputs; root callers stay identical. The old failed literal-contro
 and corrected all-word snapshot receipts remain separate. Header/nested/edit/
 locally owned or wider count-resource permission, generic/escaping/public loan
 ABI, termination and native-refinement claims are not introduced.
+
+## Production vector find over resident words
+
+The [production find study](tests/stdlib/vector-find-resident/QUALIFIED.md) applies
+existing S-LOAN-003 in std.vector: private FindWord/find_word uses vector_get[word],
+the direct Ok arm copies and falls through, then equality/Found return runs only
+after closure. Public Search/find/get and the get vector_read_word mapping stay
+unchanged. Existing source/body dependency invalidation still applies even when
+the public API fingerprint does not change.
+
+The implementation retains while because adding count to imported std.vector
+currently selects whole-graph count restrictions/one-owner budgets, constraining
+existing two-owner callers. Per-function scoping remains future architecture.
+Eight exact original find contexts are reused, not new histories. No compiler,
+Core/lowerer/ABI/new permission or performance/native-refinement claim follows;
+older search/resident/full receipts remain at their own pins.

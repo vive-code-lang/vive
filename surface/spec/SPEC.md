@@ -8320,10 +8320,11 @@ proof claim follows.
 <a id="s-library-027"></a>
 **S-LIBRARY-027 - Ordinary Source vector search.** The std.vector module declares
 `pub sum Search { Found(Count), Missing, ReadRefused }` and
-`find(view vec:Vector,key:Value)->Search` using existing len/get and statement
-matches. Its original while spelling is separate from S-ITER-004's counted form. It returns Found with the first zero-based live index whose
+`find(view vec:Vector,key:Value)->Search` using existing length/word observations
+and statement matches. Its original while spelling is separate from S-ITER-004's counted form. It returns Found with the first zero-based live index whose
 word equals key. Empty input or reaching the live end without equality returns
-Missing. Ordinary refusal from len or get returns ReadRefused, never Missing.
+Missing. Ordinary refusal from length or the selected word read returns
+ReadRefused, never Missing.
 Search and its Count payload retain their exact declaring-module identities.
 
 Find retains the caller's owner and readonly authority; no element reference
@@ -8343,6 +8344,17 @@ producer is separately tested. This is Source library composition: no Core,
 compiler, grammar, ABI, provider or capability change is introduced. It adds no
 escaping/generic/owning-element borrow, iterator permission, native owner entry,
 performance/size/token or native theorem claim.
+
+The separate [production resident-find study](../../surface/tests/stdlib/vector-find-resident/QUALIFIED.md) uses private
+FindWord/find_word over vector_get[word] inside the while body under S-LOAN-003.
+Its direct Ok arm copies the word and falls through; equality and Found return
+occur only after resident/adapter closure. Public Search/find/get contracts and
+get's vector_read_word mapping remain unchanged. All eight original find inputs
+are reused, with zero new independent contexts; their earlier qualification keeps
+its own pins. This is Source-only use of existing permission, not a new rule.
+Production retains while: introducing count in imported std.vector currently
+selects whole-graph count restrictions and a one-owner budget that would constrain
+existing two-owner clients. Per-function profile scoping remains future work.
 
 <a id="s-library-026"></a>
 **S-LIBRARY-026 - Nonescaping indexed word reads.** The S024 checked resource-view
