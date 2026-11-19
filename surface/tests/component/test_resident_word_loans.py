@@ -123,7 +123,7 @@ class ResidentWordLoans(unittest.TestCase):
             with self.subTest(gate=label):
                 self.refused(self.replace_one(self.source, marker, '          '+statement+'\n'+marker), message=message)
         self.refused(self.replace_one(self.source, '          if cap==3 { checked:=Small(cell.value); }',
-            '          if cap==3 { checked:=Small(cell.value); }\n          return Invalid();'),
+            '          if cap==3 { checked:=Small(cell.value); }\n          if cap==2 { return Invalid(); }'),
             message='first resident arm must fall through')
         loop = 'while false { saved=saved; }'
         control = self.replace_one(self.source, '      if saved!=repeated || saved!=item',
