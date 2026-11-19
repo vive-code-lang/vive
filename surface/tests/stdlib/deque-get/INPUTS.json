@@ -1,0 +1,27 @@
+{
+  "schema": "std-deque-get-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "f7a7f55ca9977a50857ccfec44e3f333998aacc2f56cd63af0de675623e886fd",
+    "control/std/deque.vive": "c8745e085835d14f7e08af8c30671f6540f192b6c879dc5850b350367f0628d7",
+    "candidate/application.vive": "f7a7f55ca9977a50857ccfec44e3f333998aacc2f56cd63af0de675623e886fd",
+    "candidate/std/deque.vive": "09bcb099717d7fb70f8cb57390dc56d476f7abce626442aa408b3068cebc8561",
+    "CASES.json": "2cc3fd6cdf8841efbdc851d76c3f690dbdf78935c0459365e3d42782a2b5adb3",
+    "REUSE.json": "c9d315ca543dd217936913542b632e7fc31be6b8b25354a1aa0801f07c97f375"
+  },
+  "dependencies": {
+    "core/std/owned_deque.vive": "dd8b4ab0b5818a2d09586145200266ed5787fbb37bbaa40a60ae034d0cfb2ec5",
+    "core/std/ordered_bound.vive": "618cfc79e6a905b21687aab4c5632571e3aad30f71f83344d628d9a0b6932d9c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "reuse_packet": "f3ebb3319d05a19f61fc61fb08c379eea3a50952",
+  "old_case_path": "surface/tests/stdlib/deque/CASES.json",
+  "old_case_sha256": "e4c321f17ed3569da78c5a5a5b74ce2dd674948df7810cfe138269f1b9fa8f54",
+  "production_path": "surface/std/deque.vive",
+  "production_base_revision": "e361e3e7a186b5565412d3824f7749e5dedc18dd",
+  "production_base_sha256": "49b0f75695217a7ca46936f63f677760ff353fc8e2c12d387b6ceeb5b307820e",
+  "production_candidate_sha256": "09bcb099717d7fb70f8cb57390dc56d476f7abce626442aa408b3068cebc8561",
+  "native_gate": "All ordinary O0/O2 cells first, then separate O1 ASan+UBSan. No extra contraction; original growth-only c759 remains appropriate.",
+  "no_compiler_execution": true
+}

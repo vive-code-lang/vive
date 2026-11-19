@@ -1,0 +1,12 @@
+{
+  "schema": "std-deque-get-reuse-1",
+  "original_revision": "f3ebb3319d05a19f61fc61fb08c379eea3a50952",
+  "original_path": "surface/tests/stdlib/deque/CASES.json",
+  "original_sha256": "e4c321f17ed3569da78c5a5a5b74ce2dd674948df7810cfe138269f1b9fa8f54",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "case_objects_unchanged": true,
+  "intermediate_checks": "get0/getlast must match the known original sequence; live end/MAX and empty0 must Err. After popfront, pushfront99/read99/pop99/restore first reuses a vacancy and restores head/sequence before the old final drain.",
+  "independent_review": "Mode2 begins22,11,33; modes3..5 begin33 after two checked front pops; successful growth ends77, refused growth ends66; mode6 preserves11,22,33 before reverse drain. Empty modes never attempt parent mutation. Initial allocation denial returns before getters.",
+  "observer": "Byte-exact existing c759 and Reference; all printed raw/free/request/live tuples remain original literals."
+}

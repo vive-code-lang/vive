@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module std.deque;
+pub domain Count = 0..18446744073709551615;
+pub domain Value = 0..18446744073709551615;
+pub domain Done = 0..0;
+pub domain Refused = 0..0;
+pub domain Empty = 0..0;
+pub resource Deque using release;
+
+pub init(cap:Count)->Result[Deque,Refused] = deque_init[word];
+pub push_front(edit deq:Deque,item:Value)->Result[Done,Refused] = deque_push_front[word];
+pub push_back(edit deq:Deque,item:Value)->Result[Done,Refused] = deque_push_back[word];
+pub pop_front(edit deq:Deque)->Result[Value,Empty] = deque_pop_front[word];
+pub pop_back(edit deq:Deque)->Result[Value,Empty] = deque_pop_back[word];
+pub len(view deq:Deque)->Result[Count,Refused] = deque_len_ref[word];
+pub capacity(view deq:Deque)->Result[Count,Refused] = deque_capacity_ref[word];
+pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
+
+resource DequeWord;
+deque_word(view deq:Deque,index:Count)->Result[DequeWord,Empty] = deque_get[word];
+
+pub get(view deq:Deque,index:Count)->Result[Value,Empty] {
+  match deque_word(deq,index) {
+    Err(code) => { return Err(code); }
+    Ok(cell) => { return Ok(Value(cell.value)); }
+  }
+}
