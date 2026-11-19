@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "3c91ceaa29a42e2000133886b9ed6ec146ef4957",
+  "reviewed_commit": "8835909ea69e706dff99afd7b85c825714dcc62a",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3497,7 +3497,19 @@
     },
     {
       "path": "surface/tests/resources/resident-copied-returns/guard/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-record-returns/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-record-returns/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-record-returns/control/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-record-returns/control/std/vector.vive"
     }
   ],
-  "review_reason": "Review certified copied returns, exact retained-view authority, independent snapshots and guards, and frozen return controls"
+  "review_reason": "Review direct scalar-leaf record result exception, unchanged loan certificates and recursive guard/copy lowering, and independent record Sources"
 }

@@ -5966,3 +5966,5 @@ Interface review at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`: Review additive 
 Interface review at `1af1dffd05fea286538d73c0832d43c98768a690`: Review S-ITER-005 real-body count cap projection, preserved explicit global caps, genuine raw minimum fence and reused transfer controls
 
 Interface review at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`: Review certified copied returns, exact retained-view authority, independent snapshots and guards, and frozen return controls
+
+Interface review at `8835909ea69e706dff99afd7b85c825714dcc62a`: Review direct scalar-leaf record result exception, unchanged loan certificates and recursive guard/copy lowering, and independent record Sources
