@@ -1,0 +1,10 @@
+{
+  "schema": "module-resident-word-loan-reuse-1",
+  "original_revision": "4361ddd36ceaa0b3d2a22159cb344b3ff22925d0",
+  "original_path": "surface/tests/resources/resident-word-loans/CASES.json",
+  "original_sha256": "5c97fc20c73ae34c1ac719be9cd8ae718b82276ae691b7bfc6faed9319ebddac",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "case_objects_byte_values_unchanged": true,
+  "difference": "Actual source places resident Cell/at and view snapshot in defining vendor module. Imported caller owns Vector and performs later mutation/drop. Snapshot cap guard is a fixture wrapper, not a proposed production API."
+}
