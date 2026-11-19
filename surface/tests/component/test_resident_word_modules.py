@@ -104,7 +104,7 @@ class ResidentWordModules(unittest.TestCase):
         files = self.files()
         expected = self.check_files(files)
         text = re.sub(r'\bCell\b', 'ResidentWord', files['std/vector.vive'])
-        text = re.sub(r'\bat\b', 'borrow_word', text)
+        text = re.sub(r'\bat(?=\()', 'borrow_word', text)
         files['std/vector.vive'] = text
         with self.tree(files) as root:
             checked = load(root/'source.vive', self.library)
