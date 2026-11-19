@@ -5952,3 +5952,5 @@ Interface review at `caeb786abc4f506c386e0b406a80adf5dadf6084`: Review Source-on
 Interface review at `fbb9ebe6916005e8bbb84a019bc2864ac4124b63`: Review additive Source boolean vector APIs, exact predecessor contracts and separate genuine Core-refusal controls
 
 Interface review at `1af1dffd05fea286538d73c0832d43c98768a690`: Review S-ITER-005 real-body count cap projection, preserved explicit global caps, genuine raw minimum fence and reused transfer controls
+
+Interface review at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`: Review certified copied returns, exact retained-view authority, independent snapshots and guards, and frozen return controls

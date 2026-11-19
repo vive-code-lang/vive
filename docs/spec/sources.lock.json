@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "1af1dffd05fea286538d73c0832d43c98768a690",
+  "reviewed_commit": "3c91ceaa29a42e2000133886b9ed6ec146ef4957",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3470,7 +3470,34 @@
     },
     {
       "path": "surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/RawCertificates.lean"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/control/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/control/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/guard/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/guard/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/guard/control/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-copied-returns/guard/control/std/vector.vive"
     }
   ],
-  "review_reason": "Review S-ITER-005 real-body count cap projection, preserved explicit global caps, genuine raw minimum fence and reused transfer controls"
+  "review_reason": "Review certified copied returns, exact retained-view authority, independent snapshots and guards, and frozen return controls"
 }

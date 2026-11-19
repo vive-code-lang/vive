@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.325 / contract 337.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1af1dffd05fea286538d73c0832d43c98768a690`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.325 / contract 337.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3c91ceaa29a42e2000133886b9ed6ec146ef4957`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -4808,6 +4808,15 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/iteration/function-count-owner-limit/fences/bag.vive](../../surface/tests/iteration/function-count-owner-limit/fences/bag.vive) |
 | [surface/tests/iteration/function-count-owner-limit/fences/count-one-owner-control.vive](../../surface/tests/iteration/function-count-owner-limit/fences/count-one-owner-control.vive) |
 | [surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive](../../surface/tests/iteration/function-count-owner-limit/fences/count-two-owner-candidate.vive) |
+| [surface/tests/resources/resident-copied-returns/RawCertificates.lean](../../surface/tests/resources/resident-copied-returns/RawCertificates.lean) |
+| [surface/tests/resources/resident-copied-returns/candidate/application.vive](../../surface/tests/resources/resident-copied-returns/candidate/application.vive) |
+| [surface/tests/resources/resident-copied-returns/candidate/std/vector.vive](../../surface/tests/resources/resident-copied-returns/candidate/std/vector.vive) |
+| [surface/tests/resources/resident-copied-returns/control/application.vive](../../surface/tests/resources/resident-copied-returns/control/application.vive) |
+| [surface/tests/resources/resident-copied-returns/control/std/vector.vive](../../surface/tests/resources/resident-copied-returns/control/std/vector.vive) |
+| [surface/tests/resources/resident-copied-returns/guard/candidate/application.vive](../../surface/tests/resources/resident-copied-returns/guard/candidate/application.vive) |
+| [surface/tests/resources/resident-copied-returns/guard/candidate/std/vector.vive](../../surface/tests/resources/resident-copied-returns/guard/candidate/std/vector.vive) |
+| [surface/tests/resources/resident-copied-returns/guard/control/application.vive](../../surface/tests/resources/resident-copied-returns/guard/control/application.vive) |
+| [surface/tests/resources/resident-copied-returns/guard/control/std/vector.vive](../../surface/tests/resources/resident-copied-returns/guard/control/std/vector.vive) |
 <!-- sources:end -->
 
 ## Qualification notes

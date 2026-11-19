@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.324 / contract 336<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/1af1dffd05fea286538d73c0832d43c98768a690">1af1dff</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.325 / contract 337<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/3c91ceaa29a42e2000133886b9ed6ec146ef4957">3c91cea</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -4276,6 +4276,42 @@ The earlier scalar replay is not relabeled as evidence for this combination.</p>
 <p>Cleanup follows dependencies. Reverse acquisition order is the ordinary nested case, not the definition for arbitrary graphs. Fallible cleanup must fit the enclosing outcome/effect contract. The library states whether failure consumes local custody, returns a retry owner or returns a pending obligation, and how primary and cleanup errors combine. S0 imposes no universal cleanup-error wrapper. The implemented bounded spelling
 below requires an explicit <code>keep</code> or <code>replace</code> policy and omits the acquisition
 <code>?</code>; the general spelling in this paragraph remains a candidate.</p>
+<p><a id="s-loan-005"></a>
+<strong>S-LOAN-005 - Certified copied returns from retained resident arms.</strong> A value
+return inside a lexical resident Ok arm MAY terminate its function only with a
+checked certificate for that exact return statement, active producer/role/binder,
+parent DutyId and result type. The sole live parent MUST be ordinary, finalized,
+policy-free, non-temporary and retained from the original explicitly typed view
+formal; its custody MUST equal the expected function return state. The complete
+return expression MUST have the checked function result type. Scalar domains,
+Bool and nonempty flat scalar-payload Result/named sums qualify; records, nested
+outcomes, owners/residents, host/view or borrowed results do not.</p>
+<p>The return evaluator MUST NOT forward caller publication destinations into the
+expression. It MUST evaluate the selected expression, snapshot the complete word
+vector into independent homes and apply all ordinary tag/payload/domain/padding
+guards while the resident and adapter are still live. Only after those operations
+succeed may it drop resident, drop adapter, restore outer cleanup state and
+publish the copied value. A selected guard/arithmetic trap still closes resident
+then adapter before existing owning-caller cleanup. An unselected return branch
+executes none of its expressions or guards. No reference carrier is returned.</p>
+<p>A conditional return closes only its returning path. A sibling fallthrough path
+MUST retain its live resident cleanup context and close references at ordinary
+arm completion. The match falls through exactly when its Ok or Err arm falls
+through; a terminated arm must not manufacture fallthrough or duplicate drops.
+Producer Err still drops only the adapter before its ordinary arm. Other
+restrictions remain: no bare return, break/continue, propagation, loop inside the
+live arm, using, resource calls, acquisition/tasks or nested loans. Existing outer
+while/count permissions are not broadened. Local-owned/edit/pending parents,
+inferred view annotations, resident copy/store/pass/escape and public/native loan
+ABI remain excluded even if a return value is scalar.</p>
+<p>The <a href="../tests/resources/resident-copied-returns/QUALIFIED.md">copied-return qualification</a> separates eight exact reused
+production-find inputs (zero new main histories) from three NEW guard boundaries:
+selected valid 7, unselected invalid 8 and selected invalid 8 trap. Public find/
+Search/get and provider mappings remain unchanged. Only the prior conditional
+retained-view return refusals in while/count cohorts are intentionally adopted;
+the local-owned-parent return refusal and frozen predecessor vendors remain.
+No result/mode/public inference, generic borrowing, Core language/ABI, performance/
+size/token or native lifetime theorem is introduced.</p>
 <p><a id="s-loan-004"></a>
 <strong>S-LOAN-004 - Resident reads in an outer readonly count body.</strong> The direct
 registered match admitted by S003 MAY also occur in the BODY of an outermost
@@ -4293,9 +4329,9 @@ selected per iteration. No future element is prechecked because count is used.
 Source call snapshots still protect the immutable cursor from Core scalar slots.</p>
 <p>Only the outer count BODY gains this direct-site route. Headers, nested bodies,
 edit/local-owned parents, inferred annotations, extra owners and broader count
-resource profiles remain excluded. The live Ok arm still falls through without
-loops, control transfer, propagation, using, resource calls, acquisition/tasks or
-nested loan. Resident then adapter MUST end before later scalar work or backedge.
+resource profiles remain excluded. The original live Ok arm falls through; S-LOAN-005 separately permits a
+certified copied-value return. Loops, other control transfers, propagation,
+using, resource calls, acquisition/tasks and nested loan remain excluded. Resident then adapter MUST end before later scalar work or backedge.
 No resident becomes a loop-carried value; trap cleanup retains S001/S003 order.</p>
 <p>The <a href="../tests/resources/resident-word-count/QUALIFIED.md">count qualification</a> reuses all eight exact S003 case objects
 and byte-identical root callers: eight reused, zero new independent histories.
@@ -4318,9 +4354,9 @@ loop. S-LOAN-004 separately admits the same retained parent in an outer count BO
 annotation or broaden count-profile authority. The immutable outer body context
 resumes after a nested scalar loop ends: a later outer-body match is distinct
 from a match inside that nested body.</p>
-<p>Each resident Ok arm MUST still fall through and contain no loop, return,
-break/continue, propagation, using, resource call, acquisition/task or nested
-loan. Numeric copies/guards and scalar branches remain S001's. Normal resident
+<p>Each original resident Ok arm MUST fall through except for S-LOAN-005's
+certified copied-value return. Loops, bare return, break/continue, propagation,
+using, resource call, acquisition/task and nested loan remain excluded. Numeric copies/guards and scalar branches remain S001's. Normal resident
 and adapter drops MUST precede subsequent loop work and every backedge. Producer
 Err closes only the adapter before its ordinary arm; a scan may then return a
 scalar prefix outside any live resident. Inside-arm trap settlement still closes
@@ -4340,7 +4376,8 @@ library MAY keep S001's raw Cell role and explicit vector_get[word] producer
 private while exposing an ordinary public copying helper over its exact opaque
 Vector contract. A wrapper may accept a retained view Vector and scalar inputs,
 copy resident.value through explicit numeric conversions inside the direct
-fallthrough Ok arm, then return its scalar Result after that arm closes. The
+Ok arm, then return its scalar Result after closure. S-LOAN-005 separately permits
+certified copied returns from a retained-view arm, closing references first. The
 caller retains its owner and may mutate it only after the helper returns. No
 Cell, producer or borrowed descriptor becomes part of the public contract.</p>
 <p>Syntax-qualified private resident declarations MAY be provisionally deferred past
@@ -4377,11 +4414,13 @@ this standalone profile. S-LOAN-002 separately provides narrow syntax deferral
 followed by mandatory catalog registration for a module-private resident role.</p>
 <p>Only a direct immediately matched registered producer call qualifies. Its
 Ok(cell) binder MUST have the exact call/binder certificate and parent DutyId.
-The selected Ok arm MUST fall through. It MAY use branches/scalar work and the
+The original selected Ok arm MUST fall through; S-LOAN-005 adds only its certified
+retained-view copied-return exception. It MAY use branches/scalar work and the
 intrinsic cell.value projection through an immediate explicit numeric-domain
 conversion, including repeated independent scalar copies and selected guards.
-Loops, return, break/continue, propagation, using, tasks, acquisition, nested loans
-and resource calls are excluded while the resident is live. The cell cannot be
+Loops, bare return, uncertified return, break/continue, propagation, using,
+tasks, acquisition, nested loans and resource calls remain excluded while the
+resident is live. The cell cannot be
 copied, stored, returned, passed, exposed publicly or transported through native
 entry ABI. A borrowed projection is not a general Source record/host field.</p>
 <p>On successful arm completion, lowering MUST drop the resident reference, then its
@@ -9008,5 +9047,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 1af1dffd05fea286538d73c0832d43c98768a690 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 3c91ceaa29a42e2000133886b9ed6ec146ef4957 -->
 </body></html>
