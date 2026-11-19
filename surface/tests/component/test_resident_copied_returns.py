@@ -122,7 +122,7 @@ class ResidentCopiedReturns(unittest.TestCase):
             # must not mistake double's own return for its caller's loan return.
             self.core_modes(checked, 'scalar-helpers')
 
-    def test_records_nested_outcomes_owning_results_and_edit_parents_remain_refused(self):
+    def test_record_return_adoption_keeps_nested_outcome_owner_and_edit_fences(self):
         shapes = [
             ('record', 'record ReturnPair { left:Value;right:Value; }\n',
              'ReturnPair', 'ReturnPair(0,0)', 'ReturnPair(saved,0)', 'ReturnPair(Value(cell.value),0)'),
@@ -166,10 +166,9 @@ class ResidentCopiedReturns(unittest.TestCase):
                     vendor.write_text(base+control)
                     load(root/'application.vive', self.library)
                     vendor.write_text(base+candidate)
-                    with self.assertRaises(Diagnostic) as caught:
-                        load(root/'application.vive', self.library)
-                    self.assertEqual(caught.exception.code, 'S_RESOURCE')
-                    self.assertIn('first resident arm must fall through', caught.exception.message)
+                    # S-LOAN-006 adopts only this direct scalar-leaf record row.
+                    admitted = load(root/'application.vive', self.library)
+                    self.core_modes(admitted, 'adopted-direct-record-return')
             # Identical nominal and guard body, different incoming authority.
             anchor = 'pub guarded_copy(view vec:Vector,index:Count,selected:Bool)'
             self.assertEqual(base.count(anchor), 1)
