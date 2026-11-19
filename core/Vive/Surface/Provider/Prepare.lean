@@ -278,11 +278,10 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
         let mapping <- (matchInputs callee fs (sig.params.mapIdx fun i (name,_) =>
           if i == sourceIndex then (reference.name,.ref carrier) else (name,.word))).mapError diagnostic
         if types.residents.contains good then fail "a resident role requires exactly one producer"
-        types := {types with residents := types.residents.insert good {parent,producer := d.name.text,parentInput := sourceIndex},
-          residentProducers := types.residentProducers.insert d.name.text good}
-        plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,
-          ownerViews := #[referenceAt],resident := some {role := good,parentInput := sourceIndex,reference := referenceAt,output := itemAt},
-          ok := {outputs := #[itemAt]},err := {singleton := some refused}}
+        let roleInfo := ResidentRole.mk parent d.name.text sourceIndex
+        types := {types with residents := types.residents.insert good roleInfo, residentProducers := types.residentProducers.insert d.name.text good}
+        let referenceInfo := ResidentPlan.mk good sourceIndex referenceAt itemAt
+        plans := plans.insert d.name.text {callee,formals := fs,inputs := mapping,ownerViews := #[referenceAt],resident := some referenceInfo,ok := {outputs := #[itemAt]},err := {singleton := some refused}}
     unless types.residents.contains role.name.text do
       failAt sources[0]!.1 role.name.toSite "S_LIBRARY" "resident role lacks a checked producer"
   let contains := fun (ty : Ty) => types.residents.contains ty.spelling ||

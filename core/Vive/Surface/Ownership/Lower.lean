@@ -383,8 +383,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   unless alive do problem site "S_RESOURCE" "resident success must fall through"
   emit site ["drop",resident]
   emit site ["drop",adapter]
-  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,
-    ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
+  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
   jump site done_
   mark site no
   emit site ["drop",adapter]
@@ -395,8 +394,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     for name in errors do bindField name err #[toString refused]
     block body
   mark site done_
-  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,
-    ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
+  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
   return true
 
 /-- Settle only the owners explicitly marked by a using scope, innermost first.

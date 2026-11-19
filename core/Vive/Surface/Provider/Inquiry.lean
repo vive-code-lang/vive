@@ -25,8 +25,8 @@ def CallPlan.toJson (plan : CallPlan) : Json := Id.run do
     (if plan.ownerViews.isEmpty then [] else [("ownerViews",Lean.toJson plan.ownerViews)]) ++
     (match plan.resident with
       | none => []
-      | some r => [("resident",obj [("role",toJson r.role),("parentInput",toJson r.parentInput),
-          ("reference",toJson r.reference),("output",toJson r.output)])])
+      | some r => [("resident",obj [("role",Lean.toJson r.role),("parentInput",Lean.toJson r.parentInput),
+          ("reference",Lean.toJson r.reference),("output",Lean.toJson r.output)])])
 
 /-- In a saved projection the selected host schemas are authoritative. An unrelated
     nominal contributes only its name to the ambiguity check. -/
