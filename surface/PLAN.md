@@ -1183,7 +1183,7 @@ failure remains retained; no literal oracle changed. D323/C335 editorial update.
 
 [Qualification](tests/stdlib/vector-bool-queries/QUALIFIED.md) keeps normal native and controlled Reference observations separate.
 
-## Current checkpoint: function-local count owner budgets
+## Delivered: function-local count owner budgets
 
 S-ITER-005 scopes the existing count budget to each real count-containing
 function body. For explicit global G and profile-relative count C, those bodies
@@ -1203,6 +1203,27 @@ initial fence import setup failure remain separate. D324/C336. No complete
 reachable-profile, Core/Model/lowerer/ABI or fresh full/performance claim.
 
 [Qualification](tests/iteration/function-count-owner-limit/QUALIFIED.md) keeps raw caps and actual count-body restrictions authoritative.
+
+## Current checkpoint: certified resident copied returns
+
+S-LOAN-005 permits typed return-site-certified copied values only over the
+original sole finalized policy-free explicit retained-view parent. Evaluate with
+no destination forwarding, snapshot/full-guard while resident and adapter live,
+drop resident then adapter and restore outer cleanup before publish. Conditional
+fallthrough retains live cleanup; match falls through if either arm falls through.
+Locally owned/edit/pending/viewholes, owned/nested/record results, transfers, propagation
+and escaping loans remain excluded. D325/C337.
+
+Build and separate prior 21/corrected 4/production 13 focus exit 0. The first new four-method
+focus exits 1 due three invalid control setups and stays preserved. Corrected record
+reaches its intended shape gate; nested/owning earlier refusals are not new
+certificate-level coverage. Runtime/supervisor exit 0: 88 commands, 44 Reference,
+132 native, 8 maps, 24 ELFs, ordinary O0/O2 before ASan+UBSan. Primary 32 Reference/96 native reuses eight find
+histories; guard 12 Reference/36 native has three NEW 7/8 scenarios. Production find adopts exact qualified
+candidate bytes at its separate source pin, with 13 production-focused tests;
+no second runtime or fresh full is claimed. Public Search/find/get stays unchanged.
+
+[Qualification](tests/resources/resident-copied-returns/QUALIFIED.md) separates exact production adoption, reused main cases and new selected-guard inputs.
 
 ## Current accumulated regression
 
@@ -1249,7 +1270,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Qualify copied early returns from lexical resident arms for exact original retained view parents. Evaluate and guard while live, close resident then adapter before ordinary publication, preserve conditional fallthrough and trap cleanup; keep owned/edit/pending parents and escape/transfer/nesting separately gated.
-
-Full per-function/reachable lexical-profile selection remains future architecture;
-S-ITER-005 changes owner-budget projection alone.
+Freeze and baseline copied closed-record returns from the same certified retained-view parent, reusing complete word snapshots and Aggregate.guardValue. Keep this a bounded result-shape extension after independent controls and packet freeze; continue useful Source/library delivery without a new research tangent or repeated full suite.

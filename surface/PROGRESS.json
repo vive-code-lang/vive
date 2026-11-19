@@ -121,7 +121,8 @@
     "per-iteration resident reads in outer readonly count bodies with existing immutable cursors and captured endpoints",
     "production std.vector.find uses private lexical resident reads with unchanged public query contracts and get provider mapping",
     "explicit Source std.vector.contains/is_empty return fallible Bool, with genuine Core refusal distinguished from absent/empty values",
-    "count-owner budget applies per actual function body without lowering ordinary caller budget or raising explicit raw/failure-scope caps"
+    "count-owner budget applies per actual function body without lowering ordinary caller budget or raising explicit raw/failure-scope caps",
+    "typed site-certified resident copied returns over explicit retained-view parents evaluate/snapshot/guard while live and close resident/adapter before publication, with exact production find adoption"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -134,9 +135,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "1af1dffd05fea286538d73c0832d43c98768a690",
+  "reviewed_core_revision": "3c91ceaa29a42e2000133886b9ed6ec146ef4957",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Design the smallest checked nonescaping resident-loan connector for structured containers and iterators. Reuse existing Core borrowed-result origin metadata and Source scoped duty/operation machinery where possible. Preserve exact original parent custody and close-before-mutation; keep reference carriers distinct from ordinary finalized owners. Establish a concrete typed authority path and independent accepted/refused control before adding syntax or relaxing any binder.",
+  "next_milestone": "Freeze and baseline copied closed-record returns from the same certified retained-view parent, reusing complete word snapshots and Aggregate.guardValue. Keep this a bounded result-shape extension after independent controls and packet freeze; continue useful Source/library delivery without a new research tangent or repeated full suite.",
   "milestones": [
     {
       "id": "S0",
@@ -294,15 +295,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.324",
-    "contract_revision": 336,
+    "edition": "0.1-draft.325",
+    "contract_revision": 337,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "1af1dffd05fea286538d73c0832d43c98768a690",
+    "reviewed_core_revision": "3c91ceaa29a42e2000133886b9ed6ec146ef4957",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -733,71 +734,114 @@
       ]
     },
     "previous_batch_report": "docs/research/results/surface-batch-collections-linux-20261118.json",
-    "status": "S-ITER-005 function-local count owner budgets qualified",
-    "implementation_revision": "f84b48e1f78a5deca82998b2b9c2d06f90ea859f",
-    "tools_source": "f84b48e1f78a5deca82998b2b9c2d06f90ea859f",
-    "frozen_packet_revision": "a5b4b47b5128cd85b12e3799d85541015862911e",
-    "qualification_source_revision": "491ee199b6b92b24a04685e4e6612743958ae3c8",
+    "status": "S-LOAN-005 certified resident copied returns qualified; production find adopted",
+    "implementation_revision": "1c404dd85b60e5177164bc5b59415219c14872b1",
+    "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+    "frozen_packet_revision": "67a7faf2771930b2a63fd60a48823ea6535bab94",
+    "qualification_source_revision": "0129cb63e9da33e4844071255b5f69639b6c5b8a",
+    "production_adoption_revision": "e14a1edf678e2342fc93dfb5c19f37f14ded74a7",
     "checks": {
       "build": {
         "actual_exit": 0,
-        "seconds": 104.42762802599464
+        "revision": "1c404dd85b60e5177164bc5b59415219c14872b1",
+        "seconds": 133.18618121102918
       },
-      "focused": {
+      "prior_focused": {
         "actual_exit": 0,
-        "methods": 88,
-        "unittest_seconds": 31.548,
-        "seconds": 31.81443902698811
+        "revision": "1c404dd85b60e5177164bc5b59415219c14872b1",
+        "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+        "methods": 21,
+        "unittest_seconds": 20.947,
+        "seconds": 21.10904762498103
       },
-      "scopes": {
+      "first_failed_new_focus": {
+        "actual_exit": 1,
+        "revision": "0129cb63e9da33e4844071255b5f69639b6c5b8a",
+        "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+        "methods": 4,
+        "unittest_seconds": 2.757,
+        "seconds": 2.8828632209915668,
+        "scope": "Preserved three invalid control setups, not a runtime failure"
+      },
+      "corrected_new_focus": {
         "actual_exit": 0,
-        "methods": 23,
-        "unittest_seconds": 5.779,
-        "seconds": 6.022411031008232
+        "revision": "641795f90375746213f724116f3741716ec084dc",
+        "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+        "methods": 4,
+        "unittest_seconds": 2.084,
+        "seconds": 2.1771296490333043,
+        "scope": "Record setup corrected; nested/owning earlier refusals are not new certificate-gate coverage"
+      },
+      "production_focused": {
+        "actual_exit": 0,
+        "revision": "e14a1edf678e2342fc93dfb5c19f37f14ded74a7",
+        "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+        "methods": 13,
+        "unittest_seconds": 17.533,
+        "seconds": 17.683712205966003,
+        "scope": "Exact candidate production bytes and pure helper return regression; no second runtime"
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 41.66511233203346,
+        "seconds": 50.376672808022704,
         "counts": {
-          "commands": 44,
-          "Reference": 40,
-          "native": 120,
-          "maps": 4,
-          "ELFs": 12,
-          "new_independent_histories": 0,
-          "reused_input_histories": 10
+          "commands": 88,
+          "Reference": 44,
+          "native": 132,
+          "maps": 8,
+          "ELFs": 24,
+          "new_independent_histories": 3,
+          "reused_input_histories": 8,
+          "primary_Reference": 32,
+          "guard_Reference": 12,
+          "primary_native": 96,
+          "guard_native": 36
         }
       },
       "ordinary_gate": {
         "actual_exit": 0,
         "status": "passed",
-        "commands": 36,
-        "Reference": 40,
-        "native": 80,
-        "maps": 4,
-        "ELFs": 8
+        "commands": 72,
+        "Reference": 44,
+        "native": 88,
+        "maps": 8,
+        "ELFs": 16
       },
       "sanitizers": {
         "actual_exit": 0,
-        "commands": 8,
-        "native": 40,
-        "ELFs": 4
+        "commands": 16,
+        "native": 44,
+        "ELFs": 8
+      },
+      "retirement": {
+        "ELFs": 24,
+        "allocated_bytes": 1409024,
+        "logical_bytes": 1337664,
+        "absent": true
+      },
+      "paired_specs": {
+        "actual_exit": 0,
+        "edition": "0.1-draft.325",
+        "contract_revision": 337,
+        "reviewed_sources": 1165,
+        "candidate_grammar_examples": 28
       }
     },
-    "guide": "surface/tests/iteration/function-count-owner-limit/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/function-count-owner-limit-linux-20261118-local",
+    "guide": "surface/tests/resources/resident-copied-returns/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/resident-copied-returns-linux-20261118-local",
     "next": [
-      "Qualify copied early returns from lexical resident arms for exact original retained view parents. Evaluate and guard while live, close resident then adapter before ordinary publication, preserve conditional fallthrough and trap cleanup; keep owned/edit/pending parents and escape/transfer/nesting separately gated."
+      "Freeze and baseline copied closed-record returns from the same certified retained-view parent, reusing complete word snapshots and Aggregate.guardValue. Keep this a bounded result-shape extension after independent controls and packet freeze; continue useful Source/library delivery without a new research tangent or repeated full suite."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/vector-bool-queries/QUALIFIED.md",
-      "qualification_source_revision": "6b4b3cdb2010107068eb25262a43f55faa231563"
+      "guide": "surface/tests/iteration/function-count-owner-limit/QUALIFIED.md",
+      "qualification_source_revision": "491ee199b6b92b24a04685e4e6612743958ae3c8"
     },
     "limits": [
-      "Count bodies receive min(explicit global G, old profile-relative C); other functions retain G. Implicit standalone C4 unchanged, opaque imported C1 retained.",
-      "Actual body count facts apply to authored and closed-instance paths. No name exemptions, raw G increase or relaxation of existing global lexical/failure-scope admission.",
-      "Ten reused transfer histories, zero new inputs. Native observer prints no raw_words/free order; trap sentinel invariants are internal assertions.",
-      "No full reachability/profile-scoping, Core/Model/lowerer/ABI, fresh full/performance/size/token/native-theorem claim."
+      "Main8 reused/0new; separate3NEW guard histories selected7/unselected8/selected8 trap. Cohort counts remain distinct.",
+      "First failed4 focus retained; corrected record actual gate, nested/owning earlier module/prototype exclusions not new checker coverage.",
+      "Sole original explicit retained-view parent/call/binder/result site certificate; no destination forwarding; guards/snapshots before resident->adapter drops and publication.",
+      "Localowned/edit/pending/viewholes, records/nesting/owners, propagation/transfers/escape and new outer-loop/public/native borrowed ABI remain excluded.",
+      "Production exact candidate bytes and separate13 focus are Source adoption, not a second runtime; no fresh full/performance/native lifetime theorem."
     ]
   },
   "history": {
