@@ -1,0 +1,10 @@
+{
+  "schema": "resident-copied-return-reuse-1",
+  "original_revision": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "original_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "original_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "case_objects_unchanged": true,
+  "difference": "Primary find candidate returns copied Found(index) inside selected Ok resident arm. Both original root actors and all old output/allocation/free/sentinel tuples remain unchanged."
+}
