@@ -1,5 +1,22 @@
 # Specification changes
 
+## Draft 320 / contract 332 - lexical resident word loans
+
+S-LOAN-001 adds a separate registered resident role/plan for a private local Cell
+produced by explicit vector_get[word], not an ordinary owner/pending relaxation.
+Exact call/binder/parent-duty certificates restrict the live resident to a direct
+matched fallthrough Ok arm. Explicit numeric copies/guards and scalar branches
+compose; control transfers, loops, resource calls, acquisition/tasks/nesting and
+copy/store/pass/escape do not. Normal/trap settlement preserves resident-before-
+adapter-before-parent ordering; Err drops only the adapter. Source authority and
+complete Core reference admission remain distinct from a native lifetime proof.
+Eight independent contexts and copied controls keep the old terminal refusal
+and actual Core negatives separate. No public/native Cell or generic owning ABI,
+full-suite, performance or native theorem follows.
+
+Build and corrected 40 focused methods exit 0. Runtime and supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts over eight new independent lifetime histories. All 36 ordinary O0/O2 commands (32 Reference/64 native) completed before all eight O1 ASan+UBSan compile/run commands (32 more native). Copied/loan treatments and inline/shared modes agree with frozen literals, including inside-arm and after-arm traps. Original build failures and test-only dead-continuation probe corrections remain retained. No whole-suite, performance, binary-size, token or native-refinement claim.
+See [qualification](../../surface/tests/resources/resident-word-loans/QUALIFIED.md) and [architecture](../research/resident-word-loans.md).
+
 ## Draft 319 / contract 331 - private view helper explicit result forms
 
 S-INFER-009 extends the shared S008 eligibility predicate to explicit scalar/Bool

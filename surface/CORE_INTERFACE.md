@@ -921,3 +921,21 @@ keeps explicit/inferred treatments and eight reused vector-find input contexts
 separate from the original S008 scalar-Result cohort. Concrete calls/guards and
 complete Core admission remain authoritative; no new result transport, operation,
 ABI, generic/public/mode/result inference or native proof is added.
+
+## Lexical resident word loan boundary
+
+S-LOAN-001 registers one private resident role separately from ordinary finalized
+owners and pending duties. The actual vector_get[word] plan identifies the parent
+adapter/reference relation; exact Source call/binder and parent DutyId certificates
+limit the role to its direct matched fallthrough Ok arm. Intrinsic value projection
+is explicitly converted into ordinary numeric snapshots, not a general field or
+borrowed-result ABI. Generic/module/loop/escaping loan interfaces stay unselected.
+
+Core receives existing references and ordered drops. Normal arm closure drops
+resident then adapter before parent use. An inside-arm trap settles those before
+parent cleanup; Err has only the adapter to close. The [resident packet](tests/resources/resident-word-loans/QUALIFIED.md)
+separates actual Source/Core gates, copied controls, eight independent runtime
+contexts and later sanitizer observations. Neither registered plan metadata nor
+free callbacks/sanitizers alone prove the complete compiler or native lifetime.
+[Architecture and deferred scope](../docs/research/resident-word-loans.md) keep
+broader borrowing proposals separate from the bounded rule and its qualification.

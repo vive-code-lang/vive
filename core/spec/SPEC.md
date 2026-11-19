@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.319 / contract 331.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.320 / contract 332.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2433,6 +2433,23 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LOAN-001](../../surface/spec/SPEC.md#s-loan-001) separately registers
+a private resident word role and actual vector_get[word] producer in a standalone
+local finalized Vector family. Exact parent DutyId and call/binder certificates
+restrict it to a direct matched Ok arm that falls through. Numeric copies/guards
+and scalar branches are permitted; resource operations, control transfers,
+loops/tasks/acquisition/nesting and any resident copy/store/pass/escape reject.
+This is not ordinary ownerType or pending/module/resolver authority widening.
+
+Existing Core references enforce the physical parent relation. Normal completion
+drops the resident before its adapter before later parent use; inside-arm trap
+cleanup drops resident, adapter and original parent in that order. Err drops only
+the adapter before its arm. The [finite cohort](../../surface/tests/resources/resident-word-loans/QUALIFIED.md) keeps controls,
+expected Core refusals, raw output/free/liveness observations and sanitizer checks
+separate. Complete checked graph admission remains required; neither Source plan
+metadata nor native callbacks alone prove general lifetime/native refinement.
+No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
 Surface [S-LIBRARY-031](../../surface/spec/SPEC.md#s-library-031) binds concrete
 vector_replace_word through ordinary std.vector.replace. The new Core library

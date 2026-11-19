@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.319 / contract 331.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.320 / contract 332.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4817,6 +4817,42 @@ Cleanup follows dependencies. Reverse acquisition order is the ordinary nested c
 below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
+
+<a id="s-loan-001"></a>
+**S-LOAN-001 - Lexical resident word loans.** A standalone local finalized Vector
+family MAY declare a private raw Cell and a private explicit vector_get[word]
+producer selecting it. The checker MUST register a separate resident role and
+checked producer plan; Cell does not become an ordinary owner, pending operation
+or public borrowed-value type. Registration MUST preserve the defining module,
+exact Source resource/finalizer identities and actual checked reference origins.
+No ordinary ownerType, pending, resolver or module-authority rule is relaxed.
+
+Only a direct immediately matched registered producer call qualifies. Its
+Ok(cell) binder MUST have the exact call/binder certificate and parent DutyId.
+The selected Ok arm MUST fall through. It MAY use branches/scalar work and the
+intrinsic cell.value projection through an immediate explicit numeric-domain
+conversion, including repeated independent scalar copies and selected guards.
+Loops, return, break/continue, propagation, using, tasks, acquisition, nested loans
+and resource calls are excluded while the resident is live. The cell cannot be
+copied, stored, returned, passed, exposed publicly or transported through native
+entry ABI. A borrowed projection is not a general Source record/host field.
+
+On successful arm completion, lowering MUST drop the resident reference, then its
+parent adapter, before allowing parent mutation or finalization. A trap inside
+the arm MUST perform resident drop, adapter drop and only then the original
+parent trap cleanup. On producer Err no resident exists: drop only the adapter
+before the ordinary Err arm resumes. Scalar copies retain their snapshots after
+closure and are independent of later parent replacement. Complete emitted Core
+MUST admit the actual reference/parent graph; the certificate routes this bounded
+Source permission and is not an end-to-end native lifetime proof.
+
+The [eight-history qualification](../../surface/tests/resources/resident-word-loans/QUALIFIED.md) separates copied-word controls,
+resident candidates, actual Core lifetime refusals and native observations. The
+old terminal-resource candidate refusal retains its original receipt. Ordinary
+control/runtime stages must complete before the separate sanitizer stage; a
+missing/failing sanitizer is not a skipped success. No generic/owning element,
+loop/nested/imported/escaping loan, public/native Cell ABI, full suite,
+performance/size/token or native-refinement claim follows.
 
 <a id="s-owner-001"></a>
 **S-OWNER-001 - Experimental opaque synchronous owners.** The callable

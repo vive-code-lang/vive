@@ -3362,6 +3362,24 @@
     },
     {
       "path": "surface/tests/inference/private-resource-view-results/control/std/vector.vive"
+    },
+    {
+      "path": "core/Vive/Surface/Resident/Syntax.lean"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-loans/control.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-loans/candidate.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-loans/core/ordered.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-loans/core/early-adapter-drop.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-loans/core/parent-write.vive"
     }
   ],
   "review_reason": "Review S-INFER-009 explicit scalar and flat-sum query eligibility, exact resource inference and reused behavior histories"

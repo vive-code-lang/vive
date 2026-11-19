@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.319",
+  "edition": "0.1-draft.320",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 331,
+  "contract_revision": 332,
   "core_reviewed_commit": "c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14598,6 +14598,69 @@
       },
       "evidence": [],
       "limits": "Count/Bool/Search treatments explicitly reuse eight original vector-find contexts, not new independent histories. No record/nested/owning/view/host result, public/mode/result inference, generic/count-AST/operation/Core ABI/runtime metadata or performance/native theorem expansion."
+    },
+    "lexical_resident_word_loans": {
+      "rule": "S-LOAN-001",
+      "status": "qualified",
+      "packet_revision": "4361ddd36ceaa0b3d2a22159cb344b3ff22925d0",
+      "implementation_revision": "c8b736f54122771ed800a5370a305074de4672ff",
+      "qualification_source_revision": "86861319c0e303ec3176610cf32863573bcaf3fd",
+      "tools_source": "c8b736f54122771ed800a5370a305074de4672ff",
+      "guide": "surface/tests/resources/resident-word-loans/QUALIFIED.md",
+      "packet": "surface/tests/resources/resident-word-loans/README.md",
+      "cases": "surface/tests/resources/resident-word-loans/CASES.json",
+      "scope": "Standalone local finalized Vector family, private raw Cell and private explicit checked vector_get[word] resident producer. Separate registered role/plan with exact Source origins, parent DutyId and call/binder certificate. Direct matched Ok arm falls through; explicit numeric value projection/copies, scalar branches and guards only. Ordered resident/adapter/parent cleanup; Err drops adapter only.",
+      "qualification": "Build and corrected 40 focused methods exit 0. Runtime and supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts over eight new independent lifetime histories. All 36 ordinary O0/O2 commands (32 Reference/64 native) completed before all eight O1 ASan+UBSan compile/run commands (32 more native). Copied/loan treatments and inline/shared modes agree with frozen literals, including inside-arm and after-arm traps. Original build failures and test-only dead-continuation probe corrections remain retained. No whole-suite, performance, binary-size, token or native-refinement claim.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 64.3717949159909
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 40,
+          "unittest_seconds": 1.724,
+          "seconds": 1.8212248139898293
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 18.280785630980972,
+          "commands": 44,
+          "Reference": 32,
+          "native": 96,
+          "maps": 4,
+          "ELFs": 12,
+          "new_independent_histories": 8
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 32,
+          "native": 64,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 32,
+          "ELFs": 4
+        },
+        "prior_Core_lifetime_controls": {
+          "actual_exit": 0,
+          "expected_statuses": [
+            0,
+            1,
+            1
+          ],
+          "note": "Ordered close accepted, early adapter drop and parent mutation refused at frozen packet revision."
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/resident-word-loans-linux-20261118-local"
+      ],
+      "limits": "Eight new independent contexts; staged O0/O2 then sanitizers only from actual receipts. No ordinary ownerType/pending/Resolve/module relaxation, loops/control-transfer/resourcecalls/nesting/acquire/tasks, copied/stored/passed/public/native/escaping loan, generic owning/full/performance/native proof claim."
     }
   }
 }
