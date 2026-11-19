@@ -161,7 +161,10 @@ pub local_scan(cap:Count,item:Value,limit:Count)->Result[Value,Value] {
     def test_live_arm_transfers_and_propagation_remain_refused(self):
         self.checked(self.files())
         marker = '        total=total+Value(cell.value);'
-        for statement in ('if cap==4 { return Err(total); }', 'if cap==4 { break; }',
+        returned = self.scan_edit(self.files(), lambda s: s.replace(marker,
+            'if cap==4 { return Err(total); }\n'+marker, 1))
+        self.core_modes(returned, 'adopted-retained-view-return')
+        for statement in ('if cap==4 { break; }',
                           'if cap==4 { continue; }', 'while false { total=total; }'):
             with self.subTest(statement=statement):
                 files = self.scan_edit(self.files(), lambda s: s.replace(marker, statement+'\n'+marker, 1))

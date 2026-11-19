@@ -57,6 +57,14 @@ structure Value where
 def constant (n : Nat) (kind : Kind := .word) : Value := {operand := toString n, kind, literal := some n, upper := n, lower := n}
 abbrev limit := wordMax
 
+/-- Internal lexical physical homes; checked return-site facts grant exit. -/
+structure ResidentExit where
+  fact : ResidentSite
+  resident : String
+  adapter : String
+  outerFailure : Option String
+  deriving Inhabited
+
 structure Context where
   path : String
   name : String
@@ -78,6 +86,7 @@ structure Context where
   hasOwners : Bool := false
   hasHosts : Bool := false
   failure : Option String := none
+  residentExit : Option ResidentExit := none
   deriving Inhabited
 
 def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do

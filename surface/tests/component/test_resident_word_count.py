@@ -141,7 +141,10 @@ class ResidentWordCount(unittest.TestCase):
         self.refused(self.scan_edit(self.files(), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)),
                      'S_RESOURCE', 'loop residents require the exact explicit retained view formal')
         marker = '        total=total+Value(cell.value);'
-        for statement in ('if cap==4 { return Err(total); }', 'if cap==4 { break; }',
+        returned = self.scan_edit(self.files(), lambda s: s.replace(marker,
+            'if cap==4 { return Err(total); }\n'+marker, 1))
+        self.core_modes(returned, 'adopted-retained-view-count-return')
+        for statement in ('if cap==4 { break; }',
                           'if cap==4 { continue; }', 'while false { total=total; }'):
             with self.subTest(statement=statement):
                 candidate = self.scan_edit(self.files(), lambda s: s.replace(marker, statement+'\n'+marker, 1))

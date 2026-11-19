@@ -378,25 +378,27 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   jump site outer
   mark site ready
   modify fun b => {b with ownerFailure := some cleanup}
-  let alive <- withScope do
+  let exitContext := ResidentExit.mk fact resident adapter base.ownerFailure
+  let alive <- withReader (fun context => {context with residentExit := some exitContext}) <| withScope do
     bind name {name := resident,kind := .place,immutable := true,type := some (.named role)}
     block body
-  unless alive do problem site "S_RESOURCE" "resident success must fall through"
-  emit site ["drop",resident]
-  emit site ["drop",adapter]
+  if alive then
+    emit site ["drop",resident]
+    emit site ["drop",adapter]
+    jump site done_
   modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
-  jump site done_
   mark site no
   emit site ["drop",adapter]
   let some (_,errors,body) := arms.find? (fun (tag,_,_) => tag.text == "Err")
     | problem site "S_MATCH" "resident match lacks refusal"
   let some refused := p.err.singleton | problem site "S_LIBRARY" "resident refusal requires a singleton"
-  discard <| withScope do
+  let refusedFalls <- withScope do
     for name in errors do bindField name err #[toString refused]
     block body
-  mark site done_
+  let falls := alive || refusedFalls
+  if falls then mark site done_
   modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
-  return true
+  return falls
 
 /-- Settle only the owners explicitly marked by a using scope, innermost first.
     The carried error is updated only by a failing replacement terminal. -/
@@ -487,6 +489,26 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
       for n in names, (_,field) in fields, homes in places do bindField n field homes
       return some true
   | .ret s (some e) =>
+    if let some loan := c.residentExit then
+      let some fn := c.fn | problem s "S_RESOURCE" "resident return requires checked metadata"
+      let some proof := fn.residentReturns[s.key]?
+        | problem s "S_RESOURCE" "resident return lacks its ownership certificate"
+      unless proof.resident.producer == loan.fact.producer &&
+          proof.resident.role == loan.fact.role && proof.resident.parent == loan.fact.parent &&
+          proof.resident.binder == loan.fact.binder && proof.result == fn.result &&
+          residentReturnShape c.types fn.result do
+        problem s "S_RESOURCE" "resident return certificate differs from its lexical arm"
+      let value <- eval e
+      let copied <- value.operands.mapM fun source => do
+        let home <- slot
+        moveTo s home source
+        return home
+      Aggregate.guardValue guardScalar s fn.result copied
+      emit s ["drop",loan.resident]
+      emit s ["drop",loan.adapter]
+      modify fun build => {build with ownerFailure := loan.outerFailure}
+      publish s (Value.ofOperands copied value.kind)
+      return some false
     if !(← get).ownerScopes.isEmpty then
       if let .call tag #[arg] := e then
         if tag.tagName == "Err" then

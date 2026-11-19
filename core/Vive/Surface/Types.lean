@@ -33,6 +33,12 @@ structure ResidentSite where
   binder : Prod Nat Nat
   deriving Inhabited
 
+/-- One copied return from an already certified lexical resident arm. -/
+structure ResidentReturnSite where
+  resident : ResidentSite
+  result : Ty
+  deriving Inhabited
+
 structure TypeEnv where
   domains : Std.HashMap String NumericDomain := {}
   records : Std.HashMap String (Array (String × Ty)) := {}
@@ -153,6 +159,7 @@ structure CheckedFunction where
   effects : Array String := #[]
   templateOrigin : Option TemplateOrigin := none
   residentSites : SiteMap ResidentSite := {}
+  residentReturns : SiteMap ResidentReturnSite := {}
   deriving Inhabited
 
 def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key

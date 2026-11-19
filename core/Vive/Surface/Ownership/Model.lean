@@ -219,11 +219,22 @@ structure FailureExit where
   cleanup : Array Duty
   deriving Inhabited, Repr
 
+/-- Scalar values and flat scalar outcomes can be copied before a loan ends.
+    This deliberately excludes records, nested outcomes and owning leaves. -/
+def residentReturnShape (env : TypeEnv) (ty : Ty) : Bool := Id.run do
+  let scalar := fun t => env.isScalar t && !env.isResource t &&
+    !env.isRecord t && !env.isOutcome t && !env.residents.contains t.spelling
+  if scalar ty then return true
+  unless env.isOutcome ty do return false
+  let arms := env.alternatives ty
+  return !arms.isEmpty && arms.all (fun (_,fields) => fields.all scalar)
+
 structure FunctionPlan where
   operands : OperandTemps := {}
   entries : SiteMap (List Duty) := {}
   failures : SiteMap FailureExit := {}
   residents : SiteMap ResidentSite := {}
+  residentReturns : SiteMap ResidentReturnSite := {}
   residentRoots : Std.HashSet String := {}
   profileViolation : Option Site := none
   deriving Inhabited

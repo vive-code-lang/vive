@@ -459,6 +459,21 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
             let some a := as[0]? | problem c s "owning alternative requires its named payload"
             flow ← takeNamed c ls flow a
     | _ => problem c s "owning return requires a named value or a complete constructor"
+  if let some loan := c.activeResident then
+    let denied := "the first resident arm must fall through without loops, transfers or owning scopes"
+    let [parent] := flow | problem c s denied
+    let some checked := c.checked | problem c s denied
+    unless parent.identity == .inl loan.parent && parent.retained &&
+        parent.operand.isNone && parent.policy.isNone &&
+        c.model.types.isResource parent.ty && !c.model.pending parent.ty &&
+        (c.model.types.resources[parent.ty.spelling]?).any Option.isSome &&
+        c.fn.params.any (fun formal => formal.mode == .view && formal.type.isSome &&
+          formal.name.toSite.key == loan.parent) &&
+        sameState flow c.expected && residentReturnShape c.model.types c.result &&
+        (checked.exprs[e.site.key]?).any (fun info => info.type == c.result) do
+      problem c s denied
+    let returnSite := ResidentReturnSite.mk loan c.result
+    modify fun p => {p with residentReturns := p.residentReturns.insert s.key returnSite}
   failReturn c s e flow
 
 private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : Array Stmt) :
@@ -470,7 +485,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     modify fun p => {p with entries := p.entries.insert s.key flow}
     if c.activeResident.isSome then
       match st with
-      | .ret .. | .transfer .. | .loop .. | .count .. | .usingOwner .. | .taskScope .. | .patternBind .. =>
+      | .ret _ none | .transfer .. | .loop .. | .count .. | .usingOwner .. | .taskScope .. | .patternBind .. =>
         problem c s "the first resident arm must fall through without loops, transfers or owning scopes"
       | _ => pure ()
     match st with
@@ -591,7 +606,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
               modify fun p => {p with residents := p.residents.insert e.site.key fact}
               let armLocals := locals.insert name.text {token := name,type := .named role}
               let exit <- block {c with activeResident := some fact,residentAcquire := none} armLocals entry body
-              unless exit.any (sameState entry) do
+              unless exit.isNone || exit.any (sameState entry) do
                 problem c tag.toSite "resident success must preserve its parent and fall through"
               alternatives := alternatives.push exit
             else

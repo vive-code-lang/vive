@@ -43,8 +43,10 @@ class StandardVectorBooleanQueries(unittest.TestCase):
             shutil.copy2(PACKET/treatment/'application.vive', root/'application.vive')
             yield root
 
-    def test_exact_new_vendor_boolean_contracts_and_prior_selected_APIs(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'candidate/std/vector.vive').read_bytes())
+    def test_frozen_boolean_contracts_and_prior_selected_APIs(self):
+        # Preserve the old query vendor as a genuine selected-contract control.
+        # Production may use a newer private find implementation.
+        frozen = load(PACKET/'candidate/std/vector.vive', self.library)
         copied = load(PACKET/'control/std/vector.vive', self.library)
         production = load(LIBRARY, self.library)
         self.assertEqual(set(production.api()['functions']),
@@ -57,6 +59,7 @@ class StandardVectorBooleanQueries(unittest.TestCase):
             ('is_empty', [['vec', 'std.vector.Vector']]),
         ]:
             with self.subTest(query=name):
+                self.assertEqual(production.api(name), frozen.api(name))
                 fn = production.api(name)['functions'][name]
                 self.assertEqual(fn['parameters'], parameters)
                 self.assertEqual(fn['access'], {'vec': 'view'})

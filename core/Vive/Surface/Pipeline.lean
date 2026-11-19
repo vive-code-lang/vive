@@ -54,7 +54,8 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
       Elaboration.Templates.checkPure checked.types checked.functions roots "resident scalar work"
     checked := {checked with functions := checked.functions.map fun fn =>
       let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
-      {fn with residentSites := sites.getD {}}}
+      let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))
+      {fn with residentSites := sites.getD {},residentReturns := returns.getD {}}}
   let scopeCost ← Ownership.scopeCost units checked ownership
   return {units, checked, providers, ownership, scopeCost}
 
