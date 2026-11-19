@@ -1084,7 +1084,7 @@ dead-continuation probes retain their receipts. Paired draft320 / contract332.
 
 [Qualification](tests/resources/resident-word-loans/QUALIFIED.md) and [architecture](../docs/research/resident-word-loans.md) preserve the separate resident/ordinary-owner boundary.
 
-## Current checkpoint: module-private resident wrappers
+## Delivered: module-private resident wrappers
 
 S-LOAN-002 keeps resident roles and producers private in their defining library.
 A public scalar-copying helper can borrow an incoming view parent, close its
@@ -1101,6 +1101,28 @@ has its own producing pins. The earlier import refusal and a test-only accidenta
 provider-parameter rename remain retained. Paired draft321 / contract333.
 
 [Qualification](tests/resources/resident-word-modules/QUALIFIED.md) preserves private authority and exact reused input provenance.
+
+## Current checkpoint: readonly resident while scans
+
+S-LOAN-003 permits repeated resident reads only in an outer readonly while
+body over the original explicitly typed retained view formal. Entry/current
+custody must match. Every selected Ok arm falls through and closes resident then
+adapter before later work or the backedge. Nested/count/header/edit/local-owner
+contexts and live-arm transfers/escape remain separately gated.
+
+Build and 63 focused methods exit 0. Corrected runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
+Eight new independent scans cover zero/one/multiple reads, copied prefix refusal,
+parent reuse and a third-iteration guard trap. All ordinary O0/O2 cells pass
+before O1 ASan+UBSan. Original Source refusal and the first failed copied-control
+Core run stay retained. Paired draft322 / contract334.
+
+The copied-control failure revealed a separate scalar isolation defect: val
+header metadata is not a verified readonly effect summary. Owning-provider calls
+now snapshot all word inputs, including literals, preserving Source values.
+Core/std/runtime, frozen Sources/oracles and public/native ABI are unchanged.
+
+[Qualification](tests/resources/resident-word-loops/QUALIFIED.md) retains manual scan inputs and the scalar isolation regression.
 
 ## Current accumulated regression
 
@@ -1136,4 +1158,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Qualify repeated resident reads within an existing readonly loop, preserving per-iteration closure and all parent custody/backedge rules. Keep live-arm transfers, escaping handles and nested loans separate.
+Run one accumulated stable regression after the scalar boundary repair, while preparing outer readonly count-body loans in scratch. Preserve once-only bounds, immutable cursors and all existing parent/backedge/escape checks.

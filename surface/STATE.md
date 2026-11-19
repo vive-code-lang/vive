@@ -7,29 +7,34 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LOAN-002 keeps resident roles and producers private in their defining library.
-A public scalar-copying helper can borrow an incoming view parent, close its
-resident/adapter and return a copied word. The caller retains its owner and may
-mutate later. Narrow early syntax deferral still requires actual catalog and
-exact Source module/finalizer/call/binder/parent-duty validation. Ordinary pending
-and owner authority, Core operations, lowerer and public/native ABI are unchanged.
+S-LOAN-003 permits repeated resident reads only in an outer readonly while
+body over the original explicitly typed retained view formal. Entry/current
+custody must match. Every selected Ok arm falls through and closes resident then
+adapter before later work or the backedge. Nested/count/header/edit/local-owner
+contexts and live-arm transfers/escape remain separately gated.
 
-Build and corrected 56 focused methods exit 0. Runtime/supervisor exit 0:
+Build and 63 focused methods exit 0. Corrected runtime/supervisor exit 0:
 44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
-All ordinary O0/O2 cells pass before O1 ASan+UBSan. Eight exact original lifetime
-inputs are reused, with zero new independent histories; cross-call trap cleanup
-has its own producing pins. The earlier import refusal and a test-only accidental
-provider-parameter rename remain retained. Paired draft321 / contract333.
+Eight new independent scans cover zero/one/multiple reads, copied prefix refusal,
+parent reuse and a third-iteration guard trap. All ordinary O0/O2 cells pass
+before O1 ASan+UBSan. Original Source refusal and the first failed copied-control
+Core run stay retained. Paired draft322 / contract334.
+
+The copied-control failure revealed a separate scalar isolation defect: val
+header metadata is not a verified readonly effect summary. Owning-provider calls
+now snapshot all word inputs, including literals, preserving Source values.
+Core/std/runtime, frozen Sources/oracles and public/native ABI are unchanged.
 
 | Material | Revision |
 | --- | --- |
-| Frozen module Source / reused expectations | `3a5a601bfff8b899d777d8b428f19f455185ea01` |
-| Implementation / compiler tools | `ab91c1fc2ef077799f32610bd92a6e139be7f5b0` |
-| Runtime qualification source | `39b9770238f6e556d58ab22d890a58e2cfa10509` |
+| Frozen scan Source / independent cases | `6f85b1873b70a283321820d9649869179ccc3511` |
+| While-body admission | `4a18fcd4aeaec697acbc561fb47b5d53606cc412` |
+| Scalar isolation repair / compiler tools | `c5f1c6d55d20156bed1d9a04753ed6c3d0838321` |
+| Runtime qualification source | `604cf59abae02a5abf49fd8c23a865171ba8da8c` |
 
-All 12 owned ELF hosts retired, recovering 622592 allocated bytes (589096 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing development.
+All 12 owned ELF hosts retired: 589824 allocated bytes (554432 logical bytes) recovered. No Cargo output was created; retain the active Lean cache for ongoing development.
 
-[Module qualification](tests/resources/resident-word-modules/QUALIFIED.md) preserves exact scope and prior local loan evidence. The accumulated full below predates these features.
+[Scan qualification](tests/resources/resident-word-loops/QUALIFIED.md) preserves exact scope and original failures. The full below predates this feature.
 
 The latest accumulated collection/ownership batch passes 3082 distinct methods,
 with no failures, errors or skips at source `bfabfe282f1708a3c8ba28d4f160870780ef6b62`.
@@ -130,7 +135,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Qualify repeated resident reads within an existing readonly loop, preserving per-iteration closure and all parent custody/backedge rules. Keep live-arm transfers, escaping handles and nested loans separate.
+Run one accumulated stable regression after the scalar boundary repair, while preparing outer readonly count-body loans in scratch. Preserve once-only bounds, immutable cursors and all existing parent/backedge/escape checks.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

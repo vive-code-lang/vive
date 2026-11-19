@@ -116,7 +116,8 @@
     "Existing disjoint byte tasks compose through explicit public worker modules with exact imported domains and stale-edit graph checks; Reference/native observations cover actual parent read/store after await using eight prior contexts, without compiler/permission/ABI changes (S-TASK-002 module qualification).",
     "Private explicit-view resource type inference admits explicit scalar/Bool and nonempty flat scalar-sum query returns, preserving exact prepared nominal/finalizer facts and all existing mode/public/result/count/readonly boundaries, with paired explicit/hole Count/Bool/Search treatments (S-INFER-009).",
     "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup",
-    "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority"
+    "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority",
+    "per-iteration lexical resident word reads in outer readonly while bodies over exact explicit retained view formals"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -727,33 +728,34 @@
         "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
       ]
     },
-    "status": "S-LOAN-002 module-private resident wrappers qualified",
-    "implementation_revision": "ab91c1fc2ef077799f32610bd92a6e139be7f5b0",
-    "tools_source": "ab91c1fc2ef077799f32610bd92a6e139be7f5b0",
-    "frozen_packet_revision": "3a5a601bfff8b899d777d8b428f19f455185ea01",
-    "qualification_source_revision": "39b9770238f6e556d58ab22d890a58e2cfa10509",
+    "status": "S-LOAN-003 readonly while resident scans and scalar isolation qualified",
+    "implementation_revision": "4a18fcd4aeaec697acbc561fb47b5d53606cc412",
+    "scalar_isolation_revision": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
+    "tools_source": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
+    "frozen_packet_revision": "6f85b1873b70a283321820d9649869179ccc3511",
+    "qualification_source_revision": "604cf59abae02a5abf49fd8c23a865171ba8da8c",
     "checks": {
       "build": {
         "actual_exit": 0,
-        "seconds": 68.79734621598618
+        "seconds": 62.64322407299187
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 56,
-        "unittest_seconds": 3.312,
-        "seconds": 3.3753743919660337
+        "methods": 63,
+        "unittest_seconds": 6.0,
+        "seconds": 6.140501511981711
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 18.634921251039486,
+        "seconds": 29.08421353896847,
         "counts": {
           "commands": 44,
           "Reference": 32,
           "native": 96,
           "maps": 4,
           "ELFs": 12,
-          "reused_histories": 8,
-          "new_independent_histories": 0
+          "new_independent_histories": 8,
+          "reused_input_histories": 0
         }
       },
       "ordinary_gate": {
@@ -772,19 +774,20 @@
         "ELFs": 4
       }
     },
-    "guide": "surface/tests/resources/resident-word-modules/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/resident-word-modules-linux-20261118-local",
+    "guide": "surface/tests/resources/resident-word-loops/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/resident-word-loops-linux-20261118-local",
     "next": [
-      "Qualify repeated resident reads within an existing readonly loop, preserving per-iteration closure and all parent custody/backedge rules. Keep live-arm transfers, escaping handles and nested loans separate."
+      "Run one accumulated stable regression after the scalar boundary repair, while preparing outer readonly count-body loans in scratch. Preserve once-only bounds, immutable cursors and all existing parent/backedge/escape checks."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/resources/resident-word-loans/QUALIFIED.md",
-      "qualification_source_revision": "86861319c0e303ec3176610cf32863573bcaf3fd"
+      "guide": "surface/tests/resources/resident-word-modules/QUALIFIED.md",
+      "qualification_source_revision": "39b9770238f6e556d58ab22d890a58e2cfa10509"
     },
     "limits": [
-      "Private role and producer in exact defining module only; public helper returns copied scalar values, retained view parent unchanged.",
-      "Narrow syntax deferral is provisional; actual catalog, Source origins and parent/binder facts remain mandatory.",
-      "Eight exact reused inputs and original c759 observer/Reference; zero new independent histories. No public/native borrowed ABI or ownership/Core/lowerer change."
+      "Outer while body only; sole retained policy-free non-temp ordinary parent must be original explicitly typed Source.view formal and match loop entry/current duty state.",
+      "Live arm still fallthrough and non-loop; no transfers/propagation/nested loans/resource calls or escaping handle. Header/nested/count/edit/local-owner contexts remain separate.",
+      "Eight new scan inputs reuse only provider/Reference/observer infrastructure; earlier cohorts retain their pins.",
+      "Scalar header valueInput is not verified readonly authority; all owning-provider word inputs now have local snapshots. No Core/std/runtime or public/native ABI change."
     ]
   },
   "history": {
