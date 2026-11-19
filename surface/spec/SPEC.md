@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.324 / contract 336.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1af1dffd05fea286538d73c0832d43c98768a690`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.325 / contract 337.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1af1dffd05fea286538d73c0832d43c98768a690`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4855,6 +4855,46 @@ below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
 
+<a id="s-loan-005"></a>
+**S-LOAN-005 - Certified copied returns from retained resident arms.** A value
+return inside a lexical resident Ok arm MAY terminate its function only with a
+checked certificate for that exact return statement, active producer/role/binder,
+parent DutyId and result type. The sole live parent MUST be ordinary, finalized,
+policy-free, non-temporary and retained from the original explicitly typed view
+formal; its custody MUST equal the expected function return state. The complete
+return expression MUST have the checked function result type. Scalar domains,
+Bool and nonempty flat scalar-payload Result/named sums qualify; records, nested
+outcomes, owners/residents, host/view or borrowed results do not.
+
+The return evaluator MUST NOT forward caller publication destinations into the
+expression. It MUST evaluate the selected expression, snapshot the complete word
+vector into independent homes and apply all ordinary tag/payload/domain/padding
+guards while the resident and adapter are still live. Only after those operations
+succeed may it drop resident, drop adapter, restore outer cleanup state and
+publish the copied value. A selected guard/arithmetic trap still closes resident
+then adapter before existing owning-caller cleanup. An unselected return branch
+executes none of its expressions or guards. No reference carrier is returned.
+
+A conditional return closes only its returning path. A sibling fallthrough path
+MUST retain its live resident cleanup context and close references at ordinary
+arm completion. The match falls through exactly when its Ok or Err arm falls
+through; a terminated arm must not manufacture fallthrough or duplicate drops.
+Producer Err still drops only the adapter before its ordinary arm. Other
+restrictions remain: no bare return, break/continue, propagation, loop inside the
+live arm, using, resource calls, acquisition/tasks or nested loans. Existing outer
+while/count permissions are not broadened. Local-owned/edit/pending parents,
+inferred view annotations, resident copy/store/pass/escape and public/native loan
+ABI remain excluded even if a return value is scalar.
+
+The [copied-return qualification](../../surface/tests/resources/resident-copied-returns/QUALIFIED.md) separates eight exact reused
+production-find inputs (zero new main histories) from three NEW guard boundaries:
+selected valid 7, unselected invalid 8 and selected invalid 8 trap. Public find/
+Search/get and provider mappings remain unchanged. Only the prior conditional
+retained-view return refusals in while/count cohorts are intentionally adopted;
+the local-owned-parent return refusal and frozen predecessor vendors remain.
+No result/mode/public inference, generic borrowing, Core language/ABI, performance/
+size/token or native lifetime theorem is introduced.
+
 <a id="s-loan-004"></a>
 **S-LOAN-004 - Resident reads in an outer readonly count body.** The direct
 registered match admitted by S003 MAY also occur in the BODY of an outermost
@@ -4874,9 +4914,9 @@ Source call snapshots still protect the immutable cursor from Core scalar slots.
 
 Only the outer count BODY gains this direct-site route. Headers, nested bodies,
 edit/local-owned parents, inferred annotations, extra owners and broader count
-resource profiles remain excluded. The live Ok arm still falls through without
-loops, control transfer, propagation, using, resource calls, acquisition/tasks or
-nested loan. Resident then adapter MUST end before later scalar work or backedge.
+resource profiles remain excluded. The original live Ok arm falls through; S-LOAN-005 separately permits a
+certified copied-value return. Loops, other control transfers, propagation,
+using, resource calls, acquisition/tasks and nested loan remain excluded. Resident then adapter MUST end before later scalar work or backedge.
 No resident becomes a loop-carried value; trap cleanup retains S001/S003 order.
 
 The [count qualification](../../surface/tests/resources/resident-word-count/QUALIFIED.md) reuses all eight exact S003 case objects
@@ -4903,9 +4943,9 @@ annotation or broaden count-profile authority. The immutable outer body context
 resumes after a nested scalar loop ends: a later outer-body match is distinct
 from a match inside that nested body.
 
-Each resident Ok arm MUST still fall through and contain no loop, return,
-break/continue, propagation, using, resource call, acquisition/task or nested
-loan. Numeric copies/guards and scalar branches remain S001's. Normal resident
+Each original resident Ok arm MUST fall through except for S-LOAN-005's
+certified copied-value return. Loops, bare return, break/continue, propagation,
+using, resource call, acquisition/task and nested loan remain excluded. Numeric copies/guards and scalar branches remain S001's. Normal resident
 and adapter drops MUST precede subsequent loop work and every backedge. Producer
 Err closes only the adapter before its ordinary arm; a scan may then return a
 scalar prefix outside any live resident. Inside-arm trap settlement still closes
@@ -4927,7 +4967,8 @@ library MAY keep S001's raw Cell role and explicit vector_get[word] producer
 private while exposing an ordinary public copying helper over its exact opaque
 Vector contract. A wrapper may accept a retained view Vector and scalar inputs,
 copy resident.value through explicit numeric conversions inside the direct
-fallthrough Ok arm, then return its scalar Result after that arm closes. The
+Ok arm, then return its scalar Result after closure. S-LOAN-005 separately permits
+certified copied returns from a retained-view arm, closing references first. The
 caller retains its owner and may mutate it only after the helper returns. No
 Cell, producer or borrowed descriptor becomes part of the public contract.
 
@@ -4969,11 +5010,13 @@ followed by mandatory catalog registration for a module-private resident role.
 
 Only a direct immediately matched registered producer call qualifies. Its
 Ok(cell) binder MUST have the exact call/binder certificate and parent DutyId.
-The selected Ok arm MUST fall through. It MAY use branches/scalar work and the
+The original selected Ok arm MUST fall through; S-LOAN-005 adds only its certified
+retained-view copied-return exception. It MAY use branches/scalar work and the
 intrinsic cell.value projection through an immediate explicit numeric-domain
 conversion, including repeated independent scalar copies and selected guards.
-Loops, return, break/continue, propagation, using, tasks, acquisition, nested loans
-and resource calls are excluded while the resident is live. The cell cannot be
+Loops, bare return, uncertified return, break/continue, propagation, using,
+tasks, acquisition, nested loans and resource calls remain excluded while the
+resident is live. The cell cannot be
 copied, stored, returned, passed, exposed publicly or transported through native
 entry ABI. A borrowed projection is not a general Source record/host field.
 

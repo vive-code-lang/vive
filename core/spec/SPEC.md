@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.324 / contract 336.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1af1dffd05fea286538d73c0832d43c98768a690`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.325 / contract 337.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `1af1dffd05fea286538d73c0832d43c98768a690`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2435,6 +2435,24 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LOAN-005](../../surface/spec/SPEC.md#s-loan-005) permits only typed,
+per-return certified scalar/Bool or flat scalar-outcome copies from a lexical
+resident arm over its sole original explicit retained-view parent. Exact producer,
+role, binder, parent duty, expected custody and expression/result type must agree.
+Local-owned/edit/pending/view-hole and record/nested/owning/borrowed results stay
+out. Existing outer loop and other live-arm restrictions are unchanged.
+
+Expression evaluation receives no caller publication destination. Independent
+result words and all selected guards complete while both references remain live;
+resident then adapter drop and outer-cleanup restoration precede publish. Traps
+retain intrinsic reference-before-caller cleanup. Conditional nonreturning paths
+restore their live cleanup context; match fallthrough is Ok-falls OR Err-falls.
+Err closes only adapter. Actual emitted Core still checks occupancy/lifetimes.
+The [two-cohort gate](../../surface/tests/resources/resident-copied-returns/QUALIFIED.md) distinguishes eight reused find inputs from
+three new guard cases; predecessor conditional-view return refusals are narrowly
+adopted and the owned-parent return stays refused. No Core operation/checker/IR
+or native ABI, generic/public loan or native-refinement theorem is added.
+
 Surface [S-LOAN-004](../../surface/spec/SPEC.md#s-loan-004) adds outer count-BODY
 resident reads under S003's same exact explicit retained-view parent, sole
 policy-free/non-temporary duty and checked entry/current custody equality.
@@ -2443,8 +2461,8 @@ outer-count exclusion is adopted; no header/nested/edit/owned-local or broader
 resource profile is added. Existing count bound capture, immutable index/type,
 scalar snapshots, latch and checked reference vacancy rules remain authoritative.
 
-Every live Ok arm still falls through and closes resident then adapter before
-later work/backedge. Ordinary producer Err closes the adapter before prefix
+The original live Ok arm falls through and closes resident then adapter before
+later work/backedge; S-LOAN-005 separately permits certified copied returns. Ordinary producer Err closes the adapter before prefix
 return; selected traps retain existing cleanup. The [count cohort](../../surface/tests/resources/resident-word-count/QUALIFIED.md)
 reuses eight exact while-scan case objects with zero new inputs and unchanged root
 callers. Earlier refused count and failed literal-control/corrected-snapshot
@@ -2460,7 +2478,8 @@ edit or owned-local permission; S-LOAN-004 separately admits the outer count BOD
 under the same retained-parent obligations. Resuming the outer context after a closed scalar inner loop
 does not admit a loan inside that inner body.
 
-The live Ok arm retains S001's fallthrough/nonloop/nontransfer restrictions;
+The live Ok arm retains S001's restrictions, except S-LOAN-005's separately
+certified retained-view copied returns;
 resident then adapter must end before later scalar work or backedge. Err closes
 its adapter before ordinary prefix return; traps close live references before
 owning-caller cleanup. Existing Core control flow/reference vacancy checks apply
@@ -2491,7 +2510,8 @@ remain outside this module extension.
 Surface [S-LOAN-001](../../surface/spec/SPEC.md#s-loan-001) separately registers
 a private resident word role and actual vector_get[word] producer in a standalone
 local finalized Vector family. Exact parent DutyId and call/binder certificates
-restrict it to a direct matched Ok arm that falls through. Numeric copies/guards
+restrict it to a direct matched Ok arm that falls through, except for
+S-LOAN-005's separately certified retained-view copied returns. Numeric copies/guards
 and scalar branches are permitted; resource operations, control transfers,
 loops/tasks/acquisition/nesting and any resident copy/store/pass/escape reject.
 This is not ordinary ownerType or pending/module/resolver authority widening.

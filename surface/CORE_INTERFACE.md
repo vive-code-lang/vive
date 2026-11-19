@@ -1044,3 +1044,19 @@ from ten exact retained-forwarder runtime inputs reused with zero new contexts.
 Implicit standalone count4 and imported/opaque count1 profiles retain their actual
 limits. No Model/lowerer/Core/ABI, loop/provider/readonly/pending or full-profile
 reachability permission changes; existing scalar snapshots and cleanup remain.
+
+## Certified copied returns from a resident arm
+
+S-LOAN-005 certifies each return against its active resident site, exact original
+retained explicit-view duty/binder and checked scalar/flat-outcome result. Ordinary
+copyable typing alone is insufficient. Evaluate without publication-destination
+forwarding, copy all result words into independent homes and run full selected
+guards while the resident is live. Drop resident then adapter, restore outer trap
+cleanup and only then publish. Untaken return paths keep the live cleanup context;
+Err has only adapter closure and match fallthrough is the OR of arm fallthrough.
+
+The [return qualification](tests/resources/resident-copied-returns/QUALIFIED.md)
+keeps eight reused find histories separate from three new 7/8 guard cases. It
+adopts only earlier conditional retained-view return refusals; local-owned return
+and all nonreturn live-arm/escape restrictions remain. No generic/public borrowed
+ABI, outer-loop widening, Core operation or native lifetime theorem is added.

@@ -1,5 +1,26 @@
 # Specification changes
 
+## Draft 325 / contract 337 - certified copied resident returns
+
+S-LOAN-005 admits per-return typed certificates only for the sole exact ordinary
+explicit retained-view parent and checked scalar/Bool/flat scalar-outcome result.
+Evaluation has no output-destination forwarding; independent snapshots and full
+selected guards run while live, then resident/adapter drop and outer cleanup
+restoration precede publication. Sibling fallthrough retains live cleanup and
+match fallthrough reflects either arm. Existing local-owned/edit/pending/viewhole,
+escape, transfer, propagation, active-arm loop/resource/task/acquisition restrictions
+remain; outer-loop and Core/native ABI permissions do not change.
+
+Production find may return Found from its resident arm with unchanged public
+Search/find/get API. Main eight find inputs are reused, zero new; a separate
+three-NEW-case supplement uses selected 7/unselected 8/selected 8 trap, not the old
+unselected prototype values. Only predecessor conditional retained-view while/
+count return refusals are adopted; owned-parent return and old vendors stay.
+No new result/mode/public inference or performance/native theorem is asserted.
+
+Build and the separate prior 21, corrected 4 and production 13 focused methods exit 0. The first four-method focus exits 1 because three control setups used invalid record punctuation, unsupported nested module shape or a missing acquisition prototype; its original receipt remains. The corrected record control reaches the intended return-shape gate; nested/owning examples are earlier module/prototype refusals, not new certificate-level coverage. At runtime source 0129cb63e with compiler 1c404dd85, receiver/supervisor exit 0 in 50.377 seconds:88 commands,44 Reference,132 native,8 maps,24 ELFs. Primary 32 Reference/96 native reuses exactly eight find histories; guard 12 Reference/36 native hasthree NEW 7/8 cases. Ordinary 72 commands/44 Reference/88 native/16 ELFs finish before ASan+UBSan 16 commands/44 native/8 ELFs. Independent raw output/free/live observations agree and all hosts retire. Exact typed site certificates and selected guards precede resident/adapter closure and publication; conditional fallthrough/outer trap state and real arm-fallthrough OR remain. Prior while/count conditional view-return rows are adopted; owned-parent return, propagation/transfer/nesting and shape/escape fences stay. Production find at e14a1edf6 is byte-identical to the qualified candidate, with 13 separate production-focused methods including exact-candidate and pure-helper-return regressions; no second runtime is claimed. Public Search/find/get and provider mappings stay unchanged. No generic/public borrowed ABI, new outer-loop/Core instruction/native ABI/full/performance/size/token/native lifetime theorem follows.
+See [qualification](../../surface/tests/resources/resident-copied-returns/QUALIFIED.md) for exact certificates, guard cohorts and receipts.
+
 ## Draft 324 / contract 336 - function-local count owner budgets
 
 S-ITER-005 leaves global lexical Counts admission unchanged and projects only its

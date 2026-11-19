@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.324",
+  "edition": "0.1-draft.325",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 336,
+  "contract_revision": 337,
   "core_reviewed_commit": "1af1dffd05fea286538d73c0832d43c98768a690",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15030,6 +15030,105 @@
         ".research-cache/evidence/function-count-owner-limit-linux-20261118-local"
       ],
       "limits": "Opaque/imported actual count functions remain cap1; standalone implicit count4 retained. Real counted-two-owner/raw-cap refusals distinct from exact10 retained-forwarder runtime inputs reused/0new. No full lexical/profile reachability solution, Model/lowerer/Core/ABI/provider/count/readonly/resident/pending/loop widening or performance/native theorem."
+    },
+    "certified_resident_copied_returns": {
+      "rule": "S-LOAN-005",
+      "status": "qualified",
+      "packet_revision": "67a7faf2771930b2a63fd60a48823ea6535bab94",
+      "guard_packet_revision": "67a7faf2771930b2a63fd60a48823ea6535bab94",
+      "implementation_revision": "1c404dd85b60e5177164bc5b59415219c14872b1",
+      "qualification_source_revision": "0129cb63e9da33e4844071255b5f69639b6c5b8a",
+      "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+      "guide": "surface/tests/resources/resident-copied-returns/QUALIFIED.md",
+      "packet": "surface/tests/resources/resident-copied-returns/README.md",
+      "scope": "Exact typed return-site certificate tied to active resident producer/role/binder, original sole policy-free ordinary finalized explicit retained-view parent and expected custody. Checked scalar/Bool/flat scalar Result or named sum. No destination forwarding; complete snapshot/guards while live, resident->adapter drops and outer-cleanup restore before publish; sibling fallthrough restores live context and overall falls is arm OR.",
+      "qualification": "Build and the separate prior 21, corrected 4 and production 13 focused methods exit 0. The first four-method focus exits 1 because three control setups used invalid record punctuation, unsupported nested module shape or a missing acquisition prototype; its original receipt remains. The corrected record control reaches the intended return-shape gate; nested/owning examples are earlier module/prototype refusals, not new certificate-level coverage. At runtime source 0129cb63e with compiler 1c404dd85, receiver/supervisor exit 0 in 50.377 seconds:88 commands,44 Reference,132 native,8 maps,24 ELFs. Primary 32 Reference/96 native reuses exactly eight find histories; guard 12 Reference/36 native hasthree NEW 7/8 cases. Ordinary 72 commands/44 Reference/88 native/16 ELFs finish before ASan+UBSan 16 commands/44 native/8 ELFs. Independent raw output/free/live observations agree and all hosts retire. Exact typed site certificates and selected guards precede resident/adapter closure and publication; conditional fallthrough/outer trap state and real arm-fallthrough OR remain. Prior while/count conditional view-return rows are adopted; owned-parent return, propagation/transfer/nesting and shape/escape fences stay. Production find at e14a1edf6 is byte-identical to the qualified candidate, with 13 separate production-focused methods including exact-candidate and pure-helper-return regressions; no second runtime is claimed. Public Search/find/get and provider mappings stay unchanged. No generic/public borrowed ABI, new outer-loop/Core instruction/native ABI/full/performance/size/token/native lifetime theorem follows.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "revision": "1c404dd85b60e5177164bc5b59415219c14872b1",
+          "seconds": 133.18618121102918
+        },
+        "prior_focused": {
+          "actual_exit": 0,
+          "revision": "1c404dd85b60e5177164bc5b59415219c14872b1",
+          "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+          "methods": 21,
+          "unittest_seconds": 20.947,
+          "seconds": 21.10904762498103
+        },
+        "first_failed_new_focus": {
+          "actual_exit": 1,
+          "revision": "0129cb63e9da33e4844071255b5f69639b6c5b8a",
+          "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+          "methods": 4,
+          "unittest_seconds": 2.757,
+          "seconds": 2.8828632209915668,
+          "scope": "Preserved three invalid control setups, not a runtime failure"
+        },
+        "corrected_new_focus": {
+          "actual_exit": 0,
+          "revision": "641795f90375746213f724116f3741716ec084dc",
+          "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+          "methods": 4,
+          "unittest_seconds": 2.084,
+          "seconds": 2.1771296490333043,
+          "scope": "Record setup corrected; nested/owning earlier refusals are not new certificate-gate coverage"
+        },
+        "production_focused": {
+          "actual_exit": 0,
+          "revision": "e14a1edf678e2342fc93dfb5c19f37f14ded74a7",
+          "tools_source": "1c404dd85b60e5177164bc5b59415219c14872b1",
+          "methods": 13,
+          "unittest_seconds": 17.533,
+          "seconds": 17.683712205966003,
+          "scope": "Exact candidate production bytes and pure helper return regression; no second runtime"
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 50.376672808022704,
+          "counts": {
+            "commands": 88,
+            "Reference": 44,
+            "native": 132,
+            "maps": 8,
+            "ELFs": 24,
+            "new_independent_histories": 3,
+            "reused_input_histories": 8,
+            "primary_Reference": 32,
+            "guard_Reference": 12,
+            "primary_native": 96,
+            "guard_native": 36
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 72,
+          "Reference": 44,
+          "native": 88,
+          "maps": 8,
+          "ELFs": 16
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 16,
+          "native": 44,
+          "ELFs": 8
+        },
+        "retirement": {
+          "ELFs": 24,
+          "allocated_bytes": 1409024,
+          "logical_bytes": 1337664,
+          "absent": true
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/resident-copied-returns-linux-20261118-local"
+      ],
+      "cohorts": "Main exact8 original find inputs reused/0new; separate3NEW guard scenarios7 selected,8 unselected,8 selectedtrap. No prospective observation totals promoted to results.",
+      "adoption": "Only earlier conditional retained-view copied-return rows in while/count tests adopted; local-owned-parent return negative and frozen vendors/oracles preserved. Boolean predecessor production-byte assertion changes to selected API comparison only.",
+      "limits": "No records/nesting/owners/resident/host/view result, localowned/edit/pending/viewhole/escape, bare return/transfer/propagation/resourcecall/loop-in-arm/task/acquire/nestedloan, new outer-loop/result/public/mode/generic permission, Core/native ABI/performance/native theorem claim."
     }
   }
 }
