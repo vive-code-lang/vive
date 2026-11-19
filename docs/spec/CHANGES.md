@@ -1,5 +1,20 @@
 # Specification changes
 
+## Draft 321 / contract 333 - private resident module wrappers
+
+S-LOAN-002 admits a private resident role/producer inside its defining Source
+library and an ordinary public scalar-copying wrapper accepting a retained view
+Vector. A narrow syntax candidate may defer Resolve/duty-import classification;
+actual catalog registration and exact module/finalizer/call/binder/parent-duty
+checks still grant admission. No ordinary pending or owner authority is inferred.
+Existing resident/adapter closure and owning caller trap cleanup are reused,
+without ownership/lowerer/Core or public/native Cell ABI changes. The exact eight
+original lifetime objects are reused with zero new independent contexts; module
+composition and cross-call guard cleanup keep their own producing pins.
+
+Build and corrected 56 focused methods exit 0. Runtime and supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts. All 36 ordinary O0/O2 commands complete before eight O1 ASan+UBSan compile/run commands. The exact eight original lifetime case objects are reused: zero new independent histories. Module-private resident/producer, retained view helper, later caller mutation and inside-helper/after-caller guard cleanup pass at their own pins. Original S_OPERATION import refusal and the first test-only alpha-renaming fault remain retained. No new Core/ownership/lowerer/ABI or full-suite/performance/size/token/native-theorem claim.
+See [qualification](../../surface/tests/resources/resident-word-modules/QUALIFIED.md) for actual stage/visibility scope.
+
 ## Draft 320 / contract 332 - lexical resident word loans
 
 S-LOAN-001 adds a separate registered resident role/plan for a private local Cell

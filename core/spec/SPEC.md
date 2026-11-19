@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.320 / contract 332.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ea5dbdbf400c835bedcbdd204fdea6b12f957848`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.321 / contract 333.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ea5dbdbf400c835bedcbdd204fdea6b12f957848`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2433,6 +2433,23 @@ and wrong-working-directory Reference failure remain distinct from corrected
 qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
+
+Surface [S-LOAN-002](../../surface/spec/SPEC.md#s-loan-002) admits private resident
+roles/producers inside a Source library behind public scalar-copying wrappers. An
+incoming retained view Vector keeps its exact parent duty; the local resident
+and adapter still end before return. An inside-helper trap settles those before
+the owning caller's unchanged cleanup. Cell and the loan-producing interface
+remain private, with no public/native borrowed-value transport.
+
+Resolve/module facts may defer only syntax-qualified private resident candidates;
+actual catalog producer registration, Source module/finalizer origins, exact
+call/binder and parent-duty checks remain mandatory. Provisional classification
+is not a certificate of admission or permission for ordinary pending resources.
+Existing ownership/reference checks and drops suffice; no Core/lowerer/ABI change.
+The [module cohort](../../surface/tests/resources/resident-word-modules/QUALIFIED.md) reuses all eight original lifetime contexts
+exactly, rather than creating new inputs; earlier local controls retain their
+own pins. Loop/nested/package/general escaping loans and native lifetime proofs
+remain outside the extension.
 
 Surface [S-LOAN-001](../../surface/spec/SPEC.md#s-loan-001) separately registers
 a private resident word role and actual vector_get[word] producer in a standalone

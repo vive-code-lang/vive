@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.320",
+  "edition": "0.1-draft.321",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 332,
+  "contract_revision": 333,
   "core_reviewed_commit": "ea5dbdbf400c835bedcbdd204fdea6b12f957848",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -14661,6 +14661,63 @@
         ".research-cache/evidence/resident-word-loans-linux-20261118-local"
       ],
       "limits": "Eight new independent contexts; staged O0/O2 then sanitizers only from actual receipts. No ordinary ownerType/pending/Resolve/module relaxation, loops/control-transfer/resourcecalls/nesting/acquire/tasks, copied/stored/passed/public/native/escaping loan, generic owning/full/performance/native proof claim."
+    },
+    "module_private_resident_word_loans": {
+      "rule": "S-LOAN-002",
+      "status": "qualified",
+      "packet_revision": "3a5a601bfff8b899d777d8b428f19f455185ea01",
+      "implementation_revision": "ab91c1fc2ef077799f32610bd92a6e139be7f5b0",
+      "qualification_source_revision": "39b9770238f6e556d58ab22d890a58e2cfa10509",
+      "tools_source": "ab91c1fc2ef077799f32610bd92a6e139be7f5b0",
+      "guide": "surface/tests/resources/resident-word-modules/QUALIFIED.md",
+      "packet": "surface/tests/resources/resident-word-modules/README.md",
+      "cases": "surface/tests/resources/resident-word-modules/CASES.json",
+      "scope": "Source module-private raw Cell/explicit resident producer behind public scalar Result copying wrapper over retained view Vector. Narrow syntax candidate deferral in Resolve/duty-import and separation from ordinary/pending module facts; actual catalog registration, Source family/finalizer/module, call/binder and parent DutyId authority mandatory. Existing S001 arm/readonly/escape/drop and owning caller cleanup unchanged.",
+      "qualification": "Build and corrected 56 focused methods exit 0. Runtime and supervisor exit 0: 44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts. All 36 ordinary O0/O2 commands complete before eight O1 ASan+UBSan compile/run commands. The exact eight original lifetime case objects are reused: zero new independent histories. Module-private resident/producer, retained view helper, later caller mutation and inside-helper/after-caller guard cleanup pass at their own pins. Original S_OPERATION import refusal and the first test-only alpha-renaming fault remain retained. No new Core/ownership/lowerer/ABI or full-suite/performance/size/token/native-theorem claim.",
+      "checks": {
+        "build": {
+          "actual_exit": 0,
+          "seconds": 68.79734621598618
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 56,
+          "unittest_seconds": 3.312,
+          "seconds": 3.3753743919660337
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 18.634921251039486,
+          "counts": {
+            "commands": 44,
+            "Reference": 32,
+            "native": 96,
+            "maps": 4,
+            "ELFs": 12,
+            "reused_histories": 8,
+            "new_independent_histories": 0
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 32,
+          "native": 64,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "sanitizers": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 32,
+          "ELFs": 4
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/resident-word-modules-linux-20261118-local"
+      ],
+      "limits": "Exact eight original lifetime case objects reused, zero new contexts. No public Cell/producer/loan contract or native Cell ABI, package/loop/nesting/general borrow, ordinary owner/pending authority, ownership/Core/lowerer change or performance/native theorem claim."
     }
   }
 }

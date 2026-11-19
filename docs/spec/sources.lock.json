@@ -3380,6 +3380,18 @@
     },
     {
       "path": "surface/tests/resources/resident-word-loans/core/parent-write.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-modules/candidate/source.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-modules/candidate/std/vector.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-modules/control/source.vive"
+    },
+    {
+      "path": "surface/tests/resources/resident-word-modules/control/std/vector.vive"
     }
   ],
   "review_reason": "Review S-LOAN-001 separate resident roles, exact parent and lexical certificates, ordered cleanup and frozen accepted/refused controls"

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.320 / contract 332.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ea5dbdbf400c835bedcbdd204fdea6b12f957848`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.321 / contract 333.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ea5dbdbf400c835bedcbdd204fdea6b12f957848`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4818,14 +4818,50 @@ below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
 
+<a id="s-loan-002"></a>
+**S-LOAN-002 - Module-private residents behind public copying wrappers.** A Source
+library MAY keep S001's raw Cell role and explicit vector_get[word] producer
+private while exposing an ordinary public copying helper over its exact opaque
+Vector contract. A wrapper may accept a retained view Vector and scalar inputs,
+copy resident.value through explicit numeric conversions inside the direct
+fallthrough Ok arm, then return its scalar Result after that arm closes. The
+caller retains its owner and may mutate it only after the helper returns. No
+Cell, producer or borrowed descriptor becomes part of the public contract.
+
+Syntax-qualified private resident declarations MAY be provisionally deferred past
+Resolve contract/duty-import checks and separated from ordinary/pending module
+resource facts. This is not admission: actual catalog-backed producer registration,
+exact Source family/finalizer/module authority, call/binder certificate and parent
+DutyId MUST still validate before execution/lowering. A private raw resource with
+no valid resident registration remains subject to the ordinary pending rules.
+Missing authority, unrelated declaration shapes or seeded/cache flags MUST NOT
+supply that validation. Public Cell or public borrowed-result interfaces remain
+excluded; an importing caller cannot bind another module's private producer.
+
+All S001 live-arm, readonly, escape and ordered-drop restrictions remain. Normal
+helper closure drops resident then adapter before return; a trap inside the
+helper closes its resident/adapter before propagating to the owning caller's
+existing parent cleanup. Producer Err closes only its adapter before the
+ordinary Err arm. The existing retained incoming-duty classifier and concrete
+Core graph perform this work without new ownership, lowerer or Core operations.
+
+The [module qualification](../../surface/tests/resources/resident-word-modules/QUALIFIED.md) reuses the exact eight original
+lifetime case objects: zero new independent contexts. Module/retained-helper
+observations and cross-call inside-guard traps keep their own pins; S001's local
+controls remain unchanged. No package/loop/nested/public-loan/native Cell ABI,
+owner/pending authority, general borrowing, performance/size/token or native
+lifetime theorem is added.
+
 <a id="s-loan-001"></a>
-**S-LOAN-001 - Lexical resident word loans.** A standalone local finalized Vector
-family MAY declare a private raw Cell and a private explicit vector_get[word]
+**S-LOAN-001 - Lexical resident word loans.** The original standalone local
+finalized Vector profile MAY declare a private raw Cell and a private explicit vector_get[word]
 producer selecting it. The checker MUST register a separate resident role and
 checked producer plan; Cell does not become an ordinary owner, pending operation
 or public borrowed-value type. Registration MUST preserve the defining module,
 exact Source resource/finalizer identities and actual checked reference origins.
-No ordinary ownerType, pending, resolver or module-authority rule is relaxed.
+No ordinary ownerType, pending, resolver or module-authority rule is relaxed by
+this standalone profile. S-LOAN-002 separately provides narrow syntax deferral
+followed by mandatory catalog registration for a module-private resident role.
 
 Only a direct immediately matched registered producer call qualifies. Its
 Ok(cell) binder MUST have the exact call/binder certificate and parent DutyId.
@@ -4850,8 +4886,9 @@ The [eight-history qualification](../../surface/tests/resources/resident-word-lo
 resident candidates, actual Core lifetime refusals and native observations. The
 old terminal-resource candidate refusal retains its original receipt. Ordinary
 control/runtime stages must complete before the separate sanitizer stage; a
-missing/failing sanitizer is not a skipped success. No generic/owning element,
-loop/nested/imported/escaping loan, public/native Cell ABI, full suite,
+missing/failing sanitizer is not a skipped success. No generic/owning element, loop/nested/escaping loan, public/imported loan-value
+contract or public/native Cell ABI is added. S-LOAN-002 separately permits a
+private module implementation behind a copying wrapper. No full-suite,
 performance/size/token or native-refinement claim follows.
 
 <a id="s-owner-001"></a>

@@ -939,3 +939,19 @@ contexts and later sanitizer observations. Neither registered plan metadata nor
 free callbacks/sanitizers alone prove the complete compiler or native lifetime.
 [Architecture and deferred scope](../docs/research/resident-word-loans.md) keep
 broader borrowing proposals separate from the bounded rule and its qualification.
+
+## Private resident implementation in a Source library
+
+S-LOAN-002 keeps Cell and its explicit resident producer private to the defining
+library. A public scalar-Result wrapper may retain an incoming view Vector, copy
+the word twice and return only after the direct Ok arm ends. The caller's exact
+owner remains live and may mutate later; no borrowed descriptor crosses the API.
+
+Resolve/duty-import deferral and module-fact separation only recognize provisional
+syntax candidates. Catalog-backed registration and existing exact module/finalizer,
+call/binder/parent-duty and readonly/escape checks remain authoritative. Helper
+resident/adapter drops precede return or caller trap cleanup. The
+[module qualification](tests/resources/resident-word-modules/QUALIFIED.md) reuses
+all eight original lifetime objects without new contexts, including inside-helper
+and after-caller guards at separate pins. No ownership/Core/lowerer/ABI or broader
+ordinary-pending/public-loan/package/loop/generic borrowing permission is added.
