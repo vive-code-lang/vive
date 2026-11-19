@@ -554,7 +554,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .matchValue _ e arms =>
       if let .call target args := e then
         if let some role := c.model.types.residentProducers[target.text]? then
-          if c.activeResident.isSome || (c.loops.isSome && (!c.iterationBody || c.compoundCountBody)) then
+          if c.activeResident.isSome || (c.loops.isSome && !c.iterationBody) then
             problem c s "resident matches require one non-loop lexical arm"
           let registered := c.model.types.residents[role]!
           let some checked := c.checked | problem c s "resident match requires checked Source metadata"

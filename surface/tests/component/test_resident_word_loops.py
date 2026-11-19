@@ -83,7 +83,7 @@ class ResidentWordLoops(unittest.TestCase):
         for treatment in ('control', 'candidate'):
             self.core_modes(self.files(treatment), treatment)
 
-    def test_outer_context_resumes_but_nested_count_and_header_sites_stay_closed(self):
+    def test_outer_context_resumes_but_nested_and_header_sites_stay_closed(self):
         candidate = self.files()
         # Completing a nested scalar loop restores the immutable outer Walk.
         after_nested = self.scan_edit(candidate, lambda s: s.replace(
@@ -103,7 +103,8 @@ class ResidentWordLoops(unittest.TestCase):
             return s.replace('  while index<limit {', '  for index in 0..limit {', 1).replace(
                 '    index=index+1;\n', '', 1)
         self.checked(self.scan_edit(self.files('control'), counted))
-        self.refused(self.scan_edit(candidate, counted), 'resident matches require one non-loop lexical arm')
+        # S-LOAN-004 intentionally admits this exact former count refusal.
+        self.core_modes(self.scan_edit(candidate, counted), 'adopted-outer-count')
         header = self.scan_edit(self.files('control'), lambda s: s.replace(
             'while index<limit', 'while index<Count(1)', 1))
         self.checked(header)
