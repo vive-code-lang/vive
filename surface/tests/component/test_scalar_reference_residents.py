@@ -131,7 +131,9 @@ class ScalarReferenceResidents(unittest.TestCase):
                     vendor.write_text(edited)
                     with self.assertRaises(Diagnostic) as caught:
                         load(root/'application.vive', self.library)
-                    self.assertEqual(caught.exception.code, 'S_LIBRARY')
+                    # These two prototypes fail the earlier operation-role gate.
+                    expected = 'S_OPERATION' if label in ('edit','hole') else 'S_LIBRARY'
+                    self.assertEqual(caught.exception.code, expected)
             vendor.write_text(source)
             mutations = ['query-loan','any-loan','paired-loan','two-refs','wrong-pointee','not-retained']
             for label in mutations:
