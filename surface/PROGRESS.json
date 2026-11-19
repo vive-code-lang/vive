@@ -114,7 +114,8 @@
     "Word-only std.vector.replace returns a fresh success-only displaced scalar through a concrete Core helper with explicit val copies, preserving caller index/item snapshots and bounds-refusal contents without compiler/binder/live-input-publication or generic owning exchange changes (S-LIBRARY-031).",
     "Bounded disjoint mutable byte task captures preserve one original edit Bytes root, exact complementary pivot/immutable extent, prelaunch geometry, typed worker footprints, immediate join and Source Err/trap/no-start distinctions through existing Core frames; finite actual byte/launch/join observations (S-TASK-002).",
     "Existing disjoint byte tasks compose through explicit public worker modules with exact imported domains and stale-edit graph checks; Reference/native observations cover actual parent read/store after await using eight prior contexts, without compiler/permission/ABI changes (S-TASK-002 module qualification).",
-    "Private explicit-view resource type inference admits explicit scalar/Bool and nonempty flat scalar-sum query returns, preserving exact prepared nominal/finalizer facts and all existing mode/public/result/count/readonly boundaries, with paired explicit/hole Count/Bool/Search treatments (S-INFER-009)."
+    "Private explicit-view resource type inference admits explicit scalar/Bool and nonempty flat scalar-sum query returns, preserving exact prepared nominal/finalizer facts and all existing mode/public/result/count/readonly boundaries, with paired explicit/hole Count/Bool/Search treatments (S-INFER-009).",
+    "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -632,49 +633,6 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "S-INFER-009 private scalar and flat-sum view query inference qualified",
-    "implementation_revision": "643ccfe7d06eff44974592dfb2fb2e007184b567",
-    "tools_source": "643ccfe7d06eff44974592dfb2fb2e007184b567",
-    "frozen_packet_revision": "0b6b9edddd728ef17a6ce928bee6e37559c845f4",
-    "qualification_source_revision": "5075cdcdd1e637e0849ff97eabf394d1ea5112c3",
-    "checks": {
-      "build": {
-        "actual_exit": 0,
-        "seconds": 80.95681938302005
-      },
-      "focused": {
-        "actual_exit": 0,
-        "methods": 55,
-        "unittest_seconds": 4.147,
-        "supervised_seconds": 4.232606948993634
-      },
-      "runtime": {
-        "actual_exit": 0,
-        "seconds": 35.880813727970235,
-        "counts": {
-          "commands": 36,
-          "Reference": 32,
-          "native": 64,
-          "maps": 4,
-          "ELFs": 8,
-          "reused_histories": 8,
-          "new_independent_histories": 0
-        },
-        "note": "Eight exact reused vector-find cases, zero new input histories. Query len Err/full/sanitizer/performance/native theorem not established."
-      }
-    },
-    "guide": "surface/tests/inference/private-resource-view-results/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/private-view-query-results-linux-20261118-local",
-    "next": [
-      "Design the smallest checked nonescaping resident-loan connector for structured containers and iterators. Reuse existing Core borrowed-result origin metadata and Source scoped duty/operation machinery where possible. Preserve exact original parent custody and close-before-mutation; keep reference carriers distinct from ordinary finalized owners. Establish a concrete typed authority path and independent accepted/refused control before adding syntax or relaxing any binder."
-    ],
-    "previous_checkpoint": {
-      "guide": "surface/tests/concurrency/disjoint-byte-modules/QUALIFIED.md",
-      "qualification_source_revision": "b14875ea5d82cc9e3c382f7453a2749339fa7b78"
-    },
-    "limits": [
-      "Exact private view resource type, explicit scalar/Bool/flat scalar sum result only. Eight reused vector-find histories, zero new independent inputs. Existing owner authority and public/mode/result/count restrictions remain; no Core/ABI or performance theorem change."
-    ],
     "batch_full": {
       "actual_exit": 0,
       "logical_methods": 3082,
@@ -767,7 +725,72 @@
         "The earlier 3046 executions/3041 logical methods plus five imported fixture repeats and subsequent 57-method cleanup retain their original report and source pins.",
         "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
       ]
-    }
+    },
+    "status": "S-LOAN-001 lexical resident word loans qualified",
+    "implementation_revision": "c8b736f54122771ed800a5370a305074de4672ff",
+    "tools_source": "c8b736f54122771ed800a5370a305074de4672ff",
+    "frozen_packet_revision": "4361ddd36ceaa0b3d2a22159cb344b3ff22925d0",
+    "qualification_source_revision": "86861319c0e303ec3176610cf32863573bcaf3fd",
+    "checks": {
+      "build": {
+        "actual_exit": 0,
+        "seconds": 64.3717949159909
+      },
+      "focused": {
+        "actual_exit": 0,
+        "methods": 40,
+        "unittest_seconds": 1.724,
+        "seconds": 1.8212248139898293
+      },
+      "runtime": {
+        "actual_exit": 0,
+        "seconds": 18.280785630980972,
+        "commands": 44,
+        "Reference": 32,
+        "native": 96,
+        "maps": 4,
+        "ELFs": 12,
+        "new_independent_histories": 8
+      },
+      "ordinary_gate": {
+        "actual_exit": 0,
+        "status": "passed",
+        "commands": 36,
+        "Reference": 32,
+        "native": 64,
+        "maps": 4,
+        "ELFs": 8
+      },
+      "sanitizers": {
+        "actual_exit": 0,
+        "commands": 8,
+        "native": 32,
+        "ELFs": 4
+      },
+      "prior_Core_lifetime_controls": {
+        "actual_exit": 0,
+        "expected_statuses": [
+          0,
+          1,
+          1
+        ],
+        "note": "Ordered close accepted, early adapter drop and parent mutation refused at frozen packet revision."
+      }
+    },
+    "guide": "surface/tests/resources/resident-word-loans/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/resident-word-loans-linux-20261118-local",
+    "next": [
+      "Extend registered resident contracts across normal module boundaries without relaxing defining-module or exact Source authority; keep imported/loop/helper and generic owning loans separately gated."
+    ],
+    "previous_checkpoint": {
+      "guide": "surface/tests/inference/private-resource-view-results/QUALIFIED.md",
+      "qualification_source_revision": "5075cdcdd1e637e0849ff97eabf394d1ea5112c3"
+    },
+    "limits": [
+      "Standalone local private resident word only. Exact Source parent/finalizer and call/binder certificate; immediate conversion and fallthrough arm.",
+      "Ordinary ownerType, pending duties, resolver, defining-module and Core authority unchanged.",
+      "No general escape, nested/loop/helper/public/native loan ABI; earlier full regression remains at original pins."
+    ]
   },
   "history": {
     "index": "surface/history/README.md",

@@ -1048,7 +1048,7 @@ at original pins. Physical carrier sharing never merges resource contracts.
 
 [Module qualification](tests/concurrency/disjoint-byte-modules/QUALIFIED.md) preserves exact public domains, stale editor graph checks and actual postawait parent byte effects at its original pins.
 
-## Current checkpoint: private scalar and flat-sum view queries
+## Delivered: private scalar and flat-sum view queries
 
 S-INFER-009 infers one private explicit-view resource input for an explicit
 scalar/Bool or flat scalar-sum result. Exact prepared resource/finalizer facts
@@ -1064,6 +1064,25 @@ or performance/size/token/native-theorem claims. Original probe constructor
 failures and the corrected baselines remain in the qualification receipts.
 
 [Qualification](tests/inference/private-resource-view-results/QUALIFIED.md) records exact resource facts and explicit/hole controls.
+
+## Current checkpoint: lexical resident word loans
+
+S-LOAN-001 adds a private lexical resident-word role, checked against the actual
+Core producer. A direct matched success arm can copy values through explicit
+numeric conversions and scalar branches/guards. The arm closes the resident
+before its adapter; a trap closes both before parent cleanup. Parent mutation
+and finalization resume after closure. Ordinary owners, pending duties, resolver
+and defining-module authority remain unchanged. Imports/loops/helper escapes,
+public/native loans and generic owning elements remain separately gated.
+
+Build and corrected 40 focused methods exit 0. The full feature flow exits 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts.
+Eight new independent histories include repeated reads, later replacement,
+empty/end/MAX refusal, passing guards and traps inside/after the loan. All O0/O2
+cells pass before the four O1 ASan+UBSan hosts. Earlier failed builds and test-only
+dead-continuation probes retain their receipts. Paired draft320 / contract332.
+
+[Qualification](tests/resources/resident-word-loans/QUALIFIED.md) and [architecture](../docs/research/resident-word-loans.md) preserve the separate resident/ordinary-owner boundary.
 
 ## Current accumulated regression
 
@@ -1099,4 +1118,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Design the smallest checked nonescaping resident-loan connector for structured containers and iterators. Reuse existing Core borrowed-result origin metadata and Source scoped duty/operation machinery where possible. Preserve exact original parent custody and close-before-mutation; keep reference carriers distinct from ordinary finalized owners. Establish a concrete typed authority path and independent accepted/refused control before adding syntax or relaxing any binder.
+Extend registered resident contracts across normal module boundaries without relaxing defining-module or exact Source authority; keep imported/loop/helper and generic owning loans separately gated.

@@ -7,28 +7,30 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-INFER-009 infers one private explicit-view resource input for an explicit
-scalar/Bool or flat scalar-sum result. Exact prepared resource/finalizer facts
-still precede body inference. Public/mode/result contracts, readonly ownership
-and original count AST gates stay explicit. Records, nested/owning/borrowed
-results and generics remain excluded. Core operations, lowering, ABI and
-standard library are unchanged. Paired draft319 / contract331.
+S-LOAN-001 adds a private lexical resident-word role, checked against the actual
+Core producer. A direct matched success arm can copy values through explicit
+numeric conversions and scalar branches/guards. The arm closes the resident
+before its adapter; a trap closes both before parent cleanup. Parent mutation
+and finalization resume after closure. Ordinary owners, pending duties, resolver
+and defining-module authority remain unchanged. Imports/loops/helper escapes,
+public/native loans and generic owning elements remain separately gated.
 
-Build and 55 focused methods exit 0. Runtime/supervisor exit 0: 36 commands,
-32 Reference and 64 native observations, explicit/inferred inline/shared O0/O2.
-Eight original vector-find histories are reused exactly; zero new input histories
-or performance/size/token/native-theorem claims. Original probe constructor
-failures and the corrected baselines remain in the qualification receipts.
+Build and corrected 40 focused methods exit 0. The full feature flow exits 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts.
+Eight new independent histories include repeated reads, later replacement,
+empty/end/MAX refusal, passing guards and traps inside/after the loan. All O0/O2
+cells pass before the four O1 ASan+UBSan hosts. Earlier failed builds and test-only
+dead-continuation probes retain their receipts. Paired draft320 / contract332.
 
 | Material | Revision |
 | --- | --- |
-| Frozen Source / reused expectations | `0b6b9edddd728ef17a6ce928bee6e37559c845f4` |
-| Implementation / compiler tools | `643ccfe7d06eff44974592dfb2fb2e007184b567` |
-| Runtime qualification source | `5075cdcdd1e637e0849ff97eabf394d1ea5112c3` |
+| Frozen Source / independent cases | `4361ddd36ceaa0b3d2a22159cb344b3ff22925d0` |
+| Implementation / compiler tools | `c8b736f54122771ed800a5370a305074de4672ff` |
+| Runtime qualification source | `86861319c0e303ec3176610cf32863573bcaf3fd` |
 
-All eight owned ELF hosts retired, recovering 196608 allocated bytes (168320 logical bytes). No Cargo output was created; retain the active Lean cache for continuing development.
+All 12 owned ELF hosts were retired: 622592 allocated bytes and 578240 logical bytes recovered. No Cargo target was created; the active Lean cache is retained for continuing work.
 
-[Private query inference qualification](tests/inference/private-resource-view-results/QUALIFIED.md) gives exact gates and limits. Earlier task/module and collection cohorts retain their own pins. The full below predates these later changes.
+[Resident loan qualification](tests/resources/resident-word-loans/QUALIFIED.md) retains exact pins, lifetime controls and trust boundaries. Earlier cohorts keep their own evidence. The full below predates this feature.
 
 The latest accumulated collection/ownership batch passes 3082 distinct methods,
 with no failures, errors or skips at source `bfabfe282f1708a3c8ba28d4f160870780ef6b62`.
@@ -129,7 +131,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Design the smallest checked nonescaping resident-loan connector for structured containers and iterators. Reuse existing Core borrowed-result origin metadata and Source scoped duty/operation machinery where possible. Preserve exact original parent custody and close-before-mutation; keep reference carriers distinct from ordinary finalized owners. Establish a concrete typed authority path and independent accepted/refused control before adding syntax or relaxing any binder.
+Extend registered resident contracts across normal module boundaries without relaxing defining-module or exact Source authority; keep imported/loop/helper and generic owning loans separately gated.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at
