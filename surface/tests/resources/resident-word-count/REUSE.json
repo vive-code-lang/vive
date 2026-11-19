@@ -1,0 +1,12 @@
+{
+  "schema": "count-resident-word-loan-reuse-1",
+  "original_revision": "6f85b1873b70a283321820d9649869179ccc3511",
+  "original_path": "surface/tests/resources/resident-word-loops/CASES.json",
+  "original_sha256": "7e3e963beb9fb9e8434057c7600022fad555cded6d8f0284944f4f023588d6ac",
+  "original_qualified_source": "604cf59abae02a5abf49fd8c23a865171ba8da8c",
+  "original_compiler_tools": "c5f1c6d55d20156bed1d9a04753ed6c3d0838321",
+  "reused_histories": 8,
+  "new_independent_histories": 0,
+  "case_objects_unchanged": true,
+  "difference": "Same scalar caller and scan bodies; helper local index+while+manual increment becomes for index in0..limit. Prior failed scalar-literal writeback runtime remains historical, separately corrected before the original qualified while cohort."
+}

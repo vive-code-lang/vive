@@ -1,0 +1,46 @@
+{
+  "schema": "count-resident-word-loan-cases-1",
+  "status": "eight EXACT reused scan histories; zero new independent inputs; only helper while/index/increment spelling changes to outer count",
+  "treatments": {
+    "control": "control/source.vive",
+    "candidate": "candidate/source.vive"
+  },
+  "provider": "core/std/vector_transfer.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "observer": "surface/tests/stdlib/vector-views/observer.c",
+  "entry": "run",
+  "native_symbol": "vive_vector",
+  "inputs": [
+    "cap",
+    "item",
+    "limit",
+    "replacement"
+  ],
+  "report": "Scanned(sum,actualReadAfterReplace,popContents) tag0; Missing(copiedPrefix,actualReadAfterReplace,popContents) tag1; Refused2; Invalid3",
+  "loan_scope": "Direct at match in an outer count BODY over the same original explicit readonly retained Vector formal; live Ok arm still nonloop, nonescaping and fallthrough, closed before the generated step/backedge.",
+  "manual_rule": "Root populates cap words item+i. Scan accumulates until limit or actual at Err. On completed/refused scan, root replaces index0 only if nonempty, reads it and drains all words. cap3 checks each copied resident through Small0..7; 5,6,7 pass while6,7,8 traps on third iteration after two earlier closures.",
+  "classification": {
+    "new_independent_histories": 0,
+    "reused_input_histories": 8,
+    "reused_infrastructure": [
+      "real Core provider",
+      "existing Reference",
+      "unchanged c759 physical observer"
+    ]
+  },
+  "limits": [
+    "All eight original while-loop case objects remain unchanged. Count syntax does not add new input history credit. Raw traps preserve sentinels and finalize once; ordinary Err returns the same copied prefix before parent reuse.",
+    "Native frees and sanitizers do not establish a general lifetime theorem. Actual Core and Source refusal controls establish modeled loop/loan restrictions separately; no performance/size/token or generic/escaping loan claim."
+  ],
+  "reuse": "REUSE.json",
+  "cases": [
+    {"id":"empty-zero-iterations","inputs":[0,11,0,7],"deny_allocation":-1,"manual_read_prefix":[],"manual_pop_order":[],"expected":{"status":"returned","words":[0,0,0,1],"raw_words":[0,0,0,1],"allocation_attempts":0,"requested_bytes":[],"free_calls":1,"free_events":[[-1,0,false]],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,0,1],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"nonempty-zero-iterations","inputs":[3,11,0,7],"deny_allocation":-1,"manual_read_prefix":[],"manual_pop_order":[13,12,7],"expected":{"status":"returned","words":[0,0,7,17836321],"raw_words":[0,0,7,17836321],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,0,7,17836321],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"one-resident-copy","inputs":[1,11,1,7],"deny_allocation":-1,"manual_read_prefix":[11],"manual_pop_order":[7],"expected":{"status":"returned","words":[0,11,7,264],"raw_words":[0,11,7,264],"allocation_attempts":1,"requested_bytes":[8],"free_calls":1,"free_events":[[0,8,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,11,7,264],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"multiple-resident-copies","inputs":[2,11,2,7],"deny_allocation":-1,"manual_read_prefix":[11,12],"manual_pop_order":[12,7],"expected":{"status":"returned","words":[0,23,7,69140],"raw_words":[0,23,7,69140],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,23,7,69140],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"three-passing-loan-guards","inputs":[3,5,3,7],"deny_allocation":-1,"manual_read_prefix":[5,6,7],"manual_pop_order":[7,6,7],"expected":{"status":"returned","words":[0,18,7,17438485],"raw_words":[0,18,7,17438485],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,18,7,17438485],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"ordinary-refusal-after-prefix","inputs":[2,11,3,7],"deny_allocation":-1,"manual_read_prefix":[11,12],"manual_pop_order":[12,7],"expected":{"status":"returned","words":[1,23,7,69140],"raw_words":[1,23,7,69140],"allocation_attempts":1,"requested_bytes":[16],"free_calls":1,"free_events":[[0,16,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,23,7,69140],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"empty-first-resident-refusal","inputs":[0,11,1,7],"deny_allocation":-1,"manual_read_prefix":[],"manual_pop_order":[],"expected":{"status":"returned","words":[1,0,0,1],"raw_words":[1,0,0,1],"allocation_attempts":0,"requested_bytes":[],"free_calls":1,"free_events":[[-1,0,false]],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,0,1],"allocation_attempts":0,"elements_held":0,"fault":null}},
+    {"id":"third-iteration-guard-trap","inputs":[3,6,3,7],"deny_allocation":-1,"manual_read_prefix":[6,7,8],"manual_pop_order":[],"expected":{"status":"trap","words":[],"raw_words":[987654321,987654322,987654323,987654324],"allocation_attempts":1,"requested_bytes":[24],"free_calls":1,"free_events":[[0,24,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"trap","words":[],"allocation_attempts":1,"elements_held":0,"fault":null}}
+  ]
+}

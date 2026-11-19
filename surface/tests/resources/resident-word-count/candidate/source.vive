@@ -1,0 +1,45 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module loop_resident_word_queries;
+import std.vector as v;
+pub domain Code = 0..1099511627775;
+pub sum Report { Scanned(v.Value,v.Value,Code), Missing(v.Value,v.Value,Code), Refused, Invalid }
+
+pub run(cap:v.Count,item:v.Value,limit:v.Count,replacement:v.Value)->Report {
+  match v.init(cap) {
+    Err(_) => { return Refused(); }
+    Ok(vec) => {
+      index:v.Count:=0;
+      while index<cap {
+        match v.push(vec,item+v.Value(index)) {
+          Err(_) => { closed:=v.release(vec); return Refused(); }
+          Ok(_) => {}
+        }
+        index=index+1;
+      }
+      result:=v.scan(vec,limit,cap);
+      after:v.Value:=0;
+      if cap!=0 {
+        match v.replace(vec,0,replacement) {
+          Err(_) => { closed:=v.release(vec); return Invalid(); }
+          Ok(old) => { if old!=item { closed:=v.release(vec); return Invalid(); } }
+        }
+        match v.get(vec,0) {
+          Err(_) => { closed:=v.release(vec); return Invalid(); }
+          Ok(value) => { after=value; }
+        }
+      }
+      contents:Code:=1;
+      while true {
+        match v.pop(vec) {
+          Err(_) => { break; }
+          Ok(value) => { contents=contents*257+Code(value); }
+        }
+      }
+      closed:=v.release(vec);
+      match result {
+        Ok(total) => { return Scanned(total,after,contents); }
+        Err(prefix) => { return Missing(prefix,after,contents); }
+      }
+    }
+  }
+}

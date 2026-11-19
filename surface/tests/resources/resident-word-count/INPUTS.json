@@ -1,0 +1,25 @@
+{
+  "schema": "count-resident-word-loan-source-inputs-1",
+  "source_files": {
+    "control/source.vive": "542fbbce783cef819ba9ed1e0e6a260874e0b3ed4e739d20e35aec22eb83e632",
+    "control/std/vector.vive": "e0beb9e9a0341fcdf45133e2ccd31a15392a7489993a7e73f3a668c73e2e723a",
+    "candidate/source.vive": "542fbbce783cef819ba9ed1e0e6a260874e0b3ed4e739d20e35aec22eb83e632",
+    "candidate/std/vector.vive": "203e8d5d1d038bcdf1ee8869d1d7517f4ee7f7e403ebbbf195601654f3675851",
+    "CASES.json": "30f989677b85bd508327eeab5db84b1a6f3552a849deb1b188f8332814100e14",
+    "REUSE.json": "4c913510ba8ada2ec580ae61850c617905728dd61dbd6a0b37e9c485b846d8f3"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "reuse_packet": "6f85b1873b70a283321820d9649869179ccc3511",
+  "old_case_path": "surface/tests/resources/resident-word-loops/CASES.json",
+  "old_case_sha256": "7e3e963beb9fb9e8434057c7600022fad555cded6d8f0284944f4f023588d6ac",
+  "reused_input_histories": 8,
+  "new_independent_histories": 0,
+  "native_gate": "All ordinary O0/O2 checks first, then separate O1 ASan+UBSan; no silent fallback.",
+  "no_compiler_execution": true
+}
