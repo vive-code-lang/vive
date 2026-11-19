@@ -554,7 +554,7 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .matchValue _ e arms =>
       if let .call target args := e then
         if let some role := c.model.types.residentProducers[target.text]? then
-          if c.loops.isSome || c.activeResident.isSome then
+          if c.activeResident.isSome || (c.loops.isSome && (!c.iterationBody || c.compoundCountBody)) then
             problem c s "resident matches require one non-loop lexical arm"
           let registered := c.model.types.residents[role]!
           let some checked := c.checked | problem c s "resident match requires checked Source metadata"
@@ -570,6 +570,11 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
               parent.policy.isNone && c.model.types.isResource parent.ty && !c.model.pending parent.ty &&
               (checked.origins[root.toSite.key]?).any (fun t => t.toSite.key == binding.token.toSite.key) do
             problem c root.toSite "resident match requires its exact ordinary finalized parent"
+          if let some loopEntry := c.loops then
+            unless parent.retained && sameState flow loopEntry && c.fn.params.any (fun formal =>
+                formal.mode == .view && formal.type.isSome &&
+                formal.name.toSite.key == parent.source.toSite.key) do
+              problem c s "loop residents require the exact explicit retained view formal"
           unless checked.effects.isEmpty && checked.params.all (fun (_,ty) =>
               c.model.types.isScalar ty || ty == registered.parent) do
             problem c s "resident callers require scalar inputs and their one ordinary parent"
