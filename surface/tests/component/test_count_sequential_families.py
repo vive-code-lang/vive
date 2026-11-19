@@ -1,6 +1,7 @@
 """Independent #332 Source-only checks against c89b3687e's frozen packet.
 
-Only historical captured X3 declaration metadata; never launch Core/providers.
+Historical checks retain captured X3 metadata. The S-ITER-005 adoption uses
+the actual current checked provider and Core inline/shared admission.
 Three-family and #330 diagnostic-adoption controls are post-freeze additions.
 """
 from contextlib import contextmanager
@@ -13,6 +14,7 @@ import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.component import test_unchanged_scalar_match as current_provider
 from surface.tests.structured_support import count_nodes, resource_finalizer
 
 
@@ -57,6 +59,9 @@ def expected_run_api(*, three=False):
 
 
 class CountSequentialFamilies(unittest.TestCase):
+    provider = current_provider.UnchangedScalarMatch.provider
+    core_admits = current_provider.UnchangedScalarMatch.core_admits
+
     @classmethod
     def setUpClass(cls):
         cls.cases = json.loads((PACKET / 'CASES.json').read_text())
@@ -197,8 +202,45 @@ class CountSequentialFamilies(unittest.TestCase):
     def test_wrong_nominal_while_neighbor_refuses_equal_core_layout(self):
         self.assert_refused('N01-while-wrong-nominal')
 
-    def test_second_acquisition_refuses_while_first_owner_is_live(self):
-        self.assert_refused('N02-second-acquisition-before-first-release')
+    def test_non_count_caller_adopts_second_owner_beside_count_helpers(self):
+        # Preserve the literal old refusal. Only run has two live duties; its
+        # imported fill helpers contain count and still receive their count cap.
+        row = next(item for item in self.cases['refused']
+                   if item['id'] == 'N02-second-acquisition-before-first-release')
+        self.assertEqual(row['expected']['code'], 'S_RESOURCE')
+        files = fixture(row, self.cases)
+        self.assertNotIn('for ', files['source.vive'])
+        self.assertIn('for i in 0..count', files['alpha.vive'])
+        self.assertIn('for i in 0..count', files['beta.vive'])
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            for name, text in files.items():
+                (root/name).write_text(text)
+            # Real current catalog, not the captured X3 projection. This Core
+            # provider includes the unchanged vector operations and count fence.
+            provider = self.provider(ROOT/'core/std/vector_transfer.vive', root)
+            checked = load(root/'source.vive', provider)
+            self.assertEqual(checked.api('run'), expected_run_api())
+            self.assert_identities(checked)
+            self.assertTrue(count_nodes(checked))
+            for mode in ('inline', 'shared'):
+                core, mapping = export(checked, 'run', calls=mode)
+                self.assertTrue(mapping)
+                path = root/('adopted-second-owner-'+mode+'.vive')
+                path.write_text(core)
+                self.core_admits(path)
+            # Count-bearing functions retain the qualified one-owner cap;
+            # non-count caller admission is not permission for two loop duties.
+            fences = ROOT/'surface/tests/iteration/function-count-owner-limit/fences'
+            directory = root/'count-fence'
+            directory.mkdir()
+            for name in ('bag.vive', 'count-one-owner-control.vive', 'count-two-owner-candidate.vive'):
+                (directory/name).write_bytes((fences/name).read_bytes())
+            load(directory/'count-one-owner-control.vive', provider)
+            with self.assertRaises(Diagnostic) as caught:
+                load(directory/'count-two-owner-candidate.vive', provider)
+            self.assertEqual(caught.exception.code, 'S_RESOURCE')
+            self.assertIn('at most 1 simultaneous Source owners are admitted', caught.exception.message)
 
     def test_consuming_continue_refuses_without_unreachable_tail(self):
         row = next(row for row in self.cases['refused'] if row['id'] == 'N03-consume-before-continue')
