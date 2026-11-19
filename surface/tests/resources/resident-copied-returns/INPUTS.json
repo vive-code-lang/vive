@@ -1,0 +1,30 @@
+{
+  "schema": "resident-copied-return-source-inputs-1",
+  "source_files": {
+    "control/application.vive": "fd4843b91c794b69885b8109e2e46e4d0bffe50b1673acf6e70c0a02d7bfe115",
+    "control/std/vector.vive": "20338a0aa163fb3ab1ad1c969a56f350f009b8e6d24c07453e2d3c59c19bf3b0",
+    "candidate/application.vive": "fd4843b91c794b69885b8109e2e46e4d0bffe50b1673acf6e70c0a02d7bfe115",
+    "candidate/std/vector.vive": "146a788879f57172a88bda7e8a3db69597cb6324a04a4e967a1c8facccae86b4",
+    "guard/control/application.vive": "f4e86f5a917aec6b053b3a429a9c9408688f3a2f8ac4bca557b4703eb6f823fe",
+    "guard/control/std/vector.vive": "ea81585240bff9e0258ba98f6cd4d406d31a45c3a968237df1de17d28789241e",
+    "guard/candidate/application.vive": "f4e86f5a917aec6b053b3a429a9c9408688f3a2f8ac4bca557b4703eb6f823fe",
+    "guard/candidate/std/vector.vive": "b72218127fb3d247b83aa5490c346450094724ea126a4f9727afb00d5029e46e",
+    "CASES.json": "baa53099871dc72802c0a19bac4566ac9ab9c647bb70f79155e369118c10df94",
+    "REUSE.json": "1637ea8542e1639ab4f99c3b60862d58f50999696fe4ebfbe4718992c29e8d28",
+    "guard/CASES.json": "faa07a607c2c9091054cee959483a558f35e7581c5ed24f57392ddeffae6067f"
+  },
+  "dependencies": {
+    "core/std/vector_transfer.vive": "f38916520adad97f6e999de8e17e3212390167ec6f08009350c2f31c313f0463",
+    "core/std/owned_vector.vive": "9150221ed1171e6610f2c212188222f7126e7cca32e817e54b92d0811c09f59c",
+    "core/runtime/vive_core.h": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+    "surface/tests/collections/vector/Reference.lean": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+    "surface/tests/stdlib/vector-views/observer.c": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c"
+  },
+  "reuse_packet": "abcf16edc1f704f9db7aaec280b190b77964fd9d",
+  "old_case_path": "surface/tests/stdlib/vector-find/CASES.json",
+  "old_case_sha256": "ce1c55c7df89d1792fa054171bcb99c8702028cf84568f0d7b259af406443a07",
+  "primary_reused_histories": 8,
+  "guard_new_independent_histories": 3,
+  "native_gate": "All primary+guard ordinary O0/O2 cells must pass before any separate O1 ASan+UBSan cells; no silent fallback.",
+  "no_compiler_execution": true
+}

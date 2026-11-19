@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module resident_return_guard_client;
+import std.vector as v;
+pub domain Code = 0..1099511627775;
+pub sum Report { Returned(v.Value,v.Value,Code), Refused, Invalid }
+
+pub run(cap:v.Count,item:v.Value,selected:Bool,replacement:v.Value)->Report {
+  match v.init(cap) {
+    Err(_) => { return Refused(); }
+    Ok(vec) => {
+      match v.push(vec,item) { Err(_) => { closed:=v.release(vec); return Refused(); } Ok(_) => {} }
+      saved:v.Value:=0;
+      match v.guarded_copy(vec,0,selected) { Err(_) => { closed:=v.release(vec); return Refused(); } Ok(value) => { saved=v.Value(value); } }
+      match v.replace(vec,0,replacement) { Err(_) => { closed:=v.release(vec); return Invalid(); } Ok(old) => { if old!=item { closed:=v.release(vec); return Invalid(); } } }
+      after:v.Value:=0;
+      match v.get(vec,0) { Err(_) => { closed:=v.release(vec); return Invalid(); } Ok(value) => { after=value; } }
+      contents:Code:=1;
+      while true { match v.pop(vec) { Err(_) => { break; } Ok(value) => { contents=contents*257+Code(value); } } }
+      closed:=v.release(vec);
+      return Returned(saved,after,contents);
+    }
+  }
+}
