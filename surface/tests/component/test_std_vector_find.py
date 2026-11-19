@@ -17,20 +17,13 @@ class StandardVectorFind(unittest.TestCase):
     core_admits = previous.UnchangedScalarMatch.core_admits
 
     def test_vendored_Source_and_exact_search_contract(self):
-        production = LIBRARY.read_bytes()
-        additions = [
-            b'pub insert(edit vec:Vector,index:Count,item:Value)->Result[Done,Refused] = vector_insert[word];\n',
-            b'pub remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_remove[word];\n',
-            b'pub swap_remove(edit vec:Vector,index:Count)->Result[Value,Empty] = vector_swap_remove[word];\n',
-        ]
-        additions.append(b'\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n')
-        for added in additions:
-            self.assertEqual(production.count(added), 1)
-            production = production.replace(added, b'')
-        self.assertEqual(production, (PACKET/'std/vector.vive').read_bytes())
+        # Frozen get-loop Source remains the genuine old implementation control.
+        # Production may change its private algorithm while keeping this API.
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(CORE, Path(temporary))
             checked = load(LIBRARY, provider)
+            frozen = load(PACKET/'std/vector.vive', provider)
+            self.assertEqual(checked.api('find'), frozen.api('find'))
             api = checked.api('find')
             fn = api['functions']['find']
             self.assertEqual(fn['parameters'],

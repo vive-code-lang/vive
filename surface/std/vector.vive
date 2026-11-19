@@ -30,16 +30,21 @@ pub append(edit vec:Vector,edit donor:Vector)->Result[Done,Refused] {
 
 pub sum Search { Found(Count), Missing, ReadRefused }
 
+resource FindWord;
+find_word(view vec:Vector,index:Count)->Result[FindWord,Empty] = vector_get[word];
+
 pub find(view vec:Vector,key:Value)->Search {
   match len(vec) {
     Err(_) => { return ReadRefused(); }
     Ok(length) => {
       index:Count := 0;
       while index<length {
-        match get(vec,index) {
+        value:Value := 0;
+        match find_word(vec,index) {
           Err(_) => { return ReadRefused(); }
-          Ok(value) => { if value==key { return Found(index); } }
+          Ok(resident) => { value=Value(resident.value); }
         }
+        if value==key { return Found(index); }
         index=index+1;
       }
       return Missing();

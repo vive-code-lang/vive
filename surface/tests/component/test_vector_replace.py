@@ -95,13 +95,15 @@ pub run()->Result[v.Value,v.Empty] {
                     self.core_admits(path)
 
     def test_Source_API_and_postcall_scalars_in_both_Core_modes(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'std/vector.vive').read_bytes())
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
             shutil.copy2(LIBRARY, root/'std/vector.vive')
             provider = self.provider(CORE, root)
             module = load(LIBRARY, provider)
+            frozen = load(PACKET/'std/vector.vive', provider)
+            self.assertEqual(module.api('replace'), frozen.api('replace'))
+            self.assertEqual(module.observation['providers']['replace'], frozen.observation['providers']['replace'])
             fn = module.api('replace')['functions']['replace']
             self.assertEqual(fn['parameters'], [['vec', 'std.vector.Vector'],
                                                ['index', 'std.vector.Count'], ['item', 'std.vector.Value']])

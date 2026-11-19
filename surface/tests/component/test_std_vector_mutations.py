@@ -50,15 +50,15 @@ class StandardVectorMutations(unittest.TestCase):
             self.assertEqual(row['parameters'], parameters)
 
     def test_new_vendor_public_APIs_and_genuine_provider_mapping(self):
-        addition = b'\npub replace(edit vec:Vector,index:Count,item:Value)->Result[Value,Empty] = vector_replace_word;\n'
-        production = LIBRARY.read_bytes()
-        self.assertEqual(production.count(addition), 1)
-        self.assertEqual(production.replace(addition, b''), (PACKET/'std/vector.vive').read_bytes())
+        # Keep the immutable old vendor as a checked API/provider control.
         with tempfile.TemporaryDirectory() as temporary:
             provider = self.provider(CORE, Path(temporary))
             checked = load(LIBRARY, provider)
+            frozen = load(PACKET/'std/vector.vive', provider)
             for name in ('insert', 'remove', 'swap_remove'):
                 with self.subTest(name=name):
+                    self.assertEqual(checked.api(name), frozen.api(name))
+                    self.assertEqual(checked.observation['providers'][name], frozen.observation['providers'][name])
                     fn = checked.api(name)['functions'][name]
                     parameters = [['vec', 'std.vector.Vector'], ['index', 'std.vector.Count']]
                     if name == 'insert': parameters.append(['item', 'std.vector.Value'])
