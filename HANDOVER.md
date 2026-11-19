@@ -7,30 +7,29 @@ outside this publishable repository.
 
 ## Latest language delivery
 
-S-LOAN-001 adds a private lexical resident-word role, checked against the actual
-Core producer. A direct matched success arm can copy values through explicit
-numeric conversions and scalar branches/guards. The arm closes the resident
-before its adapter; a trap closes both before parent cleanup. Parent mutation
-and finalization resume after closure. Ordinary owners, pending duties, resolver
-and defining-module authority remain unchanged. Imports/loops/helper escapes,
-public/native loans and generic owning elements remain separately gated.
+S-LOAN-002 keeps resident roles and producers private in their defining library.
+A public scalar-copying helper can borrow an incoming view parent, close its
+resident/adapter and return a copied word. The caller retains its owner and may
+mutate later. Narrow early syntax deferral still requires actual catalog and
+exact Source module/finalizer/call/binder/parent-duty validation. Ordinary pending
+and owner authority, Core operations, lowerer and public/native ABI are unchanged.
 
-Build and corrected 40 focused methods exit 0. The full feature flow exits 0:
-44 commands, 32 Reference and 96 native observations, four maps and 12 ELF hosts.
-Eight new independent histories include repeated reads, later replacement,
-empty/end/MAX refusal, passing guards and traps inside/after the loan. All O0/O2
-cells pass before the four O1 ASan+UBSan hosts. Earlier failed builds and test-only
-dead-continuation probes retain their receipts. Paired draft320 / contract332.
+Build and corrected 56 focused methods exit 0. Runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
+All ordinary O0/O2 cells pass before O1 ASan+UBSan. Eight exact original lifetime
+inputs are reused, with zero new independent histories; cross-call trap cleanup
+has its own producing pins. The earlier import refusal and a test-only accidental
+provider-parameter rename remain retained. Paired draft321 / contract333.
 
 | Material | Revision |
 | --- | --- |
-| Frozen Source / independent cases | `4361ddd36ceaa0b3d2a22159cb344b3ff22925d0` |
-| Implementation / compiler tools | `c8b736f54122771ed800a5370a305074de4672ff` |
-| Runtime qualification source | `86861319c0e303ec3176610cf32863573bcaf3fd` |
+| Frozen module Source / reused expectations | `3a5a601bfff8b899d777d8b428f19f455185ea01` |
+| Implementation / compiler tools | `ab91c1fc2ef077799f32610bd92a6e139be7f5b0` |
+| Runtime qualification source | `39b9770238f6e556d58ab22d890a58e2cfa10509` |
 
-All 12 owned ELF hosts were retired: 622592 allocated bytes and 578240 logical bytes recovered. No Cargo target was created; the active Lean cache is retained for continuing work.
+All 12 owned ELF hosts retired, recovering 622592 allocated bytes (589096 logical bytes). No Cargo output was created; retain the active Lean cache for ongoing development.
 
-[Resident loan qualification](surface/tests/resources/resident-word-loans/QUALIFIED.md) retains exact pins, lifetime controls and trust boundaries. Earlier cohorts keep their own evidence. The full below predates this feature.
+[Module qualification](surface/tests/resources/resident-word-modules/QUALIFIED.md) preserves exact scope and prior local loan evidence. The accumulated full below predates these features.
 
 The latest accumulated collection/ownership batch passes 3082 distinct methods,
 with no failures, errors or skips at source `bfabfe282f1708a3c8ba28d4f160870780ef6b62`.
@@ -131,7 +130,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Extend registered resident contracts across normal module boundaries without relaxing defining-module or exact Source authority; keep imported/loop/helper and generic owning loans separately gated.
+Qualify repeated resident reads within an existing readonly loop, preserving per-iteration closure and all parent custody/backedge rules. Keep live-arm transfers, escaping handles and nested loans separate.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

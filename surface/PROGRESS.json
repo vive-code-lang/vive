@@ -115,7 +115,8 @@
     "Bounded disjoint mutable byte task captures preserve one original edit Bytes root, exact complementary pivot/immutable extent, prelaunch geometry, typed worker footprints, immediate join and Source Err/trap/no-start distinctions through existing Core frames; finite actual byte/launch/join observations (S-TASK-002).",
     "Existing disjoint byte tasks compose through explicit public worker modules with exact imported domains and stale-edit graph checks; Reference/native observations cover actual parent read/store after await using eight prior contexts, without compiler/permission/ABI changes (S-TASK-002 module qualification).",
     "Private explicit-view resource type inference admits explicit scalar/Bool and nonempty flat scalar-sum query returns, preserving exact prepared nominal/finalizer facts and all existing mode/public/result/count/readonly boundaries, with paired explicit/hole Count/Bool/Search treatments (S-INFER-009).",
-    "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup"
+    "private lexical resident-word loans with exact Core parent origin, direct matched fallthrough arm and ordered resident/adapter cleanup",
+    "module-private resident producers behind public scalar-copying view helpers with preserved defining-module and pending authority"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -726,31 +727,34 @@
         "This run does not change language semantics, APIs, paired specifications or source-lock review. Release retention remains pending."
       ]
     },
-    "status": "S-LOAN-001 lexical resident word loans qualified",
-    "implementation_revision": "c8b736f54122771ed800a5370a305074de4672ff",
-    "tools_source": "c8b736f54122771ed800a5370a305074de4672ff",
-    "frozen_packet_revision": "4361ddd36ceaa0b3d2a22159cb344b3ff22925d0",
-    "qualification_source_revision": "86861319c0e303ec3176610cf32863573bcaf3fd",
+    "status": "S-LOAN-002 module-private resident wrappers qualified",
+    "implementation_revision": "ab91c1fc2ef077799f32610bd92a6e139be7f5b0",
+    "tools_source": "ab91c1fc2ef077799f32610bd92a6e139be7f5b0",
+    "frozen_packet_revision": "3a5a601bfff8b899d777d8b428f19f455185ea01",
+    "qualification_source_revision": "39b9770238f6e556d58ab22d890a58e2cfa10509",
     "checks": {
       "build": {
         "actual_exit": 0,
-        "seconds": 64.3717949159909
+        "seconds": 68.79734621598618
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 40,
-        "unittest_seconds": 1.724,
-        "seconds": 1.8212248139898293
+        "methods": 56,
+        "unittest_seconds": 3.312,
+        "seconds": 3.3753743919660337
       },
       "runtime": {
         "actual_exit": 0,
-        "seconds": 18.280785630980972,
-        "commands": 44,
-        "Reference": 32,
-        "native": 96,
-        "maps": 4,
-        "ELFs": 12,
-        "new_independent_histories": 8
+        "seconds": 18.634921251039486,
+        "counts": {
+          "commands": 44,
+          "Reference": 32,
+          "native": 96,
+          "maps": 4,
+          "ELFs": 12,
+          "reused_histories": 8,
+          "new_independent_histories": 0
+        }
       },
       "ordinary_gate": {
         "actual_exit": 0,
@@ -766,30 +770,21 @@
         "commands": 8,
         "native": 32,
         "ELFs": 4
-      },
-      "prior_Core_lifetime_controls": {
-        "actual_exit": 0,
-        "expected_statuses": [
-          0,
-          1,
-          1
-        ],
-        "note": "Ordered close accepted, early adapter drop and parent mutation refused at frozen packet revision."
       }
     },
-    "guide": "surface/tests/resources/resident-word-loans/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/resident-word-loans-linux-20261118-local",
+    "guide": "surface/tests/resources/resident-word-modules/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/resident-word-modules-linux-20261118-local",
     "next": [
-      "Extend registered resident contracts across normal module boundaries without relaxing defining-module or exact Source authority; keep imported/loop/helper and generic owning loans separately gated."
+      "Qualify repeated resident reads within an existing readonly loop, preserving per-iteration closure and all parent custody/backedge rules. Keep live-arm transfers, escaping handles and nested loans separate."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/inference/private-resource-view-results/QUALIFIED.md",
-      "qualification_source_revision": "5075cdcdd1e637e0849ff97eabf394d1ea5112c3"
+      "guide": "surface/tests/resources/resident-word-loans/QUALIFIED.md",
+      "qualification_source_revision": "86861319c0e303ec3176610cf32863573bcaf3fd"
     },
     "limits": [
-      "Standalone local private resident word only. Exact Source parent/finalizer and call/binder certificate; immediate conversion and fallthrough arm.",
-      "Ordinary ownerType, pending duties, resolver, defining-module and Core authority unchanged.",
-      "No general escape, nested/loop/helper/public/native loan ABI; earlier full regression remains at original pins."
+      "Private role and producer in exact defining module only; public helper returns copied scalar values, retained view parent unchanged.",
+      "Narrow syntax deferral is provisional; actual catalog, Source origins and parent/binder facts remain mandatory.",
+      "Eight exact reused inputs and original c759 observer/Reference; zero new independent histories. No public/native borrowed ABI or ownership/Core/lowerer change."
     ]
   },
   "history": {

@@ -1065,7 +1065,7 @@ failures and the corrected baselines remain in the qualification receipts.
 
 [Qualification](tests/inference/private-resource-view-results/QUALIFIED.md) records exact resource facts and explicit/hole controls.
 
-## Current checkpoint: lexical resident word loans
+## Delivered: lexical resident word loans
 
 S-LOAN-001 adds a private lexical resident-word role, checked against the actual
 Core producer. A direct matched success arm can copy values through explicit
@@ -1083,6 +1083,24 @@ cells pass before the four O1 ASan+UBSan hosts. Earlier failed builds and test-o
 dead-continuation probes retain their receipts. Paired draft320 / contract332.
 
 [Qualification](tests/resources/resident-word-loans/QUALIFIED.md) and [architecture](../docs/research/resident-word-loans.md) preserve the separate resident/ordinary-owner boundary.
+
+## Current checkpoint: module-private resident wrappers
+
+S-LOAN-002 keeps resident roles and producers private in their defining library.
+A public scalar-copying helper can borrow an incoming view parent, close its
+resident/adapter and return a copied word. The caller retains its owner and may
+mutate later. Narrow early syntax deferral still requires actual catalog and
+exact Source module/finalizer/call/binder/parent-duty validation. Ordinary pending
+and owner authority, Core operations, lowerer and public/native ABI are unchanged.
+
+Build and corrected 56 focused methods exit 0. Runtime/supervisor exit 0:
+44 commands, 32 Reference and 96 native observations, four maps and 12 hosts.
+All ordinary O0/O2 cells pass before O1 ASan+UBSan. Eight exact original lifetime
+inputs are reused, with zero new independent histories; cross-call trap cleanup
+has its own producing pins. The earlier import refusal and a test-only accidental
+provider-parameter rename remain retained. Paired draft321 / contract333.
+
+[Qualification](tests/resources/resident-word-modules/QUALIFIED.md) preserves private authority and exact reused input provenance.
 
 ## Current accumulated regression
 
@@ -1118,4 +1136,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Extend registered resident contracts across normal module boundaries without relaxing defining-module or exact Source authority; keep imported/loop/helper and generic owning loans separately gated.
+Qualify repeated resident reads within an existing readonly loop, preserving per-iteration closure and all parent custody/backedge rules. Keep live-arm transfers, escaping handles and nested loans separate.
