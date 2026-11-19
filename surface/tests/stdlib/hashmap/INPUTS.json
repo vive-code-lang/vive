@@ -1,0 +1,39 @@
+{
+  "schema": "std-hashmap-inputs-1",
+  "compiler_change": "Checked closed-word provider property discharge and strict residual requirement transport; reviewed implementation revision supplied by Root",
+  "Core_data_change": false,
+  "references": {
+    "core/std/owned_hash_map.vive": {
+      "sha256": "652a4448900d8a6c4b59f0ea91cb90b1c4dd356533fcd410d4dc822d299d47f1",
+      "git_blob": "77d9bca3b7d6e620b9cbb83fc49c0829431b8e7b"
+    },
+    "core/std/packed_bytes.vive": {
+      "sha256": "1e5920152e7b5adef4da18871d44de1661a60a08e4bb8dbb9a5f923b254c063e",
+      "git_blob": "920ae445bf99dab7453c7533f2912591db5f51f3"
+    },
+    "core/std/sparse_clear.vive": {
+      "sha256": "82701c6be34f05dec374515eb03f6967be5fd3ea757f0d31451d8c935486b101",
+      "git_blob": "16ca3163a8ba78430050579caac8d7064d9f7cbb"
+    },
+    "core/runtime/vive_core.h": {
+      "sha256": "8f085a86086c03975d263714fa9b2fc86298d2cb91e4f7d4551a4f8a6b649d99",
+      "git_blob": "51d55154f22037bb1443ea2746dbf714add146af"
+    },
+    "surface/tests/collections/vector/Reference.lean": {
+      "sha256": "565fa7c68c6a85b1a83b9ef9ef21c9901464b220a01d64ba62d919501579b0bb",
+      "git_blob": "feb0219f49073015a38a17113385f517eb8a93a1"
+    },
+    "surface/tests/stdlib/vector-views/observer.c": {
+      "sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+      "git_blob": "f20479bec3cbb488f8af27f3f6dd4d56c99eaf3a"
+    }
+  },
+  "draft_files": {
+    "application.vive": "e19534600becd91bd481b5e0df1beeb9ea6a59263e05381cb5ecbef4d82702bd",
+    "std/hashmap.vive": "d34f00af58ddb48457b82696d3c80ece1b45a60b37b7dd41d0ca8007b650a030",
+    "CASES.json": "37fa38f2218d89590d9adf083bd437d3ee778fdb6f8a5ab4f6d69c429df74849",
+    "ALLOCATION-RULES.md": "3352831f2e0fb98c51a623f19b07d07cd65e19eda94898056e7029730127257f"
+  },
+  "original_observer_sha256": "c759dc88a7098866207a40c90a973becd7b38436f73dcc3ec6991eecd637712c",
+  "no_compiler_execution": true
+}

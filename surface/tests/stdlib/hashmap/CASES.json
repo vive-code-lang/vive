@@ -1,0 +1,33 @@
+{
+  "schema": "std-hashmap-cases-1",
+  "status": "five new independently authored finite histories; no target-derived expectations",
+  "source": "application.vive",
+  "library": "std/hashmap.vive",
+  "provider": "core/std/owned_hash_map.vive",
+  "reference": "surface/tests/collections/vector/Reference.lean",
+  "observer": "surface/tests/stdlib/vector-views/observer.c",
+  "entry": "run",
+  "native_symbol": "vive_vector",
+  "inputs": [
+    "reserve",
+    "key",
+    "value",
+    "next"
+  ],
+  "report": "Complete(firstInserted,duplicateInserted,len) tag0; InsertRefused(after,room) tag1; OpenRefused tag2; Invalid tag3",
+  "classification": {
+    "new_independent_histories": 5,
+    "reused_input_histories": 0
+  },
+  "limits": [
+    "Checks insertion/duplicate flags, length, capacity stability and scalar argument snapshots. No lookup, stored-value readback, collision cohort, iteration or general key family claim.",
+    "Exact allocator/free tuples are independently source-derived. No guard trap or raw false case is added; all five calls return a Source Report. No performance, native theorem, size, token or database parity claim."
+  ],
+  "cases": [
+    {"id":"zero-reserve-first-growth","inputs":[0,0,11,22],"deny_allocation":-1,"expected":{"status":"returned","words":[0,1,0,1],"raw_words":[0,1,0,1],"allocation_attempts":1,"requested_bytes":[200],"free_calls":2,"free_events":[[-1,0,false],[0,200,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,0,1],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"one-reserve-full-word-key-value","inputs":[1,18446744073709551615,18446744073709551615,0],"deny_allocation":-1,"expected":{"status":"returned","words":[0,1,0,1],"raw_words":[0,1,0,1],"allocation_attempts":1,"requested_bytes":[200],"free_calls":1,"free_events":[[0,200,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,0,1],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"seven-reserve-sixteen-buckets","inputs":[7,9223372036854775808,17,18446744073709551615],"deny_allocation":-1,"expected":{"status":"returned","words":[0,1,0,1],"raw_words":[0,1,0,1],"allocation_attempts":1,"requested_bytes":[400],"free_calls":1,"free_events":[[0,400,false]],"successful_allocations":1,"released_blocks":1,"live_blocks":0},"reference_expected":{"status":"returned","words":[0,1,0,1],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"first-growth-refused-retains-empty","inputs":[0,42,99,100],"deny_allocation":0,"expected":{"status":"returned","words":[1,0,0,0],"raw_words":[1,0,0,0],"allocation_attempts":1,"requested_bytes":[200],"free_calls":1,"free_events":[[-1,0,false]],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[1,0,0,0],"allocation_attempts":1,"elements_held":0,"fault":null}},
+    {"id":"reserved-open-refused-no-owner","inputs":[1,18446744073709551614,0,18446744073709551615],"deny_allocation":0,"expected":{"status":"returned","words":[2,0,0,0],"raw_words":[2,0,0,0],"allocation_attempts":1,"requested_bytes":[200],"free_calls":0,"free_events":[],"successful_allocations":0,"released_blocks":0,"live_blocks":0},"reference_expected":{"status":"returned","words":[2,0,0,0],"allocation_attempts":1,"elements_held":0,"fault":null}}
+  ]
+}
