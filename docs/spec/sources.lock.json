@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c7e3371d55e5d6ddb2f2b91b68b4cf9cff2f9a34",
+  "reviewed_commit": "ea5dbdbf400c835bedcbdd204fdea6b12f957848",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3382,5 +3382,5 @@
       "path": "surface/tests/resources/resident-word-loans/core/parent-write.vive"
     }
   ],
-  "review_reason": "Review S-INFER-009 explicit scalar and flat-sum query eligibility, exact resource inference and reused behavior histories"
+  "review_reason": "Review S-LOAN-001 separate resident roles, exact parent and lexical certificates, ordered cleanup and frozen accepted/refused controls"
 }
