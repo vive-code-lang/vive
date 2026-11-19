@@ -26,6 +26,8 @@ Core lives in `core/`. Its source loader admits a single checked procedure graph
 
 Follow the [material placement and publishing guide](docs/artifacts/README.md) for Git, private Release assets, local scratch, restoration and migration. Preserve reader paths and frozen Git objects.
 
+Follow the [build and scratch cleanup rules](docs/artifacts/README.md#build-and-scratch-cleanup) for every Vive workstream, including Lean, native checks, docs and benchmarks. On WSL, check both Linux and the Windows volume backing the distribution before a substantial job. Retire idle outputs at each completed or interrupted checkpoint.
+
 ## Commit size and messages
 
 All contributors and agents, including Jeff's and Shahzad's teams, must use **Conventional Commits** for new authored commits: `type(scope): concise imperative summary`. Use a meaningful scope such as `surface`, `core`, `spec`, `stdlib` or `coordination`; omit it only for a genuinely repository-wide change. Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` and `chore`. Choose the type for the actual change; a performance hypothesis alone does not justify a `perf` claim. Use `!` and a `BREAKING CHANGE:` footer for incompatible public changes, with migration guidance.

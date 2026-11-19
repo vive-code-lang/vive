@@ -15,6 +15,13 @@ If a captured input exposes a compiler bug, commit a small reproducer and an ind
 
 When moving an existing file, check how it is read. A working-tree reader can open a restored asset at the same path. A reader using `git show REV:PATH` needs the original blob at that revision. Keep frozen plans byte-identical and retain tracked targets when their relative links must resolve in Git. Coordinate affected paths with the owners of active runs.
 
+## Build and scratch cleanup
+
+1. Before a substantial build, benchmark, download, or docs render, record the exact output and scratch paths, their owner, and the consuming check. Measure existing output with `du -xsh` and available space with `df -h` on the output and scratch volumes. On WSL, also check the Windows drive holding the distro's VHDX, usually `df -h /mnt/c`. Budget for peak growth, including downloads and extracted copies, and leave at least 20 GiB free on each known backing volume. If a large job will breach that reserve, reclaim idle task output or use a smaller check.
+2. Use one task-owned scratch directory for related runs and retries. Save command, revision, exit status, and the minimal evidence needed for replay. Once those files have a verified retained home, remove redundant staging copies, generated executables, download archives, inactive previews, and obsolete build targets as each run finishes. Keep a reusable cache when a named upcoming check needs it. Measure its size and record when it can be retired.
+3. At checkpoints, include scratch directories from failed and interrupted attempts. Confirm the actual consumer process has stopped and check for open files, executable paths, working directories, and command arguments before deleting exact owned paths. Preserve unfinished results and the only copy of required evidence. Review total task storage when it exceeds 5 GiB and report reclaimed bytes and retained caches at handoff.
+4. Measure Linux and Windows free space separately after cleanup. Deleting Linux files can leave the Windows VHDX allocation unchanged. Coordinate any offline compaction separately from development, with active jobs saved and the distro shutdown explicitly authorized.
+
 ## Restore evidence
 
 Run these commands from the repository root. Select the group needed by the reader.
