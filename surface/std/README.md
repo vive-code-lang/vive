@@ -16,6 +16,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
 | [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries and release, copied `get` |
+| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `release` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -179,3 +180,12 @@ outside this module.
 `std.deque.get` returns a copied word or ordinary Empty(0); no reference escapes.
 [Indexed lookup qualification](../tests/stdlib/deque-get/QUALIFIED.md) preserves
 original ring/refusal cases and checks saved copies after front mutation/restore.
+
+`std.hashmap` stores concrete word keys and values with separate Source domains.
+`insert` returns `Ok(1)` for a new key, `Ok(0)` for replacement or `Err(0)` on
+ordinary refusal. Caller scalar inputs remain usable on both exits. Capacity is
+usable entry capacity, rather than raw bucket count. Supply
+`--core-library core/std/owned_hash_map.vive` when compiling its client.
+[Qualification](../tests/stdlib/hashmap/QUALIFIED.md) covers the five finite
+insertion/allocation histories and requirement transport. Lookup and iteration
+remain separate; this subset does not observe the stored replacement payload.

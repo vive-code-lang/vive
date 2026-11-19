@@ -1081,3 +1081,17 @@ contracts. Existing resident/copy-return logic closes references before scalar
 publication. Eight original deque cases/outputs are reused without new inputs;
 post-read front99 replacement/restoration observes saved scalar independence.
 No compiler/build/Core/lowerer/ABI or general borrowed interface changes.
+
+## Checked word hash-map subset
+
+S-LIBRARY-032 binds existing HashMap<word,word> init/len/capacity_ref/insert/drop
+through std.hashmap. Actual key/property checks discharge only unconditional
+known concrete-word requirements. Strict wire decoding retains conditional,
+nominal, binding and opaque selected-call obligations; unknown/malformed entries
+refuse. Explanatory defaults do not reconstruct missing source provenance. The
+projection remains trusted; no Core machine/library/ABI or global authority grant
+changes. Source scalar key/value snapshots remain usable after insert/refusal.
+
+The [five-history qualification](tests/stdlib/hashmap/QUALIFIED.md) keeps original
+key-family refusal and direct-versus-wire requirement loss baselines. It observes
+flags/len/capacity/allocation, not stored payload after a duplicate without lookup.

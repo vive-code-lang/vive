@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 327 / contract 339 - checked word hash-map subset
+
+S-LIBRARY-032 adds the five-operation std.hashmap word/word facade. Provider
+selection checks actual word key/properties while preserving residual constraints;
+strict decoding repairs lost checked-declaration wire requirements. Conditional,
+nominal, binding and opaque selected-call requirements are not discharged or
+silently dropped. Unknown/malformed entries refuse. Missing legacy explanations
+remain default metadata rather than reconstructed source origins. Existing Core
+machine/library/ABI contracts and Source custody rules are unchanged.
+
+Continued five-tool build exits 0 in 124.562 seconds; the first build remains a separate -9 timeout after 360.650 seconds, not a successful build. All 66 focused methods exit 0 (39.946 unittest / 41.013 supervised seconds). Runtime and supervisor exit 0 in 58.938 seconds: 18 commands, 10 Reference and 20 native observations, two maps and four retired ELF hosts. Five new independent histories cover insertion/duplicate flags, length/capacity, scalar input snapshots and initial/growth allocation refusal, including null frees, through both call modes and native O0/O2 only. No sanitizer or stored-payload lookup observation is claimed. Original Source key-family refusal and direct 3/2 versus wire 0/0 requirement-loss receipts remain. Concrete word property checks and strict residual requirement decoding remain trusted implementation boundaries, not a general key-family or end-to-end theorem. Latest successful full remains 3108; the later 3133 failed attempt and separate 16-method correction retain their own pins.
+See [qualification](../../surface/tests/stdlib/hashmap/QUALIFIED.md) for exact pins, retained baselines and coverage.
+
 ## Draft 326 / contract 338 - additive copied deque lookup
 
 Editorial Source-library update only: std.deque.get privately uses genuine

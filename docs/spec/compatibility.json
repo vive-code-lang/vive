@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.326",
+  "edition": "0.1-draft.327",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 338,
+  "contract_revision": 339,
   "core_reviewed_commit": "e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15247,6 +15247,71 @@
       },
       "evidence": [
         ".research-cache/evidence/resident-record-returns-linux-20261118-local"
+      ]
+    },
+    "standard_word_hashmap_subset": {
+      "rule": "S-LIBRARY-032",
+      "status": "qualified",
+      "packet_revision": "1a3f59c901d25fc9c8a9a4e61b44c7f5eb7fa062",
+      "implementation_revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
+      "library_revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
+      "qualification_source_revision": "229735de13b5dcb0194aa1014867fcfac2ab1e16",
+      "tools_source": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
+      "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
+      "packet": "surface/tests/stdlib/hashmap/README.md",
+      "cases": "surface/tests/stdlib/hashmap/CASES.json",
+      "library": "surface/std/hashmap.vive",
+      "core_library": "core/std/owned_hash_map.vive",
+      "scope": "Concrete word/word five-operation Source module; checked key/property substitution and strict preservation of residual wire requirements. No Core machine/library/ABI change.",
+      "qualification": "Continued five-tool build exits 0 in 124.562 seconds; the first build remains a separate -9 timeout after 360.650 seconds, not a successful build. All 66 focused methods exit 0 (39.946 unittest / 41.013 supervised seconds). Runtime and supervisor exit 0 in 58.938 seconds: 18 commands, 10 Reference and 20 native observations, two maps and four retired ELF hosts. Five new independent histories cover insertion/duplicate flags, length/capacity, scalar input snapshots and initial/growth allocation refusal, including null frees, through both call modes and native O0/O2 only. No sanitizer or stored-payload lookup observation is claimed. Original Source key-family refusal and direct 3/2 versus wire 0/0 requirement-loss receipts remain. Concrete word property checks and strict residual requirement decoding remain trusted implementation boundaries, not a general key-family or end-to-end theorem. Latest successful full remains 3108; the later 3133 failed attempt and separate 16-method correction retain their own pins.",
+      "checks": {
+        "baseline": {
+          "actual_exit": 0,
+          "provider_Core": 0,
+          "provider_snapshot": 0,
+          "Source_expected_refusal": 2,
+          "direct_insert_requirements": 3,
+          "direct_drop_requirements": 2,
+          "old_wire_requirements": 0
+        },
+        "first_build_timeout": {
+          "actual_exit": -9,
+          "timeout_or_interrupt": true,
+          "seconds": 360.65043477201834,
+          "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+        },
+        "continued_build": {
+          "actual_exit": 0,
+          "seconds": 124.5619425639743,
+          "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 66,
+          "unittest_seconds": 39.946,
+          "seconds": 41.013373041991144,
+          "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+        },
+        "runtime_O0_O2": {
+          "actual_exit": 0,
+          "seconds": 58.93788844998926,
+          "counts": {
+            "commands": 18,
+            "Reference": 10,
+            "native": 20,
+            "maps": 2,
+            "ELFs": 4
+          },
+          "sanitizers": false
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/std-hashmap-linux-20261118-local"
+      ],
+      "limits": [
+        "Five new independent finite histories; duplicate flags/len/capacity and scalar argument snapshots do not observe resident payload without lookup.",
+        "Only unconditional actual-word properties are discharged. Conditional/nominal/binding/selected-call obligations remain; projection decoder rejects malformed entries, not an end-to-end proof.",
+        "No lookup/iterator/collision cohort/generic key family/full-range allocation/native owner ABI/performance/token/native-theorem claim."
       ]
     }
   }

@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.326 / contract 338.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.327 / contract 339.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2534,6 +2534,23 @@ expected Core refusals, raw output/free/liveness observations and sanitizer chec
 separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
+
+Surface [S-LIBRARY-032](../../surface/spec/SPEC.md#s-library-032) binds the
+existing concrete word/word hash-map init, immutable len/capacity, retained insert
+and consuming drop contracts. Source key/value actuals are scalar snapshots;
+physical input retention/refusal does not publish extra Source outputs. Duplicate
+insert returns 0 while preserving the resident pair. Capacity remains usable
+entry capacity under the existing Core policy.
+
+The Surface provider now checks actual concrete-word key/property obligations
+and preserves all residual conditional, nominal, binding and opaque selected-call
+requirements. Strict decoding preserves the existing checked-declaration wire
+projection; malformed entries fail rather than dropping requirements. Legacy
+explanation defaults are not exact recovered source origins. This remains a
+trusted transport/admission boundary, not a theorem about arbitrary wire input.
+The [subset cohort](../../surface/tests/stdlib/hashmap/QUALIFIED.md) keeps its five independent cases and original
+loss/refusal baselines separate. No Core machine/library/ABI change, lookup,
+resident-payload readback, general key family or performance/native proof follows.
 
 Surface [S-LIBRARY-031](../../surface/spec/SPEC.md#s-library-031) binds concrete
 vector_replace_word through ordinary std.vector.replace. The new Core library

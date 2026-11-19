@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.326 / contract 338.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.327 / contract 339.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8284,6 +8284,55 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-032"></a>
+**S-LIBRARY-032 - Checked word hash-map subset and requirement transport.**
+The ordinary std.hashmap Source module MAY bind the existing checked
+HashMap<word,word> procedures below. Count, Key and Value span
+0..18446744073709551615, Inserted spans 0..1, and Done/Refused span 0..0.
+Their declaring-module identities remain distinct. Opaque Map selects release
+as its exact finalizer; public Source ownership does not add a native owner ABI.
+
+| Public operation | Checked word binding and result |
+| --- | --- |
+| init(reserve:Count) | map_init[word,word]; Result[Map,Refused] |
+| len(view map:Map) | map_len[word,word]; Result[Count,Refused] |
+| capacity(view map:Map) | map_capacity_ref[word,word]; Result[Count,Refused] |
+| insert(edit map:Map,key:Key,value:Value) | map_insert[word,word]; Result[Inserted,Refused] |
+| release(take map:Map) | map_drop[word,word]; Result[Done,Done] |
+
+Init publishes an owner only on success. Reserve requests live-entry capacity,
+not raw buckets; capacity reports usable entries under the existing Core policy,
+not guaranteed allocatability over the full Count range. Insert retains Map on
+both ordinary exits, snapshots Source scalar key/value arguments, and publishes
+a fresh Inserted value 1 for a new key or 0 for a duplicate. A duplicate preserves the
+resident pair rather than replacing its value. Ordinary growth refusal preserves
+the map; returned physical input words do not become new Source result payloads.
+Release consumes the owner. Existing exact nominal/finalizer, checked carrier,
+readonly-reference disposal and scalar publication rules remain mandatory.
+
+Provider selection MUST preserve declared word arity, ordering and float-family
+restrictions and reject an unbound key parameter. A key bound MAY be discharged
+only by the actual Core property check for its concrete word substitution.
+Only unconditional property requirements on known parameters whose actual word
+type passes that same property check MAY be removed. Conditional disposal,
+method/binding, selected-call and nominal obligations MUST remain represented;
+selected calls do not become unconditional properties or reveal private goals.
+
+Saved checked declarations MUST decode the existing requirement projection,
+including supported properties, bindings, opaque selected calls and fault-
+conditional disposal. Unknown kinds, fields or malformed types reject that
+entry; malformed transport MUST NOT silently erase its obligations. Missing
+legacy explanatory metadata uses explicit defaults, not a claim to recover exact
+source origins. This transport remains a trusted checked-declaration boundary,
+not an end-to-end theorem or a bypass of actual Core admission.
+
+The [five-history qualification](../../surface/tests/stdlib/hashmap/QUALIFIED.md) records independent insertion,
+duplicate, capacity, scalar-snapshot and allocation/refusal observations. Without
+lookup it does not observe the resident payload after a duplicate; collision,
+iteration, generic keys, escaping references, full-range allocation and
+performance/size/token/native-proof claims remain outside this subset. The Core
+machine, standard library and ABI are unchanged.
 
 <a id="s-library-031"></a>
 **S-LIBRARY-031 - Concrete word-vector replacement.** The ordinary std.vector
