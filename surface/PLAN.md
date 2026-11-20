@@ -1289,6 +1289,8 @@ All four owned ELF hosts retired: 106496 allocated bytes (93696 logical bytes) r
 
 ## Current checkpoint: numeric references at resident calls
 
+Copied word-map removal (S-LIBRARY-033) is qualified at Source `2961679cd`, paired D329/C341. It uses the existing retained owner frame. Seven focused methods, six Reference observations and 18 native observations pass across both call modes, including ASan+UBSan. Three new histories cover a wrapped probe chain, full-width keys and allocation refusal. The first focused run exits 1 because its generated file was placed one directory too deep for its relative imports. The corrected run and retained failure have separate receipts. See the [removal qualification](tests/stdlib/hashmap-remove/QUALIFIED.md).
+
 S-LOAN-007 adapts one explicit numeric value to a genuine retained readonly
 Core refword at a private registered resident producer. A copied home and local
 query reference close before BOTH Source arms; fresh output remains borrowed
@@ -1369,4 +1371,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Baseline copied word-map removal against the actual Core map removal declaration. Confirm retained edit inputs and missing-key behavior through the existing provider boundary before adding Source syntax. Freeze independent removal, probe-chain and reuse cases.
+Baseline a distinct word-map upsert against Core map_put. Preserve insert-only duplicate behavior and existing lookup/removal contracts; qualify replacement and allocation-refusal histories independently.

@@ -1,5 +1,13 @@
 # Specification changes
 
+## Draft 329 / contract 341 - copied word-map removal
+
+S-LIBRARY-033 adds `std.hashmap.remove` for concrete word keys and values.
+The existing Core frame retains Map and the scalar snapshot, and returns
+the removed Value or Empty(0). The adopted binding adds no Core or ABI
+requirement. The [qualification](../../surface/tests/stdlib/hashmap-remove/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 328 / contract 340 - copied numeric query references
 
 S-LOAN-007 permits one explicit numeric value input to a genuine retained
@@ -6012,3 +6020,5 @@ Interface review at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`: Review Source-on
 Interface review at `faa90dc776f957e160a64bde0dfa3552581df5ee`: Review actual-word property discharge, strict residual requirement decoding, and frozen Source map insertion/refusal controls
 
 Interface review at `4243565258b79d4b16ada1530d02487700726494`: Review copied numeric query lifetimes on both Core exits and the retained hash-map lookup controls
+
+Interface review at `2961679cdde49fa1cd9f4226903c9b714190d164`: Review copied word map removal via the retained edit frame and independent map histories

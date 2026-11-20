@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.328 / contract 340.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4243565258b79d4b16ada1530d02487700726494`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.329 / contract 341.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2961679cdde49fa1cd9f4226903c9b714190d164`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,22 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-033"></a>
+**S-LIBRARY-033 - Copied word-map removal.** The ordinary std.hashmap facade
+MAY bind `remove(edit map:Map,key:Key)->Result[Value,Empty]` to the checked
+`map_remove[word,word]` frame. Mapping MUST retain the exact Map and the
+snapshot of Key on both ordinary exits. Success returns the removed Value;
+a missing key returns the exact singleton Empty(0). A stored zero is a
+successful result. The caller may reuse the original scalar key and the map
+after either outcome.
+
+A hit removes one resident, preserves reachability of its remaining peers,
+and keeps the usable capacity. A miss preserves the contents and capacity.
+Neither outcome requests allocation. No public loan, new provider adapter or
+Core ABI change is introduced. See the
+[qualification](../tests/stdlib/hashmap-remove/QUALIFIED.md) for the finite
+hit, miss, collision-chain, reinsertion, and allocation-refusal evidence.
 
 <a id="s-library-032"></a>
 **S-LIBRARY-032 - Checked word hash-map subset and requirement transport.**

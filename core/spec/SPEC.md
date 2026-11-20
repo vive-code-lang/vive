@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.328 / contract 340.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4243565258b79d4b16ada1530d02487700726494`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.329 / contract 341.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2961679cdde49fa1cd9f4226903c9b714190d164`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2553,6 +2553,13 @@ separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
+Surface [S-LIBRARY-033](../../surface/spec/SPEC.md#s-library-033) maps copied
+word-map removal to existing `map_remove[word,word]`. Its checked frame
+retains the editable map and scalar query on both ordinary exits and publishes
+one fresh word only on success. The Source adapter uses the existing retained
+owner binding. Probe-chain repair and nonallocating removal use the existing
+Core implementation and calling convention.
+
 Surface [S-LIBRARY-032](../../surface/spec/SPEC.md#s-library-032) binds the
 existing concrete word/word hash-map init, immutable len/capacity, retained insert
 and consuming drop contracts. Source key/value actuals are scalar snapshots;
@@ -4891,6 +4898,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/std/hashmap.vive](../../surface/std/hashmap.vive) |
 | [surface/tests/stdlib/hashmap/application.vive](../../surface/tests/stdlib/hashmap/application.vive) |
 | [surface/tests/stdlib/hashmap/std/hashmap.vive](../../surface/tests/stdlib/hashmap/std/hashmap.vive) |
+| [surface/tests/stdlib/hashmap-remove/application.vive](../../surface/tests/stdlib/hashmap-remove/application.vive) |
 | [surface/tests/stdlib/hashmap/WordPropertyTransport.lean](../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean) |
 <!-- sources:end -->
 

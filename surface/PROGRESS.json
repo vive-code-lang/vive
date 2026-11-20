@@ -126,7 +126,8 @@
     "validated closed scalar-leaf record returns reuse resident copied-return certificates and complete snapshots/guards; five new record-output behaviors, no outcome-record or lowering/ABI widening",
     "Source-only std.deque.get uses genuine catalog resident/copy-return mechanism and preserves saved words after ring mutation, with eight exact original case objects reused and no compiler/Core/ABI change",
     "std.hashmap provides checked concrete word init/len/capacity/insert/release with scalar snapshots, actual-word property discharge and strict preservation of residual checked-declaration requirements",
-    "S-LOAN-007 snapshots one explicit numeric input into a call-scoped refword and closes query/home before both Source arms; std.hashmap.get exposes only a copied value from the exact owner-rooted resident"
+    "S-LOAN-007 snapshots one explicit numeric input into a call-scoped refword and closes query/home before both Source arms; std.hashmap.get exposes only a copied value from the exact owner-rooted resident",
+    "Copied concrete word-map removal preserves Map on both exits and returns Value or Empty (S-LIBRARY-033)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -139,9 +140,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "4243565258b79d4b16ada1530d02487700726494",
+  "reviewed_core_revision": "2961679cdde49fa1cd9f4226903c9b714190d164",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Baseline copied word-map removal against the actual Core map removal declaration. Confirm retained edit inputs and missing-key behavior through the existing provider boundary before adding Source syntax. Freeze independent removal, probe-chain and reuse cases.",
+  "next_milestone": "Baseline a distinct word-map upsert against Core map_put. Preserve insert-only duplicate behavior and existing lookup/removal contracts; qualify replacement and allocation-refusal histories independently.",
   "milestones": [
     {
       "id": "S0",
@@ -299,15 +300,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.328",
-    "contract_revision": 340,
+    "edition": "0.1-draft.329",
+    "contract_revision": 341,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "4243565258b79d4b16ada1530d02487700726494",
+    "reviewed_core_revision": "2961679cdde49fa1cd9f4226903c9b714190d164",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -845,7 +846,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "Baseline copied word-map removal against the actual Core map removal declaration. Confirm retained edit inputs and missing-key behavior through the existing provider boundary before adding Source syntax. Freeze independent removal, probe-chain and reuse cases."
+      "Baseline a distinct word-map upsert against Core map_put. Preserve insert-only duplicate behavior and existing lookup/removal contracts; qualify replacement and allocation-refusal histories independently."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -855,7 +856,15 @@
       "Five exact previous map case/input/output objects reused; internal get assertions are additional observations, not a new independent corpus.",
       "One explicit numeric value/refword, retained both exits without loans, exact owner-only fresh result; other origins/types/modes/references remain excluded.",
       "Ordinary-edge reference/home cleanup is not arbitrary provider fault unwinding or body purity. No address syntax/Core/native ABI/general key/performance/native theorem/fresh full claim."
-    ]
+    ],
+    "latest_word_map_removal": {
+      "status": "qualified",
+      "implementation_revision": "2961679cdde49fa1cd9f4226903c9b714190d164",
+      "guide": "surface/tests/stdlib/hashmap-remove/QUALIFIED.md",
+      "focused_methods": 7,
+      "reference_observations": 6,
+      "native_observations": 18
+    }
   },
   "history": {
     "index": "surface/history/README.md",

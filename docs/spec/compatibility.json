@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.328",
+  "edition": "0.1-draft.329",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 340,
-  "core_reviewed_commit": "4243565258b79d4b16ada1530d02487700726494",
+  "contract_revision": 341,
+  "core_reviewed_commit": "2961679cdde49fa1cd9f4226903c9b714190d164",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -15313,6 +15313,23 @@
         "Only unconditional actual-word properties are discharged. Conditional/nominal/binding/selected-call obligations remain; projection decoder rejects malformed entries, not an end-to-end proof.",
         "No lookup/iterator/collision cohort/generic key family/full-range allocation/native owner ABI/performance/token/native-theorem claim."
       ]
+    },
+    "word_map_removal": {
+      "rule": "S-LIBRARY-033",
+      "status": "qualified",
+      "implementation_revision": "2961679cdde49fa1cd9f4226903c9b714190d164",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/hashmap-remove/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/hashmap-remove/CASES.json",
+      "library": "surface/std/hashmap.vive",
+      "core_library": "core/std/owned_hash_map.vive",
+      "scope": "Copied concrete word-map removal via existing retained edit owner mapping. Hit returns removed value and repairs probe chain; missing returns Empty(0).",
+      "checks": {
+        "focused_methods": 7,
+        "reference_observations": 6,
+        "native_observations": 18,
+        "independent_histories": 3
+      }
     },
     "resident_scalar_reference_inputs": {
       "rule": "S-LOAN-007",
