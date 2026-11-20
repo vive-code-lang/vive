@@ -1,0 +1,51 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashmap_remove_client;
+import std.hashmap as h;
+pub sum Report { Complete(h.Value,h.Value,h.Count), InitRefused, Unexpected }
+
+expect(view map:h.Map,key:h.Key,value:h.Value)->Bool {
+  match h.get(map,key) {
+    Err(_) => { return false; }
+    Ok(actual) => { return actual==value; }
+  }
+}
+
+exercise(edit map:h.Map,a:h.Key,b:h.Key,c:h.Key,missing:h.Key)->Report {
+  match h.insert(map,a,10) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,b,0) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,c,30) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.remove(map,missing) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+  if !expect(map,a,10) || !expect(map,b,0) || !expect(map,c,30) { return Unexpected(); }
+  head:h.Value:=0;
+  match h.remove(map,a) {
+    Err(_) => { return Unexpected(); }
+    Ok(removed) => { head=removed; }
+  }
+  match h.get(map,a) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+  if !expect(map,b,0) || !expect(map,c,30) { return Unexpected(); }
+  match h.insert(map,a,40) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  if !expect(map,a,40) { return Unexpected(); }
+  first_zero:h.Value:=1;
+  match h.remove(map,b) {
+    Err(_) => { return Unexpected(); }
+    Ok(removed) => { first_zero=removed; }
+  }
+  match h.remove(map,b) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+  if !expect(map,a,40) || !expect(map,c,30) { return Unexpected(); }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } } }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(length) => { return Complete(head,first_zero,length); }
+  }
+}
+
+pub run(a:h.Key,b:h.Key,c:h.Key,missing:h.Key)->Report {
+  match h.init(6) {
+    Err(_) => { return InitRefused(); }
+    Ok(map) => {
+      report:=exercise(map,a,b,c,missing);
+      closed:=h.release(map);
+      return report;
+    }
+  }
+}
