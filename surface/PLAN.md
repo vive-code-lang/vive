@@ -1266,7 +1266,7 @@ All 12 owned ELF hosts retired: 2232320 allocated bytes (2200240 logical bytes) 
 
 [Qualification](tests/stdlib/deque-get/QUALIFIED.md) keeps exact catalog/copying scope and eight reused cases distinct from old cohorts.
 
-## Current checkpoint: checked word hash-map subset
+## Delivered: checked word hash-map subset
 
 std.hashmap adds init/len/capacity/insert/release for concrete word keys/values,
 with exact Source nominals, opaque Map custody and scalar snapshots. Provider
@@ -1286,6 +1286,28 @@ Continued five-tool build exits 0 in 124.562 seconds; the first build remains a 
 All four owned ELF hosts retired: 106496 allocated bytes (93696 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean compiler cache.
 
 [Qualification](tests/stdlib/hashmap/QUALIFIED.md) separates finite new histories, original wire-loss/key refusal and first build timeout.
+
+## Current checkpoint: numeric references at resident calls
+
+S-LOAN-007 adapts one explicit numeric value to a genuine retained readonly
+Core refword at a private registered resident producer. A copied home and local
+query reference close before BOTH Source arms; fresh output remains borrowed
+only from the exact owner. Existing certificates, custody and native ABI remain.
+std.hashmap.get uses this adapter behind a copied Value/Empty result. No caller
+address syntax or arbitrary provider fault/purity guarantee. Paired D328/C340.
+
+Actual five-tool build exits 0 in 192.457 seconds; 37 focused methods exit 0 (27.179 unittest / 27.729 supervised seconds). Runtime/supervisor exit 0 in 27.307 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes first (36 commands, 20 Reference, 40 native, eight hosts), then separate O1 ASan+UBSan (eight commands, 20 native, four hosts). Five exact old hash-map case/output objects are reused, zero new histories. Added empty/present/missing/MAX/duplicate-value and scalar-snapshot assertions observe copied get without inventing new input/output cases. Original Source unsupported-reference refusal and malformed-header versus corrected legal/early-home-drop Core controls retain their own receipts. Genuine catalog mappings and selected typed guards do not establish arbitrary provider purity/hard-fault cleanup, general key families or a native lifetime theorem. Last successful accumulated full remains 3108; failed 3133 and its separate corrected 16-method focus remain distinct. The first focused run exits 1: two prior negative expectations named the wrong diagnostic stage. The earlier runtime report has 21 commands and no final exit; the completed run is separate.
+
+| Material | Revision |
+| --- | --- |
+| Frozen reused-map packet | `b77fbc4c3b46b0d8300a7c0bd8f35c83a2d10a85` |
+| Compiler implementation | `bc6e032646dafb6e61bd804437c233744cefbeb9` |
+| Library source | `bc6e032646dafb6e61bd804437c233744cefbeb9` |
+| Runtime source | `4243565258b79d4b16ada1530d02487700726494` |
+
+All 12 owned ELF hosts retired: 1134592 allocated bytes (1099384 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean compiler cache.
+
+[Qualification](tests/resources/scalar-reference-residents/QUALIFIED.md) preserves original controls and finite scope.
 
 ## Latest accumulated attempt
 
@@ -1347,4 +1369,4 @@ retains the original source/tools and repeats explicitly; no full rerun was need
 
 ## Proposed next slice
 
-Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted.
+Baseline copied word-map removal against the actual Core map removal declaration. Confirm retained edit inputs and missing-key behavior through the existing provider boundary before adding Source syntax. Freeze independent removal, probe-chain and reuse cases.
