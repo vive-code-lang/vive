@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "faa90dc776f957e160a64bde0dfa3552581df5ee",
+  "reviewed_commit": "4243565258b79d4b16ada1530d02487700726494",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3511,6 +3511,24 @@
       "path": "surface/tests/resources/resident-record-returns/control/std/vector.vive"
     },
     {
+      "path": "surface/tests/resources/scalar-reference-residents/Core-control-fixed.vive"
+    },
+    {
+      "path": "surface/tests/resources/scalar-reference-residents/Core-early-key-home-fixed.vive"
+    },
+    {
+      "path": "surface/tests/resources/scalar-reference-residents/candidate/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/scalar-reference-residents/candidate/std/hashmap.vive"
+    },
+    {
+      "path": "surface/tests/resources/scalar-reference-residents/control/application.vive"
+    },
+    {
+      "path": "surface/tests/resources/scalar-reference-residents/control/std/hashmap.vive"
+    },
+    {
       "path": "surface/tests/stdlib/deque-get/candidate/application.vive"
     },
     {
@@ -3535,5 +3553,5 @@
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review actual-word property discharge, strict residual requirement decoding, and frozen Source map insertion/refusal controls"
+  "review_reason": "Review copied numeric query lifetimes on both Core exits and the retained hash-map lookup controls"
 }

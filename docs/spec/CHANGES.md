@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 328 / contract 340 - copied numeric query references
+
+S-LOAN-007 permits one explicit numeric value input to a genuine retained
+readonly refword at a registered resident producer. Exact parent/output origins,
+input bijection and existing certificates remain mandatory. A copied home and
+local query reference close in that order of dependency (reference then home)
+on both ordinary exits before Source arms. Default-empty wordViews remains
+omitted in inquiry. std.hashmap.get uses this private adapter; no Source address
+syntax, Core/library/native ABI or broader authority/purity permission changes.
+
+Actual five-tool build exits 0 in 192.457 seconds; 37 focused methods exit 0 (27.179 unittest / 27.729 supervised seconds). Runtime/supervisor exit 0 in 27.307 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes first (36 commands, 20 Reference, 40 native, eight hosts), then separate O1 ASan+UBSan (eight commands, 20 native, four hosts). Five exact old hash-map case/output objects are reused, zero new histories. Added empty/present/missing/MAX/duplicate-value and scalar-snapshot assertions observe copied get without inventing new input/output cases. Original Source unsupported-reference refusal and malformed-header versus corrected legal/early-home-drop Core controls retain their own receipts. Genuine catalog mappings and selected typed guards do not establish arbitrary provider purity/hard-fault cleanup, general key families or a native lifetime theorem. Last successful accumulated full remains 3108; failed 3133 and its separate corrected 16-method focus remain distinct. The first focused run exits 1: two prior negative expectations named the wrong diagnostic stage. The earlier runtime report has 21 commands and no final exit; the completed run is separate.
+See [qualification](../../surface/tests/resources/scalar-reference-residents/QUALIFIED.md) for exact pins, reused cases and retained failures.
+
 ## Draft 327 / contract 339 - checked word hash-map subset
 
 S-LIBRARY-032 adds the five-operation std.hashmap word/word facade. Provider
@@ -5997,3 +6010,5 @@ Interface review at `8835909ea69e706dff99afd7b85c825714dcc62a`: Review direct sc
 Interface review at `e18c4d5fb4d4d4aacd5e7b406a4e7bf45555902f`: Review Source-only copied deque lookup using existing loan metadata, unchanged public contracts and frozen wrapped-ring actors
 
 Interface review at `faa90dc776f957e160a64bde0dfa3552581df5ee`: Review actual-word property discharge, strict residual requirement decoding, and frozen Source map insertion/refusal controls
+
+Interface review at `4243565258b79d4b16ada1530d02487700726494`: Review copied numeric query lifetimes on both Core exits and the retained hash-map lookup controls

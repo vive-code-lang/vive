@@ -125,7 +125,8 @@
     "typed site-certified resident copied returns over explicit retained-view parents evaluate/snapshot/guard while live and close resident/adapter before publication, with exact production find adoption",
     "validated closed scalar-leaf record returns reuse resident copied-return certificates and complete snapshots/guards; five new record-output behaviors, no outcome-record or lowering/ABI widening",
     "Source-only std.deque.get uses genuine catalog resident/copy-return mechanism and preserves saved words after ring mutation, with eight exact original case objects reused and no compiler/Core/ABI change",
-    "std.hashmap provides checked concrete word init/len/capacity/insert/release with scalar snapshots, actual-word property discharge and strict preservation of residual checked-declaration requirements"
+    "std.hashmap provides checked concrete word init/len/capacity/insert/release with scalar snapshots, actual-word property discharge and strict preservation of residual checked-declaration requirements",
+    "S-LOAN-007 snapshots one explicit numeric input into a call-scoped refword and closes query/home before both Source arms; std.hashmap.get exposes only a copied value from the exact owner-rooted resident"
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -138,9 +139,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "faa90dc776f957e160a64bde0dfa3552581df5ee",
+  "reviewed_core_revision": "4243565258b79d4b16ada1530d02487700726494",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted.",
+  "next_milestone": "Baseline copied word-map removal against the actual Core map removal declaration. Confirm retained edit inputs and missing-key behavior through the existing provider boundary before adding Source syntax. Freeze independent removal, probe-chain and reuse cases.",
   "milestones": [
     {
       "id": "S0",
@@ -298,15 +299,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.327",
-    "contract_revision": 339,
+    "edition": "0.1-draft.328",
+    "contract_revision": 340,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "faa90dc776f957e160a64bde0dfa3552581df5ee",
+    "reviewed_core_revision": "4243565258b79d4b16ada1530d02487700726494",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -782,73 +783,78 @@
       ]
     },
     "latest_batch_attempt_report": "docs/research/results/surface-batch-loan-returns-linux-20261118.json",
-    "status": "std.hashmap concrete word subset qualified",
-    "library_revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
-    "implementation_revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
-    "tools_source": "9bf03bec0565e6fde50030bca6eec42bfd172a10",
-    "frozen_packet_revision": "1a3f59c901d25fc9c8a9a4e61b44c7f5eb7fa062",
-    "qualification_source_revision": "229735de13b5dcb0194aa1014867fcfac2ab1e16",
+    "status": "S-LOAN-007 numeric resident query references qualified",
+    "implementation_revision": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+    "library_revision": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+    "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+    "frozen_packet_revision": "b77fbc4c3b46b0d8300a7c0bd8f35c83a2d10a85",
+    "qualification_source_revision": "4243565258b79d4b16ada1530d02487700726494",
     "checks": {
-      "baseline": {
-        "actual_exit": 0,
-        "provider_Core": 0,
-        "provider_snapshot": 0,
-        "Source_expected_refusal": 2,
-        "direct_insert_requirements": 3,
-        "direct_drop_requirements": 2,
-        "old_wire_requirements": 0
+      "first_focused": {
+        "actual_exit": 1,
+        "methods": 37,
+        "seconds": 29.92105027200887,
+        "revision": "23894ab9f7ed486200552e8df81e7e0fff7d2214"
       },
-      "first_build_timeout": {
-        "actual_exit": -9,
-        "timeout_or_interrupt": true,
-        "seconds": 360.65043477201834,
-        "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+      "earlier_interrupted_runtime": {
+        "status": "incomplete",
+        "commands_recorded": 21,
+        "revision": "45106a8f9238f769dc67820b504eac9d3b3f64b4"
       },
-      "continued_build": {
+      "build": {
         "actual_exit": 0,
-        "seconds": 124.5619425639743,
-        "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+        "seconds": 192.45728380500805,
+        "revision": "bc6e032646dafb6e61bd804437c233744cefbeb9"
       },
       "focused": {
         "actual_exit": 0,
-        "methods": 66,
-        "unittest_seconds": 39.946,
-        "seconds": 41.013373041991144,
-        "revision": "9bf03bec0565e6fde50030bca6eec42bfd172a10"
+        "methods": 37,
+        "unittest_seconds": 27.179,
+        "seconds": 27.728931668039877,
+        "revision": "86380d1e859a4c11e92b7fc5f57f0709ce611f01"
       },
-      "runtime_O0_O2": {
+      "runtime": {
         "actual_exit": 0,
-        "seconds": 58.93788844998926,
+        "seconds": 27.306625791999977,
         "counts": {
-          "commands": 18,
-          "Reference": 10,
-          "native": 20,
-          "maps": 2,
-          "ELFs": 4
-        },
-        "sanitizers": false
+          "commands": 44,
+          "Reference": 20,
+          "native": 60,
+          "maps": 4,
+          "ELFs": 12,
+          "new_independent_histories": 0,
+          "reused_input_histories": 5
+        }
       },
-      "paired_specs": {
+      "ordinary_gate": {
         "actual_exit": 0,
-        "edition": "0.1-draft.327",
-        "contract_revision": 339,
-        "reviewed_sources": 1177,
-        "candidate_grammar_examples": 28
+        "status": "passed",
+        "commands": 36,
+        "Reference": 20,
+        "native": 40,
+        "maps": 4,
+        "ELFs": 8
+      },
+      "ASan_UBSan": {
+        "actual_exit": 0,
+        "commands": 8,
+        "native": 20,
+        "ELFs": 4
       }
     },
-    "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
-    "receipt_directory": ".research-cache/evidence/std-hashmap-linux-20261118-local",
+    "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
+    "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "Propose and independently baseline a bounded readonly numeric-key input adapter for a private map producer requiring one owner reference plus one query refword. Preserve exact catalog origins, temporary-reference disposal and existing authority; no lookup permission is yet granted."
+      "Baseline copied word-map removal against the actual Core map removal declaration. Confirm retained edit inputs and missing-key behavior through the existing provider boundary before adding Source syntax. Freeze independent removal, probe-chain and reuse cases."
     ],
     "previous_checkpoint": {
-      "guide": "surface/tests/stdlib/deque-get/QUALIFIED.md",
-      "qualification_source_revision": "1bda21a57035535610fec456bc7613b52d439c53"
+      "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
+      "qualification_source_revision": "229735de13b5dcb0194aa1014867fcfac2ab1e16"
     },
     "limits": [
-      "Five new finite histories; flags/length/capacity and scalar inputs do not observe resident duplicate payload without lookup.",
-      "Actual word properties only; residual conditional/nominal/binding/opaque-selected obligations preserved. Wire decoding and explanation defaults do not establish exact recovered provenance or end-to-end proof.",
-      "No general key family, lookup/iterator/collision cohort, native owner ABI, sanitizer, performance/size/token/native proof or fresh successful full claim."
+      "Five exact previous map case/input/output objects reused; internal get assertions are additional observations, not a new independent corpus.",
+      "One explicit numeric value/refword, retained both exits without loans, exact owner-only fresh result; other origins/types/modes/references remain excluded.",
+      "Ordinary-edge reference/home cleanup is not arbitrary provider fault unwinding or body purity. No address syntax/Core/native ABI/general key/performance/native theorem/fresh full claim."
     ]
   },
   "history": {

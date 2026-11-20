@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.327 / contract 339.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `faa90dc776f957e160a64bde0dfa3552581df5ee`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.328 / contract 340.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4243565258b79d4b16ada1530d02487700726494`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -4854,6 +4854,47 @@ Cleanup follows dependencies. Reverse acquisition order is the ordinary nested c
 below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
+
+<a id="s-loan-007"></a>
+**S-LOAN-007 - Copied numeric query references at resident calls.** A private
+registered resident producer MAY adapt at most one additional explicit numeric
+Source value parameter to an actual retained readonly Core ref<word> input.
+Its exact formal name and physical index MUST agree with normal checked input
+mapping. Intrinsic Bool, inferred, record, host, resource and non-value inputs do not
+qualify. The genuine closed-word frame MUST retain every input on both ordinary
+exits without input loans; other inputs remain the one exact parent reference
+and previously admitted scalar words. The fresh success-only ref<word> result
+MUST borrow solely from that original parent, never the query snapshot, an
+alternative origin or a paired origin. All existing role, module/finalizer,
+producer, call/binder, parent-duty and live-arm certificates remain mandatory.
+
+After ordinary Source argument evaluation and guards, lowering MUST copy the
+numeric value into an independent temporary word home and open ref.local over
+that home. It MUST NOT borrow the caller's scalar binding directly. On BOTH
+ordinary Core exits it MUST drop the temporary query reference and then its
+word home BEFORE entering either Source arm or running its guards. The result
+remains live only because its checked origin is the owner. Existing resident-
+then-owner-adapter closure/cleanup follows unchanged. Complete emitted Core
+admission remains mandatory; dropping a word home while its query reference is
+live MUST refuse. No query reference or home is exposed as a Source value.
+
+CallPlan.wordViews records only this checked physical input index and defaults
+to empty; inquiry omits it when empty, preserving existing plan output. This is
+not Source address syntax, a general reference conversion, mutable/escaping
+borrow, resource/helper/purity/loop permission, or a Core/native ABI change.
+Arbitrary provider-internal hard faults remain at the existing checked Core and
+trusted native boundary; ordinary-edge cleanup is not a general fault-unwinding
+theorem.
+
+The ordinary std.hashmap module MAY use this adapter privately for map_get[word,
+word] behind public get(view map:Map,key:Key)->Result[Value,Empty]. Empty is an
+exact singleton domain; returned Value is copied through existing certified
+resident-return rules. The [qualification](../../surface/tests/resources/scalar-reference-residents/QUALIFIED.md) reuses five exact old
+hash-map case/input/output objects with zero new histories. Additional empty,
+present, missing/MAX, duplicate-value and scalar-snapshot assertions are new
+observations within those histories, not a new independent output corpus.
+The earlier five-operation library and failed/malformed controls retain their
+original pins. No arbitrary key-family or native lifetime proof follows.
 
 <a id="s-loan-006"></a>
 **S-LOAN-006 - Copied scalar-leaf record returns.** S005's certified retained-view

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.327",
+  "edition": "0.1-draft.328",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 339,
-  "core_reviewed_commit": "faa90dc776f957e160a64bde0dfa3552581df5ee",
+  "contract_revision": 340,
+  "core_reviewed_commit": "4243565258b79d4b16ada1530d02487700726494",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -15312,6 +15312,81 @@
         "Five new independent finite histories; duplicate flags/len/capacity and scalar argument snapshots do not observe resident payload without lookup.",
         "Only unconditional actual-word properties are discharged. Conditional/nominal/binding/selected-call obligations remain; projection decoder rejects malformed entries, not an end-to-end proof.",
         "No lookup/iterator/collision cohort/generic key family/full-range allocation/native owner ABI/performance/token/native-theorem claim."
+      ]
+    },
+    "resident_scalar_reference_inputs": {
+      "rule": "S-LOAN-007",
+      "status": "qualified",
+      "packet_revision": "b77fbc4c3b46b0d8300a7c0bd8f35c83a2d10a85",
+      "implementation_revision": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "library_revision": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "qualification_source_revision": "4243565258b79d4b16ada1530d02487700726494",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
+      "packet": "surface/tests/resources/scalar-reference-residents/README.md",
+      "cases": "surface/tests/resources/scalar-reference-residents/CASES.json",
+      "scope": "At most one explicit numeric value mapped by exact name/physical index to retained readonly refword at registered resident call; independent snapshot home and reference dropped on BOTH ordinary exits before Source arms. Output loan remains exact owner-only.",
+      "qualification": "Actual five-tool build exits 0 in 192.457 seconds; 37 focused methods exit 0 (27.179 unittest / 27.729 supervised seconds). Runtime/supervisor exit 0 in 27.307 seconds: 44 commands, 20 Reference and 60 native observations, four maps and 12 retired ELF hosts. Ordinary O0/O2 completes first (36 commands, 20 Reference, 40 native, eight hosts), then separate O1 ASan+UBSan (eight commands, 20 native, four hosts). Five exact old hash-map case/output objects are reused, zero new histories. Added empty/present/missing/MAX/duplicate-value and scalar-snapshot assertions observe copied get without inventing new input/output cases. Original Source unsupported-reference refusal and malformed-header versus corrected legal/early-home-drop Core controls retain their own receipts. Genuine catalog mappings and selected typed guards do not establish arbitrary provider purity/hard-fault cleanup, general key families or a native lifetime theorem. Last successful accumulated full remains 3108; failed 3133 and its separate corrected 16-method focus remain distinct. The first focused run exits 1: two prior negative expectations named the wrong diagnostic stage. The earlier runtime report has 21 commands and no final exit; the completed run is separate.",
+      "checks": {
+        "first_focused": {
+          "actual_exit": 1,
+          "methods": 37,
+          "seconds": 29.92105027200887,
+          "revision": "23894ab9f7ed486200552e8df81e7e0fff7d2214"
+        },
+        "earlier_interrupted_runtime": {
+          "status": "incomplete",
+          "commands_recorded": 21,
+          "revision": "45106a8f9238f769dc67820b504eac9d3b3f64b4"
+        },
+        "build": {
+          "actual_exit": 0,
+          "seconds": 192.45728380500805,
+          "revision": "bc6e032646dafb6e61bd804437c233744cefbeb9"
+        },
+        "focused": {
+          "actual_exit": 0,
+          "methods": 37,
+          "unittest_seconds": 27.179,
+          "seconds": 27.728931668039877,
+          "revision": "86380d1e859a4c11e92b7fc5f57f0709ce611f01"
+        },
+        "runtime": {
+          "actual_exit": 0,
+          "seconds": 27.306625791999977,
+          "counts": {
+            "commands": 44,
+            "Reference": 20,
+            "native": 60,
+            "maps": 4,
+            "ELFs": 12,
+            "new_independent_histories": 0,
+            "reused_input_histories": 5
+          }
+        },
+        "ordinary_gate": {
+          "actual_exit": 0,
+          "status": "passed",
+          "commands": 36,
+          "Reference": 20,
+          "native": 40,
+          "maps": 4,
+          "ELFs": 8
+        },
+        "ASan_UBSan": {
+          "actual_exit": 0,
+          "commands": 8,
+          "native": 20,
+          "ELFs": 4
+        }
+      },
+      "evidence": [
+        ".research-cache/evidence/scalar-reference-residents-linux-20261120-local"
+      ],
+      "limits": [
+        "Five exact original hash-map case objects reused, zero new histories; added lookup assertions are not new input/output cases.",
+        "No intrinsic-Bool/inferred/non-value/aggregate/reference escape, alternate/paired loan origin, general borrowed value, body-purity or arbitrary-provider hard-fault cleanup guarantee.",
+        "No Core machine/library/ABI, broader resource/purity/loop permission, general key family/performance/native-lifetime proof or fresh successful full claim."
       ]
     }
   }

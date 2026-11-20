@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.327 / contract 339.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `faa90dc776f957e160a64bde0dfa3552581df5ee`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.328 / contract 340.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4243565258b79d4b16ada1530d02487700726494`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2435,6 +2435,24 @@ qualification. Full2883 at3555 predates this Source guard; no fresh full suite,
 unsafe-native observation or general native theorem is asserted. See the
 [packet and limits](../../surface/tests/resources/finalizer-owned-results/CONTRACT.md).
 
+Surface [S-LOAN-007](../../surface/spec/SPEC.md#s-loan-007) adapts at most one
+explicit numeric value argument to a checked retained readonly ref<word> at a
+private resident producer. Exact names/physical mapping, no input loans, one
+ordinary owner reference and a fresh success-only result rooted only in that
+owner remain mandatory. Other scalar words and all existing certificates stay.
+A copied numeric home receives a local reference; BOTH ordinary call exits drop
+query reference then home before Source arms/guards. The resident's independent
+owner origin and later resident/adapter cleanup remain checked in emitted Core.
+No caller address syntax, escaping query, arbitrary provider purity/fault-cleanup
+claim, Core machine/library change or native ABI is introduced.
+
+The private map_get[word,word] adapter supports copied public std.hashmap.get;
+its [five-history reuse](../../surface/tests/resources/scalar-reference-residents/QUALIFIED.md) adds lookup/value/snapshot observations
+without new input/output case objects. Original malformed-header and corrected
+legal/early-home-drop controls stay distinct; normal cleanup and finite runtime
+checks do not establish a general native lifetime theorem. Empty/default
+wordViews plans keep their previous inquiry representation.
+
 Surface [S-LOAN-006](../../surface/spec/SPEC.md#s-loan-006) adds validated closed
 scalar-leaf record results, including nested records, to S005's existing copied
 return certificate. Layout width 1..256 and no physical Core carrier are required.
@@ -4860,6 +4878,12 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/resources/resident-record-returns/candidate/std/vector.vive](../../surface/tests/resources/resident-record-returns/candidate/std/vector.vive) |
 | [surface/tests/resources/resident-record-returns/control/application.vive](../../surface/tests/resources/resident-record-returns/control/application.vive) |
 | [surface/tests/resources/resident-record-returns/control/std/vector.vive](../../surface/tests/resources/resident-record-returns/control/std/vector.vive) |
+| [surface/tests/resources/scalar-reference-residents/Core-control-fixed.vive](../../surface/tests/resources/scalar-reference-residents/Core-control-fixed.vive) |
+| [surface/tests/resources/scalar-reference-residents/Core-early-key-home-fixed.vive](../../surface/tests/resources/scalar-reference-residents/Core-early-key-home-fixed.vive) |
+| [surface/tests/resources/scalar-reference-residents/candidate/application.vive](../../surface/tests/resources/scalar-reference-residents/candidate/application.vive) |
+| [surface/tests/resources/scalar-reference-residents/candidate/std/hashmap.vive](../../surface/tests/resources/scalar-reference-residents/candidate/std/hashmap.vive) |
+| [surface/tests/resources/scalar-reference-residents/control/application.vive](../../surface/tests/resources/scalar-reference-residents/control/application.vive) |
+| [surface/tests/resources/scalar-reference-residents/control/std/hashmap.vive](../../surface/tests/resources/scalar-reference-residents/control/std/hashmap.vive) |
 | [surface/tests/stdlib/deque-get/candidate/application.vive](../../surface/tests/stdlib/deque-get/candidate/application.vive) |
 | [surface/tests/stdlib/deque-get/candidate/std/deque.vive](../../surface/tests/stdlib/deque-get/candidate/std/deque.vive) |
 | [surface/tests/stdlib/deque-get/control/application.vive](../../surface/tests/stdlib/deque-get/control/application.vive) |

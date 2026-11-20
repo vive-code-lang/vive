@@ -1095,3 +1095,16 @@ changes. Source scalar key/value snapshots remain usable after insert/refusal.
 The [five-history qualification](tests/stdlib/hashmap/QUALIFIED.md) keeps original
 key-family refusal and direct-versus-wire requirement loss baselines. It observes
 flags/len/capacity/allocation, not stored payload after a duplicate without lookup.
+
+## Call-scoped numeric query references
+
+S-LOAN-007 records one checked physical wordViews index for an explicit numeric
+value parameter at a private resident producer. Its actual refword input is
+retained on both ordinary exits, without loans; fresh output borrows only the
+exact owner, not the query. Lowering snapshots the numeric argument, opens
+ref.local, and drops query then home on both call exits before Source arms.
+Default-empty metadata is omitted in inquiry. Core checks the actual lifetime
+graph; this is no Source address/public loan ABI or arbitrary provider-fault
+cleanup guarantee. [Qualification](tests/resources/scalar-reference-residents/QUALIFIED.md)
+keeps five reused map histories, added lookup assertions and old failed controls
+separate. Source std.hashmap.get returns only copied Value/Empty.
