@@ -15,6 +15,8 @@ pub release(take map:Map)->Result[Done,Done] = map_drop[word,word];
 pub insert(edit map:Map,key:Key,value:Value)->Result[Inserted,Refused] = map_insert[word,word];
 
 pub domain Empty = 0..0;
+pub remove(edit map:Map,key:Key)->Result[Value,Empty] = map_remove[word,word];
+
 resource MapWord;
 map_word(view map:Map,query:Key)->Result[MapWord,Empty] = map_get[word,word];
 

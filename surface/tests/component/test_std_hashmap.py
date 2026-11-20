@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT/'surface/tests/stdlib/hashmap'
 LIBRARY = ROOT/'surface/std/hashmap.vive'
 CORE = ROOT/'core/std/owned_hash_map.vive'
+REMOVAL = ROOT/'surface/tests/stdlib/hashmap-remove'
 
 
 class StandardHashmap(unittest.TestCase):
@@ -48,7 +49,7 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.hashmap.Map'])
@@ -88,6 +89,44 @@ class StandardHashmap(unittest.TestCase):
                 target = self.directory/('map-'+mode+'.vive')
                 target.write_text(core)
                 self.core_admits(target)
+
+    def test_remove_retains_map_and_key_and_preserves_probe_chain(self):
+        module = load(LIBRARY, self.library)
+        remove = module.api('remove')['functions']['remove']
+        self.assertEqual(remove['parameters'], [['map','std.hashmap.Map'], ['key','std.hashmap.Key']])
+        self.assertEqual(remove['access'], {'map':'edit'})
+        self.assertEqual(remove['result'], {'Result':['std.hashmap.Value','std.hashmap.Empty']})
+        plan = module.observation['providers']['remove']
+        self.assertEqual(plan['callee'], 'map_remove<word,word>')
+        self.assertEqual(plan['inputs'], [0,1])
+        self.assertEqual(plan['ok'], {'outputs':[2],'singleton':None})
+        self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+        owner, key, _ = plan['formals']
+        self.assertTrue(all(f['entry'] and f['ok'] and f['err'] for f in (owner,key)))
+        cases = json.loads((REMOVAL/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
+                     'elements_held':0, 'fault':None} for case in cases]
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/hashmap.vive')
+            shutil.copy2(REMOVAL/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call map_remove<word,word> ', core)
+                    target = self.directory/('remove-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
 
     def test_malformed_requirement_rows_refuse_when_their_real_procedure_is_selected(self):
         good = load(PACKET/'application.vive', self.library)

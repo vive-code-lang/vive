@@ -51,10 +51,14 @@ class ScalarReferenceResidents(unittest.TestCase):
             self.core_admits(target)
 
     def test_genuine_plan_get_API_scalar_snapshots_and_reordered_actuals_admit_Core(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'candidate/std/hashmap.vive').read_bytes())
+        frozen = load(PACKET/'candidate/std/hashmap.vive', self.library)
         original = load(PACKET/'control/std/hashmap.vive', self.library)
         production = load(LIBRARY, self.library)
-        self.assertEqual(set(production.api()['functions']), set(original.api()['functions']) | {'get'})
+        self.assertEqual(set(frozen.api()['functions']), set(original.api()['functions']) | {'get'})
+        for name in frozen.api()['functions']:
+            self.assertEqual(production.api(name), frozen.api(name))
+        self.assertEqual(production.observation['providers']['map_word'],
+                         frozen.observation['providers']['map_word'])
         for name in original.api()['functions']:
             self.assertEqual(production.api(name), original.api(name))
         fn = production.api('get')['functions']['get']
