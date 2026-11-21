@@ -16,6 +16,7 @@ PACKET = ROOT/'surface/tests/stdlib/hashmap'
 LIBRARY = ROOT/'surface/std/hashmap.vive'
 CORE = ROOT/'core/std/owned_hash_map.vive'
 REMOVAL = ROOT/'surface/tests/stdlib/hashmap-remove'
+UPSERT = ROOT/'surface/tests/stdlib/hashmap-upsert'
 
 
 class StandardHashmap(unittest.TestCase):
@@ -49,7 +50,7 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.hashmap.Map'])
@@ -125,6 +126,60 @@ class StandardHashmap(unittest.TestCase):
                     result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
                         'env', 'lean', '--run', reference, target, *arguments],
                         capture_output=True, text=True, timeout=120)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+
+    def test_upsert_replaces_in_place_and_keeps_insert_only_duplicates(self):
+        module = load(LIBRARY, self.library)
+        upsert = module.api('upsert')['functions']['upsert']
+        self.assertEqual(upsert['parameters'], [['map','std.hashmap.Map'], ['key','std.hashmap.Key'], ['value','std.hashmap.Value']])
+        self.assertEqual(upsert['access'], {'map':'edit'})
+        self.assertEqual(upsert['result'], {'Result':['std.hashmap.Done','std.hashmap.Refused']})
+        plan = module.observation['providers']['upsert']
+        self.assertTrue(upsert['surface_only'])
+        self.assertEqual(plan['callee'], 'map_put<word,word>')
+        self.assertEqual(plan['inputs'], [0,1,2])
+        self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
+        self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+        owner, key, value = plan['formals']
+        self.assertTrue(owner['entry'] and owner['ok'] and owner['err'])
+        self.assertTrue(all(f['entry'] and f['err'] and not f['ok'] for f in (key,value)))
+        with self.assertRaises(Diagnostic) as caught:
+            export(module, 'upsert')
+        self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((UPSERT/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
+                     'elements_held':0, 'fault':None}
+                    for case, attempt in zip(cases, (1,1,1,1,2,1))]
+        def interpreter_stack():
+            # The interpreted Core checker (prepareBindings/checkBindings under
+            # lean --run) recurses with procedure length: the inline export of
+            # this client overflows the default 8 MiB stack during
+            # Vive.Compiler.load; 16 MiB suffices and the compiled vive check
+            # admits the same file at 8 MiB. The Lean reference only, not the
+            # native path. Preserve the inherited hard limit.
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            resource.setrlimit(resource.RLIMIT_STACK, (min(64<<20, hard), hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/hashmap.vive')
+            shutil.copy2(UPSERT/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call map_put<word,word> ', core)
+                    target = self.directory/('upsert-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
 

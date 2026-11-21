@@ -13,6 +13,7 @@ pub len(view map:Map)->Result[Count,Refused] = map_len[word,word];
 pub capacity(view map:Map)->Result[Count,Refused] = map_capacity_ref[word,word];
 pub release(take map:Map)->Result[Done,Done] = map_drop[word,word];
 pub insert(edit map:Map,key:Key,value:Value)->Result[Inserted,Refused] = map_insert[word,word];
+pub upsert(edit map:Map,key:Key,value:Value)->Result[Done,Refused] = map_put[word,word];
 
 pub domain Empty = 0..0;
 pub remove(edit map:Map,key:Key)->Result[Value,Empty] = map_remove[word,word];
