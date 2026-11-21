@@ -18,6 +18,7 @@ CORE = ROOT/'core/std/owned_hash_map.vive'
 REMOVAL = ROOT/'surface/tests/stdlib/hashmap-remove'
 UPSERT = ROOT/'surface/tests/stdlib/hashmap-upsert'
 MEMBERSHIP = ROOT/'surface/tests/stdlib/hashmap-membership'
+CAPACITY = ROOT/'surface/tests/stdlib/hashmap-capacity'
 
 
 class StandardHashmap(unittest.TestCase):
@@ -51,7 +52,7 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         # get, remove and upsert keep their individually pinned API shapes in
@@ -165,7 +166,8 @@ class StandardHashmap(unittest.TestCase):
             # native path. Preserve the inherited hard limit.
             import resource
             soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
-            resource.setrlimit(resource.RLIMIT_STACK, (min(64<<20, hard), hard))
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
         with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
             root = Path(temporary)
             (root/'std').mkdir()
@@ -249,6 +251,74 @@ class StandardHashmap(unittest.TestCase):
                     result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
                         'env', 'lean', '--run', reference, target, *arguments],
                         capture_output=True, text=True, timeout=120)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+
+
+    def test_capacity_verbs_retain_contents_across_rehash_and_refusal(self):
+        module = load(LIBRARY, self.library)
+        expected_shapes = {
+            'reserve': (['map','additional'], 'map_reserve<word,word>'),
+            'shrink_to': (['map','minimum'], 'map_shrink_to<word,word>'),
+            'shrink_to_fit': (['map'], 'map_shrink_to_fit<word,word>'),
+        }
+        expected_parameters = {
+            'reserve': [['map','std.hashmap.Map'], ['additional','std.hashmap.Count']],
+            'shrink_to': [['map','std.hashmap.Map'], ['minimum','std.hashmap.Count']],
+            'shrink_to_fit': [['map','std.hashmap.Map']],
+        }
+        for name, (parameter_names, callee) in expected_shapes.items():
+            fn = module.api(name)['functions'][name]
+            self.assertEqual(fn['parameters'], expected_parameters[name])
+            self.assertEqual(fn['access'], {'map':'edit'})
+            self.assertEqual(fn['result'], {'Result':['std.hashmap.Done','std.hashmap.Refused']})
+            self.assertTrue(fn['surface_only'])
+            plan = module.observation['providers'][name]
+            self.assertEqual(plan['callee'], callee)
+            self.assertEqual(plan['inputs'], [0,1] if len(parameter_names)==2 else [0])
+            self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
+            self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+            owner = plan['formals'][0]
+            self.assertTrue(owner['entry'] and owner['ok'] and owner['err'])
+            # The Core verbs declare ordinary retained scalars: live on entry,
+            # ok and err. shrink_to_fit takes no scalar.
+            for scalar in plan['formals'][1:]:
+                self.assertTrue(scalar['entry'] and scalar['ok'] and scalar['err'])
+            with self.assertRaises(Diagnostic) as caught:
+                export(module, name)
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((CAPACITY/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
+                     'elements_held':0, 'fault':None}
+                    for case, attempt in zip(cases, (2,1,3,3,1,1))]
+        def interpreter_stack():
+            # Same interpreted-checker recursion headroom as the membership
+            # client; preserve the inherited hard limit.
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/hashmap.vive')
+            shutil.copy2(CAPACITY/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call map_reserve<word,word> ', core)
+                    self.assertIn('call map_shrink_to<word,word> ', core)
+                    self.assertIn('call map_shrink_to_fit<word,word> ', core)
+                    target = self.directory/('capacity-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
 
