@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT/'surface/std/deque.vive'
 PACKET = ROOT/'surface/tests/stdlib/deque'
 RESERVE = ROOT/'surface/tests/stdlib/deque-reserve'
+EDITS = ROOT/'surface/tests/stdlib/deque-edits'
 CORE = ROOT/'core/std/owned_deque.vive'
 CALLER = '''module deque_client;
 import std.deque as d;
@@ -66,11 +67,12 @@ class StandardDeque(unittest.TestCase):
         frozen = load(PACKET/'std/deque.vive', self.library)
         checked = load(LIBRARY, self.library)
         api = checked.api()
-        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact'}
+        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact', 'swap', 'remove', 'insert'}
         self.assertEqual(set(api['functions']), names | {'get'})
-        # The frozen candidate packet predates reserve and reserve_exact;
-        # their shapes are pinned individually in the reserve test.
-        for name in names - {'reserve', 'reserve_exact'}:
+        # The frozen candidate packet predates reserve, reserve_exact, swap,
+        # remove and insert; their shapes are pinned individually in their
+        # slice tests.
+        for name in names - {'reserve', 'reserve_exact', 'swap', 'remove', 'insert'}:
             self.assertEqual(checked.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.deque.Deque'])
         for name in ('Count', 'Value'):
@@ -78,7 +80,7 @@ class StandardDeque(unittest.TestCase):
         for name in ('Done', 'Refused', 'Empty'):
             self.assertEqual(api['domains']['std.deque.'+name], [0,0])
         bindings = checked.observation['providers']
-        for name in names:
+        for name in names - {'swap', 'remove', 'insert'}:
             fn = api['functions'][name]
             parameters = [['cap', 'std.deque.Count']] if name == 'init' else [['deq', 'std.deque.Deque']]
             if name.startswith('push_'): parameters.append(['item', 'std.deque.Value'])
@@ -175,6 +177,75 @@ class StandardDeque(unittest.TestCase):
                         capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+
+
+    def test_edit_verbs_swap_remove_and_insert_keep_their_contracts(self):
+        checked = load(LIBRARY, self.library)
+        expected = {
+            'swap': ('deque_swap<word>', [0,1,2], [['deq','std.deque.Deque'], ['left','std.deque.Count'], ['right','std.deque.Count']]),
+            'remove': ('deque_remove<word>', [0,1], [['deq','std.deque.Deque'], ['index','std.deque.Count']]),
+            'insert': ('deque_insert<word>', [0,1,2], [['deq','std.deque.Deque'], ['index','std.deque.Count'], ['item','std.deque.Value']]),
+        }
+        for name, (callee, inputs, parameters) in expected.items():
+            fn = checked.api(name)['functions'][name]
+            self.assertEqual(fn['parameters'], parameters)
+            self.assertEqual(fn['access'], {'deq':'edit'})
+            if name == 'remove':
+                self.assertEqual(fn['result'], {'Result':['std.deque.Value','std.deque.Empty']})
+            else:
+                self.assertEqual(fn['result'], {'Result':['std.deque.Done','std.deque.Refused']})
+            self.assertTrue(fn['surface_only'])
+            plan = checked.observation['providers'][name]
+            self.assertEqual(plan['callee'], callee)
+            self.assertEqual(plan['inputs'], inputs)
+            if name == 'remove':
+                self.assertEqual(plan['ok'], {'outputs':[2],'singleton':None})
+            else:
+                self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
+            self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+            for formal in plan['formals']:
+                if name == 'insert' and formal['name'] == 'item':
+                    self.assertTrue(formal['entry'] and formal['err'] and not formal['ok'])
+                elif formal['entry']:
+                    self.assertTrue(formal['entry'] and formal['ok'] and formal['err'])
+                else:
+                    self.assertFalse(formal['entry'] or formal['err'])
+                    self.assertTrue(formal['ok'])
+            with self.assertRaises(Diagnostic) as caught:
+                export(checked, name)
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((EDITS/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
+                 'elements_held':0, 'fault':None}
+                for case, attempt in zip(cases, (1,1,2,1,1,1,1))]
+        def interpreter_stack():
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/deque.vive')
+            shutil.copy2(EDITS/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call deque_swap<word> ', core)
+                    self.assertIn('call deque_remove<word> ', core)
+                    self.assertIn('call deque_insert<word> ', core)
+                    target = self.directory/('edits-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
 
     def test_same_carrier_nominals_defining_module_and_readonly_guards(self):
         (self.directory/'mirror.vive').write_text(LIBRARY.read_text().replace('module std.deque;', 'module mirror;'))
