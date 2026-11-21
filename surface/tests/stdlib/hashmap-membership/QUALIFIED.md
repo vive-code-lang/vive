@@ -1,0 +1,36 @@
+# Checked word-map membership and emptiness
+
+Five independent [histories](CASES.json) run through the ordinary public
+[Source client](application.vive). The client is mode-dispatched and keeps one
+owned map per mode: mode 0 walks the membership lifecycle from an empty map
+through an empty-map miss, a present hit, an absent miss, removal and restored
+emptiness; mode 1 checks both sides of a wrapped probe chain (keys 12 and 27
+share home bucket 7, so 12 displaces into bucket 0 and both probes still hit);
+mode 2 probes a table filled to its live capacity without allocating; mode 3
+checks the full-word key and value boundaries; the final history refuses the
+initial allocation. Both queries are total on their single ok exit: contains
+reports the probe outcome as Bool and never refuses; is_empty mirrors the len
+refusal channel while `map_is_empty` always answers. The declared Err arms are
+unreachable for these checked word bindings; they exist because the ordinary
+facade result shape requires an Ok/Err pair, matching the vacuous Refused arms
+of len and capacity.
+
+| Check | Actual exit and scope |
+| --- | --- |
+| Existing library | 2, missing member at S_VISIBILITY |
+| Preparation probe | 0 for both emitted Core modes and five Reference rows after the binding shapes were pinned from the provider plans |
+| Corrected focused run | 0, nine methods, 24.923 s, including both plans, S_ENTRY refusals, both call modes, Core admission, and selection contracts |
+| Reference | 0, ten observations (five histories across inline and shared) |
+| Native | 0, 18 commands and 36 observations through inline/shared O0, O2, and ASan+UBSan |
+| Cleanup | Six native hosts retired, 1294336 allocated bytes |
+
+The frozen fixture is at `71484d147`. The tested Source, facade and test files
+are recorded at `4b4ff06ac` and the existing tools were built from `bc6e03264`. The
+standalone Source run command exits 2 for this provider-linked application;
+the supported path emits Core through the public export command. Probes
+request no allocation, so every history spends exactly the initial backing
+attempt. An independent hand derivation of every tuple, hash placement
+and attempt count was performed without access to the frozen expectations and
+matched exactly, twice: once before the sixth history was added and once
+against the frozen set. These finite tests do not broaden provider authority or
+establish database parity.

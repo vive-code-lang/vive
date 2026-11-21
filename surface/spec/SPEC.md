@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.330 / contract 342.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `75f53de11da83fd7313855d327c2963b0a1ef663`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.331 / contract 343.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,27 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-035"></a>
+**S-LIBRARY-035 - Checked word-map membership and emptiness.** The ordinary
+std.hashmap facade MAY bind `contains(edit map:Map,key:Key)->Result[Bool,Refused]`
+to the checked `map_contains[word,word]` frame and
+`is_empty(view map:Map)->Result[Bool,Refused]` to `map_is_empty[word,word]`.
+Mapping MUST retain the exact Map and the Key snapshot. Both queries are total
+on their single ok exit: contains reports the probe outcome as Bool(1) for a
+present key and Bool(0) for an absent key; is_empty reports whether the map
+holds no resident. The declared Err arms are unreachable for these checked
+word bindings and carry the exact singleton Refused(0), matching the vacuous
+refusal arms of len and capacity. contains declares its owned map editable
+because the retained Core probe binding requires it, while is_empty borrows a
+view. A probe requests no allocation.
+
+The insert-only duplicate, upsert, lookup and removal contracts remain
+unchanged. No public loan, new provider adapter or Core ABI change is
+introduced. See the
+[qualification](../tests/stdlib/hashmap-membership/QUALIFIED.md) for the
+finite lifecycle, wrapped-chain, filled-capacity, boundary, refusal,
+growth-rehash and post-backshift evidence.
 
 <a id="s-library-034"></a>
 **S-LIBRARY-034 - Copied word-map upsert.** The ordinary std.hashmap facade

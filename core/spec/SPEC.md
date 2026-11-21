@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.330 / contract 342.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `75f53de11da83fd7313855d327c2963b0a1ef663`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.331 / contract 343.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2553,6 +2553,15 @@ separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
+Surface [S-LIBRARY-035](../../surface/spec/SPEC.md#s-library-035) maps checked
+word-map membership and emptiness to existing `map_contains[word,word]` and
+`map_is_empty[word,word]`. Its checked frames retain the editable map or the
+borrowed view and the key snapshot on the single ok exit and publish one fresh
+word. Both Core procedures are total with no failure edge; the facade Err arms
+are unreachable and carry the singleton Refused(0). Probes request no
+allocation and the existing insertion, growth and calling conventions are
+unchanged.
+
 Surface [S-LIBRARY-034](../../surface/spec/SPEC.md#s-library-034) maps copied
 word-map upsert to existing `map_put[word,word]`. Its checked frame retains
 the editable map and the scalar key/value snapshots on both ordinary exits and
@@ -4907,6 +4916,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/hashmap/std/hashmap.vive](../../surface/tests/stdlib/hashmap/std/hashmap.vive) |
 | [surface/tests/stdlib/hashmap-remove/application.vive](../../surface/tests/stdlib/hashmap-remove/application.vive) |
 | [surface/tests/stdlib/hashmap-upsert/application.vive](../../surface/tests/stdlib/hashmap-upsert/application.vive) |
+| [surface/tests/stdlib/hashmap-membership/application.vive](../../surface/tests/stdlib/hashmap-membership/application.vive) |
 | [surface/tests/stdlib/hashmap/WordPropertyTransport.lean](../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean) |
 <!-- sources:end -->
 

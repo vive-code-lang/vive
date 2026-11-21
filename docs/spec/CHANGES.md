@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft 331 / contract 343 - checked word-map membership and emptiness
+
+S-LIBRARY-035 adds `std.hashmap.contains` and `std.hashmap.is_empty` for
+concrete word keys. Both queries are total on their single ok exit, never
+allocate and carry unreachable Err arms reusing Refused(0). The adopted
+bindings add no Core or ABI requirement. The
+[qualification](../../surface/tests/stdlib/hashmap-membership/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 330 / contract 342 - copied word-map upsert
 
 S-LIBRARY-034 adds `std.hashmap.upsert` for concrete word keys and values.
@@ -6033,3 +6042,5 @@ Interface review at `4243565258b79d4b16ada1530d02487700726494`: Review copied nu
 Interface review at `2961679cdde49fa1cd9f4226903c9b714190d164`: Review copied word map removal via the retained edit frame and independent map histories
 
 Interface review at `75f53de11da83fd7313855d327c2963b0a1ef663`: Review copied word map upsert via the retained edit frame and independent map histories
+
+Interface review at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`: Review checked word map membership and emptiness via the retained probe and view frames

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "75f53de11da83fd7313855d327c2963b0a1ef663",
+  "reviewed_commit": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3556,8 +3556,11 @@
       "path": "surface/tests/stdlib/hashmap-upsert/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/hashmap-membership/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review copied word map upsert via the retained edit frame and independent map histories"
+  "review_reason": "Review checked word map membership and emptiness via the retained probe and view frames"
 }
