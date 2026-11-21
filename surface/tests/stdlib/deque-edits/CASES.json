@@ -1,0 +1,128 @@
+[
+  {
+    "id": "swap-edits",
+    "inputs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      4,
+      511
+    ]
+  },
+  {
+    "id": "remove-order",
+    "inputs": [
+      1,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      4,
+      1023
+    ]
+  },
+  {
+    "id": "insert-refused",
+    "inputs": [
+      2,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": 1,
+    "words": [
+      0,
+      4,
+      4,
+      2031
+    ]
+  },
+  {
+    "id": "insert-accepts",
+    "inputs": [
+      3,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      4,
+      1023
+    ]
+  },
+  {
+    "id": "mixed-edits",
+    "inputs": [
+      4,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      4,
+      255
+    ]
+  },
+  {
+    "id": "init-refused",
+    "inputs": [
+      5,
+      1,
+      2,
+      3,
+      4,
+      0
+    ],
+    "deny_allocation": 0,
+    "words": [
+      1,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "guard-edges",
+    "inputs": [
+      6,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      3,
+      4,
+      8191
+    ]
+  }
+]

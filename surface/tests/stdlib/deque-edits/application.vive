@@ -1,0 +1,254 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module deque_edits_client;
+import std.deque as deque;
+
+pub domain Mode = 0..6;
+
+pub sum Report {
+  Complete(deque.Count,deque.Count,deque.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Mode 0: three pushes, one front pop and two back pushes leave the logical
+// order [second+11, third+11, third+21, fourth+21] straddling the physical
+// end (occupied slots 1,2,3,0). Swapping logical 0 with logical 3 exchanges
+// residents on opposite sides of the wrap without moving the head or
+// allocating; an out-of-range right index refuses before any resident moves;
+// a same-index swap is a no-op Ok because the distinct-resident guard
+// finishes immediately. Evidence bits: 1 length, 2 swap Ok, 4/8 new
+// endpoints, 16 refused swap, 32 ring unchanged, 64 no-op swap, 128
+// same-index resident, 256 final length.
+swap_edits(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } } }
+  match deque.push_back(deq,third+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.swap(deq,0,3) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+4; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.swap(deq,0,4) { Err(_) => { evidence=evidence+16; } Ok(_) => { return Unexpected(); } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.swap(deq,2,2) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+64; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+21 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+256; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 1: the same wrapped ring loses its logical middle first: removing
+// index 1 walks the vacancy toward the nearer head endpoint, so the displaced
+// word is third+11 and the remaining residents keep their order across the
+// wrap (the moved prefix source and the surviving tail both read through the
+// physical wrap). Removing the head advances the head past its last vacancy
+// without moving anyone, and the wrap persists. Evidence bits: 1 length,
+// 2 removed middle, 4/8/16 survivors in order, 32 length, 64 removed head,
+// 128/256 survivors across the wrap, 512 length.
+remove_order(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } } }
+  match deque.push_back(deq,third+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.remove(deq,1) { Err(_) => { return Unexpected(); } Ok(gone) => { if gone!=third+11 { return Unexpected(); } evidence=evidence+2; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } evidence=evidence+4; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+21 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=3 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.remove(deq,0) { Err(_) => { return Unexpected(); } Ok(gone) => { if gone!=second+11 { return Unexpected(); } evidence=evidence+64; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+21 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+256; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } evidence=evidence+512; } }
+  return Complete(2,4,evidence);
+}
+
+// Mode 2: four pushes fill the four-slot ring exactly, so inserting a valid
+// index forces the growth step. The denied allocation is exactly that growth
+// (attempt one after the initial allocation), which refuses while the item
+// stays in the caller's own word and every resident keeps its slot. After the
+// refusal one back pop frees a slot, the retained word is pushed successfully
+// without allocating, and the same word is read back from the ring.
+// Evidence bits: 1 length, 2 refused insert, 4 length kept, 8/32/64
+// residents unchanged, 128 popped back, 256 retained word pushed, 512 word
+// read back, 1024 length.
+insert_refused(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.insert(deq,2,extra) { Err(_) => { evidence=evidence+2; } Ok(_) => { return Unexpected(); } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+4; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+11 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+11 { return Unexpected(); } evidence=evidence+64; } }
+  match deque.pop_back(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+11 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.push_back(deq,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+256; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=extra { return Unexpected(); } evidence=evidence+512; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1024; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 3: after two front pops the ring holds one resident at head two, so
+// three inserts fit the four-slot backing without allocating. The end insert
+// writes physical slot three, the head insert reuses the slot vacated by the
+// head decrement, and the middle insertion moves the end resident from slot
+// three into slot zero. The final logical order is
+// [third+30, third+11, fourth+30, extra]. Evidence bits: 1 trimmed length, 2 end insert, 4 head
+// insert, 8 middle insert, 16 length, 32 capacity, 64/128/256/512 final
+// order.
+insert_accepts(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } } }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=1 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.insert(deq,1,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2; } }
+  match deque.insert(deq,0,third+30) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4; } }
+  match deque.insert(deq,2,fourth+30) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+8; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+30 { return Unexpected(); } evidence=evidence+64; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+11 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+30 { return Unexpected(); } evidence=evidence+256; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=extra { return Unexpected(); } evidence=evidence+512; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 4: one wrapped deque composes the three edit verbs. The swap exchanges
+// the logical endpoints across the wrap, the middle removal advances the head
+// and moves the shorter prefix through the vacancy while returning the
+// displaced third+11, and the insert of the extra word refills the hole
+// from the removal with the retained logical order [fourth+21, extra,
+// third+21, second+11]. Nothing allocates beyond the initial backing; the
+// final order
+// and length witness every step. Evidence bits: 1 swap Ok, 2 removed middle,
+// 4 insert Ok, 8 length, 16/32/64/128 final order.
+mixed_edits(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } } }
+  match deque.push_back(deq,third+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.swap(deq,0,3) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+1; } }
+  match deque.remove(deq,1) { Err(_) => { return Unexpected(); } Ok(gone) => { if gone!=third+11 { return Unexpected(); } evidence=evidence+2; } }
+  match deque.insert(deq,1,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=extra { return Unexpected(); } evidence=evidence+32; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+21 { return Unexpected(); } evidence=evidence+64; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } evidence=evidence+128; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 6: the guard edges the other histories do not reach. Four refusals
+// (out-of-range left swap, out-of-range right swap, equal-but-out-of-range
+// swap, insert past the end on a full deque, removal past the end) plus the
+// same-index no-op success, a suffix-branch removal, and a full-occupancy
+// insert whose index guard refuses before any growth allocation. The
+// residents, length and capacity survive with the shorter suffix shifted.
+guards(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Value)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.swap(deq,5,0) { Err(_) => { evidence=evidence+1; } Ok(_) => { return Unexpected(); } }
+  match deque.swap(deq,0,5) { Err(_) => { evidence=evidence+2; } Ok(_) => { return Unexpected(); } }
+  match deque.swap(deq,1,1) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4; } }
+  match deque.swap(deq,3,3) { Err(_) => { evidence=evidence+8; } Ok(_) => { return Unexpected(); } }
+  match deque.insert(deq,3,extra) { Err(_) => { evidence=evidence+16; } Ok(_) => { return Unexpected(); } }
+  match deque.remove(deq,5) { Err(_) => { evidence=evidence+32; } Ok(_) => { return Unexpected(); } }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.insert(deq,5,extra) { Err(_) => { evidence=evidence+64; } Ok(_) => { return Unexpected(); } }
+  match deque.remove(deq,1) { Err(_) => { return Unexpected(); } Ok(gone) => { if gone!=second+11 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=3 { return Unexpected(); } evidence=evidence+256; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+512; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } evidence=evidence+1024; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+11 { return Unexpected(); } evidence=evidence+2048; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+4096; } }
+  return Complete(3,4,evidence);
+}
+
+pub run(mode:Mode,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Value)->Report {
+  if mode==0 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=swap_edits(queue,first,second,third,fourth);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==1 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=remove_order(queue,first,second,third,fourth);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==2 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=insert_refused(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==3 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=insert_accepts(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==4 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=mixed_edits(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==5 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        gone:=deque.release(queue);
+        return Unexpected();
+      }
+    }
+  }
+  if mode==6 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(deq) => {
+        report:=guards(deq,first,second,third,fourth,extra);
+        gone:=deque.release(deq);
+        return report;
+      }
+    }
+  }
+  return Unexpected();
+}
