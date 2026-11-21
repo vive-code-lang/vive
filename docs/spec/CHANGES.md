@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 335 / contract 347 - checked vector edit verbs
+
+S-LIBRARY-039 adds `std.vector.swap`, `std.vector.clear` and
+`std.vector.truncate` for concrete word vectors. Swap refuses when either
+index is outside the live length before touching any resident; clear truncates
+to zero retaining the backing without allocating; truncate drops the suffix in
+order and leaves a beyond-prefix request unchanged, with unreachable clear and
+truncate Err arms. Core names the formals i, j and length and scalar matching
+is by name. The adopted bindings add no Core or ABI requirement. The
+[qualification](../../surface/tests/stdlib/vector-edits/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 334 / contract 346 - checked deque capacity reservation
 
 S-LIBRARY-038 adds `std.deque.reserve` and `std.deque.reserve_exact` for

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.334 / contract 346.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.335 / contract 347.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,27 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-039"></a>
+**S-LIBRARY-039 - Checked vector edit verbs.** The ordinary vector facade MAY
+bind `swap(edit vec:Vector,i:Count,j:Count)`, `clear(edit vec:Vector)` and
+`truncate(edit vec:Vector,length:Count)`, each `Result[Done,Refused]`, to the
+checked `vector_swap[word]`, `vector_clear[word]` and `vector_truncate[word]`
+frames. Mapping MUST retain the exact Vector and the scalar snapshots on both
+ordinary exits. Success returns the exact singleton Done(0); refusal returns
+the exact singleton Refused(0). Swap refuses when either index is outside the
+live length before touching any resident, leaving contents, length and
+capacity unchanged; clear truncates to zero retaining the backing without
+allocating; truncate drops the suffix in increasing index order and leaves a
+beyond-prefix request unchanged. The clear and truncate Err arms are
+unreachable for these checked word bindings. Core names the formals i, j and
+length and scalar matching is by name, so the facade parameters carry those
+names.
+
+The push, pop, insert, remove and capacity contracts remain unchanged. No
+public loan, new provider adapter or Core ABI change is introduced. See the
+[qualification](../tests/stdlib/vector-edits/QUALIFIED.md) for the finite
+swap, refused-swap, clear-reuse, truncate, beyond-prefix and refusal evidence.
 
 <a id="s-library-038"></a>
 **S-LIBRARY-038 - Checked deque capacity reservation.** The ordinary

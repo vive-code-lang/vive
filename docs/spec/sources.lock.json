@@ -3568,6 +3568,9 @@
       "path": "surface/tests/stdlib/deque-reserve/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/vector-edits/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],

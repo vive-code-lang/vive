@@ -14,7 +14,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.search](search.vive) | `Index`, `Value`, `Bounds`, explicit view Words | Sorted unsigned `lower`, `upper`, `bounds` |
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
-| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
+| [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting, `swap`/`clear`/`truncate` edits with the backing retained |
 | [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries, `reserve`/`reserve_exact` rehash with the identical ring preserved on refusal, and release, copied `get` |
 | [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `contains`, `is_empty`, `reserve`, `shrink_to`, `shrink_to_fit`, `clear`, `release` |
 
@@ -216,6 +216,15 @@ the map and its contents. See the
 policy checks the wrapped addition and the ceiling before any allocation, so a
 refusal returns the identical ring and a fitting request is a no-op. See the
 [reserve qualification](../tests/stdlib/deque-reserve/QUALIFIED.md).
+
+`swap(edit vec,i,j)` exchanges two residents and refuses when either index is
+outside the live length before touching any resident. `clear(edit vec)`
+truncates to zero retaining the backing without allocating, and
+`truncate(edit vec,length)` drops the suffix in order, leaving a beyond-prefix
+request unchanged; the clear and truncate Err arms are unreachable for these
+checked word bindings. Core names the swap formals i and j and truncate's
+formal length; scalar matching is by name. See the
+[edit-verb qualification](../tests/stdlib/vector-edits/QUALIFIED.md).
 
 `clear(edit map)` drains every resident without requesting allocation, keeps
 the backing and its usable capacity, and leaves the map reusable. Its declared

@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.334",
+  "edition": "0.1-draft.335",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 346,
+  "contract_revision": 347,
   "core_reviewed_commit": "7cf79cfedc9c517e3f292748936a046a49b5e964",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15411,6 +15411,23 @@
       "scope": "Checked concrete deque capacity reservation via the existing Core policy. The wrapped addition and the 2^63 ceiling are checked before any rounding or allocation, so refusal returns the identical ring; a fitting request is an allocation-free no-op; reserve_exact lands on the exact required count.",
       "checks": {
         "focused_methods": 15,
+        "reference_observations": 12,
+        "native_observations": 36,
+        "independent_histories": 6
+      }
+    },
+    "vector_edits": {
+      "rule": "S-LIBRARY-039",
+      "status": "qualified",
+      "implementation_revision": "9e38926c90cc4218adf6a9c572a04bbcaa7f382b",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/vector-edits/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/vector-edits/CASES.json",
+      "library": "surface/std/vector.vive",
+      "core_library": "core/std/vector_transfer.vive",
+      "scope": "Checked concrete vector edit verbs via the existing Core buffer operations. Swap refuses when either index is outside the live length before touching any resident; clear truncates to zero retaining the backing without allocating; truncate drops the suffix in order and leaves a beyond-prefix request unchanged; the clear and truncate Err arms are unreachable.",
+      "checks": {
+        "focused_methods": 16,
         "reference_observations": 12,
         "native_observations": 36,
         "independent_histories": 6
