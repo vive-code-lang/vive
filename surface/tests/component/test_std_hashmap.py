@@ -17,6 +17,7 @@ LIBRARY = ROOT/'surface/std/hashmap.vive'
 CORE = ROOT/'core/std/owned_hash_map.vive'
 REMOVAL = ROOT/'surface/tests/stdlib/hashmap-remove'
 UPSERT = ROOT/'surface/tests/stdlib/hashmap-upsert'
+MEMBERSHIP = ROOT/'surface/tests/stdlib/hashmap-membership'
 
 
 class StandardHashmap(unittest.TestCase):
@@ -50,9 +51,11 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
+        # get, remove and upsert keep their individually pinned API shapes in
+        # their own tests; the frozen candidate packet predates them.
         self.assertEqual(api['resources'], ['std.hashmap.Map'])
         self.assertEqual(api['domains']['std.hashmap.Inserted'], [0,1])
         for name in ('Count', 'Key', 'Value'):
@@ -180,6 +183,72 @@ class StandardHashmap(unittest.TestCase):
                     result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
                         'env', 'lean', '--run', reference, target, *arguments],
                         capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+
+    def test_membership_queries_separate_hits_from_misses(self):
+        module = load(LIBRARY, self.library)
+        contains = module.api('contains')['functions']['contains']
+        self.assertEqual(contains['parameters'], [['map','std.hashmap.Map'], ['key','std.hashmap.Key']])
+        self.assertEqual(contains['access'], {'map':'edit'})
+        self.assertEqual(contains['result'], {'Result':['Bool','std.hashmap.Refused']})
+        self.assertTrue(contains['surface_only'])
+        plan = module.observation['providers']['contains']
+        self.assertEqual(plan.get('ownerViews', []), [])
+        self.assertEqual(plan['callee'], 'map_contains<word,word>')
+        self.assertEqual(plan['inputs'], [0,1])
+        self.assertEqual(plan['ok'], {'outputs':[2],'singleton':None})
+        self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+        owner, key, found = plan['formals']
+        self.assertTrue(owner['entry'] and owner['ok'] and owner['err'])
+        self.assertTrue(key['entry'] and key['ok'] and key['err'])
+        self.assertFalse(found['entry'] or found['err'])
+        self.assertTrue(found['ok'])
+        with self.assertRaises(Diagnostic) as caught:
+            export(module, 'contains')
+        self.assertEqual(caught.exception.code, 'S_ENTRY')
+        empty = module.api('is_empty')['functions']['is_empty']
+        self.assertEqual(empty['parameters'], [['map','std.hashmap.Map']])
+        self.assertEqual(empty['access'], {'map':'view'})
+        self.assertEqual(empty['result'], {'Result':['Bool','std.hashmap.Refused']})
+        self.assertTrue(empty['surface_only'])
+        plan = module.observation['providers']['is_empty']
+        self.assertEqual(plan['ownerViews'], [0])
+        self.assertEqual(plan['callee'], 'map_is_empty<word,word>')
+        self.assertEqual(plan['inputs'], [0])
+        self.assertEqual(plan['ok'], {'outputs':[1],'singleton':None})
+        self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+        owner, vacant = plan['formals']
+        self.assertTrue(owner['entry'] and owner['ok'] and owner['err'])
+        self.assertFalse(vacant['entry'] or vacant['err'])
+        self.assertTrue(vacant['ok'])
+        with self.assertRaises(Diagnostic) as caught:
+            export(module, 'is_empty')
+        self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((MEMBERSHIP/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
+                     'elements_held':0, 'fault':None}
+                    for case, attempt in zip(cases, (1,1,1,1,1,2))]
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/hashmap.vive')
+            shutil.copy2(MEMBERSHIP/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call map_contains<word,word> ', core)
+                    self.assertIn('call map_is_empty<word,word> ', core)
+                    target = self.directory/('membership-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120)
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
 

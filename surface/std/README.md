@@ -16,7 +16,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
 | [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries and release, copied `get` |
-| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `release` |
+| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `contains`, `is_empty`, `release` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -200,3 +200,11 @@ usable after either outcome. See the
 absent key, returning Done(0) or Refused(0). A refusal retains the map, key
 and value. See the
 [upsert qualification](../tests/stdlib/hashmap-upsert/QUALIFIED.md).
+
+`contains(edit map,key)` reports whether the key is present as Bool and
+`is_empty(view map)` reports whether the map holds no resident. Both queries
+never allocate; neither has a failure path in the checked word bindings, so
+the declared `Err(Refused(0))` arms are unreachable, matching the vacuous
+refusal arms of `len` and `capacity`. `contains` declares its owned map
+editable because the retained Core probe binding requires it, while
+`is_empty` borrows a view.

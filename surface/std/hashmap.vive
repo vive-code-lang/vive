@@ -17,6 +17,8 @@ pub upsert(edit map:Map,key:Key,value:Value)->Result[Done,Refused] = map_put[wor
 
 pub domain Empty = 0..0;
 pub remove(edit map:Map,key:Key)->Result[Value,Empty] = map_remove[word,word];
+pub contains(edit map:Map,key:Key)->Result[Bool,Refused] = map_contains[word,word];
+pub is_empty(view map:Map)->Result[Bool,Refused] = map_is_empty[word,word];
 
 resource MapWord;
 map_word(view map:Map,query:Key)->Result[MapWord,Empty] = map_get[word,word];
