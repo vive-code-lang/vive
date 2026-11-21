@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.331",
+  "edition": "0.1-draft.332",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 343,
+  "contract_revision": 344,
   "core_reviewed_commit": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15360,6 +15360,23 @@
       "scope": "Checked concrete word-map membership and emptiness via the retained probe and view frames. Both queries are total on their single ok exit, never allocate, and their declared Err arms are unreachable.",
       "checks": {
         "focused_methods": 9,
+        "reference_observations": 12,
+        "native_observations": 36,
+        "independent_histories": 6
+      }
+    },
+    "word_map_capacity": {
+      "rule": "S-LIBRARY-036",
+      "status": "qualified",
+      "implementation_revision": "5611906b79eedb4374ac74f59ce3f938536f2d3d",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/hashmap-capacity/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/hashmap-capacity/CASES.json",
+      "library": "surface/std/hashmap.vive",
+      "core_library": "core/std/owned_hash_map.vive",
+      "scope": "Checked concrete word-map capacity management via the existing Core reserve and shrink declarations. Contents survive every rehash; the eight-bucket floor keeps nonempty live capacity at six; fitting shrink requests rehash onto the current backing without allocating; refusal retains the map.",
+      "checks": {
+        "focused_methods": 10,
         "reference_observations": 12,
         "native_observations": 36,
         "independent_histories": 6

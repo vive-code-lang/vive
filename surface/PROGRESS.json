@@ -129,7 +129,8 @@
     "S-LOAN-007 snapshots one explicit numeric input into a call-scoped refword and closes query/home before both Source arms; std.hashmap.get exposes only a copied value from the exact owner-rooted resident",
     "Copied concrete word-map removal preserves Map on both exits and returns Value or Empty (S-LIBRARY-033).",
     "Concrete word-map upsert replaces present keys in place, inserts absent keys and returns Done or Refused (S-LIBRARY-034).",
-    "Checked word-map membership and emptiness queries return Bool with unreachable Err arms (S-LIBRARY-035)."
+    "Checked word-map membership and emptiness queries return Bool with unreachable Err arms (S-LIBRARY-035).",
+    "Checked word-map capacity verbs reserve, shrink_to and shrink_to_fit rehash with retained contents and refusal (S-LIBRARY-036)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -144,7 +145,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Baseline checked word-map capacity management (`std.hashmap.reserve`, `std.hashmap.shrink_to`, `std.hashmap.shrink_to_fit`) against the existing Core `map_reserve`, `map_shrink_to` and `map_shrink_to_fit` declarations. Confirm retained contents across rehash and shrink, keep the existing refusal contract on allocation, and preserve the insert/upsert/lookup/membership/removal contracts; freeze independent growth, shrink and refusal histories first.",
+  "next_milestone": "Baseline checked word-map clearing (`std.hashmap.clear`) against the existing Core `map_clear` declaration. Confirm a cleared map is empty and reusable, document its unreachable Err arm like the membership queries, and preserve the insert/upsert/lookup/membership/removal and capacity contracts; freeze independent cleared-reuse, cleared-refusal and boundary histories first.",
   "milestones": [
     {
       "id": "S0",
@@ -302,8 +303,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.331",
-    "contract_revision": 343,
+    "edition": "0.1-draft.332",
+    "contract_revision": 344,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -848,7 +849,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "Baseline checked word-map capacity management (`std.hashmap.reserve`, `std.hashmap.shrink_to`, `std.hashmap.shrink_to_fit`) against the existing Core `map_reserve`, `map_shrink_to` and `map_shrink_to_fit` declarations. Confirm retained contents across rehash and shrink, keep the existing refusal contract on allocation, and preserve the insert/upsert/lookup/membership/removal contracts; freeze independent growth, shrink and refusal histories first."
+      "Baseline checked word-map clearing (`std.hashmap.clear`) against the existing Core `map_clear` declaration. Confirm a cleared map is empty and reusable, document its unreachable Err arm like the membership queries, and preserve the insert/upsert/lookup/membership/removal and capacity contracts; freeze independent cleared-reuse, cleared-refusal and boundary histories first."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -880,6 +881,14 @@
       "implementation_revision": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
       "guide": "surface/tests/stdlib/hashmap-membership/QUALIFIED.md",
       "focused_methods": 9,
+      "reference_observations": 12,
+      "native_observations": 36
+    },
+    "latest_word_map_capacity": {
+      "status": "qualified",
+      "implementation_revision": "5611906b79eedb4374ac74f59ce3f938536f2d3d",
+      "guide": "surface/tests/stdlib/hashmap-capacity/QUALIFIED.md",
+      "focused_methods": 10,
       "reference_observations": 12,
       "native_observations": 36
     }

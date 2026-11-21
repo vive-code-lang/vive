@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 332 / contract 344 - checked word-map capacity management
+
+S-LIBRARY-036 adds `std.hashmap.reserve`, `std.hashmap.shrink_to` and
+`std.hashmap.shrink_to_fit` for concrete word maps. The existing Core frames
+rehash with retained contents, keep the eight-bucket floor for nonempty maps,
+treat fitting requests as allocation-free no-ops and retain the map on
+refusal. The adopted bindings add no Core or ABI requirement. The
+[qualification](../../surface/tests/stdlib/hashmap-capacity/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 331 / contract 343 - checked word-map membership and emptiness
 
 S-LIBRARY-035 adds `std.hashmap.contains` and `std.hashmap.is_empty` for

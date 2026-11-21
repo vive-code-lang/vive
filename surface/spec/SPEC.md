@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.331 / contract 343.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.332 / contract 344.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,27 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-036"></a>
+**S-LIBRARY-036 - Checked word-map capacity management.** The ordinary
+std.hashmap facade MAY bind `reserve(edit map:Map,additional:Count)`,
+`shrink_to(edit map:Map,minimum:Count)` and `shrink_to_fit(edit map:Map)`, each
+`Result[Done,Refused]`, to the checked `map_reserve[word,word]`,
+`map_shrink_to[word,word]` and `map_shrink_to_fit[word,word]` frames. Mapping
+MUST retain the exact Map and the scalar snapshot on both ordinary exits.
+Success returns the exact singleton Done(0); refusal returns the exact
+singleton Refused(0). Contents survive every rehash; an empty map may drop to
+no backing and any nonempty backing keeps at least eight buckets, so a small
+map never shrinks; a request whose need still fits the recomputed backing
+rehashes onto the current backing without allocating; a refusal retains the
+map, its contents and its capacity.
+
+The insert, upsert, lookup, membership and removal contracts remain
+unchanged. No public loan, new provider adapter or Core ABI change is
+introduced. See the
+[qualification](../tests/stdlib/hashmap-capacity/QUALIFIED.md) for the finite
+reserve-growth, guard-refusal, shrink, denied-shrink, no-op and refusal
+evidence.
 
 <a id="s-library-035"></a>
 **S-LIBRARY-035 - Checked word-map membership and emptiness.** The ordinary
