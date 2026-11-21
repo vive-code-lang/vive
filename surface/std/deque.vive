@@ -14,6 +14,8 @@ pub pop_front(edit deq:Deque)->Result[Value,Empty] = deque_pop_front[word];
 pub pop_back(edit deq:Deque)->Result[Value,Empty] = deque_pop_back[word];
 pub len(view deq:Deque)->Result[Count,Refused] = deque_len_ref[word];
 pub capacity(view deq:Deque)->Result[Count,Refused] = deque_capacity_ref[word];
+pub reserve(edit deq:Deque,additional:Count)->Result[Done,Refused] = deque_reserve[word];
+pub reserve_exact(edit deq:Deque,additional:Count)->Result[Done,Refused] = deque_reserve_exact[word];
 pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
 
 resource DequeWord;

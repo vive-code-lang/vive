@@ -1,15 +1,19 @@
 """Public word deque contracts; independent ring histories live in stdlib/deque."""
 from pathlib import Path
+import json
 import shutil
+import subprocess
 import tempfile
 import unittest
 
+from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
 ROOT = Path(__file__).resolve().parents[3]
 LIBRARY = ROOT/'surface/std/deque.vive'
 PACKET = ROOT/'surface/tests/stdlib/deque'
+RESERVE = ROOT/'surface/tests/stdlib/deque-reserve'
 CORE = ROOT/'core/std/owned_deque.vive'
 CALLER = '''module deque_client;
 import std.deque as d;
@@ -62,9 +66,11 @@ class StandardDeque(unittest.TestCase):
         frozen = load(PACKET/'std/deque.vive', self.library)
         checked = load(LIBRARY, self.library)
         api = checked.api()
-        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release'}
+        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact'}
         self.assertEqual(set(api['functions']), names | {'get'})
-        for name in names:
+        # The frozen candidate packet predates reserve and reserve_exact;
+        # their shapes are pinned individually in the reserve test.
+        for name in names - {'reserve', 'reserve_exact'}:
             self.assertEqual(checked.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.deque.Deque'])
         for name in ('Count', 'Value'):
@@ -76,6 +82,7 @@ class StandardDeque(unittest.TestCase):
             fn = api['functions'][name]
             parameters = [['cap', 'std.deque.Count']] if name == 'init' else [['deq', 'std.deque.Deque']]
             if name.startswith('push_'): parameters.append(['item', 'std.deque.Value'])
+            if name.startswith('reserve'): parameters.append(['additional', 'std.deque.Count'])
             self.assertEqual(fn['parameters'], parameters)
             access = {} if name == 'init' else {'deq': 'view' if name in ('len', 'capacity') else 'take' if name == 'release' else 'edit'}
             self.assertEqual(fn.get('access', {}), access)
@@ -89,10 +96,10 @@ class StandardDeque(unittest.TestCase):
             target = {'release': 'deque_drop', 'len': 'deque_len_ref', 'capacity': 'deque_capacity_ref'}.get(name, 'deque_'+name)
             plan = bindings[name]
             self.assertEqual(plan['callee'], target+'<word>')
-            self.assertEqual(plan['inputs'], [1] if name == 'init' else [0,1] if name.startswith('push_') else [0])
+            self.assertEqual(plan['inputs'], [1] if name == 'init' else [0,1] if name.startswith('push_') or name.startswith('reserve') else [0])
             if name in ('len', 'capacity'):
                 self.assertEqual(plan['ownerViews'], [0])
-            else: self.assertNotIn('ownerViews', plan)
+            else: self.assertIsNone(plan.get('ownerViews'))
             if name == 'init': self.assertEqual(plan['ok'], {'outputs': [0], 'singleton': None})
             elif name.startswith('pop_') or name in ('len', 'capacity'):
                 self.assertEqual(plan['ok'], {'outputs': [1], 'singleton': None})
@@ -114,6 +121,60 @@ class StandardDeque(unittest.TestCase):
             path = self.directory/(mode+'.vive')
             path.write_text(core)
             self.core_admits(path)
+
+
+    def test_reserve_verbs_retain_the_ring_across_rehash_and_refusal(self):
+        checked = load(LIBRARY, self.library)
+        for name in ('reserve', 'reserve_exact'):
+            fn = checked.api(name)['functions'][name]
+            self.assertEqual(fn['parameters'], [['deq','std.deque.Deque'], ['additional','std.deque.Count']])
+            self.assertEqual(fn['access'], {'deq':'edit'})
+            self.assertEqual(fn['result'], {'Result':['std.deque.Done','std.deque.Refused']})
+            self.assertTrue(fn['surface_only'])
+            plan = checked.observation['providers'][name]
+            self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
+            self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+            owner, scalar = plan['formals']
+            self.assertTrue(owner['entry'] and owner['ok'] and owner['err'])
+            # The Core verbs declare ordinary retained scalars: live on entry,
+            # ok and err.
+            self.assertTrue(scalar['entry'] and scalar['ok'] and scalar['err'])
+            with self.assertRaises(Diagnostic) as caught:
+                export(checked, name)
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((RESERVE/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
+                     'elements_held':0, 'fault':None}
+                    for case, attempt in zip(cases, (2,1,2,1,1,1))]
+        def interpreter_stack():
+            # Same interpreted-checker recursion headroom as the sibling
+            # clients; preserve the inherited hard limit.
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/deque.vive')
+            shutil.copy2(RESERVE/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call deque_reserve<word> ', core)
+                    self.assertIn('call deque_reserve_exact<word> ', core)
+                    target = self.directory/('reserve-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
 
     def test_same_carrier_nominals_defining_module_and_readonly_guards(self):
         (self.directory/'mirror.vive').write_text(LIBRARY.read_text().replace('module std.deque;', 'module mirror;'))
