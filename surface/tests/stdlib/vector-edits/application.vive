@@ -1,0 +1,189 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vector_edit_client;
+import std.vector as vector;
+
+pub domain Mode = 0..5;
+
+pub sum Report {
+  Complete(vector.Count,vector.Count,vector.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Mode 0: four residents fill the exact four-slot backing, then swap moves
+// the first and third residents across each other while the other two and the
+// live length stay put. A later swap whose first index equals the live length
+// refuses before touching any resident, and the identical contents, length and
+// capacity survive it unchanged. The backing never grows or moves.
+swap_edits(edit vec:vector.Vector,first:vector.Value,second:vector.Value,third:vector.Value,fourth:vector.Value,index:vector.Count)->Report {
+  evidence:vector.Count:=0;
+  match vector.push(vec,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,fourth+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.swap(vec,0,2) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+1; } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+11 { return Unexpected(); } evidence=evidence+2; } }
+  match vector.get(vec,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } evidence=evidence+4; } }
+  match vector.get(vec,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } evidence=evidence+8; } }
+  match vector.get(vec,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+11 { return Unexpected(); } evidence=evidence+16; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+32; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+64; } }
+  match vector.swap(vec,index,1) { Err(_) => { evidence=evidence+128; } Ok(_) => { return Unexpected(); } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+11 { return Unexpected(); } evidence=evidence+256; } }
+  match vector.get(vec,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } evidence=evidence+512; } }
+  match vector.get(vec,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } evidence=evidence+1024; } }
+  match vector.get(vec,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+11 { return Unexpected(); } evidence=evidence+2048; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+4096; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+8192; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 1: three residents clear in place. The truncation-to-zero keeps the
+// four-slot backing, so the length reports zero while the capacity stays put,
+// both a pop and a read miss, and a later push lands in the retained backing
+// without any allocation. The reusable vector then reads back in push order.
+clear_and_reuse(edit vec:vector.Vector,first:vector.Value,second:vector.Value,third:vector.Value,fourth:vector.Value,index:vector.Count)->Report {
+  evidence:vector.Count:=0;
+  match vector.push(vec,first+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,second+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,third+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=3 { return Unexpected(); } evidence=evidence+1; } }
+  match vector.clear(vec) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=0 { return Unexpected(); } evidence=evidence+4; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+8; } }
+  match vector.pop(vec) { Err(_) => { evidence=evidence+16; } Ok(_) => { return Unexpected(); } }
+  match vector.get(vec,index) { Err(_) => { evidence=evidence+32; } Ok(_) => { return Unexpected(); } }
+  match vector.push(vec,fourth+31) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+64; } }
+  match vector.push(vec,third+31) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+128; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } evidence=evidence+256; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+512; } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+31 { return Unexpected(); } evidence=evidence+1024; } }
+  match vector.get(vec,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+31 { return Unexpected(); } evidence=evidence+2048; } }
+  return Complete(2,4,evidence);
+}
+
+// Mode 2: four residents truncate to two. The suffix disposal keeps the
+// four-slot backing, the two survivors read back in their original order, and
+// popping the remaining tail shows the dropped residents are really gone.
+truncate_shrinks(edit vec:vector.Vector,first:vector.Value,second:vector.Value,third:vector.Value,fourth:vector.Value,index:vector.Count)->Report {
+  evidence:vector.Count:=0;
+  match vector.push(vec,first+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,second+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,third+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,fourth+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.truncate(vec,index) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+1; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } evidence=evidence+2; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+4; } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+41 { return Unexpected(); } evidence=evidence+8; } }
+  match vector.get(vec,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+41 { return Unexpected(); } evidence=evidence+16; } }
+  match vector.pop(vec) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+41 { return Unexpected(); } evidence=evidence+32; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=1 { return Unexpected(); } evidence=evidence+64; } }
+  return Complete(1,4,evidence);
+}
+
+// Mode 3: four residents truncate to a position beyond the initialized
+// prefix. The open-at-position guard ends the disposal before any resident
+// moves, so the length, capacity and all four residents survive unchanged.
+truncate_beyond(edit vec:vector.Vector,first:vector.Value,second:vector.Value,third:vector.Value,fourth:vector.Value,index:vector.Count)->Report {
+  evidence:vector.Count:=0;
+  match vector.push(vec,first+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,second+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,third+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,fourth+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.truncate(vec,index) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+1; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+2; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+4; } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+51 { return Unexpected(); } evidence=evidence+8; } }
+  match vector.get(vec,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+51 { return Unexpected(); } evidence=evidence+16; } }
+  match vector.get(vec,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+51 { return Unexpected(); } evidence=evidence+32; } }
+  match vector.get(vec,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+51 { return Unexpected(); } evidence=evidence+64; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 4: five residents fill a five-slot backing and swap crosses the exact
+// boundaries, position zero against the last live position. A later swap whose
+// second index equals the live length refuses at the out-of-range boundary,
+// and the swapped contents, length and capacity survive it unchanged.
+swap_full_boundaries(edit vec:vector.Vector,first:vector.Value,second:vector.Value,third:vector.Value,fourth:vector.Value,index:vector.Count)->Report {
+  evidence:vector.Count:=0;
+  match vector.push(vec,first+61) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,second+61) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,third+61) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,fourth+61) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.push(vec,first+71) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match vector.swap(vec,0,4) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+1; } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+71 { return Unexpected(); } evidence=evidence+2; } }
+  match vector.get(vec,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+61 { return Unexpected(); } evidence=evidence+4; } }
+  match vector.get(vec,4) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+61 { return Unexpected(); } evidence=evidence+8; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=5 { return Unexpected(); } evidence=evidence+16; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=5 { return Unexpected(); } evidence=evidence+32; } }
+  match vector.swap(vec,0,index) { Err(_) => { evidence=evidence+64; } Ok(_) => { return Unexpected(); } }
+  match vector.get(vec,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+71 { return Unexpected(); } evidence=evidence+128; } }
+  match vector.get(vec,4) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+61 { return Unexpected(); } evidence=evidence+256; } }
+  match vector.len(vec) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=5 { return Unexpected(); } evidence=evidence+512; } }
+  match vector.capacity(vec) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=5 { return Unexpected(); } evidence=evidence+1024; } }
+  return Complete(5,5,evidence);
+}
+
+pub run(mode:Mode,first:vector.Value,second:vector.Value,third:vector.Value,fourth:vector.Value,index:vector.Count)->Report {
+  if mode==0 {
+    match vector.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=swap_edits(queue,first,second,third,fourth,index);
+        gone:=vector.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==1 {
+    match vector.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=clear_and_reuse(queue,first,second,third,fourth,index);
+        gone:=vector.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==2 {
+    match vector.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=truncate_shrinks(queue,first,second,third,fourth,index);
+        gone:=vector.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==3 {
+    match vector.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=truncate_beyond(queue,first,second,third,fourth,index);
+        gone:=vector.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==4 {
+    match vector.init(5) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=swap_full_boundaries(queue,first,second,third,fourth,index);
+        gone:=vector.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==5 {
+    match vector.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        gone:=vector.release(queue);
+        return Unexpected();
+      }
+    }
+  }
+  return Unexpected();
+}

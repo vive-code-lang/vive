@@ -1,0 +1,110 @@
+[
+  {
+    "id": "swap-edits",
+    "inputs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      4
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      4,
+      16383
+    ]
+  },
+  {
+    "id": "clear-empties-and-is-reusable",
+    "inputs": [
+      1,
+      1,
+      2,
+      3,
+      4,
+      0
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      4,
+      4095
+    ]
+  },
+  {
+    "id": "truncate-shrinks",
+    "inputs": [
+      2,
+      1,
+      2,
+      3,
+      4,
+      2
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      1,
+      4,
+      127
+    ]
+  },
+  {
+    "id": "truncate-beyond",
+    "inputs": [
+      3,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      4,
+      127
+    ]
+  },
+  {
+    "id": "swap-full-boundaries",
+    "inputs": [
+      4,
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      5,
+      5,
+      2047
+    ]
+  },
+  {
+    "id": "init-refused",
+    "inputs": [
+      5,
+      1,
+      2,
+      3,
+      4,
+      0
+    ],
+    "deny_allocation": 0,
+    "words": [
+      1,
+      0,
+      0,
+      0
+    ]
+  }
+]
