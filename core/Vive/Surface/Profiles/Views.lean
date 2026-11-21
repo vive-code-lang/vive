@@ -12,6 +12,59 @@ private def forwardingView (g : Graph) (u : ModuleFacts) (kind : String) (f : Fu
   return name.text.contains '.' && target.decl.isPublic && target.defined && (v.roots kind target).any fun param =>
     (param.mode == .view || (kind == "Bytes" && param.mode == .edit)) && !bindings.any (·.1.text == param.name.text)
 
+/-- A complete entry-rooted acyclic byte graph may contain exactly one
+    import-free provider-owning library. Every function outside that library
+    must have an ordinary Source statement body. Within the library, every
+    function must have either an ordinary Source statement body or a private,
+    explicitly typed, nongeneric readonly-byte provider prototype. The library
+    must expose an ordinarily defined public function with an incoming builtin
+    Bytes view/edit root, and so must the entry. Domain/value-only
+    dependencies require no artificial byte API. Records, resources, host
+    carriers, Words carriers, projections, operation units and static
+    forwarding stay outside this profile, including unused declarations. -/
+private def byteProviderLeafDAG (g : Graph) : Bool := Id.run do
+  let excluded := g.units.any fun u =>
+    !u.resources.isEmpty || u.records || u.projections || u.hasHost ||
+    u.operations || u.hasView "Words" ||
+    u.functions.any fun f => match f.fn.body with
+      | .forwarding .. => true
+      | .operation .. => true
+      | _ => false
+  if excluded then return false
+  let leaves := g.units.filter fun u =>
+    u.functions.any fun f => f.external &&
+      (match f.fn.body with | .signature => true | _ => false)
+  if leaves.size != 1 then return false
+  let leaf := leaves[0]!
+  unless leaf.source.imports.isEmpty do return false
+  for u in g.units do
+    for f in u.functions do
+      if u.path == leaf.path && f.external then
+        match f.fn.body with
+        | .signature => pure ()
+        | _ => return false
+        unless !f.decl.isPublic do return false
+        unless f.fn.typeParameters.isEmpty do return false
+        unless f.fn.effects.isNone do return false
+        unless f.fn.params.all (·.type.isSome) do return false
+        unless f.fn.result.isSome do return false
+        let roots := leaf.roots "Bytes" f
+        if roots.isEmpty then return false
+        for p in f.fn.params do
+          let isBytesRoot := roots.any (·.name.text == p.name.text)
+          if isBytesRoot then
+            unless p.mode == .view do return false
+          else
+            unless p.mode == .value do return false
+      else
+        unless f.defined do return false
+  unless leaf.functions.any fun f => f.defined && publicRoot leaf "Bytes" f do
+    return false
+  let some top := g.root? | return false
+  unless top.functions.any fun f => f.defined && publicRoot top "Bytes" f do
+    return false
+  return true
+
 /-- In an ordinary Source DAG, the entry must expose an incoming root. When a
     module involves an external provider, only the supported direct library
     boundary grants access; a private or literal-bound root does not. -/
@@ -22,7 +75,8 @@ private def graphViews (g : Graph) (kind : String) (allowRecords ordinary : Bool
   for u in g.units do
     if !u.resources.isEmpty || u.projections || u.hasHost then bad
     if kind == "Bytes" && u.viewOutsideParameters "Bytes" then bad
-  if ordinary && g.sourceBodies allowRecords then
+  if ordinary &&
+      (g.sourceBodies allowRecords || (kind == "Bytes" && byteProviderLeafDAG g)) then
     let some top := g.root? | bad
     unless top.functions.any (publicRoot top kind) do bad
   else
@@ -82,6 +136,7 @@ private def checkWordForwarding (g : Graph) : Except String Unit := do
 
 def byteGraph (g : Graph) (site : ModuleFacts × Site) : Except String Unit :=
   graphViews g "Bytes" true true site (if g.sourceBodies true then "Source byte modules require complete rooted acyclic authority" else
+    if byteProviderLeafDAG g then "provider-backed byte modules require rooted Source authority and one private readonly provider leaf" else
     "count/Bytes modules require complete two-module client/library authority")
 
 def wordCounts (g : Graph) (site : ModuleFacts × Site) : Except String Unit := do
