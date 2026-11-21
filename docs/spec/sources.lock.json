@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "7cf79cfedc9c517e3f292748936a046a49b5e964",
+  "reviewed_commit": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3571,8 +3571,11 @@
       "path": "surface/tests/stdlib/vector-edits/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/deque-edits/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review checked word map capacity and clearing via the retained edit frames"
+  "review_reason": "Review checked deque edits via the retained ring frames"
 }

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.335 / contract 347.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.336 / contract 348.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,28 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-040"></a>
+**S-LIBRARY-040 - Checked deque edit verbs.** The ordinary deque facade MAY
+bind `swap(edit deq:Deque,left:Count,right:Count)`,
+`remove(edit deq:Deque,index:Count)->Result[Value,Empty]` and
+`insert(edit deq:Deque,index:Count,item:Value)->Result[Done,Refused]` to the
+checked `deque_swap[word]`, `deque_remove[word]` and `deque_insert[word]`
+frames. Mapping MUST retain the exact Deque and the scalar snapshots on both
+ordinary exits. Swap exchanges two logical residents without moving the ring
+head or allocating; it refuses when either index is outside the live length
+before any mutation and treats an equal-index request as a no-op success.
+Remove preserves order by shifting the hole toward the nearer endpoint,
+advancing the head when the prefix moves, and publishes the displaced value
+or Empty. Insert refuses an index beyond the end before growing or moving any
+resident and retains the item and the deque on refusal. Core names the
+formals left, right, index and item; scalar matching is by name.
+
+The push, pop, lookup, reservation and release contracts remain unchanged.
+No public loan, new provider adapter or Core ABI change is introduced. See
+the [qualification](../tests/stdlib/deque-edits/QUALIFIED.md) for the finite
+swap, removal-branch, refused-insert, accepted-insert, composition, guard and
+refusal evidence.
 
 <a id="s-library-039"></a>
 **S-LIBRARY-039 - Checked vector edit verbs.** The ordinary vector facade MAY

@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 336 / contract 348 - checked deque edit verbs
+
+S-LIBRARY-040 adds `std.deque.swap`, `std.deque.remove` and
+`std.deque.insert` for concrete word deques. Swap exchanges two logical
+residents without moving the ring head or allocating, refusing out-of-range
+indices before any mutation and treating equal indices as a no-op success;
+remove preserves order by shifting the hole toward the nearer endpoint and
+returns the displaced value or Empty; insert refuses an index beyond the end
+before growing or moving any resident and retains the item and deque on
+refusal. Core names the formals left, right, index and item; scalar matching
+is by name. The adopted bindings add no Core or ABI requirement. The
+[qualification](../../surface/tests/stdlib/deque-edits/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 335 / contract 347 - checked vector edit verbs
 
 S-LIBRARY-039 adds `std.vector.swap`, `std.vector.clear` and
@@ -6089,3 +6103,5 @@ Interface review at `75f53de11da83fd7313855d327c2963b0a1ef663`: Review copied wo
 Interface review at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`: Review checked word map membership and emptiness via the retained probe and view frames
 
 Interface review at `7cf79cfedc9c517e3f292748936a046a49b5e964`: Review checked word map capacity and clearing via the retained edit frames
+
+Interface review at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`: Review checked deque edits via the retained ring frames

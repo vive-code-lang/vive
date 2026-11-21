@@ -133,7 +133,8 @@
     "Checked word-map capacity verbs reserve, shrink_to and shrink_to_fit rehash with retained contents and refusal (S-LIBRARY-036).",
     "Checked word-map clearing drains every resident without allocation, retains the backing and leaves the map reusable (S-LIBRARY-037).",
     "Checked deque capacity reservation reserve and reserve_exact rehash with the identical ring preserved on refusal (S-LIBRARY-038).",
-    "Checked vector edit verbs swap, clear and truncate refuse out-of-range indices and retain the backing (S-LIBRARY-039)."
+    "Checked vector edit verbs swap, clear and truncate refuse out-of-range indices and retain the backing (S-LIBRARY-039).",
+    "Checked deque edit verbs swap, remove and insert preserve ring order and retain the deque on refusal (S-LIBRARY-040)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -146,9 +147,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "7cf79cfedc9c517e3f292748936a046a49b5e964",
+  "reviewed_core_revision": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Continue the facade survey frontier within Surface ownership: the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders (byte_equal, byte_compare, ascii_prefix_length, search lower/upper bounds), and the deque facade continues with its wider admissible set (swap, remove, insert, rotate, clear, truncate) after the vector precedent. Deque shrink verbs remain provider-gated: deque_shrink.vive sits outside the supplied --core-library graph and would need a supply/qualification decision.",
+  "next_milestone": "Continue the facade survey frontier within Surface ownership: the deque facade completes its admissible set with rotate_left/rotate_right, make_contiguous, swap_remove_front/back, clear and truncate, then the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders (byte_equal, byte_compare, ascii_prefix_length, search lower/upper bounds). Deque shrink verbs remain provider-gated: deque_shrink.vive sits outside the supplied --core-library graph and would need a supply/qualification decision.",
   "milestones": [
     {
       "id": "S0",
@@ -306,15 +307,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.335",
-    "contract_revision": 347,
+    "edition": "0.1-draft.336",
+    "contract_revision": 348,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "7cf79cfedc9c517e3f292748936a046a49b5e964",
+    "reviewed_core_revision": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -852,7 +853,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "Continue the facade survey frontier within Surface ownership: the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders (byte_equal, byte_compare, ascii_prefix_length, search lower/upper bounds), and the deque facade continues with its wider admissible set (swap, remove, insert, rotate, clear, truncate) after the vector precedent. Deque shrink verbs remain provider-gated: deque_shrink.vive sits outside the supplied --core-library graph and would need a supply/qualification decision."
+      "Continue the facade survey frontier within Surface ownership: the deque facade completes its admissible set with rotate_left/rotate_right, make_contiguous, swap_remove_front/back, clear and truncate, then the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders (byte_equal, byte_compare, ascii_prefix_length, search lower/upper bounds). Deque shrink verbs remain provider-gated: deque_shrink.vive sits outside the supplied --core-library graph and would need a supply/qualification decision."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -918,6 +919,14 @@
       "focused_methods": 16,
       "reference_observations": 12,
       "native_observations": 36
+    },
+    "latest_deque_edits": {
+      "status": "qualified",
+      "implementation_revision": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
+      "guide": "surface/tests/stdlib/deque-edits/QUALIFIED.md",
+      "focused_methods": 16,
+      "reference_observations": 14,
+      "native_observations": 42
     }
   },
   "history": {

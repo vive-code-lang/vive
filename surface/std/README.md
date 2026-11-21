@@ -15,7 +15,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.be](be.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Big-endian `read`, `write` |
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting, `swap`/`clear`/`truncate` edits with the backing retained |
-| [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries, `reserve`/`reserve_exact` rehash with the identical ring preserved on refusal, and release, copied `get` |
+| [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries, `reserve`/`reserve_exact` rehash with the identical ring preserved on refusal, `swap`/`remove`/`insert` edits in logical order, and release, copied `get` |
 | [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `contains`, `is_empty`, `reserve`, `shrink_to`, `shrink_to_fit`, `clear`, `release` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
@@ -210,6 +210,16 @@ map never shrinks and a fitting request rehashes onto the backing it already
 has without allocating. Contents survive every rehash, and a refusal retains
 the map and its contents. See the
 [capacity qualification](../tests/stdlib/hashmap-capacity/QUALIFIED.md).
+
+`swap(edit deq,left,right)` exchanges two logical residents without moving
+the ring head or allocating, refusing out-of-range indices before any
+mutation and treating equal indices as a no-op success. `remove(edit
+deq,index)` preserves order by shifting the hole toward the nearer endpoint
+and returns the displaced value or Empty. `insert(edit deq,index,item)`
+refuses an index beyond the end before growing or moving any resident and
+retains the item and deque on refusal. Core names the formals left, right,
+index and item; scalar matching is by name. See the
+[deque edit qualification](../tests/stdlib/deque-edits/QUALIFIED.md).
 
 `reserve(edit deq,additional)` grows the ring before insertion and
 `reserve_exact(edit deq,additional)` lands on the exact required count; the

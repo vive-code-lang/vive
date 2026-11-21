@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.335",
+  "edition": "0.1-draft.336",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 347,
-  "core_reviewed_commit": "7cf79cfedc9c517e3f292748936a046a49b5e964",
+  "contract_revision": 348,
+  "core_reviewed_commit": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -15431,6 +15431,23 @@
         "reference_observations": 12,
         "native_observations": 36,
         "independent_histories": 6
+      }
+    },
+    "deque_edits": {
+      "rule": "S-LIBRARY-040",
+      "status": "qualified",
+      "implementation_revision": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/deque-edits/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/deque-edits/CASES.json",
+      "library": "surface/std/deque.vive",
+      "core_library": "core/std/owned_deque.vive",
+      "scope": "Checked concrete deque edit verbs via the existing Core ring operations. Swap exchanges two logical residents without moving the ring head or allocating, refusing out-of-range indices before any mutation and treating equal indices as a no-op success; remove preserves order by shifting the hole toward the nearer endpoint and returns the displaced value or Empty; insert refuses an index beyond the end before growing or moving any resident and retains the item and deque on refusal.",
+      "checks": {
+        "focused_methods": 16,
+        "reference_observations": 14,
+        "native_observations": 42,
+        "independent_histories": 7
       }
     },
     "resident_scalar_reference_inputs": {

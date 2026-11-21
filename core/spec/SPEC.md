@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.335 / contract 347.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.336 / contract 348.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2553,6 +2553,13 @@ separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
+Surface [S-LIBRARY-040](../../surface/spec/SPEC.md#s-library-040) maps checked
+deque edit verbs to existing `deque_swap[word]`, `deque_remove[word]` and
+`deque_insert[word]`. Its checked frames retain the editable deque and the
+scalar snapshots on both ordinary exits; remove publishes one fresh word.
+Guard ordering, the nearer-endpoint hole shift and refusal-time ring retention
+use the existing Core implementation and calling convention.
+
 Surface [S-LIBRARY-039](../../surface/spec/SPEC.md#s-library-039) maps checked
 vector edit verbs to existing `vector_swap[word]`, `vector_clear[word]` and
 `vector_truncate[word]`. Its checked frames retain the editable vector and the
@@ -4951,6 +4958,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/hashmap-clearing/application.vive](../../surface/tests/stdlib/hashmap-clearing/application.vive) |
 | [surface/tests/stdlib/deque-reserve/application.vive](../../surface/tests/stdlib/deque-reserve/application.vive) |
 | [surface/tests/stdlib/vector-edits/application.vive](../../surface/tests/stdlib/vector-edits/application.vive) |
+| [surface/tests/stdlib/deque-edits/application.vive](../../surface/tests/stdlib/deque-edits/application.vive) |
 | [surface/tests/stdlib/hashmap/WordPropertyTransport.lean](../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean) |
 <!-- sources:end -->
 
