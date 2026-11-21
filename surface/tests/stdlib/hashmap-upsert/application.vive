@@ -1,0 +1,272 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashmap_upsert_client;
+import std.hashmap as h;
+
+pub sum Report {
+  Complete(h.Value,h.Value,h.Count),
+  InitRefused,
+  GrowRefused(h.Count,h.Count),
+  Unexpected
+}
+
+expect(view map:h.Map,key:h.Key,value:h.Value)->Bool {
+  match h.get(map,key) {
+    Err(_) => { return false; }
+    Ok(actual) => { return actual==value; }
+  }
+}
+
+// Mode 0 step 1: upsert replaces in place; the insert-only duplicate keeps
+// the stored value and reports zero.
+replace(edit map:h.Map,a:h.Key,b:h.Value,c:h.Value)->Report {
+  stored:h.Inserted:=1;
+  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a,c) { Err(_) => { return Unexpected(); } Ok(n) => { stored=n; } }
+  if stored!=0 { return Unexpected(); }
+  if !expect(map,a,b) { return Unexpected(); }
+  match h.upsert(map,a,c) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  if !expect(map,a,c) { return Unexpected(); }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(count) => {
+      if count!=1 { return Unexpected(); }
+      return Complete(c,0,count);
+    }
+  }
+}
+
+// Mode 0 step 2: an absent key gains a second slot without touching the first.
+absent(edit map:h.Map,d:h.Key,e:h.Value)->Report {
+  match h.upsert(map,d,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  if !expect(map,d,e) { return Unexpected(); }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(count) => {
+      if count!=2 { return Unexpected(); }
+      match h.capacity(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(cap) => {
+          if cap!=6 { return Unexpected(); }
+          return Complete(e,0,count);
+        }
+      }
+    }
+  }
+}
+
+// Mode 0 step 3: removal still returns the upserted value and the map keeps
+// the replaced resident.
+removal(edit map:h.Map,d:h.Key,e:h.Value,a:h.Key,c:h.Value)->Report {
+  match h.remove(map,d) {
+    Err(_) => { return Unexpected(); }
+    Ok(removed) => {
+      if removed!=e { return Unexpected(); }
+      match h.get(map,d) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+      if !expect(map,a,c) { return Unexpected(); }
+      match h.len(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(left) => {
+          if left!=1 { return Unexpected(); }
+          return Complete(c,e,left);
+        }
+      }
+    }
+  }
+}
+
+// Mode 1 step 1: the seed key takes its home bucket, a wraps past it, and the
+// later upsert replaces the displaced resident through the wrapped probe.
+wrapped(edit map:h.Map,a:h.Key,b:h.Value,c:h.Value,d:h.Key,e:h.Value)->Report {
+  match h.upsert(map,d,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  stored:h.Inserted:=1;
+  match h.insert(map,a,c) { Err(_) => { return Unexpected(); } Ok(n) => { stored=n; } }
+  if stored!=0 { return Unexpected(); }
+  if !expect(map,a,b) { return Unexpected(); }
+  match h.upsert(map,a,c) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  if !expect(map,a,c) { return Unexpected(); }
+  if !expect(map,d,e) { return Unexpected(); }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(count) => {
+      if count!=2 { return Unexpected(); }
+      match h.capacity(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(cap) => {
+          if cap!=6 { return Unexpected(); }
+          return Complete(c,0,count);
+        }
+      }
+    }
+  }
+}
+
+// Mode 1 step 2: removing the displaced resident closes the wrapped chain and
+// the seed key stays reachable.
+unwrapped(edit map:h.Map,a:h.Key,c:h.Value,d:h.Key,e:h.Value)->Report {
+  match h.remove(map,a) {
+    Err(_) => { return Unexpected(); }
+    Ok(removed) => {
+      if removed!=c { return Unexpected(); }
+      match h.get(map,a) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+      if !expect(map,d,e) { return Unexpected(); }
+      match h.len(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(left) => {
+          if left!=1 { return Unexpected(); }
+          return Complete(c,e,left);
+        }
+      }
+    }
+  }
+}
+
+// Mode 2 step 1: six residents fill the live capacity exactly.
+fill(edit map:h.Map,a:h.Key,b:h.Value)->Report {
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(count) => {
+      if count!=6 { return Unexpected(); }
+      match h.capacity(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(cap) => {
+          if cap!=6 { return Unexpected(); }
+          return Complete(0,0,count);
+        }
+      }
+    }
+  }
+}
+
+// Mode 2 step 2: replacing an existing key at full capacity succeeds without
+// allocation, then the next absent-key upsert grows and, with the growth
+// denied, refuses with every resident intact.
+overflow(edit map:h.Map,at:h.Key,c:h.Value,kept:h.Key,kept_value:h.Value)->Report {
+  match h.upsert(map,at,c) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  if !expect(map,at,c) { return Unexpected(); }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(after) => {
+      if after!=6 { return Unexpected(); }
+      match h.upsert(map,kept+7,c) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+      if !expect(map,kept,kept_value) { return Unexpected(); }
+      if !expect(map,at,c) { return Unexpected(); }
+      if !expect(map,kept+3,kept_value+3) { return Unexpected(); }
+      if !expect(map,kept+5,kept_value+5) { return Unexpected(); }
+      match h.get(map,kept+7) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+      match h.len(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(held) => {
+          if held!=6 { return Unexpected(); }
+          match h.capacity(map) {
+            Err(_) => { return Unexpected(); }
+            Ok(same) => { return GrowRefused(same,held); }
+          }
+        }
+      }
+    }
+  }
+}
+
+// Mode 3: a zero reserve owns no backing, so the first upsert grows and, with
+// that growth denied, refuses while the map stays empty and usable.
+fresh(edit map:h.Map,a:h.Key,b:h.Value)->Report {
+  match h.upsert(map,a,b) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+  match h.get(map,a) { Ok(_) => { return Unexpected(); } Err(_) => {} }
+  match h.len(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(count) => {
+      if count!=0 { return Unexpected(); }
+      match h.capacity(map) {
+        Err(_) => { return Unexpected(); }
+        Ok(cap) => { return GrowRefused(cap,count); }
+      }
+    }
+  }
+}
+
+pub run(mode:h.Count,a:h.Key,b:h.Value,c:h.Value,d:h.Key,e:h.Value)->Report {
+  if mode==0 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        first:=replace(map,a,b,c);
+        second:=absent(map,d,e);
+        report:=removal(map,d,e,a,c);
+        gone:=h.release(map);
+        match first {
+          Complete(_,_,count) => {
+            if count!=1 { return Unexpected(); }
+            match second {
+              Complete(_,_,filled) => {
+                if filled!=2 { return Unexpected(); }
+                return report;
+              }
+              InitRefused => { return Unexpected(); }
+              GrowRefused(_,_) => { return Unexpected(); }
+              Unexpected => { return Unexpected(); }
+            }
+          }
+          InitRefused => { return Unexpected(); }
+          GrowRefused(_,_) => { return Unexpected(); }
+          Unexpected => { return Unexpected(); }
+        }
+      }
+    }
+  }
+  if mode==1 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        first:=wrapped(map,a,b,c,d,e);
+        report:=unwrapped(map,a,c,d,e);
+        gone:=h.release(map);
+        match first {
+          Complete(_,_,count) => {
+            if count!=2 { return Unexpected(); }
+            return report;
+          }
+          InitRefused => { return Unexpected(); }
+          GrowRefused(_,_) => { return Unexpected(); }
+          Unexpected => { return Unexpected(); }
+        }
+      }
+    }
+  }
+  if mode==2 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        first:=fill(map,a,b);
+        report:=overflow(map,a+2,c,a+1,b+1);
+        gone:=h.release(map);
+        match first {
+          Complete(_,_,count) => {
+            if count!=6 { return Unexpected(); }
+            return report;
+          }
+          InitRefused => { return Unexpected(); }
+          GrowRefused(_,_) => { return Unexpected(); }
+          Unexpected => { return Unexpected(); }
+        }
+      }
+    }
+  }
+  if mode==3 {
+    match h.init(0) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=fresh(map,a,b);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  return Unexpected();
+}
