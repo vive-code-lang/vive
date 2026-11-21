@@ -2555,9 +2555,9 @@ No Core operation/checker/IR, generic owning loan or public native Cell ABI is a
 
 Surface [S-LIBRARY-035](../../surface/spec/SPEC.md#s-library-035) maps checked
 word-map membership and emptiness to existing `map_contains[word,word]` and
-`map_is_empty[word,word]`. Its checked frames retain the editable map or the
-borrowed view and the key snapshot on the single ok exit and publish one fresh
-word. Both Core procedures are total with no failure edge; the facade Err arms
+`map_is_empty[word,word]`. The contains frame retains the editable map and the
+key snapshot on its single ok exit; the is_empty frame retains the borrowed
+view. Both publish one fresh word. Both Core procedures are total with no failure edge; the facade Err arms
 are unreachable and carry the singleton Refused(0). Probes request no
 allocation and the existing insertion, growth and calling conventions are
 unchanged.

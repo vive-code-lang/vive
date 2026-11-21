@@ -8331,21 +8331,23 @@ general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 std.hashmap facade MAY bind `contains(edit map:Map,key:Key)->Result[Bool,Refused]`
 to the checked `map_contains[word,word]` frame and
 `is_empty(view map:Map)->Result[Bool,Refused]` to `map_is_empty[word,word]`.
-Mapping MUST retain the exact Map and the Key snapshot. Both queries are total
+The contains mapping MUST retain the exact Map and the Key snapshot on its
+single ok exit; the is_empty mapping MUST retain the borrowed map view. Both queries are total
 on their single ok exit: contains reports the probe outcome as Bool(1) for a
 present key and Bool(0) for an absent key; is_empty reports whether the map
 holds no resident. The declared Err arms are unreachable for these checked
 word bindings and carry the exact singleton Refused(0), matching the vacuous
 refusal arms of len and capacity. contains declares its owned map editable
 because the retained Core probe binding requires it, while is_empty borrows a
-view. A probe requests no allocation.
+view. A probe requests no allocation. The caller may reuse the original scalar key
+and the map after either outcome.
 
 The insert-only duplicate, upsert, lookup and removal contracts remain
 unchanged. No public loan, new provider adapter or Core ABI change is
 introduced. See the
 [qualification](../tests/stdlib/hashmap-membership/QUALIFIED.md) for the
 finite lifecycle, wrapped-chain, filled-capacity, boundary, refusal,
-growth-rehash and post-backshift evidence.
+growth-rehash evidence.
 
 <a id="s-library-034"></a>
 **S-LIBRARY-034 - Copied word-map upsert.** The ordinary std.hashmap facade
