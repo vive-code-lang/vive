@@ -1,0 +1,195 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module deque_reserve_client;
+import std.deque as deque;
+
+pub domain Mode = 0..5;
+
+pub sum Report {
+  Complete(deque.Count,deque.Count,deque.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Mode 0: four residents fill the initial four-slot ring exactly, two front
+// pops advance the head and two pushes wrap it, so the ring straddles its
+// physical end. Reserving two more seats forces a reallocation onto eight
+// slots; every resident stays readable in logical order across both moved
+// runs, and a later push lands in the larger ring without another growth.
+grows(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Count)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+11) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+2; } }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+11 { return Unexpected(); } evidence=evidence+4; } }
+  match deque.pop_front(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+11 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.push_back(deq,third+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.reserve(deq,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+64; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=8 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+11 { return Unexpected(); } evidence=evidence+256; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+11 { return Unexpected(); } evidence=evidence+512; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+21 { return Unexpected(); } evidence=evidence+1024; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+2048; } }
+  match deque.push_back(deq,fourth+31) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4096; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=5 { return Unexpected(); } evidence=evidence+8192; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=8 { return Unexpected(); } evidence=evidence+16384; } }
+  return Complete(5,8,evidence);
+}
+
+// Mode 1: four residents fill the four-slot ring, then a huge additional
+// count trips the reserve capacity guard: len + additional passes two to the
+// sixty-third, so the guard refuses before any capacity rounding or
+// allocation and the identical ring, its residents and its live limit
+// survive untouched.
+refused_growth(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Count)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+21) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+2; } }
+  match deque.reserve(deq,extra) { Err(_) => { evidence=evidence+4; } Ok(_) => { return Unexpected(); } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+21 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+21 { return Unexpected(); } evidence=evidence+64; } }
+  return Complete(4,4,evidence);
+}
+
+// Mode 2: two residents ask reserve_exact for five more seats. The required
+// capacity is seven, which the rounding policy would never reach from four
+// slots (it doubles to eight), so the exact request is the only way to land
+// on seven. The contents survive the move and later pushes fit without
+// another growth, keeping the exact target as the reported capacity.
+reserve_exact_target(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Count)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+31) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+31) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+2; } }
+  match deque.reserve_exact(deq,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=7 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+31 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+31 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.push_back(deq,third+31) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+64; } }
+  match deque.push_back(deq,fourth+31) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+128; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+256; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=7 { return Unexpected(); } evidence=evidence+512; } }
+  return Complete(4,7,evidence);
+}
+
+// Mode 3: a full four-slot ring reserves zero additional seats, which fits
+// the live limit exactly and returns without allocating; after one back pop
+// a one-seat request also fits the unchanged backing. Both requests leave
+// the residents, the length and the capacity untouched.
+reserve_noop(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Count)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+41) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.reserve(deq,0) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+4; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+41 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.get(deq,2) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=third+41 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.pop_back(deq) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+41 { return Unexpected(); } evidence=evidence+64; } }
+  match deque.reserve(deq,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+128; } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=3 { return Unexpected(); } evidence=evidence+256; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+512; } }
+  return Complete(3,4,evidence);
+}
+
+// Mode 4: the exact-request edges. At a full four-slot ring reserve_exact
+// with zero additional already fits and returns without allocating; with a
+// maximum additional the wrapped required count falls below the live length,
+// so the len guard refuses before any allocation. The ring, its residents
+// and its capacity survive both edges unchanged.
+reserve_exact_edges(edit deq:deque.Deque,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Count)->Report {
+  evidence:deque.Count:=0;
+  match deque.push_back(deq,first+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,second+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,third+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.push_back(deq,fourth+51) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } evidence=evidence+1; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+2; } }
+  match deque.reserve_exact(deq,0) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4; } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+8; } }
+  match deque.get(deq,0) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=first+51 { return Unexpected(); } evidence=evidence+16; } }
+  match deque.get(deq,3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=fourth+51 { return Unexpected(); } evidence=evidence+32; } }
+  match deque.reserve_exact(deq,extra) { Err(_) => { evidence=evidence+64; } Ok(_) => { return Unexpected(); } }
+  match deque.len(deq) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } } }
+  match deque.capacity(deq) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=4 { return Unexpected(); } evidence=evidence+128; } }
+  match deque.get(deq,1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=second+51 { return Unexpected(); } evidence=evidence+256; } }
+  return Complete(4,4,evidence);
+}
+
+pub run(mode:Mode,first:deque.Value,second:deque.Value,third:deque.Value,fourth:deque.Value,extra:deque.Count)->Report {
+  if mode==0 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=grows(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==1 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=refused_growth(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==2 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=reserve_exact_target(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==3 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=reserve_noop(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==4 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        report:=reserve_exact_edges(queue,first,second,third,fourth,extra);
+        gone:=deque.release(queue);
+        return report;
+      }
+    }
+  }
+  if mode==5 {
+    match deque.init(4) {
+      Err(_) => { return InitRefused(); }
+      Ok(queue) => {
+        gone:=deque.release(queue);
+        return Unexpected();
+      }
+    }
+  }
+  return Unexpected();
+}
