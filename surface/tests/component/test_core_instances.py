@@ -57,10 +57,17 @@ class CoreInstances(unittest.TestCase):
                            ('finish', ('Item',)), ('finish<word>', ('word',))]:
             with self.subTest(name=name, args=args), self.assertRaises((Diagnostic, RuntimeError)):
                 bind(name=name, arguments=args)
-        for field in ('keyParams', 'orderParams'):
-            data = interface(); data['procedures'][0][field] = ['T']
-            with self.subTest(field=field), self.assertRaises((Diagnostic, RuntimeError)):
-                bind(data)
+        # Order-constrained families still require a separate binding. A key
+        # bound over a word actual is discharged at selection since
+        # fc7e54717: word trivially satisfies the key bound, so the
+        # key-parameterized procedure binds as an ordinary word library.
+        data = interface(); data['procedures'][0]['orderParams'] = ['T']
+        with self.subTest(field='orderParams'), self.assertRaises((Diagnostic, RuntimeError)):
+            bind(data)
+        data = interface(); data['procedures'][0]['keyParams'] = ['T']
+        instance = bind(data)
+        self.assertEqual(instance['callee'], 'finish<word>')
+        self.assertEqual(instance['formals'][0]['ty'], {'kind': 'buffer', 'element': {'kind': 'word'}})
 
     def test_nonterminal_or_borrowed_owner_refuses(self):
         for field, value in [('ok', True), ('err', True), ('entry', False),
