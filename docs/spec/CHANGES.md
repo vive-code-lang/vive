@@ -6064,3 +6064,5 @@ Interface review at `2961679cdde49fa1cd9f4226903c9b714190d164`: Review copied wo
 Interface review at `75f53de11da83fd7313855d327c2963b0a1ef663`: Review copied word map upsert via the retained edit frame and independent map histories
 
 Interface review at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`: Review checked word map membership and emptiness via the retained probe and view frames
+
+Interface review at `7cf79cfedc9c517e3f292748936a046a49b5e964`: Review checked word map capacity and clearing via the retained edit frames

@@ -144,7 +144,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
+  "reviewed_core_revision": "7cf79cfedc9c517e3f292748936a046a49b5e964",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "The facade one-line frontier is exhausted: the remaining owned_hash_map provider surface (entry tickets, iterators, drain resources, loan-input entry removals and ref-returning key/value pairs) needs binder mechanisms that belong to the Core owner. Surface next: coordinate the mechanism-slice decision with Jeff's team per the work-ownership protocol; no further std.hashmap forwarder slices are planned unilaterally.",
   "milestones": [
@@ -312,7 +312,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
+    "reviewed_core_revision": "7cf79cfedc9c517e3f292748936a046a49b5e964",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"

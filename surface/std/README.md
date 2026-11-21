@@ -208,7 +208,8 @@ still fits the target; an empty map may drop to no backing at all, and any
 nonempty backing keeps at least eight buckets (live capacity six), so a small
 map never shrinks and a fitting request rehashes onto the backing it already
 has without allocating. Contents survive every rehash, and a refusal retains
-the map and its contents. See the capacity qualification when it lands.
+the map and its contents. See the
+[capacity qualification](../tests/stdlib/hashmap-capacity/QUALIFIED.md).
 
 `clear(edit map)` drains every resident without requesting allocation, keeps
 the backing and its usable capacity, and leaves the map reusable. Its declared

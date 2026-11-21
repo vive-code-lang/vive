@@ -12,8 +12,8 @@ eight-bucket floor with a surviving value, an absent key, the post-shrink
 length and capacity verified; mode 3 reserves onto sixteen buckets and has the
 shrink replacement allocation denied, leaving the grown table, its residents,
 their values and its live limit intact; mode 4 issues two shrink requests at
-or above the live limit, which recompute the current backing without
-allocating; the final history refuses the initial allocation. The evidence
+or above the live limit, which Core returns from without allocating; the
+final history refuses the initial allocation. The evidence
 mask in each tuple is mode-local.
 
 | Check | Actual exit and scope |

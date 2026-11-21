@@ -5,10 +5,10 @@ Five independent [histories](CASES.json) run through the ordinary public
 owned map per mode: mode 0 clears a small table and reinserts into the
 retained backing; mode 1 clears after a growth rehash and shows the larger
 capacity is retained across the drain and reused; mode 2 clears an already
-empty map without changing anything; mode 3 clears full-word boundary keys
-and restores them; the final history refuses the initial allocation and is
-the packet's only refusal history, because the Core drain requests no
-allocation and the clear Err arm is unreachable for this binding. The third
+empty map without changing anything; mode 3 is the packet's only refusal
+history - the initial allocation is denied, since the Core drain requests no
+allocation and the clear Err arm is unreachable for this binding; mode 4
+clears full-word boundary keys and restores them. The third
 tuple word is the post-clear live capacity.
 
 | Check | Actual exit and scope |

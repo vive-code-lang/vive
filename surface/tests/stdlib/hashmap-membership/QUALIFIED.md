@@ -1,6 +1,6 @@
 # Checked word-map membership and emptiness
 
-Five independent [histories](CASES.json) run through the ordinary public
+Six independent [histories](CASES.json) run through the ordinary public
 [Source client](application.vive). The client is mode-dispatched and keeps one
 owned map per mode: mode 0 walks the membership lifecycle from an empty map
 through an empty-map miss, a present hit, an absent miss, removal and restored
@@ -12,7 +12,10 @@ initial allocation; the sixth grows the table through a seventh upsert, probes
 membership after the rehash, removes a displaced resident and probes its
 successor. The removed resident's successor slot is vacant, so the successor
 probe hits by ordinary probing and no backshift move occurs; the history
-demonstrates growth-rehash survival, not the backshift path. Both queries are total on their single ok exit: contains
+demonstrates growth-rehash survival, not the backshift path. The frozen case
+name `growth-and-backshift-membership` predates that correction; renaming the
+frozen fixture would require re-qualification, so the name is a known
+deliberate residue covered by this receipt. Both queries are total on their single ok exit: contains
 reports the probe outcome as Bool and never refuses; is_empty mirrors the len
 refusal channel while `map_is_empty` always answers. The declared Err arms are
 unreachable for these checked word bindings; they exist because the ordinary

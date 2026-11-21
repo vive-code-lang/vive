@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
+  "reviewed_commit": "7cf79cfedc9c517e3f292748936a046a49b5e964",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3568,5 +3568,5 @@
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review checked word map membership and emptiness via the retained probe and view frames"
+  "review_reason": "Review checked word map capacity and clearing via the retained edit frames"
 }
