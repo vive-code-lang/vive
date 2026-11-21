@@ -19,6 +19,13 @@ pub reserve_exact(edit deq:Deque,additional:Count)->Result[Done,Refused] = deque
 pub swap(edit deq:Deque,left:Count,right:Count)->Result[Done,Refused] = deque_swap[word];
 pub remove(edit deq:Deque,index:Count)->Result[Value,Empty] = deque_remove[word];
 pub insert(edit deq:Deque,index:Count,item:Value)->Result[Done,Refused] = deque_insert[word];
+pub swap_remove_front(edit deq:Deque,index:Count)->Result[Value,Empty] = deque_swap_remove_front[word];
+pub swap_remove_back(edit deq:Deque,index:Count)->Result[Value,Empty] = deque_swap_remove_back[word];
+pub rotate_left(edit deq:Deque,count:Count)->Result[Done,Refused] = deque_rotate_left[word];
+pub rotate_right(edit deq:Deque,count:Count)->Result[Done,Refused] = deque_rotate_right[word];
+pub make_contiguous(edit deq:Deque)->Result[Done,Refused] = deque_make_contiguous[word];
+pub truncate(edit deq:Deque,length:Count)->Result[Done,Refused] = deque_truncate[word];
+pub clear(edit deq:Deque)->Result[Done,Refused] = deque_clear[word];
 pub release(take deq:Deque)->Result[Done,Done] = deque_drop[word];
 
 resource DequeWord;

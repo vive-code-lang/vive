@@ -15,6 +15,7 @@ LIBRARY = ROOT/'surface/std/deque.vive'
 PACKET = ROOT/'surface/tests/stdlib/deque'
 RESERVE = ROOT/'surface/tests/stdlib/deque-reserve'
 EDITS = ROOT/'surface/tests/stdlib/deque-edits'
+REMAINDER = ROOT/'surface/tests/stdlib/deque-remainder'
 CORE = ROOT/'core/std/owned_deque.vive'
 CALLER = '''module deque_client;
 import std.deque as d;
@@ -67,12 +68,11 @@ class StandardDeque(unittest.TestCase):
         frozen = load(PACKET/'std/deque.vive', self.library)
         checked = load(LIBRARY, self.library)
         api = checked.api()
-        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact', 'swap', 'remove', 'insert'}
+        names = {'init', 'push_front', 'push_back', 'pop_front', 'pop_back', 'len', 'capacity', 'release', 'reserve', 'reserve_exact', 'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear'}
         self.assertEqual(set(api['functions']), names | {'get'})
-        # The frozen candidate packet predates reserve, reserve_exact, swap,
-        # remove and insert; their shapes are pinned individually in their
-        # slice tests.
-        for name in names - {'reserve', 'reserve_exact', 'swap', 'remove', 'insert'}:
+        # The frozen candidate packet predates the later members; their
+        # shapes are pinned individually in their slice tests.
+        for name in names - {'reserve', 'reserve_exact', 'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear'}:
             self.assertEqual(checked.api(name), frozen.api(name))
         self.assertEqual(api['resources'], ['std.deque.Deque'])
         for name in ('Count', 'Value'):
@@ -80,7 +80,7 @@ class StandardDeque(unittest.TestCase):
         for name in ('Done', 'Refused', 'Empty'):
             self.assertEqual(api['domains']['std.deque.'+name], [0,0])
         bindings = checked.observation['providers']
-        for name in names - {'swap', 'remove', 'insert'}:
+        for name in names - {'swap', 'remove', 'insert', 'swap_remove_front', 'swap_remove_back', 'rotate_left', 'rotate_right', 'make_contiguous', 'truncate', 'clear'}:
             fn = api['functions'][name]
             parameters = [['cap', 'std.deque.Count']] if name == 'init' else [['deq', 'std.deque.Deque']]
             if name.startswith('push_'): parameters.append(['item', 'std.deque.Value'])
@@ -239,6 +239,78 @@ class StandardDeque(unittest.TestCase):
                     self.assertIn('call deque_remove<word> ', core)
                     self.assertIn('call deque_insert<word> ', core)
                     target = self.directory/('edits-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+
+
+    def test_remainder_verbs_rotate_swap_remove_truncate_and_clear(self):
+        checked = load(LIBRARY, self.library)
+        expected = {
+            'swap_remove_front': ('deque_swap_remove_front<word>', [0,1], [['deq','std.deque.Deque'], ['index','std.deque.Count']]),
+            'swap_remove_back': ('deque_swap_remove_back<word>', [0,1], [['deq','std.deque.Deque'], ['index','std.deque.Count']]),
+            'rotate_left': ('deque_rotate_left<word>', [0,1], [['deq','std.deque.Deque'], ['count','std.deque.Count']]),
+            'rotate_right': ('deque_rotate_right<word>', [0,1], [['deq','std.deque.Deque'], ['count','std.deque.Count']]),
+            'make_contiguous': ('deque_make_contiguous<word>', [0], [['deq','std.deque.Deque']]),
+            'truncate': ('deque_truncate<word>', [0,1], [['deq','std.deque.Deque'], ['length','std.deque.Count']]),
+            'clear': ('deque_clear<word>', [0], [['deq','std.deque.Deque']]),
+        }
+        for name, (callee, inputs, parameters) in expected.items():
+            fn = checked.api(name)['functions'][name]
+            self.assertEqual(fn['parameters'], parameters)
+            self.assertEqual(fn['access'], {'deq':'edit'})
+            if name.startswith('swap_remove'):
+                self.assertEqual(fn['result'], {'Result':['std.deque.Value','std.deque.Empty']})
+            else:
+                self.assertEqual(fn['result'], {'Result':['std.deque.Done','std.deque.Refused']})
+            self.assertTrue(fn['surface_only'])
+            plan = checked.observation['providers'][name]
+            self.assertEqual(plan['callee'], callee)
+            self.assertEqual(plan['inputs'], inputs)
+            if name.startswith('swap_remove'):
+                self.assertEqual(plan['ok'], {'outputs':[2],'singleton':None})
+            else:
+                self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
+            self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+            for formal in plan['formals']:
+                if formal['entry']:
+                    self.assertTrue(formal['entry'] and formal['ok'] and formal['err'])
+                else:
+                    self.assertFalse(formal['entry'] or formal['err'])
+                    self.assertTrue(formal['ok'])
+            with self.assertRaises(Diagnostic) as caught:
+                export(checked, name)
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((REMAINDER/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
+                 'elements_held':0, 'fault':None} for case in cases]
+        def interpreter_stack():
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/deque.vive')
+            shutil.copy2(REMAINDER/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    for callee in ('call deque_swap_remove_front<word> ', 'call deque_swap_remove_back<word> ',
+                                   'call deque_rotate_left<word> ', 'call deque_rotate_right<word> ',
+                                   'call deque_make_contiguous<word> ', 'call deque_truncate<word> ',
+                                   'call deque_clear<word> '):
+                        self.assertIn(callee, core)
+                    target = self.directory/('remainder-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
                     result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
