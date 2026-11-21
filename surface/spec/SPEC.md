@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.329 / contract 341.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2961679cdde49fa1cd9f4226903c9b714190d164`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.330 / contract 342.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `75f53de11da83fd7313855d327c2963b0a1ef663`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,26 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-034"></a>
+**S-LIBRARY-034 - Copied word-map upsert.** The ordinary std.hashmap facade
+MAY bind `upsert(edit map:Map,key:Key,value:Value)->Result[Done,Refused]` to the
+checked `map_put[word,word]` frame. Mapping MUST retain the exact Map and the
+snapshots of Key and Value on both ordinary exits. Success returns the exact
+singleton Done(0); refusal returns the exact singleton Refused(0). A present
+key is replaced in place and the stored count is preserved; an absent key
+inserts one new resident. A refusal retains the original map contents, key and
+value. The caller may reuse the original scalar key, value and map after
+either outcome.
+
+A replacement preserves the usable capacity without allocation; an absent-key
+insertion follows the existing map_insert growth and refusal policy. The
+insert-only duplicate contract of S-LIBRARY-032 and the lookup and removal
+contracts remain unchanged; upsert never reports whether the key was present.
+No public loan, new provider adapter or Core ABI change is introduced. See the
+[qualification](../tests/stdlib/hashmap-upsert/QUALIFIED.md) for the finite
+replacement, duplicate-guard, absent-key, full-word-boundary, and
+allocation-refusal evidence.
 
 <a id="s-library-033"></a>
 **S-LIBRARY-033 - Copied word-map removal.** The ordinary std.hashmap facade

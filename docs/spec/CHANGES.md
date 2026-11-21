@@ -1,5 +1,14 @@
 # Specification changes
 
+## Draft 330 / contract 342 - copied word-map upsert
+
+S-LIBRARY-034 adds `std.hashmap.upsert` for concrete word keys and values.
+The existing Core frame retains Map and the key/value snapshots, replaces a
+present key in place, inserts an absent key and returns Done(0) or Refused(0).
+The adopted binding adds no Core or ABI requirement. The
+[qualification](../../surface/tests/stdlib/hashmap-upsert/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 329 / contract 341 - copied word-map removal
 
 S-LIBRARY-033 adds `std.hashmap.remove` for concrete word keys and values.
@@ -6022,3 +6031,5 @@ Interface review at `faa90dc776f957e160a64bde0dfa3552581df5ee`: Review actual-wo
 Interface review at `4243565258b79d4b16ada1530d02487700726494`: Review copied numeric query lifetimes on both Core exits and the retained hash-map lookup controls
 
 Interface review at `2961679cdde49fa1cd9f4226903c9b714190d164`: Review copied word map removal via the retained edit frame and independent map histories
+
+Interface review at `75f53de11da83fd7313855d327c2963b0a1ef663`: Review copied word map upsert via the retained edit frame and independent map histories

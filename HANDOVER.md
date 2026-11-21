@@ -7,6 +7,8 @@ outside this publishable repository.
 
 ## Latest language delivery
 
+Word-map upsert (S-LIBRARY-034) is qualified at Source `75f53de11`, paired D330/C342. It reuses the existing retained edit frame; no compiler, Core or ABI change. Eight focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover in-place replacement with an insert-only duplicate guard, a wrapped-chain displaced replacement with removal after upsert, absent-key insertion with retained peer and capacity, full-word key/value boundaries, initial-allocation refusal, and growth refusal on a filled and on a zero-reserve map. The first frozen-candidate draft returned Unexpected on every success history and its Reference output is retained separately. See the [upsert qualification](surface/tests/stdlib/hashmap-upsert/QUALIFIED.md).
+
 Copied word-map removal (S-LIBRARY-033) is qualified at Source `2961679cd`, paired D329/C341. It uses the existing retained owner frame. Seven focused methods, six Reference observations and 18 native observations pass across both call modes, including ASan+UBSan. Three new histories cover a wrapped probe chain, full-width keys and allocation refusal. The first focused run exits 1 because its generated file was placed one directory too deep for its relative imports. The corrected run and retained failure have separate receipts. See the [removal qualification](surface/tests/stdlib/hashmap-remove/QUALIFIED.md).
 
 S-LOAN-007 adapts one explicit numeric value to a genuine retained readonly
@@ -150,7 +152,7 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Baseline a distinct word-map upsert against Core map_put. Preserve insert-only duplicate behavior and existing lookup/removal contracts; qualify replacement and allocation-refusal histories independently.
+Baseline checked word-map membership and emptiness queries (`std.hashmap.contains`, `std.hashmap.is_empty`) against the existing Core `map_contains` and `map_is_empty` declarations. Confirm genuine hit/miss outcomes on the single ok exit with the unreachable Err arm documented, and preserve the existing insert/upsert/get/remove contracts; freeze independent membership, empty-table, probe-chain and boundary cases first.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at

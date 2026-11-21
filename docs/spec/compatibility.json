@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.329",
+  "edition": "0.1-draft.330",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 341,
-  "core_reviewed_commit": "2961679cdde49fa1cd9f4226903c9b714190d164",
+  "contract_revision": 342,
+  "core_reviewed_commit": "75f53de11da83fd7313855d327c2963b0a1ef663",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -15329,6 +15329,23 @@
         "reference_observations": 6,
         "native_observations": 18,
         "independent_histories": 3
+      }
+    },
+    "word_map_upsert": {
+      "rule": "S-LIBRARY-034",
+      "status": "qualified",
+      "implementation_revision": "75f53de11da83fd7313855d327c2963b0a1ef663",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/hashmap-upsert/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/hashmap-upsert/CASES.json",
+      "library": "surface/std/hashmap.vive",
+      "core_library": "core/std/owned_hash_map.vive",
+      "scope": "Copied concrete word-map upsert via existing retained edit owner mapping. Present keys replace in place; absent keys insert; both ordinary exits return the singleton Done(0) or Refused(0).",
+      "checks": {
+        "focused_methods": 8,
+        "reference_observations": 12,
+        "native_observations": 36,
+        "independent_histories": 6
       }
     },
     "resident_scalar_reference_inputs": {
