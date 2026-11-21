@@ -130,7 +130,8 @@
     "Copied concrete word-map removal preserves Map on both exits and returns Value or Empty (S-LIBRARY-033).",
     "Concrete word-map upsert replaces present keys in place, inserts absent keys and returns Done or Refused (S-LIBRARY-034).",
     "Checked word-map membership and emptiness queries return Bool with unreachable Err arms (S-LIBRARY-035).",
-    "Checked word-map capacity verbs reserve, shrink_to and shrink_to_fit rehash with retained contents and refusal (S-LIBRARY-036)."
+    "Checked word-map capacity verbs reserve, shrink_to and shrink_to_fit rehash with retained contents and refusal (S-LIBRARY-036).",
+    "Checked word-map clearing drains every resident without allocation, retains the backing and leaves the map reusable (S-LIBRARY-037)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -145,7 +146,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Baseline checked word-map clearing (`std.hashmap.clear`) against the existing Core `map_clear` declaration. Confirm a cleared map is empty and reusable, document its unreachable Err arm like the membership queries, and preserve the insert/upsert/lookup/membership/removal and capacity contracts; freeze independent cleared-reuse, cleared-refusal and boundary histories first.",
+  "next_milestone": "The facade one-line frontier is exhausted: the remaining owned_hash_map provider surface (entry tickets, iterators, drain resources, loan-input entry removals and ref-returning key/value pairs) needs binder mechanisms that belong to the Core owner. Surface next: coordinate the mechanism-slice decision with Jeff's team per the work-ownership protocol; no further std.hashmap forwarder slices are planned unilaterally.",
   "milestones": [
     {
       "id": "S0",
@@ -303,8 +304,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.332",
-    "contract_revision": 344,
+    "edition": "0.1-draft.333",
+    "contract_revision": 345,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -849,7 +850,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "Baseline checked word-map clearing (`std.hashmap.clear`) against the existing Core `map_clear` declaration. Confirm a cleared map is empty and reusable, document its unreachable Err arm like the membership queries, and preserve the insert/upsert/lookup/membership/removal and capacity contracts; freeze independent cleared-reuse, cleared-refusal and boundary histories first."
+      "The facade one-line frontier is exhausted: the remaining owned_hash_map provider surface (entry tickets, iterators, drain resources, loan-input entry removals and ref-returning key/value pairs) needs binder mechanisms that belong to the Core owner. Surface next: coordinate the mechanism-slice decision with Jeff's team per the work-ownership protocol; no further std.hashmap forwarder slices are planned unilaterally."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -891,6 +892,14 @@
       "focused_methods": 10,
       "reference_observations": 12,
       "native_observations": 36
+    },
+    "latest_word_map_clearing": {
+      "status": "qualified",
+      "implementation_revision": "75ffcce306a959db32017a820b076ccfc3be476f",
+      "guide": "surface/tests/stdlib/hashmap-clearing/QUALIFIED.md",
+      "focused_methods": 11,
+      "reference_observations": 10,
+      "native_observations": 30
     }
   },
   "history": {

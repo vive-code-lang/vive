@@ -16,7 +16,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting |
 | [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries and release, copied `get` |
-| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `contains`, `is_empty`, `reserve`, `shrink_to`, `shrink_to_fit`, `release` |
+| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `contains`, `is_empty`, `reserve`, `shrink_to`, `shrink_to_fit`, `clear`, `release` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -209,6 +209,11 @@ nonempty backing keeps at least eight buckets (live capacity six), so a small
 map never shrinks and a fitting request rehashes onto the backing it already
 has without allocating. Contents survive every rehash, and a refusal retains
 the map and its contents. See the capacity qualification when it lands.
+
+`clear(edit map)` drains every resident without requesting allocation, keeps
+the backing and its usable capacity, and leaves the map reusable. Its declared
+`Err(Refused(0))` arm is unreachable for this checked word binding, like the
+membership queries.
 
 `contains(edit map,key)` reports whether the key is present as Bool and
 `is_empty(view map)` reports whether the map holds no resident. Both queries

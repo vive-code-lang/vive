@@ -3562,6 +3562,9 @@
       "path": "surface/tests/stdlib/hashmap-capacity/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/hashmap-clearing/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],

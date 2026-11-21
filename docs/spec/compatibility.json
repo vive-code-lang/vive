@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.332",
+  "edition": "0.1-draft.333",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 344,
+  "contract_revision": 345,
   "core_reviewed_commit": "4b4ff06acbf8673ba320c44707a9ce0461ff7403",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15380,6 +15380,23 @@
         "reference_observations": 12,
         "native_observations": 36,
         "independent_histories": 6
+      }
+    },
+    "word_map_clearing": {
+      "rule": "S-LIBRARY-037",
+      "status": "qualified",
+      "implementation_revision": "75ffcce306a959db32017a820b076ccfc3be476f",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/hashmap-clearing/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/hashmap-clearing/CASES.json",
+      "library": "surface/std/hashmap.vive",
+      "core_library": "core/std/owned_hash_map.vive",
+      "scope": "Checked concrete word-map clearing via the existing Core drain. Clearing removes every resident without requesting allocation, retains the backing and its usable capacity, and leaves the map reusable; the declared Err arm is unreachable.",
+      "checks": {
+        "focused_methods": 11,
+        "reference_observations": 10,
+        "native_observations": 30,
+        "independent_histories": 5
       }
     },
     "resident_scalar_reference_inputs": {

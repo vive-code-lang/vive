@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.332 / contract 344.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.333 / contract 345.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,23 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-037"></a>
+**S-LIBRARY-037 - Checked word-map clearing.** The ordinary std.hashmap facade
+MAY bind `clear(edit map:Map)->Result[Done,Refused]` to the checked
+`map_clear[word,word]` frame. Mapping MUST retain the exact Map on its single
+reachable ordinary success exit and return the exact singleton Done(0).
+Clearing removes every resident, retains the backing and its usable capacity,
+and leaves the map reusable without requesting allocation; the declared
+Refused(0) Err arm is unreachable for this checked word binding, matching the
+vacuous arms of len, capacity and the membership queries.
+
+The insert, upsert, lookup, membership and removal contracts remain
+unchanged. No public loan, new provider adapter or Core ABI change is
+introduced. See the
+[qualification](../tests/stdlib/hashmap-clearing/QUALIFIED.md) for the finite
+reuse, growth-retention, empty-map, boundary and initialization-refusal
+evidence.
 
 <a id="s-library-036"></a>
 **S-LIBRARY-036 - Checked word-map capacity management.** The ordinary

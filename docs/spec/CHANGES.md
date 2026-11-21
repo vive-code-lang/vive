@@ -1,5 +1,15 @@
 # Specification changes
 
+## Draft 333 / contract 345 - checked word-map clearing
+
+S-LIBRARY-037 adds `std.hashmap.clear` for concrete word maps. The existing
+Core drain removes every resident without requesting allocation, retains the
+backing and its usable capacity, and leaves the map reusable; the declared
+Err arm is unreachable for this checked word binding. The adopted binding
+adds no Core or ABI requirement. The
+[qualification](../../surface/tests/stdlib/hashmap-clearing/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 332 / contract 344 - checked word-map capacity management
 
 S-LIBRARY-036 adds `std.hashmap.reserve`, `std.hashmap.shrink_to` and
