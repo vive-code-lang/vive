@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.333",
+  "edition": "0.1-draft.334",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 345,
+  "contract_revision": 346,
   "core_reviewed_commit": "7cf79cfedc9c517e3f292748936a046a49b5e964",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
@@ -15397,6 +15397,23 @@
         "reference_observations": 10,
         "native_observations": 30,
         "independent_histories": 5
+      }
+    },
+    "deque_reserve": {
+      "rule": "S-LIBRARY-038",
+      "status": "qualified",
+      "implementation_revision": "e828dff43cf54fd4296775d6db8cad1259f3388b",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/deque-reserve/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/deque-reserve/CASES.json",
+      "library": "surface/std/deque.vive",
+      "core_library": "core/std/owned_deque.vive",
+      "scope": "Checked concrete deque capacity reservation via the existing Core policy. The wrapped addition and the 2^63 ceiling are checked before any rounding or allocation, so refusal returns the identical ring; a fitting request is an allocation-free no-op; reserve_exact lands on the exact required count.",
+      "checks": {
+        "focused_methods": 15,
+        "reference_observations": 12,
+        "native_observations": 36,
+        "independent_histories": 6
       }
     },
     "resident_scalar_reference_inputs": {

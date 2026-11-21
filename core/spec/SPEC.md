@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.333 / contract 345.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.334 / contract 346.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2553,6 +2553,14 @@ separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
+Surface [S-LIBRARY-038](../../surface/spec/SPEC.md#s-library-038) maps checked
+deque capacity reservation to existing `deque_reserve[word]` and
+`deque_reserve_exact[word]`. Its checked frames retain the editable deque and
+the scalar snapshot on both ordinary exits and publish only the singleton
+Done(0) or Refused(0). Guard ordering, the rounded versus exact growth
+targets and refusal-time ring retention use the existing Core implementation
+and calling convention.
+
 Surface [S-LIBRARY-037](../../surface/spec/SPEC.md#s-library-037) maps checked
 word-map clearing to existing `map_clear[word,word]`. Its checked frame
 retains the editable map on its single reachable ordinary exit and publishes
@@ -4934,6 +4942,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [surface/tests/stdlib/hashmap-membership/application.vive](../../surface/tests/stdlib/hashmap-membership/application.vive) |
 | [surface/tests/stdlib/hashmap-capacity/application.vive](../../surface/tests/stdlib/hashmap-capacity/application.vive) |
 | [surface/tests/stdlib/hashmap-clearing/application.vive](../../surface/tests/stdlib/hashmap-clearing/application.vive) |
+| [surface/tests/stdlib/deque-reserve/application.vive](../../surface/tests/stdlib/deque-reserve/application.vive) |
 | [surface/tests/stdlib/hashmap/WordPropertyTransport.lean](../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean) |
 <!-- sources:end -->
 

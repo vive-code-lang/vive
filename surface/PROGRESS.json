@@ -131,7 +131,8 @@
     "Concrete word-map upsert replaces present keys in place, inserts absent keys and returns Done or Refused (S-LIBRARY-034).",
     "Checked word-map membership and emptiness queries return Bool with unreachable Err arms (S-LIBRARY-035).",
     "Checked word-map capacity verbs reserve, shrink_to and shrink_to_fit rehash with retained contents and refusal (S-LIBRARY-036).",
-    "Checked word-map clearing drains every resident without allocation, retains the backing and leaves the map reusable (S-LIBRARY-037)."
+    "Checked word-map clearing drains every resident without allocation, retains the backing and leaves the map reusable (S-LIBRARY-037).",
+    "Checked deque capacity reservation reserve and reserve_exact rehash with the identical ring preserved on refusal (S-LIBRARY-038)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -146,7 +147,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "7cf79cfedc9c517e3f292748936a046a49b5e964",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "The facade one-line frontier is exhausted: the remaining owned_hash_map provider surface (entry tickets, iterators, drain resources, loan-input entry removals and ref-returning key/value pairs) needs binder mechanisms that belong to the Core owner. Surface next: coordinate the mechanism-slice decision with Jeff's team per the work-ownership protocol; no further std.hashmap forwarder slices are planned unilaterally.",
+  "next_milestone": "Continue the facade survey frontier within Surface ownership: the vector facade gains the remaining one-line forwarders (`swap`, `clear`, `truncate`, `is_empty`) against the existing Core vector procedures, then the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders. Deque members beyond reserve (swap, remove, insert, rotate, clear, truncate and friends) follow the same shape after these.",
   "milestones": [
     {
       "id": "S0",
@@ -304,8 +305,8 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.333",
-    "contract_revision": 345,
+    "edition": "0.1-draft.334",
+    "contract_revision": 346,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
@@ -850,7 +851,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "The facade one-line frontier is exhausted: the remaining owned_hash_map provider surface (entry tickets, iterators, drain resources, loan-input entry removals and ref-returning key/value pairs) needs binder mechanisms that belong to the Core owner. Surface next: coordinate the mechanism-slice decision with Jeff's team per the work-ownership protocol; no further std.hashmap forwarder slices are planned unilaterally."
+      "Continue the facade survey frontier within Surface ownership: the vector facade gains the remaining one-line forwarders (`swap`, `clear`, `truncate`, `is_empty`) against the existing Core vector procedures, then the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders. Deque members beyond reserve (swap, remove, insert, rotate, clear, truncate and friends) follow the same shape after these."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -900,6 +901,14 @@
       "focused_methods": 11,
       "reference_observations": 10,
       "native_observations": 30
+    },
+    "latest_deque_reserve": {
+      "status": "qualified",
+      "implementation_revision": "e828dff43cf54fd4296775d6db8cad1259f3388b",
+      "guide": "surface/tests/stdlib/deque-reserve/QUALIFIED.md",
+      "focused_methods": 15,
+      "reference_observations": 12,
+      "native_observations": 36
     }
   },
   "history": {

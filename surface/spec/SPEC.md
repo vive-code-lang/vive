@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.333 / contract 345.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.334 / contract 346.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,25 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-038"></a>
+**S-LIBRARY-038 - Checked deque capacity reservation.** The ordinary
+deque facade MAY bind `reserve(edit deq:Deque,additional:Count)` and
+`reserve_exact(edit deq:Deque,additional:Count)`, each
+`Result[Done,Refused]`, to the checked `deque_reserve[word]` and
+`deque_reserve_exact[word]` frames. Mapping MUST retain the exact Deque and
+the scalar snapshot on both ordinary exits. Success returns the exact
+singleton Done(0); refusal returns the exact singleton Refused(0). The policy
+checks the wrapped addition and the two-to-the-sixty-third ceiling before any
+rounding or allocation, so a refusal returns the identical ring with its
+residents, order and capacity unchanged; a request whose need already fits is
+an allocation-free no-op; reserve_exact lands on the exact required count
+rather than the rounded growth target.
+
+The push, pop, lookup and release contracts remain unchanged. No public
+loan, new provider adapter or Core ABI change is introduced. See the
+[qualification](../tests/stdlib/deque-reserve/QUALIFIED.md) for the finite
+ring-growth, refusal, exact-target, no-op, edge and refusal evidence.
 
 <a id="s-library-037"></a>
 **S-LIBRARY-037 - Checked word-map clearing.** The ordinary std.hashmap facade

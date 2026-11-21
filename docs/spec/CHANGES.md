@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 334 / contract 346 - checked deque capacity reservation
+
+S-LIBRARY-038 adds `std.deque.reserve` and `std.deque.reserve_exact` for
+concrete word deques. The existing Core policy checks the wrapped addition and
+the 2^63 ceiling before any rounding or allocation, so a refusal returns the
+identical ring; a fitting request is an allocation-free no-op and reserve_exact
+lands on the exact required count. The adopted bindings add no Core or ABI
+requirement. The
+[qualification](../../surface/tests/stdlib/deque-reserve/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 333 / contract 345 - checked word-map clearing
 
 S-LIBRARY-037 adds `std.hashmap.clear` for concrete word maps. The existing
