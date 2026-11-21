@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashmap_capacity_client;
+import std.hashmap as h;
+
+pub sum Report {
+  Complete(h.Count,h.Count,h.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Mode 0: six residents fill the initial eight-bucket backing exactly, so
+// reserving one more seat must rehash onto sixteen buckets. A resident stays
+// reachable and its value survives the move, and the following upsert lands
+// in the larger table without another allocation.
+grows(edit map:h.Map,a:h.Key,b:h.Value,extra:h.Count)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=6 { return Unexpected(); } evidence=evidence+1; } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } evidence=evidence+2; } }
+  match h.reserve(map,extra) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+4; } }
+  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+8; } }
+  match h.get(map,a+4) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=b+4 { return Unexpected(); } evidence=evidence+16; } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } } }
+  match h.upsert(map,a+7,b+7) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+32; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=7 { return Unexpected(); } } }
+  return Complete(7,12,evidence);
+}
+
+// Mode 1: reserving a huge additional count trips the doubling guard when the
+// next backing would have to pass two to the sixty-third. The refusal happens
+// before any allocation, so the map and both residents stay exactly as they
+// were.
+refused_growth(edit map:h.Map,a:h.Key,b:h.Value,extra:h.Count)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } evidence=evidence+1; } }
+  match h.reserve(map,extra) { Err(_) => { evidence=evidence+2; } Ok(_) => { return Unexpected(); } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } evidence=evidence+4; } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+8; } }
+  match h.get(map,a) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=b { return Unexpected(); } } }
+  match h.get(map,a+1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=b+1 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } evidence=evidence+16; } }
+  return Complete(2,6,evidence);
+}
+
+// Mode 2: the seventh insert grows onto sixteen buckets, five removals leave
+// two residents, and shrink_to_fit rehashes back onto eight buckets. A
+// survivor stays reachable, a removed key stays absent, and the capacity
+// reports the smaller live limit.
+shrunk(edit map:h.Map,a:h.Key,b:h.Value)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+7,b+7) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } evidence=evidence+1; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=7 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } evidence=evidence+2; } }
+  match h.contains(map,a+7) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+4; } }
+  match h.remove(map,a+3) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=b+3 { return Unexpected(); } } }
+  match h.remove(map,a+4) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.remove(map,a+5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.remove(map,a+6) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.remove(map,a+7) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } } }
+  match h.shrink_to_fit(map) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+8; } }
+  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+16; } }
+  match h.get(map,a+1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=b+1 { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } } }
+  match h.contains(map,a+3) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } evidence=evidence+32; } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } evidence=evidence+64; } }
+  return Complete(2,6,evidence);
+}
+
+// Mode 3: six residents reserve their way onto sixteen buckets, then a denied
+// shrink allocation. Six live entries still fit the eight-bucket limit, so
+// shrink_to_fit recomputes the smaller backing and its replacement allocation
+// is refused before any entry moves: the grown table, its residents and its
+// live limit survive untouched.
+shrunk_refused(edit map:h.Map,a:h.Key,b:h.Value)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.reserve(map,1) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+1; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=6 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } evidence=evidence+2; } }
+  match h.contains(map,a+3) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+4; } }
+  match h.shrink_to_fit(map) { Err(_) => { evidence=evidence+8; } Ok(_) => { return Unexpected(); } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=6 { return Unexpected(); } evidence=evidence+16; } }
+  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+32; } }
+  match h.get(map,a+1) { Err(_) => { return Unexpected(); } Ok(value) => { if value!=b+1 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } evidence=evidence+64; } }
+  return Complete(6,12,evidence);
+}
+
+// Mode 4: a shrink request at or above the live limit changes nothing. With
+// four residents the first minimum equals the live count, so the recomputed
+// backing is the current one and the rehash is a no-op; the second minimum
+// equals the live limit itself and skips the shrink entirely. Nothing
+// allocates and every resident stays put.
+shrink_noop(edit map:h.Map,a:h.Key,b:h.Value,minimum:h.Count)->Report {
+  evidence:h.Count:=0;
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } evidence=evidence+1; } }
+  match h.shrink_to(map,minimum) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+2; } }
+  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } evidence=evidence+4; } }
+  match h.capacity(map) {
+    Err(_) => { return Unexpected(); }
+    Ok(cap) => {
+      match h.shrink_to(map,cap) { Err(_) => { return Unexpected(); } Ok(_) => { evidence=evidence+8; } }
+    }
+  }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=4 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } } }
+  return Complete(4,6,evidence);
+}
+
+pub run(mode:h.Count,a:h.Key,b:h.Value,c:h.Key,d:h.Value,extra:h.Count)->Report {
+  if mode==0 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=grows(map,a,b,extra);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==1 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=refused_growth(map,a,b,extra);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==2 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=shrunk(map,a,b);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==3 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=shrunk_refused(map,a,b);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==4 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=shrink_noop(map,a,b,extra);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  return Unexpected();
+}

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "reserve-grows-rehash",
+    "inputs": [
+      0,
+      1,
+      2,
+      0,
+      0,
+      1
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      7,
+      12,
+      63
+    ]
+  },
+  {
+    "id": "reserve-refused-guard",
+    "inputs": [
+      1,
+      1,
+      2,
+      0,
+      0,
+      6917529027641081855
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      6,
+      31
+    ]
+  },
+  {
+    "id": "shrink-after-growth",
+    "inputs": [
+      2,
+      1,
+      2,
+      0,
+      0,
+      0
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      6,
+      127
+    ]
+  },
+  {
+    "id": "shrink-fit-refused",
+    "inputs": [
+      3,
+      1,
+      2,
+      0,
+      0,
+      0
+    ],
+    "deny_allocation": 2,
+    "words": [
+      0,
+      6,
+      12,
+      127
+    ]
+  },
+  {
+    "id": "shrink-noop",
+    "inputs": [
+      4,
+      1,
+      2,
+      0,
+      0,
+      4
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      6,
+      15
+    ]
+  },
+  {
+    "id": "init-refused",
+    "inputs": [
+      0,
+      1,
+      2,
+      0,
+      0,
+      1
+    ],
+    "deny_allocation": 0,
+    "words": [
+      1,
+      0,
+      0,
+      0
+    ]
+  }
+]
