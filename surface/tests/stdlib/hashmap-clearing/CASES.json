@@ -1,0 +1,92 @@
+[
+  {
+    "id": "clear-empties-and-is-reusable",
+    "inputs": [
+      0,
+      12,
+      10,
+      17,
+      40,
+      9
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      3,
+      2,
+      6
+    ]
+  },
+  {
+    "id": "clear-after-growth",
+    "inputs": [
+      1,
+      1,
+      2,
+      3,
+      0,
+      0
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      2,
+      12
+    ]
+  },
+  {
+    "id": "init-refused",
+    "inputs": [
+      3,
+      12,
+      10,
+      17,
+      40,
+      9
+    ],
+    "deny_allocation": 0,
+    "words": [
+      1,
+      0,
+      0,
+      0
+    ]
+  },
+  {
+    "id": "clear-empty-map",
+    "inputs": [
+      2,
+      12,
+      10,
+      17,
+      40,
+      9
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      1,
+      1,
+      6
+    ]
+  },
+  {
+    "id": "clear-full-boundaries",
+    "inputs": [
+      4,
+      18446744073709551615,
+      18446744073709551615,
+      0,
+      0,
+      0
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      3,
+      6
+    ]
+  }
+]

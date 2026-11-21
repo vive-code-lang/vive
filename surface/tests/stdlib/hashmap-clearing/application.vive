@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module hashmap_clearing_client;
+import std.hashmap as h;
+
+pub sum Report {
+  Complete(h.Count,h.Count,h.Count),
+  InitRefused,
+  Unexpected
+}
+
+// Mode 0: clearing empties a small table without touching its backing. Three
+// residents are inserted and one is confirmed present, the clear empties the
+// map while the live capacity stays at the initial six, the cleared keys
+// miss, and reinsertion reuses the retained backing and hits again.
+reused(edit map:h.Map,a:h.Key,b:h.Value,c:h.Value,d:h.Key,e:h.Value)->Report {
+  hits:h.Count:=0;
+  misses:h.Count:=0;
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+1,c) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,d,e) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.clear(map) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=0 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,d,e) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } } }
+  return Complete(hits,misses,6);
+}
+
+// Mode 1: the seventh insert grows the backing to sixteen buckets, the clear
+// empties the grown table while the live capacity stays at twelve, and
+// reinsertion reuses the larger backing without shrinking or rehashing.
+grown_clear(edit map:h.Map,a:h.Key,b:h.Value)->Report {
+  hits:h.Count:=0;
+  misses:h.Count:=0;
+  match h.insert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+2,b+2) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+3,b+3) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+4,b+4) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+5,b+5) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.insert(map,a+6,b+6) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.upsert(map,a+7,b+7) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.clear(map) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=0 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } } }
+  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.contains(map,a+7) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.upsert(map,a+1,b+1) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.upsert(map,a+7,b+7) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.contains(map,a+1) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.contains(map,a+7) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=12 { return Unexpected(); } } }
+  return Complete(hits,misses,12);
+}
+
+// Mode 2: clearing an already empty map changes nothing. The fresh map is
+// empty at the initial live capacity, the clear keeps both facts, and the
+// map stays usable for a first insertion afterwards.
+vacant(edit map:h.Map,a:h.Key,b:h.Value)->Report {
+  hits:h.Count:=0;
+  misses:h.Count:=0;
+  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=0 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } } }
+  match h.clear(map) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=0 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.insert(map,a,b) { Err(_) => { return Unexpected(); } Ok(n) => { if n!=1 { return Unexpected(); } } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=1 { return Unexpected(); } } }
+  return Complete(hits,misses,6);
+}
+
+// Mode 3: the packet's refusal history. map_clear itself cannot refuse:
+// sparse_clear moves every resident out of the retained backing without any
+// allocation, so the facade's Refused edge is vacuous for this binding. The
+// history therefore refuses the initial allocation instead; if initialization
+// somehow succeeded, the attempt is reported as unexpected.
+refused()->Report {
+  match h.init(6) {
+    Err(_) => { return InitRefused(); }
+    Ok(map) => { gone:=h.release(map); return Unexpected(); }
+  }
+}
+
+// Mode 4: full-word boundary keys and values stay ordinary members across a
+// clear. The maximum and zero keys hit, an interior key misses, the clear
+// empties the table at the initial live capacity, the boundaries miss, and
+// reinsertion restores both hits.
+bounded(edit map:h.Map,a:h.Key,b:h.Value,d:h.Key,e:h.Value)->Report {
+  hits:h.Count:=0;
+  misses:h.Count:=0;
+  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.upsert(map,d,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.contains(map,1) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.clear(map) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.is_empty(map) { Err(_) => { return Unexpected(); } Ok(empty) => { if !empty { return Unexpected(); } } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=0 { return Unexpected(); } } }
+  match h.capacity(map) { Err(_) => { return Unexpected(); } Ok(cap) => { if cap!=6 { return Unexpected(); } } }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if found { return Unexpected(); } misses=misses+1; } }
+  match h.upsert(map,a,b) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.upsert(map,d,e) { Err(_) => { return Unexpected(); } Ok(_) => {} }
+  match h.contains(map,a) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.contains(map,d) { Err(_) => { return Unexpected(); } Ok(found) => { if !found { return Unexpected(); } hits=hits+1; } }
+  match h.len(map) { Err(_) => { return Unexpected(); } Ok(count) => { if count!=2 { return Unexpected(); } } }
+  return Complete(hits,misses,6);
+}
+
+pub run(mode:h.Count,a:h.Key,b:h.Value,c:h.Value,d:h.Key,e:h.Value)->Report {
+  if mode==0 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=reused(map,a,b,c,d,e);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==1 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=grown_clear(map,a,b);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==2 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=vacant(map,a,b);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  if mode==3 {
+    return refused();
+  }
+  if mode==4 {
+    match h.init(6) {
+      Err(_) => { return InitRefused(); }
+      Ok(map) => {
+        report:=bounded(map,a,b,d,e);
+        gone:=h.release(map);
+        return report;
+      }
+    }
+  }
+  return Unexpected();
+}
