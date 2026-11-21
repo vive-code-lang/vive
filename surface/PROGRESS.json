@@ -150,7 +150,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "4065280726577262dfea96208d6af766150d0e2b",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "The deque facade's admissible frontier is now fully exposed (20 forwarders plus the composed get). Remaining within Surface ownership: the bytes and search supply-profile decision posted on the coordination board (adopting --core-library dependencies for currently self-contained modules needs an ack), and beyond it the owned_hash_map mechanism slices (entry tickets, iterators, drain resources, loan-input removals, ref-returning pairs) that belong to the Core owner. No further unilateral facade slices are planned.",
+  "next_milestone": "The bytes and search supply adoption is BLOCKED by a demonstrated module-graph narrowing: adding --core-library to the shared std.bytes module breaks the existing vendored three-module consumer (test_byte_module_dag.py's positive case exits 1 with S_VIEW count/Bytes two-module client/library authority, core/Vive/Surface/Profiles/Views.lean:83-85). Resolving provider-required modules in composed module graphs is a Core/binder question for Jeff's team. The validated comparison packet (six histories, byte-tape harness, 12 Reference + 24 native observations) and the adopted facade draft are preserved under the local evidence cache for revival once the graph question lands. Surface next: the facade frontier within the current supply profile is exhausted; remaining work is the Core-owner mechanism-slice coordination already recorded.",
   "milestones": [
     {
       "id": "S0",
@@ -854,7 +854,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "The deque facade's admissible frontier is now fully exposed (20 forwarders plus the composed get). Remaining within Surface ownership: the bytes and search supply-profile decision posted on the coordination board (adopting --core-library dependencies for currently self-contained modules needs an ack), and beyond it the owned_hash_map mechanism slices (entry tickets, iterators, drain resources, loan-input removals, ref-returning pairs) that belong to the Core owner. No further unilateral facade slices are planned."
+      "The bytes and search supply adoption is BLOCKED by a demonstrated module-graph narrowing: adding --core-library to the shared std.bytes module breaks the existing vendored three-module consumer (test_byte_module_dag.py's positive case exits 1 with S_VIEW count/Bytes two-module client/library authority, core/Vive/Surface/Profiles/Views.lean:83-85). Resolving provider-required modules in composed module graphs is a Core/binder question for Jeff's team. The validated comparison packet (six histories, byte-tape harness, 12 Reference + 24 native observations) and the adopted facade draft are preserved under the local evidence cache for revival once the graph question lands. Surface next: the facade frontier within the current supply profile is exhausted; remaining work is the Core-owner mechanism-slice coordination already recorded."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -936,6 +936,13 @@
       "focused_methods": 17,
       "reference_observations": 12,
       "native_observations": 36
+    },
+    "bytes_supply_blocked": {
+      "status": "blocked-on-core-graph-authority",
+      "finding": "Adding --core-library to the shared std.bytes module breaks the vendored three-module consumer graph (S_VIEW two-module client/library authority).",
+      "evidence": "surface/tests/component/test_byte_module_dag.py positive case exits 1 at the adopted facade; independently reproduced with the real byte-order provider.",
+      "preserved": ".research-cache/evidence/surface-bytes-comparison-blocked-linux-20261121-local/ (validated packet, adopted facade draft, pre-adoption facade).",
+      "validated": "Six hand-derived histories matched by Reference (byte-tape harness) and native (24 observations, O0/O3, allocations zero)."
     }
   },
   "history": {
