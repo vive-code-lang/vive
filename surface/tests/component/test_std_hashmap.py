@@ -19,6 +19,7 @@ REMOVAL = ROOT/'surface/tests/stdlib/hashmap-remove'
 UPSERT = ROOT/'surface/tests/stdlib/hashmap-upsert'
 MEMBERSHIP = ROOT/'surface/tests/stdlib/hashmap-membership'
 CAPACITY = ROOT/'surface/tests/stdlib/hashmap-capacity'
+CLEARING = ROOT/'surface/tests/stdlib/hashmap-clearing'
 
 
 class StandardHashmap(unittest.TestCase):
@@ -52,7 +53,7 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         # get, remove and upsert keep their individually pinned API shapes in
@@ -314,6 +315,57 @@ class StandardHashmap(unittest.TestCase):
                     self.assertIn('call map_shrink_to<word,word> ', core)
                     self.assertIn('call map_shrink_to_fit<word,word> ', core)
                     target = self.directory/('capacity-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+
+
+    def test_clear_drains_contents_and_keeps_the_backing_reusable(self):
+        module = load(LIBRARY, self.library)
+        clear = module.api('clear')['functions']['clear']
+        self.assertEqual(clear['parameters'], [['map','std.hashmap.Map']])
+        self.assertEqual(clear['access'], {'map':'edit'})
+        self.assertEqual(clear['result'], {'Result':['std.hashmap.Done','std.hashmap.Refused']})
+        self.assertTrue(clear['surface_only'])
+        plan = module.observation['providers']['clear']
+        self.assertEqual(plan['callee'], 'map_clear<word,word>')
+        self.assertEqual(plan['inputs'], [0])
+        self.assertEqual(plan['ok'], {'outputs':[],'singleton':0})
+        self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+        owner = plan['formals'][0]
+        self.assertTrue(owner['entry'] and owner['ok'] and owner['err'])
+        with self.assertRaises(Diagnostic) as caught:
+            export(module, 'clear')
+        self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((CLEARING/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':attempt,
+                     'elements_held':0, 'fault':None}
+                    for case, attempt in zip(cases, (1,2,1,1,1))]
+        def interpreter_stack():
+            # Same interpreted-checker recursion headroom as the sibling
+            # clients; preserve the inherited hard limit.
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/hashmap.vive')
+            shutil.copy2(CLEARING/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call map_clear<word,word> ', core)
+                    target = self.directory/('clearing-'+mode+'.vive')
                     target.write_text(core)
                     self.core_admits(target)
                     result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',

@@ -22,6 +22,7 @@ pub is_empty(view map:Map)->Result[Bool,Refused] = map_is_empty[word,word];
 pub reserve(edit map:Map,additional:Count)->Result[Done,Refused] = map_reserve[word,word];
 pub shrink_to(edit map:Map,minimum:Count)->Result[Done,Refused] = map_shrink_to[word,word];
 pub shrink_to_fit(edit map:Map)->Result[Done,Refused] = map_shrink_to_fit[word,word];
+pub clear(edit map:Map)->Result[Done,Refused] = map_clear[word,word];
 
 resource MapWord;
 map_word(view map:Map,query:Key)->Result[MapWord,Empty] = map_get[word,word];
