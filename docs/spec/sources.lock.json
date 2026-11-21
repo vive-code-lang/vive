@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
+  "reviewed_commit": "4065280726577262dfea96208d6af766150d0e2b",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3574,8 +3574,11 @@
       "path": "surface/tests/stdlib/deque-edits/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/deque-remainder/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review checked deque edits via the retained ring frames"
+  "review_reason": "Review checked deque remainder verbs via the retained ring frames"
 }

@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 337 / contract 349 - checked deque remainder verbs
+
+S-LIBRARY-041 adds `std.deque.rotate_left`, `rotate_right`,
+`make_contiguous`, `swap_remove_front`, `swap_remove_back`, `truncate` and
+`clear` for concrete word deques. Rotations refuse a count above the length
+before any mutation and are head-only on a full ring; make_contiguous
+reorders in place with its ordinary Err structurally unreachable;
+swap_remove variants return the displaced resident or Empty; truncate drops
+the logical suffix without moving the prefix and leaves a beyond-end request
+unchanged; clear truncates to zero, resets the head and retains the backing,
+its Err arm unreachable. The adopted bindings add no Core or ABI requirement.
+The [qualification](../../surface/tests/stdlib/deque-remainder/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 336 / contract 348 - checked deque edit verbs
 
 S-LIBRARY-040 adds `std.deque.swap`, `std.deque.remove` and
@@ -6105,3 +6119,5 @@ Interface review at `4b4ff06acbf8673ba320c44707a9ce0461ff7403`: Review checked w
 Interface review at `7cf79cfedc9c517e3f292748936a046a49b5e964`: Review checked word map capacity and clearing via the retained edit frames
 
 Interface review at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`: Review checked deque edits via the retained ring frames
+
+Interface review at `4065280726577262dfea96208d6af766150d0e2b`: Review checked deque remainder verbs via the retained ring frames

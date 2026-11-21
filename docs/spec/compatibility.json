@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.336",
+  "edition": "0.1-draft.337",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 348,
-  "core_reviewed_commit": "26bc66d0e2bf088e2d3f45f3f40d1370799579fe",
+  "contract_revision": 349,
+  "core_reviewed_commit": "4065280726577262dfea96208d6af766150d0e2b",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -15448,6 +15448,23 @@
         "reference_observations": 14,
         "native_observations": 42,
         "independent_histories": 7
+      }
+    },
+    "deque_remainder": {
+      "rule": "S-LIBRARY-041",
+      "status": "qualified",
+      "implementation_revision": "4065280726577262dfea96208d6af766150d0e2b",
+      "tools_source": "bc6e032646dafb6e61bd804437c233744cefbeb9",
+      "guide": "surface/tests/stdlib/deque-remainder/QUALIFIED.md",
+      "cases": "surface/tests/stdlib/deque-remainder/CASES.json",
+      "library": "surface/std/deque.vive",
+      "core_library": "core/std/owned_deque.vive",
+      "scope": "Checked concrete deque remainder verbs via the existing Core ring operations. Rotations refuse a count above the length before any mutation and are head-only on a full ring; make_contiguous reorders in place with its ordinary Err structurally unreachable; swap_remove variants return the displaced resident or Empty, advancing the head for the front kind; truncate drops the logical suffix without moving the prefix and leaves a beyond-end request unchanged; clear truncates to zero, resets the head and retains the backing, its Err arm unreachable.",
+      "checks": {
+        "focused_methods": 17,
+        "reference_observations": 12,
+        "native_observations": 36,
+        "independent_histories": 6
       }
     },
     "resident_scalar_reference_inputs": {

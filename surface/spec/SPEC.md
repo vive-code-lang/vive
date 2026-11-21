@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.336 / contract 348.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `7cf79cfedc9c517e3f292748936a046a49b5e964`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.337 / contract 349.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -8325,6 +8325,34 @@ normal-tool follow-ups and old Words Core/API compatibility. The latter compares
 exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+
+<a id="s-library-041"></a>
+**S-LIBRARY-041 - Checked deque remainder verbs.** The ordinary deque facade
+MAY bind `rotate_left(edit deq:Deque,count:Count)` and
+`rotate_right(edit deq:Deque,count:Count)`, each `Result[Done,Refused]`,
+`make_contiguous(edit deq:Deque)->Result[Done,Refused]`,
+`swap_remove_front(edit deq:Deque,index:Count)->Result[Value,Empty]` and
+`swap_remove_back(edit deq:Deque,index:Count)->Result[Value,Empty]`,
+`truncate(edit deq:Deque,length:Count)->Result[Done,Refused]` and
+`clear(edit deq:Deque)->Result[Done,Refused]` to the checked
+`deque_rotate_left[word]`, `deque_rotate_right[word]`,
+`deque_make_contiguous[word]`, `deque_swap_remove_front[word]`,
+`deque_swap_remove_back[word]`, `deque_truncate[word]` and
+`deque_clear[word]` frames. Mapping MUST retain the exact Deque and the
+scalar snapshots on both ordinary exits; the swap_remove variants publish the
+displaced resident as a fresh value word. Rotations refuse a count above the
+length before any mutation and are head-only on a full ring;
+make_contiguous reorders in place with its ordinary Err structurally
+unreachable; truncate drops the logical suffix without moving the prefix and
+leaves a beyond-end request unchanged; clear truncates to zero, resets the
+head and retains the backing, its Err arm unreachable for this checked word
+binding like the membership queries.
+
+The push, pop, lookup, reservation, edit and release contracts remain
+unchanged. No public loan, new provider adapter or Core ABI change is
+introduced. See the
+[qualification](../tests/stdlib/deque-remainder/QUALIFIED.md) for the finite
+rotation, swap-remove, contiguity, truncation, clearing and refusal evidence.
 
 <a id="s-library-040"></a>
 **S-LIBRARY-040 - Checked deque edit verbs.** The ordinary deque facade MAY
