@@ -1,0 +1,110 @@
+[
+  {
+    "id": "rotate-both",
+    "inputs": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      4,
+      4,
+      4095
+    ]
+  },
+  {
+    "id": "swap-remove-both",
+    "inputs": [
+      1,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      4,
+      1023
+    ]
+  },
+  {
+    "id": "make-contiguous",
+    "inputs": [
+      2,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      0,
+      4,
+      127
+    ]
+  },
+  {
+    "id": "truncate-shrinks",
+    "inputs": [
+      3,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      2,
+      4,
+      255
+    ]
+  },
+  {
+    "id": "clear-empties",
+    "inputs": [
+      4,
+      1,
+      2,
+      3,
+      4,
+      7
+    ],
+    "deny_allocation": -1,
+    "words": [
+      0,
+      1,
+      4,
+      255
+    ]
+  },
+  {
+    "id": "init-refused",
+    "inputs": [
+      5,
+      1,
+      2,
+      3,
+      4,
+      0
+    ],
+    "deny_allocation": 0,
+    "words": [
+      1,
+      0,
+      0,
+      0
+    ]
+  }
+]
