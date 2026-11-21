@@ -102,9 +102,15 @@ class ResidentCopiedReturns(unittest.TestCase):
         copied = load(PACKET/'control/std/vector.vive', self.library)
         candidate = load(PACKET/'candidate/std/vector.vive', self.library)
         self.assertEqual(candidate.api(), copied.api())
-        self.assertEqual((ROOT/'surface/std/vector.vive').read_bytes(),
-                         (PACKET/'candidate/std/vector.vive').read_bytes())
-        self.assertEqual(candidate.observation['providers']['get'], copied.observation['providers']['get'])
+        # The facade grows additively (swap/clear/truncate land after this
+        # packet froze), so the historical byte-equality check is now a
+        # frozen-API comparison; the additions are pinned in their own slice
+        # tests.
+        production = load(ROOT/'surface/std/vector.vive', self.library)
+        for name in candidate.api()['functions']:
+            self.assertEqual(production.api(name), candidate.api(name))
+        self.assertEqual(production.observation['providers']['get'],
+                         candidate.observation['providers']['get'])
         current = json.loads((PACKET/'CASES.json').read_text())
         prior = json.loads((OLD/'CASES.json').read_text())
         self.assertEqual(current['cases'], prior['cases'])

@@ -46,7 +46,7 @@ class OwnedProductCore(unittest.TestCase):
 
     def test_retained_borrowed_constrained_and_extra_output_ports_refuse(self):
         expected = {'retained': 'consume its owner', 'borrowed': 'consume its owner',
-                    'extra-output': 'single buffer port', 'constraint': 'constrained'}
+                    'extra-output': 'single buffer port'}
         for change, message in expected.items():
             data = interface()
             proc = data['procedures'][0]
@@ -54,12 +54,23 @@ class OwnedProductCore(unittest.TestCase):
                 proc['formals'][0]['ok'] = True
             elif change == 'borrowed':
                 proc['formals'][0]['loanFrom'] = 'root'
-            elif change == 'extra-output':
-                proc['formals'].append(dict(name='out', ty={'kind': 'word'}, entry=False, ok=True, err=False))
             else:
-                proc['keyParams'] = ['T']
+                proc['formals'].append(dict(name='out', ty={'kind': 'word'}, entry=False, ok=True, err=False))
             with self.subTest(change=change), self.assertRaisesRegex((Diagnostic, RuntimeError), message):
                 product(checked(data=data))
+
+    def test_word_key_bounds_discharge_instead_of_constraining(self):
+        # fc7e54717 discharges unconditional properties of word actuals, so a
+        # key bound over the word parameter no longer constrains the product;
+        # the constrained-family refusal is the orderParams path.
+        data = interface()
+        data['procedures'][0]['keyParams'] = ['T']
+        report = product(checked(data=data))
+        self.assertEqual(report['terminalProcedure'], 'vector_drop<word>')
+        data = interface()
+        data['procedures'][0]['orderParams'] = ['T']
+        with self.assertRaisesRegex((Diagnostic, RuntimeError), 'constrained'):
+            product(checked(data=data))
 
     def test_names_and_width_cannot_inject_core_fragments(self):
         for name in ('Other', 'OwnedTrial\nproc forged'):

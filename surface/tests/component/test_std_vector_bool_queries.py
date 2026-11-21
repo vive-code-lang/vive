@@ -49,8 +49,11 @@ class StandardVectorBooleanQueries(unittest.TestCase):
         frozen = load(PACKET/'candidate/std/vector.vive', self.library)
         copied = load(PACKET/'control/std/vector.vive', self.library)
         production = load(LIBRARY, self.library)
+        # The facade grows additively (swap/clear/truncate land after this
+        # packet froze); their shapes are pinned in the vector-edits slice.
         self.assertEqual(set(production.api()['functions']),
-                         set(copied.api()['functions']) | {'contains', 'is_empty'})
+                         set(copied.api()['functions'])
+                         | {'contains', 'is_empty', 'swap', 'clear', 'truncate'})
         for name in copied.api()['functions']:
             with self.subTest(prior=name):
                 self.assertEqual(production.api(name), copied.api(name))

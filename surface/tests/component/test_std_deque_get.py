@@ -41,12 +41,22 @@ class StandardDequeGet(unittest.TestCase):
             yield root
 
     def test_exact_public_get_preserves_prior_APIs_and_uses_genuine_resident_plan(self):
-        self.assertEqual(LIBRARY.read_bytes(), (PACKET/'candidate/std/deque.vive').read_bytes())
+        # The facade grows additively (reserve and the later members land
+        # after this packet froze), so the historical byte-equality check is
+        # now a frozen-API comparison: the candidate's original members keep
+        # their exact contracts and the additions are pinned in their own
+        # slice tests.
+        frozen = load(PACKET/'candidate/std/deque.vive', self.library)
         checked = load(LIBRARY, self.library)
         original = load(OLD/'std/deque.vive', self.library)
-        self.assertEqual(set(checked.api()['functions']), set(original.api()['functions']) | {'get'})
+        self.assertEqual(set(frozen.api()['functions']),
+                         set(original.api()['functions']) | {'get'})
+        for name in frozen.api()['functions']:
+            self.assertEqual(checked.api(name), frozen.api(name))
         for name in original.api()['functions']:
             self.assertEqual(checked.api(name), original.api(name))
+        self.assertEqual(checked.observation['providers']['deque_word'],
+                         frozen.observation['providers']['deque_word'])
         api = checked.api('get')
         self.assertEqual(api['functions']['get']['parameters'],
                          [['deq', 'std.deque.Deque'], ['index', 'std.deque.Count']])
