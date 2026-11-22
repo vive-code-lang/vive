@@ -50,7 +50,7 @@ def reader_edits(wire, build):
     wire.write_text((FIXTURE/"wire/lib.vive").read_text())
     build("restore")
     checked_source = wire.read_text()
-    wire.write_text(checked_source.replace("bytes.read out data offset u32le ?", "le offset 7 ?\n  set out 0"))
+    wire.write_text(checked_source.replace("bytes.read loaded data offset u32le ?", "le offset 7 ?\n  set loaded 0"))
     build("effects")
     wire.write_text(checked_source)
     build("restore-effects")
