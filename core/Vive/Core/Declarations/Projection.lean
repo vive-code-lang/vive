@@ -61,6 +61,9 @@ instance : Encode Procedure := ⟨fun p => object <|
    ("orderParams", encode p.orderParams), ("formals", encode p.formals)] ++
   optional "finiteDomains" (p.floatParam?.map fun name => object [(name, encode (floatFamilyDomain.map (·.spelling)))]) ++
   optional "methodBindings" p.methodBindings? ++
+  optional "interface" (p.interfaceMember?.map fun m =>
+    object [("name",encode m.protocol),("method",encode m.name),("associated",encode (p.params.drop 1))]) ++
+  optional "methodFamilies" p.methodFamilies? ++
   optional "methodReceiverBindings" p.methodReceiverBindings? ++
   (if p.defaultOverrides.isEmpty then [] else [("defaultOverrides", encode p.defaultOverrides)]) ++
   (if p.requirements.isEmpty then [] else [("requirements", .array (p.requirements.map (requirement p.explainRequirements)))])⟩
@@ -111,6 +114,11 @@ private def procedure (name : String) (d : Proc) (view : RequirementView) (expla
     defaultOverrides := ((methods.lookup d.name).filter (·.hasDefault)).toList.flatMap (fun b => b.targets.reverse.map Prod.fst)
     floatParam? := if d.floatFamily then d.params.head? else none
     methodBindings? := if d.isMethod then (methods.lookup d.name).map fun b => b.targets.reverse.map (·.1) else none
+    interfaceMember? := d.interfaceMember
+    methodFamilies? := do
+      let b ← methods.lookup d.name
+      guard (!b.families.isEmpty)
+      return b.families.reverse.map fun (name,f) => Ty.named name (f.params.map Ty.var) :: f.associated
     methodReceiverBindings? := do
       let b ← methods.lookup d.name
       guard (!b.receivers.isEmpty)

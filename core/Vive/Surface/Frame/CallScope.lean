@@ -78,7 +78,7 @@ def memberTarget? (s : Callables) (name : String) : Option String := do
     let parts := stem.splitOn "."
     let member := parts.getLast!
     let flat := String.intercalate "." parts.dropLast ++ "_" ++ member
-    if (s.find? flat).any (fun c => c.frame.member.any (·.1 == member)) then
+    if (s.find? flat).any (fun c => c.frame.member.any (·.name == member)) then
       return flat ++ name.drop stem.length
   none
 
@@ -99,11 +99,12 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
 
 def withImplementation (s : Callables) (d : Source.Declaration) : Callables := Id.run do
   match d.words with
-  | ["impl",name,receiver] =>
+  | "impl" :: name :: receiver :: params =>
     let types := d.body.toList.filterMap fun l => match l.words with
       | ["type",n,t] => some (n,t)
       | _ => none
-    return {s with associated := s.associated.insert (.group name receiver) (.named types)}
+    let key := if params.isEmpty then receiver else (receiver.splitOn "<").head!
+    return {s with associated := s.associated.insert (.group name key) (.named types params)}
   | ["dynamic",spec,receiver] =>
     let .ok (name,args) := qualifiedApplication spec | return s
     return {s with associated := s.associated.insert (.group name receiver) (.ordered args)}

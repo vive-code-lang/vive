@@ -49,7 +49,7 @@ def Checked.methodInstances (p : Checked) (visitOrdinary := p.needsLogicalInstan
   ProcInstance.reachableFromRoots roots p.methodCallees
 
 def finiteNativeInstantiations (p : Checked) : Result Unit := do
-  let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty
+  let receivers := p.methods.filter fun (_, row) => !row.receivers.isEmpty || !row.families.isEmpty
   let mut edges := []
   for caller in p.procs do
     for (name, types) in ← caller.callSites do
@@ -58,6 +58,13 @@ def finiteNativeInstantiations (p : Checked) : Result Unit := do
       if let some row := receivers.lookup name then
         if let some source := types.head? then
           unless (row.targets.lookup types).isSome do
+            for (name,family) in row.families do
+              let args := match source with
+                | .named n args => if n == name then args else []
+                | .var _ => List.replicate family.params.length source
+                | _ => []
+              let impl ← p.procedure family.target
+              edges := TypeGrowth.add edges caller.decl.name family.target impl.decl.params args
             for (policy, target) in row.receivers do
               if let some fixed := source.receiverBindings? policy then
                 let impl ← p.procedure target

@@ -33,6 +33,8 @@ structure Procedure where
   floatParam? : Option String := none
   /-- An abstract method lists its concrete type tuples without exposing private bodies. -/
   methodBindings? : Option (List (List Ty)) := none
+  interfaceMember? : Option IR.InterfaceMember := none
+  methodFamilies? : Option (List (List Ty)) := none
   methodReceiverBindings? : Option (List ReceiverBinding) := none
   requirements : List Requirements.Use := []
   defaultOverrides : List (List Ty) := []

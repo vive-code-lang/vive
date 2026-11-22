@@ -30,8 +30,8 @@ structure Unit where
   records : List Record
   deriving ToJson, FromJson
 
-private def mergeTargets [BEq α] (name : String) (old incoming : List (α × String)) :
-    Result (List (α × String)) := do
+private def mergeTargets [BEq α] [BEq β] (name : String) (old incoming : List (α × β)) :
+    Result (List (α × β)) := do
   let mut targets := old
   for (key, target) in incoming do
     if let some existing := targets.lookup key then
@@ -48,7 +48,8 @@ def mergeMethods (units : List Unit) : Result MethodTable := do
       let old := (result.lookup n).getD {hasDefault := row.hasDefault}
       let targets ← mergeTargets n old.targets row.targets
       let receivers ← mergeTargets n old.receivers row.receivers
-      result := (n,{old with targets, receivers}) :: result.filter (·.1 != n)
+      let families ← mergeTargets n old.families row.families
+      result := (n,{old with targets, receivers, families}) :: result.filter (·.1 != n)
   return result
 
 /-- Prebuilt libraries may carry the same dependency. Merge equal declarations
@@ -199,8 +200,9 @@ def admit (identity : String) (modules : List Source.Module) (dependencies : Lis
       let old := deps.methods.lookup name
       let selected := row.targets.filter fun (ts,_) => (old.bind (·.targets.lookup ts)).isNone
       let receivers := row.receivers.filter fun (ty,_) => (old.bind (·.receivers.lookup ty)).isNone
-      return if old.isNone || !selected.isEmpty || !receivers.isEmpty then
-        some (name,{row with targets := selected, receivers}) else none
+      let families := row.families.filter fun (n,_) => (old.bind (·.families.lookup n)).isNone
+      return if old.isNone || !selected.isEmpty || !receivers.isEmpty || !families.isEmpty then
+        some (name,{row with targets := selected, receivers, families}) else none
     let residents := p.residentEdits.filter fun (n,_) => (deps.residents.lookup n).isNone
     let image := {headers, slices, members, methods, residents, records := p.records.filter (own.contains ·.origin)}
     let cache := rows.map fun row =>

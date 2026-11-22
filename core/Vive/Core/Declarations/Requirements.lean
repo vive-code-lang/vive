@@ -49,8 +49,9 @@ private partial def RequirementView.expand (v : RequirementView) (root : Applica
     let app := Application.mk name types
     if let some choices := v.methods.lookup name then
       if (choices.targets.lookup types).isSome then return []
-      if let some target := choices.fixedReceiver? types then
-        let inst := ProcInstance.mk target types.tail
+      let receiver := (choices.fixedReceiver? types).map (·,types.tail)
+      if let some (target,args) := receiver <|> choices.familyTarget? types then
+        let inst := ProcInstance.mk target args
         if (← get).contains inst then return []
         if path.contains target then return deferred root
         let some impl := v.procedures[target]? | return deferred app

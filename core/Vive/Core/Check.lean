@@ -169,7 +169,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
 
 /-- Defaults and nominal implementations can introduce obligations at the selected type instance. -/
 def MethodTable.preparesInstances (methods : MethodTable) : Bool :=
-  methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty
+  methods.any fun (_, b) => b.hasDefault || !b.receivers.isEmpty || !b.families.isEmpty
 
 private def checkBindings (p : Program) (rechecking : Bool)
     (finish : ProcedureScope → MethodTable → Checked → (Unit → Requirements.Table) → List Admission.Row → List SliceInterface → α)

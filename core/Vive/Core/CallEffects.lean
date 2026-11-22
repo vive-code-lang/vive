@@ -61,8 +61,8 @@ private def Checked.restrictionGraph (p : Checked) (workers : Bool) : Result Res
     else if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
     if let some (name,_) := d.callback then edges := (d.name,name) :: edges
     if let some bindings := p.methods.lookup d.name then
-      if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty then openMethods := d.name :: openMethods
-      for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd do
+      if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty && bindings.families.isEmpty then openMethods := d.name :: openMethods
+      for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd ++ bindings.families.map (·.2.target) do
         edges := (d.name, target) :: edges
     let sites ← proc.filterMapReachable fun ins _ => match ins with
       | .step (.call name ..) .. => if workers then none else some (Site.call name)
@@ -108,6 +108,7 @@ def CallRestrictions.callEffect (r : CallRestrictions) (name : String) (types : 
   if let some b := f.methods[name]? then
     if let some target := b.targets.lookup types then return r.bodyEffect f target []
     if let some target := b.fixedReceiver? types then return r.bodyEffect f target types.tail
+    if let some (target,args) := b.familyTarget? types then return r.bodyEffect f target args
     if !b.hasDefault || b.mayOverride types then return .conditional
   return r.bodyEffect f name types
 

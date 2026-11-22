@@ -72,7 +72,10 @@ def calls (methods : MethodTable) (named : Names) (bindings : List (String × Ty
         if symbolic then b.fixedReceiver? types else b.receiverTarget? types
       let selected : ProcInstance := match receiver with
         | some impl => ⟨impl, types.tail⟩
-        | none => ⟨callee, types⟩
+        | none =>
+          match (methods.lookup callee).bind (·.familyTarget? types) with
+          | some (impl,arguments) => ⟨impl,arguments⟩
+          | none => ⟨callee,types⟩
       match named.lookup selected with
       | some name => .step (.call name [] args windows) yes no
       | none => .step (.call selected.name selected.types args windows) yes no
@@ -97,7 +100,7 @@ theorem default_call (row : methods.lookup callee = some implementations)
         .ok ⟨callee, actualTypes bindings types⟩ ∧
     calls methods named bindings (.step (.call callee types args windows) yes no) =
       .step (.call target [] args windows) yes no := by
-  simp [MethodTable.select, calls, MethodTable.target?, ProcedureBindings.receiverTarget?, row,
+  simp [MethodTable.select, calls, MethodTable.target?, ProcedureBindings.receiverTarget?, ProcedureBindings.familyTarget?, row,
     miss, defaultBody, instanceName, pure] <;> rfl
 
 /-- A receiver implementation forwards the caller's remaining types to the same body in both graphs. -/

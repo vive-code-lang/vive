@@ -56,6 +56,9 @@ def closures(work):
 
 
 def implementations(work):
+    generic = HERE / "generic.vive"
+    compare(work, generic, "exercise", [((0,), 0), ((42,), 42)])
+    reject(work, generic.read_text().replace("type Item = T;", "type Item = word;"), "does not match")
     fixture = HERE / "implement.vive"
     compare(work, fixture, "read_twice", [((21,), 42)])
     compare(work, fixture, "settle", [((17,), 17)])
@@ -93,7 +96,10 @@ def main(work):
            "live read span or reference")
     reject(work, source[:source.index("impl Accumulate for Largest")] + source[source.index("private dynamic"):],
            "no implementation")
-    print("Lexical closures, static and dynamic reductions, borrowed results, refusal and implementation checks passed")
+    begin = source.index("impl Accumulate for Total")
+    reject(work, source[:begin] + "bind Accumulate_push<Total,word> plus\n",
+           "same receivers and associated types")
+    print("Generic and lexical closures, static and dynamic reductions, borrowed results, refusal and implementation checks passed")
 
 
 if __name__ == "__main__":

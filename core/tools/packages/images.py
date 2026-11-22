@@ -7,6 +7,8 @@ from manifest import encode
 
 
 def method_targets(bindings):
+    for _, family in bindings["families"]:
+        yield family["target"]
     for _, target in bindings["targets"]:
         yield target
     for _, target in bindings.get("receivers", ()):

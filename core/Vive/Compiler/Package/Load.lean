@@ -40,6 +40,10 @@ private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables 
     for (name,row) in dep.methods do
       let some c := calls.find? name | continue
       if c.frame.member.isNone then continue
+      for (name,family) in row.families do
+        let key := c.memberKey name
+        let types := family.associated.map Core.Ty.spelling
+        calls := {calls with associated := calls.associated.insert key (.ordered types family.params)}
       for (types,_) in row.targets do
         let key := c.memberKey types.head!.spelling
         calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling))}

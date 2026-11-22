@@ -126,5 +126,26 @@ receiver. Consuming a capture requires a `take` receiver. The environment
 follows the same cleanup and movement rules as any owned record. The
 [example](../tests/integration/callable/implement.vive) exercises a mutable
 byte transform, a shared reader and a resource consumed through a generic
-library call. State and associated types in the generated implementation
-must be concrete.
+library call. The generated implementation inherits the enclosing
+procedure's type parameters.
+
+## Parameterized implementations
+
+```vive
+impl<T> Read for Cell<T> {
+    type Item = T;
+    item = payload;
+}
+```
+
+[The generic example](../tests/integration/callable/generic.vive) lends a
+reference to a cell's payload. It also moves a resource through a
+single-use closure inside `round_trip<T>`.
+
+The receiver constructor takes the implementation parameters in order.
+Associated types can use those parameters. Each target declares the
+corresponding parameters and can rename them. An implementation for
+every `Cell<T>` excludes a second implementation for a specific cell.
+All methods must agree on the receivers and associated types, even if a
+physical module uses separate `bind` declarations. Package clients
+specialize the same generic bodies from an archive.

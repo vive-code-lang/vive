@@ -18,12 +18,16 @@ def main(work):
     provider = work / "provider"
     provider.mkdir()
     shutil.copy(CORE / "std/accumulate.vive", provider)
+    shutil.copy(HERE / "generic.vive", provider)
     (provider / "vive.toml").write_text('''[package]
 name = "accum"
 version = "1"
 [[module]]
 name = "accumulate"
 surface = ["accumulate.vive"]
+[[module]]
+name = "generic"
+surface = ["generic.vive"]
 ''')
     package("pack", provider, "-o", work / "accum.vpkg")
     client = work / "app"
@@ -39,15 +43,20 @@ name = "app"
 surface = ["client.vive"]
 [exports]
 "app.run" = "vive_accum"
+"app.generic" = "vive_generic"
 ''')
     lib = work / "client.so"
     package("build", client, "--kind", "shared", "-o", lib)
-    run = c.CDLL(str(lib)).vive_accum
+    api = c.CDLL(str(lib))
+    run = api.vive_accum
     run.argtypes, run.restype = [c.c_char_p, c.c_size_t, c.POINTER(c.c_uint64)], c.c_bool
     data = bytes(range(256))
     value = c.c_uint64()
     assert run(data, len(data), c.byref(value)) and value.value == sum(data)
-    print("Archived generic accumulator with client implementation passed")
+    generic = api.vive_generic
+    generic.argtypes, generic.restype = [c.c_uint64, c.POINTER(c.c_uint64)], c.c_bool
+    assert generic(173, c.byref(value)) and value.value == 173
+    print("Archived generic methods, closures and client implementation passed")
 
 
 if __name__ == "__main__":

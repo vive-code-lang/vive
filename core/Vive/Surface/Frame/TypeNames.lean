@@ -74,11 +74,12 @@ def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration 
       | _,fields => fields.map types.slot
     let header := words.take (words.length-tail.length-1) ++ newName :: rest
     return {d with header := {d.header with content := .text header}}
-  if let ["impl",name,receiver] := words then
+  if let "impl" :: name :: receiver :: params := words then
+    let env := params.foldl (fun types n => types.erase n) env
     let body := d.body.map fun l => match l.words with
       | ["type",n,t] => {l with content := ["type",n,env.resolve t]}
       | _ => l
-    return {d with header := {d.header with content := ["impl",name,env.resolve receiver]},body}
+    return {d with header := {d.header with content := .text (["impl",name,env.resolve receiver] ++ params)},body}
   if let ["dynamic",name,receiver] := words then
     let body := d.body.map fun l => match l.words with
       | [tag,t] => {l with content := [tag,env.resolve t]}

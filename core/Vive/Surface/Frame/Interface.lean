@@ -9,7 +9,7 @@ namespace Vive.Surface.Frame.Interface
 
 def keywords := ["interface", "impl", "dynamic"]
 
-private def applied (name : String) (args : List String) :=
+def applied (name : String) (args : List String) :=
   if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
 
 private def line (file : Option String) (site : Token) (words : List String) : Source.Line :=
@@ -45,11 +45,17 @@ private def protocol (file : Option String) (vis : List String) : Parse (Array S
   return methods.map fun d =>
     let p := d.procedure.get!
     let method := applied (name.text ++ "_" ++ p.name) types.toList
-    let frame := {p.frame with member := some (p.name,members)}
+    let frame := {p.frame with member := some ⟨name.text,p.name,members⟩}
     let words := vis ++ ["method",method] ++ d.header.words.drop 2
     {header := {d.header with content := .text words}, procedure := some {p with name := method,frame}}
 
 private def implementation (file : Option String) : Parse Source.Declaration := do
+  let mut params := #[]
+  if ← Surface.accept "<" then
+    repeat
+      params := params.push (← Surface.identifier).text
+      unless ← Surface.accept "," do break
+    Surface.expect ">"
   let name ← Surface.reference
   Surface.expect "for"
   let receiver ← parseWord ["{"]
@@ -62,7 +68,7 @@ private def implementation (file : Option String) : Parse Source.Declaration := 
     let target ← parseWord [";","}"]
     body := body.push (line file member [if type then "type" else "method",member.text,target])
     if (← Surface.peek).text != "}" then Surface.expect ";"
-  return {header := line file name ["impl",name.text,receiver],body}
+  return {header := line file name (["impl",name.text,receiver] ++ params.toList),body}
 
 private def dynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.identifier
@@ -91,7 +97,7 @@ def parse (file : Option String) (isPrivate : Bool) : Parse (Array Source.Declar
 
 def starts (s : Substring) :=
   let row := (s.dropPrefix? "private ".toSubstring).getD s
-  keywords.any fun k => (row.dropPrefix? (k ++ " ").toSubstring).isSome
+  (row.dropPrefix? "impl<".toSubstring).isSome || keywords.any fun k => (row.dropPrefix? (k ++ " ").toSubstring).isSome
 
 /-- Line modules share the braced declaration grammar. Indentation supplies
     the opening delimiter and line ends separate members. -/
@@ -119,14 +125,15 @@ def contract (calls : Callables) (site : Source.Line) (name : String) : Except S
   -- Resolve candidates through find? so package aliases obey the same
   -- visibility rules as an ordinary procedure call.
   let some first := (calls.own.toList ++ calls.shared.toList).findSome? (fun (_,c) => do
-    let (member,_) ← c.frame.member
-    let candidate ← find member
-    guard (candidate.frame.member.any (·.1 == member))
+    let id ← c.frame.member
+    let candidate ← find id.name
+    guard (candidate.frame.member.any (·.name == id.name))
     return candidate) | site.problem s!"unknown interface '{name}'"
-  let members := first.frame.member.get!.2
+  let group := first.frame.member.get!
+  let members := group.siblings
   let methods ← members.mapM fun member => do
     let some c := find member | site.problem s!"missing interface method '{name}.{member}'"
-    unless c.frame.member == some (member,members) && c.modulePath == first.modulePath do
+    unless c.frame.member == some {group with name := member} && c.modulePath == first.modulePath do
       site.problem s!"ambiguous interface '{name}'"
     return (member,c)
   return ⟨first.typeParams.tail!,methods⟩
@@ -146,7 +153,7 @@ def binding (site : Source.Line) (method : String) (types : List String) (target
     Source.Declaration :=
   {header := {site with content := ["bind",applied method types,target]}}
 
-private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver : String) :
+private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver : String) (params : List String) :
     Except String (Array Source.Declaration) := do
   let c ← contract calls d.header name
   let mut entries : Std.HashMap String Source.Line := {}
@@ -163,7 +170,7 @@ private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver
   let mut ds := #[]
   for (n,_) in c.methods do
     let (site,target) ← lookup n
-    ds := ds.push (binding site (name ++ "_" ++ n) (receiver :: args) target)
+    ds := ds.push (binding site (name ++ "_" ++ n) (receiver :: args) (applied target params))
   return ds
 
 /-- Match a borrowed receiver by projection. For an owned receiver, move its
@@ -211,7 +218,7 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
       if let some error := calls.privateReason? resolved then d.header.problem error
       return resolved
     return #[decl]
-  | ["impl",name,receiver] => bindImpl calls d name receiver
+  | "impl" :: name :: receiver :: params => bindImpl calls d name receiver params
   | ["dynamic",spec,receiver] =>
     let (name,args) ← qualifiedApplication spec
     let c ← contract calls d.header name

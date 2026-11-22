@@ -44,6 +44,7 @@ def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) : 
   let t := ts[i]!.text
   let after := ts[i+1]?.map (·.text) |>.getD ""
   if t == "import" then return after.startsWith "\""
+  if t == "impl" && after == "<" then return true
   if ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t then
     return Identifier.valid after
   if t == "proc" then return after != "("

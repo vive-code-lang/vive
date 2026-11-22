@@ -14,24 +14,27 @@ structure Capture where
   deriving Inhabited
 
 structure Environment where
-  receiver : String
+  constructor : String
+  params : List String
   method : String
   arguments : List String
   call : Callable
 
 namespace Environment
 
-def resolve (site : Source.Line) (spec stem : String) : Compile Environment := do
+def receiver (e : Environment) := Interface.applied e.constructor e.params
+
+def resolve (site : Source.Line) (spec stem : String) (params : List String) : Compile Environment := do
   let s ← get
   let (name,args) ← liftM <| qualifiedApplication (s.calls.nominals.call spec)
   let c ← liftM <| Interface.contract s.calls site name
   let [(member,method)] := c.methods |
     liftM (site.problem s!"a closure implements one method, but '{name}' declares {c.methods.length}")
   let file := ((_root_.System.FilePath.mk s.cursor.path).fileStem).getD "source"
-  let receiver := stem ++ "_env_" ++ Identifier.component file
-  let arguments := receiver :: args
+  let ctor := stem ++ "_env_" ++ Identifier.component file
+  let arguments := Interface.applied ctor params :: args
   let call ← liftM <| method.specialize arguments
-  return ⟨receiver,name ++ "_" ++ member,arguments,call⟩
+  return ⟨ctor,params,name ++ "_" ++ member,arguments,call⟩
 
 def retains (e : Environment) (exit_ : Source.Exit) :=
   exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
@@ -65,7 +68,7 @@ private def adapter (e : Environment) (site : Source.Line) (target : String) (ca
   let f := e.call.frame
   let args := (f.formals.filter (·.name != self.name)).map (·.name)
   let emit := fun (ws : List String) => {site with content := .text ws}
-  let worker := e.receiver ++ "_call"
+  let worker := Interface.applied (e.constructor ++ "_call") e.params
   let mut body := #[]
   if e.call.mode self != .take then
     let fields := captures.map fun c => self.name ++ "." ++ c.name
@@ -108,9 +111,9 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
   let record := ["private","mobile","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
   let adapter := e.adapter site target captures
   let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
-  let key := e.call.memberKey e.receiver
+  let key := e.call.memberKey e.constructor
   modify fun s => {s with
-    calls := {s.calls with associated := s.calls.associated.insert key (.ordered e.arguments.tail!)}
+    calls := {s.calls with associated := s.calls.associated.insert key (.ordered e.arguments.tail! e.params)}
     shapes := s.shapes.add record
     helpers := s.helpers ++ #[{header := {site with content := .text record}},adapter,bind]}
   let place ← declare t e.receiver

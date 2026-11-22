@@ -1,5 +1,6 @@
 module app;
 import accumulate as lib;
+import generic as g;
 
 record Total { value:word; }
 
@@ -16,4 +17,14 @@ pub fn run(src:bytes) -> value:word {
     ref.word(value,current);
     drop(current);
     drop(state);
+}
+
+pub fn generic(n:word) -> result:word {
+    let c:g.Cell<word> = g.Cell(n);
+    let returned = g.round_trip(move c)?;
+    on fail { drop(returned); fail; }
+    let view = g.Read.item(&returned)?;
+    ref.word(result,view);
+    drop(view);
+    drop(returned);
 }

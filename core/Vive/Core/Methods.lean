@@ -34,6 +34,30 @@ def sameFrame (a : Proc) (bindings : List (String × Ty)) (b : Proc) :=
   formals a bindings == formals b [] && a.capabilities.entry == b.capabilities.entry &&
   a.capabilities.yes == b.capabilities.yes && a.capabilities.no == b.capabilities.no
 
+private def receiverName? (types : List Ty) : Option String :=
+  match types.head? with | some (.named n _) => some n | _ => none
+
+/-- Alpha-rename the implementation parameters before comparing domains. -/
+private def tuples (row : ProcedureBindings) : Std.HashSet (List Ty) :=
+  let patterns := row.families.map fun (n,f) =>
+    let params := (List.range f.params.length).map (fun i => Ty.var (toString i))
+    Ty.named n params :: f.types params
+  Std.HashSet.ofList (row.targets.map Prod.fst ++ patterns)
+
+/-- A physical bind and a packaged provider obey the same interface as an impl.
+    After resolving aliases, every sibling must be defined on the same tuples. -/
+private def checkGroups (scope : ProcedureScope) (table : MethodTable) : Result Unit := do
+  let mut groups : Std.HashMap (String × String) (List String × Std.HashSet (List Ty)) := {}
+  for m in scope.procs do
+    let some id := m.interfaceMember | continue
+    let key := (m.origin,id.protocol)
+    let domain := tuples ((table.lookup m.name).getD {hasDefault := false})
+    if let some (members,prior) := groups[key]? then
+      unless members == id.siblings do throw s!"{m.location}: duplicate interface '{id.protocol}'"
+      unless prior.size == domain.size && domain.toList.all prior.contains do
+        throw s!"{m.location}: all methods of '{id.protocol}' must implement the same receivers and associated types"
+    else groups := groups.insert key (id.siblings,domain)
+
 def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) : Result MethodTable := do
   let mut table : MethodTable := imported ++ scope.procs.filterMap fun d =>
     if d.isMethod && (imported.lookup d.name).isNone then some (d.name, { hasDefault := false }) else none
@@ -60,23 +84,38 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
       let dest ← scope.resolve b.origin b.target
       unless m.isMethod || dest.origin == b.origin do
         throw s!"the specialization of '{b.method}' must be defined in its module"
-      unless dest.params.length == b.openArity && !dest.isMethod && dest.nativeLeaf.isNone do
+      let family := !b.params.isEmpty
+      if family && (m.interfaceMember.isNone || b.openArity != 0) then
+        throw "parameterized implementations require an interface method"
+      unless dest.params.length == b.openArity + b.params.length && !dest.isMethod && dest.nativeLeaf.isNone do
+        if family then throw "implementation parameters must match those of its target"
         if b.openArity == 0 then throw "a binding must select an ordinary concrete procedure"
         throw "a receiver binding needs one implementation parameter per open argument"
       if b.openArity != 0 && (dest.floatFamily || dest.byteMap.isSome || dest.tabulate.isSome) then
         throw "a receiver binding must select an ordinary generic procedure"
-      let bindings := m.params.zip (b.types ++ dest.params.map Ty.var)
-      b.types.forM (Check.validTy p [] false)
+      let vars := dest.params.map Ty.var
+      let tuple := if family then b.types.map (·.subst (b.params.zip vars)) else b.types ++ vars
+      let bindings := m.params.zip tuple
+      b.types.forM (Check.validTy p b.params false)
       Requirements.checkArguments p.records m bindings
       unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
-      if m.interfaceMember then
+      if m.interfaceMember.isSome then
         if b.openArity != 0 then throw "an interface implementation must fix its associated types"
-        if current.targets.any (fun x => x.1.head? == b.types.head?) then
+        let constructor := receiverName? b.types
+        let provided := constructor.bind current.families.lookup
+        if provided.isSome || current.targets.any (fun x =>
+            if family then receiverName? x.1 == constructor else x.1.head? == b.types.head?) then
           throw s!"duplicate implementation of '{b.method}' for '{b.types.head!.spelling}'"
         unless m.requiredReadOnly.all dest.requiredReadOnly.contains do
           throw s!"'{b.target}' requires stronger access than '{b.method}'"
+        if family then
+          let .named n args :: associated := b.types | throw "expected a nominal receiver constructor"
+          unless args == b.params.map Ty.var do
+            throw "a generic receiver must apply its constructor to the impl parameters in order"
+          let impl : InterfaceImpl := ⟨b.params,associated,dest.name⟩
+          return (m.name,{current with families := (n,impl) :: current.families})
       if let some policy := receiver? then
         if (current.receivers.lookup policy).isSome then throw s!"duplicate receiver binding for '{b.method}<{policy.spelling},...>'"
         return (m.name, {current with receivers := (policy, dest.name) :: current.receivers})
@@ -84,6 +123,7 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
         throw s!"duplicate binding for '{b.method}<{String.intercalate "," (b.types.map Ty.spelling)}>'"
       return (m.name, {current with targets := (b.types, dest.name) :: current.targets})
     table := (name, implementations) :: table.filter (fun row => row.1 != name)
+  unless table.isEmpty do checkGroups scope table
   return table
 
 end Vive.Core.Methods

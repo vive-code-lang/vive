@@ -143,12 +143,15 @@ def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
     match actual with
     | some (i,_) => inferCallBinding callee.name bs formal.ty (slotAt d i).ty
     | none => pure bs
-  if callee.interfaceMember then
+  if callee.interfaceMember.isSome then
     if let some receiver := bindings.lookup "Self" then
       if let some choices := methods.lookup callee.name then
         if let some (types,_) := choices.targets.find? (fun t => t.1.head? == some receiver) then
           -- resolveCall checks every actual against this unique associated tuple.
           return types
+        if let .named n args := receiver then
+          if let some family := choices.families.lookup n then
+            return receiver :: family.types args
   inferredCallTypes callee.name callee.params bindings
 
 def Check.resolveCall (p : Program) (methods : MethodTable) (d callee : Proc) (types : List Ty)

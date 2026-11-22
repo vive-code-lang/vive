@@ -150,6 +150,8 @@ deriving instance ToJson, FromJson for Core.AmbientOp
 deriving instance ToJson, FromJson for Core.LinkedWorker
 deriving instance ToJson, FromJson for Core.LinkedCall
 deriving instance ToJson, FromJson for Core.NativeLeaf
+deriving instance ToJson, FromJson for Core.IR.InterfaceMember
+deriving instance ToJson, FromJson for Core.InterfaceImpl
 deriving instance ToJson, FromJson for Core.Proc
 deriving instance ToJson, FromJson for Core.SliceInterface
 deriving instance ToJson, FromJson for Core.MethodBinding
@@ -160,6 +162,7 @@ instance : FromJson Core.ProcedureBindings where
     return {
       hasDefault := ← j.getObjValAs? _ "hasDefault"
       targets := ← j.getObjValAs? _ "targets"
+      families := ← j.getObjValAs? _ "families"
       receivers := (← j.getObjValAs? (Option _) "receivers").getD [] }
 deriving instance ToJson, FromJson for Core.Program
 

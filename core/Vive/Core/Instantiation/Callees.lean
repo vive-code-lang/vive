@@ -55,6 +55,7 @@ def MethodTable.select (methods : MethodTable) (inst : ProcInstance) : Result Pr
   if let some target := bindings.targets.lookup inst.types then return ⟨target, []⟩
   if let some target := bindings.receiverTarget? inst.types then return ⟨target, inst.types.tail⟩
   if bindings.hasDefault then return inst
+  if let some (target,types) := bindings.familyTarget? inst.types then return ⟨target,types⟩
   throw s!"no implementation for '{inst.name}<{String.intercalate "," (inst.types.map Ty.spelling)}>'"
 
 /-- A nominal implementation can add bounds on the arguments forwarded by its receiver. -/

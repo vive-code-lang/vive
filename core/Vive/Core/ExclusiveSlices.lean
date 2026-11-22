@@ -256,7 +256,8 @@ def Authored.linkMethods (authored : Authored) (finalScope : ProcedureScope)
   methods.mapM fun (name, bindings) => do
     let targets ← bindings.targets.mapM fun (types, target) => do return (types, ← linked target)
     let receivers ← bindings.receivers.mapM fun (ty, target) => do return (ty, ← linked target)
-    return (← linked name, {bindings with targets, receivers})
+    let families ← bindings.families.mapM fun (n,f) => do return (n,{f with target := ← linked f.target})
+    return (← linked name, {bindings with targets, receivers, families})
 
 /-- Only freshly generated workers may link across their source modules. -/
 def lower (p : Program) (headers : List Proc := []) (external : List SliceInterface := [])

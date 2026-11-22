@@ -115,8 +115,8 @@ def read (run : Compile Unit) : Compile Unit := do
   let declared ← liftM <| Core.declaredProc owner
   let stem := "_closure_" ++ Identifier.component declared.name ++ "_" ++ toString parent.helpers.size
   let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
-  let env ← annotation.mapM (Environment.resolve site · stem)
-  let generic := env.isNone && !declared.params.isEmpty
+  let env ← annotation.mapM (Environment.resolve site · stem declared.params)
+  let generic := !declared.params.isEmpty
   let worker := if generic then stem ++ owner.drop declared.name.length else stem
   let target := if generic then stem ++ "<" ++ String.intercalate "," declared.params ++ ">" else stem
   let h ← match env, (← peekAt 1).text with

@@ -87,6 +87,11 @@ def public_contracts(index, providers):
         targets = [[types, target if "proc/" + target in declarations else None]
                    for types, target in row["targets"]]
         entry = dict(hasDefault=row["hasDefault"], targets=targets)
+        if row["families"]:
+            entry["families"] = [
+                dict(receiver=n, params=f["params"], associated=f["associated"])
+                for n, f in row["families"]
+            ]
         receivers = []
         for receiver, target in row.get("receivers", ()):
             body = declarations.get("impl/" + target) or declarations["proc/" + target]

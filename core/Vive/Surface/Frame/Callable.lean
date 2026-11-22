@@ -32,8 +32,8 @@ structure Callable where
     them in declaration order. These are lexical hints for temporary storage.
     Core resolves the nominal receiver and checks the complete tuple. -/
 inductive AssociatedTypes where
-  | named (bindings : List (String × String))
-  | ordered (types : List String)
+  | named (bindings : List (String × String)) (params : List String := [])
+  | ordered (types : List String) (params : List String := [])
   deriving Inhabited
 
 inductive AssociationKey where
@@ -122,12 +122,23 @@ def specialize (c : Callable) (args : List String) : Except String Callable := d
   let err ← exitOf c.frame.err
   return {c with typeParams := [], frame := {c.frame with entry, ok, err}}
 
-private def methodName (c : Callable) :=
-  let words := c.origin.words
-  (words[words.idxOf "method" + 1]!.splitOn "<").head!
-
 def memberKey (c : Callable) (receiver : String) :=
-  AssociationKey.method c.modulePath c.methodName receiver
+  let id := c.frame.member.get!
+  AssociationKey.method c.modulePath (id.protocol ++ "_" ++ id.name) receiver
+
+private def associated? (c : Callable) (associations : Associations) (receiver : Core.Ty) :
+    Except String (Option (List String)) := do
+  let some id := c.frame.member | return none
+  let find := fun t => associations[c.memberKey t]? <|> associations[AssociationKey.group id.protocol t]?
+  let (name,args) := match receiver with
+    | .named n args => (n,args)
+    | ty => (ty.spelling,[])
+  let some impl := find receiver.spelling <|> find name | return none
+  let (types,params) := match impl with
+    | .named fields params => (c.typeParams.tail!.map (fun n => (fields.lookup n).getD n),params)
+    | .ordered fields params => (fields,params)
+  let sub := params.zip (args.map Core.Ty.spelling)
+  return some (receiver.spelling :: (← types.mapM (specializeType sub)))
 
 /-- Infer temporary storage using the same structural matching as checked
     calls. Nominal aliases can hide their constructors in source; Core checks
@@ -142,16 +153,9 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     let .ok a := Core.parseTy [] (actual.splitOn "@").head! | continue
     let a := if (f matches .ref _) && !(a matches .ref _) then .ref a else a
     if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
-  if let some (member,_) := c.frame.member then
+  if c.frame.member.isSome then
     if let some receiver := bindings.lookup "Self" then
-      let name := c.methodName.dropRight (member.length+1)
-      let definition := associations[c.memberKey receiver.spelling]? <|>
-        associations[AssociationKey.group name receiver.spelling]?
-      if let some definition := definition then
-        let types := match definition with
-          | .named fields => c.typeParams.tail!.map fun n => (fields.lookup n).getD n
-          | .ordered args => args
-        return ← c.specialize (receiver.spelling :: types)
+      if let some types ← c.associated? associations receiver then return ← c.specialize types
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n Core.Ty.spelling
   let resolved ← c.specialize types
   return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}

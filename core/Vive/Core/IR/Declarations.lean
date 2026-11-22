@@ -6,6 +6,7 @@ import Vive.HostView.IR
 import Vive.Core.IR.Integer
 import Vive.Core.IR.Grants
 import Vive.Core.IR.FieldIdentity
+import Vive.Core.IR.Interface
 import Vive.Std.Manifest
 import Vive.IEEE.Format
 
@@ -509,7 +510,7 @@ structure Proc where
   /-- A source signature whose implementation is selected by concrete type arguments. -/
   isMethod : Bool := false
   /-- An interface fixes one associated-type tuple per nominal receiver. -/
-  interfaceMember : Bool := false
+  interfaceMember : Option IR.InterfaceMember := none
   policyDefault : Bool := false
   childWindows : List ChildWindow := []
   imports : List Vive.Std.Library := []
@@ -607,10 +608,23 @@ structure MethodBinding where
   types : List Ty
   /-- The number of trailing type arguments supplied by a concrete caller. -/
   openArity : Nat := 0
+  /-- An interface impl may bind a nominal constructor's parameters. -/
+  params : List String := []
   target : String
   origin : String
   location : String
   deriving Repr, Inhabited
+
+/-- An interface implementation for every application of a receiver
+    constructor. Its arguments determine the associated types and worker. -/
+structure InterfaceImpl where
+  params : List String
+  associated : List Ty
+  target : String
+  deriving BEq, Repr, Inhabited
+
+def InterfaceImpl.types (f : InterfaceImpl) (args : List Ty) :=
+  f.associated.map (·.subst (f.params.zip args))
 
 /-- A signature requires a binding. An ordinary generic keeps its checked body
     for every tuple without a binding. Exact tuples precede a nominal policy’s open implementation. -/
@@ -618,10 +632,18 @@ structure ProcedureBindings where
   hasDefault : Bool
   targets : List (List Ty × String) := []
   receivers : List (Ty × String) := []
+  families : List (String × InterfaceImpl) := []
   deriving Repr, Inhabited
 
 def ProcedureBindings.receiverTarget? (b : ProcedureBindings) (types : List Ty) : Option String :=
   if b.hasDefault then none else types.head?.bind fun receiver => b.receivers.lookup receiver
+
+def ProcedureBindings.familyTarget? (b : ProcedureBindings) (types : List Ty) :
+    Option (String × List Ty) := if b.hasDefault then none else do
+  let .named n args :: associated := types | none
+  let f ← b.families.lookup n
+  guard (args.length == f.params.length && f.types args == associated)
+  return (f.target,args)
 
 abbrev MethodTable := List (String × ProcedureBindings)
 

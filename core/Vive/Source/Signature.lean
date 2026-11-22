@@ -1,6 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.SourceSlots
 import Vive.Core.IR.FieldIdentity
+import Vive.Core.IR.Interface
 
 namespace Vive.Source
 
@@ -44,7 +45,7 @@ structure Signature where
   logical : Option LogicalCall := none
   /-- An interface method carries its relative name and ordered sibling names.
       Associated types follow the receiver in the declaration's type parameters. -/
-  member : Option (String × List String) := none
+  member : Option Core.IR.InterfaceMember := none
   deriving Repr, Inhabited
 
 private abbrev Result := Except String

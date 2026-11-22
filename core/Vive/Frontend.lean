@@ -359,7 +359,7 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
   p := {p with
     sourceName := raw.sourceName?.getD p.name, sourceSlots := raw.sourceSlots
     cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
-  if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member.isSome}
+  if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member}
   if let some leaf := raw.nativeLeaf then
     let callback ← raw.callback.mapM fun spec => problemAt loc do
       let (name,args) ← nameArg spec
@@ -438,7 +438,8 @@ private def parseLinked (modules : List Vive.Source.Module) : Result SourceDecla
           throw "a receiver binding needs a concrete policy followed by open type arguments"
         pure ([receiver], rest.length)
       else pure (args, 0)
-      return { method, types := ← concrete.mapM (resolve []), openArity, target := ← identifier target,
+      let (target,params) ← declaredName target
+      return { method, types := ← concrete.mapM (resolve params), openArity, target, params,
                origin := f.path, location := line.location : MethodBinding }
     return ⟨{ records, procs, bindings }, fields⟩
 
