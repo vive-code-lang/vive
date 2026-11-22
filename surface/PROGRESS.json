@@ -149,7 +149,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "4065280726577262dfea96208d6af766150d0e2b",
+  "reviewed_core_revision": "f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned.",
   "milestones": [
@@ -317,7 +317,7 @@
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "4065280726577262dfea96208d6af766150d0e2b",
+    "reviewed_core_revision": "f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
