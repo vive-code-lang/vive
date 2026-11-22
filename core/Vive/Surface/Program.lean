@@ -44,15 +44,7 @@ def loadWith (path : FilePath) (options : LoadOptions := {}) (entryRead : Option
 
 def load (path : FilePath) (provider : Option FilePath := none) := loadWith path {provider}
 
-/-- An emitted Core import resolves from the output directory, including for CLI
-    typed units and ordinary procedure exports. -/
-def relativeImport (path dir : FilePath) : String := Id.run do
-  let mut origin := dir.components
-  let mut target := path.components
-  while !origin.isEmpty && !target.isEmpty && origin.head! == target.head! do
-    origin := origin.tail!
-    target := target.tail!
-  return (mkFilePath (List.replicate origin.length ".." ++ target)).toString
+abbrev relativeImport := Source.relativeImport
 
 /-- Admit every declaration once in the program pipeline. A request lowers the union
     of the selected roots and their dependencies once, including any generated workers.

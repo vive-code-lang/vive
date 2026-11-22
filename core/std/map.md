@@ -3,7 +3,10 @@
 Use `std.map` when keys or values have their own types. The standard
 [owned hash map](owned_hash_map.vive) implements storage, lookup, resizing
 and cleanup. [std.map](map.vive) publishes its operations with named inputs,
-results and refusal contracts. In a package, select the module in `vive.toml`.
+results and refusal contracts. For a standalone
+program, `import std.map as table;` selects the library shipped with the
+compiler unless a project copy is available. In a package, select the
+module in `vive.toml`.
 
 ```toml
 [package]

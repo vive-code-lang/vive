@@ -177,6 +177,7 @@ structure Body where
 structure Pending where
   unit : Source.Module
   ordinary : Bool := false
+  sourceModule : Option String := none
   bodies : Std.HashMap (Nat × Nat) Body := {}
   deriving Inhabited
 

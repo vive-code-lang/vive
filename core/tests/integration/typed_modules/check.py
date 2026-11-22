@@ -12,6 +12,18 @@ BIN = CORE / '.lake/build/bin'
 SOURCE = HERE / 'store.vive'
 
 
+def lexical_imports(work):
+    app = HERE / 'consumer.vive'
+    observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
+    assert json.loads(observed) == {'status':'ok','result':126}
+    table = HERE / 'std_map.vive'
+    capture = work / 'query.vir'
+    subprocess.run([BIN / 'vive', 'opt', 'repro', table, 'run', '--out', capture], check=True)
+    restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
+                                        'run', '--emit', 'reference', '--', '83'])
+    assert json.loads(restored) == {'status':'ok','result':83}
+
+
 def ordinary(work):
     c = work / 'index.c'
     c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', SOURCE, 'round_trip', 'vive_probe']))
@@ -45,5 +57,7 @@ fn wrong<T>(map:ref<HashMap<PackedBytes,Item<T>>>, item:ref<Item<T>>) -> hit:Hit
 
 if __name__ == '__main__':
     with tempfile.TemporaryDirectory() as directory:
-        ordinary(Path(directory).resolve())
+        work = Path(directory).resolve()
+        lexical_imports(work)
+        ordinary(work)
     print('Typed module, native and reference, both ordinary exits and loan refusal passed')

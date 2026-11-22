@@ -21,7 +21,8 @@ SUITES = {
     'core-byte-unit': (['+unit.Difference'], []),
     'core-loop-unit': (LOOP_UNITS, []),
     'core-byte-integration': (['nativeC', 'declarations'], ['fixed_byte_reads.py', 'named_byte_fields.py']),
-    'core-source-forms': (['vive', 'nativeC'], [
+    'core-source-forms': (['vive', 'nativeC', 'surfaceCompiler', 'packageCore'], [
+        'typed_modules/check.py', 'typed_modules/packages.py',
         'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
         'callable/check.py', 'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
     ]),

@@ -4,7 +4,7 @@ import Vive.Surface.Framed
 import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
-import Vive.Source.Targets
+import Vive.Source.FileNames
 import Vive.Source.PrivateTypes
 import Vive.Source.Ambient
 import Vive.Source.Procedure
@@ -87,6 +87,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
 def frameWithValues (path source : String) (file : Option String) :
     Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
   let ⟨values,places⟩ ← Surface.readModuleParts path source file
+  let places := {places with sourceModule := if places.ordinary then some values.name.text else none}
   if !values.declarations.any (·.value matches .function .. | .projection ..) then
     return (values.name.text,places,none)
   let signatures := places.unit.declarations.filterMap Surface.valueSignature?
@@ -343,6 +344,7 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
       continue
     if current.isNone && logicalHead slice then
       let header := prepared.headers[number]!
+      let header := {header with declaration := interface.calls.nominals.declaration header.declaration}
       if header.declaration.words.head? == some "foreign" then
         result := {result with declarations := result.declarations.push header.declaration}
         continue
@@ -368,14 +370,15 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
         current := none
       else current := some { d with body := d.body.push line }
     else
-      let d : Declaration := { header := line }
-      shapes := shapes.add words
+      let d := interface.calls.nominals.declaration { header := line }
+      shapes := shapes.add d.words
       match d.words with
       | "foreign" :: _ =>
         let proc ← d.parseProcedure
         result := {result with declarations := result.declarations.push {d with procedure := some proc}}
       | "proc" :: _ =>
-        current := some {d with procedure := some (← d.parseProcedure)}
+        let d := {d with procedure := some (← d.parseProcedure)}
+        current := some (interface.calls.nominals.declaration d)
       | "frame" :: name :: fields =>
         let places ← fields.mapM fun text => do
           let field ← SourceSlots.parse text
@@ -419,6 +422,7 @@ structure Files where
   /-- A logical Surface import closure elaborates into its owning physical Core module. -/
   surfaceModules : Std.HashMap String Surface.Frontend.LinkedModule := {}
   frames : Std.HashMap String Surface.Frame.Pending := {}
+  names : Std.HashMap String FileNames := {}
   surfaceCaptures : Std.HashMap String Surface.ModuleCapture := {}
   lexicalTexts : Std.HashMap String String := {}
   preparedFrames : Std.HashMap String FrameSource := {}
@@ -512,6 +516,23 @@ def parse (source : String) (file : Option String := none) : Except String Modul
     return (← lowerGraph (Surface.ModuleGraph.single path source parsed)).unit
   parseCore source file
 
+/-- Resolve a dotted module relative to the lexical source root. Project
+    copies of std take precedence over the bundled library. -/
+private def moduleFile (path : System.FilePath) (owner : Option String) (name : String)
+    (supplied : Std.HashMap String String) : IO String := do
+  if name.endsWith ".vive" || name.contains '/' then return name
+  let dir := path.parent.getD "."
+  let mut root := dir
+  if let some mod := owner then
+    for part in (mod.splitOn ".").reverse.drop 1 do
+      if root.fileName != some part then break
+      root := root.parent.getD "."
+  let file := (name.replace "." "/") ++ ".vive"
+  let mut target := root / file
+  if name.startsWith "std." && !supplied.contains target.toString && !(← target.pathExists) then
+    target ← IO.FS.realPath ((← IO.appPath).parent.getD "." / "../../.." / file)
+  return relativeImport target dir
+
 private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
     (site : Option String := none) : IO Snapshot := do
   if input.seen.contains path.toString then return input
@@ -533,29 +554,17 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
       | some p => pure p
       | none => Prod.snd <$> IO.ofExcept (readFrameModule path.toString source (some path.toString))
     input := {input with frames := input.frames.insert path.toString m}
-    for d in m.unit.declarations do
-      if let ["import", dep] := d.words then
-        if dep.endsWith ".vive" || dep.contains '/' then input ← follow input d.header.number dep
-    return input
-  if isSurface source then
+  else if isSurface source then
     let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
     let m ← IO.ofExcept (lowerGraph graph)
     let mut docs := input.lexicalTexts
     for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
     return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
                        surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
-  let mut start : String.Pos := 0
-  let mut number := 1
-  while !source.atEnd start do
-    let stop : String.Pos := ⟨lineEnd source start.byteIdx⟩
-    let line : Substring := ⟨source, start, stop⟩
-    if (line.trimLeft.dropPrefix? "import".toSubstring).isSome then
-      if let ["import", dep] := lineTokens line then
-        if dep.endsWith ".vive" || dep.contains '/' then
-          input ← follow input number dep
-    if source.atEnd stop then break
-    start := source.next stop
-    number := number + 1
+  let frame := input.frames[path.toString]?
+  for dep in fileImports source (frame.map (·.unit)) do
+    let file ← moduleFile path (frame.bind (·.sourceModule)) dep.name supplied
+    input ← follow input dep.line file
   return input
 
 private abbrev FamilyMap := Std.HashMap String Surface.Frame.DeclarationFamilies
@@ -585,11 +594,55 @@ private def reachableFiles (deps : Std.HashMap String (List String)) (file : Str
     work := deps.getD path [] ++ work
   return seen
 
+/-- Resolve nominal identities before binding calls. The saved dependency
+    order also reconstructs aliases on replay without consulting the disk. -/
+private def Files.bindFileNames (files : Files) : Except String Files := do
+  if !files.names.isEmpty || files.frames.isEmpty then return files
+  let roots := Std.HashSet.ofList (files.dependencies.toList.flatMap Prod.snd)
+  let mut exported : Std.HashMap String FileNames := {}
+  for (file,p) in files.frames do
+    let some mod := p.sourceModule | continue
+    if roots.contains file && file != files.texts.head!.1 then
+      let qualifier := "module_" ++ Identifier.component mod ++ "_"
+      exported := exported.insert file (FileNames.exports p.unit qualifier)
+  let mut linked := files
+  for (file,src) in files.texts do
+    let deps := (files.dependencies.getD file []).reverse
+    unless exported.contains file || deps.any (fun p => (files.declaredModule? p).isSome) do continue
+    let mut names : FileNames := {}
+    for decl in fileImports src (files.declaredModule? file), dep in deps do
+      if let some alias := decl.alias then
+        let site := s!"{file}:{decl.line}"
+        if names.imports.contains alias then throw s!"{site}: duplicate import qualifier '{alias}'"
+        let some unit := files.declaredModule? dep | throw s!"{site}: named import requires a Surface module"
+        let provider := (exported[dep]?).getD (FileNames.exports unit "")
+        names := names.includeAs provider (alias ++ ".")
+        if !decl.name.endsWith ".vive" then
+          unless (← Surface.Frame.moduleName dep (files.texts.lookup dep).get!) == decl.name do
+            throw s!"{site}: expected module '{decl.name}'"
+        let path := relativeImport dep ((System.FilePath.mk file).parent.getD ".")
+        names := {names with imports := names.imports.insert alias path}
+      else if let some provider := exported[dep]? then
+        names := names.includeAs provider ""
+    if let some own := exported[file]? then names := names.includeAs own ""
+    if let some p := files.frames[file]? then
+      for d in p.unit.declarations do
+        if d.isPrivate || !exported.contains file then
+          if let some proc := d.procedure then
+            names := {names with procedures := names.procedures.erase (Targets.name proc.name)}
+      let declarations := p.unit.declarations.map names.types.declaration
+      let p := {p with unit := {p.unit with declarations}}
+      linked := {linked with frames := linked.frames.insert file p}
+    unless names.procedures.isEmpty && names.types.isEmpty && names.imports.isEmpty do
+      linked := {linked with names := linked.names.insert file names}
+  return linked
+
 /-- A file sees the public declarations in its own import closure.
     A package can additionally supply explicit implementation bindings. -/
 private def Files.bindFrameImports (files : Files) (focus : Option String := none)
     (seed : Surface.Frame.Callables := {}) (symbol : String → String → String := fun _ n => n) :
     Except String Files := do
+  let files ← files.bindFileNames
   let includeValues := files.texts.length > 1 || !seed.own.isEmpty
   let callers := files.texts.filterMap fun (file,src) =>
     if includeValues || focus == some file || files.frames.contains file || needsFrameImports src includeValues then some file else none
@@ -607,13 +660,15 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
       let prepared ← prepareFrame src (some file) families
       provider := prepared.scope
       preparedFrames := preparedFrames.insert file prepared
-    publicCalls := publicCalls.publish provider.calls (symbol file)
+    let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
+    publicCalls := publicCalls.publish provider.calls rename
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
   let mut imported := {}
   for file in callers do
     let deps := files.dependencies.getD file []
     let reachable := if seed.own.isEmpty then some (Thunk.mk fun _ => reachableFiles files.dependencies file) else none
     let calls := {publicCalls with directImports := (Std.HashSet.ofList deps).insert file, reachable}
+    let calls := (files.names[file]?).elim calls (·.calls calls)
     let mut env : FrameInterface := {calls}
     for dep in deps do
       env := env.importFields (headers.getD dep {})
@@ -689,6 +744,7 @@ def Files.moduleAt (files : Files) (path text : String) (origin : Option String 
         for ln in d.body do
           for target in Targets.ofInstruction ln.content do
             if let some reason := calls.missingImport? target then ln.problem reason
+  let m := (files.names[path]?).elim m (·.link m)
   let m := {m with dependencies := files.dependencies[path]?.getD []}
   let some label := origin | return m
   let locate := fun (l : Line) => if l.file == some path then {l with file := some label} else l
