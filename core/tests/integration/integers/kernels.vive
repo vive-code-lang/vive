@@ -2,6 +2,11 @@ type Score = range<-40,100>
 type WideScore = range<-40,100,i32>
 record Pair left:i16 right:i16 derive copy forget
 
+private fn i32(x:word) -> bits:word = x & 0xffffffff
+fn truncate(x:word) -> result:word
+  y = i32(x)?
+  return i32(y)?
+
 fn difference(a:i16, b:i16) -> result:i16
   pair = Pair(a,b)
   delta = pair.left - pair.right

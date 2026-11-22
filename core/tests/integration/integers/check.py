@@ -35,6 +35,7 @@ def main():
     u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
+        exercise(root, 'truncate', [u64], u64, [(2**64 - 1, 2**32 - 1)])
         exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
         update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
         result = i32(73)

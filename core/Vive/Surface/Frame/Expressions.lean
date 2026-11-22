@@ -362,6 +362,12 @@ private def fieldType? (e : Expr) : Compile (Option String) := do
   let some (base,fields) := placePath e | return none
   placeType (String.intercalate "." (base.text :: fields))
 
+/-- An explicit callable has priority in expression position, even if its
+    name is also an integer type. Type annotations use their own scope. -/
+private def integerConstructor (name : String) : Compile Bool := do
+  unless ← isFixedInteger name do return false
+  return !(← hasCall name)
+
 partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
   match e with
@@ -379,7 +385,8 @@ partial def bindingType (e : Expr) : Compile String := do
       let ty ← bindingType y
       if ← isFixedInteger ty then return ty
   | .call t _ =>
-    if ← isFixedInteger t.text then return t.text
+    let target ← callTarget t.text
+    if ← integerConstructor target then return target
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
     if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
@@ -660,7 +667,7 @@ mutual
           emit t.toSite ["select.lt",r,x,y,yes,no]
         else emit t.toSite (t.text :: r :: operands.toList)
         return r
-      if ← isFixedInteger t.text then
+      if ← integerConstructor t.text then
         let #[arg] := args | problem t "integer conversion expects one argument"
         let dst ← if (← dest.mapM placeType).join == some t.text then pure dest.get! else freshSlot t.text
         if arg matches .literal .. | .unary _ (.literal ..) then
