@@ -32,6 +32,7 @@ def Use.insertReported (row : List Use) (u : Use) : List Use :=
 def Use.rename (u : Use) (name : String → String) : Use := {u with
   goal := match u.goal with
     | .binding n ts => .binding (name n) ts
+    | .workerSafe a => .workerSafe {a with name := name a.name}
     | .disposeOnFault a t => .disposeOnFault {a with name := name a.name} t
     | other => other
   origin := match u.origin with | .call n => .call (name n) | other => other
@@ -61,6 +62,7 @@ structure Graph where
 structure Context where
   program : Checked
   faults : CallRestrictions
+  workers : Option CallRestrictions
   procs : Std.HashMap String CheckedProc
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
@@ -75,6 +77,14 @@ def reduce (ctx : Context) (procedure : String) (use : Use) : Result (List Fact)
     return ps.map fun n => fact (.property kind (.var n))
   match use.goal with
   | .property kind ty => properties kind ty
+  | .workerSafe app =>
+    match ctx.workers.elim FaultEffect.canFault (·.callEffect app.name app.types) with
+    | .safe => return []
+    | .conditional =>
+      if ctx.isConcrete procedure then
+        throw s!"{use.location}: cannot establish worker safety for '{app.name}'"
+      return [fact use.goal]
+    | .canFault => throw s!"{use.location}: parallel worker '{app.name}' can fault or reach a foreign provider without the threadsafe contract"
   | .disposeOnFault app ty =>
     match ctx.faults.callEffect app.name app.types with
     | .safe => return []

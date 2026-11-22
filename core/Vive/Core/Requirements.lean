@@ -18,10 +18,10 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
       s!"{d.location}: declared bound for '{inst.name}': {e}"
 
 def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
-    (workers : Option CallRestrictions) (q : CheckedProc) : Result Body := do
+    (q : CheckedProc) : Result Body := do
   let p := ctx.program
   let sites ← q.filterMapReachable choose
-  let parallel ← workers.elim (pure []) fun r => Parallel.requirements p r q
+  let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements p q
   let forgets := q.implicitForgets.map fun (pc,ty) =>
     ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
   let uses := declared q.decl ++ (forgets ++ parallel) ++ sites.flatMap (Site.uses q p)
@@ -30,16 +30,16 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
 
 private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport
 
-private def workerRestrictions (p : Checked) (instances : List ProcInstance) : Result (Option CallRestrictions) :=
-  if hasWorkers p then some <$> p.callRestrictions instances true else pure none
+private def workerRestrictions (p : Checked) (instances : List ProcInstance) (seeds : List Fact) : Result (Option CallRestrictions) :=
+  if hasWorkers p || seeds.any (fun f => f.use.goal matches .workerSafe _) then some <$> p.callRestrictions instances true else pure none
 
 def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []) : Result Table :=
   if p.records.any (fun r => r.isResource || r.isHostOwned) ||
       p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
     let faults ← p.callRestrictions instances false
-    let ctx : Context := ⟨p, faults, p.proceduresByName⟩
-    let workers ← workerRestrictions p instances
-    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults) workers)
+    let workers ← workerRestrictions p instances seeds
+    let ctx : Context := ⟨p, faults, workers, p.proceduresByName⟩
+    let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults))
     let graph := Graph.ofBodies nodes
     {graph with roots := seeds ++ graph.roots}.solve ctx
   else pure {}

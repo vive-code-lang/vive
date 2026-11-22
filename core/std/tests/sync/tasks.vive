@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../tasks.vive
+
+mobile resource Request id:word
+record Sibling wait:word
+places: word
+
+private fn primary(take job:Request, edit token:Cancellation) -> value:Request ! error:Request
+  unpack job id
+  if id == 0
+    pack error id
+    fail
+  pack value id
+
+private fn secondary(take task:Sibling, edit token:Cancellation) -> value:word ! error:word
+  unpack task wait
+  while wait
+    if try cancel_check(token)
+      continue
+    fail 41
+  return 19
+
+bind Task_run<Request,Request,Request> primary
+bind Task_run<Sibling,word,word> secondary
+
+fn pair(success) -> count
+  let left:Request, right:Sibling, n
+  let a:TaskResult<Request,Request>, b:TaskResult<word,word>
+  cancel_new token ?
+  id = success
+  wait = 1 -% success
+  pack left id
+  pack right wait
+  if try task_pair(token, left, right, a, b)
+    match(a, Finished, left, ->, done, |, Failed, left, ->, failed)
+    failed:
+    unpack left code
+    code +%= 2
+    goto sibling
+    done:
+    unpack left code
+    sibling:
+    match(b, Finished, n, ->, joined, |, Failed, n, ->, joined)
+    joined:
+    count = code +% n
+  else
+    unpack left code
+    drop(right)
+    count = code
+  cancel_release token either

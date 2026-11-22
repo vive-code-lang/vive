@@ -19,8 +19,8 @@ abbrev transferred := Requirements.Site.transferred
 abbrev bindings := Requirements.Site.bindings
 abbrev select (p : Checked) := Requirements.select p.proceduresByName
 abbrev localTypes := Requirements.Site.disposals
-abbrev context (p : Checked) (faulty : CallRestrictions) : Requirements.Context :=
-  ⟨p, faulty, p.proceduresByName⟩
+abbrev context (p : Checked) (faulty : CallRestrictions) (workers : Option CallRestrictions := none) : Requirements.Context :=
+  ⟨p, faulty, workers, p.proceduresByName⟩
 
 private noncomputable def row (facts : List Requirements.Fact) (name : String) : List String :=
   facts.filterMap fun f => match f.use.goal with
@@ -55,8 +55,8 @@ private theorem lookup_has (h : n ∈ ((project facts procs).lookup name).getD [
       simpa [project,List.lookup,show (name == q.decl.name) = false from beq_eq_false_iff_ne.mpr eq] using h
 
 def Solution (p : Checked) (faulty : CallRestrictions) (known : Rows) : Prop :=
-  ∃ workers bodies facts, p.procs.mapM (Requirements.prepare (context p faulty) (select p faulty) workers) = .ok bodies ∧
-    Requirements.Closed (context p faulty) bodies facts ∧ known = project facts p.procs
+  ∃ workers bodies facts, p.procs.mapM (Requirements.prepare (context p faulty workers) (select p faulty)) = .ok bodies ∧
+    Requirements.Closed (context p faulty workers) bodies facts ∧ known = project facts p.procs
 
 theorem Solution.names (h : Solution p faulty known) : known.map Prod.fst = p.procs.map (·.decl.name) := by
   obtain ⟨_,_,_,_,_,rfl⟩ := h
@@ -155,7 +155,8 @@ theorem checked_closed_conditional_slot {p : Checked} {proc : CheckedProc} {s : 
     (kept : i ∉ passed) (pending : faulty.callEffect app.name app.types = .conditional)
     (concrete : (Analysis.context p faulty).isConcrete proc.decl.name = true) :
     ∃ deps, proc.decl.slots[i]!.ty.dropParams p.records = some deps := by
-  obtain ⟨_, bs, fs, prepared, closed, _⟩ := inferred
+  obtain ⟨workers, bs, fs, prepared, closed, _⟩ := inferred
+  change (Analysis.context p faulty workers).isConcrete proc.decl.name = true at concrete
   obtain ⟨b, hb, ready⟩ := Requirements.mapM_member prepared declared
   have held : proc.decl.slots[i]!.ty ∈ s.held proc passed :=
     List.mem_map_of_mem (List.mem_filter.mpr ⟨onUnwind, by simpa [List.contains_iff_mem] using kept⟩)

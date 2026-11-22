@@ -5,7 +5,7 @@ places: word
 places token:Cancellation, count:AtomicWord
 
 private fn cancel_after_start(edit token, edit count)
-  while atomic_load(edit count) == 0
+  while atomic_compare_exchange(edit count, 1, 7) != 1
     continue
   cancel_request token either
 

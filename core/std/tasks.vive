@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import sync.vive
+
+# A task consumes its job and must return either a value or an error.
+method Task_run<J,A,E> in job:J token:Cancellation value?:A error?:E ok token value err token error
+variant TaskResult<A,E> = Finished value:A | Failed error:E
+
+fn task_attempt<J,A,E>(take job:J, edit token:Cancellation) -> result:TaskResult<A,E>
+  let value:A, error:E
+  if try invoke Task_run<J,A,E>(job, token, value, error)
+    return Finished(move value)
+  cancel_request token either
+  return Failed(move error)
+
+# Each started task returns its own typed result, even when the other
+# requests cancellation. An unstarted pair returns both original jobs.
+fn task_pair<L,A,E,R,B,F>(edit token:Cancellation, take left:L, take right:R) -> first:TaskResult<A,E>, second:TaskResult<B,F> ! left, right
+  cancel_clone token child either
+  on fail cancel_release(child) either
+  parallel task_attempt<L,A,E>(left, token, first) | task_attempt<R,B,F>(right, child, second) ?
+  cancel_release child either

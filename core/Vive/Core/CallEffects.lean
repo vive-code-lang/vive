@@ -25,7 +25,7 @@ structure OpenCallEffects where
 structure CallRestrictions where
   names : List String
   instances : List (ProcInstance × Bool) := []
-  /-- Fault analysis retains the distinction between intrinsic and dispatch-dependent unwinds. -/
+  /-- Distinguish intrinsic restrictions from those depending on a selected method. -/
   openEffects : Option OpenCallEffects := none
 
 def CallRestrictions.contains (r : CallRestrictions) (name : String) (types : List Ty) : Bool :=
@@ -114,11 +114,11 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
     Result CallRestrictions := do
   let graph ← p.restrictionGraph workers
   let known ← graph.resolve p instances
-  if workers || p.methods.isEmpty then return known
+  if p.methods.isEmpty then return known
   let choices := p.methods.filterMap fun (name, b) =>
-    if !b.hasDefault || !b.targets.isEmpty then some name else none
+    if !b.hasDefault || !b.targets.isEmpty || !b.receivers.isEmpty then some name else none
   if choices.isEmpty then return known
-  -- An ordinary call path to a fault is enough for every specialization.
+  -- A restriction reached without crossing a method holds for every specialization.
   -- A path crossing an open choice must be checked with the concrete types.
   let dynamic := Std.HashSet.ofList choices
   let fixedEdges := graph.edges.filter fun (caller, _) => !dynamic.contains caller

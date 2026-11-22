@@ -101,6 +101,7 @@ def Application.subst (a : Application) (bindings : List (String × Ty)) : Appli
 inductive Predicate where
   | property (kind : Property) (type : Ty)
   | binding (method : String) (types : List Ty)
+  | workerSafe (call : Application)
   | disposeOnFault (call : Application) (type : Ty)
   deriving DecidableEq, Inhabited, Repr, Hashable
 
@@ -112,6 +113,7 @@ def guardedResidents (records : List Record) (t : Ty) : List Ty :=
 def Predicate.subst (bindings : List (String × Ty)) : Predicate → Predicate
   | .property kind type => .property kind (type.subst bindings)
   | .binding name types => .binding name (types.map (·.subst bindings))
+  | .workerSafe call => .workerSafe (call.subst bindings)
   | .disposeOnFault call ty => .disposeOnFault (call.subst bindings) (ty.subst bindings)
 
 end Vive.Core.Requirements

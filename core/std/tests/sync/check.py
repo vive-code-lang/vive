@@ -10,7 +10,42 @@ CORE = Path(os.environ.get("VIVE_CORE", HERE.parents[2]))
 NATIVE = CORE / ".lake/build/bin/nativeC"
 
 
+def admission(work):
+    vive = CORE / ".lake/build/bin/vive"
+    path = work / "client.vive"
+    imports = "import " + os.path.relpath(HERE / "tasks.vive", work.resolve()) + "\n"
+    # A local provider is legal outside a worker. Only the specialization
+    # that actually dispatches to it should lose permission to launch.
+    body = """
+record Local value:word
+extern c affinity() = vv_affinity
+private fn local_only(take job:Local, edit token:Cancellation) -> n:word ! e:word
+  affinity() either
+  drop(job)
+  return 0
+bind Task_run<Local,word,word> local_only
+"""
+    path.write_text(imports + body)
+    subprocess.run([vive, "check", path], check=True)
+    for program, reason in [
+        (body + """
+fn launch(edit token:Cancellation, take l:Local, take r:Local) -> a:TaskResult<word,word>, b:TaskResult<word,word> ! l, r
+  invoke task_pair(token,l,r,a,b)?
+""", "threadsafe"),
+        ("""
+fn keep(edit held:SharedGuard<word>)
+  return
+fn dispatch(edit first:SharedGuard<word>, edit second:SharedGuard<word>)
+  parallel keep(first) | keep(second) ?
+""", "not mobile"),
+    ]:
+        path.write_text(imports + program)
+        result = subprocess.run([vive, "check", path], capture_output=True, text=True)
+        assert result.returncode == 1 and reason in result.stderr, result
+
+
 def check(work):
+    admission(work)
     for left, right, value in [(0, 0, 39), (0, 1, 19), (1, 0, 290), (1, 1, 23)]:
         result = subprocess.check_output(
             [NATIVE, "reference", HERE / "results.vive", "outcomes", str(left), str(right)]
@@ -22,6 +57,8 @@ def check(work):
         ("results", "outcomes", "vive_outcomes"),
         ("store", "run", "vive_store"),
         ("stop", "cancel_join", "vive_cancel"),
+        ("tasks", "pair", "vive_pair"),
+        ("lock", "after_error", "vive_after_error"),
     ]:
         unit = work / (file + ".c")
         with unit.open("w") as out:

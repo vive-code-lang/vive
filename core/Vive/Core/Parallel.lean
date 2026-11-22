@@ -9,7 +9,7 @@ open Vive.Core.Requirements (Use)
 
 /-- Worker effects and frame origins decide which arguments must cross a worker
     boundary. Generic calls propagate these predicates through the common graph. -/
-def requirements (p : Checked) (excluded : CallRestrictions) (q : CheckedProc)
+def requirements (p : Checked) (q : CheckedProc)
     : Result (List Use) := do
   let mut uses := []
   if q.decl.foreignMode == .transport then
@@ -21,8 +21,7 @@ def requirements (p : Checked) (excluded : CallRestrictions) (q : CheckedProc)
     let s ← (Parallel.site q pc).mapError fun e => s!"{location}: {e}"
     for arm in [s.left, s.right] do
       unless (p.findProc? arm.name).isSome do throw s!"{location}: unknown parallel worker '{arm.name}'"
-      if excluded.contains arm.name arm.types then
-        throw s!"{location}: parallel worker '{arm.name}' can fault or reach a foreign provider without the threadsafe contract"
+      uses := ⟨.workerSafe ⟨arm.name,arm.types⟩, location, .direct "parallel worker", none⟩ :: uses
       for i in arm.slots do
         let a := q.decl.slots[i]!
         if (i < q.decl.args.length || (a.byteSource matches some (.input _))) && a.live then

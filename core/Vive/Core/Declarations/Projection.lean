@@ -46,6 +46,7 @@ private def requirement (explain : Bool) (use : Requirements.Use) : Value :=
     | none => match use.goal with
       | .property kind t => [("kind", encode kind.name), ("type", encode t)]
       | .binding name ts => [("kind", encode "binding"), ("method", encode name), ("types", encode ts)]
+      | .workerSafe app => [("kind", encode "workerSafe"), ("procedure", encode app.name), ("types", encode app.types)]
       | .disposeOnFault app t => [("kind", encode "dispose"), ("type", encode t),
           ("ifFault", object [("procedure", encode app.name), ("types", encode app.types)])]
   object (fields ++ (if explain then [("operation", encode use.origin.describe), ("location", encode use.location)] else []))

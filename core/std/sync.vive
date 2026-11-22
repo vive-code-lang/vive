@@ -155,3 +155,13 @@ fn check(edit cancel)
 fn release(take cancel)
   unpack cancel atom
   atomic_release atom either
+
+namespace
+method SharedEdit_apply<C,T> in context:C value:T ok = err =
+
+# An ordinary refusal retains edits and unlocks before returning to the caller.
+fn shared_with<C,T>(edit share:Shared<T>, edit context:C)
+  shared_lock share held value either
+  on fail shared_unlock(held, value, share) either
+  invoke SharedEdit_apply context value ?
+  shared_unlock held value share either

@@ -20,6 +20,18 @@ Use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels when 
 
 Logical scalar inputs get separate snapshots. An edited or consumed owner needs a distinct slot. A private record or resource crossing a worker boundary must declare `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
 
+## Return both typed results
+
+Import [tasks.vive](tasks.vive) for automatic cancellation on ordinary worker refusal. Bind `Task_run<Job,Value,Error>` to a procedure with this signature.
+
+```vive
+fn submit(take job:Job, edit token:Cancellation) -> value:Value ! error:Error
+```
+
+Call `task_pair(token, left, right, first, second)` with a token from `cancel_new`. Each job can use its own value and error types. Declare each destination as `TaskResult<Value,Error>`. Launch refusal preserves both jobs. Once launched, both jobs run and each result is either `Finished(value)` or `Failed(error)`. Both payloads can own resources. A worker returning an error requests cancellation before publishing its result. Its sibling may already have completed or may check its token and return a cancellation error. The pair retains the caller's token, so it can extend cancellation across nested scopes. [Example](tests/sync/tasks.vive)
+
+The compiler infers a worker-safety obligation for an open generic callback. Each concrete selection must satisfy it. An unrelated implementation using a thread-affine provider does not prevent the safe one from running.
+
 ## Share one owner
 
 Import [sync.vive](sync.vive). The root keeps responsibility for recovering the current value. Each worker gets a separate handle. The payload may itself require explicit settlement.
@@ -33,6 +45,8 @@ Import [sync.vive](sync.vive). The root keeps responsibility for recovering the 
 | `shared_unlock(held, value, share)` | Publishes the supplied value, consumes the guard and restores the handle. |
 | `shared_release(share)` | Consumes one handle. |
 | `shared_close(root, value)` | Recovers the payload and destroys the cell once every handle is released. Otherwise retains `root` and refuses. |
+
+For automatic unlock, bind `SharedEdit_apply<Context,T>` to a procedure taking `edit context:Context, edit value:T`. Then call `shared_with(edit share, edit context)`. Both ordinary exits restore the value, retain edits and unlock. The caller sees the same outcome as the callback. [Example](tests/sync/lock.vive)
 
 A guard stays on the thread that locked the mutex and counts as a handle until unlock. Lock and unlock allocate nothing. Settle each guard on both worker exits and release handles before closing the root. There is no reentrant lock, deadlock prevention or fairness guarantee.
 
@@ -48,4 +62,4 @@ Writes before launch happen before the child starts. Each worker's writes happen
 
 For raw native exports, grant `--trust-foreign-module std/sync.vive` to the declaring module, compile [runtime/sync.c](../runtime/sync.c) and link with `-pthread`. The trusted provider manages counts and transports complete buffer descriptors. Vive owns and edits the elements. The reference interpreter can execute the joined control flow sequentially but cannot execute the foreign synchronization provider.
 
-From `core/`, run `python3 std/tests/sync/check.py` after building `nativeC`. The [typed results](tests/sync/results.vive), [shared map](tests/sync/store.vive) and [cancellation](tests/sync/stop.vive) examples run with real pthreads and injected launch refusal.
+From `core/`, run `python3 std/tests/sync/check.py` after building `vive` and `nativeC`. The [typed results](tests/sync/results.vive), [shared map](tests/sync/store.vive) and [cancellation](tests/sync/stop.vive) examples run with real pthreads and injected launch refusal.

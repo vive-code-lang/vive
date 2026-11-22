@@ -130,9 +130,9 @@ theorem pending_guard {ctx : Context} {u : Use} (goal : u.goal = .disposeOnFault
     intro n hn
     exact ⟨_, included _ (List.mem_map_of_mem hn), rfl, rfl⟩
 
-theorem prepared_inputs (ok : prepare p choose workers q = .ok b)
+theorem prepared_inputs (ok : prepare p choose q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
-    ∃ extra, workers.elim (pure []) (fun r => Parallel.requirements p.program r q) = .ok extra ∧
+    ∃ extra, p.workers.elim (pure []) (fun _ => Parallel.requirements p.program q) = .ok extra ∧
       (∀ use ∈ declared q.decl ++ extra ++ sites.flatMap (Site.uses q p.program),
         ∃ fs, reduce p q.decl.name use = .ok fs ∧ ∀ f ∈ fs, f ∈ b.roots) ∧
       (∀ s ∈ sites, ∀ edge, s.call q = some edge → edge ∈ b.calls) := by
@@ -154,7 +154,7 @@ theorem prepared_inputs (ok : prepare p choose workers q = .ok b)
   · intro s hs edge atSite
     exact List.mem_filterMap.mpr ⟨s,hs,atSite⟩
 
-theorem prepared_uses (ok : prepare p choose workers q = .ok b)
+theorem prepared_uses (ok : prepare p choose q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
     (∀ s ∈ sites, ∀ use ∈ s.uses q p.program,
       ∃ fs, reduce p q.decl.name use = .ok fs ∧ ∀ f ∈ fs, f ∈ b.roots) ∧
@@ -165,7 +165,7 @@ theorem prepared_uses (ok : prepare p choose workers q = .ok b)
 /-- A retained slot at a recorded conditional call contributes the reduced
     guarded facts to the actual closed solution. -/
 theorem closed_guard_site {ctx : Context} {s : Site} (closed : Closed ctx bodies facts)
-    (ready : prepare ctx choose workers q = .ok b) (member : b ∈ bodies)
+    (ready : prepare ctx choose q = .ok b) (member : b ∈ bodies)
     (scanned : q.filterMapReachable choose = .ok sites) (atSite : s ∈ sites)
     (guarded : s.conditional = some (app, passed)) (held : t ∈ s.held q passed) :
     ∃ fs, reduce ctx q.decl.name (s.guarded q app t) = .ok fs ∧ ∀ f ∈ fs, f ∈ facts := by
