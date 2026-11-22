@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 HERE = Path(__file__).resolve().parent
 CORE = HERE.parents[2]
-ROOTS = ("window", "observed", "split", "separate")
+ROOTS = ("window", "observed", "split", "separate", "joined")
 
 
 def main():
@@ -24,6 +24,8 @@ def main():
         (work / "writes.h").write_bytes(header)
         text = source.read_text()
         for label, before, after, diagnostic in (
+            ("sequential", "threadsafe noescape", "noescape", "without the threadsafe contract"),
+            ("escaping", "threadsafe noescape", "threadsafe", "foreign byte views require noescape"),
             ("unmarked", "nounwind noescape", "nounwind", "foreign byte views require noescape"),
             ("immutable", "proc window in dst:mutbytes", "proc window in dst:bytes", "expected mutbytes, found bytes"),
             ("overlap", "dst[0,cut] dst[cut,1]", "dst[0,2] dst[1,2]", "cannot prove dst[0,2] and dst[1,2] disjoint"),
@@ -41,9 +43,9 @@ def main():
                         "-c", HERE / "native.c", "-o", obj], check=True)
         runtime = ["-lasan", "-lubsan"] if args.sanitize else []
         exe = work / "native"
-        subprocess.run([args.cc, "-no-pie", obj, *runtime, "-o", exe], check=True)
+        subprocess.run([args.cc, "-pthread", obj, *runtime, "-o", exe], check=True)
         subprocess.run([exe], check=True)
-    print("Writable windows, partial refusal, disjoint borrows and four rejected declarations/calls passed.")
+    print("Writable windows, partial refusal, joined disjoint borrows and six rejected declarations/calls passed.")
 
 
 if __name__ == "__main__":

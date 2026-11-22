@@ -220,7 +220,11 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
     let mode := if Identifier.valid tokens[3]!.text then tokens[2]!.text else ""
     let (start, contract) := match mode with
       | "noescape" => (3, ["nounwind", mode])
-      | "threadsafe" | "transfer" => (3, [mode, "nounwind"])
+      | "threadsafe" =>
+        if tokens[3]!.text == "noescape" && Identifier.valid tokens[4]!.text then
+          (4, [mode, "nounwind", "noescape"])
+        else (3, [mode, "nounwind"])
+      | "transfer" => (3, [mode, "nounwind"])
       | _ => (2, ["nounwind"])
     provider := some (contract, tokens[binding+1]!.text)
     tokens := #[site.toSite.token "fn"] ++

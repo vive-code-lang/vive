@@ -23,6 +23,11 @@ bool ff_move_byte(uint8_t *dst, size_t dst_len, const uint8_t *src, size_t src_l
     return true;
 }
 
+bool ff_zero(uint8_t *dst, size_t length) {
+    if (length) memset(dst, 0, length);
+    return true;
+}
+
 int main(void) {
     uint8_t data[12], expected[sizeof data];
     const uint64_t sentinel = UINT64_MAX;
@@ -66,4 +71,8 @@ int main(void) {
     before = calls;
     assert(!vive_split(data, sizeof data, sizeof data));
     assert(calls == before);
+
+    memset(data, 0xff, sizeof data);
+    assert(vive_joined(data, 6, data + 6, 6));
+    for (size_t i = 0; i < sizeof data; ++i) assert(data[i] == 0);
 }

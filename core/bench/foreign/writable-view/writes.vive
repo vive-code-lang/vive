@@ -24,3 +24,13 @@ proc separate in dst:mutbytes src:bytes ok = err =
   call move_byte dst src ?
   return ok
 end
+
+extern c threadsafe noescape zero edit dst:mutbytes = ff_zero
+
+proc joined in left:mutbytes right:mutbytes ok = err =
+  parallel zero left | zero right -> done failed failed failed failed
+done:
+  return ok
+failed:
+  return err
+end

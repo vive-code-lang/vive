@@ -20,20 +20,20 @@ def isCSymbol (name : String) : Bool :=
 /-- A foreign byte view borrows the caller's storage for the duration of the call. -/
 def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Param := do
   if s.ty.isByteView then
-    unless d.foreignMode == .noescape do throw "foreign byte views require noescape"
+    unless d.foreignMode.borrowsBytes do throw "foreign byte views require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign byte inputs must remain live on both exits"
-  else if d.foreignMode == .noescape && s.ty != .word then
+  else if d.foreignMode.borrowsBytes && s.ty != .word then
     throw "noescape leaves admit only words or byte views"
   return param s (recordOutput? records d s)
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
     checkedParam d s = .ok .writeBytes ↔
-      d.foreignMode = .noescape ∧ s.live = true ∧
+      d.foreignMode.borrowsBytes = true ∧ s.live = true ∧
       d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
   cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
     cases n : d.liveOnExit false s <;>
-    simp [checkedParam, param, Ty.isByteView, ty, m, l, y, n] <;>
+    simp [checkedParam, ForeignMode.borrowsBytes, param, Ty.isByteView, ty, m, l, y, n] <;>
     first | rfl | exact fun impossible => nomatch impossible
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
@@ -61,7 +61,7 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   if d.foreignMode == .transport then
     unless declaration && !d.floatFamily && transportShape d do
       throw "descriptor transfer requires words and whole buffers with one common element type"
-  else if d.foreignMode == .noescape then
+  else if d.foreignMode.borrowsBytes then
     unless declaration && d.params.isEmpty do
       throw "noescape leaves must be non-generic declarations without a body"
     for s in d.args do

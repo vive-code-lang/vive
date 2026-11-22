@@ -332,7 +332,7 @@ def MapSpec.inPlace (s : MapSpec) := s.separateOutput.isNone
 
 /-- A descriptor transport is parametric in its buffer element. The trusted provider moves
     whole descriptors without observing or disposing their elements and may cross threads. -/
-inductive ForeignMode where | localCall | threadSafe | transport | noescape
+inductive ForeignMode where | localCall | threadSafe | transport | noescape | threadSafeNoescape
   deriving Repr, Inhabited, BEq
 
 /-- Private bounds slots for a child of the backing in slot zero. Only
@@ -488,7 +488,11 @@ def Proc.foreignSymbol (p : Proc) : Option String :=
 
 def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.ambient _)
 
-def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
+def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .threadSafeNoescape | .transport
+
+def ForeignMode.borrowsBytes : ForeignMode → Bool
+  | .noescape | .threadSafeNoescape => true
+  | _ => false
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
 
