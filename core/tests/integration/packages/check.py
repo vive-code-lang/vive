@@ -330,15 +330,35 @@ def host_grants(work):
     app.mkdir()
     (provider/"vive.toml").write_text('[package]\nname="provider"\nversion="1"\n[native]\ntrust=["provider@1/lib.vive"]\n')
     (provider/"lib.vive").write_text("""places: word
-pub extern c read_pair n -> first second = external_provider
-fn public_leaf n -> out
+pub extern c threadsafe read_pair n -> first second = external_provider
+method sum<P> in n:word out?:word ok = out err =
+record Concurrent
+record Local
+
+private fn add n -> out
   a,b = read_pair(n)?
   return a +% b
+
+private fn local n -> out
+  fault()
+
+bind sum<Concurrent> add
+bind sum<Local> local
+
+private fn dispatch<P> val n -> out
+  invoke sum<P> n out ?
+
+fn public_leaf n -> out
+  invoke dispatch<Concurrent> n out ?
 """)
     (app/"vive.toml").write_text('[package]\nname="importer"\nversion="1"\n[dependencies]\nprovider={artifact="../provider.vpkg"}\n[exports]\ncall_leaf="vive_call_leaf"\n')
-    (app/"lib.vive").write_text("proc call_leaf in n:word out?:word ok = out err =\n  call public_leaf n out ?\n  return ok\nend\n")
+    (app/"lib.vive").write_text("""fn call_leaf(n:word) -> out:word
+  parallel public_leaf(n, first) | public_leaf(n, second) ?
+  guard first == second
+  return first
+""")
     cache = work/"provider-cache"
-    invoke(provider,cache,"pack","-o",work/"provider.vpkg")
+    invoke(provider,cache,"pack","--no-summaries","-o",work/"provider.vpkg")
     reason = invoke(app,cache,"build",success=False)
     assert "requires host grant" in reason and "provider@1/lib.vive" in reason, reason
     # Export the packed provider directly and through the archived caller.

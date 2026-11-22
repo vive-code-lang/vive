@@ -146,19 +146,27 @@ structure Product where
 
 private def describeMember (p : Checked) (dependencies : List Unit) :
     Result (Proc → CheckedProc → Bool → List Requirements.Use → Member) := do
-  let inputs := InputPlan.analyze p
+  -- Close concrete call paths through generic methods before publishing
+  -- grants and worker permissions. An object-only caller cannot recover a
+  -- missing provider edge from the optional body or optimization summary.
+  let graph ← if p.methods.isEmpty then pure p else do
+    let instances ← p.methodInstances
+    let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
+    pure selected
+  let byName := graph.proceduresByName
+  let inputs := InputPlan.analyze graph
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
-  let effects := EffectPlan.build p inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
-  let env := environment p
-  let origins := originGrants p
-  let faulty ← p.callRestrictions [] false
-  let unsafeWorkers ← p.callRestrictions [] true
+  let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
+  let env := environment graph
+  let origins := originGrants graph
+  let faulty ← graph.callRestrictions [] false
+  let unsafeWorkers ← graph.callRestrictions [] true
   return fun source q withoutRefusal requirements => Id.run do
     let n := source.name
     let signature := {Admission.header source with location := source.location}
     let bits := env.getD n 0
     let retained := inputs.getD n []
-    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions p q,faulty.names.contains n,
+    let abi := ⟨workerSymbol p.records q ⟨n,[]⟩,retained,scalarPermissions graph byName[n]!,faulty.names.contains n,
       bits.testBit 0,bits.testBit 1,bits.testBit 2,!unsafeWorkers.names.contains n,origins.getD n []⟩
     return {signature,withoutRefusal,body := some (Body.pack q),abi,effects := some (effects.summary n),
             retained,requirements,calls := calls q,mayFault := abi.mayFault,workerSafe := abi.workerSafe}
