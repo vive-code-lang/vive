@@ -93,9 +93,13 @@ class HostSlices(unittest.TestCase):
                     if row['id']=='L02-max-u64':self.assertIn('18446744073709551615',core)
         # No target, maximum-index or loop-runtime claim follows.
 
-    def test_frozen_refusals_keep_preimplementation_diagnostic_codes(self):
+    def test_each_host_path_step_requires_its_schema_and_kind(self):
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
+                if row['id'] == 'N05-second-host-index':
+                    with self.checked(source_for(row)) as checked:
+                        export(checked, 'run', calls='shared')
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(source_for(row)):pass
                 self.assertEqual(caught.exception.code,row['proposed_code'])

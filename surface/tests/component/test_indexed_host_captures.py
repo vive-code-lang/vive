@@ -96,10 +96,14 @@ class IndexedHostCaptures(unittest.TestCase):
                 for slot in captures:
                     self.assertNotRegex(core,r'(?m)^\s*set\s+'+re.escape(slot)+r'\s+0\s*$')
 
-    def test_frozen_scope_kind_copy_escape_and_two_index_refusals(self):
+    def test_each_host_path_step_requires_its_schema_and_kind(self):
         for row in self.cases['refused']:
             data=self.two_index if row.get('provider') else self.interface
             with self.subTest(case=row['id']):
+                if row['id'] == 'N04-second-record-index':
+                    with self.checked(source_for(row),data) as checked:
+                        export(checked, 'run', calls='shared')
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(source_for(row),data):pass
                 self.assertEqual(caught.exception.code,row['proposed_code'])

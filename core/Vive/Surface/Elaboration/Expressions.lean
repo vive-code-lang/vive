@@ -116,15 +116,11 @@ mutual
     if let some p ← hostPath e then
       let base ← lookup p.root
       let mut last ← note p.root.toSite base.var
-      let mut indexed := false
       for step in p.steps do
         let (s,ty) ← match step with
           | .field s _ _ ty => pure (s,ty)
           | .length s => pure (s,Ty.rawWord)
           | .index s pos ty => do
-            if ty != .text then
-              if indexed then atSite s "S_UNSUPPORTED" "host paths admit at most one indexed record"
-              indexed := true
             indexValue pos
             pure (s,ty)
         last ← note s (← fresh (some ty))

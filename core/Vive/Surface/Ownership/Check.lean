@@ -544,7 +544,7 @@ def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed
       let some f := plan.functions[d.name.text]? | continue
       found := found.insert d.name.text
       if let some s := f.profileViolation then
-        failAt path s "S_SCOPE" "normal opaque imports require at most one live Source owner and no live-owner producer helper"
+        failAt path s "S_SCOPE" "the selected single-owner function may hold one duty and cannot call an acquiring helper while it is live"
   if let some unknown := singleOwner.toList.find? (!found.contains ·) then
     throw s!"single_owner_functions names an unknown checked function '{unknown}'"
   return plans
