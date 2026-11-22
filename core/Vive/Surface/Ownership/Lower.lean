@@ -45,6 +45,8 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
         let residentCase := p.resident.isSome && p.wordViews.size == 1
         let ownerCase := p.resident.isNone && p.ownerViews.isEmpty && p.stored.isNone &&
           (p.formals.filter (fun g => g.entry && g.ty != .word && g.ty != .ref .word)).size == 1 &&
+          (p.formals.filter (fun g => g.entry && g.ty != .word && g.ty != .ref .word)).all
+            (fun g => g.ok && g.err) &&
           (p.formals.filter (fun g => g.entry && g.ty == .ref .word)).size == 1 &&
           p.formals.all (fun g => g.entry || g.ty == .word) &&
           p.formals.all (fun g => !Provider.hasLoan g) &&

@@ -160,6 +160,9 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
           throw s!"{callee}: scalar reference inputs require an explicit provider declaration"
         unless sig.params.size == 2 do
           throw s!"{callee}: scalar reference inputs require one edit owner and one copied value"
+        unless sig.params.zip sig.modes |>.any (fun ((_,ty),mode) =>
+            env.isResource ty && mode == .edit) do
+          throw s!"{callee}: scalar reference inputs require an edit owner"
         unless wordViews.isEmpty do
           throw s!"{callee}: at most one scalar reference input"
         args := args.push (n, .ref .word)
