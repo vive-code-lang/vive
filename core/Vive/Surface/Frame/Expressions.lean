@@ -872,7 +872,7 @@ def condition (yes no : String) : Compile Unit := do
   if (← get).logical.isSome && (← peek).text == "try" && Identifier.valid (← peekAt 1).text then
     discard take
     let (site,words) ← operationHead
-    emit site (words ++ ["->",yes,no])
+    emitBranch site words yes no
   else branch (← syntaxP Vive.Surface.expression) yes no
 
 private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := do

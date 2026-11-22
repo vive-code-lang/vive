@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+
+# Every handle owns a count, including while the mutex is locked. Only
+# the root can recover the last value, even for T with no disposer.
+mobile resource SharedRoot<T> id:word
+mobile resource Shared<T> id:word
+resource SharedGuard<T> id:word cell:buffer<T>
+
+places: word
+places value:T, cell:buffer<T>, root:SharedRoot<T>, share:Shared<T>, held:SharedGuard<T>
+
+namespace shared
+
+extern c transfer new_raw<T> take cell -> id ! cell = vv_shared_new
+extern c threadsafe acquire_raw id = vv_shared_acquire
+extern c threadsafe release_raw id = vv_shared_release
+extern c transfer lock_raw<T> id wait -> cell = vv_shared_lock
+extern c transfer unlock_raw<T> id take cell ! cell = vv_shared_unlock
+extern c transfer close_raw<T> id -> cell = vv_shared_close
+
+# The provider transports whole, one-element buffers. A guard alone
+# holds the empty buffer, so neither locking nor unlocking allocates.
+private fn recover<T>(take cell) -> value
+  retry
+    buffer.take cell value or retry
+  retry
+    buffer.release_empty cell or retry
+
+fn new<T>(take value) -> root, share ! value
+  let cell
+  buffer.init cell 1 ?
+  retry
+    buffer.put cell value or retry
+  if try new_raw(cell, id)
+    other = id
+    pack root id
+    pack share other
+    return
+  recover cell value either
+  fail
+
+static for (operation, Owner) in [(acquire, SharedRoot), (clone, Shared)]
+  fn operation<T>(edit source:Owner<T>) -> other:Shared<T>
+    with edit source
+      acquire_raw source.id either
+      id = source.id
+      pack other id
+
+fn release<T>(take share)
+  unpack share id
+  release_raw id either
+
+fn try_lock<T>(take share) -> held, value ! share
+  let cell
+  with move share as id
+    lock_raw id 0 cell ?
+    retry
+      buffer.take cell value or retry
+    pack held ..
+
+fn lock<T>(take share) -> held, value
+  let cell
+  unpack share id
+  retry
+    invoke lock_raw id 1 cell or retry
+  retry
+    buffer.take cell value or retry
+  pack held ..
+
+fn unlock<T>(take held, take value) -> share
+  unpack held id cell
+  retry
+    buffer.put cell value or retry
+  retry
+    invoke unlock_raw id cell or retry
+  pack share id
+
+fn close<T>(take root) -> value ! root
+  with move root as id
+    close_raw id cell ?
+    recover cell value either
+
+mobile resource AtomicWord id:word
+places atom:AtomicWord
+namespace atomic
+
+extern c threadsafe new_raw initial -> id = vv_atomic_new
+extern c threadsafe clone_raw id = vv_atomic_clone
+extern c threadsafe release_raw id = vv_atomic_release
+extern c threadsafe load_raw id -> old ! old = vv_atomic_load
+extern c threadsafe store_raw id next = vv_atomic_store
+extern c threadsafe compare_raw id expected desired -> old ! old = vv_atomic_compare_exchange
+
+fn new initial -> atom
+  new_raw .. ?
+  pack atom id
+
+fn clone(edit atom) -> other:AtomicWord
+  with edit atom
+    clone_raw atom.id either
+    id = atom.id
+    pack other id
+
+fn release(take atom)
+  unpack atom id
+  release_raw id either
+
+fn load(edit atom) -> old
+  with edit atom
+    load_raw atom.id old either
+
+fn store edit atom, next
+  with edit atom
+    store_raw atom.id next either
+
+static for operation in [exchange, fetch_add, fetch_sub, fetch_and, fetch_or, fetch_xor]
+  extern c threadsafe {operation}_raw id operand -> old ! old = vv_atomic_{operation}
+
+  fn operation edit atom, operand -> old
+    with edit atom
+      {operation}_raw atom.id operand old either
+
+# Compare-and-exchange is strong. old == expected iff the update took place.
+fn compare_exchange edit atom, expected desired -> old
+  with edit atom
+    compare_raw atom.id expected desired old either
+
+# Cancellation is monotonic. A check reports an ordinary failure so the
+# worker can finish its cleanup before the scope rejoins.
+mobile resource Cancellation atom:AtomicWord
+places cancel:Cancellation
+namespace cancel
+
+fn new() -> cancel
+  atomic_new 0 atom ?
+  pack cancel atom
+
+fn clone(edit cancel) -> other:Cancellation
+  with edit cancel
+    atomic_clone cancel.atom atom either
+    pack other atom
+
+fn request(edit cancel)
+  with edit cancel
+    atomic_store cancel.atom 1 either
+
+fn requested(edit cancel) -> stopped
+  with edit cancel
+    atomic_load cancel.atom stopped either
+
+fn check(edit cancel)
+  requested cancel stopped either
+  guard stopped == 0
+
+fn release(take cancel)
+  unpack cancel atom
+  atomic_release atom either

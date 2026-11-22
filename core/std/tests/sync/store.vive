@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../sync.vive
+import ../../owned_hash_map.vive
+
+mobile resource Receipt total:word
+record Item revision:word payload:buffer<u8>
+record Store map:HashMap<PackedBytes,Item> receipt:Receipt
+
+places: word
+places share:Shared<Store>
+
+private fn update(edit store:Store)
+  with edit store as map receipt
+    let key:PackedBytes, data:buffer<u8>, item:Item
+    packed_from("same", 0, 4, key)?
+    if try buffer.init(data, 0)
+      with edit receipt
+        rev = receipt.total +% 1
+        pack item rev data
+        if try map_put(map, key, item)
+          receipt.total = receipt.total +% 1
+          return
+        drop(item)
+    drop(key)
+    fail
+
+private fn write_many(edit share, n)
+  i = 0
+  while i < n
+    shared_lock share held store either
+    if try update(store)
+      shared_unlock held store share either
+    else
+      shared_unlock held store share either
+      fail
+    i +%= 1
+
+# Each leaf writes the same key. A failed subtree still returns its share.
+private fn workers(edit share, depth, n)
+  if depth == 0
+    write_many(edit share, n)?
+    return
+  d = depth -% 1
+  shared_clone share other either
+  if try parallel workers(share, d, n) | workers(other, d, n)
+    shared_release other either
+    return
+  shared_release other either
+  fail
+
+fn run(depth, n) -> total
+  let store:Store, map:HashMap<PackedBytes,Item>, receipt:Receipt
+  map_init map 0 ?
+  zero = 0
+  pack receipt zero
+  pack store ..
+  if try shared_new(store, root, share)
+    if try workers(share, depth, n)
+      success = 1
+    else
+      success = 0
+    shared_release share either
+    retry
+      invoke shared_close root store or retry
+  else
+    success = 0
+  unpack store ..
+  unpack receipt count
+  drop(map)
+  guard success
+  return count

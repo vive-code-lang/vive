@@ -128,11 +128,11 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
       evidence := evidence.push (f,ty)
   liftM (c.inferStorage evidence)
 
-def operationHead : Compile (Site × List String) := do
+private def singleOperation (worker := false) : Compile (Site × List String) := do
   let start ← peek
   let explicit ← accept "invoke"
   let op ← callTarget (← wordsUntil ["("])
-  let invoke := explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
+  let invoke := worker || explicit || ((← get).logical.isSome && (← hasCall (Source.Targets.name op)))
   let args ← arguments
   if !invoke && (← get).logical.isSome then
     for dst in args.take (wordResults op) do
@@ -187,5 +187,39 @@ def operationHead : Compile (Site × List String) := do
   for (w,i) in words.zipIdx do
     out := out.push (← if i == 0 || targets.contains i then pure w else resolveArgument w)
   return (start.toSite,out.toList)
+
+private def workerCall : Compile (List String) := do
+  let (_, words) ← singleOperation true
+  return words.drop 1
+
+/-- Capture an independent copy for a logical scalar input. Edit and take
+    positions reach Core as their actual places, including overlaps. -/
+private def captures (site : Site) (words : List String) : Compile (List String) := do
+  let target :: args := words | return words
+  let some c ← lookupCall (site.token target) | return words
+  let fs := c.frame.formals
+  unless fs.length == args.length do return words
+  let mut places := #[target]
+  for (f,x) in fs.zip args do
+    let ty := ((← get).types[x]? <|> f.type).getD ""
+    if [CallMode.read, .value].contains (c.mode f) && ["word","u8","f32","f64"].contains ty then
+      let tmp ← freshSlot ty
+      emit site [if ty == "word" then "set" else "dup",tmp,x]
+      places := places.push tmp
+    else places := places.push x
+  return places.toList
+
+def operationHead : Compile (Site × List String) := do
+  if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation
+  let site := (← take).toSite
+  let left ← captures site (← workerCall)
+  expect "|"
+  let right ← captures site (← workerCall)
+  return (site,"parallel" :: left ++ ["|"] ++ right)
+
+/-- The binary form groups joined refusals and untouched launch refusal.
+    Core still checks the complete incoming frame on each of these edges. -/
+def emitBranch (site : Site) (words : List String) (yes no : String) : Compile Unit :=
+  emit site (words ++ ["->",yes,no] ++ (if words.head? == some "parallel" then [no,no,no] else []))
 
 end Vive.Surface.Frame

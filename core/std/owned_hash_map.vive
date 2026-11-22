@@ -3,8 +3,8 @@ import sparse_clear.vive
 
 # Each occupied bucket holds a key, its value and the key's cached hash.
 # A nonempty backing is a power of two, with at most three quarters of its buckets live.
-private record HmBucket<K,V> hash:word key:K value:V
-private record HashMap<K,V> cells:slots<HmBucket<K,V>> mask:word
+private mobile record HmBucket<K,V> hash:word key:K value:V
+private mobile record HashMap<K,V> cells:slots<HmBucket<K,V>> mask:word
 private record MapEntry<K,V> map:HashMap<K,V> pos:word hash:word key:K
 private record MapVacant<K,V> map:HashMap<K,V> pos:word hash:word key:K
 
@@ -196,20 +196,17 @@ private fn hm_write<K,V> edit map take key take value, replace -> inserted ! key
       if replace == 0
         drop(value)
       else
-        slots.take cells pos bucket else broken
+        slots.take cells pos bucket ?
         unpack bucket tag resident old
         drop(old)
         pack bucket tag resident value
-        slots.put cells pos bucket else broken_update
+        # The successful take above left this exact cell vacant.
+        retry
+          slots.put cells pos bucket or retry
       drop(key)
       return 0
     hm_insert_at .. ?
     return 1
-    broken:
-    fault()
-    broken_update:
-    drop(bucket)
-    fault()
 
 fn map_put<K,V> edit map take key take value ! key value
   mode = 1

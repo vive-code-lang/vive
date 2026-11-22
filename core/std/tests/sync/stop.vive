@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../sync.vive
+
+places: word
+places token:Cancellation, count:AtomicWord
+
+private fn cancel_after_start(edit token, edit count)
+  while atomic_load(edit count) == 0
+    continue
+  cancel_request token either
+
+private fn work(edit token, edit count)
+  atomic_clone count local either
+  on fail
+    atomic_fetch_add local 1 old either
+    atomic_release local either
+  atomic_fetch_add local 1 _ either
+  poll:
+  cancel_check(edit token)?
+  goto poll
+
+fn cancel_join() -> n
+  cancel_new token ?
+  if try atomic_new(0, count)
+    cancel_clone token child either
+    atomic_clone count other either
+    parallel cancel_after_start(token, count) | work(child, other) -> unexpected, stopped, unexpected, unexpected, refused
+    stopped:
+    atomic_load count result either
+    goto cleanup
+    refused:
+    result = 0
+    goto cleanup
+    unexpected:
+    result = 1
+    cleanup:
+    atomic_release count either
+    atomic_release other either
+    cancel_release child either
+    cancel_release token either
+    return result
+  cancel_release token either
+  fail

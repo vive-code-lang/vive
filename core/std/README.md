@@ -6,6 +6,7 @@ The stdlib is authored in Surface. Its procedures use the same physical frames, 
 - [Owned vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), and [B-trees](btree.md): public operations, ownership and refusal behavior.
 - [Borrowed iteration](borrowed-iteration.md): iterator custody and ranges.
 - [Word collections](word-collections.md): frame-based unsigned-word containers, calling conventions and costs.
+- [Scoped tasks and synchronization](sync.md) covers shared owners, cancellation and sequentially consistent atomics.
 - [Resource libraries](resource.md): named imports, capabilities and resource phases.
 
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).

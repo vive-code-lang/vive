@@ -22,12 +22,25 @@ private def operation : Compile Unit := do
   if ← accept "either" then
     expect ";"
     let next ← freshLabel
-    emit site (words ++ ["->",next,next])
+    emitBranch site words next next
     emit site [next ++ ":"]
   else
     let suffix ← continuation
     expect ";"
-    emit site (words ++ suffix)
+    match words.head?, suffix with
+    | some "parallel", ["?"] =>
+      let yes ← freshLabel
+      let no ← freshLabel
+      emitBranch site words yes no
+      emit site [no ++ ":"]
+      emitFailure site
+      emit site [yes ++ ":"]
+    | some "parallel", ["else",no] =>
+      let yes ← freshLabel
+      emitBranch site words yes no
+      emit site [yes ++ ":"]
+    | some "parallel", ["->",yes,no] => emitBranch site words yes no
+    | _, _ => emit site (words ++ suffix)
 
 private def localPlaces : Compile Unit := do
   expect "let"

@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+mobile resource Job id:word
+mobile resource Accepted id:word
+mobile resource Rejected id:word
+
+places: word
+
+private fn arm(take job:Job, reject) -> ok:Accepted ! error:Rejected
+  unpack job id
+  if reject
+    pack error id
+    fail
+  pack ok id
+
+fn outcomes(left, right) -> state
+  let a b:Job
+  x, y = 29, 10
+  pack a x
+  pack b y
+  parallel arm(a, left, w, e) | arm(b, right, v, f) -> both, first, second, neither, refused
+  both:
+  unpack w x
+  unpack v y
+  return x +% y
+  first:
+  unpack w x
+  unpack f y
+  return x -% y
+  second:
+  unpack e x
+  unpack v y
+  return x *% y
+  neither:
+  unpack e x
+  unpack f y
+  return x ^ y
+  refused:
+  unpack a x
+  unpack b y
+  return y -% x

@@ -2,7 +2,7 @@ import structural_keys.vive
 
 # Big-endian words compare in byte order. A partial final word is zero-padded;
 # size distinguishes prefixes whose stored words otherwise compare equal.
-private record PackedBytes data:owner size:word
+private mobile record PackedBytes data:owner size:word
 
 places: word
 
