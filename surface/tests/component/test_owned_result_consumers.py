@@ -49,13 +49,13 @@ class OwnedResultConsumers(WrapperCase, unittest.TestCase):
             self.assertEqual(fn['parameters'][0], ['pending', {'Result': ['Bundle', 'Code']}])
             self.assertEqual(fn['access']['pending'], 'take')
 
-    def test_modes_multiple_carriers_and_non_scalar_extras_remain_closed(self):
+    def test_mode_type_and_arity_mismatches_remain_closed(self):
         for mode in ('edit', 'view'):
             self.refused(self.source.replace('settle(take pending:', f'settle({mode} pending:'), 'S_RESOURCE')
-        self.refused(self.source.replace('settle(take pending:Result[Bundle,Code],', 'settle(take pending:Result[Bundle,Code],take other:Result[Bundle,Code],'), 'S_RESOURCE')
-        self.refused(self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Result[Wide,Code],gate:Wide)->Result[Wide,Code]'), 'S_UNSUPPORTED')
-        self.refused(self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Flow,take gate:Numbers)->Result[Wide,Code]'), 'S_UNSUPPORTED')
-        self.refused(self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Flow,gate:Wide)->Bundle'), 'S_UNSUPPORTED')
+        self.refused(self.source.replace('settle(take pending:Result[Bundle,Code],', 'settle(take pending:Result[Bundle,Code],take other:Result[Bundle,Code],'), 'S_ARITY')
+        self.refused(self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Result[Wide,Code],gate:Wide)->Result[Wide,Code]'), 'S_RESULT')
+        self.refused(self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Flow,take gate:Numbers)->Result[Wide,Code]'), 'S_TYPE')
+        self.refused(self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Flow,gate:Wide)->Bundle'), 'S_NAME')
         self.refused(self.source.replace('settle(take pending:Result[Bundle,Code]', 'settle(take pending:Result[Bundle,Bundle]'), 'S_TYPE')
 
     def test_scalar_extra_inference_preserves_shape_but_rejects_inferred_record(self):
@@ -65,14 +65,14 @@ class OwnedResultConsumers(WrapperCase, unittest.TestCase):
             self.assertEqual(model.api('run'), self.checked(direct=direct).api('run'))
             self.assertEqual([ty for _, ty in model.functions['settle']['parameters'][1:]], ['Flow', 'Wide'])
         source = self.source.replace('flow:Flow,gate:Wide)->Result[Wide,Code]', 'flow:Flow,gate:Wide,extra)->Result[Wide,Code]').replace('settle(pending,flow,call_gate(n,flow))', 'settle(pending,flow,call_gate(n,flow),Pair(n))')
-        self.refused(source + '\nrecord Pair { value:Wide; }\n', 'S_UNSUPPORTED')
+        self.checked(source + '\nrecord Pair { value:Wide; }\n')
 
     def test_factory_scalar_input_policy_and_stored_controls_remain_admitted(self):
         for directory in ('result-candidate', 'result-stored'):
             source = (PACKET.parent / directory / 'source.vive').read_text()
             self.checked(source)
         self.refused(self.source.replace('make(n:Wide,', 'make(n:Result[Bundle,Code],'), 'S_RESOURCE')
-        self.refused(self.source.replace('make(n:Wide,', 'make(n,'), 'S_SIGNATURE')
+        self.checked(self.source.replace('make(n:Wide,', 'make(n,'))
 
     def test_both_emitters_use_one_typed_carrier_parameter(self):
         for direct in (False, True):

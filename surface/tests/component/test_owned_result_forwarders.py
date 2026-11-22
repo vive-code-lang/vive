@@ -31,9 +31,9 @@ class OwnedResultForwarders(WrapperCase, unittest.TestCase):
                 self.refused(self.source.replace(row['old'], row['new']) + row.get('append', ''),
                              row['expected_code_forecast'])
 
-    def test_forwarder_cannot_return_a_call_or_rebuild_its_carrier(self):
-        self.refused(self.source.replace('    return pending;',
-                     '    return relay(pending,flow,gate);'), 'S_RESOURCE')
+    def test_forwarder_can_transfer_its_carrier_but_cannot_abandon_it(self):
+        self.checked(self.source.replace('    return pending;',
+                     '    return relay(pending,flow,gate);'))
         self.refused(self.source.replace('    return pending;',
                      '    return Err(0);'), 'S_RESOURCE')
 

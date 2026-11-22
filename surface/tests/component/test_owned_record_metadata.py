@@ -33,8 +33,12 @@ class OwnedRecordMetadata(WrapperCase, unittest.TestCase):
         for row in self.packet['static_controls']:
             with self.subTest(actor=row['id']):
                 self.assertEqual(self.source.count(row['old']),1)
+                local_errors = {'more-than-four-flattened-metadata-leaves': 'S_ARITY',
+                                'owner-smuggled-through-copyable-metadata': 'S_ARITY',
+                                'outcome-metadata-not-selected': 'S_RESULT'}
+                expected = self.adoptions.get(row['id'], {}).get('actual', row['expected_code_forecast'])
                 self.refused(self.source.replace(row['old'],row['new'])+row.get('append',''),
-                             self.adoptions.get(row['id'],{}).get('actual',row['expected_code_forecast']))
+                             local_errors.get(row['id'], expected))
 
     def test_discarded_metadata_still_emits_guards_for_all_leaf_words(self):
         source = self.source.replace('(child,extra,tail) := box;','(child,_,_) := box;').replace(

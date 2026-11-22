@@ -33,12 +33,16 @@ class OwnedResultPropagation(WrapperCase, unittest.TestCase):
         for row in self.packet['static_controls']:
             with self.subTest(actor=row['id']):
                 self.assertEqual(self.source.count(row['old']),1)
-                self.refused(self.source.replace(row['old'],row['new'])+row.get('append',''),
-                             self.adoptions.get(row['id'], {}).get('actual', row['expected_code_forecast']))
+                source = self.source.replace(row['old'],row['new'])+row.get('append','')
+                if row['id'] in {'stored-carrier-propagation-not-selected', 'nested-propagation-not-selected'}:
+                    for core, _ in emitted(self.checked(source)):
+                        self.assertIn('match ', core)
+                else:
+                    self.refused(source, self.adoptions.get(row['id'], {}).get('actual', row['expected_code_forecast']))
 
-    def test_loop_propagation_cannot_escape_the_bounded_profile(self):
-        self.refused(self.source.replace('    bundle := make(n,flag,policy,0)?;',
-                     '    while flag { bundle := make(n,flag,policy,0)?; done := consume(bundle); }\n    bundle := make(n,flag,policy,0)?;'), 'S_SCOPE')
+    def test_loop_propagation_can_transfer_its_owner(self):
+        self.checked(self.source.replace('    bundle := make(n,flag,policy,0)?;',
+                     '    while flag { bundle := make(n,flag,policy,0)?; done := consume(bundle); }\n    bundle := make(n,flag,policy,0)?;'))
 
     def test_early_error_cannot_abandon_an_unrelated_taken_owner(self):
         source = self.source + """

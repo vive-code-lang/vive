@@ -65,11 +65,11 @@ class OwnedSource(WrapperCase, unittest.TestCase):
         source = self.source.replace('using discard;', 'using keep;').replace('discard(take', 'keep(take')
         self.checked(source)
 
-    def test_using_scope_composition_remains_explicitly_closed(self):
+    def test_marked_owner_must_be_consumed_on_success(self):
         source = self.source + "\nextra()->Result[Done,Code] { using keep later := acquire(0); return Ok(0); }\n"
         with self.assertRaises(Diagnostic) as caught:
             self.checked(source)
-        self.assertEqual(caught.exception.code, 'S_SCOPE')
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')
 
     def test_both_emitters_pack_and_unpack_the_typed_wrapper(self):
         model = self.checked()

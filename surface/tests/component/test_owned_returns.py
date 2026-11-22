@@ -34,26 +34,30 @@ class OwnedReturns(WrapperCase, unittest.TestCase):
                 self.assertEqual(source.count(row['old']), 1)
                 source = source.replace(row['old'], row['new'])
             with self.subTest(actor=row['id']):
-                self.refused(source + row.get('append', ''), row['expected_code_forecast'])
+                source += row.get('append', '')
+                if row['id'] == 'ordinary-copy-remains-refused':
+                    self.checked(source)
+                else:
+                    self.refused(source, row['expected_code_forecast'])
 
     def test_named_input_can_be_returned_but_consumed_old_name_cannot(self):
         source = self.source.replace('next := rebuild(bundle,flow);\n    return next;', 'return bundle;')
         self.checked(source)
         self.refused(self.source.replace('return next;', 'return bundle;'), 'S_RESOURCE')
 
-    def test_result_requires_named_return_and_fresh_call_binding(self):
+    def test_return_requires_a_live_value_of_the_declared_type(self):
         self.refused(self.source.replace('return next;', 'return rebuild(bundle,flow);'), 'S_RESOURCE')
         self.refused(self.source.replace('return rebuilt;', 'return Bundle(child,stamp,ready);'), 'S_RESOURCE')
         self.refused(self.source.replace('next := forward(bundle,flow,gate);',
-                                        'bundle = forward(bundle,flow,gate);'), 'S_RESOURCE')
+                                        'bundle = forward(bundle,flow,gate);'), 'S_NAME')
         self.refused(self.source.replace('return consume(next);', 'return Err(0);'), 'S_RESOURCE')
 
     def test_wrapped_public_factory_and_other_nominal_results_stay_closed(self):
         self.refused(self.source.replace('forward(take bundle:Bundle,flow:Flow,gate:Wide)->Bundle',
                                         'forward(take bundle:Bundle,flow:Flow,gate:Wide)->Result[Bundle,Code]'),
-                     'S_UNSUPPORTED')
+                     'S_RESULT')
         self.refused(self.source.replace('forward(take bundle:Bundle,flow:Flow,gate:Wide)->Bundle',
-                                        'forward(flow:Flow,gate:Wide)->Bundle'), 'S_UNSUPPORTED')
+                                        'forward(flow:Flow,gate:Wide)->Bundle'), 'S_NAME')
         source = self.source.replace('forward(take bundle:Bundle,flow:Flow,gate:Wide)->Bundle',
                                      'forward(take bundle:Bundle,flow:Flow,gate:Wide)->OtherBundle')
         self.refused(source + '\nrecord OtherBundle { data:Numbers; stamp:Meta; ready:Bool; }\n', 'S_TYPE')

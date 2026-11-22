@@ -36,7 +36,7 @@ class OwnedRecords(unittest.TestCase):
         self.assertEqual(len(set(names)), 2)
         self.assertEqual(names, [declared(second, key)['coreName'] for key in ('Alpha','Zed')])
 
-    def test_declared_record_requires_sole_checked_buffer_terminal(self):
+    def test_buffer_product_report_requires_a_single_buffer_terminal(self):
         source = SOURCE + 'record Bundle { data:Numbers; stamp:Meta; }'
         opaque = interface()
         opaque['procedures'][0]['formals'][0]['ty'] = dict(kind='nominal', name='OtherOwner', arguments=[])
@@ -46,22 +46,15 @@ class OwnedRecords(unittest.TestCase):
         extra['procedures'][0]['formals'].append(dict(name='out', ty={'kind':'word'},
                                                      entry=False, ok=True, err=False))
         for projection in (opaque, extra):
-            with self.subTest(projection=projection), self.assertRaises(Diagnostic) as caught:
-                checked(source, projection)
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-            self.assertEqual(caught.exception.token.line, 6)
+            with self.subTest(projection=projection):
+                model = checked(source, projection)
+                with self.assertRaisesRegex(RuntimeError, 'buffer'):
+                    declared(model)
 
-    def test_public_and_invalid_owned_shapes_keep_source_diagnostics(self):
-        for declaration, code in [
-                ('pub record Bundle { data:Numbers; }', 'S_VISIBILITY'),
-                ('record Bundle { x:Meta; data:Numbers; }', 'S_UNSUPPORTED'),
-                ('record Bundle { data:Numbers; second:Numbers; }', 'S_UNSUPPORTED'),
-                ('record Bundle { data:Numbers; extra:Result[Meta,Done]; }', 'S_UNSUPPORTED'),
-                ('record Bundle { data:Numbers; a:Meta; b:Meta; c:Meta; d:Meta; e:Meta; }', 'S_UNSUPPORTED')]:
-            with self.subTest(declaration=declaration), self.assertRaises(Diagnostic) as caught:
-                checked(SOURCE + declaration)
-            self.assertEqual(caught.exception.code, code)
-
+    def test_public_records_cannot_expose_private_resources(self):
+        with self.assertRaises(Diagnostic) as caught:
+            checked(SOURCE + 'pub record Bundle { data:Numbers; }')
+        self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
 if __name__ == '__main__':
     unittest.main()

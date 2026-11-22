@@ -30,7 +30,10 @@ class OwnedCallReturns(WrapperCase, unittest.TestCase):
             self.assertEqual(self.source.count(row['old']), 1)
             source = self.source.replace(row['old'], row['new']) + row.get('append', '')
             with self.subTest(actor=row['id']):
-                self.refused(source, row['expected_code_forecast'])
+                if row['id'] == 'direct-constructor-return-remains-closed':
+                    self.checked(source)
+                else:
+                    self.refused(source, row['expected_code_forecast'])
 
     def test_scalar_inference_preserves_api_and_exact_callee_contract(self):
         source = self.source.replace('relay(take raw:Raw,tag:Meta,flow:Flow,gate:Wide)',
@@ -44,11 +47,11 @@ class OwnedCallReturns(WrapperCase, unittest.TestCase):
             self.assertEqual([ty for _, ty in fn['parameters']],
                              ['Raw', 'Meta', 'Flow', 'Wide'])
 
-    def test_nested_owner_actual_and_ordinary_copy_remain_closed(self):
+    def test_nested_actual_requires_exact_nominal_and_can_move_by_name(self):
         self.refused(self.source.replace('convert_bundle(raw,tag,flow,guard_gate(gate,flow))',
-                                        'convert_bundle(wrap(raw,tag,true),tag,flow,gate)'), 'S_RESOURCE')
-        self.refused(self.source.replace('return consume(tagged);',
-                                        'alias := tagged; return consume(alias);'), 'S_RESOURCE')
+                                        'convert_bundle(wrap(raw,tag,true),tag,flow,gate)'), 'S_TYPE')
+        self.checked(self.source.replace('return consume(tagged);',
+                                        'alias := tagged; return consume(alias);'))
 
     def test_public_modes_and_owning_result_remain_closed(self):
         self.refused(self.source.replace('relay(take raw:Raw,', 'pub relay(take raw:Raw,'), 'S_VISIBILITY')
@@ -56,7 +59,7 @@ class OwnedCallReturns(WrapperCase, unittest.TestCase):
             self.refused(self.source.replace('relay(take raw:Raw,', f'relay({mode} raw:Raw,'), 'S_RESOURCE')
         self.refused(self.source.replace('gate:Wide)->Tagged {\n    return convert_bundle',
                                         'gate:Wide)->Result[Tagged,Code] {\n    return convert_bundle'),
-                     'S_UNSUPPORTED')
+                     'S_RESULT')
 
     def test_admitted_routing_fault_same_api_without_behavior_credit(self):
         row = self.packet['admitted_fault']

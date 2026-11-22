@@ -28,16 +28,16 @@ class OwnedFactories(WrapperCase, unittest.TestCase):
             with self.subTest(actor=row['id']):
                 self.refused(source, row['expected_code_forecast'])
 
-    def test_edit_view_wrapped_results_and_multiple_owners_stay_closed(self):
+    def test_factory_requires_taking_mode_and_matching_signature(self):
         for mode in ('edit', 'view'):
             self.refused(self.source.replace('wrap(take child:', f'wrap({mode} child:'), 'S_RESOURCE')
         self.refused(self.source.replace('flow:Flow)->Bundle {', 'flow:Flow)->Result[Bundle,Code] {'),
-                     'S_UNSUPPORTED')
+                     'S_RESULT')
         self.refused(self.source.replace('wrap(take child:Numbers,', 'wrap(take child:Numbers,take second:Numbers,'),
-                     'S_RESOURCE')
-        self.refused(self.source.replace('wrap(take child:Numbers,', 'wrap('), 'S_UNSUPPORTED')
+                     'S_ARITY')
+        self.refused(self.source.replace('wrap(take child:Numbers,', 'wrap('), 'S_NAME')
 
-    def test_inference_keeps_scalar_extras_and_rejects_extra_record(self):
+    def test_factory_infers_copyable_scalar_and_record_inputs(self):
         source = self.source.replace('wrap(take child:Numbers,stamp:Wide,ready:Bool,flow:Flow)',
                                      'wrap(take child:Numbers,stamp,ready,flow)')
         for direct in (False, True):
@@ -48,12 +48,12 @@ class OwnedFactories(WrapperCase, unittest.TestCase):
                              ['Numbers', 'Wide', 'Bool', 'Flow'])
         source = self.source.replace('wrap(take child:Numbers,', 'wrap(take child:Numbers,extra,')
         source = source.replace('wrap(owner,guarded_stamp', 'wrap(owner,Pair(n),guarded_stamp')
-        self.refused(source + '\nrecord Pair { value:Wide; }\n', 'S_UNSUPPORTED')
+        self.checked(source + '\nrecord Pair { value:Wide; }\n')
 
     def test_consumed_child_cannot_escape_or_be_abandoned(self):
         self.refused(self.source.replace('return bundle;', 'return child;'), 'S_TYPE')
         self.refused(self.source.replace('return consume(next);', 'return Err(0);'), 'S_RESOURCE')
-        self.refused(self.source.replace('return bundle;', 'return Bundle(child,Meta(stamp),ready);'), 'S_RESOURCE')
+        self.refused(self.source.replace('return bundle;', 'return Bundle(child,Meta(stamp),ready);'), 'S_NAME')
 
     def test_both_emitters_keep_existing_typed_transfer_path(self):
         for direct in (False, True):

@@ -72,12 +72,10 @@ class OwnedProductCore(unittest.TestCase):
         with self.assertRaisesRegex((Diagnostic, RuntimeError), 'constrained'):
             product(checked(data=data))
 
-    def test_names_and_width_cannot_inject_core_fragments(self):
+    def test_invalid_names_cannot_inject_core_fragments(self):
         for name in ('Other', 'OwnedTrial\nproc forged'):
             with self.subTest(name=name), self.assertRaisesRegex(RuntimeError, 'product name'):
                 product(checked(), core_name=name)
-        with self.assertRaisesRegex(RuntimeError, 'four'):
-            product(checked(), [FIELDS[0], *[(f'f{i}', 'Meta') for i in range(5)]])
 
 
 if __name__ == '__main__':

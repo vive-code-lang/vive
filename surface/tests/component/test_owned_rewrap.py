@@ -42,8 +42,8 @@ class OwnedRewrap(WrapperCase, unittest.TestCase):
                              ['Raw', 'Meta', 'Flow', 'Wide'])
 
     def test_no_copy_expression_return_or_unsettled_output(self):
-        self.refused(self.source.replace('return consume(tagged);',
-                                        'alias := tagged; return consume(alias);'), 'S_RESOURCE')
+        self.checked(self.source.replace('return consume(tagged);',
+                                        'alias := tagged; return consume(alias);'))
         self.refused(self.source.replace('return tagged;', 'return Tagged(child,stamp,ready,tag);'),
                      'S_RESOURCE')
         self.refused(self.source.replace('return consume(tagged);', 'return Err(0);'), 'S_RESOURCE')
@@ -53,9 +53,9 @@ class OwnedRewrap(WrapperCase, unittest.TestCase):
             self.refused(self.source.replace('convert_bundle(take raw:', f'convert_bundle({mode} raw:'),
                          'S_RESOURCE')
         self.refused(self.source.replace('gate:Wide)->Tagged {', 'gate:Wide)->Result[Tagged,Code] {'),
-                     'S_UNSUPPORTED')
+                     'S_RESULT')
         self.refused(self.source.replace('convert_bundle(take raw:Raw,',
-                                        'convert_bundle(take raw:Raw,take extra:Raw,'), 'S_RESOURCE')
+                                        'convert_bundle(take raw:Raw,take extra:Raw,'), 'S_ARITY')
 
     def test_admitted_routing_fault_keeps_api_without_scoring_behavior(self):
         row = self.packet['admitted_fault']

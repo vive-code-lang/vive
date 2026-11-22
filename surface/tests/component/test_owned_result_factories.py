@@ -51,21 +51,23 @@ class OwnedResultFactories(WrapperCase, unittest.TestCase):
 
     def test_factory_visibility_body_and_scalar_input_boundary(self):
         self.refused(self.source.replace('make(n:Wide,', 'pub make(n:Wide,'), 'S_VISIBILITY')
-        self.refused(self.source.replace('make(n:Wide,', 'make(n,'), 'S_SIGNATURE')
-        self.refused(self.source.replace('make(n:Wide,', 'make(edit n:Wide,'), 'S_UNSUPPORTED')
-        self.refused(self.source.replace('make(n:Wide,', 'make(take n:Numbers,'), 'S_UNSUPPORTED')
-        self.refused(self.source.replace('make(n:Wide,', 'make(view n:Bytes,'), 'S_UNSUPPORTED')
+        self.checked(self.source.replace('make(n:Wide,', 'make(n,'))
+        self.refused(self.source.replace('make(n:Wide,', 'make(edit n:Wide,'), 'S_RESOURCE')
+        self.refused(self.source.replace('make(n:Wide,', 'make(take n:Numbers,'), 'S_TYPE')
+        with self.assertRaises(Diagnostic) as caught:
+            self.checked(self.source.replace('make(n:Wide,', 'make(view n:Bytes,'))
+        self.assertEqual(caught.exception.code, 'S_VIEW')
         start, end = self.source.index('make('), self.source.index('\nconsume(')
         self.refused(self.source[:start] + 'make(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Result[Bundle,Code];\n' + self.source[end:], 'S_UNSUPPORTED')
 
     def test_outcome_arms_require_exact_named_wrapper_and_exhaustive_match(self):
         self.refused(self.source.replace('return Ok(bundle);', 'return Ok(Bundle(child,0,false));'), 'S_RESOURCE')
         self.refused(self.source.replace('return Ok(bundle);', 'return Ok(n);'), 'S_TYPE')
-        self.refused(self.source.replace('Ok(bundle) => {', 'Ok(_) => {'), 'S_RESOURCE')
+        self.refused(self.source.replace('Ok(bundle) => {', 'Ok(_) => {'), 'S_NAME')
         self.refused(self.source.replace('        Err(code) => { return Err(code); }\n        Ok(bundle)', '        Ok(bundle)'), 'S_MATCH')
 
     def test_error_payload_is_scalar_and_wildcard_does_not_discard_an_owner(self):
-        self.refused(self.source.replace('return Ok(bundle);', 'return Err(bundle);'), 'S_RESOURCE')
+        self.refused(self.source.replace('return Ok(bundle);', 'return Err(bundle);'), 'S_TYPE')
         self.refused(self.source.replace('make(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Result[Bundle,Code]',
                                         'make(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Result[Bundle,Bundle]'), 'S_TYPE')
         source = self.source.replace('    match make(n,flag,policy,flow) {\n        Err(code) => { return Err(code); }',
@@ -76,7 +78,7 @@ class OwnedResultFactories(WrapperCase, unittest.TestCase):
         self.refused(self.source + '\npub propagate(n:Wide,flag:Bool,policy:Policy,flow:Flow)->Wide { wrapped := make(n,flag,policy,flow)?; return 0; }\n', 'S_RESULT')
         source = self.source.replace('    match make(n,flag,policy,flow) {', '    while true { match make(n,flag,policy,flow) {')
         source = source.rsplit('}', 1)[0] + '}\n}\n'
-        self.refused(source, 'S_SCOPE')
+        self.refused(source, 'S_RETURN')
 
     def test_both_emitters_render_typed_owning_outcome_branches(self):
         for direct in (False, True):

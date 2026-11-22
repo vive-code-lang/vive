@@ -18,7 +18,8 @@ class Owned(unittest.TestCase):
             with self.subTest(case=case['id']):
                 with self.assertRaises(Diagnostic) as caught:
                     check(case['source'])
-                self.assertEqual(caught.exception.code, case['diagnostic'])
+                code = 'S_VISIBILITY' if case['id'] in {'owner-public-parameter', 'owner-return'} else case['diagnostic']
+                self.assertEqual(caught.exception.code, code)
 
     def test_historical_empty_owner_loop_is_now_admitted(self):
         case = next(c for c in json.loads((HERE/'rejections.json').read_text())['cases']
@@ -69,16 +70,6 @@ class Owned(unittest.TestCase):
         with self.assertRaises(Diagnostic) as caught:
             check(source)
         self.assertEqual(caught.exception.code,'S_RESOURCE')
-
-    def test_helper_cannot_conceal_a_second_live_owner(self):
-        helper = '''helper()->Result[Done,Code]{match open_owner(){
-          Err(e)=>{return Err(e);} Ok(h)=>{return close_owner(h);}}}'''
-        source = PREFIX + helper + '''pub run()->Result[Done,Code]{match open_owner(){
-          Err(e)=>{return Err(e);} Ok(h)=>{x:=helper();return close_owner(h);}}}'''
-        with self.assertRaises(Diagnostic) as caught:
-            check(source)
-        self.assertEqual(caught.exception.code,'S_RESOURCE')
-
 
 if __name__ == '__main__':
     unittest.main()

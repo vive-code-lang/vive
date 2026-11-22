@@ -36,30 +36,30 @@ class OwnedTakeHelpers(WrapperCase, unittest.TestCase):
     def test_edit_view_and_wrapper_results_remain_closed(self):
         for mode in ('edit', 'view'):
             self.refused(self.source.replace('consume(take bundle:', f'consume({mode} bundle:'), 'S_RESOURCE')
-        for result, code in [('Bundle', 'S_RESOURCE'), ('Result[Bundle,Code]', 'S_UNSUPPORTED')]:
+        for result, code in [('Bundle', 'S_NAME'), ('Result[Bundle,Code]', 'S_TYPE')]:
             source = self.source.replace('consume(take bundle:Bundle,flow:Flow,gate:Wide)->Result[Wide,Code]',
                                          f'consume(take bundle:Bundle,flow:Flow,gate:Wide)->{result}')
             # Direct returns are now selected, but this old body returns Err/Ok
             # expressions rather than an available named wrapper.
             self.refused(source, code)
         self.refused(self.source.replace('flow:Flow,gate:Wide)', 'flow:Result[Wide,Code],gate:Wide)'),
-                     'S_UNSUPPORTED')
+                     'S_RESULT')
         self.refused(self.source.replace('flow:Flow,gate:Wide)', 'flow:Numbers,gate:Wide)'),
-                     'S_UNSUPPORTED')
+                     'S_RESOURCE')
 
-    def test_actual_requires_exact_named_wrapper(self):
+    def test_actual_requires_live_fields_and_an_exact_nominal(self):
         self.refused(self.source.replace('return consume(bundle,flow,gate);',
                                         'return consume(Bundle(owner,Meta(n),flag),flow,gate);'), 'S_RESOURCE')
         source = self.source.replace('bundle := Bundle(', 'bundle := OtherBundle(')
         source += '\nrecord OtherBundle { data:Numbers; stamp:Meta; ready:Bool; }\n'
         self.refused(source, 'S_TYPE')
 
-    def test_inference_does_not_promote_extra_record_or_wrapper(self):
+    def test_value_records_infer_while_ownership_requires_explicit_take(self):
         source = self.source.replace('consume(take bundle:Bundle,flow:Flow,gate:Wide)',
                                      'consume(take bundle:Bundle,flow:Flow,gate:Wide,extra)')
         source = source.replace('return consume(bundle,flow,gate);',
                                 'return consume(bundle,flow,gate,Pair(n));')
-        self.refused(source + '\nrecord Pair { value:Wide; }\n', 'S_UNSUPPORTED')
+        self.checked(source + '\nrecord Pair { value:Wide; }\n')
         self.refused(self.source.replace('consume(take bundle:Bundle,', 'consume(bundle,'), 'S_INFERENCE')
 
     def test_unsettled_take_entry_refuses(self):
