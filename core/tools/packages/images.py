@@ -1,6 +1,5 @@
 """Query published headers independently of optional procedure bodies."""
-from pathlib import Path
-import json
+from collections import Counter
 from threading import Lock
 
 from manifest import encode
@@ -88,17 +87,23 @@ class Images:
 
     def unit(self, pkg, names=None, admission=False):
         header = self.header(pkg)
+        # An abstract method with no implementation adds no dispatch edges.
+        dispatch = any(row["hasDefault"] or any(method_targets(row)) for _, row in header["methods"])
         members = []
         for m in header["members"]:
             d = m["signature"]
             if names is not None and d["name"] not in names:
                 continue
             item = {k: v for k, v in m.items() if k != "hasBody"}
-            required = d["params"] or d["isMethod"] or d.get("nativeLeaf") or d.get("tabulate") or d.get("byteMap") or header["methods"]
+            required = d["params"] or d["isMethod"] or d.get("nativeLeaf") or d.get("tabulate") or d.get("byteMap") or dispatch
             keep = m["hasBody"] and (not admission or required)
             item["body"] = self.store.json("body", encode([pkg.key, d["name"]])) if keep else None
             members.append(item)
-        return dict(header, members=members)
+        unit = dict(header, members=members)
+        if admission or names is not None:
+            for key in ("logical", "clientSignatures", "entryRanges"):
+                unit.pop(key, None)
+        return unit
 
     def admission_path(self, pkg, full=False):
         key = (pkg.key, full)
@@ -114,10 +119,15 @@ class Images:
         return CallIndex(self.header(pkg) for pkg in packages)
 
     def link_inputs(self, packages, needed):
+        # Name resolution is complete. Linking consults source headers only
+        # to check that repeated declarations in a diamond agree.
+        files = Counter(h.get("file") or "" for p in packages for h in self.header(p)["headers"])
         paths = []
         for i, pkg in enumerate(packages):
             path = self.work / f"link-{i}.json"
-            path.write_text(encode(self.unit(pkg, names=needed)))
+            unit = self.unit(pkg, names=needed)
+            unit["headers"] = [h for h in unit["headers"] if files[h.get("file") or ""] > 1]
+            path.write_text(encode(unit))
             paths.append(str(path))
         return paths
 

@@ -37,6 +37,13 @@ structure RunRequest where
 private def read [FromJson α] (file : String) : IO α := do
   IO.ofExcept (fromJson? (← JsonInput.readFile file))
 
+private def emit (input output : String) : IO PUnit := do
+  let r : Recipe ← read input
+  let product ← IO.ofExcept (render r)
+  IO.FS.writeFile output product.code
+  IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
+  if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
+
 private def run (mode input output : String) : IO PUnit := do
   let data ← match mode with
     | "admit" => do
@@ -97,12 +104,12 @@ private def run (mode input output : String) : IO PUnit := do
         (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none)
         (r.executable == some true && r.optimize))
       pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
-    | "emit" => do
-      let r : Recipe ← read input
-      let product ← IO.ofExcept (render r)
-      IO.FS.writeFile output product.code
-      IO.FS.writeFile (output ++ ".remarks") (toJson product.remarks).compress
-      if let some header := product.header then IO.FS.writeFile (output ++ ".h") header
+    | "emit" => return ← emit input output
+    | "emit-many" => do
+      let paths : List (String × String) ← read input
+      let jobs ← paths.mapM fun (src,dst) => IO.asTask (emit src dst)
+      for result in jobs.map Task.get do
+        IO.ofExcept result
       return
     | _ => throw (IO.userError s!"unknown package compiler operation '{mode}'")
   IO.FS.writeFile output data.compress
@@ -131,7 +138,7 @@ def command (args : List String) : IO UInt32 := do
     | ["serve"] => serve
     | [mode,input,output] => run mode input output
     | _ =>
-      IO.eprintln "packageCore serve | admit|signature|refresh|declarations|run|inspect|plan|emit REQUEST OUTPUT"
+      IO.eprintln "packageCore serve | admit|signature|refresh|declarations|run|inspect|plan|emit|emit-many REQUEST OUTPUT"
       return (2 : UInt32)
     return (0 : UInt32)
   catch e => IO.eprintln (toString e); return (1 : UInt32)

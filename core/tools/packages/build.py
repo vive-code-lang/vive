@@ -171,8 +171,7 @@ def build(args, packages, store, work, compiler, compiler_id):
 
     def compile_unit(task):
         i, name, key, recipe, obj, generation, had_object = task
-        c = work / f"unit{i}.c"
-        compiler("emit", write(work / f"unit{i}.input", recipe), c)
+        c = obj.with_suffix(".c")
         code = c.read_text()
         changed = not had_object or code != store.get("c", key)
         if changed:
@@ -183,6 +182,11 @@ def build(args, packages, store, work, compiler, compiler_id):
             store.save("entry-header", key, Path(str(c) + ".h").read_bytes())
         return task, code, Path(str(c) + ".remarks").read_text(), changed
 
+    # Render the changed recipes in one Core process before launching Clang.
+    if tasks:
+        paths = [(write(obj.with_suffix(".input"), recipe), str(obj.with_suffix(".c")))
+                 for _, _, _, recipe, obj, _, _ in tasks]
+        compiler("emit-many", write(work / "emit-request", paths), work)
     with ThreadPoolExecutor() as pool:
         for task, code, remarks, changed in pool.map(compile_unit, tasks):
             i, name, key, recipe, obj, gen, _ = task
@@ -247,7 +251,9 @@ def build(args, packages, store, work, compiler, compiler_id):
         (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
         sources["runtime"] = []
-    for name, options in sources.items():
+
+    def compile_runtime(item):
+        name, options = item
         source = runtime / (name + ".c")
         runtime_key = encode([native_config, stamp(source), options, header.decode() if name == "program" else None])
         obj = work / (name + ".o")
@@ -257,8 +263,12 @@ def build(args, packages, store, work, compiler, compiler_id):
             store.save("runtime", runtime_key, obj.read_bytes())
         else:
             obj.write_bytes(cached)
-        objects.append(obj)
-        object_keys.append([name, runtime_key])
+        return obj, [name, runtime_key]
+
+    with ThreadPoolExecutor() as pool:
+        for obj, runtime_key in pool.map(compile_runtime, sources.items()):
+            objects.append(obj)
+            object_keys.append(runtime_key)
     inputs = [object_keys, args.kind, args.ldflag, file_stamps(args.provider_object)]
     if store.json("link-inputs", output_key) != inputs:
         dest = work / "library"
