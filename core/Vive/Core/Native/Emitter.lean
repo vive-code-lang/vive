@@ -1,4 +1,5 @@
 import Vive.Core.SSA.FloatFacts
+import Vive.Core.Optimize.RecordFields.Exchange
 import Vive.Core.Native.Module
 import Vive.Core.Optimize.Workers
 
@@ -6,6 +7,8 @@ import Vive.Core.Optimize.Workers
 namespace Vive.Core.Native
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
+  unchangedFields : Thunk (Std.HashMap Nat (Std.HashSet Nat)) := Thunk.mk fun _ =>
+    RecordFields.exchanges proc
   domainRoots : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => SSA.FloatFacts.roots proc.graph
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length

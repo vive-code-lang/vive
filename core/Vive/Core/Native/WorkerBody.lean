@@ -179,6 +179,11 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
     | none => name
   let redirect := fun pc (text : Statement) =>
     if gates.isEmpty then text else text.mapJumps (enter (some pc))
+  let nests := if e.loopLowering && sites.isEmpty then
+    e.loops.fixedNests.filter fun (head,back) => !choice.covered head && !choice.covered back
+    else #[]
+  let opens := Std.HashSet.ofList (nests.toList.map Prod.fst)
+  let closes := Std.HashSet.ofList (nests.toList.map Prod.snd)
   let mut body := #[]
   let mut next := 0
   for (ins,i) in code do
@@ -237,6 +242,11 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
         Statement.text (e.recordGate words plan) ++ .mark (recordScalar i) ++ " " ++ text
       | some (.scan scan) => Scan.render e scan text
       | _ => text
+    let text := if closes.contains i then Statement.text "continue; }"
+      else if opens.contains i then
+        Statement.text (";\n#if defined(__clang__) && " ++ Target.speed ++
+          "\n#pragma clang loop unroll(enable)\n#endif\nfor (;;) {\n") ++ text
+      else text
     let original := Statement.mark (label i) ++ " " ++ text
     let gate := Statement.mark (entryGate i) ++ " "
     let text ← match implementation with

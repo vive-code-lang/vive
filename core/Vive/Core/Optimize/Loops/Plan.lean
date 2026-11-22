@@ -242,6 +242,20 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
 
+/-- An ordinary nested loop can keep its checked side exits inside a C
+    loop. A constant outer trip lets LLVM specialize inner bounds. Match
+    only regions that already occupy a contiguous lexical interval. -/
+def Plans.fixedNests (plans : Plans p stored) : Array (Nat × Nat) := Id.run do
+  let mut out := #[]
+  for r in plans.info.regions, f in plans.facts do
+    if r.children.isEmpty || !f.guards.isEmpty || (knownLaps f).getD 0 < 2 then continue
+    let #[back] := r.latches | continue
+    let .jump head := p.code[back]! | continue
+    if head == r.header && r.size == back + 1 - head &&
+        r.members[0]? == some head && r.members.back? == some back then
+      out := out.push (head,back)
+  return out
+
 /-- Replace a lane offer with the concrete batch sizes requested by the profile.
     Frame and goal selection reuse these same priced recipes. -/
 def Plans.candidates (plans : Plans p stored) : Array (Offer p stored) := Id.run do

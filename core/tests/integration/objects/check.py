@@ -20,8 +20,9 @@ def main():
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
         storage = HERE / 'storage.vive'
         subprocess.run([NATIVE, 'export-many', storage, root, 'chain', 'vive_chain',
-                        'fan', 'vive_fan', 'update', 'vive_update'], check=True)
-        for proc, args, result in [('chain', [7], 6), ('fan', [], 9),
+                        'fan', 'vive_fan', 'update', 'vive_update',
+                        'replace_twice', 'vive_replace_twice'], check=True)
+        for proc, args, result in [('chain', [7], 6), ('fan', [], 9), ('replace_twice', [7], 21787),
                                    ('update', [41, 1], 42), ('update', [2**64-1, 1], 2**64-1)]:
             ref = json.loads(subprocess.check_output([VIVE, 'run', storage, proc, *map(str, args)]))
             assert ref['result'] == result, ref

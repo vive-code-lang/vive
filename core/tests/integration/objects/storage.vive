@@ -82,3 +82,24 @@ fn update(first, delta) -> total
   invoke map_get<word,word> view query found ?
   dup total found
   drop table
+
+private record Pair tag:word payload:word derive copy forget
+
+# A stale snapshot must write its original tag back. The displaced
+# value is still observable after both exchanges.
+fn replace_twice(seed) -> result
+  let rows:buffer<Pair>
+  buffer.init rows 1 ?
+  on fail drop(rows)
+  initial = Pair(seed, 20)
+  buffer.put rows initial ?
+  stale = rows[0]
+  live = rows[0]
+  live.tag = live.tag +% 1
+  buffer.exchange rows 0 live ?
+  stale.payload = stale.payload +% 1
+  buffer.exchange rows 0 stale ?
+  current = rows[0]
+  answer = live.tag +% stale.tag *% 10 +% current.tag *% 100 +% current.payload *% 1000
+  drop rows
+  return answer

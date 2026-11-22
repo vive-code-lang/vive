@@ -217,7 +217,8 @@ def Layout.cellFree (l : Layout) (elem : Ty) (ptr : String) : String :=
 
 /-- Exchange record fields individually so a large temporary aggregate does not
     force a memory round trip. This lowers one checked transfer, not a loop. -/
-partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : String) : Result String := do
+partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : String)
+    (unchanged : Std.HashSet Nat := {}) : Result String := do
   if (l.hostBinding t).isSome then
     return "if (&(" ++ left ++ ") != &(" ++ right ++ ")) { " ++ l.ctype t ++ " old; " ++
       l.transfer t "old" left ++ " " ++ l.transfer t left right ++ " " ++ l.transfer t right "old" ++ " }"
@@ -230,7 +231,8 @@ partial def Layout.exchange (l : Layout) (p : Checked) (t : Ty) (left right : St
   | .named n _ =>
     if (p.records.find? (·.name == n)).any (!·.cases.isEmpty) then
       return scalar (l.ctype t) left right
-    let fields ← (← concreteFields p t).zipIdx.mapM fun (f,i) =>
+    let changed := (← concreteFields p t).zipIdx.filter fun (_,i) => !unchanged.contains i
+    let fields ← changed.mapM fun (f,i) =>
       l.exchange p f.ty ("(" ++ left ++ ").f" ++ toString i) ("(" ++ right ++ ").f" ++ toString i)
     return String.intercalate " " fields
   | .owner => return fields [("data", "uint64_t *"), ("len", "size_t")]

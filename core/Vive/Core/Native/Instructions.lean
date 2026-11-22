@@ -492,8 +492,9 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
     let length := match ← e.typeAt i with | .array n _ => toString n | _ => r i ++ ".len"
+    let unchanged := if t matches .named .. then e.unchangedFields.get.getD pc {} else {}
     return guarded (a idx ++ " < " ++ length)
-      (← e.layout.exchange e.graph t cell (r elem))
+      (← e.layout.exchange e.graph t cell (r elem) unchanged)
   | .swap i left right =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i)

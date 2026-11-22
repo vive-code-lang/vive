@@ -32,6 +32,10 @@ checked procedures after scalar, access and call specialization
 
 [Loop regions](../Vive/Core/Optimize/Loops/Info.lean) · [Recurrences and spans](../Vive/Core/Optimize/Loops/Facts.lean) · [Original-path entry bounds](../Vive/Core/Optimize/Loops/EntrySpan.lean) · [Call access summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) · [Typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) · [Plans](../Vive/Core/Optimize/Loops/Plan.lean) · [Selection](../Vive/Core/Optimize/Loops/Select.lean) · [Worker planning](../Vive/Core/Optimize/Workers.lean)
 
+A contiguous nest with a known outer trip and one latch can remain a C loop. The speed build lets Clang consider unrolling it with the checked exits in place. [Record exchanges](../Vive/Core/Optimize/RecordFields/Exchange.lean) retain both the new and displaced record. A field with the same SSA value at the same cell needs no transfer. A call, intervening write or control-flow join invalidates that snapshot.
+
+[Square-root analysis](../Vive/Core/SSA/FloatFacts.lean) recognizes inputs with no negative ordered values, such as sums of squares. Clang can use a constrained IEEE square root there. Unknown inputs retain library domain-error handling. Neither analysis changes the order of floating-point operations.
+
 ## Proving word arithmetic safe
 
 A checked sum compares the result with an operand. A checked product tests the high half for zero. [Word facts](../Vive/Core/SSA/WordFacts.lean) recover both questions from the SSA definitions. In a counted loop, a fitted address of the form `base + i` also proves the addition when `i` starts at zero and advances by one.
