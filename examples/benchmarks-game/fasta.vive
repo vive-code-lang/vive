@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import io.vive
+
+places: word
+
+# Build cumulative probabilities once. A random sample is compared directly
+# with these binary64 thresholds, without scaling them to the seed range.
+private fn distribution(symbols) -> thresholds:buffer<f64>
+  buffer.init thresholds symbols ?
+  on fail drop(thresholds)
+  let weight divisor cumulative next:f64
+  fp.of_word cumulative 0
+  for i in 0..symbols
+    if symbols == 4
+      scale = 10000000000000
+      match i
+        0 => frequency = 3029549426680
+        1 => frequency = 1979883004921
+        2 => frequency = 1975473066391
+        _ => frequency = 3015094502008
+    else
+      scale = 100
+      if i == 0 || i == 3
+        frequency = 27
+      else if i < 4
+        frequency = 12
+      else
+        frequency = 2
+    fp.of_word weight frequency
+    fp.of_word divisor scale
+    cumulative = cumulative + weight / divisor
+    next = cumulative
+    buffer.put thresholds next ?
+
+private fn draw(edit seed, thresholds:ref<buffer<f64>>) -> index
+  seed = (seed * 3877 + 29573) % 139968
+  let sample modulus:f64
+  fp.of_word sample seed
+  fp.of_word modulus 139968
+  sample = sample / modulus
+  for i in 0..thresholds.len
+    limit = thresholds[i]
+    # Both probabilities are nonnegative, so their bits preserve order.
+    if sample.bits < limit.bits return i
+  fail
+
+# The empty distribution repeats the supplied alphabet verbatim.
+private fn render(edit dst:mutbytes, chars:bytes, thresholds:ref<buffer<f64>>, edit state, n) -> used
+  at = col = 0
+  for i in 0..n
+    if thresholds.len
+      index = draw(edit state, thresholds)?
+    else
+      index = state
+      state += 1
+      if state == chars.len
+        state = 0
+    letter = chars[index]?
+    dst[at] = letter
+    at += 1
+    col += 1
+    if col == 60
+      dst[at] = 10
+      at += 1
+      col = 0
+  if col
+    dst[at] = 10
+    at += 1
+  return at
+
+private fn sequence(edit out:Stream, chars:bytes, random, edit state, length)
+  symbols = 0
+  if random
+    symbols = chars.len
+  invoke distribution symbols thresholds ?
+  on fail drop(thresholds)
+  bases = 60 * 1024
+  capacity = bases + 1024
+  invoke byte_buffer_zeroed capacity rows ?
+  on fail drop(rows)
+  weights = &thresholds
+  left = length
+  while left
+    count = min(left, bases)
+    invoke render rows chars weights state count used ?
+    invoke os_write_all_at out rows 0 used error ?
+    left -= count
+    drop used
+  drop rows, thresholds
+
+fn fasta(edit out:Stream, n)
+  offset = 0
+  seed = 42
+  write(edit out, ">ONE Homo sapiens alu\n")?
+  sequence(edit out, "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA", 0, edit offset, 2*n)?
+  write(edit out, ">TWO IUB ambiguity codes\n")?
+  sequence(edit out, "acgtBDHKMNRSVWY", 1, edit seed, 3*n)?
+  write(edit out, ">THREE Homo sapiens frequency\n")?
+  sequence(edit out, "acgt", 1, edit seed, 5*n)?

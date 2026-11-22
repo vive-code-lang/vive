@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import io.vive
+import byte-regex.vive
+places: word
+
+private fn report(edit out:Stream, data pattern:bytes)
+  count = regex_count(data,pattern)?
+  write(edit out,pattern)?
+  write(edit out," ")?
+  print_number(edit out,count)?
+  write(edit out,"\n")?
+
+private fn replace(edit data:buffer<u8>, pattern value:bytes)
+  invoke regex_replace data pattern value updated ?
+  drop data
+  data = move updated
+
+fn regex_redux(edit out:Stream, input:bytes)
+  original = input.len
+  invoke regex_replace(input,">.*\n|\n", "",data)?
+  on fail drop(data)
+  cleaned = data.len
+
+  report(edit out, data, "agggtaaa|tttaccct")?
+  report(edit out, data, "[cgt]gggtaaa|tttaccc[acg]")?
+  report(edit out, data, "a[act]ggtaaa|tttacc[agt]t")?
+  report(edit out, data, "ag[act]gtaaa|tttac[agt]ct")?
+  report(edit out, data, "agg[act]taaa|ttta[agt]cct")?
+  report(edit out, data, "aggg[acg]aaa|ttt[cgt]ccct")?
+  report(edit out, data, "agggt[cgt]aa|tt[acg]accct")?
+  report(edit out, data, "agggta[cgt]a|t[acg]taccct")?
+  report(edit out, data, "agggtaa[cgt]|[acg]ttaccct")?
+
+  replace(edit data, "tHa[Nt]", "<4>")?
+  replace(edit data, "aND|caN|Ha[DS]|WaS", "<3>")?
+  replace(edit data, "a[NSt]|BY", "<2>")?
+  replace(edit data, "<[^>]*>", "|")?
+  replace(edit data, "\\|[^|][^|]*\\|", "-")?
+  final = data.len
+  write(edit out,"\n")?
+  static for length in [original,cleaned,final]
+    print_number(edit out,length)?
+    write(edit out,"\n")?
+  drop data

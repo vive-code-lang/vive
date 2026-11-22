@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import io.vive
+places: word
+
+# Nonnegative binary64 values have the same order as their unsigned bit patterns.
+private fn inside(cr ci:f64) -> pixel
+  let zr zi real2 imag2 norm limit:f64
+  fp.of_word limit 4
+  fp.of_word zr 0
+  zi = zr
+  real2 = zr
+  imag2 = zr
+  for iteration in 0..50
+    zi = (zr + zr) * zi + ci
+    zr = real2 - imag2 + cr
+    real2 = zr * zr
+    imag2 = zi * zi
+    norm = real2 + imag2
+    if norm.bits > limit.bits return 0
+  return 1
+
+private fn draw(edit row:mutbytes, y, n)
+  let width one offset at cr ci:f64
+  fp.of_word width n
+  fp.of_word one 1
+  offset = one + one / (one + one)
+  fp.of_word at y
+  ci = (at + at) / width - one
+  bits = 0
+  for x in 0..n
+    fp.of_word at x
+    cr = (at + at) / width - offset
+    bit = inside(cr,ci)?
+    bits = (bits << 1) | bit
+    if (x & 7) == 7
+      row[x >> 3] = bits
+      bits = 0
+  if n & 7
+    row[n >> 3] = bits << (8 - (n & 7))
+
+fn mandelbrot(edit out:Stream, n)
+  guard n > 0
+  write(edit out, "P4\n")?
+  print_number(edit out, n)?
+  write(edit out, " ")?
+  print_number(edit out, n)?
+  write(edit out, "\n")?
+  stride = (n + 7) / 8
+  invoke byte_buffer_zeroed stride row ?
+  on fail drop(row)
+  for y in 0..n
+    invoke draw row y n ?
+    write(edit out, row)?
+  drop row

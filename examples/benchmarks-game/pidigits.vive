@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import io.vive
+
+# Gibbons' unbounded spigot. Represent z(x)=(q*x+r)/t by the two
+# numerators z(3)*t and z(4)*t, and their common denominator. Each grows
+# in base 2^32. Low limbs come first so updates propagate carries in place.
+private record Limb low:word high:word den:word derive copy forget
+type Fraction = buffer<Limb>
+places: word
+
+# Is z(endpoint) >= d? Compare the most significant limbs first.
+# Once the difference reaches d, no lower limbs can reverse the answer.
+private fn at_least(z:ref<Fraction>, endpoint, d) -> yes
+  gap = 0
+  i = z.len
+  while i
+    i -= 1
+    limb = z[i]
+    n = limb.low
+    if endpoint == 4
+      n = limb.high
+    left = (gap << 32) + n
+    right = d * limb.den
+    if left < right return 0
+    gap = left - right
+    if gap >= d return 1
+  return 1
+
+# Initially both endpoints are below 10. Consumption narrows the
+# interval, and emission removes its common integer part before scaling.
+private fn extract(z:ref<Fraction>, endpoint) -> digit
+  lo = 0
+  hi = 10
+  while hi - lo > 1
+    mid = (lo + hi) / 2
+    fits = at_least(z, endpoint, mid)?
+    if fits
+      lo = mid
+    else
+      hi = mid
+  return lo
+
+private fn carry(edit z:Fraction, a, b, t)
+  if a || b || t
+    tail = Limb(a,b,t)
+    invoke vector_push<Limb> z tail ?
+
+# Compose on the right with x -> (k*x + 4*k + 2) / (2*k + 1).
+private fn consume(edit z:Fraction, k)
+  a = b = t = 0
+  for i in 0..z.len
+    v = z[i]
+    a += (k+2) * v.low + (k-1) * v.high
+    b += 2 * v.low + (2*k-1) * v.high
+    t += (2*k+1) * v.den
+    next = Limb(a & 0xffffffff, b & 0xffffffff, t & 0xffffffff)
+    z[i] = move next
+    a >>= 32
+    b >>= 32
+    t >>= 32
+  carry(edit z,a,b,t)?
+
+# Compose on the left with x -> 10*(x-d). The carry may be negative
+# inside a subtraction, so propagate its sign across limb boundaries.
+private fn produce(edit z:Fraction, d)
+  a = b = 0
+  for i in 0..z.len
+    v = z[i]
+    subtract = 10*d*v.den
+    a = 10*v.low -% subtract +% a
+    b = 10*v.high -% subtract +% b
+    next = Limb(a & 0xffffffff, b & 0xffffffff, v.den)
+    z[i] = move next
+    a = sext(a >> 32,32)
+    b = sext(b >> 32,32)
+  carry(edit z,a,b,0)?
+
+private fn emit_digit(edit out:Stream, edit row:mutbytes, d, count, n)
+  col = (count - 1) % 10
+  row[col] = 48 + d
+  if col == 9 || count == n
+    for i in col+1..10
+      row[i] = 32
+    write(edit out,row)?
+    write(edit out,"\t:")?
+    print_number(edit out,count)?
+    write(edit out,"\n")?
+
+fn pidigits(edit out:Stream, n)
+  let z:Fraction
+  buffer.init z 1 ?
+  on fail drop(z)
+  initial = Limb(3,4,1)
+  buffer.put z initial ?
+  invoke byte_buffer_zeroed 10 row ?
+  on fail drop(row)
+  k = 1
+  count = 0
+  while count < n
+    d = extract(&z, 3)?
+    other = extract(&z, 4)?
+    if d == other
+      count += 1
+      invoke emit_digit out row d count n ?
+      produce(edit z, d)?
+    else
+      consume(edit z, k)?
+      k += 1
+  drop row, z

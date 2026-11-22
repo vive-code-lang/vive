@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import io.vive
+import dna.vive
+type Counts = HashMap<word,word>
+places: word
+
+# A,C,G,T have codes 0,1,2,3. Equal-length keys sort like their text.
+private fn base(c) -> digit
+  match c & 31
+    1 => return 0
+    3 => return 1
+    7 => return 2
+    20 => return 3
+    _ => fail
+
+private fn three(data:bytes) -> bases:buffer<u8>
+  start = 0
+  while start < data.len
+    first, stop = sequence_bounds(data, start)?
+    if first - start >= 6
+      invoke byte_equal(data[start,6],">THREE",name)?
+      if name && (first - start == 6 || data[start+6]? <= 32)
+        length = stop - first
+        buffer.init bases length ?
+        on fail drop(bases)
+        let octet:u8
+        for i in first..stop
+          c = data[i]?
+          if c == 10 || c == 13 continue
+          digit = base(c)?
+          u8.from_word octet digit ?
+          buffer.put bases octet ?
+        return
+      drop name
+    start = stop
+  fail
+
+private fn frequency(counts:ref<Counts>, val key) -> count
+  query = &key
+  if try invoke map_get<word,word>(counts,query,resident)
+    dup count resident
+    return
+  return 0
+
+# One pass per reading frame. All overlapping k-mers enter the same
+# growing table, including the ones that aren't printed.
+private fn tally(edit counts:Counts, bases:bytes, k, frame)
+  at = frame
+  while at + k <= bases.len
+    key = 0
+    for j in 0..k
+      digit = bases[at+j]?
+      key = key * 4 + digit
+    count = frequency(&counts,key)?
+    count += 1
+    invoke map_put<word,word> counts key count ?
+    at += k
+
+private fn histogram(bases:bytes, k) -> counts:Counts
+  invoke map_init<word,word> counts 0 ?
+  on fail drop(counts)
+  for frame in 0..k
+    tally(edit counts, bases, k, frame)?
+
+# At most 16 entries. Select each largest remaining count, breaking
+# ties by scanning the packed keys in alphabetic order.
+private fn frequencies(edit out:Stream, bases:bytes, k, alphabet:bytes)
+  invoke histogram bases k counts ?
+  on fail drop(counts)
+  limit = 1 << (2*k)
+  printed = 0
+  while 1
+    best = winner = 0
+    for code in 0..limit
+      if printed & (1 << code) continue
+      hits = frequency(&counts,code)?
+      if hits > best
+        best = hits
+        winner = code
+    if best == 0 break
+    printed |= 1 << winner
+    if k == 2
+      first = winner >> 2
+      invoke write(out,alphabet[first,1])?
+    last = winner & 3
+    invoke write(out,alphabet[last,1])?
+    write(edit out, " ")?
+    total = bases.len - k + 1
+    # Round the exact percentage to three decimals, ties to even.
+    scaled = best * 100000
+    thousandths = scaled / total
+    twice = 2 * (scaled % total)
+    if twice > total || (twice == total && (thousandths & 1))
+      thousandths += 1
+    print_fixed(edit out, thousandths, 1000)?
+    write(edit out, "\n")?
+  write(edit out, "\n")?
+  drop counts
+
+private fn occurrences(edit out:Stream, bases query:bytes)
+  width = query.len
+  invoke histogram bases width counts ?
+  on fail drop(counts)
+  key = 0
+  for letter in query
+    digit = base(letter)?
+    key = key*4 + digit
+  count = frequency(&counts,key)?
+  print_number(edit out,count)?
+  write(edit out,"\t")?
+  write(edit out,query)?
+  write(edit out,"\n")?
+  drop counts
+
+fn k_nucleotide(edit out:Stream, input:bytes)
+  invoke three input bases ?
+  on fail drop(bases)
+  frequencies(edit out, bases, 1, "ACGT")?
+  frequencies(edit out, bases, 2, "ACGT")?
+  occurrences(edit out, bases, "GGT")?
+  occurrences(edit out, bases, "GGTA")?
+  occurrences(edit out, bases, "GGTATT")?
+  occurrences(edit out, bases, "GGTATTTTAATT")?
+  occurrences(edit out, bases, "GGTATTTTAATTTATAGT")?
+  drop bases

@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+places out:Stream
+
+fn write(edit out, data:bytes)
+  invoke os_write_all out data error ?
+
+fn print_number(edit out, value)
+  invoke format_decimal value text ?
+  on fail drop(text)
+  write(edit out, text)?
+  drop text
+
+fn print_signed(edit out, value)
+  invoke format_signed value text ?
+  on fail drop(text)
+  write(edit out, text)?
+  drop text
+
+# scale is a power of ten. The extra leading 1 pads the fractional digits.
+fn print_fixed(edit out, units, scale)
+  whole = units / scale
+  print_number(edit out, whole)?
+  write(edit out, ".")?
+  fraction = scale + units % scale
+  invoke format_decimal fraction digits ?
+  on fail drop(digits)
+  length = digits.len - 1
+  invoke os_write_all_at out digits 1 length error ?
+  drop digits
+
+fn print_real(edit out, value:f64)
+  let magnitude factor scaled rounded:f64
+  magnitude = value
+  if value.bits >> 63
+    write(edit out, "-")?
+    magnitude = -value
+  fp.of_word factor 1000000000
+  scaled = magnitude * factor
+  invoke ambient_f64_rint scaled rounded ?
+  invoke ambient_f64_trunc_u64 rounded units ?
+  print_fixed(edit out, units, 1000000000)?
+  write(edit out, "\n")?
+
+fn append_bytes(edit dst:buffer<u8>, src:bytes)
+  n = src.len
+  invoke vector_reserve<u8> dst n ?
+  let byte:u8
+  for c in src
+    u8.from_word byte c ?
+    buffer.put dst byte ?
+
+private fn collect(edit input:Stream) -> data:buffer<u8>
+  invoke byte_buffer_zeroed 65536 chunk ?
+  on fail drop(chunk)
+  buffer.init data 0 ?
+  on fail drop(data)
+  while 1
+    invoke os_read input chunk n error ?
+    if n == 0 break
+    invoke append_bytes(data,chunk[0,n])?
+    drop n
+  drop chunk
+
+fn read_input() -> data:buffer<u8>
+  invoke os_stdin input error ?
+  if try invoke collect(input,data)
+    on fail drop(data)
+    invoke os_close input error ?
+    return
+  invoke os_close input error either
+  fail

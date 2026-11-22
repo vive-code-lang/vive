@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Walk FASTA lines starting at a description. The header and bases remain
+# in the input buffer. The next description, if present, starts at stop.
+places: word
+
+fn sequence_bounds(data:bytes, start) -> first, stop
+  marker = data[start]?
+  guard marker == 62
+  i = start + 1
+  while i < data.len
+    c = data[i]?
+    i += 1
+    if c == 10 break
+  begin = i
+  while i < data.len
+    c = data[i]?
+    if c == 62 break
+    while i < data.len
+      c = data[i]?
+      i += 1
+      if c == 10 break
+  return begin,i

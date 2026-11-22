@@ -1,0 +1,22 @@
+[package]
+name = "benchmarks-game"
+version = "1"
+sources = ["main.vive"]
+
+[dependencies]
+std = {modules = ["os", "format", "byte_order", "byte_buffer", "owned_vector", "box", "owned_hash_map", "ambient_f64"]}
+
+[native]
+trust = ["std@1/os.vive", "std@1/ambient_f64.vive"]
+
+[bin]
+binary-trees = "binary_trees_main"
+fannkuch-redux = "fannkuch_redux_main"
+fasta = "fasta_main"
+k-nucleotide = "k_nucleotide_main"
+mandelbrot = "mandelbrot_main"
+n-body = "n_body_main"
+pidigits = "pidigits_main"
+regex-redux = "regex_redux_main"
+reverse-complement = "reverse_complement_main"
+spectral-norm = "spectral_norm_main"

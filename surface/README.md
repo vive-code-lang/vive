@@ -17,7 +17,7 @@ The build driver uses Python 3.11+ and the [pinned Lean toolchain](../core/READM
 
 The example returns 210. The CLI runs the compiled Lean frontend from `core/.lake/build/bin/surfaceCompiler`. These examples bind the input during emission. `build` also uses a system C compiler. For runtime inputs and native callable libraries, see the [build and export guide](BUILDING.md).
 
-For a complete application, build the [durable key-value server](../examples/durable-kv/README.md).
+For short native programs, try the [ten Benchmarks Game examples](../examples/benchmarks-game/README.md). For a complete application, build the [durable key-value server](../examples/durable-kv/README.md).
 
 ```sh
 ./vive check examples/durable-kv/service

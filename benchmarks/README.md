@@ -44,6 +44,8 @@ The maintained selection also exposes studies with compiler, allocation, applica
 ./benchmarks/bench study STUDY -- --help
 ```
 
+The [Benchmarks Game examples](../examples/benchmarks-game/README.md) cover ten native Vive programs. Run `./benchmarks/bench study benchmarks-game` for small offline checks. Add `-- --official --full` to compare the published samples and time the large inputs.
+
 The [durable KV study](studies/durable_kv/README.md) compares a native Vive service with Clang C++ and Rust on the same wire and journal formats. See the [M5 and Xeon results](results/2026-11-22-cpu/README.md) for server latency, build time, memory and FFmpeg throughput.
 
 Study preparation may build pinned SDKs, native libraries or complete servers. The [DefraDB study guide](studies/defradb/README.md), [range planner](studies/core/range_planning/README.md), [slice-copy study](studies/stdlib/scalar_slice_copy/README.md) and [Sobel graph](studies/ffmpeg/sobel_graphs/README.md) describe their distinct boundaries. Historical study selectors may require their original direct driver or frozen checkout; search with `coverage QUERY --details`.
