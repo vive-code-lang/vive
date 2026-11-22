@@ -99,10 +99,10 @@ follow later, with sortedness addressed explicitly rather than inferred from
 span validity.
 
 The original Surface boundary admitted exactly `kind:bytes` in
-[`bind_byte_outcome`](../../surface/compiler/core_calls.py). The new separate
+[`bind_byte_outcome`](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/core_calls.py). The new separate
 `bind_word_span_outcome` keeps `kind:span`, element counts and explicit Source
 availability distinct; raw/internal byte flags cannot authorize it. Explicit
-[collection instances](../../surface/compiler/core_instances.py) also exclude
+[collection instances](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/core_instances.py) also exclude
 span/reference/slice shapes. Shared implementation machinery may be useful,
 but keep source identity, physical representation and count units exact.
 Do not make the new connector pass by erasing its type to bytes.

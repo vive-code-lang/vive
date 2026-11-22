@@ -87,7 +87,7 @@ context at every state. Preserve Core `val`/marked copies, formal writeback and
 occupancy, and Surface snapshots; this selects no new read default.
 
 Implementation review identifies a concrete reuse boundary in
-[`check_ownership`](../../compiler/ownership.py): its existing walk already
+[`check_ownership`](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/ownership.py): its existing walk already
 tracks exact live/expected Binding tuples, loop entry and continuing joins.
 Its private `failure_site` callback can acknowledge a prospective failing exit
 before expansion; it MUST NOT certify public context facts. Collect facts only

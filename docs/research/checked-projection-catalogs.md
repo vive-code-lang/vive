@@ -45,16 +45,16 @@ and imports are a separate language decision, not an incidental generator step.
 
 Existing implementation points provide a bounded route:
 
-- [Selected host schemas](../../surface/compiler/host_schemas.py) already check
+- [Selected host schemas](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/host_schemas.py) already check
   authority and complete transitive fields without granting construction.
-- [Host outcome binding](../../surface/compiler/core_calls.py) checks the
+- [Host outcome binding](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/core_calls.py) checks the
   physical call contract and produces `OutcomeCall` plans. Reuse this admission
   path and existing guard lowering rather than bypassing them with generated C.
-- [Module bindings](../../surface/compiler/modules.py) preserve lexical names
+- [Module bindings](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/modules.py) preserve lexical names
   separately from checked provider identities. Existing prototypes must remain
   private; generated catalog entries must obey this rule until a separately
   specified public binding feature exists.
-- [Host preparation](../../surface/compiler/host_views.py) rejects unsupported
+- [Host preparation](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/host_views.py) rejects unsupported
   explicit host forms. A catalog cannot silently broaden this authority.
 
 A valid metadata shape is not proof of a trustworthy query. The current checked

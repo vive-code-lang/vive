@@ -410,7 +410,7 @@ Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
 
-Standalone modules, package members and framed procedures share the Lean elaborator and procedure lowerer. Compare cold frontend checks, helper-edit rebuilds and native execution separately on M5 and Xeon. Keep the held-out production callers and the independent resource/provider controls as the comparison set. [Frontend qualification](STATE.md#frontend-qualification)
+Standalone modules, package members and framed procedures share the Lean elaborator and procedure lowerer. Compare cold frontend checks, helper-edit rebuilds and native execution separately on M5 and Xeon. Keep the held-out production callers and the independent resource/provider controls as the comparison set. [Frontend qualification](../benchmarks/results/2026-11-16-surface-frontend-cutover/README.md)
 
 
 The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Reproduce current stage costs before prioritizing wide joins, expanded generic instances, package images or per-call materialization; retain their budget/correctness controls while deferring speculative tuning. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
@@ -1705,7 +1705,7 @@ Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
 
-Standalone modules, package members and framed procedures share the Lean elaborator and procedure lowerer. Compare cold frontend checks, helper-edit rebuilds and native execution separately on M5 and Xeon. Keep the held-out production callers and the independent resource/provider controls as the comparison set. [Frontend qualification](STATE.md#frontend-qualification)
+Standalone modules, package members and framed procedures share the Lean elaborator and procedure lowerer. Compare cold frontend checks, helper-edit rebuilds and native execution separately on M5 and Xeon. Keep the held-out production callers and the independent resource/provider controls as the comparison set. [Frontend qualification](../benchmarks/results/2026-11-16-surface-frontend-cutover/README.md)
 
 
 The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Reproduce current stage costs before prioritizing wide joins, expanded generic instances, package images or per-call materialization; retain their budget/correctness controls while deferring speculative tuning. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.
@@ -3000,7 +3000,7 @@ Preserve existing Source snapshot and imported-public effect bounds.
 
 ## Compiler scaling follow-ups
 
-Standalone modules, package members and framed procedures share the Lean elaborator and procedure lowerer. Compare cold frontend checks, helper-edit rebuilds and native execution separately on M5 and Xeon. Keep the held-out production callers and the independent resource/provider controls as the comparison set. [Frontend qualification](STATE.md#frontend-qualification)
+Standalone modules, package members and framed procedures share the Lean elaborator and procedure lowerer. Compare cold frontend checks, helper-edit rebuilds and native execution separately on M5 and Xeon. Keep the held-out production callers and the independent resource/provider controls as the comparison set. [Frontend qualification](../benchmarks/results/2026-11-16-surface-frontend-cutover/README.md)
 
 
 The compiler now schedules inference from changed dependencies, folds some single-use helpers and streams export publication. The [M5 qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) records faster large checks, nearly unchanged helper rebuilds and a 12.8% aggregate cold-export regression. Reproduce current stage costs before prioritizing wide joins, expanded generic instances, package images or per-call materialization; retain their budget/correctness controls while deferring speculative tuning. Preserve the incumbent planner's optimization coverage and the supported call semantics. Measure compile time, rebuild time, peak memory, expanded output, scratch I/O and native runtime separately. The [algorithm design](../docs/research/compiler-scaling-design.md) explains the outstanding source-linear memory bound.

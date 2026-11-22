@@ -18,7 +18,7 @@ Source field/index syntax and stored or returned borrowed children remain absent
 ## Existing mechanism and exact boundary
 
 The proposed signatures in `plan.json` fit the existing
-[host binder](../../../compiler/core_calls.py): one or two distinct retained
+[host binder](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/core_calls.py): one or two distinct retained
 host roots plus ordinary word inputs, with named `Err`/`Ok` outcomes. The actual
 implementation must still pass fresh Source and Core admission. No Core
 compiler/runtime or Source grammar change is currently required by this route.

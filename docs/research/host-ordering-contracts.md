@@ -27,7 +27,7 @@ not fresh performance or native-correctness measurements.
 | [Direct host procedure](../../core/bench/defradb-ordering/host.vive), [schema closure](../../core/Vive/HostView/Schema.lean), [Rust projections](../../core/Vive/HostView/Rust.lean) | Migration `783c0d500be2ef0e769f42051193913746fb0e98`; inspect their current contents at the intake tree |
 | [Core reference host binding](../../core/Vive/Core/Reference/Host.lean) | Last change `9dbefbed0c45cd942b65196552c7b795589418f3` |
 | [Checked declaration projection](../../core/Vive/Core/Declarations/Projection.lean) | `26cc81fa352b78677a46c1b0f8a742a407f5913c` |
-| [Surface metadata selection](../../surface/compiler/declarations.py) | Intake implementation from `27ba6731c1a56156e2080b556ee552281fa81e68`; the host-record closure repair is a subsequent, separately qualified change |
+| [Surface metadata selection](https://github.com/vive-code-lang/vive/blob/651a370a1070077bd392e38ef1c72ea928600ea3/surface/compiler/declarations.py) | Intake implementation from `27ba6731c1a56156e2080b556ee552281fa81e68`; the host-record closure repair is a subsequent, separately qualified change |
 | [Independent ordering oracle](https://github.com/vive-code-lang/vive/blob/f272b599cbce09f3375c7a34ed67fffca87c6287/docs/vive/research/defradb-2026-10-25/ordering-oracle/check.py) | `f272b599cbce09f3375c7a34ed67fffca87c6287` |
 | Original Rust helper and integration target | `sourcenetwork/defradb.rs` at `76e33a06a85d4e5108a59f2aac92070df70e51de`, `crates/query/src/planner/index_selection/conditions.rs` |
 
