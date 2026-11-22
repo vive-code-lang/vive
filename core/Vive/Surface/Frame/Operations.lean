@@ -188,34 +188,35 @@ private def singleOperation (worker := false) : Compile (Site × List String) :=
     out := out.push (← if i == 0 || targets.contains i then pure w else resolveArgument w)
   return (start.toSite,out.toList)
 
-private def workerCall : Compile (List String) := do
-  let (_, words) ← singleOperation true
-  return words.drop 1
+/-- Read inputs are snapshots. Core sees the original storage of every
+    edited or consumed place, including implicit closure arguments. -/
+private def workerArgument (site : Site) (mode : CallMode) (x : String)
+    (declared : Option String := none) : Compile String := do
+  captureUse x mode
+  unless mode == .read || mode == .value do return x
+  let some ty := (← get).types[x]? <|> declared | return x
+  unless (Core.parseTy [] ty).toOption.any (·.isScalar) do return x
+  let tmp ← freshSlot ty
+  emit site [if ty == "word" then "set" else "dup",tmp,x]
+  return tmp
 
-/-- Capture an independent copy for a logical scalar input. Edit and take
-    positions reach Core as their actual places, including overlaps. -/
-private def captures (site : Site) (words : List String) : Compile (List String) := do
-  let target :: args := words | return words
-  let some c ← lookupCall (site.token target) | return words
+private def workerCall : Compile (List String) := do
+  let (site,words) ← singleOperation true
+  let _ :: target :: args := words | return words.drop 1
+  let some c ← lookupCall (site.token target) | return target :: args
   let fs := c.frame.formals
-  unless fs.length == args.length do return words
-  let mut places := #[target]
-  for (f,x) in fs.zip args do
-    let ty := ((← get).types[x]? <|> f.type).getD ""
-    if [CallMode.read, .value].contains (c.mode f) &&
-        (Core.parseTy [] ty).toOption.any (·.isScalar) then
-      let tmp ← freshSlot ty
-      emit site [if ty == "word" then "set" else "dup",tmp,x]
-      places := places.push tmp
-    else places := places.push x
-  return places.toList
+  unless fs.length == args.length do return target :: args
+  let actuals ← (fs.zip args).mapM fun (f,x) => workerArgument site (c.mode f) x f.type
+  let some closure := (← get).localCalls[target]? | return target :: actuals
+  let hidden ← closure.actuals.mapM fun (x,mode) => workerArgument site mode x
+  return closure.target :: actuals ++ hidden
 
 def operationHead : Compile (Site × List String) := do
   if (← peek).text != "parallel" || (← peekAt 1).text == "(" then return ← singleOperation
   let site := (← take).toSite
-  let left ← captures site (← workerCall)
+  let left ← workerCall
   expect "|"
-  let right ← captures site (← workerCall)
+  let right ← workerCall
   return (site,"parallel" :: left ++ ["|"] ++ right)
 
 /-- The binary form groups joined refusals and untouched launch refusal.

@@ -20,6 +20,8 @@ Use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels when 
 
 Logical scalar inputs get separate snapshots. Shared incoming references and slices can expose any Core scalar, including a narrow integer. An edited or consumed owner needs a distinct slot. A private record or resource crossing a worker boundary must declare `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
 
+A [lexical worker](tests/sync/closures.vive) can capture surrounding places. Both closures can read the same scalar. Two closures cannot edit or take the same place. If a closure captures a mandatory job by move, launch refusal leaves that closure ready to run. The parent can invoke it synchronously on the refusal path.
+
 ## Return both typed results
 
 Import [tasks.vive](tasks.vive) for automatic cancellation on ordinary worker refusal. Implement `Task` for the nominal job type. The associated types determine its two outcomes.

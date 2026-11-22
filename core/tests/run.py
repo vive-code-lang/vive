@@ -30,7 +30,7 @@ SUITES = {
         'host_text/check.py', 'scan_views.py', 'initialization/check.py',
     ]),
     'core-linked-calls': (['vive', 'nativeC', 'declarations'], [
-        'linked_calls.py', 'requirements/check.py', 'place_values/check.py',
+        'linked_calls.py', 'requirements/check.py', 'place_values/check.py', CORE / 'std/tests/sync/check.py',
     ]),
     'core-loop-integration': (['vive', 'nativeC', 'Vive.Core.Optimize.Loops.Lanes.Proof'], [
         ('checked_optimizer/OrderedMaps.lean', '../benchmarks/cases/ports/ffmpeg/audio/audio_pcm_maps/packet.vive'),

@@ -13,6 +13,10 @@ NATIVE = CORE / ".lake/build/bin/nativeC"
 def admission(work):
     vive = CORE / ".lake/build/bin/vive"
     path = work / "client.vive"
+    source = (HERE / "closures.vive").read_text()
+    path.write_text(source.replace("second(b)", "first(b)"))
+    overlap = subprocess.run([vive, "check", path], capture_output=True, text=True)
+    assert overlap.returncode == 1 and "disjoint" in overlap.stderr, overlap
     imports = "import " + os.path.relpath(HERE / "tasks.vive", work.resolve()) + "\n"
     # A local provider is legal outside a worker. Only the specialization
     # that actually dispatches to it should lose permission to launch.
@@ -63,6 +67,8 @@ def check(work):
         ("stop", "cancel_join", "vive_cancel"),
         ("tasks", "pair", "vive_pair"),
         ("lock", "after_error", "vive_after_error"),
+        ("closures", "compute", "vive_compute"),
+        ("closures", "settle", "vive_settle"),
     ]:
         unit = work / (export + ".c")
         with unit.open("w") as out:

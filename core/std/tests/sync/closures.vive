@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module workers;
+
+pub fn compute(seed:word) -> total:word {
+    let left:word = 0;
+    let right:word = 0;
+    let first = fn() -> out:word {
+        left = left +% seed;
+        return left;
+    };
+    let second = fn() -> out:word {
+        right = right +% seed +% 1;
+        return right;
+    };
+    let both = fn() -> count:word {
+        parallel first(a) | second(b) ?;
+        return a +% b;
+    };
+    let subtotal = both()?;
+    return subtotal +% left +% right;
+}
+
+mobile resource Job { id:word; }
+
+pub fn settle(seed:word) -> total:word {
+    let job:Job = Job(seed);
+    let consume = fn() -> result:word {
+        with move job { return job.id; }
+    };
+    let increment = fn() -> result:word { return seed +% 1; };
+    if try parallel increment(a) | consume(b) {
+        return a +% b;
+    }
+    return consume()?;
+}
