@@ -199,6 +199,16 @@ private structure Snapshot where
   occupied : Occupancy
   forgets : List Ty
 
+private def collectForgets (rows : Array (Option Snapshot)) : List (Nat × Ty) := Id.run do
+  let mut forgets := #[]
+  let mut known : Std.HashSet Ty := {}
+  for h : pc in [:rows.size] do
+    for ty in (rows[pc].map (·.forgets)).getD [] do
+      unless known.contains ty do
+        known := known.insert ty
+        forgets := forgets.push (pc,ty)
+  return forgets.toList
+
 def Check.flow (p : Program) (d : Proc) (code : Array Instr)
     (withoutErr : Std.HashSet String := {}) : Result (Cleanup × Array Occupancy × List (Nat × Ty)) := do
   -- At a fault, registers that were moved are vacant and must not be dropped.
@@ -222,16 +232,9 @@ def Check.flow (p : Program) (d : Proc) (code : Array Instr)
           (written i || (i ≥ d.args.length && (ins matches .ret _)))) then some ty else none
     return ⟨cleanup,occupancy,obligations⟩
   let (_,snapshot) ← walkStates p d code withoutErr capture false
-  let mut forgets := #[]
-  let mut known : Std.HashSet Ty := {}
-  for (row,pc) in snapshot.toList.zipIdx do
-    for ty in (row.map (·.forgets)).getD [] do
-      unless known.contains ty do
-        known := known.insert ty
-        forgets := forgets.push (pc,ty)
   let occupied := snapshot.map fun s => (s.map (·.occupied)).getD (.narrow 0)
   let cleanup := if slots.any (·.placeHome.isSome) then
     snapshot.map (fun s => (s.map (·.cleanup)).getD (.narrow 0)) else occupied
-  return (.masks owners cleanup,occupied,forgets.toList)
+  return (.masks owners cleanup,occupied,collectForgets snapshot)
 
 end Vive.Core

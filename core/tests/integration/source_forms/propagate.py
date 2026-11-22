@@ -37,6 +37,18 @@ int main(void) {
 '''
 
 
+def long_refusal_chain(path):
+    # Every guard joins the same refusal exit. Only the last one can reject
+    # the second input. Both slot checking and SSA must handle the full chain.
+    path.write_text("proc count in val x:word out?:word ok = out err =\n"
+                    "  locals s:word\n  set s x\n"
+                    + "  le s 32767 ?\n  add s s 1\n" * 16384
+                    + "  set out s\n  return ok\nend\n")
+    for x, result in [(16384, 32768), (16385, None)]:
+        run = subprocess.check_output([NATIVE, "reference", path, "count", str(x)])
+        assert json.loads(run) == {"status": "ok" if result is not None else "err", "result": result}, run
+
+
 def main():
     with TemporaryDirectory() as temp:
         work = Path(temp)
@@ -66,7 +78,9 @@ def main():
             line = next(i for i, s in enumerate(bad.splitlines(), 1) if s.strip() == failing_line)
             run = subprocess.run([NATIVE.parent / "vive", "check", path], capture_output=True, text=True)
             assert run.returncode and f"{path}:{line}:" in run.stderr and error in run.stderr, run.stderr
-    print("propagated refusal, owner transfer/drop, fault unwinding and four source-located rejections passed")
+        long_refusal_chain(path)
+    print("propagated refusal through 16384 guards, owner transfer/drop, fault unwinding "
+          "and four source-located rejections passed")
 
 
 if __name__ == "__main__":

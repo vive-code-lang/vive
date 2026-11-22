@@ -208,18 +208,20 @@ def build (d : Proc) (code : Array Core.Instr) (calls : Signatures := {})
     if (s.ty == .word || s.ty == .owner) && !ValueInputs.retained d i then some i else none
   let live := (Vive.ControlFlow.reachable code.size fun pc =>
     (Core.Instr.successors code[pc]!).filter (· < code.size)).toOption.get!
-  let mut effects := #[]
-  let mut preds : Array (List Edge) := Array.replicate code.size []
-  for h : pc in [:code.size] do
-    let ins := code[pc]
-    if !(live[pc]?.getD false) then
-      effects := effects.push {}
-      continue
-    effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
-    for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
-  preds := preds.modify 0 (.entry :: ·)
-  let cfg := CFG.index (slots.map (·.live)) code effects preds
-  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[],preds.map (fun es => (es.reverse, es.length))⟩
+  let cfg := Id.run do
+    let mut effects := #[]
+    let mut preds : Array (List Edge) := Array.replicate code.size []
+    for h : pc in [:code.size] do
+      let ins := code[pc]
+      if !(live[pc]?.getD false) then
+        effects := effects.push {}
+        continue
+      effects := effects.push (footprint pc ins (returns ins) cleanup calls retained)
+      for (dst,exit) in successors ins do preds := preds.modify dst (.from pc exit :: ·)
+    return CFG.index (slots.map (·.live)) code effects (preds.modify 0 (.entry :: ·))
+  let effects := cfg.effects
+  let names : Renaming s := ⟨cfg, ← ST.mkRef (Array.replicate code.size {}), ← ST.mkRef #[],
+    cfg.predecessors.map (fun es => (es.reverse, es.length))⟩
   -- Only copies and block parameters can acquire a different storage home.
   -- Remember those uses in source order while their definitions are in hand.
   let mut homeUses := #[]
