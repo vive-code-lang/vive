@@ -111,6 +111,9 @@ class StandardHashmap(unittest.TestCase):
         owner, key, _ = plan['formals']
         self.assertTrue(all(f['entry'] and f['ok'] and f['err'] for f in (owner,key)))
         cases = json.loads((REMOVAL/'CASES.json').read_text())
+        # The recorded keys no longer collide. These four start at bucket 7
+        # of 8 under Fibonacci placement, so removal must shift across zero.
+        cases.append({'inputs': [8, 21, 55, 144], 'deny_allocation': -1, 'words': [0, 10, 0, 2]})
         arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
         reference = ROOT/'surface/tests/collections/vector/Reference.lean'
         expected = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
