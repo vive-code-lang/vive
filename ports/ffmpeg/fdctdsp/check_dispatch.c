@@ -74,6 +74,37 @@ static int vector_edges(FILE *coefficients, Transform transform)
 }
 #endif
 
+#if CONFIG_LIBVIVE_FDCTDSP
+#include "fdct_vive.h"
+
+/* A block of ones completes only the first few butterflies on refusal.
+ * Check all bytes, including the untouched suffix and the last halfword. */
+static int short_blocks(void)
+{
+    static const int16_t row[] = {16,0,0,0,0,0,0,0};
+    static const int16_t col[] = {64,1,1,-1,0,-1,1,0};
+    for (int big = 0; big < 2; big++) {
+        for (int columns = 0; columns < 2; columns++) {
+            uint8_t data[128];
+            size_t len = columns ? 119 : 51;
+            for (size_t i = 0; i < 64; i++) {
+                data[2*i+big] = 1;
+                data[2*i+1-big] = 0;
+            }
+            if ((columns ? vive_fdct_sse2 : vive_fdct_neon)(data, len, big))
+                return 1;
+            for (size_t i = 0; i < 64; i++) {
+                int x = i % 8, y = i / 8;
+                uint16_t expected = columns ? (x < 3 ? col[y] : 1) : (y < 3 ? row[x] : 1);
+                if (data[2*i+big] != (expected & 255) || data[2*i+1-big] != (expected >> 8))
+                    return 1;
+            }
+        }
+    }
+    return 0;
+}
+#endif
+
 int main(int argc, char **argv)
 {
     const int depths[] = { -1, 0, 8, 9, 10, 12 };
@@ -84,6 +115,10 @@ int main(int argc, char **argv)
     FILE *coefficients = argc == 2 ? fopen(argv[1], "wb") : NULL;
     if (!coefficients)
         return 1;
+#if CONFIG_LIBVIVE_FDCTDSP
+    if (short_blocks())
+        return 5;
+#endif
     for (int cpu = 0; cpu < 2; cpu++) {
         av_force_cpu_flags(cpu ? detected : 0);
         for (unsigned d = 0; d < sizeof(depths) / sizeof(*depths); d++) {

@@ -64,52 +64,71 @@ private fn pair_row y solo a b c d e f g h -> p q r s t u v w
 # Scalar (0) and ARM NEON (5) expose the row pass. AArch64 (1), LASX (3),
 # MSA (4) and ARMv6 (6) keep it private. SSE2/AVX (2) saves even sums.
 # i386 (7), MMI (8) and classic ARM (9) expose the completed transform.
-fn simple edit block:mutbytes rows:mutbytes dst:mutbytes first pitch mode depth studio profile layout big
-  arithmetic = if profile == 8 || profile == 9 then 0 else profile
-  dc_profile = if profile == 8 then 1 else arithmetic
-  weights, row_shift, col_shift, col_bias = idct_basis_plan(depth,studio,arithmetic)?
-  solo = 0
-  if profile == 7
-    solo = pair_dc(block,big)?
-    col_bias = 0
-  for y in 0..8
-    let a b c d e f g h
-    static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
-      v = input(block, layout, y * 8 + k, big, studio)?
-    let p q r s t u v w
+family Transform(name,args,depth,studio,profile,layout)
+  private fn name: args
+    arithmetic = if profile == 8 || profile == 9 then 0 else profile
+    dc_profile = if profile == 8 then 1 else arithmetic
+    weights, row_shift, col_shift, col_bias = idct_basis_plan(depth,studio,arithmetic)?
+    solo = 0
     if profile == 7
-      p,q,r,s,t,u,v,w = pair_row(y,solo,a,b,c,d,e,f,g,h)?
-    else
-      p,q,r,s,t,u,v,w = idct_basis_row(depth,studio,arithmetic,weights,row_shift,a,b,c,d,e,f,g,h)?
-    static for (x,sample) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
-      i = y*8+x
-      rows.u32le[i << 2] = sample & 0xffffffff
-  if (profile == 0 || profile == 5) && mode != 0
-    for i in 0..64
-      sample = rows.u32le[i << 2]
-      store_coefficient(edit block,i,sample,big,studio)?
-  bytes = if depth == 8 then 1 else 2
-  for x in 0..8
-    let a b c d e f g h
-    static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
-      bits = rows.u32le[(k * 8 + x) << 2]
-      sext v bits 32
-    a = idct_basis_dc(depth,dc_profile,col_bias,a)?
-    # The x86 pixel routines leave these signed 32-bit even sums in the block.
-    if profile == 2 && mode != 0
-      c1,c2,c3,c4,c5,c6,c7 = idct_basis_constants(weights)?
-      e0,e1,e2,e3 = idct_basis_even(c2,c4,c6,0,a,c,e,g)?
-      static for (j,even) in [(0,e0),(1,e1),(2,e2),(3,e3)]
-        block.u32(big)[(j*8+x) << 2] = even & 0xffffffff
-    rounding = if profile == 6 then 32 else 0
-    p,q,r,s,t,u,v,w = idct_basis_column(weights,col_shift,rounding,a,b,c,d,e,f,g,h)?
-    static for (y,result) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
-      if mode == 0 || profile >= 7
-        store_coefficient(edit block,y*8+x,result,big,studio)?
-      if mode != 0 && profile < 7
-        at = first + pitch*y + bytes*x
-        store_pixel(edit dst,at,result,mode,depth,big)?
-  # These callbacks publish the complete block before projecting its pixels.
-  if mode && profile >= 7
-    clamp = if mode == 1 then 0 else if profile == 9 then 5 else if profile == 8 then 3 else 1
-    idct_pixels(block, edit dst, 8, first, pitch, clamp, big)?
+      solo = pair_dc(block,big)?
+      col_bias = 0
+    for y in 0..8
+      let a b c d e f g h
+      static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+        v = input(block, layout, y * 8 + k, big, studio)?
+      let p q r s t u v w
+      if profile == 7
+        p,q,r,s,t,u,v,w = pair_row(y,solo,a,b,c,d,e,f,g,h)?
+      else
+        p,q,r,s,t,u,v,w = idct_basis_row(depth,studio,arithmetic,weights,row_shift,a,b,c,d,e,f,g,h)?
+      static for (x,sample) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
+        i = y*8+x
+        rows.u32le[i << 2] = sample & 0xffffffff
+    if (profile == 0 || profile == 5) && mode != 0
+      for i in 0..64
+        sample = rows.u32le[i << 2]
+        store_coefficient(edit block,i,sample,big,studio)?
+    bytes = if depth == 8 then 1 else 2
+    for x in 0..8
+      let a b c d e f g h
+      static for (k,v) in [(0,a),(1,b),(2,c),(3,d),(4,e),(5,f),(6,g),(7,h)]
+        bits = rows.u32le[(k * 8 + x) << 2]
+        sext v bits 32
+      a = idct_basis_dc(depth,dc_profile,col_bias,a)?
+      # The x86 pixel routines leave these signed 32-bit even sums in the block.
+      if profile == 2 && mode != 0
+        c1,c2,c3,c4,c5,c6,c7 = idct_basis_constants(weights)?
+        e0,e1,e2,e3 = idct_basis_even(c2,c4,c6,0,a,c,e,g)?
+        static for (j,even) in [(0,e0),(1,e1),(2,e2),(3,e3)]
+          block.u32(big)[(j*8+x) << 2] = even & 0xffffffff
+      rounding = if profile == 6 then 32 else 0
+      p,q,r,s,t,u,v,w = idct_basis_column(weights,col_shift,rounding,a,b,c,d,e,f,g,h)?
+      static for (y,result) in [(0,p),(1,q),(2,r),(3,s),(4,t),(5,u),(6,v),(7,w)]
+        if mode == 0 || profile >= 7
+          store_coefficient(edit block,y*8+x,result,big,studio)?
+        if mode != 0 && profile < 7
+          at = first + pitch*y + bytes*x
+          store_pixel(edit dst,at,result,mode,depth,big)?
+    # These callbacks publish the complete block before projecting its pixels.
+    if mode && profile >= 7
+      clamp = if mode == 1 then 0 else if profile == 9 then 5 else if profile == 8 then 3 else 1
+      idct_pixels(block, edit dst, 8, first, pitch, clamp, big)?
+
+signature general edit block:mutbytes rows:mutbytes dst:mutbytes first pitch mode depth studio profile layout big
+signature simple8 edit block:mutbytes rows:mutbytes dst:mutbytes first pitch mode big
+instantiate Transform(variable,general,depth,studio,profile,layout)
+instantiate Transform(plain,simple8,8,0,0,0)
+instantiate Transform(quarters,simple8,8,0,1,4)
+instantiate Transform(transposed,simple8,8,0,2,3)
+
+# Complete input and row storage let each common 8-bit layout use fixed
+# coefficient positions and rotation constants. The same transform handles
+# other shapes, including partially written rows and short destinations.
+fn simple: general
+  if depth == 8 && !studio && block.len >= 128 && rows.len >= 256
+    static for (worker,plan,order) in [(plain,0,0),(quarters,1,4),(transposed,2,3)]
+      if profile == plan && layout == order
+        invoke worker block[0,128] rows[0,256] dst first pitch mode big ?
+        return
+  invoke variable .. ?
