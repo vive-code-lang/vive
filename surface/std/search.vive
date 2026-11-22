@@ -3,27 +3,34 @@ pub domain Index=0..18446744073709551615;
 pub domain Value=0..18446744073709551615;
 pub sum Bounds { Missing(Index,Index), Found(Index,Index) }
 
-bound(view input:Words,key:Value,upper:Bool)->Index {
-  low:=Index(0);
-  high:=Index(input.len);
-  while low<high {
-    middle:=low+((high-low)>>1);
-    value:=Value(input[middle]);
-    if value<key || (upper && value==key) {
-      low=middle+1;
-    } else {
-      high=middle;
-    }
+sum BoundReply { Ok(Index), Err }
+pub sum Search { Ok(Index), Err(Index) }
+
+lower_bound(view data:Words,key:Value)->BoundReply;
+upper_bound(view data:Words,key:Value)->BoundReply;
+binary_search(view data:Words,key:Value)->Search;
+
+pub lower(view input:Words,key:Value)->Index {
+  match lower_bound(input,key) {
+    Err => { return Index(0); }
+    Ok(pos) => { return pos; }
   }
-  return low;
+}
+
+pub upper(view input:Words,key:Value)->Index {
+  match upper_bound(input,key) {
+    Err => { return Index(0); }
+    Ok(pos) => { return pos; }
+  }
+}
+
+pub find(view input:Words,key:Value)->Search {
+  return binary_search(input,key);
 }
 
 pub bounds(view input:Words,key:Value)->Bounds {
-  lower:=bound(input,key,false);
-  upper:=bound(input,key,true);
+  lower:=lower(input,key);
+  upper:=upper(input,key);
   if lower==upper { return Missing(lower,upper); }
   return Found(lower,upper);
 }
-
-pub lower(view input:Words,key:Value)->Index {return bound(input,key,false);}
-pub upper(view input:Words,key:Value)->Index {return bound(input,key,true);}
