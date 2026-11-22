@@ -9,45 +9,66 @@ outside this publishable repository.
 
 Provider-backed search queries (S-LIBRARY-044) are qualified at Source `9d75688d7`, paired D340/C352, through the wordProviderLeafDAG profile extending S-MODULE-011 (Sol-directed; search deferral lifted). The search facade gains lower, upper, find and bounds over readonly word spans through private named-sum prototypes; all three Core procedures are single-exit total queries and find's Err carries the insertion index. Forty-four focused methods, ninety-two word-span Reference observations and 184 native observations pass, with allocations zero and canary backing intact; all 46 rows reuse frozen indices (16 originals pinned c269f2a13 + 8 windows) with no new numerical holdouts. BREAKING supply change: checking any std.search importer requires the search provider. The hand-written Source binary search is retained at its frozen revision as the packet control; no sortedness proof, performance or parity claim follows. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. See the [search qualification](surface/tests/stdlib/search-provider/QUALIFIED.md).
 
-Checked hashmap entry procedures (S-LIBRARY-043) are qualified at Source `376eccd5a`, paired D339/C351, through the Sol-directed flat-outcome ruling and the wordViews reference adapter (7cf279a1c, edit-owner requirement 376eccd5a). remove_entry and take_entry return the stored key and value through the flat Removal named outcome; remove_entry adapts one copied scalar onto one loan-free retained ref<word> formal with the copy-then-borrow closing on both edges; take_entry binds through the plain word path. Ten focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six histories cover displaced wrapped-chain residents, missing-key refusals with the map unchanged, full-word boundary take_entry pairs with distinct key and value words, reinsertion, a mixed composition over the backshifted chain, and initialization refusal. Neither procedure allocates. An independent blind audit matched all six rows and the backshift arithmetic. See the [entry-procedure qualification](surface/tests/stdlib/hashmap-remove-entry/QUALIFIED.md).
 
-Provider-backed bytes comparison (S-LIBRARY-042) is qualified at Source `534a7da56`, paired D338/C350, through the S-MODULE-010 provider-leaf extension landed at `1588fa3ff`. The bytes facade gains equal and compare via private named-sum prototypes (the std.utf8 pattern); both Core procedures are single-exit total queries and the nullary Err arms are unreachable. Twenty-nine focused methods, twelve byte-tape Reference observations and 24 native observations pass, with allocations zero and canary backing intact. Six histories cover identical fills, a differing prefix, length-ordering with a shared prefix, an empty pair, and both unsigned boundary directions. BREAKING supply change: checking any std.bytes importer now requires the byte-order provider, admitted through the new graph profile. An independent blind derivation matched all six rows and the final byte arrays; the Sol audit reproduced the rows and demonstrated the original graph narrowing that the profile resolves. Search stays deferred by decision (its Words provider-graph profile needs separate review). See the [comparison qualification](surface/tests/stdlib/bytes-comparison/QUALIFIED.md).
+## Prior deliveries
 
-Checked deque remainder verbs (S-LIBRARY-041) are qualified at Source `406528072`, paired D337/C349. They reuse the existing Core ring operations; no compiler, Core or ABI change. Seventeen focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover full wrapped-ring rotations in both directions through the head-only path with the zero-count and count-equals-length boundary no-ops and over-length refusals, swap_remove_front and swap_remove_back through the wrap with displaced values, an index-equals-length boundary refusal and surviving-order readbacks, make_contiguous with its no-op paths, suffix truncation with a beyond-end no-op, clearing and reusing the retained backing, and initial-allocation refusal. The clear Err arm is unreachable for this checked word binding. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. Remaining Core-transport questions (nested named-sum Result payloads beyond the entry procedures, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination.ery checkpoint
+Earlier slice deliveries and their retained evidence, newest first. The current
+checkpoint is the section above.
 
-Continue autonomously on shared main; no pause is active. Root Shahzad/Codex
-owns tracked writes, builds and publication. Helpers use scratch only. Read
-`.local/LOCAL_AGENTS.md` for the private recovery pointer. Keep private state
-outside this publishable repository.
 
-## Latest language delivery
+### S-LIBRARY-043 (D339/C351): checked hashmap entry procedures
 
 Checked hashmap entry procedures (S-LIBRARY-043) are qualified at Source `376eccd5a`, paired D339/C351, through the Sol-directed flat-outcome ruling and the wordViews reference adapter (7cf279a1c, edit-owner requirement 376eccd5a). remove_entry and take_entry return the stored key and value through the flat Removal named outcome; remove_entry adapts one copied scalar onto one loan-free retained ref<word> formal with the copy-then-borrow closing on both edges; take_entry binds through the plain word path. Ten focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six histories cover displaced wrapped-chain residents, missing-key refusals with the map unchanged, full-word boundary take_entry pairs with distinct key and value words, reinsertion, a mixed composition over the backshifted chain, and initialization refusal. Neither procedure allocates. An independent blind audit matched all six rows and the backshift arithmetic. See the [entry-procedure qualification](surface/tests/stdlib/hashmap-remove-entry/QUALIFIED.md).
 
+
+### S-LIBRARY-042 (D338/C350): provider-backed bytes comparison
+
 Provider-backed bytes comparison (S-LIBRARY-042) is qualified at Source `534a7da56`, paired D338/C350, through the S-MODULE-010 provider-leaf extension landed at `1588fa3ff`. The bytes facade gains equal and compare via private named-sum prototypes (the std.utf8 pattern); both Core procedures are single-exit total queries and the nullary Err arms are unreachable. Twenty-nine focused methods, twelve byte-tape Reference observations and 24 native observations pass, with allocations zero and canary backing intact. Six histories cover identical fills, a differing prefix, length-ordering with a shared prefix, an empty pair, and both unsigned boundary directions. BREAKING supply change: checking any std.bytes importer now requires the byte-order provider, admitted through the new graph profile. An independent blind derivation matched all six rows and the final byte arrays; the Sol audit reproduced the rows and demonstrated the original graph narrowing that the profile resolves. Search stays deferred by decision (its Words provider-graph profile needs separate review). See the [comparison qualification](surface/tests/stdlib/bytes-comparison/QUALIFIED.md).
 
-Checked deque remainder verbs (S-LIBRARY-041) are qualified at Source `406528072`, paired D337/C349. They reuse the existing Core ring operations; no compiler, Core or ABI change. Seventeen focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover full wrapped-ring rotations in both directions through the head-only path with the zero-count and count-equals-length boundary no-ops and over-length refusals, swap_remove_front and swap_remove_back through the wrap with displaced values, an index-equals-length boundary refusal and surviving-order readbacks, make_contiguous with its no-op paths, suffix truncation with a beyond-end no-op, clearing and reusing the retained backing, and initial-allocation refusal. The clear Err arm is unreachable for this checked word binding. The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned.oint
 
-Continue autonomously on shared main; no pause is active. Root Shahzad/Codex
-owns tracked writes, builds and publication. Helpers use scratch only. Read
-`.local/LOCAL_AGENTS.md` for the private recovery pointer. Keep private state
-outside this publishable repository.
+### S-LIBRARY-041 (D337/C349): checked deque remainder verbs
 
-## Latest language delivery
+Checked deque remainder verbs (S-LIBRARY-041) are qualified at Source `406528072`, paired D337/C349. They reuse the existing Core ring operations; no compiler, Core or ABI change. Seventeen focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover full wrapped-ring rotations in both directions through the head-only path with the zero-count and count-equals-length boundary no-ops and over-length refusals, swap_remove_front and swap_remove_back through the wrap with displaced values, an index-equals-length boundary refusal and surviving-order readbacks, make_contiguous with its no-op paths, suffix truncation with a beyond-end no-op, clearing and reusing the retained backing, and initial-allocation refusal. The clear Err arm is unreachable for this checked word binding. Every facade in surface/std is now either fully exposed or explicitly deferred with a recorded decision. Remaining Core-transport questions (nested named-sum Result payloads beyond the entry procedures, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination.
+
+The S-LIBRARY-043 landing's copy of this checkpoint additionally recorded: The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned.
+
+
+### S-LIBRARY-039 (D335/C347): checked vector edit verbs
 
 Checked vector edit verbs (S-LIBRARY-039) are qualified at Source `9e38926c9`, paired D335/C347. They reuse the existing Core buffer operations; no compiler, Core or ABI change. Sixteen focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover swapping the first and third residents on an exact-fit backing with a refused out-of-range swap leaving contents unchanged, clearing and reusing the retained backing, truncating a suffix with survivors readable in order, a beyond-prefix truncate that leaves the vector unchanged, boundary index swaps on a fuller vector, and initial-allocation refusal. Vector init records exactly the requested capacity. Core names the swap formals i and j and truncate's formal length; scalar matching is by name. An independent blind derivation is pending at publication; the Sol audit matched all six rows by hand. See the [edit-verb qualification](surface/tests/stdlib/vector-edits/QUALIFIED.md).
 
+
+### S-LIBRARY-038 (D334/C346): checked deque capacity reservation
+
 Checked deque capacity reservation (S-LIBRARY-038) is qualified at Source `e828dff43`, paired D334/C346. It reuses the existing Core reserve policy; no compiler, Core or ABI change. Fifteen focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover a ring-straddling reservation with every resident readable after the low-run move, the wrapped-addition and doubling-guard refusals with the identical ring preserved, an exact target plain rounding would miss, allocation-free no-op reservations, the zero-additional and wrapped-required edges, and initial-allocation refusal. An independent blind derivation matched every tuple and attempt count; one authoring slot-budget trim is recorded. See the [reserve qualification](surface/tests/stdlib/deque-reserve/QUALIFIED.md).
+
+
+### S-LIBRARY-037 (D333/C345): checked word-map clearing
 
 Checked word-map clearing (S-LIBRARY-037) is qualified at Source `75ffcce30`, paired D333/C345. It reuses the existing Core drain; no compiler, Core or ABI change. Eleven focused methods, ten Reference observations and 30 native observations pass across both call modes, including ASan+UBSan. Five new histories cover clearing a small table and reusing its retained backing, clearing after a growth rehash with capacity retention, clearing an already empty map, clearing full-word boundary keys, and initial-allocation refusal - the packet's only refusal history, because the Core drain requests no allocation and the clear Err arm is unreachable for this binding. An independent blind derivation and the Sol audit both matched every tuple and attempt count. See the [clearing qualification](surface/tests/stdlib/hashmap-clearing/QUALIFIED.md).
 
+
+### S-LIBRARY-036 (D332/C344): checked word-map capacity management
+
 Checked word-map capacity management (S-LIBRARY-036) is qualified at Source `5611906b7`, paired D332/C344. It reuses the existing Core reserve and shrink frames; no compiler, Core or ABI change. Ten focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover a reserve-driven rehash with retained contents and values, the exact doubling-guard refusal, shrink after growth back onto the eight-bucket floor, a denied shrink that preserves the grown table, no-op shrink requests at the live limit, and initial-allocation refusal. An independent blind derivation matched every tuple, mask and attempt count; two derivation corrections made during authoring are recorded in the freeze commit. See the [capacity qualification](surface/tests/stdlib/hashmap-capacity/QUALIFIED.md).
+
+
+### S-LIBRARY-035 (D331/C343): checked word-map membership and emptiness
 
 Checked word-map membership and emptiness (S-LIBRARY-035) is qualified at Source `4b4ff06ac`, paired D331/C343. It reuses the retained probe and view frames; no compiler, Core or ABI change. Nine focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover the membership lifecycle from an empty map, both sides of a wrapped probe chain, allocation-free probes at full live capacity, full-word key and value boundaries, initial-allocation refusal, and membership across a growth rehash with a successor probe. Both queries are total on their single ok exit and their declared Err arms are unreachable, reusing Refused(0) like the vacuous len and capacity arms. An independent blind derivation matched every tuple, hash placement and attempt count. See the [membership qualification](surface/tests/stdlib/hashmap-membership/QUALIFIED.md).
 
+
+### S-LIBRARY-034 (D330/C342): word-map upsert
+
 Word-map upsert (S-LIBRARY-034) is qualified at Source `75f53de11`, paired D330/C342. It reuses the existing retained edit frame; no compiler, Core or ABI change. Eight focused methods, twelve Reference observations and 36 native observations pass across both call modes, including ASan+UBSan. Six new histories cover in-place replacement with an insert-only duplicate guard, a wrapped-chain displaced replacement with removal after upsert, absent-key insertion with retained peer and capacity, full-word key/value boundaries, initial-allocation refusal, and growth refusal on a filled and on a zero-reserve map. The first frozen-candidate draft returned Unexpected on every success history and its Reference output is retained separately. See the [upsert qualification](surface/tests/stdlib/hashmap-upsert/QUALIFIED.md).
 
+
+### S-LIBRARY-033 (D329/C341): copied word-map removal
+
 Copied word-map removal (S-LIBRARY-033) is qualified at Source `2961679cd`, paired D329/C341. It uses the existing retained owner frame. Seven focused methods, six Reference observations and 18 native observations pass across both call modes, including ASan+UBSan. Three new histories cover a wrapped probe chain, full-width keys and allocation refusal. The first focused run exits 1 because its generated file was placed one directory too deep for its relative imports. The corrected run and retained failure have separate receipts. See the [removal qualification](surface/tests/stdlib/hashmap-remove/QUALIFIED.md).
+
+
+### S-LOAN-007 (D328/C340): scalar resident readonly reference adapter
 
 S-LOAN-007 adapts one explicit numeric value to a genuine retained readonly
 Core refword at a private registered resident producer. A copied home and local
@@ -68,6 +89,9 @@ Actual five-tool build exits 0 in 192.457 seconds; 37 focused methods exit 0 (27
 All 12 owned ELF hosts retired: 1134592 allocated bytes (1099384 logical bytes) recovered. No Cargo output was created by this cohort; retain the active Lean compiler cache.
 
 [Qualification](surface/tests/resources/scalar-reference-residents/QUALIFIED.md) separates exact old map histories, additional lookup assertions, corrected controls and actual lifetime checks.
+
+
+### Accumulated batch regressions
 
 The latest 3133-method accumulated attempt exits 1 at source `c646dcf43d1702fcb1dca9ee153bcbd0f054c115`: one
 historical count-owner expectation fails, with no errors or skips. All 9399
@@ -133,7 +157,12 @@ Release retention pending. This fresh full does not imply native refinement,
 performance, whole-agent token gains or database parity. The earlier3016 full
 keeps its original separate pins/receipts.
 
-## Prior deliveries and broad regression
+
+### Superseded next-work note (completed by S-LIBRARY-039 through S-LIBRARY-044)
+
+Continue the facade survey frontier within Surface ownership: the vector facade gains the remaining one-line forwarders (`swap`, `clear`, `truncate`, `is_empty`) against the existing Core vector procedures, then the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders. Deque members beyond reserve (swap, remove, insert, rotate, clear, truncate and friends) follow the same shape after these.
+
+### Earlier slices and broad regression
 
 S-LIBRARY-022 strict Source forwarders remain separately qualified at their
 [original pins](surface/tests/collections/retained-forwarders/QUALIFIED.md); wrapper/alias repetitions reuse S021 cases.
@@ -175,7 +204,6 @@ supervisor0 and9048 exact lifecycle events at source
 tools `474f4763efe7c404e46836884e429f6ead72893e` (717.114 supervised seconds).
 Ledger SHA `6d763230c32642dd4b888dd10c0880b68062f089180fa565bd103326362887ec`.
 It predates S026-S029; its receipts stay separately preserved.
-
 ## Export path correction
 
 Relative provider paths now retain their target when Core output moves to another
@@ -190,7 +218,12 @@ reference creation/disposal names are now spelled separately.
 
 ## Next executable work
 
-Continue the facade survey frontier within Surface ownership: the vector facade gains the remaining one-line forwarders (`swap`, `clear`, `truncate`, `is_empty`) against the existing Core vector procedures, then the bytes and search facades decide whether to adopt provider dependencies for their total query forwarders. Deque members beyond reserve (swap, remove, insert, rotate, clear, truncate and friends) follow the same shape after these.
+The surface/std facade survey is complete: every facade is now either fully
+exposed or explicitly deferred with a recorded decision (S-LIBRARY-044).
+Surface continues with reviews, cross-slice audits and coordination. The
+remaining Core-transport questions (nested named-sum Result payloads beyond
+the entry procedures, anchored iterators, drain resources) are recorded as
+Jeff's-team design work and gate further surface slices.
 
 Root owns tracked writes, builds and publication. Helpers remain scratch-only.
 Use focused behavior checks while implementing and broader regression only at
