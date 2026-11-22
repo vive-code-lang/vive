@@ -52,6 +52,12 @@ proc forward in data:mutbytes ok = err =
   call fields data ?
   return ok
 end
+proc observed in data:mutbytes ok = err =
+  locals x:word
+  bytes.load x data 1 ?
+  call forward data ?
+  return ok
+end
 proc rows in data:mutbytes ok = err =
   call forward data[0,4] ?
   call forward data[4,3] ?
@@ -62,7 +68,7 @@ end
         report = json.loads(opt('inspect', source, root, '--proc', 'fields', '--json'))
         return [a['proved'] for a in report['accesses']]
 
-    assert bounds('rows') == [True, False]
+    assert bounds('rows') == bounds('observed') == [True, False]
     assert bounds('fields') == [False, False]
     for n, prefix in [(6, [1,2,3,4]), (8, [1,2,3,4,1,2])]:
         obs = json.loads(opt('probe', source, 'rows', '--', 'hex:'+'aa'*n))

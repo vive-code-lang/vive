@@ -207,12 +207,25 @@ def partial_write(work):
   add out value count
   return ok
 end
+proc remember in slot:owner x:word ok = err =
+  owner.store slot 0 x ?
+  return ok
+end
+private proc field in data:mutbytes value:word ok = err =
+  bytes.write data 1 u16be value ?
+  return ok
+end
+proc header in value:word data:mutbytes ok = err =
+  call field data value ?
+  return ok
+end
 """)
     manifest = ('''[package]
 name="observer"
 version="1"
 [exports]
 observe="vive_observe"
+copy="vive_copy_header"
 [dependencies]
 getter={SOURCE}
 ''')
@@ -226,20 +239,44 @@ unexpected: set out second
 refused: add out first count
   return ok
 end
+proc copy in src:bytes dst:mutbytes x:word ok = err =
+  locals slot:owner prefix:word value:word
+  owner.new slot 1 ?
+  call remember slot x else discard
+  owner.load value slot 0 else discard
+  drop slot
+  bytes.load prefix src 0 ?
+  bytes.store dst 0 prefix ?
+  call header value dst ?
+  return ok
+discard: drop slot
+  return err
+end
 """)
     cache = work/"getter-cache"
     invoke(provider, cache, "pack", "-o", work/"getter.vpkg")
     for mode, dependency in (("source", 'path="../getter"'), ("archive", 'artifact="../getter.vpkg"')):
         (client/"vive.toml").write_text(manifest.replace("SOURCE", dependency))
         library = work/(mode+"-getter.so")
-        invoke(client, cache, "build", "-o", library)
-        fn = ctypes.CDLL(str(library)).vive_observe
+        emitted = work/(mode+"-getter")
+        invoke(client, cache, "build", "-o", library, "--emit-dir", emitted)
+        image = ctypes.CDLL(str(library))
+        fn = image.vive_observe
         word = ctypes.c_uint64
         fn.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.POINTER(word)]
         fn.restype = ctypes.c_bool
         value = word(73)
         assert not fn(b"", 0, ctypes.byref(value)) and value.value == 73
         assert fn(b"A", 1, ctypes.byref(value)) and value.value == ord("A")+1+2
+        copy = image.vive_copy_header
+        copy.argtypes = [ctypes.c_char_p, ctypes.c_size_t, ctypes.c_void_p, ctypes.c_size_t, word]
+        copy.restype = ctypes.c_bool
+        for n, v, result in [(3, 0x4243, b"ABC"), (2, 0x4243, b"A.."), (3, 65536, b"A..")]:
+            data = ctypes.create_string_buffer(b"...")
+            assert copy(b"A", 1, data, n, v) == (result == b"ABC")
+            assert data.value == result
+        sites = json.loads((emitted/"bounds.json").read_bytes())
+        assert any("copy" in row["procedure"] and row["width"] == 2 for row in sites)
 
 
 def name_lookup(work):
@@ -389,12 +426,12 @@ def propagated_effect(work):
     (leaf/"vive.toml").write_text('[package]\nname="leaf"\nversion="1"\n')
     (client/"vive.toml").write_text('[package]\nname="forwarder"\nversion="1"\n[dependencies]\nleaf={path="../leaf"}\n')
     source = leaf/"lib.vive"
-    source.write_text("proc touch in data:mutbytes idx:word ok = err =\n  locals tmp:word\n  bytes.load tmp data idx ?\n  return ok\nend\n")
-    (client/"lib.vive").write_text("proc forward in data:mutbytes idx:word ok = err =\n  call touch data idx ?\n  return ok\nend\n")
+    source.write_text("proc touch in data:mutbytes lookup:bytes idx:word ok = err =\n  locals tmp:word\n  bytes.load tmp lookup idx ?\n  bytes.load tmp data idx ?\n  return ok\nend\n")
+    (client/"lib.vive").write_text("proc forward in data:mutbytes lookup:bytes idx:word ok = err =\n  call touch data lookup idx ?\n  return ok\nend\n")
     cache = work/"effects-cache"
     before = invoke(client,cache,"interface")["optimization"]["forward"]["during"]
     assert not before["writes"]
-    source.write_text(source.read_text().replace("bytes.load tmp data idx", "bytes.store data idx 9"))
+    source.write_text(source.read_text().replace("bytes.load tmp data idx", "bytes.store data idx tmp"))
     changed = invoke(client,cache,"check")
     assert changed["checked"] == ["touch"] and changed["refreshed_packages"] == ["forwarder@1"], changed
     after = invoke(client,cache,"interface")["optimization"]["forward"]["during"]

@@ -47,7 +47,7 @@ def BoundsAt.producer : BoundsAt → String
   | .window => "window bound"
   | .difference => "difference-bounds"
   | .entry => "loop entry"
-  | .callWindow => "incoming byte windows"
+  | .callWindow => "incoming byte extent"
   | .guardedRange => "guarded worker range"
   | .fullStore => "full worker store"
 
@@ -147,14 +147,14 @@ def RewriteStage.parse? : String → Option RewriteStage
   | "input" => some .input | "borrows" => some .borrows | "constants" => some .constants
   | "accesses" => some .accesses | _ => none
 
-private def lowerReads (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
+private def lowerAccesses (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan) : CheckedProc := Id.run do
   let some flow := q.graph.flow.get.toOption | return q
   if flow.calls.isEmpty then return q
   let mut code := q.code
   let mut changed := false
   for h : pc in [:q.code.size] do
     let .step (.call name [] args []) yes no := q.code[pc] | continue
-    let some r := effects.exactRead? name | continue
+    let some r := effects.exactAccess? name | continue
     let some op := r.apply args | continue
     code := code.set! pc (.step op yes no)
     changed := true
@@ -169,7 +169,7 @@ def rewriteThrough (q : CheckedProc) (inputs : InputPlan) (effects : EffectPlan)
   if stage == .borrows then return (q,#[])
   let q := if o.constants then constants q inputs else q
   if stage == .constants then return (q,#[])
-  if o.accesses then simplifyAccesses (lowerReads q inputs effects) inputs effects else return (← prune q,#[])
+  if o.accesses then simplifyAccesses (lowerAccesses q inputs effects) inputs effects else return (← prune q,#[])
 
 structure CallStage where
   called : CallPlan
@@ -202,7 +202,10 @@ def run (graph : Checked) (root : String) (freshBanks := true) (policy : Loops.P
   let effects := EffectPlan.build called.graph inputs ctx
   let workers := (CallBounds.plan called.graph).map fun w =>
     (⟨w,Loops.discover w.proc⟩ : Sigma fun w : CallBounds.Worker => Loops.Info w.proc)
+  let hasCalls := workers.length > 1
   let wordInputs := if workers.any (fun w => !w.2.regions.isEmpty || w.1.proc.code.any (fun
+    | .step (.byteLoad _ _ (.lit _) l) .. => l.bytes > 1 || (hasCalls && options.accesses)
+    | .step (.byteStore _ (.lit _) ..) .. => hasCalls && options.accesses
     | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. => l.bytes > 1
     | .step (.call _ _ _ (_ :: _)) .. => options.accesses
     | _ => false))

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Info
+import Vive.Analysis.Flow
 import Vive.Core.Optimize.Inputs
 import Vive.Core.Optimize.Constants
 import Vive.Core.SSA.Substitution
@@ -40,10 +41,36 @@ private theorem mergeWords_some {a b : Words} {i : Nat} {n : UInt64}
       simp [found] at known ⊢
       exact agreeWord_some.mp known
 
+/-- Only retained descriptors have a length that is valid throughout a worker.
+    A successful window preflight establishes its count even if the callee
+    later refuses. Different incoming counts share their shorter prefix. -/
+abbrev Extents := List (Nat × Nat)
+
+private def meetExtents (a b : Extents) : Extents :=
+  a.filterMap fun (i,n) => (b.lookup i).map fun m => (i,min n m)
+
+private def extend (known : Extents) (i bytes : Nat) : Extents :=
+  if bytes ≤ (known.lookup i).getD 0 then known
+  else (i,bytes) :: known.filter (fun entry => entry.1 != i)
+
+/-- A caller that already accessed a field has established the entire
+    prefix through that field. Keep the old state on a refused access. -/
+private def observed (p : CheckedProc) (retained : List Nat) : Array (Option Extents) := Id.run do
+  let field := fun (op : Op) => match op with
+    | .byteLoad _ i (.lit at_) fmt | .byteStore i (.lit at_) _ fmt =>
+      if retained.contains i then some (i,at_.toNat + fmt.bytes) else none
+    | _ => none
+  unless p.code.any (fun | .step op .. => (field op).isSome | _ => false) do return #[]
+  let step := fun (pc : Nat) (known : Extents) =>
+    p.code[pc]!.edges known fun op ok =>
+      if ok then (field op).elim known (fun (i,n) => extend known i n) else known
+  return (Analysis.forward p.code.size [] meetExtents step).getD #[]
+
 private structure Call where
   target : String
   actuals : Array SSA.Binding
   windows : List (CallRange SSA.Word)
+  reached : Extents
 
 private def inputValue? : SSA.Binding → Option SSA.Value
   | .value _ input .. => input
@@ -60,12 +87,13 @@ private structure Body extends Names where
 
 private def Body.prepare (p : CheckedProc) (retained : InputPlan) (wordCalls : WordCalls) : Option Body := do
   let live ← p.graph.flow.get.toOption.map (·.live)
+  let prefixes := Thunk.mk fun _ => observed p (retained.getD p.decl.name [])
   let mut calls := #[]
   for h : pc in [:p.graph.sites.size] do
     unless live[pc]! do continue
     let .step (.call name types args windows) .. := p.graph.sites[pc].instruction | continue
     guard types.isEmpty
-    calls := calls.push ⟨name,args.toArray,windows⟩
+    calls := calls.push ⟨name,args.toArray,windows,(prefixes.get[pc]?).join.getD []⟩
   let hasAliases := !calls.isEmpty && !retained.isEmpty
   let aliases := Thunk.mk fun _ => if hasAliases then p.graph.retainedValues (retained.getD · []) else {}
   let params := Thunk.mk fun _ => p.graph.parameters.foldl (init := {}) fun ps param =>
@@ -149,14 +177,10 @@ private partial def Names.value (b : Names) (p : CheckedProc) (inputs : Words)
   modify (·.insert v result)
   return result
 
-/-- Only retained descriptors have a length that is valid throughout a worker.
-    A successful window preflight establishes its count even if the callee
-    later refuses. Different incoming counts share their shorter prefix. -/
-abbrev Extents := List (Nat × Nat)
-
 private def Call.extents (call : Call) (known : Extents) (retained : List Nat)
     (eval : SSA.Value → StateM Cache (Option UInt64)) : StateM Cache Extents := do
-  if call.windows.isEmpty && known.isEmpty then return []
+  if call.windows.isEmpty && call.reached.isEmpty && known.isEmpty then return []
+  let known := call.reached.foldl (fun out (i,n) => extend out i n) known
   let mut out := []
   for i in retained do
     let n ← match call.windows.find? (·.position == i) with
@@ -169,9 +193,6 @@ private def Call.extents (call : Call) (known : Extents) (retained : List Nat)
     if let some count := n then
       if count > 0 then out := (i,count) :: out
   return out
-
-private def meetExtents (a b : Extents) : Extents :=
-  a.filterMap fun (i,n) => (b.lookup i).map fun m => (i,min n m)
 
 structure Inputs where
   private workers : Std.HashMap String (Words × Names) := {}

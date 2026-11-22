@@ -71,7 +71,7 @@ private def merge (f : Form) (a b : Frame) : Frame :=
     transparent checked load, retaining the view and publishing one fresh word. -/
 private def readCall (effects : EffectPlan) (view : Nat) (frame : Frame)
     (name : String) (args : List Nat) (windows : List CallWindow) : Option Nat := do
-  let r ← effects.exactRead? name
+  let r ← effects.exactAccess? name
   let [w] := windows | none
   guard (w.position == r.view && read frame w.start == some (.index 0) &&
     read frame w.count == some (.constant 1))
@@ -186,7 +186,7 @@ private def writes? (p : CheckedProc) (region : Loops.Region) (effects : EffectP
       | .set d _ | .bin _ d .. | .len d _ | .clear d | .drop d => pure (some d,none)
       | .byteLoad d v _ .u8 => pure (some d,some v)
       | .call name [] args [_] =>
-        let r ← effects.exactRead? name
+        let r ← effects.exactAccess? name
         let .byteLoad d v (.lit 0) .u8 ← r.apply args | none
         pure (some d,some v)
       | .cmp .. => pure (none,none)

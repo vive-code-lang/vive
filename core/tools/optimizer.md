@@ -20,6 +20,14 @@ incoming edge. A null gap means the certified state has no lower bound for that
 pair. The JSON also reports the number of tracked words and extents in the
 relevant group, the total certificate count, projected edges and worklist visits.
 
+An `incoming byte extent` comes from every call to an internal worker in the selected export. A checked window supplies its count. A successful fixed-offset field access establishes a prefix for later calls. At a join the worker can use only the shorter common prefix. A host entry starts with unknown lengths. Inspect the same operation with the helper as root to see which checks depend on callers.
+
+```sh
+./dev opt inspect ports/ffmpeg/pixblockdsp/blocks.vive pixblock_diff --proc residual_row --json
+```
+
+A package can also publish a helper's exact field access. The description names the receiver, input or literal index, byte layout or word cell, and result or stored value. Each return must agree with the checked access, after following local copies and transparent forwarding calls. Callers can use that access even when the package provides only an object. The normal bounds, value-width and fresh-owner initialization analyses then see the operation. Helpers with other effects, including an earlier write before refusal, keep their ordered calls. Lending a retained byte descriptor keeps writes attached to its own backing across a forwarding call.
+
 ## Select a stage or worker
 
 | `--through` | Observation |
