@@ -123,6 +123,7 @@ private def plan (graph : Checked) (procedures : Thunk (Std.HashMap String Check
     if !b.ordinary && analysis.entryBounds.contains pc then .entry else b
   let recipes := Loops.Recipes.plan p analysis.info inputs effects (bounds.map (·.ordinary)) storedWords low
   let loops := Loops.plan graph p analysis recipes effects storageProofs fun pc => bounds[pc]!.ordinary
+  let wordDecisions := loops.wordTests.fold (init := wordDecisions) fun m pc => m.insert pc true
   return {
     toWorker := w, wordDecisions, wordGuards := options.wordGuards, deriveFolds := options.deriveFolds, loopLowering := options.loopLowering,
     inspection := if options.observeBounds == some p.decl.name then some ⟨gaps⟩ else none, caseDecisions := if options.variants then Variants.decisions graph.records p else #[], bitDemand,

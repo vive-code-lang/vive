@@ -257,6 +257,7 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
           ("inputs",encode (c.arguments.map fun (i,n) => [i,n.toNat])),("sites",encode c.sites),
           ("originalWork",encode c.originalWork),("residualWork",encode c.residualWork)]).getD [])),
         ("arithmeticRegion",arithmeticJSON v),
+        ("baseWordTests",encode (v.worker.loops.wordTests.toList.mergeSort (· < ·))),
         ("baseAccessFacts",accessFacts v.worker), ("storageFacts",storageFacts v.worker),
         ("affineAssessments",Report.affineJSON v.worker.loops.affineAssessments.get),
         ("plan", Report.json v.worker.proc v.worker.loops.info
@@ -273,6 +274,9 @@ def runChecked (program : Checked) (r : Request) (options : Optimizer.Options :=
           let summary := if sites.any (·.2 == reason) then "" else ", " ++ reason
           write s!"  arithmetic region {status}{summary}"
           for (pc,detail) in sites do write ("    " ++ Report.siteText v.worker.proc pc detail)
+        unless v.worker.loops.wordTests.isEmpty do
+          let checks := v.worker.loops.wordTests.toList.mergeSort (· < ·)
+          write ("  no overflow for any trip at " ++ String.intercalate ", " (checks.map fun pc => s!"^{pc}"))
         unless v.worker.loops.entryBounds.isEmpty do
           let sites := v.worker.loops.entryBounds.toList.mergeSort (· < ·)
           write ("  proved from entry windows at " ++ String.intercalate ", " (sites.map fun pc => s!"^{pc}"))

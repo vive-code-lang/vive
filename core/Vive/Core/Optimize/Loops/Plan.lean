@@ -15,6 +15,7 @@ structure Plans (p : CheckedProc) (stored : StoredWord.Plan p) where
   info : Info p
   facts : Array (Facts p)
   entryBounds : Std.HashSet Nat
+  wordTests : Std.HashSet Nat
   storage : Storage.Plan p
   offers : Array (Offer p stored)
   peeled : Array (Offer p stored)
@@ -203,10 +204,13 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let mut laneCount := 0
   let mut views := #[]
   let mut offers := recipes.offers
+  let mut wordTests : Std.HashSet Nat := {}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      if let some candidate := Ordered.select graph p r f defs source proved ranges then
+      let ordered := Ordered.select graph p r f defs source proved ranges
+      for pc in ordered.proved do wordTests := wordTests.insert pc
+      if let some candidate := ordered.offer then
         offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))
         if let some span := candidate.sharedSpan? then
           offers := offers.push (orderedOffer span spanCount known (regionWork r))
@@ -239,7 +243,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let storagePlan := if !info.regions.isEmpty && p.code.any (fun i => i matches .step (.borrowCell ..) ..)
     then Storage.select storage.get p else {}
   return {
-    info, facts, entryBounds, storage := storagePlan, offers, peeled := recipes.peeled
+    info, facts, entryBounds, wordTests, storage := storagePlan, offers, peeled := recipes.peeled
     sourceInstructions := if offers.isEmpty then p.code.size else Work.procedure p
     affineAssessments := Thunk.mk fun _ => Affine.assess p info facts effects inputWords }
 

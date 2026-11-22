@@ -159,26 +159,29 @@ private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
     | .step op .. => !(op matches .bank .. | .protocol .. | .choice | .joinStart)
     | _ => false
 
+/-- Separate facts true on the original path from a proposed schedule.
+    Only the schedule competes for code size or a minimum trip count. -/
+structure Decision (p : CheckedProc) where
+  proved : Std.HashSet Nat := {}
+  offer : Option (Plan p) := none
+
 def select (program : Checked) (p : CheckedProc) (r : Region)
     (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool)
-    (ranges : Thunk SSA.WordFacts.Context) : Option (Plan p) := do
-  if let some map := elements? program p r.header then return .elements r map
-  guard (scalarRegion p r)
+    (ranges : Thunk SSA.WordFacts.Context) : Decision p := Id.run do
+  if let some map := elements? program p r.header then return {offer := some (.elements r map)}
+  unless scalarRegion p r do return {}
+  let motion := fun (m : Motion.Plan) => if m.items.isEmpty then none else some (Plan.motion (p := p) r m)
   if let some c := counted? p r f defs proved ranges then
-    -- Hoisting total word operations needs no estimated trip count or
-    -- duplicated scalar fallback when no fit or specialization test is due.
-    if c.guards.isEmpty && c.spans.isEmpty && c.arithmetic.tests.isEmpty && c.trip.step.natAbs == 1 then
-      return .motion r c.motion
-    return .counted r #[c]
+    if c.guards.isEmpty && c.spans.isEmpty && c.fields.probes.isEmpty &&
+        !c.arithmetic.bounded && c.trip.step.natAbs == 1 then
+      return {proved := c.arithmetic.tests, offer := motion c.motion}
+    return {offer := some (.counted r #[c])}
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
     if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved ranges then
       variants := variants.push c
-  if !variants.isEmpty then return .counted r variants
-  let scratch := Motion.select defs r ordinary.get
-  guard (!scratch.items.isEmpty)
-  return .motion r scratch
-
+  if !variants.isEmpty then return {offer := some (.counted r variants)}
+  return {offer := motion (Motion.select defs r ordinary.get)}
 
 def Plan.appendViews (plan : Plan p) (views : Array Nat) : Array Nat :=
   match plan with
