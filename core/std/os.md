@@ -3,6 +3,10 @@
 Select the library in a [package](../design/packages.md). The final host supplies the grant even when a dependency makes the calls.
 
 ```toml
+[package]
+name = "example"
+version = "1"
+
 [dependencies]
 std = { modules = ["os"] }
 
@@ -21,15 +25,15 @@ places: word
 fn main()
   let out:Stream, text:buffer<u8>
   invoke os_arg 1 text err ?
-  on fail drop(text)
-  invoke os_stdout out err ?
-  invoke os_write_all out text err else failed
-  invoke os_close out err ?
+  invoke os_stdout out err else failed
+  invoke os_write_all out text err else close
   drop text
+  invoke os_close out err ?
   return
+  close:
+  invoke os_close out ignored -> failed, failed
   failed:
-  invoke os_close out ignored -> done, done
-  done:
+  drop text
   fail
 ```
 
