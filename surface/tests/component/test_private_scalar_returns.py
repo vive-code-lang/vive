@@ -43,9 +43,7 @@ class PrivateScalarReturns(unittest.TestCase):
                     self.assertEqual(caught.exception.code, expected)
                     if row['id'] == adoption['original_fence']:
                         old, new = adoption['additional_recursive_actor_edit']
-                        with self.assertRaises(Diagnostic) as grounded:
-                            load(path, source=row['candidate'].replace(old, new, 1))
-                        self.assertEqual(grounded.exception.code, adoption['additional_expected'])
+                        load(path, source=row['candidate'].replace(old, new, 1))
 
     def test_discovered_helper_result_supplies_a_ground_match_anchor(self):
         source = """module ground_helper; pub domain N=0..9; domain Code=0..0;

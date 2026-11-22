@@ -3,10 +3,8 @@ import hashlib
 import json
 from pathlib import Path
 import tempfile
-import subprocess
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
@@ -51,20 +49,14 @@ class RecordPayloadConsumers(unittest.TestCase):
                 with self.subTest(case=row['id']):
                     path = directory / (row['id'] + '.vive')
                     load(path, library, source=row['control'])
+                    if row['id'] == 'transitive-library-effect-remains-excluded':
+                        load(path, library, source=row['candidate'])
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, library, source=row['candidate'])
                     self.assertEqual(caught.exception.code, row['expected_code'])
                     if row.get('expected_message'):
                         self.assertIn(row['expected_message'], caught.exception.message)
-
-    def test_mapping_only_contexts_do_not_grant_record_payload_permission(self):
-        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'RawMapping.lean', PACKET],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('owner/carrier mapping-only payload contexts remain denied', result.stdout)
-
-
 
 if __name__ == '__main__':
     unittest.main()

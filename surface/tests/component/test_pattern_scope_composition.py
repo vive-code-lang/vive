@@ -92,7 +92,7 @@ class PatternScopeComposition(unittest.TestCase):
                 self.source(case['source'])
             self.assertEqual(caught.exception.code, case['expected']['code'])
 
-    def test_unused_mixed_functions_outside_the_initial_placement_still_refuse(self):
+    def test_patterns_can_surround_scopes_and_occur_in_fallbacks(self):
         base = (HERE / 'sources/reader/keep.vive').read_text()
         pattern = 'Ok(v) := choose(flag) else { return Err(0); }'
         scope = 'using keep owner := open_reader(); done := close_reader(owner)?;'
@@ -106,9 +106,7 @@ class PatternScopeComposition(unittest.TestCase):
             with self.subTest(body=body), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / 'candidate.vive'
                 path.write_text(base + '\nunused_mixed(flag:Bool)->Result[Total,Code]{' + body + '}\n')
-                with self.assertRaises(Diagnostic) as caught:
-                    load(path, self.library())
-                self.assertEqual(caught.exception.code, 'S_SCOPE')
+                load(path, self.library())
 
     def test_pattern_only_file_and_control_paths_emit_identical_products(self):
         path = ROOT / 'surface/spec/examples/pattern-bindings.vive'

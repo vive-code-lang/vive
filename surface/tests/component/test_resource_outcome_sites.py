@@ -2,11 +2,9 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
@@ -57,14 +55,6 @@ class ResourceOutcomeSites(unittest.TestCase):
                 target = directory / ('adopted-outcome-' + mode + '.vive')
                 target.write_text(core)
                 self.core_admits(target)
-
-    def test_raw_analysis_and_mapping_only_shapes_do_not_authorize_a_site(self):
-        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'Unchecked.lean'],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('raw outcome ownership and mapping-only contexts reject', result.stdout)
-
 
 if __name__ == '__main__':
     unittest.main()

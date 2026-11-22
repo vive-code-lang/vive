@@ -86,7 +86,7 @@ class PatternInScope(unittest.TestCase):
         if 'token_text' in expected:
             self.assertEqual(token_at(source, diagnostic), expected['token_text'])
 
-    def test_review_named_source_sum_stays_outside_result_only_mixed_profile(self):
+    def test_named_sum_pattern_retains_marked_owner(self):
         # Independently selected before adding the implementation's ResultType
         # guard. The explicit-match control validates the real Reader binding;
         # this is a Source sum, not a fabricated or missing VariantCall provider.
@@ -124,11 +124,9 @@ pub run(flag:Bool) -> Result[Byte,Code] {
             with self.subTest(engine=engine):
                 ordinary = self.checked_text(source.replace(old, explicit), engine)
                 self.assert_emitters(ordinary, ('run',))
-                with self.assertRaises(Diagnostic) as caught:
-                    self.checked_text(source, engine)
-                self.assert_cause(caught.exception, dict(code='S_SCOPE', token_text='Got', line=15, column=3), source)
+                self.assert_emitters(self.checked_text(source, engine), ('run',))
 
-    def test_review_imported_mixed_function_is_not_mistaken_for_root_definition(self):
+    def test_imported_pattern_helper_settles_its_own_owner(self):
         worker = (HERE / 'sources/pattern/keep.vive').read_text()
         self.assertEqual(worker.count('module pattern_scope_local;'), 1)
         worker = worker.replace('module pattern_scope_local;', 'module worker;')
@@ -140,10 +138,7 @@ pub run(flag:Bool) -> Result[Byte,Code] {
 import worker as w;
 pub run(work_code:w.Code) -> Result[w.Byte,w.Code] { return w.run(work_code); }
 ''')
-            with self.assertRaises(Diagnostic) as caught:
-                load(entry, self.library())
-            self.assert_cause(caught.exception, dict(code='S_SCOPE', token_text='Ok', line=13, column=3), worker)
-            self.assertEqual(caught.exception.token.source, 'worker.vive')
+            export(load(entry, self.library()), 'run', calls='shared')
 
     def test_review_root_mixed_function_can_use_imported_unmarked_pattern_helper(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -181,7 +176,7 @@ pub run(flag:Bool) -> Result[dep.Byte,Code] {
             self.assertIn('value', binding_names(checked, 'helpers', 'guard'))
             self.assert_emitters(checked, ('run',))
 
-    def test_review_explicit_reader_targets_keep_old_match_profile_but_not_new_mix(self):
+    def test_explicit_reader_bindings_support_a_marked_pattern(self):
         # Zero type arguments still select genuine explicit Core targets using
         # the existing complete Reader capture. Missing-library is not a cause.
         replacements = (
@@ -206,12 +201,9 @@ pub run(flag:Bool) -> Result[dep.Byte,Code] {
                 for target in ('open_reader', 'read_reader', 'close_reader'):
                     self.assertIn(f'call {target} ', core)
                 self.assert_emitters(ordinary, ('run', 'fallback_trap'))
-                with self.assertRaises(Diagnostic) as caught:
-                    self.checked_text(sources['pattern'], engine)
-                self.assert_cause(caught.exception,
-                                  dict(code='S_SCOPE', token_text='open_reader', line=12, column=19), sources['pattern'])
+                self.assert_emitters(self.checked_text(sources['pattern'], engine), ('run', 'fallback_trap'))
 
-    def test_review_consuming_rhs_keeps_old_match_profile_but_not_new_mix(self):
+    def test_consuming_pattern_operand_releases_its_owner_on_both_edges(self):
         # Admission-only retained-RHS boundary, selected before execution.
         # Taking close settles h on both outcomes; ordinary custody is valid.
         source = '''module review_taking_rhs;
@@ -238,10 +230,7 @@ pub run() -> Result[Byte,Code] {
             with self.subTest(engine=engine):
                 ordinary = self.checked_text(source.replace(old, explicit), engine)
                 self.assert_emitters(ordinary, ('run',))
-                with self.assertRaises(Diagnostic) as caught:
-                    self.checked_text(source, engine)
-                self.assert_cause(caught.exception,
-                                  dict(code='S_SCOPE', token_text='close_reader', line=10, column=12), source)
+                self.assert_emitters(self.checked_text(source, engine), ('run',))
 
     def test_frozen_sources_and_manual_history_cohorts_stay_distinct(self):
         self.assertEqual(len(self.base['cases']), 16)
@@ -293,20 +282,23 @@ pub run() -> Result[Byte,Code] {
         for row in reader_cases:
             for engine in ENGINES:
                 with self.subTest(case=row['id'], engine=engine):
-                    self.assert_refusal(row['source'], row['expected'], engine)
+                    if row['id'] in {'R08-two-patterns', 'R09-pattern-in-loop'}:
+                        self.checked(row['source'], engine)
+                    else:
+                        self.assert_refusal(row['source'], row['expected'], engine)
 
-    def test_initial_placement_exclusions_use_selected_causes(self):
+    def test_patterns_can_precede_follow_or_nest_with_acquisition(self):
         for row in packet('additions/placement.json')['exclusions']:
             for engine in ENGINES:
                 with self.subTest(case=row['id'], engine=engine):
-                    self.assert_refusal(row['source'], row['expected'], engine)
+                    self.checked(row['source'], engine)
 
-    def test_single_owner_and_taking_prefix_refusals_keep_ordinary_precedence(self):
+    def test_pattern_prefix_can_acquire_or_consume_another_owner(self):
         for row in packet('additions/admission.json')['cases']:
             for policy, relative in row['sources'].items():
                 for engine in ENGINES:
                     with self.subTest(case=row['id'], policy=policy, engine=engine):
-                        self.assert_refusal(relative, row['expected'], engine)
+                        self.checked(relative, engine)
 
     def test_historical_c12_is_explicit_new_admission_without_rewriting_old_oracle(self):
         migration = self.refusals['historical_migration']

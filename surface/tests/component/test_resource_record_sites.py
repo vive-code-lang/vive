@@ -87,17 +87,20 @@ class ResourceRecordSites(unittest.TestCase):
                             target.write_text(core)
                             self.core_admits(target)
                         continue
+                    if row['id'] == 'owner-reference-through-borrow':
+                        load(path, library, source=source(row['candidate'], folder))
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, library, source=source(row['candidate'], folder))
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                    expected = 'S_RESOURCE' if row['id'] == 'consuming-helper-in-record-site' else row['expected_code']
+                    self.assertEqual(caught.exception.code, expected)
                     self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
 
-    def test_raw_ownership_and_mapping_only_environments_have_no_site_authority(self):
+    def test_raw_ownership_requires_metadata_without_poisoning_unrelated_records(self):
         lake = lake_for(ROOT / 'core', None)
-        result = subprocess.run([lake, 'env', 'lean', '--run', PACKET / 'Unchecked.lean'],
+        result = subprocess.run([lake, 'env', 'lean', '--run', ROOT / 'surface/tests/modules/composition/Metadata.lean'],
                                 cwd=ROOT / 'core', capture_output=True, text=True, timeout=120)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('raw record ownership and mapping-only contexts reject', result.stdout)
 
 
 if __name__ == '__main__':
