@@ -6,12 +6,12 @@ import json
 import mmap
 import os
 from pathlib import Path
+import select
 import shutil
 import signal
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 from unittest.mock import patch
 
@@ -172,14 +172,13 @@ class SealedQueryControls(unittest.TestCase):
             with self.assertRaises(QueryUnavailable) as error: query.snapshot(self.provider,cwd=self.directory,seconds=0.2)
             self.assertEqual(error.exception.reason,'query-timeout')
         child=int(Path(str(self.provider)+'.child').read_text())
-        def running():
-            try: return Path('/proc/'+str(child)+'/stat').read_text().rsplit(')',1)[1].split()[0]!='Z'
-            except (FileNotFoundError, ProcessLookupError): return False
         try:
-            until=time.monotonic()+1
-            while running() and time.monotonic()<until: time.sleep(0.01)
-            self.assertFalse(running(),'owned orphan pipe writer survived the query deadline')
+            writer = os.pidfd_open(child)
+        except ProcessLookupError:
+            return
+        try:
+            if not select.select([writer], [], [], 1)[0]:
+                signal.pidfd_send_signal(writer, signal.SIGKILL)
+                self.fail('owned orphan pipe writer survived the query deadline')
         finally:
-            # This exact child is created by the named control; never leave the
-            # deliberately exposed old cleanup bug running after a failed test.
-            if running(): os.kill(child,signal.SIGKILL)
+            os.close(writer)
