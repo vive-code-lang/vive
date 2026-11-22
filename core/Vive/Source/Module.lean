@@ -85,8 +85,8 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     Except String Module := do
   let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
   let declarations ← p.unit.declarations.mapM fun d => do
-    let some tokens := p.bodies[(d.header.number,d.header.column)]? | return d
-    Surface.Frame.lower path p.unit.file d tokens (shapes := env.shapes)
+    let some body := p.bodies[(d.header.number,d.header.column)]? | return d
+    Surface.Frame.lower path p.unit.file d body.tokens body.logical (shapes := env.shapes)
       (calls := env.calls) (tables := env.tables)
   return {p.unit with declarations}
 
@@ -436,7 +436,7 @@ def isSurface (text : String) := Id.run do
 /-- Recognize physical and indented declarations. Incomplete scalar input
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
-  !isSurface text && (Surface.Frame.isModule text || hasHeader text fun row =>
+  Surface.Frame.isModule text || (!isSurface text && hasHeader text fun row =>
     logicalHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
     ["layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
      "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
@@ -449,14 +449,14 @@ private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Fro
 /-- The pure reader handles standalone text and replay snapshots. File loading also
     supplies all lexical imports captured by the filesystem reader. -/
 def parse (source : String) (file : Option String := none) : Except String Module := do
-  if isSurface source then
-    let path := file.getD "<source>"
-    let parsed ← Surface.parseModule path source
-    return (← lowerGraph (Surface.ModuleGraph.single path source parsed)).unit
   if Surface.Frame.isModule source then
     let path := file.getD "<source>"
     let (_,frame) ← Surface.Frame.readModule path source file
     return ← lowerFrame frame path
+  if isSurface source then
+    let path := file.getD "<source>"
+    let parsed ← Surface.parseModule path source
+    return (← lowerGraph (Surface.ModuleGraph.single path source parsed)).unit
   parseCore source file
 
 private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
@@ -469,13 +469,6 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
       let some text := String.fromUTF8? data | throw (IO.userError "source must be UTF-8")
       pure text
   let mut input := { input with seen := input.seen.insert path.toString, texts := (path.toString, source) :: input.texts }
-  if isSurface source then
-    let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
-    let m ← IO.ofExcept (lowerGraph graph)
-    let mut docs := input.lexicalTexts
-    for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
-    return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
-                       surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
   let follow := fun (input : Snapshot) (line : Nat) (dep : String) => do
     let target := (path.parent.getD ".") / dep
     let atLine := some s!"{path}:{line}"
@@ -491,6 +484,13 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
       if let ["import", dep] := d.words then
         if dep.endsWith ".vive" || dep.contains '/' then input ← follow input d.header.number dep
     return input
+  if isSurface source then
+    let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
+    let m ← IO.ofExcept (lowerGraph graph)
+    let mut docs := input.lexicalTexts
+    for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
+    return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
+                       surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
   let mut start : String.Pos := 0
   let mut number := 1
   while !source.atEnd start do

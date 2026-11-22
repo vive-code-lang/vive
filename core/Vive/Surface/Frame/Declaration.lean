@@ -36,6 +36,19 @@ private def parameters : Parse (List String) := do
 
 private def clause (words : List String) := if words.isEmpty then ["-"] else words
 
+def bracedBody (name : String) : Parse (Array Token) := do
+  let start := (← get).pos
+  Surface.expect "{"
+  let mut depth := 1
+  while depth > 0 do
+    let t ← Surface.take
+    if t.text == "<eof>" then Surface.syntaxError t s!"unterminated body of {name}"
+    if t.text == "{" then depth := depth+1
+    if t.text == "}" then depth := depth-1
+  let cursor ← get
+  let body := cursor.tokens.extract start cursor.pos
+  return body.push ((← Surface.peek).toSite.token "<eof>")
+
 def parseDeclaration (path : String) (file : Option String) : Parse Declaration := do
   let site ← Surface.peek
   Surface.expect "proc"
@@ -47,17 +60,8 @@ def parseDeclaration (path : String) (file : Option String) : Parse Declaration 
   let no ← parseArguments
   let words := ["in"] ++ clause args ++ ["ok"] ++ clause yes ++ ["err"] ++ clause no
   let frame ← liftM <| (Source.Signature.parse words).mapError fun e => s!"{path}:{site.line}:{site.column}: S_SIGNATURE: {name}: {e}"
-  let start := (← get).pos
-  Surface.expect "{"
-  let mut depth := 1
-  while depth > 0 do
-    let t ← Surface.take
-    if t.text == "<eof>" then Surface.syntaxError t s!"unterminated body of {name}"
-    if t.text == "{" then depth := depth+1
-    if t.text == "}" then depth := depth-1
-  let cursor ← get
-  let body := cursor.tokens.extract start cursor.pos
+  let body ← bracedBody name
   return {procedure := ⟨name,frame,cold⟩, header := ⟨site.line, ["proc",name] ++ (if cold then ["cold"] else []) ++ words, file,site.column⟩,
-          body := body.push ((← Surface.peek).toSite.token "<eof>")}
+          body}
 
 end Vive.Surface.Frame

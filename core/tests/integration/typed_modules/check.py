@@ -1,0 +1,41 @@
+"""Run generic place contracts in ordinary modules through both backends."""
+import ctypes
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+BIN = CORE / '.lake/build/bin'
+SOURCE = HERE / 'store.vive'
+
+
+def ordinary(work):
+    c = work / 'index.c'
+    c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', SOURCE, 'round_trip', 'vive_probe']))
+    lib = work / 'index.so'
+    subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-O2', '-shared', '-fPIC',
+                    '-I', CORE / 'runtime', c, '-o', lib], check=True)
+    probe = ctypes.CDLL(str(lib)).vive_probe
+    word = ctypes.c_uint64
+    probe.argtypes = [word, ctypes.POINTER(word)]
+    probe.restype = ctypes.c_bool
+    for x, expected in [(0,0), (41,42), (2**64-1,0)]:
+        observed = subprocess.check_output([BIN / 'vive', 'run', SOURCE, 'round_trip', str(x)])
+        assert json.loads(observed) == {'status': 'ok', 'result': expected}, observed
+        result = word(7)
+        assert probe(x, ctypes.byref(result)) and result.value == expected
+
+    bad = work / 'invalidate.vive'
+    source = SOURCE.read_text().replace('../../../std/', os.path.relpath(CORE / 'std', work) + '/')
+    bad.write_text(source.replace('  ref.load(answer,', '  invoke map_clear(map) either;\n  ref.load(answer,'))
+    error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
+    assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
+
+
+if __name__ == '__main__':
+    with tempfile.TemporaryDirectory() as directory:
+        ordinary(Path(directory).resolve())
+    print('Typed module, native and reference, both ordinary exits and loan refusal passed')

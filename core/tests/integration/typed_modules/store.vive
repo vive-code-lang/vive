@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module store;
+import "../../../std/owned_hash_map.vive";
+
+pub record Item<T> {
+  revision:word;
+  payload:T;
+}
+
+pub variant Change<T> {
+  Set(item:Item<T>),
+  Delete
+}
+
+pub fn payload<T>(map:ref<HashMap<PackedBytes,Item<T>>>, query:bytes)
+    -> value:ref<T>@map {
+  invoke map_get_bytes(map,query,row)?;
+  value = &row.payload;
+}
+
+pub fn replace<T>(edit map:HashMap<PackedBytes,Item<T>>, take key:PackedBytes, take item:Item<T>)
+    ! key,item {
+  invoke map_put(map,key,item)?;
+}
+
+pub fn init<T>(reserve:word) -> map:HashMap<PackedBytes,Item<T>> {
+  invoke map_init(map,reserve)?;
+}
+
+pub fn key_from(src:bytes) -> key:PackedBytes {
+  size = src.len;
+  invoke packed_from(src,0,size,key)?;
+}
+
+pub fn round_trip(val x:word) -> answer:word {
+  let map:HashMap<PackedBytes,Item<owner>>, data:owner, item:Item<owner>;
+  invoke init(1,map)?;
+  invoke key_from("abc",key) else empty;
+  owner.from(data,x) else no_value;
+  item = Item(x,move data);
+  invoke edit_item(item,delta) else no_room;
+  let event:Change<owner>;
+  event = Set(move item);
+  case(event,Set,item) else no_change;
+  invoke replace(map,key,item) else no_room;
+  view = &map;
+  invoke payload(view,"abc",field) else empty;
+  ref.load(answer,field,0) else empty;
+  answer = answer +% delta;
+  drop(map);
+  return;
+no_change:
+  drop(event);
+  goto no_value;
+no_room:
+  drop(item);
+no_value:
+  drop(key);
+empty:
+  drop(map);
+  fail;
+}
+
+fn bump(edit revision:word) {
+  guard revision != 0;
+  revision = revision +% 1;
+}
+
+fn edit_item(edit item:Item<owner>) -> revision:word {
+  field = &item.payload;
+  invoke bump(item.revision) either;
+  let original:word;
+  ref.load(original,field,0)?;
+  revision = item.revision -% original;
+}

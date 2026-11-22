@@ -114,7 +114,7 @@ private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
     i := i+1
   return (out.push (tokens[i]!.toSite.token ")")) ++ tokens.extract i tokens.size
 
-private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
+def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
   let site ← Surface.peek
   let vis ← if ← Surface.accept "private" then pure ["private"]
     else if ← Surface.accept "policy" then pure ["policy"] else pure []
@@ -204,9 +204,9 @@ def signature (path : String) (line : Nat) (text : String) (defaults : PlaceType
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
   return (name.text,tokens.extract 2 (tokens.size-1))
 
-def header (path : String) (file : Option String) (line : Nat) (text : String)
+def parseTokens (path : String) (file : Option String) (input : Array Token)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
-  let mut tokens ← lexFrame path text line
+  let mut tokens := input
   let mut provider := none
   let exported := tokens[0]!.text == "pub"
   if exported then tokens := tokens.extract 1 tokens.size
@@ -245,6 +245,10 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
   let words := visibility ++ ["foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
     h.declaration.header.words.drop 2
   return {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
+
+def header (path : String) (file : Option String) (line : Nat) (text : String)
+    (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
+  parseTokens path file (← lexFrame path text line) signatures defaults qualifier
 
 /-- Skip delimiters belonging to conditionals nested inside this statement. -/
 private def statementBoundary (tokens : Array Token) (words : List String) : Option Nat := Id.run do
@@ -473,17 +477,9 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
   for _ in levels.drop 1 do result := result.push (last.toSite.token "}")
   return (result.push (last.toSite.token "}")).push last
 
-def lower (path : String) (file : Option String) (h : Header) (source : String)
-    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String Source.Declaration := do
+def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
+    (qualifier := "") : Except String LogicalExits := do
   let procedure := h.declaration.procedure.get!
-  let sig := procedure.frame
-  let tokens ← if h.expression.isEmpty then lexFrame path source firstLine else do
-    let s := h.expression[0]!.toSite
-    pure ((if h.expression[0]!.text == "if" then h.expression
-      else if h.outputs.isEmpty then h.expression
-      else #[s.token "return"] ++ h.expression).push (s.token "<eof>"))
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
     claimed.filter (fun p => ["word","bool"].contains p.ty && !fields.contains p.name) |>.map (·.name)
@@ -491,17 +487,34 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     let d ← Core.declaredProc procedure.name
     pure (if d.floatFamily then d.params.head? else none)
     else pure none
-  let logical : LogicalExits := {
+  return {
     floatParam, qualifier
     arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
-  let tokens ← expandStatic path (placeCalls tokens)
+
+def Header.expressionBody (h : Header) (path : String) : Except String (Array Token) := do
+  let s := h.expression[0]!.toSite
+  let body := if h.expression[0]!.text == "if" || h.outputs.isEmpty then h.expression
+    else #[s.token "return"] ++ h.expression
+  layout path (← expandStatic path (placeCalls (body.push (s.token "<eof>"))))
+
+def lower (path : String) (file : Option String) (h : Header) (source : String)
+    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
+    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String Source.Declaration := do
+  let procedure := h.declaration.procedure.get!
+  let sig := procedure.frame
+  let logical ← h.exits arithmetic qualifier
+  let tokens ← if h.expression.isEmpty then do
+      let tokens ← lexFrame path source firstLine
+      layout path (← expandStatic path (placeCalls tokens))
+    else h.expressionBody path
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
-  Frame.lower path file h.declaration (← layout path tokens) (some logical) shapes calls groupFormals defaults tables
+  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables
 
 end Vive.Surface.Frame.Logical
