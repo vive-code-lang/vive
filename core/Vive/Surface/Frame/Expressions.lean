@@ -408,7 +408,7 @@ private def borrowValue (t : Token) (arg : Expr) (dest : Option String) : Compil
     | some dst => pure dst
     | none => freshSlot (← p.borrowType t)
   if p.fields.isEmpty then emit t.toSite ["ref.local",out,p.root]
-  else emit t.toSite (["borrow place",out,p.root] ++ p.fields)
+  else emit t.toSite (["borrow.place",out,p.root] ++ p.fields)
   return out
 
 structure ResolvedCall where
@@ -585,11 +585,11 @@ mutual
           return ← assignWord field.toSite dest opened
       let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
       if place.fields.isEmpty || !["len","capacity"].contains field.text then
-        emit field.toSite (["read place",r,place.root] ++ place.fields ++ [field.text])
+        emit field.toSite (["read.place",r,place.root] ++ place.fields ++ [field.text])
       else
         let view ← freshSlot (← place.borrowType field)
-        emit field.toSite (["borrow place",view,place.root] ++ place.fields)
-        emit field.toSite ["read place",r,view,field.text]
+        emit field.toSite (["borrow.place",view,place.root] ++ place.fields)
+        emit field.toSite ["read.place",r,view,field.text]
         emit field.toSite ["drop",view]
       return r
     | .index base s idx =>

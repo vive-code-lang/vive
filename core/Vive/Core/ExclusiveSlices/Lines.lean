@@ -57,7 +57,7 @@ def lowerLine (scope : ProcedureScope) (ids edits : List (String × String)) (n 
   | "slice.reverse" :: name :: edge =>
     let c ← get name
     return {line with content := ["buffer.reverse_range",n.root,c.first,c.count] ++ edge}
-  | "slice.len" :: dst :: name :: edge | "read place" :: dst :: name :: "len" :: edge =>
+  | "slice.len" :: dst :: name :: edge | "read.place" :: dst :: name :: "len" :: edge =>
     if let some c := spans.find? (·.name == name) then
       return {line with content := ["set",dst,c.count] ++ edge}
     return line

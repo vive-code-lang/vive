@@ -194,14 +194,14 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
   | ["store", a, b, c] | ["owner.store", a, b, c] => return .store (← d.typed a .owner) (← w b) (← w c)
   | ["load", a, b, c] | ["owner.load", a, b, c] => return .load (← dst a) (← d.typed b .owner) (← w c)
   | ["owner.len", a, b] => return .len (← dst a) (← d.typed b .owner)
-  | (op@"borrow place") :: dstName :: srcName :: fields | (op@"read place") :: dstName :: srcName :: fields => do
+  | (op@"borrow.place") :: dstName :: srcName :: fields | (op@"read.place") :: dstName :: srcName :: fields => do
     let src ← i srcName
     let ty := (d.slot src).ty
-    if op == "read place" then
+    if op == "read.place" then
       if let [field] := fields then
         if let some read := storageProperty ty field then return read (← dst dstName) src
     let (path,t) ← FieldProjection.resolve p.records d.decl.origin ty fields
-    if op == "borrow place" then return .borrow (← d.ref dstName t) src path
+    if op == "borrow.place" then return .borrow (← d.ref dstName t) src path
     Requirements.Property.duplicate.check p.records t
     return Op.readPlace (← d.typed dstName t) src t path
   | ["ref.local", a, b] =>

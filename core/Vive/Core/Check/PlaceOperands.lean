@@ -81,15 +81,15 @@ def actual (records : List Record) (d : Proc) (site : Line) (b : Builder)
   let temp := FieldProjection.actual token (site.words[1]?.getD "") b.slots.size
   if wantsRef then
     let slot : Slot := {name := temp, ty := .ref t, location := some site.location}
-    let op := {site with content := ["borrow place",temp,name] ++ fields}
+    let op := {site with content := ["borrow.place",temp,name] ++ fields}
     return ({b with slots := b.slots.push slot, before := b.before.push op}, temp)
   unless (t.useParams records .duplicate).isSome do throw s!"'{token}' cannot be copied from a shared place"
   let slot : Slot := {name := temp, ty := t, location := some site.location}
-  let op := {site with content := ["read place",temp,name] ++ fields}
+  let op := {site with content := ["read.place",temp,name] ++ fields}
   return ({b with slots := b.slots.push slot, before := b.before.push op},temp)
 
 def relevant (d : Proc) (line : Line) : Bool := match line.words with
-  | "read place" :: _ | "borrow place" :: _ | "end loans" :: _ => false
+  | "read.place" :: _ | "borrow.place" :: _ | "end loans" :: _ => false
   | _ :: args => args.any fun a => (FieldProjection.path? a).any fun (root,_) =>
       FieldProjection.recordReceiver d root && !d.slots.any (·.name == a)
   | [] => false
@@ -99,7 +99,7 @@ def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : R
   if let [op,dst,arg] := line.words then
     if ["ref.local","set","dup"].contains op && !FieldProjection.candidate dst then
       if let some (root,fields) := FieldProjection.path? arg then
-        let read := if op == "ref.local" then "borrow place" else "read place"
+        let read := if op == "ref.local" then "borrow.place" else "read.place"
         return (b,{line with content := [read,dst,root] ++ fields})
   let cmd :: args := line.words | return (b,line)
   let (b,names) ← args.zipIdx.foldlM (init := (b,[])) fun (state,names) (tok,pos) => do
@@ -111,7 +111,7 @@ def operation (records : List Record) (d : Proc) (line : Line) (b : Builder) : R
 def finish (d : Proc) (b : Builder) (matchResults : Std.HashSet String) (lines : Array Line) : Proc := Id.run do
   let normalized := if b.plan.products.isEmpty then lines else lines.map fun l => Id.run do
     let op :: name :: root :: fields := l.words | return l
-    unless op == "read place" || op == "borrow place" do return l
+    unless op == "read.place" || op == "borrow.place" do return l
     let mut base := root
     let mut tail := fields
     for component in fields do

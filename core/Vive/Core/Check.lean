@@ -112,7 +112,7 @@ private def prepareBindings (p : Program) (rechecking : Bool)
       let line := d.body[pc]
       let ins ← atStatement bodyCalls d.origin line (resolveLine p operands labels sourceSize pc line (prepared.callAt pc))
       if let .step op .. := ins then
-        if projected && !["read place","borrow place"].contains (line.words.headD "") then
+        if projected && !["read.place","borrow.place"].contains (line.words.headD "") then
           let bad := op.foldOperands none (fun found role i =>
             if (role matches .write | .update | .take) && FieldProjection.isActual (operands.slot i).name then
               some (operands.slot i).name else found) (fun f _ => f)

@@ -17,6 +17,11 @@ def lexical_imports(work):
     observed = subprocess.check_output([BIN / 'vive', 'run', app, 'exercise', '3'])
     assert json.loads(observed) == {'status':'ok','result':126}
     table = HERE / 'std_map.vive'
+    output = work / "relocated.vive"
+    subprocess.run([CORE.parent / "surface/vive", "emit-core-export", table,
+                    "--entry", "run", "--output", output], check=True)
+    moved = subprocess.check_output([BIN / "vive", "run", output, "run", "83"])
+    assert json.loads(moved) == {"status":"ok","result":83}
     capture = work / 'query.vir'
     subprocess.run([BIN / 'vive', 'opt', 'repro', table, 'run', '--out', capture], check=True)
     restored = subprocess.check_output([BIN / 'vive', 'opt', 'replay', capture,
