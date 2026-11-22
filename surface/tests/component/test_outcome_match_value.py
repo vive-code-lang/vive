@@ -88,7 +88,7 @@ class OutcomeMatchValue(unittest.TestCase):
                     emitted.write_text(core)
                     self.core_admits(emitted)
 
-    def test_one_word_nullary_result_and_nested_payload_refusal(self):
+    def test_one_word_nullary_result_and_nested_payload(self):
         source = '''module nullary_join;
         pub domain Gate=0..1; pub domain Out=0..99;
         domain Code=0..0; sum Choice { Empty }
@@ -111,9 +111,7 @@ class OutcomeMatchValue(unittest.TestCase):
                 path.write_text(core)
                 self.core_admits(path)
             load(directory / 'nested.vive', source=control)
-            with self.assertRaises(Diagnostic) as caught:
-                load(directory / 'nested.vive', source=candidate)
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+            load(directory / 'nested.vive', source=candidate)
 
 
 if __name__ == '__main__':

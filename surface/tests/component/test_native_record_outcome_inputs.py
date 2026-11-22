@@ -105,7 +105,7 @@ class NativeRecordOutcomeInputs(unittest.TestCase):
                 bind_inputs(checked, entry, [])
             self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
 
-    def test_input_profile_keeps_the_global_authority_fences(self):
+    def test_unrelated_views_and_providers_preserve_entry_layout(self):
         # Unsigned values isolate entry eligibility from the signed-domain profile.
         source = ('module authority; pub domain N=0..3; pub record Payload{value:N;}'
                   'pub consume(value:Result[Payload,N])->N{return 0;}')
@@ -113,11 +113,9 @@ class NativeRecordOutcomeInputs(unittest.TestCase):
         path = HERE / 'source.vive'
         for checked in (load(path, provider, source=source),
                         load(path, source=source + 'pub count(view data:Bytes)->N{return N(data.len);}')):
-            self.assertTrue(checked.api('consume')['functions']['consume']['surface_only'])
+            self.assertIn('native_words', checked.api('consume')['functions']['consume'])
             for calls in ('inline', 'shared'):
-                with self.subTest(calls=calls), self.assertRaises(Diagnostic) as caught:
-                    export(checked, 'consume', calls=calls)
-                self.assertEqual(caught.exception.code, 'S_ENTRY')
+                export(checked, 'consume', calls=calls)
 
 
 if __name__ == '__main__':

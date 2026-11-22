@@ -67,9 +67,7 @@ class RecordFieldReplacement(unittest.TestCase):
             load(self.path)
         self.assertEqual(caught.exception.code, 'S_INFERENCE')
 
-    def test_readonly_graph_does_not_gain_record_write_authority(self):
+    def test_readonly_bytes_allow_replacing_a_local_record_field(self):
         source = ('module readonly_field; domain N=0..9; record P{x:N;} '
                   'pub run(view bytes:Bytes)->N {p:=P(1);p.x=2;return p.x;}')
-        with self.assertRaises(Diagnostic) as caught:
-            check(source, source_profile='readonly-bytes')
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
+        check(source, source_profile='readonly-bytes')

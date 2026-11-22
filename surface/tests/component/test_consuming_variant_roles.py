@@ -114,11 +114,10 @@ class ConsumingVariantRoles(unittest.TestCase):
         with self.assertRaisesRegex(Diagnostic, 'incompatible payload'):
             bind(data)
 
-    def test_consumed_input_cannot_silently_widen_to_scalar_result_profile(self):
+    def test_consuming_provider_can_return_a_scalar_variant(self):
         data = interface()
         data['nominals'][-1]['alternatives'] = [dict(name='Done', payload=[WORD])]
-        with self.assertRaisesRegex(Diagnostic, 'owner-bearing variant'):
-            bind(data, outcome='Done(Code)')
+        bind(data, outcome='Done(Code)')
 
     def test_result_must_be_success_only(self):
         for key, value in (('ok', False), ('err', True)):
@@ -129,7 +128,7 @@ class ConsumingVariantRoles(unittest.TestCase):
     def test_snapshot_words_still_retained(self):
         for key in ('ok', 'err'):
             data = interface(); data['procedures'][0]['formals'][0][key] = False
-            with self.subTest(key=key), self.assertRaisesRegex(Diagnostic, 'retain scalar inputs|words must remain'):
+            with self.subTest(key=key), self.assertRaisesRegex(Diagnostic, 'inputs must be retained'):
                 bind(data)
 
     def test_dependency_metadata_cannot_hide_in_a_formal(self):

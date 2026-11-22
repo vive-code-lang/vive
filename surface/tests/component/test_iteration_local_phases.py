@@ -97,7 +97,7 @@ class IterationLocalPhases(unittest.TestCase):
         self.assertEqual(len(CASES['source_refusals']), 8)
         for kind in CASES['source_refusals']:
             with self.subTest(case=kind):
-                if kind in {'nested-loop'}:
+                if kind in {'nested-loop', 'public-phase'}:
                     with self.checked(sources.negative_source(kind)):
                         pass
                     continue

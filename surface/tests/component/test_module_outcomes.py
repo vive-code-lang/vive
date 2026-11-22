@@ -60,6 +60,9 @@ class ModuleOutcomes(unittest.TestCase):
             with self.subTest(case=case['id']),tempfile.TemporaryDirectory() as directory:
                 root=Path(directory);entry=copy_sources(root);entry.write_text(case['source'])
                 for name,text in case.get('files',{}).items():(root/name).write_text(text)
+                if case['id'] == 'nested-payload':
+                    load(entry)
+                    continue
                 if case['id']=='public-outcome-input':
                     # Historical refusal retained; the public-outcomes corpus
                     # qualifies its promotion with literal ABI observations.

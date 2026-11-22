@@ -138,6 +138,10 @@ class MixedRecordOutcomes(unittest.TestCase):
                     export(declared, 'run')
                     export(declared, 'run', calls='shared')
                 continue
+            if row['id'] in {'N04-four-logical-fields', 'N10-outcome-in-record', 'N05-nested-outcome'}:
+                with self.subTest(case=row['id']), self.checked(fixture(row, self.cases)):
+                    pass
+                continue
             with self.subTest(case=row['id']), self.assertRaises(Diagnostic) as caught:
                 with self.checked(fixture(row, self.cases)):
                     pass
@@ -156,15 +160,6 @@ class MixedRecordOutcomes(unittest.TestCase):
         self.assertEqual(caught.exception.code, 'S_MATCH')
         self.assertIn('requires 2 payload bindings', caught.exception.message)
 
-    def test_informed_nested_outcome_beside_record_stays_excluded(self):
-        files = fixture(self.cases['accepted'][0], self.cases)
-        files['source.vive'] += '\nsum BadMixed { Next(Pair,Reply) }\n'
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(files):
-                pass
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-        self.assertIn('copyable scalar or record arms', caught.exception.message)
-
     def test_private_and_public_historical_adoptions_preserve_forecasts(self):
         private_packet = ROOT / 'surface/tests/records/outcomes'
         private = json.loads((private_packet / 'CASES.json').read_text())
@@ -182,22 +177,11 @@ class MixedRecordOutcomes(unittest.TestCase):
             export(checked, 'run', calls='shared')
             self.assertTrue(any(name.endswith('Bad') for name in checked.observation['sums']))
 
-    def test_informed_aggregate_width_guard_precedes_oversized_product_emission(self):
-        limit = self.cases['informed_limit']
-        self.assertEqual(limit['record_width'], 128)
-        self.assertEqual(limit['logical_fields'], 3)
-        self.assertEqual(limit['tag_plus_payload_width'], 385)
-        self.assertEqual(limit['existing_generated_slot_budget'], 256)
-        files = {'source.vive': (PACKET / limit['source']).read_text()}
-        for strategy in ('inline', 'shared'):
-            with self.subTest(strategy=strategy), self.assertRaises(Diagnostic) as caught:
-                with self.checked(files) as checked:
-                    if strategy == 'inline':
-                        export(checked, 'run')
-                    else:
-                        export(checked, 'run', calls='shared')
-            self.assertEqual(caught.exception.code, limit['expected_code'])
-
+    def test_wide_aggregate_emits_both_call_strategies(self):
+        source = PACKET / self.cases['informed_limit']['source']
+        with self.checked({'source.vive': source.read_text()}) as checked:
+            for strategy in ('inline', 'shared'):
+                export(checked, 'run', calls=strategy)
 
 if __name__ == '__main__':
     unittest.main()

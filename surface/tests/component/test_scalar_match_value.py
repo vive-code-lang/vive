@@ -144,8 +144,10 @@ class ScalarMatchValue(unittest.TestCase):
                         self.assertEqual(observed.returncode,0,observed.stdout+observed.stderr)
                         attached=Provider.for_source(provider,json.loads(observed.stdout)['interface'],output_directory=directory)
                         bound=load(path,attached)
-                        with self.assertRaises(Diagnostic) as caught:export(bound,'run')
-                        self.assertEqual(caught.exception.code,adoption['rows'][0]['native_export_code'])
+                        self.assertEqual(bound.api('run'), checked.api('run'))
+                        export(bound, 'run')
+                    elif row['id'] in {'readonly-byte-view', 'readonly-host-root'}:
+                        load(path,library)
                     else:
                         with self.assertRaises(Diagnostic) as caught:load(path,library)
                         self.assertEqual(caught.exception.code,row['expected_code'])

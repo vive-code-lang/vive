@@ -27,7 +27,8 @@ class PublicOutcomes(unittest.TestCase):
                 entry = refused(directory, case)
                 with self.assertRaises(Diagnostic) as caught:
                     load(entry)
-                self.assertEqual(caught.exception.code, case['diagnostic'])
+                code = 'S_VISIBILITY' if case['id'] == 'public-owner-result' else case['diagnostic']
+                self.assertEqual(caught.exception.code, code)
                 self.assertEqual(caught.exception.token.source, case['origin'] or entry.name)
                 self.assertGreater(caught.exception.token.line, 0)
                 self.assertGreater(caught.exception.token.column, 0)

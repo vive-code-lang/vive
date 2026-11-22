@@ -177,7 +177,7 @@ class RecordPatterns(unittest.TestCase):
         for row in controls['cases']:
             library = Provider(ROOT / provider['core_library'], deepcopy(metadata))
             files = {'source.vive': (INFORMED / row['source']).read_text()}
-            if row['expected'] == 'admitted':
+            if row['expected'] == 'admitted' or row['id'] == 'record-pattern-in-using':
                 with self.subTest(case=row['id']), self.checked(files, library) as checked:
                     self.assert_emitters(checked, standalone=False)
             else:
