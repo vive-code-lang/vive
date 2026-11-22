@@ -26,3 +26,16 @@ pub consume(n:b.Value)->b.Value {
     }
   }
 }
+
+pack = b.packed();
+pub throughPair(n:b.Value)->b.Value {
+  match b.open(-1) {
+    Err(_) => { return 0; }
+    Ok(first) => {
+      match b.open(-2) {
+        Err(_) => { done := b.close(first); return 0; }
+        Ok(second) => { return b.finishPair(pack(first,second,n),n + 1); }
+      }
+    }
+  }
+}

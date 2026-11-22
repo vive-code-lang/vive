@@ -6,7 +6,6 @@ import Vive.Surface.Concurrency.Admission
 import Vive.Surface.Ownership
 import Vive.Surface.Ownership.ProductShape
 import Vive.Surface.Ownership.Signatures
-import Vive.Surface.Ownership.ProductBodies
 import Vive.Surface.Profiles
 import Vive.Surface.Provider.Prepare
 
@@ -29,14 +28,12 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   let headers ← Elaboration.environment units imports
   if !headers.resources.isEmpty then
     Ownership.Signatures.admit headers units publicNames
-    Ownership.ProductBodies.admit headers units
   let (types,providers) ← Provider.prepareModule units headers provider externals
-  if !types.resources.isEmpty then Ownership.Product.admit types providers units
   let mut checked <- Effects.check (<- Elaboration.checkPrepared units types externals publicNames) publicNames
   Concurrency.validate checked
   let mut ownership := #[]
   if !checked.types.resources.isEmpty then
-    Ownership.Signatures.resolved checked publicNames
+    Ownership.Signatures.resolved checked
     ownership ← Ownership.checkUnits units checked.types checked.functions singleOwner
     let mut roots : Std.HashSet String := {}
     for plan in ownership do

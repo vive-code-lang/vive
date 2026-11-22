@@ -42,14 +42,12 @@ private def formals (w : Work) : Solve Signature := do
       | .view .mutableBytes => pure ()
       | .host _ => if p.mode != .view then atSite p.name.toSite "S_VIEW" "host inputs require explicit view access"
       | _ =>
-        let ownedProductResult := match t with
-          | .result ok _ => (env.fields ok)[0]?.any (fun f => env.isResource f.2)
-          | _ => false
-        let storedOwnerInput := Ownership.storedNamedOwner env t &&
-          p.mode == .take && (fn.body matches .statements _)
-        if env.isOutcome t && !ownedProductResult && !storedOwnerInput then
-          if (env.alternatives t).any (·.2.any env.isResource) then
-            atSite p.name.toSite "S_RESOURCE" "an owning alternative requires a destructive match"
+        if env.isOutcome t && (Ownership.coreType? env t).isSome then
+          if nativeProvider then
+            atSite p.name.toSite "S_UNSUPPORTED" "owning outcome parameters require a Source implementation"
+          unless p.mode == .take do
+            atSite p.name.toSite "S_RESOURCE" "owning input requires explicit take"
+        else if env.isOutcome t then
           if nativeProvider || p.mode != .value then
             atSite p.name.toSite "S_UNSUPPORTED" "copyable outcome inputs require a Surface body and value access"
         if env.isRecord t && nativeProvider then atSite p.name.toSite "S_UNSUPPORTED" "record inputs require a Surface value helper"
@@ -58,7 +56,7 @@ private def formals (w : Work) : Solve Signature := do
     else
       if w.decl.isPublic || nativeProvider then atSite p.name.toSite "S_SIGNATURE" "public or provider parameters require explicit contracts"
       unless p.mode == .value ||
-          (p.mode == .view && Ownership.Signatures.privateViewInference env w.decl fn) do
+          (p.mode == .view && Ownership.Signatures.privateViewInference w.decl fn) do
         atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
     params := params.push (p.name,← fresh ty,p.mode)
   let some res := fn.result | do
@@ -69,9 +67,6 @@ private def formals (w : Work) : Solve Signature := do
     return ⟨params,← fresh⟩
   let result := env.resolve res
   if result matches .view _ | .host _ then atSite w.decl.name.toSite "S_TYPE" "a borrowed descriptor cannot be returned"
-  if let .result ok _ := result then
-    if env.isResource ok && !nativeProvider then
-      atSite w.decl.name.toSite "S_RESOURCE" "owner results require a private acquisition prototype"
   if (env.alternatives result).any (·.1 == w.decl.name.text) then
     atSite w.decl.name.toSite "S_DUPLICATE" s!"{w.decl.name.text} also names an alternative of {result}; rename the helper"
   return ⟨params,← fresh (some result)⟩
@@ -95,7 +90,7 @@ private def infer (w : Work) : Solve Inferred := do
   let f := (← get).signatures.get! w.decl.name.text
   let result ← known w.decl.name.toSite f.result "unresolved private result contract; add an annotation"
   let inputs <- get
-  if Ownership.Signatures.privateViewInference inputs.env w.decl w.function then
+  if Ownership.Signatures.privateViewInference w.decl w.function then
     for p in w.function.params, (_,v,_) in f.params do
       if p.type.isNone && p.mode == .view then
         let ty <- known p.name.toSite v "unresolved private resource view; add an annotation"
@@ -155,9 +150,6 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
   let ps ← sig.params.mapM fun (t,v,_) => do
     let ty ← known t.toSite v "unresolved private parameter contract; add an annotation"
     return (t.text,ty)
-  if Ownership.Signatures.privateViewInference q.env w.decl w.function &&
-      !Ownership.Signatures.privateViewContract q.env w.decl w.function ps then
-    atSite w.decl.name.toSite "S_RESOURCE" "private view inference requires an ordinary resource and scalar value inputs"
   let body := match w.function.body with | .statements xs => xs | _ => #[]
   let resolved ← liftM <| constants w.path q.env body row.stored exprs
   return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := resolved,bindings,origins := row.origins,

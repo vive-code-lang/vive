@@ -29,3 +29,14 @@ pub finish(take left:Box, take right:Box, n:Value)->Value {
   last := close(left);
   return n;
 }
+
+pub sum Pair { Present(Value,Box,Box), Empty }
+pub packed(take left:Box,take right:Box,n:Value)->Pair {
+  return Present(n,left,right);
+}
+pub finishPair(take pair:Pair,next:Value)->Value {
+  match pair {
+    Present(n,left,right) => return finish(left,right,n);
+    Empty => return next;
+  }
+}

@@ -46,18 +46,4 @@ def shape (env : TypeEnv) (plans : Provider.Plans) (isLocal : String → Bool)
   let physical := fields.flatMap fun (_,t) => carriers env t
   return ⟨fields,metadata,physical,terminal,call⟩
 
-/-- Check all declared owning records, including unreachable declarations.
-    Module resolution has already made each field's Source type unambiguous. -/
-def admit (env : TypeEnv) (plans : Provider.Plans) (units : Array (String × ParsedModule)) : Except String Unit := do
-  for (path,m) in units do
-    let localNames := Std.HashSet.ofList (m.declarations.toList.map (·.name.text))
-    for d in m.declarations do
-      let .record _ := d.value | continue
-      let fields := env.fields (.named d.name.text)
-      unless fields.any (fun f => env.isResource f.2) do continue
-      if d.isPublic then failAt path d.name.toSite "S_VISIBILITY" "owned products require private visibility"
-      match shape env plans localNames.contains fields with
-      | .ok _ => pure ()
-      | .error msg => failAt path d.name.toSite "S_UNSUPPORTED" msg
-
 end Vive.Surface.Ownership.Product

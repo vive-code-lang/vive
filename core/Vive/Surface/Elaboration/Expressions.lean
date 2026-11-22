@@ -187,7 +187,8 @@ mutual
       specify arg.site v (.host n)
     | some ty =>
       if (← get).env.isResource ty then
-        let .name _ := arg | atSite arg.site "S_RESOURCE" "an owner argument must name its binding"
+        unless (arg matches .name _) || (mode == .take && (arg matches .call ..)) do
+          atSite arg.site "S_RESOURCE" "a retained owner argument must name its binding"
         if mode == .value then atSite arg.site "S_RESOURCE" "owner inputs require an explicit access mode"
         discard <| expression arg (some formal)
       else discard <| expression arg (some formal)

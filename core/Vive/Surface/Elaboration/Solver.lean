@@ -204,7 +204,7 @@ def checkConstraint (path : String) (c : Constraint) : Solve Unit := do
   | .bindable s v | .assignable s v =>
     let ty ← known s v
     if ty matches .view _ | .host _ | .hostSlice _ | .text then atSite s "S_VIEW" "an incoming view cannot be stored or rebound"
-    if env.isResource ty then atSite s "S_RESOURCE" "opaque owners require an explicit linear binding"
+
   | .count s v =>
     let ty ← known s v "unresolved count domain; add a nominal annotation or context"
     unless (env.domain ty).any (fun d => d.lower == 0 && d.upper <= (Int.ofNat (UInt64.size-1))) do

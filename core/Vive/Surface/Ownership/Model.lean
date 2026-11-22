@@ -3,23 +3,6 @@ import Vive.Surface.Types
 
 namespace Vive.Surface.Ownership
 
-/-- A bounded incoming named envelope has at most two fields and one ordinary
-    finalizable resource per alternative. At least one alternative must own;
-    empty/scalar-only arms do not make the potentially owning envelope copyable.
-    This shape alone grants no provider identity or transfer authority. -/
-def namedOwnerShape (env : TypeEnv) (ty : Ty) : Bool := Id.run do
-  let .named n := ty | return false
-  let some arms := env.sums[n]? | return false
-  let ordinary := fun (t : Ty) => (env.resources[t.spelling]?).any Option.isSome
-  return arms.any (fun (_,fields) => fields.any ordinary) && arms.all fun (_,fields) =>
-    fields.size ≤ 2 && (fields.filter ordinary).size ≤ 1 &&
-    fields.all (fun t => env.isScalar t || ordinary t)
-
-/-- Only an already checked stored provider mapping selects this convention.
-    Result/product carriers and generated lookalike layouts do not qualify. -/
-def storedNamedOwner (env : TypeEnv) (ty : Ty) : Bool :=
-  env.ownerTypes.contains ty.spelling && namedOwnerShape env ty
-
 /-- A scoped failure can keep its primary error or replace it with a terminal's error.
     Explicitly consuming an owner removes its obligation under either policy. -/
 inductive FailurePolicy where
@@ -30,7 +13,7 @@ inductive FailurePolicy where
     authored binding names and generated source-site ordinals. -/
 abbrev OperandId := (Nat × Nat) × Nat
 
-/-- Materialize only a checked direct stored-envelope call in a taking position.
+/-- Materialize a checked owning call in a taking position.
     The original inner site remains the diagnostic and lowering origin. -/
 structure OperandTemp where
   identity : OperandId
@@ -97,19 +80,16 @@ def Model.infer (env : TypeEnv) : Model := Id.run do
       sums := sums.insert n
   return { types := env, products, ownedSums := sums, finalizers }
 
-/-- Two-exit resource calls transport the selected owner and at most one
-    word. A checked provider's stored variant has its own typed physical frame. -/
+/-- A generated owning alternative has an ordinary finalizer for each
+    resource. Provider-owned variants have independently checked payloads. -/
 def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit := do
   for d in m.declarations do
     let .sum _ := d.value | continue
     if types.ownerTypes.contains d.name.text then continue
-    let arms := types.alternatives (.named d.name.text)
-    let owns (t : Ty) := types.isResource t || (types.fields t).any (fun f => types.isResource f.2)
-    unless arms.any (fun a => a.2.any owns) do continue
-    if arms.any (fun a => a.2.size > 2) then
-      failAt path d.name.toSite "S_UNSUPPORTED" "owner outcomes admit at most one scalar beside the owner"
-    if arms.size != 2 || !arms.all (fun a => ["Ok","Err"].contains a.1 && (a.2.filter types.isResource).size == 1) then
-      failAt path d.name.toSite "S_RESOURCE" "owner outcomes require exactly one resource in each Ok/Err arm"
+    let fields := (types.alternatives (.named d.name.text)).flatMap (·.2)
+    unless fields.any types.isResource do continue
+    unless fields.all (fun t => types.isScalar t || (types.resources[t.spelling]?).any Option.isSome) do
+      failAt path d.name.toSite "S_RESOURCE" "owning alternatives require ordinary resources or scalar payloads"
 
 /-- Source-qualified names are legal Source input. The separator is escaped so two
     nominally distinct declarations cannot acquire the same private Core identity. -/

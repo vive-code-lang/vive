@@ -47,7 +47,8 @@ private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
 private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId) : Check (List Duty) := do
   let some atName := live.find? (fun d => d.identity == identity)
     | problem c s "owner is unavailable or already consumed"
-  let some top := live.find? (fun d => !d.retained || d.identity == atName.identity)
+  if atName.retained then problem c s "a retained input cannot be consumed"
+  let some top := live.find? (!·.retained)
     | problem c s "owner is unavailable or already consumed"
   if top.identity != identity then problem c s "consume the innermost live owner first"
   return live.filter (fun d => d.identity != atName.identity)
@@ -76,7 +77,7 @@ private def ownerActual (c : Walk) (ls : Locals) (live : List Duty)
     permits this one otherwise unnamed taking operand. -/
 private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
     (mode : ParamMode) (arg : Expr) : Option OperandTemp := do
-  guard (mode == .take && storedNamedOwner c.model.types formal)
+  guard (mode == .take && c.model.linear formal)
   let .call inner _ := arg | none
   let checked ← c.checked
   let outerInfo ← checked.exprs[outer.toSite.key]?
@@ -88,6 +89,27 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   let signature ← c.model.types.signatures[producer]?
   guard (signature.result == formal)
   return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer}
+
+/-- All taking operands transfer together. The caller can remove a prefix
+    from its cleanup stack in either formal order. -/
+private def transfer (c : Walk) (ls : Locals) (live : List Duty) (types : Array Ty)
+    (modes : Array ParamMode) (args : Array Expr) (operands : Array (Option OperandTemp)) :
+    Check (List Duty) := do
+  let mut seen : List DutyId := []
+  let mut moved : List (DutyId × Site) := []
+  for ty in types, mode in modes, arg in args, temporary in operands do
+    unless c.model.linear ty do continue
+    let id ← ownerActual c ls live arg temporary mode
+    if seen.contains id then problem c arg.site "owner arguments must be distinct"
+    seen := id :: seen
+    if mode == .take then moved := (id,arg.site) :: moved
+    else if mode != .edit && mode != .view then
+      problem c arg.site "owner inputs require an explicit view, edit or take mode"
+  let mut after := live
+  for d in live do
+    if let some site := moved.lookup d.identity then
+      after ← takeDuty c site after d.identity
+  return after
 
 private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit := do
   if sameState live c.expected then return
@@ -180,7 +202,18 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
   | .call t args =>
     if c.model.types.residentProducers.contains t.text && c.residentAcquire != some t.toSite.key then
       problem c t.toSite "a resident producer requires a direct lexical match"
-    let signature := c.model.types.signatures[t.text]?
+    let resolution := c.checked.bind fun f => f.exprs[e.site.key]?.bind (·.call)
+    let signature := match resolution with
+      | some (.procedure n) => c.model.types.signatures[n]?
+      | none => c.model.types.signatures[t.text]?
+      | _ => none
+    let payload := match resolution with
+      | some (.alternative ty ordinal) => (c.model.types.alternatives ty)[ordinal]!.2
+      | some (.record ty) => (c.model.types.fields ty).map (·.2)
+      | _ => #[]
+    if let some (.alternative ty _) := resolution then
+      if c.model.types.ownerTypes.contains ty.spelling then
+        problem c t.toSite "only the provider may construct its opaque stored outcome" "S_VISIBILITY"
     if c.activeResident.isSome then
       if let some sig := signature then
         for (((_,ty),mode),arg) in (sig.params.zip sig.modes).zip args do
@@ -209,28 +242,16 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
         problem c t.toSite "only the checked terminal may be called while this duty is pending"
       let helperWithLive := c.authored.contains t.text && !after.isEmpty
-      let mut seen : List DutyId := []
-      let mut moved : List DutyId := []
-      for param in sig.params, mode in sig.modes, arg in args, temporary in operands do
-        unless c.model.linear param.2 do continue
-        let id ← ownerActual c ls after arg temporary mode
-        if seen.contains id then problem c arg.site "owner arguments must be distinct"
-        seen := id :: seen
-        if mode == .take then moved := id :: moved
-        else if mode != .edit && mode != .view then
-          problem c arg.site "owner inputs require an explicit view, edit or take mode"
-      -- Simultaneous transfers leave the same cleanup stack regardless of
-      -- the order of the formals. Older outstanding duties remain outside.
-      for d in after do
-        if moved.contains d.identity then
-          after ← takeDuty c t.toSite after d.identity
+      after ← transfer c ls after (sig.params.map (·.2)) sig.modes args operands
       if c.produces.contains t.text && !c.model.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
       if operands.any Option.isSome then
         modify fun p => {p with operands := p.operands.insert t.toSite.key operands}
     else if c.model.types.domains.contains t.text && live.any (fun d => !d.retained && c.model.pending d.ty) then
       problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
-    else if c.model.products.contains t.text then
+    else if payload.any c.model.linear then
+      after ← transfer c ls after payload (Array.replicate payload.size .take) args operands
+    else if resolution.isNone && c.model.products.contains t.text then
       if let some a := args[0]? then after ← takeNamed c ls after a
     return after
   | .spawn t _ =>
@@ -279,13 +300,7 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
   if c.model.linear c.result then
     match e with
     | .name _ => flow ← takeNamed c ls flow e
-    | .call t as =>
-      if let .result good bad := c.result then
-        let payload := if t.text == "Ok" then some good else if t.text == "Err" then some bad else none
-        if let some ty := payload then
-          if c.model.linear ty then
-            let some a := as[0]? | problem c s "owning alternative requires its named payload"
-            flow ← takeNamed c ls flow a
+    | .call .. => pure ()
     | _ => problem c s "owning return requires a named value or a complete constructor"
   if let some loan := c.activeResident then
     let denied := "the first resident arm must fall through without loops, transfers or owning scopes"
@@ -369,7 +384,8 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
       return none
     | .unpack _ names e =>
       let ty := exprTy c locals e
-      if c.model.linear ty then
+      flow ← eval c locals flow e
+      if c.model.linear ty && (e matches .name _) then
         flow ← takeNamed c locals flow e
       for name in names, f in c.model.fields ty do
         if name.text == "_" && c.model.linear f.2 then problem c name.toSite "an owning field cannot be discarded"

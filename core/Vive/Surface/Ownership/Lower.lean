@@ -180,12 +180,15 @@ private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which :
       offset := offset+width
   return values
 
+private def removeDuties (moved : Array String) : Emit Unit := do
+  for (home,_) in (← get).ownerParent do
+    unless moved.contains home do break
+    removeDuty home
+
 private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
   if let some sig := (← read).types.signatures[sym]? then
     let moved := (sig.modes.zip values).filterMap fun (mode,v) => if mode == .take then some v.operand else none
-    for (home,_) in (← get).ownerParent do
-      unless moved.contains home do break
-      removeDuty home
+    removeDuties moved
 
 private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty)
     (windows : Array CallWindow := #[]) : Emit Value := do
@@ -266,14 +269,14 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
             continue
           let taking := sig.modes[i]? == some .take
           let nested := match arg with | .call .. => true | _ => false
-          if nested && taking && (formal.any (storedNamedOwner c.types)) && descriptor.isNone then
+          if nested && taking && (formal.any fun t => (coreType? c.types t).isSome) && descriptor.isNone then
             problem arg.site "S_RESOURCE" "nested owning actual lacks its checked custody plan"
           if let some d := descriptor then
             let some fn := c.fn | problem arg.site "S_RESOURCE" "owning operand plan requires checked source"
             let some info := fn.exprs[arg.site.key]? | problem arg.site "S_RESOURCE" "owning operand type is missing"
             unless d.identity == (n.toSite.key,i) && d.source.key == arg.site.key &&
                 formal == some d.ty && info.type == d.ty && taking && nested &&
-                info.call == some (.procedure d.producer) && storedNamedOwner c.types d.ty do
+                info.call == some (.procedure d.producer) && (coreType? c.types d.ty).isSome do
               problem arg.site "S_RESOURCE" "checked owning operand plan does not match this call"
           let value ← eval arg
           if let some d := descriptor then
@@ -292,7 +295,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
       fields := fields ++ (← payload a.site f.2 v)
       if (coreType? c.types f.2).isSome then owners := owners.push v.operand
     emit n.toSite (["pack",dst] ++ fields.toList)
-    for owner in owners.reverse do removeDuty owner
+    removeDuties owners
   | some (.alternative _ ordinal) =>
     let (tag,fields) := (c.types.alternatives ty)[ordinal]!
     let mut outputs := #[]
@@ -302,7 +305,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
       outputs := outputs ++ (← payload arg.site field v)
       if (coreType? c.types field).isSome then owners := owners.push v.operand
     inject n.toSite tag outputs dst
-    for owner in owners.reverse do removeDuty owner
+    removeDuties owners
   | _ => return none
   return some (← operand dst ty)
 
@@ -358,7 +361,12 @@ private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit
     mark tag.toSite arm.label
     modify fun b => {b with toCleanup := base.toCleanup, bounds := base.bounds}
     let alive ← withScope do
+      -- Install every owner before guarding any scalar payload. A malformed
+      -- provider word may precede a live owner in the declared alternative.
       for name in names, (ty,places) in arm.fields do
+        if (coreType? (← read).types ty).isSome then bindField name ty places
+      for name in names, (ty,places) in arm.fields do
+        if (coreType? (← read).types ty).isSome then continue
         -- A wildcard is still range-checked, but no binding needs to survive
         -- release of the provider's output. Named word fields take a snapshot.
         let saved ← if name.text == "_" || arm.release.isEmpty then pure places else

@@ -215,7 +215,7 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
   let mut resourceViews : Std.HashSet Nat := {}
   for d in decls do
     let .function fn := d.value | continue
-    unless Ownership.Signatures.privateViewInference q.env d fn do continue
+    unless Ownership.Signatures.privateViewInference d fn do continue
     let some signature := q.signatures[d.name.text]? | continue
     for p in fn.params, (_,v,mode) in signature.params do
       if p.type.isNone && mode == .view then resourceViews := resourceViews.insert v

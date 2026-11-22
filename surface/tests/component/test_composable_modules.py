@@ -18,10 +18,12 @@ PROVIDER = HERE / 'provider.vive'
 
 class ComposableModules(unittest.TestCase):
     def test_imported_owner_transfers_and_branch_cleanup(self):
-        options = dict(path=str(ENTRY), provider=str(PROVIDER), entry='consume')
+        options = dict(path=str(ENTRY), provider=str(PROVIDER))
         for n, expected in [(0, 0), (12, 12), (127, None)]:
-            actual = request('run', **options, inputs=[n])['observation']
-            self.assertEqual(actual, {'status': 'trap'} if expected is None else {'status': 'ok', 'value': expected})
+            for entry in ('consume', 'throughPair'):
+                with self.subTest(entry=entry, n=n):
+                    actual = request('run', **options, entry=entry, inputs=[n])['observation']
+                    self.assertEqual(actual, {'status': 'trap'} if expected is None else {'status': 'ok', 'value': expected})
 
     def test_alias_and_access_errors_stay_local(self):
         for name, original, replacement in [
