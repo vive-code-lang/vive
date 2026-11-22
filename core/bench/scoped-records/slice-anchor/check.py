@@ -74,7 +74,7 @@ end""", 'borrowed parameter cannot be rebound'),
                      '  locals start:word\n  set start 0\n  call window_begin<word> view start pos ?\n  return ok\nend\n')
     accepted([TOOLS / 'vive', 'check', entry])
     refused = run([TOOLS / 'nativeC', 'export', entry, 'boundary', 'vive_boundary'])
-    assert refused.returncode == 1 and not refused.stdout and 'concrete scalar results and scalar or borrowed inputs' in refused.stderr, refused.stderr
+    assert refused.returncode == 1 and not refused.stdout and 'WindowCursor' in refused.stderr, refused.stderr
     return len(mutations) + len(declarations) + 1
 
 
