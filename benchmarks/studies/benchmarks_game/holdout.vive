@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import io.vive
+places: word
+
+# Cycle through a working set of IDs. Vary placement without changing
+# the update/lookup sequence or the independent sum of the offered values.
+private fn ids(n, mode) -> result
+  let m:HashMap<word,word>
+  invoke map_init<word,word> m 0 ?
+  on fail drop(m)
+  sum = 0
+  for i in 0..n
+    key = (i *% 173) & 8191
+    if mode == 1
+      key = (key << 44) | (key << 25)
+    if mode == 2
+      key = key *% 6364136223846793005
+      key ^= key >> 29
+    if mode == 3
+      key = (key << 13) + 77
+    if mode == 4 && key % 7 == 0
+      key += 1099511627776
+    value = i
+    needle = key
+    invoke map_put<word,word> m key value ?
+    hold = &needle
+    view = &m
+    invoke map_get<word,word> view hold resident ?
+    let found
+    dup found resident
+    sum +%= found
+  drop m
+  return sum
+
+private fn windows(data:bytes, n, width) -> result
+  sum = 0
+  for i in 0..n
+    start = i & 15
+    v = 1
+    for j in 0..width
+      v = v*17 + data[start+j]?
+    sum +%= v
+  return sum
+
+private record Row value:f64 weight:f64 gate:word color:word ticket:word derive copy forget
+# Only 'value' changes. We observe the other four fields after the nest.
+private fn scatter(edit rows:buffer<Row>)
+  for i in 0..4
+    a = rows[i]
+    for j in i+1..4
+      b = rows[j]
+      b.value = b.value + a.weight
+      a.value = a.value + b.weight
+      rows[j] = move b
+    rows[i] = move a
+
+private fn rows(n) -> result
+  let data:buffer<Row>, f:f64
+  buffer.init data 4 ?
+  on fail drop(data)
+  for i in 0..4
+    fp.of_word f i
+    item = Row(f, f, i, 7, 9000)
+    buffer.put data item ?
+  for i in 0..n
+    scatter(edit data)?
+  sum = 0
+  for i in 0..4
+    x = data[i]
+    v = x.value
+    w = x.weight
+    sum +%= v.bits +% w.bits +% x.gate +% x.color +% x.ticket
+  drop data
+  return sum
+
+private fn arg(i) -> n
+  invoke os_arg i text error ?
+  on fail drop(text)
+  invoke ascii_decimal text 0xffffffffffffffff n ?
+  drop text
+
+fn probe()
+  mode = arg(1)?
+  n = arg(2)?
+  if mode < 5
+    result = ids(n, mode)?
+  else if mode == 5
+    result = rows(n)?
+  else
+    width = mode - 6
+    result = windows("Dolphins play along the coast, in daylight.", n, width)?
+  invoke os_stdout out error ?
+  if try invoke print_number(out, result)
+    invoke os_close out error ?
+    return
+  invoke os_close out error either
+  fail
