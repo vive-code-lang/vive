@@ -37,6 +37,9 @@ def lake_target(target):
 
 
 CORE_SUITES = {
+    'packages': ['core-packages'],
+    'differential': ['core-differential'],
+    'tooling': ['core-tooling'],
     'bounds': ['core-byte-unit', 'core-byte-integration'],
     'words': ['core-word-unit'],
     'loops': ['core-loops'],

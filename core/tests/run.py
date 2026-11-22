@@ -14,6 +14,10 @@ LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop
 
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
+    'core-packages': (['packageCore', 'nativeC', 'surfaceCompiler', 'vive'], [
+        'packages/check.py', 'packages/mixed_check.py', 'packages/mixed_oracle.py',
+        ROOT / 'surface/tests/package-interop/task-projection/check.py', 'packages/Effects.lean',
+    ]),
     'core-differential': (['vive', 'nativeC', 'declarations'], [
         'linked_calls.py', 'differential/check.py',
         *((CORE / 'bench/foreign' / view / 'check.py', '--cc', os.getenv('CC', 'clang'))
@@ -67,7 +71,7 @@ def run_client(client):
         cwd = ROOT
     start = time.monotonic()
     proc = subprocess.run(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-    return path.relative_to(CORE), time.monotonic() - start, proc
+    return path.relative_to(ROOT), time.monotonic() - start, proc
 
 
 def main(names):
@@ -79,7 +83,6 @@ def main(names):
             targets, cases = SUITES[suite]
             build.extend(targets)
             clients.extend(cases)
-    clients = list(dict.fromkeys(clients))
     start = time.monotonic()
     code = subprocess.call(['lake', 'build', *dict.fromkeys(build)], cwd=CORE)
     if code:

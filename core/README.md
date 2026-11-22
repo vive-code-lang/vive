@@ -26,7 +26,7 @@ Use the [native manual](tools/native.md) to compile standalone programs, export 
 
 The file loader accepts complete Surface modules and `surface {` bodies alongside ordinary Core procedures. The Surface CLI and the package driver use the same Lean body parser, elaborator and lowerer. A framed body keeps its declared Core places. All three routes enter the Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures) · [Surface entry points](../surface/BUILDING.md#choose-the-entry-point)
 
-Run `make test-core-differential` from the repository root for [seeded differential testing](tests/integration/differential/README.md) across Reference, optimized native workers and a C provider. For breakpoints, stack traces, profiling and sanitizer reports, see [native debugging](design/debugging.md). For checked navigation, completion and body edits, see the [language server](../editors/vive/README.md).
+Run `./dev check source packages tooling differential` to share one compiler build across frontend, separate compilation, debugger, editor and differential tests. Choose any subset for faster iteration. Run `./dev check differential` from the repository root for [seeded differential testing](tests/integration/differential/README.md) across Reference, optimized native workers and a C provider. For breakpoints, stack traces, profiling and sanitizer reports, see [native debugging](design/debugging.md). For checked navigation, completion and body edits, see the [language server](../editors/vive/README.md).
 
 ### Native code generation and handwritten instructions
 

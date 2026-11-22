@@ -31,7 +31,7 @@ def main():
             ("consumed", source.read_text().replace("out?:word ok = out err =", "out?:word ok = out err mode", 1),
              "must remain live on both exits"),
             ("word-span", source.read_text().replace("input:bytes mode:word", "input:bytes other:span mode:word", 1),
-             "only words or byte views"),
+             "'span' has no C object representation"),
         ]:
             bad = work / (label + ".vive")
             bad.write_text(changed)

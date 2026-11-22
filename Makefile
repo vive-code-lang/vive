@@ -123,7 +123,7 @@ test-surface-exports: core-native-c
 
 .PHONY: test-core-word-unit test-core-byte-unit test-core-byte-integration test-stdlib-collections test-ffmpeg-unit test-ffmpeg-bindings test-ffmpeg-upstream test-defradb-unit test-defradb-bindings test-defradb-upstream
 
-CORE_SUITES := test-core-differential test-core-tooling test-core-source-forms test-core-host-integration test-core-linked-calls \
+CORE_SUITES := test-core-packages test-core-differential test-core-tooling test-core-source-forms test-core-host-integration test-core-linked-calls \
                test-core-loops test-core-loop-unit test-core-loop-integration \
                test-core-word-unit test-core-byte-unit test-core-byte-integration \
                test-stdlib-storage test-stdlib-collections
@@ -136,15 +136,6 @@ $(CORE_SUITES):
 test-core-build-inputs: core-native-c
 	$(PYTHON) core/tests/integration/native_artifacts_check.py
 	$(PYTHON) core/tests/integration/embedded_sources.py
-
-.PHONY: test-core-packages
-test-core-packages:
-	cd core && lake build packageCore
-	$(PYTHON) core/tests/integration/packages/check.py
-	$(PYTHON) core/tests/integration/packages/mixed_check.py
-	$(PYTHON) core/tests/integration/packages/mixed_oracle.py
-	$(PYTHON) surface/tests/package-interop/task-projection/check.py
-	cd core && lake env lean --run tests/integration/packages/Effects.lean
 
 
 test-ffmpeg-unit:
