@@ -27,9 +27,11 @@ SUITES = {
     'core-loop-unit': (LOOP_UNITS, []),
     'core-byte-integration': (['nativeC', 'declarations'], ['fixed_byte_reads.py', 'named_byte_fields.py']),
     'core-source-forms': (['vive', 'nativeC', 'surfaceCompiler', 'packageCore'], [
-        'typed_modules/check.py', 'typed_modules/packages.py',
+        'typed_modules/check.py', 'typed_modules/packages.py', 'callable/check.py', 'callable/packages.py',
+        'integers/check.py', 'objects/check.py', 'object_views/check.py', 'object_providers/check.py',
+        'foreign_callback/check.py',
         'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
-        'callable/check.py', 'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
+        'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
     ]),
     'core-host-integration': (['nativeC', '+unit.HostTransport'], [
         'host_views.py', 'host_storage/check.py',
@@ -77,6 +79,7 @@ def main(names):
             targets, cases = SUITES[suite]
             build.extend(targets)
             clients.extend(cases)
+    clients = list(dict.fromkeys(clients))
     start = time.monotonic()
     code = subprocess.call(['lake', 'build', *dict.fromkeys(build)], cwd=CORE)
     if code:
