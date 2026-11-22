@@ -31,6 +31,7 @@ structure Inputs where
   modules : Array Interface
   units : Array InputFile
   paths : Array String
+  frameCalls : Std.HashMap String Frame.Callable
 
 def Inputs.usesProvider (inputs : Inputs) := inputs.units.any fun unit =>
   unit.parsed.any fun m => m.declarations.any fun d =>
@@ -60,6 +61,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
   let mut paths := #[]
   let mut scope : Scope := {}
   for ext in external do scope := scope.add (← IO.ofExcept (Interface.fromApi ext)) false
+  let mut frameCalls : Std.HashMap String Frame.Callable := {}
   let mut physical : Std.HashMap String (String × String) := {}
   let mut sources := []
   for spec in specs do
@@ -91,6 +93,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
           unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
           let env ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit true)
           m := (coreNames m filename env.calls).1
+          for (n,c) in env.calls.own do frameCalls := frameCalls.insert (memberName identity name n) c
           for d in frame.unit.declarations do
             if let some n := Frame.TypeNames.declared? d then
               let sym := if frame.ordinary then memberName identity name n else n
@@ -101,7 +104,9 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
           m ← IO.ofExcept (m.collect unit filename true src)
           units := units.push ⟨filename,spec.name,src,unit,none,[]⟩
         else
-          let (owner,defs) := coreNames m filename headers[path]!
+          let calls := headers[path]!
+          let (owner,defs) := coreNames m filename calls
+          for (n,c) in calls.own do frameCalls := frameCalls.insert (memberName identity m.name n) c
           m := owner
           units := units.push ⟨filename,spec.name,src,none,none,defs⟩
     let finalizers := Std.HashSet.ofList (m.types.toList.filterMap fun (_,d) =>
@@ -122,7 +127,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
     modules := modules.push m
     scope := scope.add m true
   let (closed,publicModules) ← IO.ofExcept (closeExports scope modules)
-  return ⟨closed,publicModules,units,paths⟩
+  return ⟨closed,publicModules,units,paths,frameCalls⟩
 
 structure SourceIndex where
   units : Array InputFile
@@ -208,7 +213,23 @@ private def exportedBinding (f : CheckedFunction) : CheckedFunction := Id.run do
   let body := .statements #[.ret target.toSite (some (.call target args))]
   return {f with exprs := info,decl := {f.decl with value := .function {fn with body}}}
 
-def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax := false) : Result Prepared := do
+/-- A value caller interprets raw word inputs in its own full-word domain.
+    The checked frame and target still belong to the defining package. -/
+private def valueImports (ctx : Names) (unit : ParsedModule)
+    (lookup : String → Option Frame.Callable) : Array (Decl × String) := Id.run do
+  let mut imports := #[]
+  for n in Std.HashSet.ofList unit.calledValues do
+    unless ctx.owner.core.contains n || ctx.privateNames.contains n || (qualified n).isSome do continue
+    let some target := (ctx.resolve (textToken n)).toOption | continue
+    let some c := lookup target.text | continue
+    unless c.typeParams.isEmpty do continue
+    let proc : Source.Procedure := ⟨target.text,c.frame,false⟩
+    let some d := valueSignature? {procedure := some proc, header := c.origin} | continue
+    imports := imports.push ({d with name := {d.name with text := n}, isPublic := false},target.text)
+  return imports
+
+def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax := false)
+    (dependencies : Frame.Callables := {}) : Result Prepared := do
   let mut used : Std.HashSet String := {}
   for m in inputs.modules do
     for (_,alias) in m.imports do used := used.insert (← inputs.scope.module? alias).origin
@@ -220,7 +241,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
   let mut sources := #[]
   let mut infos := #[]
   let mut privateNames : Std.HashMap String (Std.HashMap String String) := {}
-  let mut stubs : Std.HashSet String := {}
+  let mut targets : Std.HashMap String String := {}
   let mut claims := {}
   let localModules := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
   let mut publicSchemes : Std.HashSet String := {}
@@ -233,13 +254,27 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
   for unit in inputs.units do
     let some parsed := unit.parsed | continue
     let m ← inputs.scope.module? unit.module
-    let declarations := unit.framed.elim #[] fun f => f.unit.declarations.filterMap valueSignature?
-    let bundle := {parsed with declarations := parsed.declarations ++ declarations}
-    let resolved ← linked inputs.scope m unit.disk bundle
-    let localIds := unitNames m unit.disk bundle
+    let mut localIds := unitNames m unit.disk parsed
+    let mut localCalls := inputs.frameCalls
+    if let some frame := unit.framed then
+      for d in frame.unit.declarations do
+        unless d.isPrivate do continue
+        let some p := d.procedure | continue
+        let (n,c) ← Frame.Callable.ofProcedure d.header p
+        let id := unitSymbol m unit.disk n
+        localCalls := localCalls.insert id c
+        localIds := localIds.insert n id
     privateNames := privateNames.insert unit.disk localIds
-    for d in declarations do
-      stubs := stubs.insert (localIds.getD d.name.text (memberName m.package m.name d.name.text))
+    let ctx : Names := ⟨inputs.scope,m,unit.disk,localIds⟩
+    let imports := valueImports ctx parsed fun name =>
+      if imported.signatures.contains name then none else localCalls[name]? <|> dependencies.find? name
+    let mut frameCalls : Std.HashMap String String := {}
+    for (d,target) in imports do
+      let id := unitSymbol m unit.disk d.name.text
+      frameCalls := frameCalls.insert d.name.text id
+      targets := targets.insert id target
+    let bundle := {parsed with declarations := parsed.declarations ++ imports.map Prod.fst}
+    let resolved ← linked inputs.scope m unit.disk bundle frameCalls
     sources := sources.push (unit.disk,resolved)
     let mut members := #[]
     let mut hidden := #[]
@@ -338,7 +373,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
       if let some origin := f.templateOrigin then
         let owner := if publicSchemes.contains origin.declaration then Identifier.component consumer ++ "_" else ""
         "mixed_instance_" ++ owner ++ Identifier.component f.decl.name.text
-      else f.decl.name.text
+      else targets.getD f.decl.name.text f.decl.name.text
     let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
       (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>
         (memberName m.package m.name n, m.name ++ "." ++ n)
@@ -355,11 +390,11 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax
       let wrapper := exportedBinding f
       let ds ← lowerProcedureGroup wrapper.path p.checked.types wrapper frames[wrapper.decl.name.text]! frames p.providers
       wrappers := wrappers.alter f.path fun earlier => some (earlier.getD #[] ++ ds)
-    let rest := p.checked.functions.filter fun f => !adapterNames.contains f.decl.name.text
+    let rest := p.checked.functions.filter fun f =>
+      !adapterNames.contains f.decl.name.text && !targets.contains f.decl.name.text
     let p := {p with providers,checked := {p.checked with functions := rest}}
     let localSources := inputs.units.filter (·.parsed.isSome)
     for (authoredPath,ds) in (← p.lowerUnits frames) do
-      let ds := ds.filter fun d => !d.procedure.any (fun p => stubs.contains p.name)
       let ds := (ds ++ wrappers.getD authoredPath #[])
       if ds.isEmpty then continue
       -- Command.loadSources ingests compiled modules only for actual local files.

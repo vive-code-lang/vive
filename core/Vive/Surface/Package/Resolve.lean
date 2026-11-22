@@ -61,6 +61,7 @@ def Names.hiddenProcedure? (ctx : Names) (n : String) : Option (String × Site) 
 def Names.resolve (ctx : Names) (t : Token) : Result Token := do
   if t.text.startsWith "mixed_" && ctx.local t.text == t.text then
     failAt ctx.file t.toSite "S_VISIBILITY" s!"unknown or private member {ctx.owner.name}.{t.text}"
+  if let some id := ctx.privateNames[t.text]? then return {t with text := id}
   let some (qualifier,name) := qualified t.text | return {t with text := ctx.local t.text}
   let module ← ctx.qualifiedModule qualifier t.toSite
   module.checkVisibility name ctx.file t.toSite (module.origin != ctx.owner.origin)
@@ -163,8 +164,9 @@ def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMa
 
 /-- A shared signature can be implemented by a body with its own parameter names.
     Its type and both return frames continue to come from the interface. -/
-def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule) : Result ParsedModule := do
-  let privateNames := unitNames m file unit
+def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule)
+    (frameCalls : Std.HashMap String String := {}) : Result ParsedModule := do
+  let privateNames := frameCalls.fold (fun names n id => names.insert n id) (unitNames m file unit)
   let ctx : Names := ⟨scope,m,file,privateNames⟩
   let mut decls := #[]
   for d in unit.declarations do

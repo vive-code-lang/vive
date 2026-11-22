@@ -273,6 +273,7 @@ private def parseParts (path source : String) (role : ModuleRole) (file : Option
       if mixed then
         let line : Source.Line := ⟨site.line,["import",path.text,"as",alias.text],file,site.column⟩
         places := places.add {header := line}
+    if mixed || role == .implementation then modify fun c => {c with collectedCalls := some []}
     let mut declarations := #[]
     let mut seen : Std.HashSet String := {"Bool"}
     let scalarRecords := (← get).tokens.any (fun t => ["domain","sum"].contains t.text)
@@ -331,7 +332,10 @@ private def parseParts (path source : String) (role : ModuleRole) (file : Option
         | .function f => f.bodySpan
         | _ => openBody.map (·,last)
       declarations := declarations.push {name := n,isPublic,value := decl,span := (c.tokens[start]!,last),bodySpan}
-    return {values := {name,imports,declarations,statementHeads := (← get).statementHeads}, places}
+    let c ← get
+    let values := {name,imports,declarations,statementHeads := c.statementHeads,
+                   calledValues := c.collectedCalls.getD [] : ParsedModule}
+    return {values,places}
   if mixed then
     return (← Pass.finish parse {path,tokens := ← lexFrame path source 1,recordHeads := true}).1
   let tokens ← match lex path source 1 with

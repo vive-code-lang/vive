@@ -83,6 +83,8 @@ structure ParsedModule where
   imports : Array ImportDecl
   declarations : Array Decl
   statementHeads : StatementHeads := {}
+  /-- Value calls for which a mixed unit may need a physical contract. -/
+  calledValues : List String := []
   deriving Inhabited, Repr
 
 end Vive.Surface

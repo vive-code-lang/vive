@@ -28,8 +28,8 @@ def environment (sources : Array (String × ParsedModule)) (imports : TypeEnv :=
       | _ => pure ()
   for (path,m) in sources do
     for d in m.declarations do
-      if d.value matches .function {body := .framed ..,..} then
-        if let some bound := env.domains["Word"]? then
+      if let .function {body := .framed .., result := some (.named result),..} := d.value then
+        if let some bound := env.domains[result.text]? then
           unless bound.lower == 0 && bound.upper == UInt64.size-1 do
             failAt path d.name.toSite "S_SIGNATURE" "a physical Word spans the full unsigned word domain"
         else env := {env with domains := env.domains.insert "Word" ⟨0,UInt64.size-1⟩}

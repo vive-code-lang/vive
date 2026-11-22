@@ -57,12 +57,13 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
   for (a,b) in r.providers do
     choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
   let specs := r.logicalModules.getD []
+  let dependencies ← IO.ofExcept (dependencyCalls deps)
   let prepared ← if specs.isEmpty then pure {} else do
     let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
     let provider ← if inputs.usesProvider then
       pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
     else pure none
-    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome)
+    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome dependencies)
   let mut modules := #[]
   let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
   let mut logical : Std.HashMap String (Surface.Package.SourceInfo × Surface.Package.Names) := {}
@@ -77,7 +78,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
   let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
-    (seed := ← IO.ofExcept (dependencyCalls deps)) (symbol := symbol)
+    (seed := dependencies) (symbol := symbol)
   let mut shapes : Surface.Frame.RecordShapes := {}
   for dep in deps do
     for file in dep.headers do

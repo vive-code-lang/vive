@@ -26,6 +26,15 @@ surface=["store.vive"]
     app.mkdir()
     main = app / 'consumer.vive'
     shutil.copy(HERE / main.name, main)
+    (app / 'reader.vive').write_text('''module reader;
+import store as db;
+pub domain Word = 0..18446744073709551615;
+pub domain Digit = 0..9;
+
+pub read(x:Digit) -> Digit {
+  return Digit(db.round_trip(Word(x)) - Word(100));
+}
+''')
     manifest = app / 'vive.toml'
     manifest.write_text('''[package]
 name="app"
@@ -35,7 +44,11 @@ store={path="../lib"}
 [[module]]
 name="consumer"
 surface=["consumer.vive"]
+[[module]]
+name="reader"
+surface=["reader.vive"]
 [exports]
+"reader.read"="vive_read"
 "consumer.exercise"="vive_query"
 ''')
 
@@ -81,11 +94,15 @@ surface=["mixed.vive"]
 
     assert run('run', app, '--entry', 'consumer.exercise', '--inputs', '2') == {'status':'ok','result':84}
 
+    assert run('run', app, '--entry', 'reader.read', '--inputs', '8') == {'status':'ok','result':9}
+
     # Intercept allocator calls in both separately compiled halves. Compare
     # identical setup/teardown with zero, one and many borrowed lookups.
     hooks = work / 'alloc.c'
     hooks.write_text('''#include <stdlib.h>
 #include <stdint.h>
+extern _Bool vive_read(uint64_t, uint64_t *);
+_Bool read_digit(uint64_t n, uint64_t *v) { return vive_read(n, v); }
 extern _Bool vive_query(uint64_t, uint64_t *);
 _Bool exercise(uint64_t n, uint64_t *v) { return vive_query(n, v); }
 static size_t calls;
@@ -115,6 +132,13 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
         assert lib.exercise(rounds, ctypes.byref(value)) and value.value == rounds * 42
         attempts.append(lib.vive_calls())
     assert attempts[0] and len(set(attempts)) == 1, attempts
+
+    lib.read_digit.argtypes = lib.exercise.argtypes
+    lib.read_digit.restype = ctypes.c_bool
+    for n, expected in [(8,9), (9,None), (10,None)]:
+        result = word(99)
+        accepted = lib.read_digit(n, ctypes.byref(result))
+        assert (accepted, result.value) == (expected is not None, 99 if expected is None else expected)
 
     main.write_text(main.read_text().replace('ref.load(n,field,', 'invoke map_clear(map) either;\n    ref.load(n,field,'))
     error = subprocess.run(command('check', app), capture_output=True, text=True)
