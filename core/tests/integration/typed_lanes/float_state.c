@@ -72,3 +72,19 @@ bool carried_sqrt_sets_invalid(void) {
     errno = saved_errno;
     return matches;
 }
+
+extern bool vive_test_magnitude(uint8_t *, size_t, uint64_t);
+
+bool domain_root_flags(void) {
+    fenv_t saved;
+    const int saved_errno = errno;
+    feholdexcept(&saved);
+    feraiseexcept(FE_DIVBYZERO);
+    errno = 79;
+    uint8_t result[8];
+    bool ok = vive_test_magnitude(result, 8, UINT64_C(0xbff0000000000000));
+    bool matches = ok && errno == 79 && fetestexcept(FE_ALL_EXCEPT) == (FE_INEXACT | FE_DIVBYZERO);
+    fesetenv(&saved);
+    errno = saved_errno;
+    return matches;
+}

@@ -54,6 +54,9 @@ def sobel_frames():
 
 
 def map_frames():
+    for raw, root in ((1 << 63, 0), (1, 0), (0xbff0000000000000, 0x3ff6a09e667f3bcd),
+                      (0xfff0000000000000, 0x7ff0000000000000)):
+        yield Frame("magnitude", (), bytes(8), (raw,), True, root.to_bytes(8, "little"))
     dst = bytes([173]) * 33
     source = bytes([3]) * 17 + bytes((0, 2, 6)) + bytes([3]) * 13
     yield Frame("exponent_map", (source,), dst, (0, 0xc0000000), True,
@@ -211,6 +214,8 @@ def run(source, cases, work, binary, lake, cc, flags=()):
         assert image.refusal_preserves_fp_state(), "FP state changed after a refused lane"
         image.committed_domain_matches_libm.restype = ct.c_bool
         assert image.committed_domain_matches_libm(), "committed sqrt domain state differs from scalar libm"
+        image.domain_root_flags.restype = ct.c_bool
+        assert image.domain_root_flags(), "sqrt of a sum of squares lost rounding or sticky flags"
         image.carried_sqrt_sets_invalid.restype = ct.c_bool
         assert image.carried_sqrt_sets_invalid(), "lost the FP effect of a dropped loop-carried sqrt"
 

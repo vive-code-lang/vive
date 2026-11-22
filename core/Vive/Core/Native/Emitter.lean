@@ -1,3 +1,4 @@
+import Vive.Core.SSA.FloatFacts
 import Vive.Core.Native.Module
 import Vive.Core.Optimize.Workers
 
@@ -5,6 +6,7 @@ import Vive.Core.Optimize.Workers
 namespace Vive.Core.Native
 
 structure Emitter extends Optimizer.Workers.Frame, Module where
+  domainRoots : Thunk (Std.HashSet Nat) := Thunk.mk fun _ => SSA.FloatFacts.roots proc.graph
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
   /-- The saved-slot closure connects both sides of every move and call. -/

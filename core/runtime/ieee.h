@@ -29,13 +29,20 @@ _Static_assert(sizeof(float) == 4 && sizeof(double) == 8 && FLT_RADIX == 2 &&
    FENV_ACCESS. A libm call annotated const can disappear when only its
    exception flags are observed, even inside a precise arithmetic scope.
    Keep the library call when it must also set errno on a domain error. */
-#if defined(__clang__) && defined(__NO_MATH_ERRNO__)
+#if defined(__clang__)
 #if __has_builtin(__builtin_elementwise_sqrt)
-#define VV_IEEE_SQRT32 __builtin_elementwise_sqrt
-#define VV_IEEE_SQRT64 __builtin_elementwise_sqrt
+#define VV_IEEE_DOMAIN_SQRT32 __builtin_elementwise_sqrt
+#define VV_IEEE_DOMAIN_SQRT64 __builtin_elementwise_sqrt
 #endif
 #endif
-#ifndef VV_IEEE_SQRT32
+#ifndef VV_IEEE_DOMAIN_SQRT32
+#define VV_IEEE_DOMAIN_SQRT32 sqrtf
+#define VV_IEEE_DOMAIN_SQRT64 sqrt
+#endif
+#if defined(__NO_MATH_ERRNO__)
+#define VV_IEEE_SQRT32 VV_IEEE_DOMAIN_SQRT32
+#define VV_IEEE_SQRT64 VV_IEEE_DOMAIN_SQRT64
+#else
 #define VV_IEEE_SQRT32 sqrtf
 #define VV_IEEE_SQRT64 sqrt
 #endif

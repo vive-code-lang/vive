@@ -209,7 +209,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .scalar i instr =>
     if let .integer fn x y := instr then
       if fn.fn.checked then return Integer.checked fn (a x) (a y) (r i) (go no) ++ go yes
-    let assign := r i ++ " = " ++ scalarExpression e.place e.arg instr ++ ";"
+    let expression := match instr with
+      | .sqrt p src => squareRoot p (e.place src) (e.domainRoots.get.contains pc)
+      | _ => scalarExpression e.place e.arg instr
+    let assign := r i ++ " = " ++ expression ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then
       unless fitsBinary32 do return guarded (a x ++ " <= UINT32_MAX") assign

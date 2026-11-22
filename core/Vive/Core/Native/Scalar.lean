@@ -31,6 +31,10 @@ def placeExpression (base : String) (path : PlacePath) : String :=
   path.fieldsRev.foldr (fun field parent => s!"{parent}.f{field}")
     (if path.indirect then "(*" ++ base ++ ")" else base)
 
+def squareRoot (p : IEEE.Precision) (raw : String) (inDomain := false) : String :=
+  let root := if inDomain then "VV_IEEE_DOMAIN_SQRT" else "VV_IEEE_SQRT"
+  fpBits p s!"{root}{p.width}({fpLoad p raw})"
+
 /-- Scalar C operators preserve raw IEEE transport at every typed boundary. -/
 def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β) : String := Id.run do
   let load := fun (p : IEEE.Precision) i => fpLoad p (place i)
@@ -48,9 +52,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
   | .bits _ i => return place i
   | .convert p q i => return fpBits q (fpCast q (load p i))
   | .neg p i => return place i ++ " ^ UINT64_C(" ++ toString (2^(p.width-1)) ++ ")"
-  | .sqrt p i =>
-    let fn := s!"VV_IEEE_SQRT{p.width}("
-    return fpBits p (fn ++ load p i ++ ")")
+  | .sqrt p i => return squareRoot p (place i)
   | .binary p fn i j =>
     return fpBits p (load p i ++ " " ++ fn.symbol ++ " " ++ load p j)
   | .fma p i j k =>

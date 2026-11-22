@@ -146,3 +146,14 @@ next:
 done:
   return ok
 end
+
+proc magnitude in dst:mutbytes raw:word ok = err =
+  locals x:f64 xx:f64 r:f64 bits:word
+  fp.from_bits x raw
+  fp.mul xx x x
+  fp.add r xx xx
+  fp.sqrt r r
+  fp.bits bits r
+  bytes.write dst 0 u64le bits ?
+  return ok
+end
