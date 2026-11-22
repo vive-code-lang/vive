@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Result
+import Vive.Core.DebugInfo
 
 namespace Vive.Core.Optimizer
 
@@ -16,6 +17,16 @@ structure Options where
   loopLowering : Bool := true
   /-- Retain the bounds evidence for this worker at the planning boundary. -/
   observeBounds : Option String := none
+  debugInfo : Option DebugInfo := none
+
+/-- Keep calls and ordinary checked instructions available for stepping.
+    Optimized debug builds keep the caller's pass selection. -/
+def Options.withDebug (o : Options) (info : DebugInfo) : Options :=
+  if info.stepping then
+    {o with debugInfo := some info, borrows := false, constants := false, accesses := false,
+            contexts := false, variants := false, differenceBounds := false, wordGuards := false,
+            deriveFolds := false, loopLowering := false}
+  else {o with debugInfo := some info}
 
 def Options.disable (o : Options) : String → Result Options
   | "borrows" => pure {o with borrows := false}

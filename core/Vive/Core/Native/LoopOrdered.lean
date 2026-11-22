@@ -2,6 +2,7 @@
 import Vive.Core.Optimize.Loops.Ordered
 import Vive.Core.Native.ByteAccess
 import Vive.Core.Native.Instructions
+import Vive.Core.Native.Debug
 
 namespace Vive.Core.Native.LoopOrdered
 
@@ -225,7 +226,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         else emitOp e cleanup pc op yes no mode (fittedCursor := sites[pc]?)
         pure (original.mapJumps rename)
       | _ => throw "terminal instruction in a counted loop"
-    body := body.push (Statement.mark (block pc) ++ " " ++ stmt)
+    body := body.push (e.atPC pc (Statement.mark (block pc) ++ " " ++ stmt))
   body := body.push (Statement.mark next ++ " ;")
   for (name,s) in cursors do
     if s.step != 0 then
@@ -253,7 +254,7 @@ private def emitMotion (e : Emitter) (cleanup : List (List Nat)) (mode : Optimiz
             pure (Statement.text (e.place item.dst ++ " = " ++ cached i ++ "; ") ++ go yes)
           else emitOp e cleanup pc op yes no mode
         | _ => throw "terminal instruction in a motion region"
-      return Statement.mark (block phase pc) ++ " " ++ stmt.mapJumps (fun s => names.getD s s)
+      return e.atPC pc (Statement.mark (block phase pc) ++ " " ++ stmt.mapJumps (fun s => names.getD s s))
     return Statement.join "\n" body.toList
   let mut body : Array Statement := #["{"]
   let first ← match Motion.entryBody? e.proc region, e.proc.code[region.header]! with

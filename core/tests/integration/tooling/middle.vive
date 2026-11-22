@@ -1,0 +1,5 @@
+module middle;
+import arithmetic as a;
+pub calculate(x:a.Word) -> a.Word {
+  return a.increment(x);
+}

@@ -162,7 +162,7 @@ def only_procedures(image, index):
                 for m in image["members"]))
 
 
-def admit(packages, compiler, compiler_id, store, work, stats):
+def admit(packages, compiler, compiler_id, store, work, stats, *, source_locations=False):
     images = Images(store, work)
     index_stamp = stamp(__file__)
     indices, installed, body_versions, structure, exported_facts = {}, {}, {}, {}, {}
@@ -331,7 +331,8 @@ def admit(packages, compiler, compiler_id, store, work, stats):
         if collision:
             raise ValueError(f"{p.identity} redeclares imported {min(collision)}")
         indices[p.key] = index
-        structure[p.key] = structure_version
+        # A line-only edit can reuse admission and still move a native breakpoint.
+        structure[p.key] = revision if source_locations else structure_version
         body_versions.update({n: [p.key, v] for n, v in versions.items()})
         exported_facts[p.key] = {n: s[:2] for n,s in summaries.items()}
         # A consumer can reach ancestors directly, even if this package itself

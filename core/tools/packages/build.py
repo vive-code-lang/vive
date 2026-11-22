@@ -51,7 +51,8 @@ def build(args, packages, store, work, compiler, compiler_id):
     root = packages[-1]
     stats = dict(checked=[], reused=[], admitted_packages=[], refreshed_packages=[], optimized=[], objects=[], imported_bodies={},
                  linked=False, plan_rebuilt=False, packages=[p.identity for p in packages])
-    images, indices, installed, body_versions, structure = admit(packages, compiler, compiler_id, store, work, stats)
+    images, indices, installed, body_versions, structure = admit(
+        packages, compiler, compiler_id, store, work, stats, source_locations=args.debug_info)
     stats["check_seconds"] = time.perf_counter() - args.started
     if args.action == "check":
         return stats, None

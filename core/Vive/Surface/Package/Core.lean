@@ -144,7 +144,7 @@ def linkCore (ctx : Names) (unit : Source.Module) : Result Source.Module := do
       if d.isPrivate then return {d with body}
       let n := Source.Targets.name p.name
       let symbol := (ctx.local n) ++ p.name.drop n.length
-      return {d.renameProcedure symbol with body}
+      return {d.renameProcedure symbol with body, sourceName? := some (ctx.owner.name ++ "." ++ n)}
     return {d with header := ← calls d.header,body}
   return {unit with declarations := ds}
 

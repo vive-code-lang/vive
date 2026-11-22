@@ -123,13 +123,13 @@ def clientSignature (d : Proc) : Proc := Id.run do
     name := rename s.name, location := none, origins := s.origins.map (·.map rename)
     binding := s.binding.map fun | .value n => .value (rename n) | .result n => .result (rename n)}
   return {d with
-    origin, location := origin, args, yes := d.yes.map rename, no := d.no.map rename
+    origin, location := origin, sourceSlots := [], args, yes := d.yes.map rename, no := d.no.map rename
     valueInputs := d.valueInputs.map rename, stagedResults := d.stagedResults.map rename}
 
 private def logical (k : Admission.Inputs) : Json :=
   let fields := fun (ss : List Slot) => ss.map fun s => {s with location := none}
   let decl := fun (d : Proc) => {d with
-    location := "", args := fields d.args, locals := fields d.locals
+    location := "", sourceSlots := [], args := fields d.args, locals := fields d.locals
     body := d.body.map fun (l : Core.Line) => {l with location := ""}
     tabulate := d.tabulate.map fun (t : TableSpec) => {t with location := ""}}
   toJson {k with

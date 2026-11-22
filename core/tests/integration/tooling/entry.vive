@@ -1,0 +1,6 @@
+frame module entry;
+import "middle.vive";
+proc compute(val input:word, output?:word) ok(=,output) err(=) {
+  invoke calculate(input, output) ?;
+  return ok;
+}

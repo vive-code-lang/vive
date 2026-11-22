@@ -11,7 +11,7 @@ namespace Vive.Compiler
 def executable (p : Core.Checked) (observe := false) (policy : Core.Loops.PolicyFile := {}) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
   discard <| p.entry "main"
   if observe || Service.selected p then
-    return ← Service.executable (← p.reachable "main") trusted
+    return ← Service.executable (← p.reachable "main") trusted options
   Core.Reference.checkMain p
   let entry ← Core.renderExport p "main" "vive_core_main" trusted .external policy options
   return { entry.unit with

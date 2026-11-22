@@ -14,6 +14,8 @@ def expectedDeclaration : String :=
 structure RawProc where
   header : Line
   name : String
+  sourceName? : Option String := none
+  sourceSlots : List (String × String) := []
   sig : List String
   frame : Option Vive.Source.Signature := none
   cold : Bool := false

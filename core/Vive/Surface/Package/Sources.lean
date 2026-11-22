@@ -318,6 +318,13 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         let owner := if publicSchemes.contains origin.declaration then Identifier.component consumer ++ "_" else ""
         "mixed_instance_" ++ owner ++ Identifier.component f.decl.name.text
       else f.decl.name.text
+    let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
+      (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>
+        (memberName m.package m.name n, m.name ++ "." ++ n)
+    for f in p.checked.functions do
+      if let some origin := f.templateOrigin then
+        if let some name := sourceNames[origin.declaration]? then
+          sourceNames := sourceNames.insert (symbol f) name
     let frames := p.layouts symbol (fun f => layouts.contains f.decl.name.text)
     let frames := layouts.fold (init := frames) fun map name abi => map.insert name abi.layout
     let mut wrappers : Std.HashMap String (Array Source.Declaration) := {}
@@ -337,6 +344,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         let some home := localSources[0]? | throw "a demanded package scheme requires a local Source consumer"
         pure home.disk
       let ds := ds.map fun d =>
+        let d := {d with sourceName? := d.procedure.bind fun proc => sourceNames[proc.name]?}
         match d.header.words with
         | "private" :: "variant" :: n :: args =>
           if sealed.contains n then {d with header := {d.header with content := "sealed" :: "variant" :: n :: args}} else d

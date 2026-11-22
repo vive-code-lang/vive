@@ -16,15 +16,22 @@ def Emitter.typeAt (e : Emitter) (i : Nat) : Result Ty := do
   let some s := e.slots[i]? | throw s!"invalid native value slot {i}"
   return s.ty
 
+def Emitter.slotName (e : Emitter) (stem : String) (i : Nat) : String :=
+  let base := stem ++ toString i
+  if e.debugInfo.isNone || e.proc.decl.nativeLeaf.isSome then base
+  else
+    let slot := e.slots[i]!.name
+    base ++ "_" ++ readableSuffix ((e.proc.decl.sourceSlots.lookup slot).getD slot)
+
 def Emitter.place (e : Emitter) (i : Nat) : String :=
   let i := (e.sharedInputs.lookup i).getD i
-  let physical := fun j => if e.placeResults.contains j then "place" ++ toString j
-    else if e.valueInputs.contains j then "a" ++ toString j
-    else if j < e.argumentCount then "(*a" ++ toString j ++ ")" else "s" ++ toString j
+  let physical := fun j => if e.placeResults.contains j then e.slotName "place" j
+    else if e.valueInputs.contains j then e.slotName "a" j
+    else if j < e.argumentCount then "(*" ++ e.slotName "a" j ++ ")" else e.slotName "s" j
   if let some (root,fields) := e.fieldHomes[i]? then
     fields.foldl (fun s f => s ++ ".f" ++ toString f) (physical root)
   else if let some (root, field) := e.recordFields.findSome? (fun p => (p.field? i).map (p.root, ·)) then
-    "((*a" ++ toString root ++ ").f" ++ toString field ++ ")"
+    "((*" ++ e.slotName "a" root ++ ").f" ++ toString field ++ ")"
   else physical i
 
 def Emitter.bank (_ : Emitter) (i : Nat) : String := s!"banks[{i}]"

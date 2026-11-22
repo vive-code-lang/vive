@@ -463,6 +463,9 @@ inductive NativeLeaf where
 
 structure Proc where
   name : String
+  /-- Source identity survives lexical binding, instance selection and package renaming. -/
+  sourceName : String := name
+  sourceSlots : List (String × String) := []
   params : List String
   args : List Slot
   locals : List Slot

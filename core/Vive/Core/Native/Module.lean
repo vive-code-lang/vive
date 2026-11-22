@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout.Types
+import Vive.Core.DebugInfo
 import Vive.Core.Native.Frames
 import Vive.Core.Native.SignedLanes
 import Vive.Core.CallEffects
@@ -15,6 +16,8 @@ structure Module where
   frames : Frames
   inputs : InputPlan
   procedureIds : Std.HashMap String Nat
+  debugInfo : Option DebugInfo := none
+  debugSymbols : Array String := #[]
   faulty : List String
   widths : List WordWidth
   lanes : List (IR.LaneOp × IR.LaneWidth)
@@ -31,7 +34,19 @@ def Module.procedureId (m : Module) (name : String) :=
   | some i => i
   | none => m.graph.procs.length
 
-def Module.symbol (m : Module) (name : String) := symbolAt m.layout.namePrefix (m.procedureId name)
+/-- The numeric position distinguishes specializations and private procedures
+    even when their human-readable C suffixes coincide. -/
+def readableSuffix (name : String) : String :=
+  name.map fun c => if c.isAlphanum || c == '_' then c else '_'
+
+def Module.symbol (m : Module) (name : String) : String :=
+  let id := m.procedureId name
+  if m.debugSymbols.isEmpty then symbolAt m.layout.namePrefix id else m.debugSymbols[id]!
+
+def Module.withDebug (m : Module) (info : DebugInfo) : Module :=
+  let names := m.graph.procs.toArray.mapIdx fun i q =>
+    symbolAt m.layout.namePrefix i ++ "_" ++ readableSuffix q.decl.sourceName
+  {m with debugInfo := some info, debugSymbols := names}
 
 /-- Allocate internal C names outside the module's foreign symbols. -/
 def Module.helperSymbols (m : Module) : String → String :=

@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
+import Vive.Core.Native.Debug
 import Vive.Core.Optimize.Loops.Affine.Lower
 
 namespace Vive.Core.Native
@@ -12,10 +13,10 @@ private def affineStep (e : Emitter) (cleanups : List (List Nat)) (entry pc : Na
   -- Neighbor fusion in the scalar emitter may jump to a subsequent PC.
   -- Each projected point already records its complete operation sequence.
   if let .bin fn dst x y := op then
-    return Statement.text (e.place dst ++ " = " ++ Instructions.binExpr e.layout.namePrefix fn (e.arg x) (e.arg y) ++ ";")
+    return e.atPC pc (.text (e.place dst ++ " = " ++ Instructions.binExpr e.layout.namePrefix fn (e.arg x) (e.arg y) ++ ";"))
   let next := s!"aff_next_{entry}_{pc}"
   let text ← Instructions.emitOp e cleanups pc op yes no .ordinary true
-  return text.retarget (C.label yes) next ++ "\n" ++ Statement.mark next ++ " ;"
+  return e.atPC pc (text.retarget (C.label yes) next ++ "\n" ++ Statement.mark next ++ " ;")
 
 private def affineFor (size : String) (it : Iterator) (body : Statement) : Statement := Id.run do
   match it with

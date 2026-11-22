@@ -22,6 +22,7 @@ structure Recipe where
   roots : List (String × String)
   host : Bool
   optimize : Bool
+  debugDirs? : Option (List (String × String)) := none
   runtime : Bool
   bodies : List Body
   records : List Record
@@ -100,7 +101,8 @@ private def recordsFor (program : Checked) (roots : List Ty) : Result (List Reco
 
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
-    (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {}) :
+    (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
+    (debugDirs? : Option (List (String × String)) := none) :
     Result (List Recipe × List String) := do
   let (g,named) ← program.specializeRoots (exports.map (·.name))
   checkForeignOrigins g trusted
@@ -159,7 +161,9 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
         body := body.push (opaqueBody q (abi n))
         facts := (n,effects.summary n q.decl.args.length) :: facts
       else
-        let (localBody,imported) := if optimize then Optimizer.ImportBody.atCalls g q else (q,[])
+        -- A C compiler can record an inline call chain only while the
+        -- caller and callee still have distinct definitions.
+        let (localBody,imported) := if optimize && debugDirs?.isNone then Optimizer.ImportBody.atCalls g q else (q,[])
         used := imported ++ used
         body := body.push localBody
         if let some (.linked w) := localBody.decl.nativeLeaf then
@@ -168,7 +172,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let records ← recordsFor g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let locals := g.residentEdits.filter (seen.contains ·.1)
     recipes := {
-      symbol := member, roots := [(member,member)], host := false, optimize, runtime := (env.getD member 0) &&& 9 != 0,
+      symbol := member, roots := [(member,member)], host := false, optimize, debugDirs?, runtime := (env.getD member 0) &&& 9 != 0,
       bodies := body.toList.map Body.pack, records,
       residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
   let mut symbols := Std.HashSet.ofList (recipes.map (·.symbol))
@@ -181,7 +185,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let wrapper := if q.decl.nativeLeaf.isSome then q else opaqueBody q (abi root)
     let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
     let host := {
-      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize, entryRanges := entry.entryRanges
+      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize, debugDirs?, entryRanges := entry.entryRanges
       runtime := (env.getD root 0) &&& 9 != 0 || q.decl.args.head?.any (·.ty == .owner)
       bodies := [Body.pack wrapper], records
       effects := [(root,effects.summary root)], residents := [], imports := [] : Recipe}
@@ -223,6 +227,8 @@ def render (recipe : Recipe) : Result NativeProduct := do
   let effects := Std.HashMap.ofList recipe.effects
   let options : Optimizer.Options := if recipe.optimize then {} else
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
+  let options := recipe.debugDirs?.elim options fun sourceDirs =>
+    options.withDebug {sourceDirs, stepping := !recipe.optimize}
   let l ← Native.Lowering.prepare graph root "vv_" (!recipe.host) (freshBanks := recipe.host)
     (admittedByteLoans := true) (separate := true) (options := options)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))

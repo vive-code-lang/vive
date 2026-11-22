@@ -20,6 +20,7 @@ def Lowering.prepare (graph : Checked) (root namePrefix : String) (observe : Boo
   let viewABI := if layout.types.any (fun t => t matches .host _) then viewABI else .direct none
   if let some binding := viewABI.cBinding? then binding.validate layout.hostViews
   let module ← Module.lower optimized root {layout with namePrefix, separate, viewABI} (inputs.getD optimized.inputs) observe freshBanks admittedByteLoans
+  let module := options.debugInfo.elim module module.withDebug
   let frames := Optimizer.Workers.frames graph optimized.procedures module.inputs module.frames.banked
     module.faulty (module.fpEnvironment && module.admittedByteLoans)
   return {toModule := module, workerFrames := frames}

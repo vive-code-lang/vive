@@ -1,0 +1,5 @@
+module arithmetic;
+pub domain Word = 0..18446744073709551615;
+pub increment(x:Word) -> Word {
+  return x +% 7;
+}

@@ -4,11 +4,11 @@ import Vive.Core.Native
 
 namespace Vive.Compiler.Service
 
-def executable (graph : Core.Checked) (trusted : List String := []) : Frontend.Result C.TranslationUnit := do
+def executable (graph : Core.Checked) (trusted : List String := []) (options : Core.Optimizer.Options := {}) : Frontend.Result C.TranslationUnit := do
   let (root,grants) ← entry graph
   Core.checkForeignOrigins graph trusted
   Core.checkNativeOrigins graph trusted
-  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true
+  let l ← Core.Native.Lowering.prepare graph "main" "vv_" true (options := options)
   let unit ← l.render
   let libs := Std.Native.link grants l.protocolOps
   let args := root.decl.args.zipIdx

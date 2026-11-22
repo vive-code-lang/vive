@@ -10,6 +10,7 @@ inductive Statement where
   | jump (name : String)
   | mark (name : String)
   | append (left right : Statement)
+  | located (directive : String) (body : Statement)
   | whenTarget (test : String) (yes : Statement)
   | target (test : String) (yes no : Statement)
   deriving BEq
@@ -23,6 +24,7 @@ instance : HAppend Statement String Statement := ⟨fun l s => append l (text s)
 
 def mapJumps (rename : String → String) : Statement → Statement
   | .jump name => .jump (rename name)
+  | .located loc body => .located loc (mapJumps rename body)
   | .append l r => .append (mapJumps rename l) (mapJumps rename r)
   | .whenTarget test y => .whenTarget test (mapJumps rename y)
   | .target test y n => .target test (mapJumps rename y) (mapJumps rename n)
@@ -63,6 +65,7 @@ private abbrev Targets := Std.HashMap String Condition
 private def collect (scope : Condition) (uses : Targets) : Statement → Targets
   | .text _ | .mark _ => uses
   | .jump name => uses.alter name fun prior => some (prior.elim scope (Condition.union · scope))
+  | .located _ body => collect scope uses body
   | .append l r => collect scope (collect scope uses l) r
   | .whenTarget test y => collect (scope.under test true) uses y
   | .target test y n =>
@@ -70,20 +73,33 @@ private def collect (scope : Condition) (uses : Targets) : Statement → Targets
 
 private def targets (lines : List Statement) : Targets := lines.foldl (collect .always) {}
 
-private def write (uses : Targets) (scope : Condition) (out : String) : Statement → String
-  | .text s => out ++ s
+/-- A checked instruction can expand into several C lines. Every line in
+    that expansion belongs to the same Vive statement. -/
+private def continueAt (loc : String) (code : String) : String :=
+  if loc.isEmpty || !code.contains '\n' then code
+  else code.replace "\n" ("\n" ++ loc ++ "\n")
+
+def locateText (loc : String) (code : String) : String :=
+  if loc.isEmpty then code else loc ++ "\n" ++ continueAt loc code
+
+private def write (uses : Targets) (scope : Condition) (loc out : String) : Statement → String
+  | .text s => out ++ continueAt loc s
   | .jump name => out ++ "goto " ++ name ++ ";"
   | .mark name => match uses[name]? with
     | none => out
     | some cond =>
       if cond == .always || cond == scope then out ++ name ++ ":"
-      else out ++ "#if " ++ cond.code ++ "\n" ++ name ++ ":\n#endif\n"
-  | .append l r => write uses scope (write uses scope out l) r
+      else out ++ continueAt loc ("#if " ++ cond.code ++ "\n" ++ name ++ ":\n#endif\n")
+  | .located site s =>
+    let out := write uses scope site (out ++ "\n" ++ site ++ "\n") s
+    if loc.isEmpty then out else out ++ "\n" ++ loc ++ "\n"
+  | .append l r => write uses scope loc (write uses scope loc out l) r
   | .whenTarget test y =>
-    write uses (scope.under test true) (out ++ "\n#if " ++ test ++ "\n") y ++ "\n#endif"
+    let out := write uses (scope.under test true) loc (out ++ continueAt loc ("\n#if " ++ test ++ "\n")) y
+    out ++ "\n#endif"
   | .target test y n =>
-    let out := write uses (scope.under test true) (out ++ "\n#if " ++ test ++ "\n") y
-    write uses (scope.under test false) (out ++ "\n#else\n") n ++ "\n#endif"
+    let out := write uses (scope.under test true) loc (out ++ continueAt loc ("\n#if " ++ test ++ "\n")) y
+    write uses (scope.under test false) loc (out ++ continueAt loc "\n#else\n") n ++ "\n#endif"
 
 /-- Each retained jump has a label under exactly the configurations where it
     is referenced. Omitting a label never removes its underlying statement. -/
@@ -92,7 +108,7 @@ def renderLines (lines : List Statement) : String :=
   match lines with
   | [] => ""
   | first :: rest =>
-    rest.foldl (fun out line => write uses .always (out ++ "\n") line) (write uses .always "" first)
+    rest.foldl (fun out line => write uses .always "" (out ++ "\n") line) (write uses .always "" "" first)
 
 private def Condition.holds (features : String → Bool) : Condition → Bool
   | .always => true
@@ -131,6 +147,7 @@ private theorem holds_union (features : String → Bool) (x y : Condition) :
 def hasJump (features : String → Bool) (name : String) : Statement → Bool
   | .text _ | .mark _ => false
   | .jump dest => name == dest
+  | .located _ body => hasJump features name body
   | .append l r => hasJump features name l || hasJump features name r
   | .whenTarget test y => features test && hasJump features name y
   | .target test y n => if features test then hasJump features name y else hasJump features name n
@@ -149,6 +166,7 @@ private theorem collect_correct (features : String → Bool) (name : String) (s 
     · subst dest
       cases prior : m[name]? <;> simp [collect,enabled,prior,hasJump,holds_union,Bool.or_comm]
     · simp [collect,enabled,Std.HashMap.getElem?_alter,hasJump,eq,Ne.symm eq]
+  | located loc body ih => simpa only [collect,hasJump] using ih scope m
   | append l r il ir =>
     simp only [collect,ir,il,hasJump]
     cases enabled features m name <;> cases scope.holds features <;> simp

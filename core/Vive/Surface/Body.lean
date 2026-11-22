@@ -520,7 +520,7 @@ def compileProcedure (path : String) (types : TypeEnv) (fn : CheckedFunction) (l
     return ⟨#[d],[0:0]⟩
   let body ← compileBody path types fn layout links providers procedureNames ownerOperands
   let decl := layout.declaration path fn.decl.name.toSite body.lines
-  return ⟨#[decl] ++ body.helpers,body.entryChecks⟩
+  return ⟨#[{decl with sourceSlots := layout.sourceSlots fn}] ++ body.helpers,body.entryChecks⟩
 
 def lowerProcedureGroup (path : String) (types : TypeEnv) (fn : CheckedFunction) (layout : ProcedureLayout)
     (links : Std.HashMap String ProcedureLayout) (providers : Std.HashMap String Provider.CallPlan := {})

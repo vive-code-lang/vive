@@ -104,7 +104,9 @@ def lowerLinked (p : Frontend) : Except String LinkedModule := do
   for (label,group) in groups do
     let path := paths.getD label label
     let locate := fun (line : Source.Line) => {line with file := some path}
-    for d in group do declarations := declarations.push {d with header := locate d.header, body := d.body.map locate}
+    for d in group do
+      let name := d.procedure.bind fun proc => authoredNames[proc.name]?.map Prod.snd
+      declarations := declarations.push {d with sourceName? := name, header := locate d.header, body := d.body.map locate}
   return ⟨{file := some entry.path, declarations}, authoredNames⟩
 
 def lowerModule (p : Frontend) : Except String Source.Module := do

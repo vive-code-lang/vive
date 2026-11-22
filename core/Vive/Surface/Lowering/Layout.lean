@@ -38,6 +38,15 @@ def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (is
     err := ⟨false,retained.toList⟩ }
   return {name := symbol, frame, inputs, outputs, isPrivate}
 
+/-- Native frames use numbered carriers. Keep source spellings separately so
+    a debugger can display parameters without changing their calling convention. -/
+def ProcedureLayout.sourceSlots (layout : ProcedureLayout) (f : CheckedFunction) : List (String × String) :=
+  let names := fun (name : String) (slots : Array String) =>
+    slots.toList.zipIdx.map fun (slot,i) =>
+      (slot,if slots.size == 1 then name else name ++ "_" ++ toString i)
+  let args := (f.params.toList.zip layout.inputs.toList).flatMap fun ((name,_),slots) => names name slots
+  args ++ names "result" layout.outputs
+
 private def fieldWords : Field → List String
   | .slot f => (if f.byValue then ["val"] else []) ++
     [f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·)).getD ""]

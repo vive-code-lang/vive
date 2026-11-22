@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Native.Instructions
+import Vive.Core.Native.Debug
 import Vive.Core.Optimize.StructuredLoop.Plan
 import Vive.Core.Optimize.CountedAccess
 
@@ -23,8 +24,8 @@ private def Emitter.copyLap (e : Emitter) (cleanups : List (List Nat)) (mode : O
           pure (stmt.retarget (label yes) (name yes))
       | .jump next => pure (Statement.jump (name next))
       | _ => throw "terminal instruction on a certified loop spine"
-    return Statement.mark (name pc) ++ " " ++ redirect pc stmt
-  return Statement.join "\n" (steps ++ [Statement.mark (name loop.latch) ++ " " ++ redirect loop.latch close])
+    return e.atPC pc (Statement.mark (name pc) ++ " " ++ redirect pc stmt)
+  return Statement.join "\n" (steps ++ [e.atPC loop.latch (Statement.mark (name loop.latch) ++ " " ++ redirect loop.latch close)])
 
 def Emitter.structuredLap (e : Emitter) (cleanups : List (List Nat)) (mode : Optimizer.Body)
     (loop : StructuredLoop.Loop e.proc) : Result Statement := do
@@ -82,6 +83,6 @@ def Emitter.countedBody (e : Emitter) (plans : List (List Nat))
   let tests := Std.HashSet.ofList (loop.rows.toList.flatMap (·.tests))
   let narrow := Std.HashSet.ofList (loop.rows.toList.flatMap (·.narrow))
   let steps ← e.copyLap plans mode loop.toSpine fast (Statement.jump (fast loop.head)) redirect reads narrow tests
-  return Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test ++ "\n" ++ steps
+  return e.atPC loop.head (Statement.mark (fast loop.head) ++ " " ++ redirect loop.head test) ++ "\n" ++ steps
 
 end Vive.Core.Native

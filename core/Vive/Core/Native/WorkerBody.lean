@@ -1,3 +1,4 @@
+import Vive.Core.Native.Debug
 import Vive.Core.Native.LoopFma
 import Vive.Core.Native.LoopMemory
 import Vive.Core.Tabulate
@@ -44,6 +45,7 @@ open Optimizer.Workers (SelectedFrame)
 open Instructions
 
 private def Emitter.tabulation (e : Emitter) (tableWords : TableReader) : Result (List String) := do
+  if e.debugInfo.any (·.stepping) then return []
   let some spec := e.proc.decl.tabulate | return []
   let words ← tableWords e.proc.decl.name spec
   let slot := e.place 0
@@ -106,7 +108,7 @@ private def Emitter.ordinaryReturn (e : Emitter) (ok : Bool) : Statement :=
   let publish := e.placeResults.filterMap fun i => do
     let s := e.proc.decl.args[i]!
     guard (e.proc.decl.liveOnExit ok s)
-    return e.layout.transfer s.ty ("(*a" ++ toString i ++ ")") (e.place i)
+    return e.layout.transfer s.ty ("(*" ++ e.slotName "a" i ++ ")") (e.place i)
   .text (String.intercalate " " (publish ++ [s!"return {ok};"]))
 
 /-- The fast copy uses the same instruction renderer as its fallback. Its
@@ -123,7 +125,7 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
     | .entry g =>
       let limit := e.arg g.limit
       (2*n + v.header, n + v.header, e.place g.index ++ " <= " ++ limit ++ " && " ++ limit ++ " < " ++ e.place g.owner ++ ".len")
-  let mut hot := [Statement.mark (label gate) ++ " if (" ++ test ++ ") " ++ go pass ++ " " ++ go v.header]
+  let mut hot := [e.atPC v.header (Statement.mark (label gate) ++ " if (" ++ test ++ ") " ++ go pass ++ " " ++ go v.header)]
   for (ins,pc) in code do
     unless v.region.contains pc do continue
     let stmt ← match ins.retarget (v.region.target v.header n (gate != n+v.header) true pc) with
@@ -131,7 +133,7 @@ private def Emitter.versionBody (e : Emitter) (v : Optimizer.Version e.proc)
       | .jump dst => pure (go dst)
       | .ret ok => pure (e.ordinaryReturn ok)
       | .fault => e.faultJump plans pc []
-    hot := (Statement.mark (label (n+pc)) ++ " " ++ redirect pc stmt) :: hot
+    hot := e.atPC pc (Statement.mark (label (n+pc)) ++ " " ++ redirect pc stmt) :: hot
   return hot.reverse
 
 private def versionGate (v : Optimizer.Version p) (n : Nat) : Nat :=
@@ -249,7 +251,7 @@ private def Emitter.bodyCode (e : Emitter) (code : List (Instr × Nat))
       | some (.lap (.peeled trip)) => do
         pure (gate ++ (← e.shortLap plans mode trip) ++ "\n" ++ original)
       | _ => pure original
-    body := body.push (redirect i text)
+    body := body.push (e.atPC i (redirect i text))
   let countedBodies ← counted.toList.mapM (e.countedBody plans mode redirect)
   let fast ← versions.toList.mapM (fun v => e.versionBody v code plans redirect)
   return ⟨Statement.join "\n" declarations.toList, .jump (enter none (label 0)), body.toList,
@@ -295,9 +297,8 @@ private def Emitter.emitBody (e : Emitter) (tableWords : TableReader) (code : Li
   let staged := e.placeResults.map fun i => "  " ++ e.layout.ctype e.proc.decl.args[i]!.ty ++ " " ++ e.place i ++ ";"
   let prelude := ((← e.tabulation tableWords) ++ staged ++ locals ++ e.storagePrelude).map Statement.text
   let present := fun (s : Statement) => match s with | .text "" => [] | _ => [s]
-  let lines := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first] ++ body.blocks ++
-    present body.auxiliary ++ exits
-  return C.function declaration lines
+  let prelude := prelude ++ present body.declarations ++ entry ++ ["  " ++ body.first]
+  return e.sourceFunction declaration prelude (body.blocks ++ present body.auxiliary) exits
 
 private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (code : List (Instr × Nat))
@@ -306,14 +307,14 @@ private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTa
   let plans ← e.cleanups code
   let call := fun (suffix : String) (values : List Nat) =>
     let args := (List.range e.argumentCount).map fun i =>
-      (if values.contains i && !e.valueInputs.contains i then "*a" else "a") ++ toString i
+      (if values.contains i && !e.valueInputs.contains i then "*" else "") ++ e.slotName "a" i
     e.toModule.symbol e.proc.decl.name ++ suffix ++ "(" ++ String.intercalate ", " ((if e.banked then ["banks"] else []) ++ args) ++ ")"
   let dispatch := if w.bodies.any (fun f => f.variant == .range) then
       let gate := String.intercalate " && " <| e.ranges.guards.map fun (owner,n) =>
         e.place n ++ " <= " ++ e.place owner ++ ".len"
       ["  if (" ++ gate ++ ") return " ++ call "_range" [] ++ ";"]
     else []
-  let mut definitions := (region.map (·.definitions)).toArray
+  let mut definitions := (region.map fun r => e.sourceHelper r.definitions).toArray
   for body in w.bodies do
     let frame := variantFrame body.variant e
     let signature := match body.variant with
@@ -331,7 +332,7 @@ private def WorkerPlan.emitWorker (w : WorkerPlan) (read : LinearByteFold.ReadTa
     if body.variant == .checked then
       let wrapper := [prototype ++ " {"] ++ dispatch ++
         ["  return " ++ call "_checked" (e.checkedInputs.getD []) ++ ";", "}"]
-      definitions := definitions.push (String.intercalate "\n" wrapper)
+      definitions := definitions.push (e.sourceHelper (String.intercalate "\n" wrapper))
   return String.intercalate "\n\n" definitions.toList
 
 -- A checked resident procedure returns the selected item on both ordinary
@@ -362,13 +363,13 @@ private def Emitter.activation (e : Emitter) (prototype body : String) (count : 
   let args := List.range e.argumentCount
   let rows := args.map e.bank ++ (List.range count).map (fun i => s!"&locals[{i}]")
   let target := e.toModule.symbol e.proc.decl.name ++ "_body"
-  let call := target ++ "(" ++ String.intercalate ", " ("frame" :: args.map (fun i => s!"a{i}")) ++ ")"
+  let call := target ++ "(" ++ String.intercalate ", " ("frame" :: args.map (e.slotName "a")) ++ ")"
   let cleanup := e.frames.dispose e.proc.decl.name "locals" e.argumentCount count
   let lines := [
     s!"  struct vive_row locals[{count}]" ++ " = {0};", s!"  vive_init_private(locals, {count});",
     "  struct vive_row *frame[] = {" ++ String.intercalate ", " rows ++ "};",
     s!"  int status = {call};"] ++ cleanup ++ ["  return status;"]
-  body ++ "\n\n" ++ C.function prototype (lines.map Statement.text)
+  body ++ "\n\n" ++ e.sourceHelper (C.function prototype (lines.map Statement.text))
 
 private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     (prototype : String) (sites : List Parallel.Site) :
@@ -388,7 +389,8 @@ private def WorkerPlan.emit (w : WorkerPlan) (read : LinearByteFold.ReadTable)
     return e.assemblyBody prototype variants
   if let some symbol := e.proc.decl.foreignSymbol then
     return e.foreignBody prototype symbol e.graph.records
-  if let some body ← e.residentBody? prototype then return body
+  if !e.debugInfo.any (·.stepping) then
+    if let some body ← e.residentBody? prototype then return e.sourceHelper body
   let w := {w with discardedDivResults := SlotUse.discardedDivResults e.proc}
   let code ← e.proc.reachable
   let privateBanks := e.frames.privateBanks[e.proc.decl.name]?
@@ -413,11 +415,13 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
   let definitions ← signatures.mapM fun (e, prototype) => do
     let sites ← (Parallel.gates e.proc).mapM (Parallel.site e.proc)
     let body ← e.emit read prototype sites
+    let body := if e.proc.decl.nativeLeaf.isSome then e.toEmitter.sourceHelper body else body
     if strict then
       if let some (.ambient op) := e.proc.decl.nativeLeaf then
         if op.driverInline then return "VV_IEEE_NATIVE_BEGIN\n" ++ body ++ "\nVV_IEEE_NATIVE_END"
     if sites.isEmpty then return body
-    let helpers ← sites.mapM (e.toEmitter.joinTrampoline)
+    let helpers ← sites.mapM fun s => do
+      return e.toEmitter.sourceHelper (← e.toEmitter.joinTrampoline s) (some s.gate)
     return String.intercalate "\n\n" (helpers ++ [body])
   let mut scans := []
   let mut packed := #[]
@@ -437,7 +441,7 @@ def WorkerBody.render (plan : SelectedWorkers) (inlineRoot : Option String)
           | .affine p =>
             if emitted.contains p.entry then continue
             let some copy := p.transposeCopy? | continue
-            packed := packed.push (w.toEmitter.packedTranspose p.entry copy)
+            packed := packed.push (w.toEmitter.sourceHelper (w.toEmitter.packedTranspose p.entry copy) (some p.entry))
             emitted := emitted.insert p.entry
           | _ => pure ()
   let kernels ← scanDefinitions scans.eraseDups
