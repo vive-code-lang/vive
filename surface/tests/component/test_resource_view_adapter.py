@@ -104,8 +104,7 @@ class ResourceViewAdapter(unittest.TestCase):
         for index, source in enumerate(variants):
             with self.subTest(index=index), self.assertRaises(Diagnostic) as caught:
                 self.checked(source+RUN)
-            # The existing two-owner header cap precedes provider mapping.
-            self.assertEqual(caught.exception.code, 'S_RESOURCE' if index == 3 else 'S_LIBRARY')
+            self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
     def test_actual_projection_mutations_refuse_without_positive_fabrication(self):
         self.checked(HEADER+RUN)

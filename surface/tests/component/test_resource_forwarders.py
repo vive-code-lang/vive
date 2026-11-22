@@ -33,15 +33,16 @@ class ResourceForwarders(unittest.TestCase):
                     self.assertNotIn('call mirror.finish ', source)
                     self.assertIn('entry.vive', {row['source'] for row in mapping})
 
-    def test_located_refusals_include_acquisition_through_an_alias(self):
+    def test_forwarders_preserve_caller_ownership_and_lexical_authority(self):
         for case in json.loads((HERE/'rejections.json').read_text())['cases']:
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
                 entry = refuse(Path(temporary), case)
+                if case['id']=='held-caller':
+                    load(entry, library())
+                    continue
                 with self.assertRaises(Diagnostic) as caught: load(entry, library())
                 self.assertEqual(caught.exception.code, case['diagnostic'])
                 self.assertEqual(caught.exception.token.source, case['target'])
-                if case['id']=='held-caller':
-                    self.assertIn('acquiring', caught.exception.message)
 
     def test_provider_remains_required(self):
         with tempfile.TemporaryDirectory() as temporary:

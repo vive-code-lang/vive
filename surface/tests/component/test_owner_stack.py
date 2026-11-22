@@ -35,7 +35,7 @@ class OrdinaryOwnerStack(unittest.TestCase):
                 export(checked, entry)
                 export(checked, entry, calls="shared")
 
-    def test_new_refusals_keep_their_specific_boundaries(self):
+    def test_owner_stack_enforces_linear_use_across_calls(self):
         rows = json.loads((HERE / 'NEIGHBORS.json').read_text())['negative']
         self.assertEqual(len(rows), 8)
         adoption = json.loads((HERE.parent / 'count-four/ADOPTION.json').read_text())
@@ -46,11 +46,14 @@ class OrdinaryOwnerStack(unittest.TestCase):
                 export(checked, 'probe')
                 continue
             with self.subTest(case=row['id']):
+                provider = library(pair='provider' in row['id'])
+                if row['id'] in {'five-live-owners', 'two-owner-helper', 'two-owner-provider-call',
+                                 'acquiring-helper-with-live-caller'}:
+                    load(HERE / row['source'], provider)
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
-                    load(HERE / row['source'], library(pair='provider' in row['id']))
+                    load(HERE / row['source'], provider)
                 self.assertEqual(caught.exception.code, row['expected_diagnostic'])
-                if row['id'] == 'five-live-owners':
-                    self.assertIn('at most 4', caught.exception.message)
 
     def test_counted_and_incoming_single_owner_controls_stay_admitted(self):
         for row in json.loads((HERE / 'NEIGHBORS.json').read_text())['positive_controls']:

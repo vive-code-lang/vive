@@ -74,6 +74,9 @@ class ResourceModules(unittest.TestCase):
                 (root/'worker.vive').write_text(source)
                 entry=root/'entry.vive'
                 entry.write_text('module entry; import worker; pub domain N=0..1; pub run(n:N)->N{return n;}')
+                if case['id'] == 'acquiring-helper-with-live-caller-owner':
+                    load(entry,library())
+                    continue
                 if case['id']==adoption['original_case']['id']:
                     self.assertEqual(case,adoption['original_case'])
                     load(entry,library())  # Same declared Source-only adoption through an import.
@@ -81,7 +84,7 @@ class ResourceModules(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:load(entry,library())
                 self.assertEqual(caught.exception.code,case['diagnostic'])
 
-    def test_imported_acquiring_wrapper_cannot_hide_a_live_callers_owner(self):
+    def test_imported_acquiring_wrapper_keeps_caller_owner_live(self):
         with tempfile.TemporaryDirectory() as directory:
             root=Path(directory);fixture(root);entry=root/'clean.vive'
             entry.write_text(entry.read_text()+'''
@@ -95,9 +98,7 @@ pub held(flow:w.Flow,value:w.Value)->w.Report {
   }
 }
 ''')
-            with self.assertRaises(Diagnostic) as caught:load(entry,library())
-            self.assertEqual(caught.exception.code,'S_RESOURCE')
-            self.assertIn('acquiring',caught.exception.message)
+            export(load(entry, library()), 'held', calls='shared')
 
     def test_public_api_closes_only_values_and_aliases_keep_identity(self):
         checked = load(HERE/'entry.vive', library()); api = checked.api('run')

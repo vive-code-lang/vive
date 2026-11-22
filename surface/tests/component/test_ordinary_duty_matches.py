@@ -46,7 +46,7 @@ class OrdinaryDutyMatches(unittest.TestCase):
         # The original cohort test executes every exact control/candidate with
         # its row-specific providers and the explicit ordinary/scoped adoptions.
 
-    def test_owner_limit_LIFO_copy_and_helper_fences_keep_count_adoption(self):
+    def test_owner_helpers_preserve_lifo_across_arbitrary_stack_sizes(self):
         spec=FENCES['ordinary_profile_fences'];neighbors=ROOT/spec['fixture']
         rows=json.loads(neighbors.read_text())['negative']
         expected=['five-live-owners','wrong-order-outer-close','copy-live-owner',
@@ -64,10 +64,12 @@ class OrdinaryDutyMatches(unittest.TestCase):
                         # ordinary-list matches do not change its count profile.
                         adoption=json.loads((ROOT/'surface/tests/resources/count-four/ADOPTION.json').read_text())
                         self.assertEqual((neighbors.parent/row['source']).read_text(),adoption['original_source'])
+                    if ident in {'count-two-owners','five-live-owners','two-owner-helper','two-owner-provider-call'}:
                         checked=load(neighbors.parent/row['source'],providers[path])
+                        entry = 'run4' if ident == 'five-live-owners' else 'probe'
                         for mode in ('inline','shared'):
-                            core,_=export(checked,'probe',calls=mode)
-                            emitted=directory/('count-adopted-'+mode+'.vive')
+                            core,_=export(checked,entry,calls=mode)
+                            emitted=directory/(ident+'-'+mode+'.vive')
                             emitted.write_text(core);self.core_admits(emitted)
                         continue
                     with self.assertRaises(Diagnostic) as caught:

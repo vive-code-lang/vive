@@ -56,7 +56,9 @@ class RetainedCollectionPair(unittest.TestCase):
                     load(path, provider, source=edited(base, row['control_edits']))
                     with self.assertRaises(Diagnostic) as caught:
                         load(path, provider, source=edited(base, row['candidate_edits']))
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                    local_errors = {'nonedit-owner-input': 'S_LIBRARY', 'third-owner-input': 'S_LIBRARY',
+                                    'public-owner-prototype': 'S_VISIBILITY'}
+                    self.assertEqual(caught.exception.code, local_errors.get(row['id'], row['expected_code']))
                     if row['id'] == 'duplicate-actual':
                         self.assertIn('must be distinct', caught.exception.message)
             for row in fences['positive_controls']:

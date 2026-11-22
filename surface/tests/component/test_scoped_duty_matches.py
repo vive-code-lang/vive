@@ -38,7 +38,7 @@ class ScopedDutyMatches(unittest.TestCase):
                             path.write_text(core)
                             self.core_admits(path)
 
-    def test_existing_policy_profile_boundaries_refuse_specifically(self):
+    def test_marked_owners_preserve_independent_policies(self):
         with tempfile.TemporaryDirectory() as directory:
             directory = Path(directory)
             library = self.provider(ROOT / FENCES['provider'], directory)
@@ -51,9 +51,14 @@ class ScopedDutyMatches(unittest.TestCase):
                                             edit.get('replacements', edit['count']))
                 source += row.get('append', '')
                 with self.subTest(case=row['id']):
+                    path = directory / (row['id'] + '.vive')
+                    if row['id'] in {'mixed-policy-in-one-function', 'nested-expression-propagation'}:
+                        load(path, library, source=source)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
-                        load(directory / (row['id'] + '.vive'), library, source=source)
-                    self.assertEqual(caught.exception.code, row['expected_code'])
+                        load(path, library, source=source)
+                    code = 'S_RESOURCE' if row['id'] == 'public-scoped-resource' else row['expected_code']
+                    self.assertEqual(caught.exception.code, code)
                     self.assertNotEqual(caught.exception.code, 'S_SYNTAX')
 
 

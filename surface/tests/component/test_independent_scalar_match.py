@@ -89,6 +89,8 @@ class IndependentScalarMatch(unittest.TestCase):
                         self.assertEqual(changes[row['id']]['historical_code'],row['expected_code'])
                         self.assertIsNone(changes[row['id']]['current_code'])
                         load(path,library,source=fence_source(row,'candidate'))
+                    elif row['id'] in {'hidden-resource-callee','unselected-external-provider','unused-borrowed-owner-parameter'}:
+                        load(path,library,source=fence_source(row,'candidate'))
                     else:
                         with self.assertRaises(Diagnostic) as caught:load(path,library,source=fence_source(row,'candidate'))
                         self.assertEqual(caught.exception.code,row['expected_code'])

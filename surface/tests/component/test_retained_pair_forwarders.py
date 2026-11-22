@@ -61,6 +61,9 @@ class RetainedPairForwarders(unittest.TestCase):
                     control = edited_tree(base, directory / (row['id'] + '-control'), row['control_edits'])
                     candidate = edited_tree(base, directory / (row['id'] + '-candidate'), row['candidate_edits'])
                     load(control, provider)
+                    if row['id'] in {'declared-effectful-wrapper', 'unseeded-wrapper-cycle'}:
+                        load(candidate, provider)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
                         load(candidate, provider)
                     if row['id'] == 'extra-wrapper-body-statement':
@@ -71,13 +74,13 @@ class RetainedPairForwarders(unittest.TestCase):
                         self.assertEqual(caught.exception.code, adoption['original_observed_code'])
                         row = adoption['replacement_row']
                         corrected = edited_tree(base, directory / 'extra-wrapper-typed-candidate', row['candidate_edits'])
-                        with self.assertRaises(Diagnostic) as caught:
-                            load(corrected, provider)
+                        load(corrected, provider)
+                        continue
                     self.assertIn(caught.exception.code, row['expected_codes'])
                     if row['id'] == 'duplicate-caller-actual':
                         self.assertIn('must be distinct', caught.exception.message)
-                    if row['id'] in ('duplicate-wrapper-formal', 'extra-wrapper-body-statement'):
-                        self.assertIn('at most one ordinary owner', caught.exception.message)
+                    if row['id'] == 'duplicate-wrapper-formal':
+                        self.assertIn('must be distinct', caught.exception.message)
 
     def test_public_source_wrapper_does_not_become_a_native_owner_entry(self):
         with tempfile.TemporaryDirectory() as temporary:

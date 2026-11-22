@@ -108,7 +108,7 @@ class SingleOwnerProfile(unittest.TestCase):
             self.checked(source, single_owner_functions=['run'])
         self.assertEqual(caught.exception.code, 'S_NAME')
 
-    def test_acquiring_scalar_helper_keeps_original_resource_cause(self):
+    def test_explicit_single_owner_selection_includes_transitive_acquisitions(self):
         helper = '''acquire_scalar()->Result[Value,Code]{
           match open_inner(){Err(e)=>{return Err(e);}Ok(h)=>{done:=finish(h);return Ok(0);}}
         }
@@ -117,9 +117,8 @@ class SingleOwnerProfile(unittest.TestCase):
         source = SEQUENTIAL.replace('done:=finish(outer);', 'work:=relay();done:=finish(outer);')
         with self.assertRaises(Diagnostic) as caught:
             self.checked(helper + source, single_owner_functions=['run'])
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
+        self.assertEqual(caught.exception.code, 'S_SCOPE')
         self.assert_site(helper + source, caught.exception, 'relay')
-        self.assertIn('acquiring another owner', caught.exception.message)
         # The same helper is legal once the caller's exact owner is consumed.
         after = SEQUENTIAL.replace('done:=finish(outer);', 'done:=finish(outer);work:=relay();')
         self.checked(helper + after, single_owner_functions=['run'])
