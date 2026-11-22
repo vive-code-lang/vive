@@ -16,6 +16,14 @@ class ScalingHandoff(unittest.TestCase):
     def setUpClass(cls):
         cls.packet = json.loads((HERE / 'CASES.json').read_text())
 
+    def check_result(self, path, inputs, result):
+        run = subprocess.run(
+            [HERE.parents[3] / 'core/.lake/build/bin/nativeC', 'reference',
+             path, 'handoff_run', *map(str, inputs)], capture_output=True, text=True)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(json.loads(run.stdout), {
+            'status': 'err' if result is None else 'ok', 'result': result})
+
     def test_informed_manual_literals_stay_separate_from_emission(self):
         self.assertIn('Post-implementation informed', self.packet['classification'])
         self.assertEqual([(row['input_words'], row['expected'])
@@ -56,32 +64,30 @@ class ScalingHandoff(unittest.TestCase):
                 path.write_text(text)
                 for case in self.packet['cases']:
                     with self.subTest(mode=mode, case=case['id']):
-                        run = subprocess.run(
-                            [HERE.parents[3] / 'core/.lake/build/bin/nativeC', 'reference',
-                             path, 'handoff_run', *map(str, case['input_words'])],
-                            capture_output=True, text=True)
-                        self.assertEqual(run.returncode, 0, run.stderr)
                         words = case['expected']['physical_words']
-                        self.assertEqual(json.loads(run.stdout), {
-                            'status': 'ok' if words else 'err', 'result': words[0] if words else None})
+                        self.check_result(path, case['input_words'], words[0] if words else None)
         self.assertTrue(mapping)
         self.assertTrue(all(1 <= row['core_line'] <= len(core.splitlines()) for row in mapping))
         self.assertEqual(export(checked, 'run', calls='shared', export_name='handoff_run'), shared)
         self.assertEqual(checked.api('run'), before)
         self.assertEqual(list(before['functions']), ['run'])
 
-    def test_fold_budget_falls_back_to_full_shared_frames(self):
+    def test_folding_large_frames_preserves_local_values_and_domain_checks(self):
         source = (HERE / 'source.vive').read_text()
-        # leaf and f0 separately fit. Moving leaf into f0 exceeds its slot budget.
-        for name in ('leaf', 'f0'):
-            header = name + '(x:N) -> N {'
-            locals_ = ''.join(f' saved{i}:N := x + {i + 1};' for i in range(132))
-            source = source.replace(header, header + locals_, 1)
+        locals_ = ''.join(f' saved{i}:N := x + {i + 1};' for i in range(132))
+        source = source.replace('return x+1;', locals_ + ' return saved131 - 131;')
+        source = source.replace('return leaf(x);', locals_ + ' return leaf(saved131 - 132);')
         checked = check(source)
-        full = export(checked, 'run', calls='shared', export_name='handoff_run')
-        core, mapping, decision = auto_export(checked, 'run', export_name='handoff_run')
-        self.assertEqual((core, mapping), full)
-        self.assertEqual(decision, self.packet['call_selection'])
+        shared, _ = export(checked, 'run', calls='shared', export_name='handoff_run')
+        folded, _, _ = auto_export(checked, 'run', export_name='handoff_run')
+        self.assertLess(folded.count('private proc '), shared.count('private proc '))
+        # Both frames use the same local names. At x=123 the last fits in N
+        # and run adds 128. At 124 that local overflows, even though 252 fits.
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'folded.vive'
+            path.write_text(folded)
+            self.check_result(path, [123], 251)
+            self.check_result(path, [124], None)
 
     def test_invalid_export_name_propagates_from_auto_and_explicit_strategies(self):
         checked = load(HERE / 'source.vive')

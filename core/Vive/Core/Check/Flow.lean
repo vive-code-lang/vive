@@ -94,9 +94,17 @@ private def retireWindows (results : List Nat) (live : Live) (op : Op) : Option 
         updated := some ((updated.getD live).set! i (.fromOrigins first rest))
   return updated
 
+/-- Finish each edge before recursing. A monadic while-loop around the
+    transfer logic below retains a continuation per visited edge. -/
+private partial def walkEdges (pending : List β) (state : α)
+    (visit : β → List β → α → Result (List β × α)) : Result α := do
+  let edge :: rest := pending | return state
+  let (work, next) ← visit edge rest state
+  walkEdges work next visit
+
 /-- At a join, affine occupancy and exact scoped positions must agree. A
     shared reference or slice retains the union of its possible parents. -/
-private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
+private def walkStates (p : Program) (d : Proc) (code : Array Instr) (withoutErr : Std.HashSet String)
     (summarize : Nat → Live → Occupancy → Occupancy → α) (materialize : Bool) :
     Result (Array (Option Live) × Array (Option α)) := do
   let slots := d.slots.toArray
@@ -106,26 +114,27 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
     for dst in ins.successors do predecessorCount := predecessorCount.modify dst (·+1)
   if !code.isEmpty then predecessorCount := predecessorCount.modify 0 (·+1)
   let loanStates := slots.any fun s => !s.ty.isScalar
-  let mut snapshots := Array.replicate code.size (none : Option α)
-  let mut seen : Array (Option Live) := Array.replicate code.size none
   let scope : TransferScope := ⟨p,d,(slots[·]!),LoanLiveness.bindingSites p d code⟩
   let places := Places.ofSlots slots
   let entryBits := occupancyOf entry
   let entryLoans := if loanStates then PlaceLoans.ofState places slots entry else {}
-  let mut work := [(0,entry,entryBits,entryBits,entryLoans)]
   let returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
     if arg.ty.isWindow && arg.origins.isSome then some i else none
   let mutableWindows := slots.any (fun slot => !slot.live && slot.ty.isExclusiveView)
   let vacancies := VacantSuffix.analyze code
-  while !work.isEmpty do
-    let (pc,incoming,incomingOccupancy,incomingCleanup,incomingLoans) := work.head!
-    work := work.tail!
+  let initial := (Array.replicate code.size (none : Option Live), Array.replicate code.size (none : Option α))
+  walkEdges [(0,entry,entryBits,entryBits,entryLoans)] initial fun
+      (pc,incoming,incomingOccupancy,incomingCleanup,incomingLoans) rest (states,observations) => do
+    let mut seen := states
+    let mut snapshots := observations
+    let mut work := rest
     let mut s := incoming
     let mut occupancy := incomingOccupancy
     let mut cleanup := incomingCleanup
     let mut loans := incomingLoans
     if let some old := seen[pc]! then
-      let some joined ← d.atInstruction pc (joinLive slots old incoming) | continue
+      let some joined ← d.atInstruction pc (joinLive slots old incoming)
+        | return (work,seen,snapshots)
       s := joined
       occupancy := occupancyOf joined
       cleanup := if places.isSome then occupancyOf joined true else occupancy
@@ -179,7 +188,7 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
         let noBits := afterOccupancy occupancy onNo op
         let noLoans := if loanStates then loans.after places slots s onNo op else loans
         work := (no,onNo,noBits,(if places.isSome then afterOccupancy cleanup onNo op true else noBits),noLoans) :: work
-  return (seen,snapshots)
+    return (work,seen,snapshots)
 
 def Check.flowStates (p : Program) (d : Proc) (code : Array Instr)
     (withoutErr : Std.HashSet String := {}) : Result (Array (Option Live)) := do
