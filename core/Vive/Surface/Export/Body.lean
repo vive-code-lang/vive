@@ -71,23 +71,21 @@ private def fresh (kind : String) : Build String := do
 
 private def push (line : Line) : Build Unit := do
   let s ← get
-  if s.body.size >= CallPlan.instructions then throw "generated instruction budget exceeded"
   set {s with body := s.body.push line}
 
 private def pushWords (line : Line) (words : List String) := push {line with content := .text words}
 private def label (line : Line) (name : String) := pushWords line [name ++ ":"]
 
-private def home (spelling : String) (formals : Nat) : Build Unit := do
+private def home (spelling : String) : Build Unit := do
   let s ← get
-  if formals+s.locals.size >= CallPlan.frameSlots then throw "generated slot budget exceeded"
   set {s with locals := s.locals.push spelling}
 
-private def frameWord (formals : Nat) : Build String := do
+private def frameWord : Build String := do
   if let n :: rest := (← get).vacantWords then
     modify fun state => {state with vacantWords := rest}
     return n
   let n ← fresh "w"
-  home (n ++ ":word") formals
+  home (n ++ ":word")
   return n
 
 private def partition (ws : List String) := ws.span fun w => w != "?" && w != "->" && w != "else"
@@ -123,7 +121,6 @@ private structure Expansion where
   declarations : Std.HashMap String Declaration
   selected : Std.HashSet String
   symbols : Names
-  formalCount : Nat
   entryChecks : Std.HashMap String Std.Range
   deriving Inhabited
 
@@ -189,7 +186,7 @@ private partial def expand (ctx : Expansion) (d : Declaration) (slots : Names)
           let mut copies := #[]
           for (f,a) in child.procedure.get!.frame.formals.zip argv do
             if f.byValue && f.type == some "word" then
-              let n ← frameWord ctx.formalCount
+              let n ← frameWord
               pushWords ln ["set",n,a]
               bindings := bindings.insert f.name n
               copies := copies.push n
@@ -201,14 +198,14 @@ private partial def expand (ctx : Expansion) (d : Declaration) (slots : Names)
           for spec in childLocals do
             let name := slotName spec
             let n ← if (spec.splitOn ":").drop 1 == ["word"] then do
-              let n ← frameWord ctx.formalCount
+              let n ← frameWord
               copies := copies.push n
               pure n
             else fresh "s"
             localBindings := localBindings.insert name n
           for spec in childLocals do
             unless (spec.splitOn ":").drop 1 == ["word"] do
-              home (qualifyType localBindings spec) ctx.formalCount
+              home (qualifyType localBindings spec)
           let cleanOk ← fresh "ok"; let cleanErr ← fresh "err"
           -- The child installs locals once, alpha-renaming borrowed origins with them.
           -- Destination formals remain caller-owned across either return.
@@ -237,8 +234,7 @@ def rebuild (d : Declaration) (symbols : Names) (decls : Std.HashMap String Decl
     return {d with header,body,procedure := some {p with name}}
   let occupied := Std.HashSet.ofList ((p.frame.formals.map (·.name)) ++ locals.map slotName ++
     body.toList.filterMap fun ln => (Source.statement ln.words).1)
-  let formals := p.frame.formals.length
-  let (_,s) ← (expand ⟨decls,selected,symbols,formals,entryChecks⟩ d {} none).run {locals := locals.toArray,occupied}
+  let (_,s) ← (expand ⟨decls,selected,symbols,entryChecks⟩ d {} none).run {locals := locals.toArray,occupied}
   let homes := if s.locals.isEmpty then #[] else #[{d.header with content := "locals"::s.locals.toList}]
   return {d with header,body := homes ++ s.body, procedure := some {p with name}}
 

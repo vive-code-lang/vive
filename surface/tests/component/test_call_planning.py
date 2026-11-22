@@ -5,7 +5,7 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import auto_export, check, Diagnostic, export, load
+from surface.tests.native import auto_export, check, Diagnostic, export, load, request
 from surface.tools.export_groups import prepare
 
 HERE = Path(__file__).resolve().parents[1] / 'build/call-planning'
@@ -42,22 +42,31 @@ class CallPlanning(unittest.TestCase):
         explicit = prepare(HERE / 'source.vive', ['repeat'], calls='inline')
         self.assertNotIn('call_selection', explicit['manifest']['entries'][0])
 
-    def test_source_errors_and_depth_limit_propagate_in_every_mode(self):
-        invalid_type = self.source.replace('return twice(x);', 'return true;')
-        chain = ['f0(x:N)->N{return x;}']
-        chain.extend(f'f{i}(x:N)->N{{return f{i-1}(x);}}' for i in range(1, 14))
-        too_deep = ('module depth; domain N=0..10;' + ''.join(chain)
-                    + 'pub repeat(x:N)->N{return f13(x);}')
+    def test_source_errors_propagate_in_every_mode(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'bad.vive'
-            for source, code in [(invalid_type, 'S_TYPE'), (too_deep, 'S_LIMIT')]:
-                path.write_text(source)
-                for calls in ('inline', 'shared', 'auto'):
-                    with self.subTest(calls=calls, code=code), self.assertRaises(Diagnostic) as caught:
-                        prepare(path, ['repeat'], calls=calls)
-                    self.assertEqual(caught.exception.code, code)
-                    if code == 'S_LIMIT':
-                        self.assertIn('depth', caught.exception.message)
+            path.write_text(self.source.replace('return twice(x);', 'return true;'))
+            for calls in ('inline', 'shared', 'auto'):
+                with self.subTest(calls=calls), self.assertRaises(Diagnostic) as caught:
+                    prepare(path, ['repeat'], calls=calls)
+                self.assertEqual(caught.exception.code, 'S_TYPE')
+
+    def test_recursive_countdown_and_long_call_chains(self):
+        prefix = 'module calls; domain N=0..1000;'
+        mutual = prefix + """
+            pub run(n:N)->N { if n == 0 { return n; } return step(n - 1) + 1; }
+            step(n)->N { return run(n); }
+        """
+        program = check(mutual)
+        _, _, decision = auto_export(program, 'run')
+        self.assertEqual((decision['selected'], decision['reason']), ('shared', 'recursive'))
+        self.assertEqual(request('run', **program.fields, entry='run', inputs=[21])['observation']['value'], 21)
+        for depth in (12, 13, 130):
+            with self.subTest(depth=depth):
+                body = ''.join(f'f{i}(n)->N{{return f{i+1}(n);}}' for i in range(1,depth-1))
+                source = prefix + 'pub run(n:N)->N{return f1(n);}' + body + f'f{depth-1}(n)->N{{return n+1;}}'
+                program = check(source)
+                self.assertEqual(request('run', **program.fields, entry='run', inputs=[21])['observation']['value'], 22)
 
     def test_auto_reports_an_output_error_for_the_selected_product(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -69,23 +78,17 @@ class CallPlanning(unittest.TestCase):
             self.assertEqual(json.loads(run.stderr)['status'], 'tool-error')
             self.assertFalse(destination.exists())
 
-    def test_both_emission_budget_failures_retain_their_causes(self):
+    def test_large_individual_frame_is_preserved(self):
         # Each checked addition can refuse, so the emitted frame performs it
         # even if no later expression reads the value.
         locals_ = ''.join(f'x{i}:N := n + {i % 10};\n' for i in range(260))
         program = check('module budget; domain N=0..10; pub run(n:N)->N{'
                         + locals_ + 'return n;}')
-        failures = {}
-        for calls in ('inline', 'shared', 'auto'):
-            with self.subTest(calls=calls):
-                with self.assertRaises(Diagnostic) as caught:
-                    export(program, 'run', calls=calls)
-                self.assertEqual(caught.exception.code, 'S_LIMIT')
-                failures[calls] = caught.exception.message
-        self.assertEqual(failures['auto'],
-                         f"inline: {failures['inline']}; shared: {failures['shared']}")
+        text, mapping, decision = auto_export(program, 'run')
+        self.assertEqual(decision['selected'], 'shared')
+        self.assertEqual((text, mapping), export(program, 'run'))
 
-    def test_auto_keeps_view_exclusion_and_adopts_copyable_profiles(self):
+    def test_auto_accepts_views_and_copyable_inputs(self):
         sources = [
             'module t; domain N=0..10; record R{x:N;} pub run(x:N)->N{return x;}',
             'module t; domain N=0..10; pub run(view input:Bytes)->N{return N(input.len);}',
@@ -96,18 +99,9 @@ class CallPlanning(unittest.TestCase):
             with self.subTest(source=text), tempfile.TemporaryDirectory() as directory:
                 path = Path(directory) / 'source.vive'; path.write_text(text)
                 checked = load(path)
-                # These profiles keep their already-admitted explicit strategies.
-                export(checked, 'run', calls='shared')
-                if 'view input:Bytes' in text:
-                    with self.assertRaises(Diagnostic) as caught:
-                        auto_export(checked, 'run')
-                    self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-                else:
-                    # #421 explicitly adopts these initial Source-only refusals;
-                    # the frozen #414 packet and its original receipts remain.
-                    _, _, decision = auto_export(checked, 'run')
-                    self.assertEqual(decision, dict(selected='inline',
-                                                   reason='within-budget', expansions_capped=1))
+                _, _, decision = auto_export(checked, 'run')
+                self.assertEqual(decision, dict(selected='inline',
+                                               reason='within-budget', expansions_capped=1))
 
 
 if __name__ == '__main__':

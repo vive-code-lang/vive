@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
 import Vive.Surface.Export.Body
-import Vive.Surface.Operations.Diagnostics
 import Lean.Data.Json.FromToJson
 
 namespace Vive.Surface.Export
@@ -29,9 +28,6 @@ structure Input where
   authored : Option (Std.HashSet String) := none
   calls : CallPlan.Calls := {}
   entryChecks : Std.HashMap String Std.Range := {}
-  /-- Whole-program exclusions are descriptive; explicit strategies keep their
-      existing admission. An empty list admits the current automatic profile. -/
-  autoExclusions : Array String := #[]
   sourceFiles : Bool := true
   path : String := "<source>"
   deriving Inhabited
@@ -46,32 +42,6 @@ structure Product where
 
 private def nameOf (d : Declaration) := d.procedure.get!.name
 private def callsOf (d : Declaration) := d.body.foldl (init := #[]) fun a l => a ++ (Source.Targets.names l.words).toArray
-private def errorAt (i : Input) (d : Declaration) (code message : String) :=
-  s!"{d.header.file.getD i.path}:{d.header.number}:{d.header.column}: {code}: {message}"
-
-private def budgetInfo? : String → Option (String × Nat)
-  | "generated slot budget exceeded" => some ("frame-slots",CallPlan.frameSlots)
-  | "generated instruction budget exceeded" => some ("instructions",CallPlan.instructions)
-  | "call expansion budget exceeded" => some ("call-expansions",CallPlan.expansions)
-  | "shared procedure budget exceeds 128" => some ("procedures",CallPlan.expansions)
-  | "shared emitted program exceeds 8192 lines" => some ("program-lines",CallPlan.instructions)
-  | _ => none
-
-private def budget? (s : String) := (budgetInfo? s).isSome
-
-/-- Recovery advice is presentation only: preserve the diagnostic and require an
-    explicit new request. Shared lowering can also refuse; no admission is promised. -/
-private def budgetError (input : Input) (root : Declaration) (mode : CallPlan.Mode)
-    (message : String) : String :=
-  let original := errorAt input root "S_LIMIT" message
-  match mode, budgetInfo? message with
-  | .inline, some (budget,limit) => Operations.Diagnostics.withDetails original (Lean.Json.mkObj [
-      ("kind",Lean.toJson "call-plan-limit"),("requested",Lean.toJson "inline"),
-      ("budget",Lean.toJson budget),("limit",Lean.toJson limit),
-      ("action",Lean.toJson "try-shared"),("calls",Lean.toJson "shared"),
-      ("hint",Lean.toJson "Retry with --calls shared to avoid inline expansion. Shared lowering still enforces every procedure and program budget; success is not guaranteed.")])
-  | _, _ => original
-
 def render (entry : String) (declarations : Array Declaration) (selection : Option Lean.Json := none) (sourceFiles := true) : Product := Id.run do
   let mut text : Array String := #[]
   let mut mapping := #[]
@@ -107,8 +77,8 @@ private def buildGraph (input : Input) : Except String Graph := do
     | some ready => ready
     | none => indexProcedures input.procedures
   let some root := index.declarations[input.entry]? | throw s!"{input.path}:1:1: S_ENTRY: unknown entry '{input.entry}'"
-  let physical ← CallPlan.analyze index.physical input.entry
-  let source ← if input.calls.isEmpty then pure physical else CallPlan.analyze input.calls input.entry
+  let physical := CallPlan.analyze index.physical input.entry
+  let source := if input.calls.isEmpty then physical else CallPlan.analyze input.calls input.entry
   return ⟨index.declarations,physical,source,root⟩
 
 private def symbolMap (input : Input) (entry : String) (order : List String) : Std.HashMap String String := Id.run do
@@ -126,31 +96,29 @@ private def symbolMap (input : Input) (entry : String) (order : List String) : S
     i := i+1
   return names
 
-private def limits (d : Declaration) : Except String Unit := do
-  let formals := d.procedure.get!.frame.formals.length
-  let count := d.body.foldl (init := formals) fun n l => match l.words with
-    | "locals" :: xs => n + (xs.filter (· != "-")).length | _ => n
-  if count > CallPlan.frameSlots then throw "generated slot budget exceeded"
-  if d.body.size > CallPlan.instructions then throw "generated instruction budget exceeded"
-
-/-- Charge the logical slots cloned by an inline plan before assigning reusable
-    physical homes. This makes the automatic strategy independent of register/slot
-    reuse and bounds compile-time expansion on branching call DAGs. -/
-private def expandedSlots (g : Graph) : Nat := Id.run do
-  let mut costs : Std.HashMap String Nat := {}
+/-- Estimate the frame and code duplicated by a full expansion. Reusing
+    temporary words and skipping callee entry checks can reduce the actual
+    cost. A large original procedure is always eligible for shared emission. -/
+private def fitsInline (g : Graph) : Bool := Id.run do
+  let mut costs : Std.HashMap String (Nat × Nat) := {}
   for n in g.physical.order do
     let d := g.decls.get! n
     let formals := d.procedure.get!.frame.formals
     let entry := if n == g.root.procedure.get!.name then formals.length else (formals.filter (·.byValue)).length
-    let mut cost := entry
+    let mut slots := entry
+    let mut lines := d.body.size
     for l in d.body do
       let (_,op) := Source.statement l.words
       match op with
-      | "locals" :: xs => cost := cost + (xs.filter (· != "-")).length
-      | "call" :: callee :: _ => cost := min (CallPlan.frameSlots+1) (cost+costs.getD callee 0)
+      | "locals" :: xs => slots := slots + (xs.filter (· != "-")).length
+      | "call" :: callee :: _ =>
+        if let some (args,body) := costs[callee]? then
+          slots := slots + args
+          lines := lines + body
       | _ => pure ()
-    costs := costs.insert n cost
-  return costs.get! g.root.procedure.get!.name
+    if slots > CallPlan.frameSlots || lines > CallPlan.instructions then return false
+    costs := costs.insert n (slots,lines)
+  return true
 
 /-- Rebuild each retained frame once. A selected helper can still be reached by a
     slice argument or a parallel dispatch; keep that callee until its final use
@@ -159,7 +127,7 @@ private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool)
     (foldLeaves : Bool) : Except String (Array Declaration) := do
   let order := input.entry :: (g.physical.order.toList.filter (· != input.entry)).mergeSort
   let selected := Std.HashSet.ofList (order.filter fun n => n != input.entry && input.authored.all (·.contains n) &&
-    (mode == .inline || (foldLeaves && g.source.foldLeaf n)))
+    (mode == .inline || (foldLeaves && g.source.foldLeaf n && g.physical.foldLeaf n)))
   -- Number only emitted definitions. Full inlining can leave some frames as explicit
   -- callees, so discover these calls before assigning their final names.
   let mut required := ({} : Std.HashSet String).insert input.entry
@@ -171,7 +139,6 @@ private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool)
     let name := pending.head!
     pending := pending.tail!
     let d ← rebuild (g.decls.get! name) {} g.decls selected (name != input.entry && named) input.entryChecks
-    limits d
     bodies := bodies.insert name d
     for ln in d.body do
       let (_,ins) := Source.statement ln.words
@@ -180,18 +147,14 @@ private def emitPlan (input : Input) (g : Graph) (entry : String) (named : Bool)
         if dispatched then workers := workers.insert child else called := called.insert child
         if g.decls.contains child && !required.contains child then
           required := required.insert child; pending := child :: pending
-  if required.size > CallPlan.expansions then throw "shared procedure budget exceeds 128"
   let order := order.filter required.contains
   let names := symbolMap input entry order
   let mut ds := input.preamble
-  let mut lines := 0
   for name in order do
     let d := bodies.get! name
     let workerOnly := workers.contains name && !called.contains name
     let hidden := name != input.entry && (named || workerOnly || input.authored.any (!·.contains name))
     ds := ds.push (← rebuild d names {} {} hidden)
-    lines := lines + d.body.size + 2
-    if lines > CallPlan.instructions then throw "shared emitted program exceeds 8192 lines"
   return ds
 
 def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option String := none) : Except String Product := do
@@ -202,40 +165,19 @@ def produce (input : Input) (mode : CallPlan.Mode := .inline) (symbol : Option S
     throw ((if symbol.isSome then "--export-name" else "default export name") ++ " collides with a public Core provider procedure")
   if symbol.isSome && input.authored.any (!·.contains entry) && g.decls.contains entry then
     throw "--export-name collides with a generated worker"
-  let fail := budgetError input g.root mode
-  let full := emitPlan input g entry symbol.isSome
   let count := g.source.counts.getD input.entry 1
-  if mode != .auto then
-    if mode == .inline && count > CallPlan.expansions then throw (fail "call expansion budget exceeded")
-    let ds ← (full mode false).mapError fun e => if budget? e then fail e else e
-    return render entry ds none input.sourceFiles
-  unless input.autoExclusions.isEmpty do
-    throw (Operations.Diagnostics.withDetails
-      (errorAt input g.root "S_UNSUPPORTED" "automatic call planning requires a pure copyable Source graph")
-      (Lean.Json.mkObj [("kind",Lean.toJson "call-plan-profile"),("requested",Lean.toJson "auto"),
-        ("excluded",Lean.toJson input.autoExclusions),("action",Lean.toJson "select-explicit"),
-        ("strategies",Lean.toJson (#["inline","shared"] : Array String)),
-        ("hint",Lean.toJson "Select an explicit call strategy within the existing profile. This does not grant unsupported capabilities or guarantee emission.")] ))
-  let decision := fun (selected : CallPlan.Mode) (reason : String) => Lean.Json.mkObj [
-    ("selected",Lean.toJson selected.spelling),("reason",Lean.toJson reason),("expansions_capped",Lean.toJson count)]
-  let mut reason := "expansion-limit"
-  let mut inlineError : Option String := none
-  if count <= CallPlan.expansions then
-    let inlinePlan := if expandedSlots g > CallPlan.frameSlots then .error "generated slot budget exceeded"
-                      else full .inline false
-    match inlinePlan with
-    | .ok ds => return render entry ds (decision .inline "within-budget") input.sourceFiles
-    | .error error =>
-      if !budget? error then throw error
-      inlineError := some error
-      reason := "inline-limit"
-  let ds ← match full .shared true with
-    | .ok ds => pure ds
-    | .error error =>
-      unless budget? error do throw error
-      (full .shared false).mapError fun e => if budget? e then
-        fail (inlineError.elim e fun original => s!"inline: {original}; shared: {e}") else e
-  return render entry ds (decision .shared reason) input.sourceFiles
+  let recursive := g.physical.recursive || g.source.recursive
+  let reason := if mode == .shared then "requested"
+    else if recursive then "recursive"
+    else if count > CallPlan.expansions || g.physical.counts.getD input.entry 1 > CallPlan.expansions then "expansion-limit"
+    else if !fitsInline g then "inline-limit"
+    else "within-budget"
+  let selected := if reason == "within-budget" then CallPlan.Mode.inline else .shared
+  let foldLeaves := mode == .auto && selected == .shared && !recursive
+  let ds ← emitPlan input g entry symbol.isSome selected foldLeaves
+  let decision := if mode == .auto || selected != mode then some <| Lean.Json.mkObj [
+    ("selected",Lean.toJson selected.spelling),("reason",Lean.toJson reason),("expansions_capped",Lean.toJson count)] else none
+  return render entry ds decision input.sourceFiles
 
 /-- Build the scalar executable entry for an already-checked callable frame. -/
 def wordMain (target : String) (root : Declaration) (args : Array UInt64) : Except String Declaration := do

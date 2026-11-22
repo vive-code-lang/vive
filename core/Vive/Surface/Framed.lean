@@ -68,7 +68,6 @@ private def adapt (path : String) (p : Source.Procedure) (dest : Option String) 
 
 private structure LoweredFrame where
   index : Nat
-  calls : Elaboration.CallSite
   pattern : Option CheckedFunction
   body : CompiledBody
 
@@ -124,9 +123,7 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
       failAt path fn.decl.name.toSite "S_SIGNATURE" s!"{callee}: this call needs a shared interface for its result frame"
     let pattern := if fn.hasPattern then some fn else none
     let generated ← compileBody path env fn layout layouts
-    return (⟨i,.ofFunction fn,pattern,generated⟩ : LoweredFrame)
-  if results.any (!·.calls.calls.isEmpty) then
-    Elaboration.validateCalls (results.map (·.calls))
+    return (⟨i,pattern,generated⟩ : LoweredFrame)
   let mut out := decls
   let mut patternCost := 0
   for frame in results do

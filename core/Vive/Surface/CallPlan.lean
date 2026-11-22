@@ -15,7 +15,7 @@ def Mode.parse : String → Option Mode
 def Mode.spelling : Mode → String
   | .inline => "inline" | .shared => "shared" | .auto => "auto"
 
-/-- These are the scalar-0 emission budgets, shared with the explicit modes. -/
+/-- Use shared frames when expanding inline would clone too much code. -/
 def expansions := 128
 def frameSlots := 256
 def instructions := 8192
@@ -33,15 +33,18 @@ def occurrences (f : CheckedFunction) : Array String :=
     match info.call with | some (.procedure n) => a.push n | _ => a
 
 structure Reachability where
-  /-- Postorder makes a child's expansion count available once to every parent. -/
+  recursive : Bool := false
+  /-- Postorder makes a child's count available to every parent in a DAG. -/
   order : Array String := #[]
   counts : Std.HashMap String Nat := {}
   uses : Std.HashMap String Nat := {}
   deriving Inhabited
 
 /-- Count call sites, including repeated occurrences of the same callee. Skip external
-    calls. A loop body contributes once, irrespective of its runtime trip count. -/
-def analyze (calls : Calls) (entry : String) : Except String Reachability := do
+    calls. A loop body contributes once, irrespective of its runtime trip count.
+    A back edge requires shared frames. Saturation propagates to the root in
+    postorder, even when several paths reach the same recursive component. -/
+def analyze (calls : Calls) (entry : String) : Reachability := Id.run do
   let mut result : Reachability := {}
   let mut stack := [(entry,false)]
   let mut active : Std.HashSet String := {}
@@ -52,13 +55,16 @@ def analyze (calls : Calls) (entry : String) : Except String Reachability := do
     if leaving then
       let mut total := 1
       for child in calls.getD name #[] do
-        if let some count := result.counts[child]? then
+        if calls.contains child then
+          let count := result.counts.getD child (expansions+1)
           total := min (expansions+1) (total+count)
           result := {result with uses := result.uses.alter child fun n => some (n.getD 0+1)}
       active := active.erase name
       result := {result with order := result.order.push name, counts := result.counts.insert name total}
     else
-      if active.contains name then throw s!"recursive Source call to '{name}'"
+      if active.contains name then
+        result := {result with recursive := true}
+        continue
       active := active.insert name
       stack := (name,true)::stack
       for child in calls.getD name #[] do

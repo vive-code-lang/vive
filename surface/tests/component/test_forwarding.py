@@ -32,17 +32,6 @@ class ForwardingContracts(unittest.TestCase):
                 check(PREFIX + helper + body)
             self.assertEqual(caught.exception.code, code)
 
-    def test_recursion_and_call_depth_still_reject(self):
-        for body in ('pub f(n:N)->Result[N,E] { return f(n); }',
-                     'pub f(n:N)->Result[N,E] { return g(n); } g(n)->Result[N,E] { return f(n); }'):
-            with self.assertRaises(Diagnostic) as caught:
-                check(PREFIX + body)
-            self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-        chain = ' '.join(f'f{i}(n:N)->Result[N,E] {{ return f{i+1}(n); }}' for i in range(13))
-        with self.assertRaises(Diagnostic) as caught:
-            check(PREFIX + chain + 'f13(n:N)->Result[N,E] { return Ok(n); }')
-        self.assertEqual(caught.exception.code, 'S_LIMIT')
-
     def test_source_location_of_forwarded_contract_mismatch(self):
         source = 'module t;\ndomain N = 0..10;\ndomain E = 20..21;\n' \
                  'g()->Result[E,N] { return Err(0); }\n' \

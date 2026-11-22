@@ -168,41 +168,6 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
   return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := resolved,bindings,origins := row.origins,
           hasPattern := row.hasPattern,calls := row.calls,effects := if row.task then #["spawn"] else #[]}
 
-structure CallSite where
-  path : String
-  name : Token
-  calls : Array String
-  deriving Inhabited
-
-def CallSite.ofFunction (f : CheckedFunction) : CallSite := ⟨f.path,f.decl.name,f.calls⟩
-
-/-- Source calls are acyclic. Calculate height bottom-up once per name, including
-    declarations with shared callees. -/
-def validateCalls (functions : Array CallSite) : Except String Unit := do
-  let mut parents : Std.HashMap String (Array String) := {}
-  let mut pending : Std.HashMap String Nat := {}
-  let mut depth : Std.HashMap String Nat := {}
-  let byName := functions.foldl (fun names f => names.insert f.name.text) ({} : Std.HashSet String)
-  let mut ready := #[]
-  for f in functions do
-    let n := f.name.text
-    let localCalls := f.calls.filter (byName.contains ·)
-    pending := pending.insert n localCalls.size
-    if localCalls.isEmpty then ready := ready.push n
-    for c in localCalls do parents := parents.alter c fun p => some ((p.getD #[]).push n)
-  let mut at_ := 0
-  while at_ < ready.size do
-    let n := ready[at_]!; at_ := at_+1
-    let d := depth.getD n 1
-    for p in parents.getD n #[] do
-      depth := depth.insert p (max (d+1) (depth.getD p 1))
-      let count := pending.get! p - 1
-      pending := pending.insert p count
-      if count == 0 then ready := ready.push p
-  for f in functions do
-    if pending.getD f.name.text 0 > 0 then failAt f.path f.name.toSite "S_UNSUPPORTED" "recursive calls are outside scalar-0"
-    if depth.getD f.name.text 1 > 12 then failAt f.path f.name.toSite "S_LIMIT" "inline call depth exceeds 12"
-
 private def solveConstraints : Solve Unit := do
   solveDefaults
   for (path,c) in (← get).constraints do checkConstraint path c
@@ -259,8 +224,6 @@ private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : Excep
     let signature := {params := f.params,result := f.result,modes := fn.params.map (·.mode),
                       effects := (fn.effects.getD #[]).map (·.text) : FunctionType}
     types := {types with signatures := types.signatures.insert f.decl.name.text signature}
-  if functions.any (!·.calls.isEmpty) then
-    validateCalls (functions.map CallSite.ofFunction)
   return {types := types,functions := functions}
 
 def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (externalNames : Std.HashSet String := {})
@@ -271,13 +234,6 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
   let run := do
     privateInputs (work.map (·.decl))
     let mut rows ← work.mapM infer
-    -- Original callable identities bound the graph before any closed expansion.
-    if !templates.isEmpty then
-      let mut graph := rows.map fun row => (⟨row.work.path,row.work.decl.name,row.calls⟩ : CallSite)
-      for (_,template) in templates do
-        let calls ← liftM <| Templates.calls env template
-        graph := graph.push ⟨template.path,template.decl.name,calls⟩
-      liftM <| validateCalls graph
     solveConstraints
     let mut instances : Std.HashMap (String × Ty) String := {}
     let mut origins : Std.HashMap String TemplateOrigin := {}

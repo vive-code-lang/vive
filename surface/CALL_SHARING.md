@@ -1,16 +1,14 @@
-# Shared scalar calls
+# Sharing procedure calls
 
-The optional `shared` emitter writes each reachable scalar function once and calls it through Core's checked procedure interface. The default remains `inline`: native size results do not justify changing it.
-
-Use the [Surface build and export guide](BUILDING.md#export-runtime-inputs) for commands and mode selection. This guide retains the sharing experiment, admission limits and native evidence.
+The default `inline` strategy expands small calls. It keeps shared Core procedures if a reachable call is recursive or the estimated expansion is large. Select `--calls shared` to retain every call or `--calls auto` to also fold single-use leaves when sharing a large acyclic graph. The [build guide](BUILDING.md#export-runtime-inputs) lists the export commands.
 
 ## Admission and failure
 
 Arguments are evaluated left to right and copied into distinct slots before a call. Mutating a helper parameter cannot change the caller's value or another argument. Each reachable function has one procedure, with private generated names. Core checks both continuations of every call. A helper's failure propagates to the entry's scalar trap; it cannot publish a successful result. The exported entry returns false without changing the caller's result pointer on failure, including zero-argument calls.
 
-The shared route bounds each procedure to 256 generated slots, reachability to 128 procedures and the complete emitted program to 8,192 lines. Source, expression and call-depth limits still apply. These are development compiler budgets. They do not introduce source-level types or imply constant compiler cost. Source maps retain locations across procedures.
+Recursive procedures pass through Core's normal entry, return, loan and effect checks. Inference must determine the parameter and return contracts throughout the cycle. A call may cross Surface and Core implementations of a package interface. Recursive calls do not imply termination. Execution still needs memory and the reference machine uses fuel.
 
-Core's C renderer may inline the emitted procedures, and the native compiler may specialize or eliminate them. One Core body therefore does not guarantee one native body.
+The emitter uses estimates of 128 expansions, 256 slots and 8,192 instructions to choose a strategy. Larger procedures and call graphs remain eligible for sharing. The report includes the selected strategy for automatic planning and for a fallback from inline. Source maps retain locations across procedures.
 
 ## Measured result
 

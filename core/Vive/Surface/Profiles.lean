@@ -55,18 +55,4 @@ def admit (modules : Array (String × ParsedModule)) (mode : Mode := .normal) :=
 def check (modules : Array (String × ParsedModule)) : Except String Unit :=
   discard <| admit modules
 
-/-- Negative-bearing domains use the signed word carrier inside pure,
-    copyable Source procedures. This check needs inferred private signatures. -/
-def checkSigned (m : CheckedModule) (hasProvider : Bool) : Except String Unit := do
-  unless m.types.domains.fold (fun hasSigned _ d => hasSigned || d.lower < 0) false do return
-  let copyable := fun ty => m.types.isScalar ty || m.types.isRecord ty || m.types.isOutcome ty
-  let nativeOnly := m.functions.any fun f =>
-    !copyable f.result || f.params.any (fun (_,ty) => !copyable ty) ||
-    match f.decl.value with
-    | .function d => (d.body matches .provider .. | .signature | .operation ..)
-    | _ => false
-  if hasProvider || !m.types.hosts.isEmpty || !m.types.resources.isEmpty || nativeOnly then
-    let (path,s) := m.functions[0]?.map (fun f => (f.path,f.decl.name.toSite)) |>.getD ("",(Site.atPosition 1 1))
-    failAt path s "S_UNSUPPORTED" "signed domains require a pure copyable Source graph"
-
 end Vive.Surface.Profiles

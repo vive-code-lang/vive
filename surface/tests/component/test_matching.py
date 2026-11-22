@@ -54,8 +54,7 @@ class MatchingContracts(unittest.TestCase):
         self.assertEqual(a.api('f'), direct.api('f'))
         self.assertEqual(b.functions['g']['parameters'][0][1], 'N')
 
-    def test_recursion_and_match_location(self):
-        self.rejected('pub f(n:N)->Result[N,E]{match f(n){Ok(v)=>{return Ok(v);} Err(e)=>{return Err(e);}}}', 'S_UNSUPPORTED')
+    def test_match_location(self):
         diagnostic = self.rejected('pub f(n:N)->N {\n match g(n) {\n Ok(v)=>{return v;}\n }\n}', 'S_MATCH')
         self.assertEqual((diagnostic.token.line, diagnostic.token.column), (2, 2))
 

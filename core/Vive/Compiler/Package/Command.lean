@@ -81,7 +81,6 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
     else pure none
     IO.ofExcept (Surface.Package.prepare inputs provider)
   let mut modules := #[]
-  let mut mapped := #[]
   let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
   let mut logical : Std.HashMap String (Surface.Package.SourceInfo × Surface.Package.Names) := {}
   for info in prepared.infos do
@@ -107,9 +106,8 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
     let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
-    if let some (info,ctx) := logical[path]? then
+    if let some (_,ctx) := logical[path]? then
       let m ← IO.ofExcept (Surface.Package.linkCore ctx m)
-      mapped := mapped.push (info,m)
       modules := modules.push m
     else modules := modules.push m
   for info in prepared.infos do
@@ -118,9 +116,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
       let locate := fun (l : Source.Line) => {l with file := path}
       let m := {m with file := path, declarations := m.declarations.map fun d =>
         {d with header := locate d.header,body := d.body.map locate}}
-      mapped := mapped.push (info,m)
       modules := modules.push m
-  unless prepared.compiled.isEmpty do IO.ofExcept (Surface.Package.checkCycles mapped)
   let mut seen : Std.HashSet String := {}
   let mut distinct := #[]
   for p in paths do

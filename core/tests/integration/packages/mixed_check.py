@@ -91,7 +91,7 @@ end
 
 
 def framed_call_graph(tmp):
-    """Forward references across body groups still form one acyclic graph."""
+    """Recursion can cross separately lowered body groups."""
     path = tmp/'chain.vive'
     def definition(i, target):
         return (f'proc f{i} in val x:word out?:word ok = out err =\n'
@@ -101,9 +101,61 @@ def framed_call_graph(tmp):
     compiler = ROOT/'core/.lake/build/bin/vive'
     result = subprocess.check_output([compiler,'run',path,'f0','42'], text=True)
     assert json.loads(result) == {'status':'ok','result':42}
-    path.write_text(''.join(bodies) + definition(6, 'f0(x)'))
-    result = subprocess.run([compiler,'check',path],capture_output=True,text=True)
-    assert result.returncode == 1 and 'recursive calls' in result.stderr, result
+    terminal = definition(6, 'f0(x - 1) + 2').replace('  return', '  if x == 0 { return 0; } return')
+    path.write_text(''.join(bodies) + terminal)
+    result = subprocess.check_output([compiler,'run',path,'f0','3'], text=True)
+    assert json.loads(result) == {'status':'ok','result':6}
+
+
+def package_recursion(tmp):
+    project = tmp / 'recursive'
+    project.mkdir()
+    (project / 'vive.toml').write_text("""[package]
+name="counts"
+version="1"
+[[module]]
+name="count"
+interface="interface.vive"
+core=["step.vive"]
+surface=["count.vive"]
+[exports]
+"count.countdown"="vive_count"
+""")
+    (project / 'interface.vive').write_text(
+        'module count; pub domain Word=0..18446744073709551615; step(n:Word)->Word; pub countdown(n:Word)->Word;')
+    (project / 'step.vive').write_text('implements step in n result?\n  call countdown n result ?\n  return ok\nend\n')
+    (project / 'count.vive').write_text(
+        'module count; implements countdown(n) { if n == 0 { return 0; } return step(n - 1) + 2; }')
+    cache = tmp / 'count-cache'
+    assert command('run', project, cache, '--entry', 'count.countdown', '--inputs', '13') == {
+        'status': 'ok', 'result': 26}
+    library = tmp / 'counts.so'
+    command('build', project, cache, '-o', library)
+    fn = ctypes.CDLL(str(library)).vive_count
+    word = ctypes.c_uint64
+    fn.argtypes = [word, ctypes.POINTER(word)]
+    fn.restype = ctypes.c_bool
+    result = word(0)
+    assert fn(13, ctypes.byref(result)) and result.value == 26
+
+
+def signed_view(tmp):
+    source = tmp / 'signed.vive'
+    source.write_text('module signed; domain Offset = -128..127; '
+                      'pub shift(view bytes:Bytes, n:Offset)->Offset { return Offset(bytes[0]) + n; }')
+    unit, code, library = (tmp / name for name in ('shift.vive', 'shift.c', 'shift.so'))
+    subprocess.run([ROOT / 'surface/vive', 'emit-core-export', source, '--entry', 'shift',
+                    '--calls', 'auto', '--output', unit], check=True)
+    code.write_bytes(subprocess.check_output([ROOT/'core/.lake/build/bin/nativeC', 'export', unit, 'surface_export', 'vive_shift']))
+    subprocess.run(['clang', '-O2', '-shared', '-fPIC', '-I', ROOT/'core/runtime', code, '-o', library], check=True)
+    shift = ctypes.CDLL(str(library)).vive_shift
+    word = ctypes.c_int64
+    shift.argtypes = [ctypes.c_void_p, ctypes.c_size_t, word, ctypes.POINTER(word)]
+    shift.restype = ctypes.c_bool
+    for data, n, answer in [(b'a', -100, -3), (b'a', 32, None), (b'', 0, None)]:
+        result = word(910)
+        ok = shift(data, len(data), n, ctypes.byref(result))
+        assert (ok, result.value) == (answer is not None, 910 if answer is None else answer)
 
 
 def package_framed_peer(tmp):
@@ -219,6 +271,8 @@ def main():
         tmp=Path(td)
         framed_calls(tmp)
         framed_call_graph(tmp)
+        package_recursion(tmp)
+        signed_view(tmp)
         package_framed_peer(tmp)
         package_generated_peer(tmp)
         framed_windows(tmp)

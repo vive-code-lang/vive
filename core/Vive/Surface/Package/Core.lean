@@ -3,7 +3,6 @@ import Vive.Surface.Package.ABI
 import Vive.Source.Procedure
 import Vive.Source.Targets
 import Vive.Surface.Frame.CallScope
-import Vive.ControlFlow
 
 namespace Vive.Surface.Package
 
@@ -146,32 +145,5 @@ def linkCore (ctx : Names) (unit : Source.Module) : Result Source.Module := do
       return {d.renameProcedure symbol with body}
     return {d with header := ← calls d.header,body}
   return {unit with declarations := ds}
-
-/-- Detect a mixed recursive component after both sets of implementations have been
-    resolved. Core-only cycles continue through Core's normal recursion checks. -/
-def checkCycles (files : Array (SourceInfo × Source.Module)) : Result Unit := do
-  let mut names := #[]
-  let mut ids : Std.HashMap String Nat := {}
-  let mut calls : Array (Array String) := #[]
-  let mut surface := #[]
-  for (info,m) in files do
-    let privates := Std.HashSet.ofList (m.declarations.toList.filterMap fun d =>
-      if d.isPrivate then d.procedure.map (·.name) else none)
-    let key := fun (n : String) => if privates.contains n then info.disk ++ "/" ++ n else n
-    for d in m.declarations do
-      let some p := d.procedure | continue
-      let name := key p.name
-      ids := ids.insert name names.size
-      names := names.push name
-      surface := surface.push info.authoredSurface
-      let mut edges := #[]
-      for ln in d.body do
-        for target in Source.Targets.names ln.words do edges := edges.push (key target)
-      calls := calls.push edges
-  let graph : Array (List Nat) := calls.map (fun ns => ns.toList.filterMap (fun n => ids[n]?))
-  let some groups := Vive.ControlFlow.components? graph | throw "invalid package call graph"
-  for group in groups do
-    if group.any (surface[·]!) && (group.length > 1 || group.any fun i => graph[i]!.contains i) then
-      throw s!"recursive mixed call involving {String.intercalate ", " (group.map (names[·]!))}"
 
 end Vive.Surface.Package
