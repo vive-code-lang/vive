@@ -8339,6 +8339,32 @@ exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
 ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
 general lifetime/native/Fault theorem, performance or whole-agent claim follows.
 
+<a id="s-library-043"></a>
+**S-LIBRARY-043 - Checked hashmap entry procedures.** The ordinary hashmap
+facade MAY bind `remove_entry(edit map:Map,query:Key)->Removal` and
+`take_entry(edit map:Map,key:Key)->Removal` to the checked
+`map_remove_entry[word,word]` and `map_take_entry[word,word]` frames, where
+`Removal` is the flat named outcome `Ok(Key,Value)` first and `Err(Empty)`
+second. Mapping MUST retain the exact Map on both ordinary exits and the
+scalar snapshots; the Ok edge publishes the stored key and value as two fresh
+words in formal order; refusal reconstructs the declared `Empty(0)`
+singleton. remove_entry adapts one copied scalar value argument onto one
+loan-free `ref<word>` entry formal that is retained on both exits: the
+binding requires an explicit provider declaration, exactly one edit owner
+plus one copied value scalar, at most one adapted reference, and neither edge
+MAY project the reference; the emitter copies the value into a call-scoped
+home, opens the reference around the invocation, and closes reference and
+home on both edges before any Source arm or guard runs. take_entry binds
+through the plain word-input path without the adapter. Neither procedure
+allocates, and the map is retained on refusal.
+
+The insert, upsert, lookup, membership, capacity and clearing contracts
+remain unchanged. No public loan, new provider adapter shape or Core ABI
+change is introduced. See the
+[qualification](../tests/stdlib/hashmap-remove-entry/QUALIFIED.md) for the
+finite present-key, missing-key, boundary-pair, reinsertion, composition and
+refusal evidence.
+
 <a id="s-library-042"></a>
 **S-LIBRARY-042 - Provider-backed bytes comparison.** The ordinary bytes
 facade MAY bind private named-sum prototypes `byte_equal(view

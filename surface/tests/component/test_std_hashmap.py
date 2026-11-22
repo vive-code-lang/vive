@@ -17,6 +17,7 @@ LIBRARY = ROOT/'surface/std/hashmap.vive'
 CORE = ROOT/'core/std/owned_hash_map.vive'
 REMOVAL = ROOT/'surface/tests/stdlib/hashmap-remove'
 UPSERT = ROOT/'surface/tests/stdlib/hashmap-upsert'
+ENTRIES = ROOT/'surface/tests/stdlib/hashmap-remove-entry'
 MEMBERSHIP = ROOT/'surface/tests/stdlib/hashmap-membership'
 CAPACITY = ROOT/'surface/tests/stdlib/hashmap-capacity'
 CLEARING = ROOT/'surface/tests/stdlib/hashmap-clearing'
@@ -53,7 +54,7 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear', 'remove_entry', 'take_entry'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         # get, remove and upsert keep their individually pinned API shapes in
@@ -373,6 +374,85 @@ class StandardHashmap(unittest.TestCase):
                         capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
                     self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
                     self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], expected)
+
+
+    def test_entry_procedures_return_the_stored_pair_through_both_adapters(self):
+        module = load(LIBRARY, self.library)
+        expected = {
+            'remove_entry': ('map_remove_entry<word,word>', [0,1], [['map','std.hashmap.Map'], ['query','std.hashmap.Key']], True),
+            'take_entry': ('map_take_entry<word,word>', [0,1], [['map','std.hashmap.Map'], ['key','std.hashmap.Key']], False),
+        }
+        for name, (callee, inputs, parameters, adapted) in expected.items():
+            fn = module.api(name)['functions'][name]
+            self.assertEqual(fn['parameters'], parameters)
+            self.assertEqual(fn['access'], {'map':'edit'})
+            self.assertEqual(fn['result'], 'std.hashmap.Removal')
+            self.assertTrue(fn['surface_only'])
+            plan = module.observation['providers'][name]
+            self.assertEqual(plan['callee'], callee)
+            self.assertEqual(plan['inputs'], inputs)
+            if adapted:
+                self.assertEqual(plan['wordViews'], [1])
+            else:
+                self.assertNotIn('wordViews', plan)
+            self.assertEqual(plan['ok'], {'outputs':[2,3],'singleton':None})
+            self.assertEqual(plan['err'], {'outputs':[],'singleton':0})
+            for formal in plan['formals']:
+                if formal['entry']:
+                    self.assertTrue(formal['entry'] and formal['ok'] and formal['err'])
+                else:
+                    self.assertFalse(formal['entry'] or formal['err'])
+                    self.assertTrue(formal['ok'])
+            with self.assertRaises(Diagnostic) as caught:
+                export(module, name)
+            self.assertEqual(caught.exception.code, 'S_ENTRY')
+        cases = json.loads((ENTRIES/'CASES.json').read_text())
+        arguments = [','.join(map(str, case['inputs']))+'/'+str(case['deny_allocation']) for case in cases]
+        reference = ROOT/'surface/tests/collections/vector/Reference.lean'
+        rows = [{'status':'returned', 'words':case['words'], 'allocation_attempts':1,
+                 'elements_held':0, 'fault':None} for case in cases]
+        def interpreter_stack():
+            import resource
+            soft, hard = resource.getrlimit(resource.RLIMIT_STACK)
+            ceiling = 64<<20 if hard == resource.RLIM_INFINITY else min(64<<20, hard)
+            resource.setrlimit(resource.RLIMIT_STACK, (ceiling, hard))
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            shutil.copy2(LIBRARY, root/'std/hashmap.vive')
+            shutil.copy2(ENTRIES/'application.vive', root/'application.vive')
+            checked = load(root/'application.vive', self.library)
+            for mode in ('inline','shared'):
+                with self.subTest(calls=mode):
+                    core, mapping = export(checked, 'run', calls=mode)
+                    self.assertTrue(mapping)
+                    self.assertIn('call map_remove_entry<word,word> ', core)
+                    self.assertIn('call map_take_entry<word,word> ', core)
+                    self.assertIn('ref.local ', core)
+                    target = self.directory/('entries-'+mode+'.vive')
+                    target.write_text(core)
+                    self.core_admits(target)
+                    result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',
+                        'env', 'lean', '--run', reference, target, *arguments],
+                        capture_output=True, text=True, timeout=120, preexec_fn=interpreter_stack)
+                    self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    self.assertEqual([json.loads(row) for row in result.stdout.splitlines()], rows)
+
+
+    def test_take_mode_owner_with_a_reference_scalar_is_refused(self):
+        # The adapter profile requires an edit owner: a take-mode owner whose
+        # Core callee carries a ref<word> query formal must not adapt.
+        facade = LIBRARY.read_text() + """
+pub sum TakeRemoval { Ok(Map,Value), Err(Map,Empty) }
+pub take_ref(take map:Map,query:Key)->TakeRemoval = map_remove_ref[word,word];
+"""
+        with tempfile.TemporaryDirectory(dir=self.directory) as temporary:
+            root = Path(temporary)
+            (root/'std').mkdir()
+            (root/'std/hashmap.vive').write_text(facade)
+            with self.assertRaises(Diagnostic) as caught:
+                load(root/'std/hashmap.vive', self.library)
+            self.assertIn(caught.exception.code, ('S_LIBRARY','S_VIEW'))
 
     def test_malformed_requirement_rows_refuse_when_their_real_procedure_is_selected(self):
         good = load(PACKET/'application.vive', self.library)

@@ -1,0 +1,8 @@
+[
+  {"id":"remove-entry-present","inputs":[0,12,10,27,40,0],"deny_allocation":-1,"words":[0,27,40,1]},
+  {"id":"remove-entry-missing","inputs":[1,12,10,27,40,40],"deny_allocation":-1,"words":[0,12,10,2]},
+  {"id":"take-entry-boundaries","inputs":[2,18446744073709551615,11,0,22,0],"deny_allocation":-1,"words":[0,18446744073709551615,11,0]},
+  {"id":"remove-entry-reinsert","inputs":[3,12,10,27,40,99],"deny_allocation":-1,"words":[0,12,10,2]},
+  {"id":"mixed-entry-verbs","inputs":[4,12,10,17,33,27],"deny_allocation":-1,"words":[0,17,33,1]},
+  {"id":"init-refused","inputs":[5,12,10,27,40,0],"deny_allocation":0,"words":[1,0,0,0]}
+]

@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8",
+  "reviewed_commit": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3580,8 +3580,11 @@
       "path": "surface/tests/stdlib/bytes-comparison/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/hashmap-remove-entry/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review provider-backed bytes comparison via the private prototype pattern"
+  "review_reason": "Review checked hashmap entry procedures via the flat Removal outcome and the wordViews adapter"
 }

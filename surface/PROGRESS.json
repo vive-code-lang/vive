@@ -136,7 +136,8 @@
     "Checked vector edit verbs swap, clear and truncate refuse out-of-range indices and retain the backing (S-LIBRARY-039).",
     "Checked deque edit verbs swap, remove and insert preserve ring order and retain the deque on refusal (S-LIBRARY-040).",
     "Checked deque remainder verbs rotate, make_contiguous, swap_remove_front/back, truncate and clear complete the deque facade (S-LIBRARY-041).",
-    "Provider-backed bytes comparison queries equal and compare via the utf8 prototype pattern (S-LIBRARY-042)."
+    "Provider-backed bytes comparison queries equal and compare via the utf8 prototype pattern (S-LIBRARY-042).",
+    "Checked hashmap entry procedures remove_entry and take_entry return the stored pair through the flat Removal outcome and the wordViews reference adapter (S-LIBRARY-043)."
   ],
   "entry_document": "surface/README.md",
   "frontend": {
@@ -149,9 +150,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8",
+  "reviewed_core_revision": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned.",
+  "next_milestone": "The hashmap entry procedures landed through the Sol-directed flat-outcome ruling and the wordViews reference adapter (S-LIBRARY-043). Remaining within Surface ownership: nothing unilateral - the search facade stays deferred by decision, and the remaining Core-transport questions (nested named-sum Result payloads, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination.",
   "milestones": [
     {
       "id": "S0",
@@ -309,15 +310,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.338",
-    "contract_revision": 350,
+    "edition": "0.1-draft.339",
+    "contract_revision": 351,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8",
+    "reviewed_core_revision": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -855,7 +856,7 @@
     "guide": "surface/tests/resources/scalar-reference-residents/QUALIFIED.md",
     "receipt_directory": ".research-cache/evidence/scalar-reference-residents-linux-20261120-local",
     "next": [
-      "The bytes facade supply adoption landed under the byteProviderLeafDAG profile (S-MODULE-010 extension). Remaining within Surface ownership: the search facade stays deferred by decision (its Words provider-graph profile needs separate review per the Sol ruling), and the owned_hash_map entry procedures need the outcome-shape decision posted on the board (named-sum Result payloads vs package migration) before the wordViews binder work can land. Both gates are with Jeff's team; no further unilateral surface slices are planned."
+      "The hashmap entry procedures landed through the Sol-directed flat-outcome ruling and the wordViews reference adapter (S-LIBRARY-043). Remaining within Surface ownership: nothing unilateral - the search facade stays deferred by decision, and the remaining Core-transport questions (nested named-sum Result payloads, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination."
     ],
     "previous_checkpoint": {
       "guide": "surface/tests/stdlib/hashmap/QUALIFIED.md",
@@ -953,6 +954,14 @@
       "focused_methods": 29,
       "reference_observations": 12,
       "native_observations": 24
+    },
+    "latest_hashmap_remove_entry": {
+      "status": "qualified",
+      "implementation_revision": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
+      "guide": "surface/tests/stdlib/hashmap-remove-entry/QUALIFIED.md",
+      "focused_methods": 10,
+      "reference_observations": 12,
+      "native_observations": 36
     }
   },
   "history": {

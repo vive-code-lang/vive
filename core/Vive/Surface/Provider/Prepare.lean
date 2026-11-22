@@ -87,6 +87,7 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
   let fs := p.formals.toArray
   unless fs.all (!hasLoan ·) do throw s!"{callee}: ordinary owners cannot carry a loan dependency"
   let mut ownerViews := #[]
+  let mut wordViews := #[]
   let mut retained : Std.HashSet String := {}
   let mut args : Array (String × Core.Ty) := #[]
   for ((name,t),mode) in sig.params.zip sig.modes do
@@ -101,6 +102,14 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
         unless (mode == .edit || mode == .view) && f.ok && f.err do throw s!"{callee}: inconsistent owner access"
         retained := retained.insert f.name
       args := args.push (f.name,expected)
+    else if let some idx := fs.findIdx? (fun f => carrier == .word && f.entry && f.name == name && f.ty == .ref .word) then
+      let f := fs[idx]!
+      unless explicit && mode == .value && f.ok && f.err && sig.params.size == 2 &&
+          (sig.params.zip sig.modes).any (fun ((_,ty),access) => env.isResource ty && access == .edit) do
+        throw s!"{callee}: copied '{name}' requires a retained reference with an edit owner"
+      args := args.push (name,f.ty)
+      wordViews := wordViews.push idx
+      retained := retained.insert name
     else
       args := args.push (name,carrier)
       if carrier != .word then
@@ -148,7 +157,7 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
         unless (fs[k]?).any (·.ty == ty) do throw s!"{callee}: incorrect exit carrier for {t}"
         outputs := outputs.push k
       pure ({outputs} : EdgePlan)
-  return {callee,formals := fs,inputs := indices,ownerViews,ok := ← oneEdge true okTs,err := ← oneEdge false errTs}
+  return {callee,formals := fs,inputs := indices,ownerViews,wordViews,ok := ← oneEdge true okTs,err := ← oneEdge false errTs}
 
 private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl)
     (fn : FunctionDecl) (sig : FunctionType) : Except String CallPlan := do

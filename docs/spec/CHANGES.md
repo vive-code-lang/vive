@@ -1,5 +1,18 @@
 # Specification changes
 
+## Draft 339 / contract 351 - checked hashmap entry procedures
+
+S-LIBRARY-043 adds `std.hashmap.remove_entry` and `std.hashmap.take_entry`
+returning the stored key and value through the flat Removal named outcome
+(Ok first, Err(Empty) second). remove_entry adapts one copied scalar value
+onto one loan-free retained ref<word> formal of an edit-owner provider
+operation; the emitter copies the value into a call-scoped home and closes
+reference and home on both edges before any Source arm. take_entry binds
+through the plain word path. Neither procedure allocates; the map is
+retained on refusal. The adopted bindings add no Core or ABI requirement.
+The [qualification](../../surface/tests/stdlib/hashmap-remove-entry/QUALIFIED.md)
+records the separate baseline and focused checks.
+
 ## Draft 338 / contract 350 - provider-backed bytes comparison
 
 S-LIBRARY-042 adds `std.bytes.equal` and `std.bytes.compare` through private
@@ -6134,3 +6147,5 @@ Interface review at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`: Review checked d
 Interface review at `4065280726577262dfea96208d6af766150d0e2b`: Review checked deque remainder verbs via the retained ring frames
 
 Interface review at `f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8`: Review provider-backed bytes comparison via the private prototype pattern
+
+Interface review at `376eccd5a19bb69f4d82ddc63f15bd08164c4142`: Review checked hashmap entry procedures via the flat Removal outcome and the wordViews adapter
