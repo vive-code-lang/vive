@@ -1602,5 +1602,30 @@
     "standalone_Core_products_byte_identical": true,
     "scope": "No repeated full/native gate claimed; inherited peer production-lift and boundary tests retain their own qualification."
   },
-  "updated_at": "2026-11-21"
+  "updated_at": "2026-11-21",
+  "facade_dispositions": {
+    "hashmap": "15 members exposed; complete",
+    "deque": {
+      "exposed": 21,
+      "complete": true,
+      "unexposed_core_members": {
+        "is_empty": "deferred: duplicate of len==0; needs a Words profile decision",
+        "append": "deferred: requires the two-edit-owner pattern (non-pub impl + pub wrapper), same as vector.append; ready for a follow-up slice",
+        "split_off": "exposed; the facade binds deque_split_off[word]",
+        "resize_words": "deferred: word-specialized resize; real refusals on read/reserve/put; needs a bounded slice",
+        "entry_ticket_family": "deferred: requires owner-carrying sealed variant transport (Core-transport question)",
+        "iterator_family": "deferred: requires anchored projection transport (Core-transport question)",
+        "drain_family": "deferred: requires owner-transition transport (Core-transport question)",
+        "filter_family": "deferred: requires scanner resource transport (Core-transport question)",
+        "shrink_to/shrink_to_fit": "deferred: deque_shrink.vive sits outside the supplied --core-library graph"
+      }
+    },
+    "vector": "23 members exposed; complete",
+    "bytes": "4 members exposed (fill, reverse, equal, compare); complete",
+    "search": "4 members exposed (lower, upper, find, bounds); complete",
+    "utf8": "2 members exposed (validate, valid); view-only complete; owned-Text frontier blocked by the missing Core release procedure",
+    "words": "no Core provider for total/count/find; self-contained",
+    "be/le": "no admissible Core providers (width/offset mismatches); self-contained",
+    "order": "no admissible Core providers (self-contained generic Source); complete"
+  }
 }
