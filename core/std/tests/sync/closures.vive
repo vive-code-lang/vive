@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module workers;
+type Seed = word;
 
-pub fn compute(seed:word) -> total:word {
+pub fn compute(seed:Seed) -> total:word {
     let left:word = 0;
     let right:word = 0;
     let first = fn() -> out:word {

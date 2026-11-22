@@ -10,7 +10,7 @@ structure RecordShape where
   fields : List (String × String)
   alternatives : Std.HashMap String (List (String × String)) := {}
   hostName : Option String := none
-  integerAlias : Bool := false
+  scalarAlias : Option Core.Ty := none
   indexed : Option (String × String) := none
   anchored : Bool := false
   deriving Inhabited
@@ -44,9 +44,15 @@ private def RecordShape.bind (shape : RecordShape) (args : List String) :
   for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
   return {shape with fields := ← fields shape.fields, parameters := [], alternatives}
 
+def RecordShapes.scalar? (shapes : RecordShapes) (ty : String) : Option Core.Ty := do
+  let t ← (Core.parseTy [] ty).toOption
+  if t.isScalar then return t
+  let .named name _ := t | none
+  shapes[name]?.bind (·.scalarAlias)
+
 def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
   ty != "word" && ((Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
-    shapes[ty]?.any (·.integerAlias))
+    shapes[ty]?.any (fun s => s.scalarAlias.any (fun t => t matches .integer _ | .octet)))
 
 /-- A typed index yields a copied resident. A shared reference inherits
     the indexed representation of its target. -/
@@ -72,8 +78,8 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     let .ok (target,args) := Core.typeApplication rhs | return shapes
     if let some item := shapes.indexed? rhs then
       return shapes.insert alias {parameters := params, fields := [], indexed := some item}
-    if (Core.IntRep.ofName? target).isSome || target == "range" then
-      return shapes.insert alias {parameters := params, fields := [], integerAlias := true}
+    if let some scalar := (Core.parseTy params rhs).toOption.filter (·.isScalar) then
+      return shapes.insert alias {parameters := params, fields := [], scalarAlias := some scalar}
     let some shape := shapes[target]? | return shapes
     let .ok resolved := shape.bind args | return shapes
     return shapes.insert alias {resolved with parameters := params}

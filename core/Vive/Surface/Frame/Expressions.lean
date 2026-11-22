@@ -332,12 +332,12 @@ private def constructorType? (shapes : RecordShapes) (types : TypeNames) (name :
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
       if let some shape := shapes[record]? then
         if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias && shape.indexed.isNone && types.resolve name == record then
+        if shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone && types.resolve name == record then
           return (ty,none)
   let name := types.resolve name
   let .ok (record,_) := Core.typeApplication name | none
   let shape ← shapes[record]?
-  guard (shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias && shape.indexed.isNone)
+  guard (shape.alternatives.isEmpty && shape.hostName.isNone && shape.scalarAlias.isNone && shape.indexed.isNone)
   return (name,none)
 
 /-- Resolve the source of a transfer. Moving a sole field consumes its
