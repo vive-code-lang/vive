@@ -481,10 +481,9 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
 def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     (qualifier := "") : Except String LogicalExits := do
   let procedure := h.declaration.procedure.get!
-  let scalar := fun ty => ["word","bool"].contains ty || shapes.fixedInteger ty
   let claimed := h.inputs.filter (·.mode == "take")
   let cleanup := fun (fields : List String) =>
-    claimed.filter (fun p => scalar p.ty && !fields.contains p.name) |>.map (·.name)
+    claimed.filter (fun p => !fields.contains p.name) |>.map (·.name)
   let floatParam ← if procedure.name.contains ':' then do
     let d ← Core.declaredProc procedure.name
     pure (if d.floatFamily then d.params.head? else none)
@@ -494,7 +493,7 @@ def Header.exits (h : Header) (arithmetic : WordArithmetic := .checked)
     arithmetic, success := h.outputs.map (·.name), failure := h.failure
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     declaration := h.declaration.header
-    readOnly := (h.inputs.filter fun p => p.mode.isEmpty && scalar p.ty).map (·.name)
+    readOnly := (h.inputs.filter fun p => p.mode.isEmpty).map (·.name)
   }
 
 def Header.expressionBody (h : Header) (path : String) : Except String (Array Token) := do

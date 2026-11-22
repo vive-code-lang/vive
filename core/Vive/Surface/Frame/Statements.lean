@@ -360,8 +360,20 @@ private def procedureStatement? (head : Token) : Compile Bool := do
     expect ";"
   return true
 
+/-- Resolve implicit scalar modes after imported aliases and local formals
+    are available, for both top-level functions and closure bodies. -/
+private def scalarModes (s : State) (l : LogicalExits) : LogicalExits :=
+  let scalar := fun n =>
+    let ty := s.types.getD n ""
+    ["word","bool"].contains ty || s.shapes.fixedInteger ty
+  {l with readOnly := l.readOnly.filter scalar
+          clearSuccess := l.clearSuccess.filter scalar
+          clearFailure := l.clearFailure.filter scalar}
+
 private def compileBody (contents : Compile Unit) : Compile Unit := do
-  let logical := (← get).logical
+  let s ← get
+  let logical := s.logical.map (scalarModes s)
+  modify fun st => {st with logical}
   let start := (← peek).toSite
   if logical.any (fun l => !l.clearFailure.isEmpty) then
     let label ← freshLabel
