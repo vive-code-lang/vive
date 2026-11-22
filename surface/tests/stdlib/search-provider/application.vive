@@ -1,0 +1,82 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module search_provider_client;
+import std.search as s;
+
+pub domain Mode=0..4;
+pub domain Tag=0..1;
+
+// The entry publishes one flat Complete tuple of three payload words; the
+// harness prepends the Complete variant tag, so every successful row observes
+// exactly four words. Refused geometry publishes no words. Payload meanings
+// are fixed per mode:
+//
+//   mode 0: (bounds tag, lower, upper)        from s.bounds on the root
+//   mode 1: (find tag, find pos, member tag)  from s.find beside the s.lower
+//           and s.upper members on the root
+//   mode 2: (bounds tag, lower, upper)        from s.bounds on the child
+//   mode 3: (find tag, find pos, member tag)  from s.find beside the s.lower
+//           and s.upper members on the child
+//   mode 4: (bounds tag, lower, upper)        from the s.lower and s.upper
+//           members on the empty child
+//
+// Bounds tags follow the std.search.Bounds order (Missing=0, Found=1); the
+// member tag repeats the same half-open membership rule, Found exactly when
+// lower<upper. Find tags follow the std.search.Search order (Ok=0, Err=1) and
+// the find pos is the Ok first-equal index or the Err insertion index.
+pub sum Report { Complete(Tag,s.Index,s.Index), Unexpected }
+
+pub run(view input:Words,mode:Mode,key:s.Value,first:s.Index,last:s.Index)->Report {
+  if mode==0 {
+    // s.bounds over the direct readonly root. Hit rows publish Found with the
+    // span-relative first-not-less and first-greater indices; miss rows
+    // publish Missing with the shared insertion index.
+    match s.bounds(input,key) {
+      Missing(lower,upper) => { return Complete(Tag(0),lower,upper); }
+      Found(lower,upper) => { return Complete(Tag(1),lower,upper); }
+    }
+  }
+  if mode==1 {
+    // The scalar s.lower and s.upper members (whose provider Err arms are
+    // unreachable for this checked binding) beside s.find over the direct
+    // root. The member tag repeats the membership rule, so the frozen rows
+    // pin the three-way agreement: find Ok exactly when lower<upper, and the
+    // find pos equals the lower member in both the Ok and the Err arm.
+    lower:=s.lower(input,key);
+    upper:=s.upper(input,key);
+    tag:Tag:=0;
+    if lower<upper { tag=Tag(1); }
+    match s.find(input,key) {
+      Ok(pos) => { return Complete(Tag(0),pos,s.Index(tag)); }
+      Err(pos) => { return Complete(Tag(1),pos,s.Index(tag)); }
+    }
+  }
+  if mode==2 {
+    // s.bounds over the checked half-open child input[first..last], with
+    // span-relative indices. This mode also carries the refused-geometry rows
+    // (first>last or last beyond the root length): the checked child
+    // construction refuses the export, which publishes no words.
+    match s.bounds(input[first..last],key) {
+      Missing(lower,upper) => { return Complete(Tag(0),lower,upper); }
+      Found(lower,upper) => { return Complete(Tag(1),lower,upper); }
+    }
+  }
+  if mode==3 {
+    // The three-way member agreement over the checked half-open child.
+    lower:=s.lower(input[first..last],key);
+    upper:=s.upper(input[first..last],key);
+    tag:Tag:=0;
+    if lower<upper { tag=Tag(1); }
+    match s.find(input[first..last],key) {
+      Ok(pos) => { return Complete(Tag(0),pos,s.Index(tag)); }
+      Err(pos) => { return Complete(Tag(1),pos,s.Index(tag)); }
+    }
+  }
+  // Mode 4: the scalar members over the empty child (first==last), which
+  // always publish Missing(0,0); the mode exists to freeze the members'
+  // unreachable Err arms on an empty span beside the mode-2 s.bounds route.
+  lower:=s.lower(input[first..last],key);
+  upper:=s.upper(input[first..last],key);
+  tag:Tag:=0;
+  if lower<upper { tag=Tag(1); }
+  return Complete(tag,lower,upper);
+}

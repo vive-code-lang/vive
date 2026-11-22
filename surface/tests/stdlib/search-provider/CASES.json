@@ -1,0 +1,2642 @@
+{
+  "schema": "stdlib-search-provider-cases-1",
+  "classification": "independent manual literal answers frozen before execution; hand-derived from core/std/search.vive, the adopted facade and the frozen client, never from a runtime observation",
+  "source": "application.vive",
+  "library": "surface/std/search.vive",
+  "provider": "core/std/search.vive",
+  "facade_adoption": "9d75688d737e4b009cd89a5443bd05fa99c877bf",
+  "reference": "surface/tests/libraries/word-spans/SpanReference.lean",
+  "harness": "surface/tests/cross_layer/word_tape.py",
+  "native_symbol": "vive_word_tape",
+  "entry": "run",
+  "mode_map": {
+    "0": "s.bounds on the direct root -> (bounds tag, lower, upper)",
+    "1": "s.lower/s.upper members beside s.find on the root -> (find tag, find pos, member tag)",
+    "2": "s.bounds on the checked child input[first..last] -> (bounds tag, lower, upper); refused-geometry rows publish no words",
+    "3": "s.lower/s.upper members beside s.find on the child -> (find tag, find pos, member tag)",
+    "4": "s.lower/s.upper members on the empty child -> (bounds tag, lower, upper)"
+  },
+  "tag_order": {
+    "bounds": "Missing=0, Found=1 (std.search.Bounds declaration order)",
+    "find": "Ok=0, Err=1 (std.search.Search declaration order)"
+  },
+  "find_derivation": "Found rows reuse the frozen lower index as the Search.Ok first-equal index; missing rows reuse it as the Search.Err insertion index; the find tag is the bounds tag inverted (Found exactly when lower<upper on a sorted span). No new numerical holdouts: every published index is a reused frozen index.",
+  "reused_packet": {
+    "origin": {
+      "path": "surface/tests/algorithms/word-search/CASES.json",
+      "revision": "c269f2a1382e64b73eafaf39dcb7816d66ac4e86",
+      "blob": "cfbcde6e5dcda6aa434ad9b09762d442d500614a",
+      "histories": 16
+    },
+    "intermediate": {
+      "path": "surface/tests/stdlib/search/CASES.json",
+      "revision": "9d75688d737e4b009cd89a5443bd05fa99c877bf",
+      "blob": "6cb8858d1bcd39a62215aeaf529bc4e53fe7ac59",
+      "windows": 8
+    },
+    "policy": "All 16 original literal histories and all 8 window geometries are reused exactly: same backing words, spans, child geometry and keys. The bounds rows republish the frozen (tag, lower, upper) tuples; the find rows project them through the ruling."
+  },
+  "canary_policy": "The word-tape harness brackets every backing with the frozen prefix [0x123456789abcdef0, 0xfedcba9876543210] and suffix [0xa5a5a5a5a5a5a5a5]; refused rows leave the four output slots at the 0xeb0900febcfd0000+i sentinels.",
+  "cases": [
+    {
+      "id": "B01-empty-bounds",
+      "mode": 0,
+      "reused_id": "B01-empty",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 0, 0) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "B01-empty-find",
+      "mode": 1,
+      "reused_id": "B01-empty",
+      "backing": [],
+      "begin": 0,
+      "end": 0,
+      "inputs": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(0); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "B02-single-zero-bounds",
+      "mode": 0,
+      "reused_id": "B02-single-zero",
+      "backing": [
+        0
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 0, 1) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "B02-single-zero-find",
+      "mode": 1,
+      "reused_id": "B02-single-zero",
+      "backing": [
+        0
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1,
+        0,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(0); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        1
+      ]
+    },
+    {
+      "id": "B03-after-zero-bounds",
+      "mode": 0,
+      "reused_id": "B03-after-zero",
+      "backing": [
+        0
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        1,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 1, 1) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "B03-after-zero-find",
+      "mode": 1,
+      "reused_id": "B03-after-zero",
+      "backing": [
+        0
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1,
+        1,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(1); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "B04-before-single-bounds",
+      "mode": 0,
+      "reused_id": "B04-before-single",
+      "backing": [
+        3
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 0, 0) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          3,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "B04-before-single-find",
+      "mode": 1,
+      "reused_id": "B04-before-single",
+      "backing": [
+        3
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(0); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          3,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "B05-after-single-bounds",
+      "mode": 0,
+      "reused_id": "B05-after-single",
+      "backing": [
+        3
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        0,
+        4,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 1, 1) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          3,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "B05-after-single-find",
+      "mode": 1,
+      "reused_id": "B05-after-single",
+      "backing": [
+        3
+      ],
+      "begin": 0,
+      "end": 1,
+      "inputs": [
+        1,
+        4,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(1); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          3,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "B06-duplicate-run-bounds",
+      "mode": 0,
+      "reused_id": "B06-duplicate-run",
+      "backing": [
+        1,
+        3,
+        3,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        0,
+        3,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 1, 4) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          4
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          4
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          3,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "B06-duplicate-run-find",
+      "mode": 1,
+      "reused_id": "B06-duplicate-run",
+      "backing": [
+        1,
+        3,
+        3,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        1,
+        3,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(1); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          3,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "B07-interior-miss-bounds",
+      "mode": 0,
+      "reused_id": "B07-interior-miss",
+      "backing": [
+        1,
+        3,
+        3,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        0,
+        2,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 1, 1) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          3,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "B07-interior-miss-find",
+      "mode": 1,
+      "reused_id": "B07-interior-miss",
+      "backing": [
+        1,
+        3,
+        3,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        1,
+        2,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(1); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          3,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "B08-after-run-bounds",
+      "mode": 0,
+      "reused_id": "B08-after-run",
+      "backing": [
+        1,
+        3,
+        3,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        0,
+        10,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 5, 5) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          5,
+          5
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          5,
+          5
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          3,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        5,
+        5
+      ]
+    },
+    {
+      "id": "B08-after-run-find",
+      "mode": 1,
+      "reused_id": "B08-after-run",
+      "backing": [
+        1,
+        3,
+        3,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        1,
+        10,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(5); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          5,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          5,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          3,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        5,
+        5
+      ]
+    },
+    {
+      "id": "B09-high-bit-bounds",
+      "mode": 0,
+      "reused_id": "B09-high-bit",
+      "backing": [
+        0,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        0,
+        9223372036854775808,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 1, 2) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          2
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          2
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          9223372036854775808,
+          18446744073709551615,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "B09-high-bit-find",
+      "mode": 1,
+      "reused_id": "B09-high-bit",
+      "backing": [
+        0,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        9223372036854775808,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(1); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          9223372036854775808,
+          18446744073709551615,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        2
+      ]
+    },
+    {
+      "id": "B10-maximal-bounds",
+      "mode": 0,
+      "reused_id": "B10-maximal",
+      "backing": [
+        0,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 2, 3) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          9223372036854775808,
+          18446744073709551615,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "B10-maximal-find",
+      "mode": 1,
+      "reused_id": "B10-maximal",
+      "backing": [
+        0,
+        9223372036854775808,
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        1,
+        18446744073709551615,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(2); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          2,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          2,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          9223372036854775808,
+          18446744073709551615,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "B11-all-maximal-bounds",
+      "mode": 0,
+      "reused_id": "B11-all-maximal",
+      "backing": [
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        0,
+        18446744073709551615,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 0, 2) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          2
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          2
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          18446744073709551615,
+          18446744073709551615,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        2
+      ]
+    },
+    {
+      "id": "B11-all-maximal-find",
+      "mode": 1,
+      "reused_id": "B11-all-maximal",
+      "backing": [
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "begin": 0,
+      "end": 2,
+      "inputs": [
+        1,
+        18446744073709551615,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(0); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          18446744073709551615,
+          18446744073709551615,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        2
+      ]
+    },
+    {
+      "id": "B12-even-length-bounds",
+      "mode": 0,
+      "reused_id": "B12-even-length",
+      "backing": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        0,
+        6,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 2, 3) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          2,
+          4,
+          6,
+          8,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "B12-even-length-find",
+      "mode": 1,
+      "reused_id": "B12-even-length",
+      "backing": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        1,
+        6,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(2); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          2,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          2,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          2,
+          4,
+          6,
+          8,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "B13-between-even-bounds",
+      "mode": 0,
+      "reused_id": "B13-between-even",
+      "backing": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 2, 2) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          2,
+          2
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          2,
+          2
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          2,
+          4,
+          6,
+          8,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        2,
+        2
+      ]
+    },
+    {
+      "id": "B13-between-even-find",
+      "mode": 1,
+      "reused_id": "B13-between-even",
+      "backing": [
+        2,
+        4,
+        6,
+        8
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        1,
+        5,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(2); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          2,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          2,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          2,
+          4,
+          6,
+          8,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        2,
+        2
+      ]
+    },
+    {
+      "id": "B14-host-origin-bounds",
+      "mode": 0,
+      "reused_id": "B14-host-origin",
+      "backing": [
+        999,
+        1,
+        3,
+        3,
+        9,
+        999
+      ],
+      "begin": 1,
+      "end": 5,
+      "inputs": [
+        0,
+        3,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 1, 3) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          999,
+          1,
+          3,
+          3,
+          9,
+          999,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "B14-host-origin-find",
+      "mode": 1,
+      "reused_id": "B14-host-origin",
+      "backing": [
+        999,
+        1,
+        3,
+        3,
+        9,
+        999
+      ],
+      "begin": 1,
+      "end": 5,
+      "inputs": [
+        1,
+        3,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(1); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          999,
+          1,
+          3,
+          3,
+          9,
+          999,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "B15-empty-host-origin-bounds",
+      "mode": 0,
+      "reused_id": "B15-empty-host-origin",
+      "backing": [
+        9,
+        8,
+        7
+      ],
+      "begin": 2,
+      "end": 2,
+      "inputs": [
+        0,
+        5,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (0, 0, 0) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          9,
+          8,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "B15-empty-host-origin-find",
+      "mode": 1,
+      "reused_id": "B15-empty-host-origin",
+      "backing": [
+        9,
+        8,
+        7
+      ],
+      "begin": 2,
+      "end": 2,
+      "inputs": [
+        1,
+        5,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Missing -> Search.Err(0); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          9,
+          8,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "B16-all-equal-bounds",
+      "mode": 0,
+      "reused_id": "B16-all-equal",
+      "backing": [
+        7,
+        7,
+        7,
+        7
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        0,
+        7,
+        0,
+        0
+      ],
+      "note": "mode 0 republishes the reused bounds outcome (1, 0, 4) through s.bounds",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          4
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          4
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          7,
+          7,
+          7,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        4
+      ]
+    },
+    {
+      "id": "B16-all-equal-find",
+      "mode": 1,
+      "reused_id": "B16-all-equal",
+      "backing": [
+        7,
+        7,
+        7,
+        7
+      ],
+      "begin": 0,
+      "end": 4,
+      "inputs": [
+        1,
+        7,
+        0,
+        0
+      ],
+      "note": "mode 1 find row: Found -> Search.Ok(0); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          7,
+          7,
+          7,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        4
+      ]
+    },
+    {
+      "id": "window-duplicates-bounds",
+      "mode": 2,
+      "reused_id": "window-duplicates",
+      "backing": [
+        99,
+        1,
+        3,
+        3,
+        9,
+        0
+      ],
+      "begin": 0,
+      "end": 6,
+      "inputs": [
+        2,
+        3,
+        1,
+        5
+      ],
+      "note": "mode 2 republishes the reused child bounds outcome (1, 1, 3) through s.bounds on input[1..5]",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          3
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          99,
+          1,
+          3,
+          3,
+          9,
+          0,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "window-duplicates-find",
+      "mode": 3,
+      "reused_id": "window-duplicates",
+      "backing": [
+        99,
+        1,
+        3,
+        3,
+        9,
+        0
+      ],
+      "begin": 0,
+      "end": 6,
+      "inputs": [
+        3,
+        3,
+        1,
+        5
+      ],
+      "note": "mode 3 find row over the child: Found -> Search.Ok(1); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          99,
+          1,
+          3,
+          3,
+          9,
+          0,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        1,
+        3
+      ]
+    },
+    {
+      "id": "window-host-origin-bounds",
+      "mode": 2,
+      "reused_id": "window-host-origin",
+      "backing": [
+        1000,
+        99,
+        1,
+        3,
+        3,
+        9,
+        0,
+        1000
+      ],
+      "begin": 1,
+      "end": 7,
+      "inputs": [
+        2,
+        2,
+        1,
+        5
+      ],
+      "note": "mode 2 republishes the reused child bounds outcome (0, 1, 1) through s.bounds on input[1..5]",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          1,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1000,
+          99,
+          1,
+          3,
+          3,
+          9,
+          0,
+          1000,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "window-host-origin-find",
+      "mode": 3,
+      "reused_id": "window-host-origin",
+      "backing": [
+        1000,
+        99,
+        1,
+        3,
+        3,
+        9,
+        0,
+        1000
+      ],
+      "begin": 1,
+      "end": 7,
+      "inputs": [
+        3,
+        2,
+        1,
+        5
+      ],
+      "note": "mode 3 find row over the child: Missing -> Search.Err(1); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1000,
+          99,
+          1,
+          3,
+          3,
+          9,
+          0,
+          1000,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        1,
+        1
+      ]
+    },
+    {
+      "id": "window-empty-bounds",
+      "mode": 2,
+      "reused_id": "window-empty",
+      "backing": [
+        9,
+        8,
+        7
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        5,
+        1,
+        1
+      ],
+      "note": "mode 2 republishes the reused child bounds outcome (0, 0, 0) through s.bounds on input[1..1]",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          9,
+          8,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "window-empty-find",
+      "mode": 3,
+      "reused_id": "window-empty",
+      "backing": [
+        9,
+        8,
+        7
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        3,
+        5,
+        1,
+        1
+      ],
+      "note": "mode 3 find row over the child: Missing -> Search.Err(0); Ok=0/Err=1 tag order; member tag 0",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          9,
+          8,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "window-empty-members",
+      "mode": 4,
+      "reused_id": "window-empty",
+      "backing": [
+        9,
+        8,
+        7
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        4,
+        5,
+        1,
+        1
+      ],
+      "note": "mode 4 scalar members on the empty child publish Missing(0,0); the provider Err arms are unreachable",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          9,
+          8,
+          7,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "window-reversed-refused",
+      "mode": 2,
+      "reused_id": "window-reversed",
+      "backing": [
+        1,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        7,
+        2,
+        1
+      ],
+      "note": "mode 2 refused geometry: the checked child input[2..1] refuses the export and publishes no words",
+      "reference_expected": {
+        "ok": false,
+        "words": [],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": false,
+        "raw_outputs": [
+          16936068967795851264,
+          16936068967795851265,
+          16936068967795851266,
+          16936068967795851267
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": null
+    },
+    {
+      "id": "window-outside-refused",
+      "mode": 2,
+      "reused_id": "window-outside",
+      "backing": [
+        1,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        7,
+        0,
+        4
+      ],
+      "note": "mode 2 refused geometry: the checked child input[0..4] refuses the export and publishes no words",
+      "reference_expected": {
+        "ok": false,
+        "words": [],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": false,
+        "raw_outputs": [
+          16936068967795851264,
+          16936068967795851265,
+          16936068967795851266,
+          16936068967795851267
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": null
+    },
+    {
+      "id": "window-maximal-bounds",
+      "mode": 2,
+      "reused_id": "window-maximal",
+      "backing": [
+        7,
+        0,
+        9223372036854775808,
+        18446744073709551615,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        2,
+        18446744073709551615,
+        1,
+        4
+      ],
+      "note": "mode 2 republishes the reused child bounds outcome (1, 2, 3) through s.bounds on input[1..4]",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          7,
+          0,
+          9223372036854775808,
+          18446744073709551615,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "window-maximal-find",
+      "mode": 3,
+      "reused_id": "window-maximal",
+      "backing": [
+        7,
+        0,
+        9223372036854775808,
+        18446744073709551615,
+        9
+      ],
+      "begin": 0,
+      "end": 5,
+      "inputs": [
+        3,
+        18446744073709551615,
+        1,
+        4
+      ],
+      "note": "mode 3 find row over the child: Found -> Search.Ok(2); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          2,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          2,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          7,
+          0,
+          9223372036854775808,
+          18446744073709551615,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "id": "window-large-range-refused",
+      "mode": 2,
+      "reused_id": "window-large-range",
+      "backing": [
+        1,
+        3,
+        9
+      ],
+      "begin": 0,
+      "end": 3,
+      "inputs": [
+        2,
+        7,
+        18446744073709551615,
+        18446744073709551615
+      ],
+      "note": "mode 2 refused geometry: the checked child input[18446744073709551615..18446744073709551615] refuses the export and publishes no words",
+      "reference_expected": {
+        "ok": false,
+        "words": [],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": false,
+        "raw_outputs": [
+          16936068967795851264,
+          16936068967795851265,
+          16936068967795851266,
+          16936068967795851267
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          1,
+          3,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": null
+    },
+    {
+      "id": "window-all-equal-bounds",
+      "mode": 2,
+      "reused_id": "window-all-equal",
+      "backing": [
+        0,
+        7,
+        7,
+        7,
+        7,
+        9
+      ],
+      "begin": 0,
+      "end": 6,
+      "inputs": [
+        2,
+        7,
+        1,
+        5
+      ],
+      "note": "mode 2 republishes the reused child bounds outcome (1, 0, 4) through s.bounds on input[1..5]",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          0,
+          4
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          0,
+          4
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          7,
+          7,
+          7,
+          7,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        4
+      ]
+    },
+    {
+      "id": "window-all-equal-find",
+      "mode": 3,
+      "reused_id": "window-all-equal",
+      "backing": [
+        0,
+        7,
+        7,
+        7,
+        7,
+        9
+      ],
+      "begin": 0,
+      "end": 6,
+      "inputs": [
+        3,
+        7,
+        1,
+        5
+      ],
+      "note": "mode 3 find row over the child: Found -> Search.Ok(0); Ok=0/Err=1 tag order; member tag 1",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "fault": null,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0,
+        "byte_regions": []
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          1
+        ],
+        "backing": [
+          1311768467463790320,
+          18364758544493064720,
+          0,
+          7,
+          7,
+          7,
+          7,
+          9,
+          11936128518282651045
+        ]
+      },
+      "reused_bounds": [
+        1,
+        0,
+        4
+      ]
+    }
+  ],
+  "limits": "Ordinary explicitly vendored Source module over the adopted provider-backed facade; no compiler, Core operation, ABI or search-path change beyond the committed facade adoption. Sorted-unsigned-input precondition applies to the selected span only. No sortedness proof, native theorem, performance or whole-agent claim."
+}
