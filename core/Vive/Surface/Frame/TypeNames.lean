@@ -83,6 +83,7 @@ def declaration (env : TypeNames) (d : Source.Declaration) : Source.Declaration 
     let newName := env.getD name name ++ raw.drop name.length
     let rest := match kind, tail with
       | "type",["=",rhs] => ["=",types.resolve rhs]
+      | "record",["dynamic",spec] => ["dynamic",types.call spec]
       | _,"anchored" :: root :: fields => "anchored" :: types.resolve root :: fields.map types.slot
       | _,fields => fields.map types.slot
     let header := words.take (words.length-tail.length-1) ++ newName :: rest

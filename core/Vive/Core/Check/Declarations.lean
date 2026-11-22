@@ -208,6 +208,16 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
     if let some a := r.allocator then
       unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
         throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"
+    if !r.vtable.isEmpty then
+      unique "interface member" (r.vtable.map Prod.fst)
+      for (member,slots) in r.vtable do
+        unless Identifier.valid member do throw s!"invalid open interface method name '{member}'"
+        for (ty,live) in slots do
+          if ty.isBorrowed && !live then throw s!"'{member}': foreign loans must remain live on both exits"
+          let obj := match ty with | .ref e | .slice e => e | t => t
+          unless ty.isByteView do
+            validTy p [] false obj
+            discard <| ObjectShape.ofType records obj
     if r.reprC then
       if r.isPrivate || r.isScoped || r.isResource then
         throw s!"'{r.name}': repr C requires a public ordinary product"

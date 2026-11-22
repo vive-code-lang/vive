@@ -62,7 +62,7 @@ def checkExternalProviders (units : List ExportNames) : Result Unit := do
 
 /-- Several individually admitted roots must also agree on the names and
     provider declarations that share file scope in the host translation unit. -/
-private def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Result String := do
+def localHeader (units : List ExportNames) (hostPrototypes : Bool) : Result String := do
   let symbols := units.map (·.symbol)
   unless (Std.HashSet.ofList symbols).size == symbols.length do throw "local export symbols must be distinct"
   let stems := symbols.map embeddedPrefix

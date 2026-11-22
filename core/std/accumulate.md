@@ -64,6 +64,17 @@ indented declarations, two implementations, overflow refusal and a borrowed
 result. From the repository root run `python3 core/tests/integration/callable/check.py`
 after building `vive` and `nativeC` under `core/`.
 
+## Borrowing an open interface
+
+For shared receivers with scoped C-compatible methods, a declaration
+such as `pub dynamic Decoder = Decode<word>;` leaves the choice of
+implementation to the host. Each `ref<Decoder>` borrows state and a
+shared table of typed functions. The host can load the table from a
+separately compiled plugin. See the [Vive plugin and its C
+client](../tests/integration/open_interface/README.md) for the export
+command, lifetime and trust obligations. To return a borrowed value
+or consume the receiver, use static dispatch or a closed variant.
+
 ## Lexical closures
 
 ```vive

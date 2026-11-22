@@ -13,6 +13,7 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
     | .array n e => pure ("typedef struct { " ++ l.ctype e ++ s!" data[{n}]; " ++ "} " ++ name ++ ";")
     | .named n args => do
       let some r := p.records.find? (·.name == n) | throw s!"unknown product {n}"
+      if !r.vtable.isEmpty then return interfaceDeclaration name r.vtable
       let fields := (r.fieldsAt args).zipIdx.map fun (f,i) =>
         let ty := l.ctype f.ty
         let label := if Identifier.valid f.name then f.name else Identifier.component f.name
@@ -37,7 +38,7 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
       s!"_Static_assert(sizeof({name}) == {host.size} && _Alignof({name}) == {host.alignment}, \"Rust target geometry\");"
   let .named n args := t | throw "expected nominal type"
   let some record := p.records.find? (·.name == n) | throw s!"unknown type '{n}'"
-  if record.reprC then return ← objectDeclaration p l t
+  if record.reprC || !record.vtable.isEmpty then return ← objectDeclaration p l t
   if !record.cases.isEmpty then
     let arms := record.cases.zipIdx.filterMap fun (_,tag) =>
       let fields := (record.caseFields args tag).map fun (f,i) => l.ctype f.ty ++ " f" ++ toString i ++ ";"

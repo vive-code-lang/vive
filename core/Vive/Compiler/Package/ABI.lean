@@ -104,7 +104,7 @@ def originGrants (p : Checked) : Result (Std.HashMap String (List String)) := do
   for q in p.procs do
     let grants := match q.decl.nativeLeaf with
       | some (.assembly _) => ["asm:" ++ q.decl.origin]
-      | some (.external _) | some (.ambient _) => [q.decl.origin]
+      | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
       | some (.linked w) => w.grants
       | none => []
     let storage ← if hasAllocators then allocators (q.decl.slots.map (·.ty)) else pure []

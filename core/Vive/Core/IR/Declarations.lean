@@ -206,6 +206,9 @@ structure Record where
   /-- Variant cases partition the declared fields in order. A product has no cases. -/
   cases : List (String × Nat) := []
   openCases : Bool := false
+  /-- A borrowed open interface is opaque to Vive storage. The C ABI
+      exposes these ordered callback slots through one shared table. -/
+  vtable : List (String × List (Ty × Bool)) := []
   reprC : Bool := false
   alignment : Option Nat := none
   allocator : Option StorageAllocator := none
@@ -222,7 +225,7 @@ def Record.caseFields (r : Record) (args : List Ty) (tag : Nat) : List (Field ×
 /-- A host value has no source representation. Only the declaring module can open
     private records and resources. -/
 def Record.canOpenFrom (r : Record) (origin : Option String) : Bool :=
-  !r.isHostOwned && (!(r.isPrivate || r.isResource) || origin == some r.origin)
+  !r.isHostOwned && r.vtable.isEmpty && (!(r.isPrivate || r.isResource) || origin == some r.origin)
 
 def Record.canReadFieldFrom (r : Record) (origin : Option String) (field : String) : Bool :=
   r.canOpenFrom origin || (!r.isHostOwned && r.readableFields.contains field)
@@ -476,6 +479,7 @@ structure LinkedCall extends LinkedWorker where
 inductive NativeLeaf where
   | linked (worker : LinkedCall)
   | external (symbol : String)
+  | indirect (member : String)
   | assembly (variants : List Assembly.Variant)
   | ambient (op : AmbientOp)
   deriving Repr, Inhabited
@@ -527,10 +531,10 @@ structure Proc where
 
 def Proc.foreignSymbol (p : Proc) : Option String :=
   match p.nativeLeaf with
-  | some (.external name) => some name
+  | some (.external name) | some (.indirect name) => some name
   | _ => none
 
-def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.ambient _)
+def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) | some (.indirect _) | some (.ambient _)
 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .threadSafeNoescape | .transport
 

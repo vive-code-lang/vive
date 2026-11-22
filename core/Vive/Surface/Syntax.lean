@@ -337,7 +337,7 @@ private def applicationName (root : Token) : Parse Token := do
     if x == "<" then nesting := nesting+1
     else if x == ">" then nesting := nesting-1
     else if x == ">>" then nesting := nesting-2
-    else if !Identifier.valid x && x != "," then return root
+    else if !(Identifier.valid x || x.front.isDigit || [",",".","-"].contains x) then return root
     parts := parts.push x
     pos := pos+1
     if nesting == 0 then
@@ -391,7 +391,7 @@ mutual
         else
           let root ← applicationName (← identifier)
           let mut fields := #[]
-          while ← accept "." do fields := fields.push (← identifier)
+          while ← accept "." do fields := fields.push (← applicationName (← identifier))
           if ← accept "(" then
             let name := callName root fields
             if let some calls := (← get).collectedCalls then

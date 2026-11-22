@@ -24,7 +24,7 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
     let fields := record.fieldsAt args
     if fields.any (fun f => f.ty.embedsHostOwned p.records) then
       throw s!"{t.spelling}: first host profile rejects inline opaque record fields"
-    return fields.map (·.ty)
+    return fields.map (·.ty) ++ record.vtable.flatMap (fun (_,slots) => slots.map Prod.fst)
 
 /-- Ordered postorder retains the first visit's C layout number. -/
 private def typeOrder (roots : List Ty) (dependencies : Ty → Result (List Ty)) : Result (List Ty × Bool) := do
@@ -82,7 +82,7 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
     types := declarations
   let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
   let hostViews := HostView.schema p.records types
-  let products := Std.HashSet.ofList ((p.records.filter (·.reprC)).map (·.name))
+  let products := Std.HashSet.ofList ((p.records.filter (fun r => r.reprC || !r.vtable.isEmpty)).map (·.name))
   let mut aligned : Std.HashSet Ty := {}
   for t in types do
     match t with

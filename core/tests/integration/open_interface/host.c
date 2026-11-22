@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+#include "vive_run.abi.h"
+#include "vive_scale.abi.h"
+#include "vive_direct.abi.h"
+#include <assert.h>
+#include <dlfcn.h>
+
+int main(int argc, char **argv) {
+    assert(argc == 2);
+    void *lib = dlopen(argv[1], RTLD_NOW | RTLD_LOCAL);
+    assert(lib);
+    const vive_scale_type *table = dlsym(lib, "vive_scale");
+    assert(table);
+
+    const vive_scale_state left = {.field_factor = 14};
+    const vive_scale_state right = {.field_factor = 7};
+    const vive_scale_view a = {&left, table}, b = {&right, table};
+    const uint8_t data[] = {19, 25, 0};
+    uint64_t out = 0;
+    assert(vive_run(&a, data, sizeof data, &out) && out == 42);
+    assert(vive_run(&b, data, sizeof data, &out) && out == 21);
+    assert(vive_direct(&left, data, sizeof data, &out) && out == 42);
+
+    // Refusal by the byte reader, rejection by the predicate, then overflow.
+    assert(!vive_run(&b, NULL, 0, &out) && out == 42);
+    vive_scale_state limit = {.field_factor = 2};
+    const vive_scale_view limited = {&limit, table};
+    assert(!vive_run(&limited, data, sizeof data, &out) && out == 42);
+    limit.field_factor = UINT64_MAX;
+    assert(!vive_run(&limited, data, sizeof data, &out) && out == 42);
+    return dlclose(lib);
+}

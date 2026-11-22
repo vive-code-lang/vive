@@ -87,7 +87,8 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
       let family := !b.params.isEmpty
       if family && (m.interfaceMember.isNone || b.openArity != 0) then
         throw "parameterized implementations require an interface method"
-      unless dest.params.length == b.openArity + b.params.length && !dest.isMethod && dest.nativeLeaf.isNone do
+      let admissible := dest.nativeLeaf.isNone || (m.interfaceMember.isSome && dest.nativeLeaf matches some (.indirect _))
+      unless dest.params.length == b.openArity + b.params.length && !dest.isMethod && admissible do
         if family then throw "implementation parameters must match those of its target"
         if b.openArity == 0 then throw "a binding must select an ordinary concrete procedure"
         throw "a receiver binding needs one implementation parameter per open argument"

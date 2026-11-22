@@ -37,11 +37,28 @@ def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :
   | .writeBytes => ["uint8_t *", "size_t"]
   | .callback _ => [ty]
 
+def callbackType (slots : List (Ty × Bool)) (binder := "") (ctx := "void *") : String :=
+  let args := (Foreign.callbackParams slots).flatMap fun p => foreignArguments p
+  "bool (*" ++ binder ++ ")(" ++ HostABI.cParameters (ctx :: args) ++ ")"
+
+def interfaceDeclaration (name : String) (methods : List (String × List (Ty × Bool))) : String :=
+  let table := name ++ "_vtable"
+  let fields := methods.map fun (member,slots) =>
+    "  " ++ callbackType slots ("call_" ++ member) "const void *" ++ ";"
+  -- If two generated headers disagree on slot order or type, C should
+  -- diagnose conflicting typedefs instead of silently reusing the first.
+  let shape := String.join <| methods.map fun (member,slots) =>
+    Identifier.component member ++ Identifier.component (String.join <| slots.map fun (t,live) =>
+      (if live then "i" else "o") ++ Identifier.component t.spelling)
+  let guard_ := "VV_INTERFACE_" ++ Identifier.component name ++ shape
+  String.intercalate "\n" <| ["#ifndef " ++ guard_,"#define " ++ guard_,"typedef struct {"] ++ fields ++
+    ["} " ++ table ++ ";", "typedef struct {", "  const void *state;", "  const " ++ table ++ " *vtable;",
+     "} " ++ name ++ ";", "#endif"]
+
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
     if let .callback slots := p then
-      let args := (Foreign.callbackParams slots).flatMap fun s => foreignArguments s
-      ["bool (*)(" ++ HostABI.cParameters ("void *" :: args) ++ ")", "void *"]
+      [callbackType slots, "void *"]
     else foreignArguments p symbol i)
 
 private def recordDefinitions (symbol : String) (params : List Foreign.Param) : String :=

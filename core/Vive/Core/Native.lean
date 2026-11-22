@@ -34,6 +34,7 @@ def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (Strin
   let namePrefix := l.layout.namePrefix
   let generated := Thunk.mk fun _ => l.workerFrames.zip (p.procs.map (l.symbol ·.decl.name))
   let calls ← p.procs.filterMapM fun proc => do
+    if proc.decl.nativeLeaf matches some (.indirect _) then return none
     let some symbol := proc.decl.foreignSymbol | return none
     let param := fun s => Foreign.checkedParam proc.decl s p.records
     let shape ← match proc.decl.callback with

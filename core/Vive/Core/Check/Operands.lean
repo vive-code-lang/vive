@@ -25,6 +25,7 @@ partial def Check.validType (record : String → Result Record) (params : List S
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
     let r ← record n
+    if scopedSlot && !r.vtable.isEmpty then throw s!"'{n}' requires a borrowed interface receiver"
     if r.isHostView then throw "borrowed host records require a call-scoped slot"
     unless args.length == r.params.length do throw s!"'{n}' expects {r.params.length} type arguments"
     if r.isScoped && !scopedSlot then

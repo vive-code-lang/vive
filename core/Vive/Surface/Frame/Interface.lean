@@ -73,7 +73,9 @@ private def implementation (file : Option String) : Parse Source.Declaration := 
 private def dynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
   let name ← Surface.identifier
   Surface.expect "="
-  let contract ← parseWord ["{"]
+  let contract ← parseWord ["{",";"]
+  let shared : Source.Declaration := {header := line file name (vis ++ ["record",name.text,"dynamic",contract])}
+  if ← Surface.accept ";" then return #[shared]
   Surface.expect "{"
   let mut cases := #[]
   while !(← Surface.accept "}") do
@@ -82,6 +84,7 @@ private def dynamic (file : Option String) (vis : List String) : Parse (Array So
     let ty ← parseWord [",",";","}"]
     cases := cases.push (line file tag [tag.text,ty])
     if (← Surface.peek).text != "}" && !(← Surface.accept ",") then Surface.expect ";"
+  if cases.isEmpty then return #[shared]
   let fields := cases.toList.map fun c => [c.words[0]!,"value:" ++ c.words[1]!]
   return #[{header := line file name (vis ++ ["variant",name.text,"="] ++ List.intercalate ["|"] fields)},
            {header := line file name ["dynamic",contract,name.text],body := cases}]
@@ -209,6 +212,34 @@ private def dispatch (d : Source.Declaration) (name receiver member : String)
   let proc := Source.Declaration.worker d.header worker {signature with member := none} (start ++ body)
   return #[proc, binding d.header method (receiver :: args) worker]
 
+/-- A host-selected receiver lends opaque state and a shared table. Its
+    slots re-use the typed noescape provider contract, with no external
+    function symbol to link. -/
+private def openDispatch (d : Source.Declaration) (name receiver : String)
+    (args : List String) (c : Contract) : Except String (Array Source.Declaration) := do
+  let mut rows := #[]
+  let mut methods := #[]
+  for (member,call) in c.methods do
+    unless call.frame.formals.head?.any (fun f => f.live && f.type == some "ref<Self>") do
+      d.header.problem "open dispatch requires a shared ref<Self> receiver"
+    let types := receiver :: args
+    let specialized ← call.specialize types
+    let signature := specialized.frame
+    for f in specialized.inputs.tail! do
+      if specialized.mode f == .take || (specialized.mode f == .edit && f.type != some "mutbytes") then
+        d.header.problem s!"open method '{member}' cannot write back or transfer input '{f.name}'"
+    let fields := signature.formals.tail!.map fun f =>
+      f.name ++ (if f.live then ":" else "?:") ++ f.type.get!
+    rows := rows.push (member :: fields)
+    let worker := "_indirect_" ++ Identifier.component receiver ++ "_" ++ member
+    let proc := Source.Declaration.worker d.header worker {signature with member := none} #[]
+    let header := ["private","foreign","trusted","nounwind","noescape","proc",worker,"vtable",member] ++ proc.frameWords
+    methods := methods.push {proc with header := {proc.header with content := .text header}}
+    methods := methods.push (binding d.header (name ++ "_" ++ member) types worker)
+  let vis := if d.isPrivate then ["private"] else []
+  let words := vis ++ ["record",receiver,"vtable"] ++ List.intercalate ["|"] rows.toList
+  return #[{d with header := {d.header with content := .text words}}] ++ methods
+
 def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Array Source.Declaration) := do
   match d.words with
   | "foreign" :: _ =>
@@ -219,11 +250,12 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
       return resolved
     return #[decl]
   | "impl" :: name :: receiver :: params => bindImpl calls d name receiver params
-  | ["dynamic",spec,receiver] =>
+  | ["record",receiver,"dynamic",spec] | ["dynamic",spec,receiver] =>
     let (name,args) ← qualifiedApplication spec
     let c ← contract calls d.header name
     unless c.associated.length == args.length do
       d.header.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"
+    if d.body.isEmpty then return ← openDispatch d name receiver args c
     let mut result := #[]
     for (member,call) in c.methods do
       result := result ++ (← dispatch d name receiver member args call)

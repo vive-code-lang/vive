@@ -74,7 +74,7 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   else if d.foreignMode.borrowsBytes then
     unless declaration && (d.params.isEmpty || d.callback.isSome) do
       throw "noescape leaves must be non-generic declarations without a body"
-    let args := if d.callback.isSome then d.args.drop 1 else d.args
+    let args := if d.callback.isSome || (d.nativeLeaf matches some (.indirect _)) then d.args.drop 1 else d.args
     for s in args do
       if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
       discard <| checkedParam d s records
@@ -116,6 +116,15 @@ def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : 
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkShape d records
+  if let some (.indirect member) := d.nativeLeaf then
+    let self :: args := d.args | throw "missing interface receiver"
+    let .ref (.named n []) := self.ty | throw "an open interface needs a borrowed receiver"
+    let some r := records.find? (·.name == n) | throw s!"unknown interface receiver '{n}'"
+    unless d.foreignMode.borrowsBytes && d.callback.isNone && self.live &&
+        d.liveOnExit true self && d.liveOnExit false self &&
+        r.vtable.lookup member == some (args.map fun s => (s.ty,s.live)) do
+      throw s!"provider does not match interface slot '{n}.{member}'"
+    return
   unless isCSymbol symbol do
     throw "foreign symbol must be an ASCII C identifier, not a C keyword"
 

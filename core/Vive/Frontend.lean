@@ -117,6 +117,14 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
   return ⟨ln.location, origin, name, params, fields, isPrivate, isResource, isHostOwned, kind == "host", kind == "variant", ln.words.head? == some "sealed", mobile⟩
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
+  if let "vtable" :: methods := r.fields then
+    unless r.params.isEmpty && !r.isResource && !r.isVariant && !r.isHostView && !r.mobile do
+      throw "an open interface descriptor is a concrete borrowed record"
+    let vtable ← (Syntax.Variants.alternatives methods).mapM fun words => do
+      let member :: args := words | throw "expected an interface member"
+      let slots ← args.mapM (slot resolve [] r.location)
+      return (← identifier member,slots.map fun s => (s.ty,s.live))
+    return {name := r.name,origin := r.origin,isPrivate := r.isPrivate,fields := [],vtable}
   let members := Vive.Source.recordMembers r.fields
   if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome || members.allocator.isSome) then
     throw "layout declarations apply to ordinary records"
@@ -333,7 +341,7 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
       let binding ← decl.foreignBinding
       doc := {doc with procs := doc.procs.push {
         header := ln, name := binding.procedure.name, sig := [], frame := some binding.procedure.frame,
-        isPrivate := decl.isPrivate, nativeLeaf := some (.external binding.symbol), foreignMode := binding.mode,
+        isPrivate := decl.isPrivate, nativeLeaf := some binding.target, foreignMode := binding.mode,
         callback := binding.callback }}
     | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
       doc := {doc with procs := doc.procs.push {

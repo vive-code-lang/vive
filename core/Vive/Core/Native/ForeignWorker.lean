@@ -14,10 +14,14 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let status := stem ++ "status"
   let cb := (e.proc.decl.callback.map fun (name,_) =>
     e.callbackAdapter name stem (arg 0)).getD {}
+  let indirect := e.proc.decl.nativeLeaf matches some (.indirect _)
+  let receiver := if e.valueInputs.contains 0 then arg 0 else "(*" ++ arg 0 ++ ")"
+  let callee := if indirect then receiver ++ "->vtable->call_" ++ symbol else symbol
   let shape := fun s => Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
-    if i == 0 && !cb.arguments.isEmpty then cb.arguments
+    if i == 0 && indirect then [receiver ++ "->state"]
+    else if i == 0 && !cb.arguments.isEmpty then cb.arguments
     else if s.ty.isByteView || (s.ty matches .slice _) then
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
       [view ++ "data", view ++ "len"]
@@ -30,7 +34,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   return cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     cb.setup ++ ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+     cb.setup ++ ["  bool " ++ status ++ " = " ++ callee ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
      cb.fault ++ ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])

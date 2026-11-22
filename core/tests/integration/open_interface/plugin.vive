@@ -1,0 +1,19 @@
+import decoder.vive
+
+record Scale repr C factor:word derive copy forget
+
+private fn active(s:ref<Scale>, n:word) -> ready:bool = n <= s.factor
+
+private fn byte_count(s:ref<Scale>, data:bytes) -> value:word
+  guard data.len > 0
+  return data.len
+
+private fn multiply(s:ref<Scale>, n:word) -> scaled:word = s.factor * n
+
+impl Decode for Scale
+  type Value = word
+  active = active
+  weight = byte_count
+  scale = multiply
+
+fn direct(s:ref<Scale>, input:bytes) -> result:word = measure(s,input)?

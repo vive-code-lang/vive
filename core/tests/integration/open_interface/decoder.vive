@@ -1,0 +1,17 @@
+module decoder;
+
+pub interface Decode {
+    type Value;
+    fn active(self:ref<Self>, n:word) -> ready:bool;
+    fn weight(self:ref<Self>, input:bytes) -> weight:Value;
+    fn scale(self:ref<Self>, value:Value) -> scaled:Value;
+}
+
+pub dynamic Decoder = Decode<word>;
+
+pub fn measure<D>(reader:ref<D>, input:bytes) -> value:word {
+    let weight:word = Decode.weight(reader, input)?;
+    let ready:bool = Decode.active<D,word>(reader, weight)?;
+    guard ready;
+    return Decode.scale(reader, weight)?;
+}

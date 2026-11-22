@@ -2,7 +2,7 @@ import Vive.Core.TableRows
 import Vive.Core.Run
 import Vive.Compiler.Reference
 import Vive.Compiler.Native
-import Vive.Compiler.LocalExports
+import Vive.Compiler.VTable
 import Vive.Core.Native.RustBindings
 
 open Vive
@@ -115,6 +115,9 @@ def main : List String → IO UInt32
     catch e => IO.eprintln (toString e); return (1 : UInt32)
   | "bind-rust" :: "--host" :: host :: path :: out :: args => exportMany path out args (.borrowed {host := some host})
   | "bind-rust" :: path :: out :: args => exportMany path out args (.borrowed {})
+  | "export-vtable" :: path :: view :: receiver :: symbol :: out :: flags =>
+    Compiler.VTable.exportTable path view receiver symbol out flags
+  | "export-vtable" :: _ => do IO.eprintln "expected export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR [flags]"; return 2
   | "export-local" :: args => Compiler.exportLocal args
   | "--observe" :: path :: flags => executable path flags true
   | ["tables", path] => do
@@ -135,4 +138,4 @@ def main : List String → IO UInt32
       return 0
   | "export-many" :: args => manyOptions .none none args
   | path :: flags => executable path flags
-  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC bind-rust [--host RUST_TYPE [--members FILE]] FILE OUT_DIR (PROCEDURE C_SYMBOL)... | nativeC export-many [--interface FILE] [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-local [--interface FILE] [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nreplace PROCEDURE C_SYMBOL pairs with --public-prefix PREFIX to select public concrete procedures\nnative flags: --debug | --debug-info | --without PASS | --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL | --workspace-root C_SYMBOL | --c-host FILE"; return 2
+  | _ => do IO.eprintln "usage: nativeC [--observe] FILE [flags] | nativeC tables FILE | nativeC reference FILE [flags] | nativeC export FILE PROCEDURE C_SYMBOL [flags] | nativeC bind-rust [--host RUST_TYPE [--members FILE]] FILE OUT_DIR (PROCEDURE C_SYMBOL)... | nativeC export-many [--interface FILE] [--rust-bindings] FILE OUT_DIR (PROCEDURE C_SYMBOL)... [flags] | nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR [flags] | nativeC export-local [--interface FILE] [--host-prototypes] [--inline-root C_SYMBOL]... FILE (PROCEDURE C_SYMBOL)... [flags] [--from FILE ...]\nreplace PROCEDURE C_SYMBOL pairs with --public-prefix PREFIX to select public concrete procedures\nnative flags: --debug | --debug-info | --without PASS | --use-module FROM TO | --trust-asm-module FILE | --trust-foreign-module FILE | --value-root C_SYMBOL | --workspace-root C_SYMBOL | --c-host FILE"; return 2

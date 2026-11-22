@@ -6,7 +6,7 @@ namespace Vive.Source
 
 structure ForeignBinding where
   procedure : Procedure
-  symbol : String
+  target : Core.NativeLeaf
   mode : Core.ForeignMode
   callback : Option String
 
@@ -19,8 +19,12 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
     | "foreign" :: "trusted" :: "nounwind" :: "noescape" :: ws => pure (.noescape, ws)
     | "foreign" :: "trusted" :: "nounwind" :: ws => pure (.localCall, ws)
     | _ => d.header.problem "expected a trusted nounwind foreign contract"
-  let "proc" :: name :: "c" :: symbol :: sig := words |
+  let "proc" :: name :: abi :: symbol :: sig := words |
     d.header.problem "expected proc NAME c SYMBOL followed by a frame signature"
+  let target ← match abi with
+    | "c" => pure (Core.NativeLeaf.external symbol)
+    | "vtable" => pure (.indirect symbol)
+    | _ => d.header.problem "expected c SYMBOL or vtable MEMBER"
   let (callback,sig) := match sig with
     | "via" :: target :: rest => (some target,rest)
     | rest => (none,rest)
@@ -29,7 +33,7 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
     | none => do
       let frame ← (Signature.parse sig).mapError fun msg => s!"{d.header.location}: {name}: {msg}"
       pure ⟨name,frame,false⟩
-  return ⟨procedure,symbol,mode,callback⟩
+  return ⟨procedure,target,mode,callback⟩
 
 /-- A provider's callback target belongs to its defining lexical scope. -/
 def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
@@ -67,7 +71,7 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
 def Declaration.frameWords (d : Declaration) : List String :=
   match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
   | "c" :: _ :: "via" :: _ :: frame => frame
-  | "c" :: _ :: frame => frame
+  | "c" :: _ :: frame | "vtable" :: _ :: frame => frame
   | frame => frame
 
 /-- Reconstruct the physical contract for a generated logical worker. The

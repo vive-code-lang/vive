@@ -1,0 +1,104 @@
+"""Compile a Vive plugin independently and load its table into a C caller."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+BIN = CORE / ".lake/build/bin"
+NATIVE = BIN / "nativeC"
+PLUGIN = HERE / "plugin.vive"
+HOST = HERE / "host.vive"
+VIEW = HERE / "decoder.vive"
+
+
+def reject(args, reason):
+    proc = subprocess.run(args, text=True, capture_output=True)
+    assert proc.returncode == 1 and reason in proc.stderr, proc.stderr
+
+
+def package_host(work):
+    cmd = [sys.executable, "-S", CORE.parent / "vive", "package"]
+    provider, consumer = work / "contract", work / "client"
+    provider.mkdir()
+    consumer.mkdir()
+    (provider / "decoder.vive").write_text(VIEW.read_text())
+    (provider / "vive.toml").write_text("""[package]
+name = "contract"
+version = "1"
+[[module]]
+name = "decoder"
+surface = ["decoder.vive"]
+""")
+    subprocess.run([*cmd, "pack", provider, "--cache", work / "cache", "-o", work / "decoder.vpkg"],
+                   stdout=subprocess.DEVNULL, check=True)
+    src = HOST.read_text().replace('"decoder.vive"', "decoder as d").replace("Decoder", "d.Decoder")
+    (consumer / "host.vive").write_text(src.replace("measure(", "d.measure("))
+    (consumer / "vive.toml").write_text("""[package]
+name = "host"
+version = "1"
+[dependencies]
+contract = { artifact = "../decoder.vpkg" }
+[[module]]
+name = "host"
+surface = ["host.vive"]
+[exports]
+"host.run" = "vive_run"
+[native]
+trust = ["contract@1/decoder.vive"]
+""")
+    archive = work / "host.a"
+    subprocess.run([*cmd, "build", consumer, "--cache", work / "cache", "--kind", "static", "-o", archive],
+                   stdout=subprocess.DEVNULL, check=True)
+    return archive
+
+
+def main(work):
+    cc = [os.getenv("CC", "cc"), "-std=c11", "-O2", "-I", CORE / "runtime", "-I", work]
+    emit = [NATIVE, "export-many", "--interface", work / "interface.json"]
+    host = [*emit, HOST, work, "run", "vive_run"]
+    reject(host, "trust")
+    subprocess.run([*host, "--trust-foreign-module", VIEW], check=True)
+    subprocess.run([*emit, PLUGIN, work, "direct", "vive_direct"], check=True)
+    table = [NATIVE, "export-vtable", PLUGIN, "Decoder"]
+    subprocess.run([*table, "Scale", "vive_scale", work], check=True)
+    reject([*table, "word", "vive_other", work], "no implementation")
+
+    plugin = work / "scale.so"
+    client = work / "runner"
+    subprocess.run([*cc, "-shared", "-fPIC", work / "vive_scale.c", "-o", plugin], check=True)
+    dl = ["-ldl"] if sys.platform.startswith("linux") else []
+    for worker in [work / "vive_run.c", package_host(work)]:
+        subprocess.run([*cc, HERE / "host.c", worker, work / "vive_direct.c", *dl, "-o", client], check=True)
+        subprocess.run([client, plugin], check=True)
+
+    # A stale interface can have the same nominal name but a different
+    # slot order. Including both headers must diagnose that mismatch.
+    contract = VIEW.read_text().splitlines(keepends=True)
+    start = next(i for i, line in enumerate(contract) if "fn active(" in line)
+    contract[start:start+2] = reversed(contract[start:start+2])
+    (work / "decoder.vive").write_text("".join(contract))
+    (work / "host.vive").write_text(HOST.read_text())
+    subprocess.run([*emit, work / "host.vive", work, "run", "vive_changed",
+                    "--trust-foreign-module", work / "decoder.vive"], check=True)
+    reject([*cc, "-include", work / "vive_changed.abi.h", "-c", HERE / "host.c",
+            "-o", work / "bad.o"], "Decoder")
+
+    bad = work / "bad.vive"
+    src = VIEW.read_text().split("pub fn measure")[0]
+    for text, reason in [
+        (src.replace("self:ref<Self>", "edit self:Self"), "shared ref<Self>"),
+        (src.replace("n:word", "edit n:word"), "write back"),
+        (src.replace("weight:Value", "weight:ref<Value>@self"), "remain live"),
+        (src + "pub fn fake(d:Decoder) {}", "borrowed interface receiver"),
+    ]:
+        bad.write_text(text)
+        reject([BIN / "vive", "check", bad], reason)
+    print("Loaded plugin, archived interface, shared table, static dispatch, refusal and loan checks passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        main(Path(tmp).resolve())

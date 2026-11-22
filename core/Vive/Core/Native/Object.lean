@@ -11,7 +11,29 @@ def rustType : Ty → String
   | .fp .binary32 => "u32" | .boolean => "bool"
   | t => objectName t
 
+private def isInterface (p : Checked) : Ty → Bool
+  | .named n _ => (p.records.find? (·.name == n)).any fun r => !r.vtable.isEmpty
+  | _ => false
+
+private def rustInterface (t : Ty) (methods : List (String × List (Ty × Bool))) : String :=
+  let name := objectName t
+  let table := name ++ "_vtable"
+  let fields := methods.map fun (member,slots) =>
+    let args := slots.flatMap fun (ty,live) => match ty with
+      | .bytes => ["*const u8","usize"]
+      | .mutbytes => ["*mut u8","usize"]
+      | .ref e => ["*const " ++ rustType e]
+      | .slice e => ["*const " ++ rustType e,"usize"]
+      | _ => [(if live then "" else "*mut ") ++ rustType ty]
+    let params := String.intercalate ", " ("*const core::ffi::c_void" :: args)
+    "pub call_" ++ member ++ ": unsafe extern \"C\" fn(" ++ params ++ ") -> bool,"
+  "#[repr(C)] pub struct " ++ table ++ " { " ++ String.intercalate " " fields ++ " }\n" ++
+  "#[repr(C)] pub struct " ++ name ++ " { pub state: *const core::ffi::c_void, pub vtable: *const " ++ table ++ " }"
+
 private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
+  if let .named n _ := t then
+    if let some r := p.records.find? (·.name == n) then
+      if !r.vtable.isEmpty then return rustInterface t r.vtable
   let (repr,fields) ← match t with
     | .array n elem => pure ("C", [s!"pub data: [{rustType elem}; {n}],"])
     | .named name args => do
@@ -47,7 +69,7 @@ def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (
     let shape ← ObjectShape.ofType p.records t
     pure (checks shape x ("return " ++ failure ++ ";"))
   match s.ty with
-  | .ref elem => check elem s!"(*x{i})"
+  | .ref elem => if isInterface p elem then pure [] else check elem s!"(*x{i})"
   | .slice elem =>
     let body ← check elem s!"p{i}[at]"
     if body.isEmpty then return []
@@ -66,7 +88,8 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     | .array .. | .named .. => some s.ty
     | _ => none
   if roots.isEmpty then return ([],[])
-  for t in roots do discard <| ObjectShape.ofType p.records t
+  for t in roots do
+    unless isInterface p t do discard <| ObjectShape.ofType p.records t
   let aggregates ← aggregates p roots
   return (← aggregates.mapM (objectDeclaration p l), ← aggregates.mapM (rustDeclaration p))
 

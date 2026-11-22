@@ -1,0 +1,6 @@
+module host;
+import "decoder.vive";
+
+pub fn run(reader:ref<Decoder>, input:bytes) -> value:word {
+    return measure(reader, input)?;
+}
