@@ -29,22 +29,35 @@ def lexical_imports(work):
     assert json.loads(restored) == {'status':'ok','result':83}
 
 
-def ordinary(work):
-    c = work / 'index.c'
-    c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', SOURCE, 'round_trip', 'vive_probe']))
-    lib = work / 'index.so'
+def run_native_and_reference(work, source, entry, cases):
+    c = work / (entry + '.c')
+    c.write_bytes(subprocess.check_output([BIN / 'nativeC', 'export', source, entry, 'vive_probe']))
+    lib = work / (entry + '.so')
     subprocess.run([os.getenv('CC', 'cc'), '-std=c11', '-O2', '-shared', '-fPIC',
                     '-I', CORE / 'runtime', c, '-o', lib], check=True)
     probe = ctypes.CDLL(str(lib)).vive_probe
     word = ctypes.c_uint64
     probe.argtypes = [word, ctypes.POINTER(word)]
     probe.restype = ctypes.c_bool
-    for x, expected in [(0,100), (41,142), (2**64-1,100)]:
-        observed = subprocess.check_output([BIN / 'vive', 'run', SOURCE, 'round_trip', str(x)])
+    for x, expected in cases:
+        observed = subprocess.check_output([BIN / 'vive', 'run', source, entry, str(x)])
         assert json.loads(observed) == {'status': 'ok', 'result': expected}, observed
         result = word(7)
         assert probe(x, ctypes.byref(result)) and result.value == expected
 
+
+def iteration(work):
+    source = HERE / 'map_iteration.vive'
+    run_native_and_reference(work, source, 'run', [(0, 0), (2**64 - 1, 2**64 - 1)])
+    bad = work / 'invalid_anchor.vive'
+    bad.write_text(source.read_text().replace('invoke table.iter_len',
+                                               'drop(view); view = &map; invoke table.iter_len'))
+    error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
+    assert error.returncode == 1 and 'live read' in error.stderr and "'cursor'" in error.stderr, error.stderr
+
+
+def ordinary(work):
+    run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text().replace('../../../std/', os.path.relpath(CORE / 'std', work) + '/')
     bad.write_text(source.replace('  ref.load(check,', '  invoke map_clear(map) either;\n  ref.load(check,'))
@@ -65,4 +78,5 @@ if __name__ == '__main__':
         work = Path(directory).resolve()
         lexical_imports(work)
         ordinary(work)
+        iteration(work)
     print('Typed module, native and reference, both ordinary exits and loan refusal passed')

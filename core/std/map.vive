@@ -80,3 +80,35 @@ pub fn borrow_text<V>(map:ref<Map<PackedBytes,V>>, query:ref<Utf8String>)
 pub fn take_bytes<V>(edit map:Map<PackedBytes,V>, query:bytes) -> value:V {
   invoke map_remove_bytes(map,query,value)?;
 }
+
+pub type Iter<K,V> = HashMapIter<K,V>;
+pub type Drain<K,V> = HashMapDrain<K,V>;
+
+pub fn iter<K,V>(map:ref<Map<K,V>>) -> cursor:Iter<K,V>@map {
+  invoke map_iter(map,cursor)?;
+}
+
+pub fn iter_next<K,V>(map:ref<Map<K,V>>, edit cursor:Iter<K,V>@map)
+    -> key:ref<K>@map, value:ref<V>@map {
+  invoke map_iter_next(map,cursor,key,value)?;
+}
+
+pub fn iter_len<K,V>(map:ref<Map<K,V>>, edit cursor:Iter<K,V>@map) -> count:word {
+  invoke map_iter_len(map,cursor,count)?;
+}
+
+pub fn drain<K,V>(take map:Map<K,V>) -> held:Drain<K,V> ! map {
+  invoke map_drain(map,held)?;
+}
+
+pub fn drain_next<K,V>(edit held:Drain<K,V>) -> key:K, value:V {
+  invoke map_drain_next(held,key,value)?;
+}
+
+pub fn drain_close<K,V>(take held:Drain<K,V>) -> map:Map<K,V> ! held {
+  invoke map_drain_close(held,map)?;
+}
+
+pub fn drain_finish_empty<K,V>(take held:Drain<K,V>) -> map:Map<K,V> ! held {
+  invoke map_drain_finish_empty(held,map)?;
+}

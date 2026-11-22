@@ -109,6 +109,27 @@ every loan to derive from the declared view. Unpacking restores that
 dependency. A record with owning fields transfers them along with the loan.
 A stored owner cannot contain a loan with an untracked lifetime.
 
+## Iteration and draining
+
+`iter(view,cursor)` creates an iterator anchored to the shared map view.
+`iter_len(view,cursor,left)` reports the number of remaining entries.
+`iter_next(view,cursor,key,value)` lends a key and value until their last use.
+They borrow the map, so the caller can advance the cursor while keeping
+an earlier result. Release the cursor before releasing its view. The
+map cannot be edited while these loans are live.
+
+`drain(map,held)` takes ownership of the map. Each successful
+`drain_next(held,key,value)` transfers one key and value to the caller.
+`drain_finish_empty(held,map)` returns the original backing when empty
+and retains the drain on refusal. `drain_close(held,map)` also disposes
+of any unvisited entries. The key and value types must support disposal
+for early close. The [iteration example](../tests/integration/typed_modules/map_iteration.vive)
+opens a map with two owners, reads a borrowed value, attempts to finish a
+nonempty drain, takes one value, then closes early and verifies the
+restored map is empty.
+
+## Running the examples
+
 The [provider](../tests/integration/typed_modules/store.vive) and
 [consumer](../tests/integration/typed_modules/consumer.vive) show both
 ordinary exits, sibling field edits and looped lookups. The [text example](../tests/integration/typed_modules/std_map.vive)

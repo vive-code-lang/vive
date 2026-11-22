@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module examples;
+import std.map as table;
+
+pub fn run(val x:word) -> answer:word {
+  let map:table.Map<word,owner>, data:owner;
+  invoke table.init(1,map)?;
+  owner.from(data,x) else empty;
+  key = 17;
+  invoke table.put(map,key,data) else invalid;
+  owner.from(data,x) else empty;
+  key = 29;
+  invoke table.put(map,key,data) else invalid;
+  view = &map;
+  invoke table.iter(view,cursor) else close_view;
+  invoke table.iter_len(view,cursor,left) else close_cursor;
+  guard left == 2 else close_cursor;
+  invoke table.iter_next(view,cursor,k,v) else close_cursor;
+  let read:word;
+  ref.load(read,v,0) else close_refs;
+  guard read == x else close_refs;
+  drop(k); drop(v); drop(cursor); drop(view);
+  invoke table.drain(map,held) else empty;
+  invoke table.drain_finish_empty(held,map) -> empty, retained;
+retained:
+  invoke table.drain_next(held,stored,value) else finish;
+  let out:word;
+  owner.load(out,value,0) else bad;
+  drop(value);
+  invoke table.drain_close(held,map) else finish;
+  // Early close disposes of the unvisited owner and restores an empty map.
+  restored = &map;
+  invoke table.len(restored,count) else close_restored;
+  drop(restored);
+  guard count == 0 else empty;
+  drop(map);
+  answer = out;
+  return;
+close_restored:
+  drop(restored);
+  goto empty;
+bad:
+  drop(value);
+finish:
+  invoke table.drain_close(held,map) else finish;
+empty:
+  drop(map);
+  fail;
+close_refs:
+  drop(k); drop(v);
+close_cursor:
+  drop(cursor);
+close_view:
+  drop(view);
+  goto empty;
+invalid:
+  drop(data);
+  goto empty;
+}
