@@ -38,12 +38,9 @@ def main():
             assert result.returncode == 1 and not result.stdout and diagnostic in result.stderr, (label, result)
 
         flags = ["-O1", "-fsanitize=address,undefined", "-fno-sanitize-recover=all"] if args.sanitize else ["-O3"]
-        obj = work / "native.o"
-        subprocess.run([args.cc, "-std=c17", *flags, "-I", work, "-I", CORE / "runtime",
-                        "-c", HERE / "native.c", "-o", obj], check=True)
-        runtime = ["-lasan", "-lubsan"] if args.sanitize else []
         exe = work / "native"
-        subprocess.run([args.cc, "-pthread", obj, *runtime, "-o", exe], check=True)
+        subprocess.run([args.cc, "-std=c17", "-pthread", *flags, "-I", work, "-I", CORE / "runtime",
+                        HERE / "native.c", "-o", exe], check=True)
         subprocess.run([exe], check=True)
     print("Writable windows, partial refusal, joined disjoint borrows and six rejected declarations/calls passed.")
 
