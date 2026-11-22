@@ -51,15 +51,15 @@ def Document.findName (d : Document) (name : String) (line column : Nat) : Optio
 structure Symbol where
   name : String
   kind : SymbolKind
-  location : Location
-  range : Range := location.range
+  location : Option Location := none
+  range : Range := (location.map (·.range)).getD default
   detail : String
   typeName : String := ""
   parameters : Array String := #[]
   deriving Inhabited
 
 def Document.symbol (d : Document) (t : Token) (kind : SymbolKind) (detail : String) : Symbol :=
-  {name := t.text,kind,location := d.atToken t,detail}
+  {name := t.text,kind,location := some (d.atToken t),detail}
 
 abbrev Symbols := Std.HashMap String Symbol
 
@@ -73,6 +73,7 @@ structure Index where
   globals : Symbols := {}
   bodies : Std.HashMap String Range := {}
   fields : Std.HashMap String Symbols := {}
+  typeNames : Std.HashMap String String := {}
   locals : Array Binding := #[]
   uses : Std.HashMap Position Symbol := {}
   error : Option String := none
@@ -178,10 +179,10 @@ def Index.signatureHelp (i : Index) (p : Position) (previous : Option Index) : O
 
 def Index.outline (i : Index) : Json :=
   let own := i.globals.toList.filterMap fun (name,s) =>
-    if s.name == name && s.location.uri == i.doc.uri then some s else none
+    if s.name == name && s.location.any (·.uri == i.doc.uri) then some s else none
   toJson <| (own.mergeSort (fun a b => a.range.start < b.range.start)).map fun s =>
     Lean.Lsp.DocumentSymbol.mk {
       name := s.name,detail? := some s.detail,kind := s.kind
-      range := s.range,selectionRange := s.location.range}
+      range := s.range,selectionRange := s.location.get!.range}
 
 end Vive.Editor

@@ -8,7 +8,7 @@ open Lean
 private def signatureMode : ParamMode -> String
   | .value => "val" | .view => "read" | .edit => "edit" | .take => "take"
 
-private def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
+def callableInfo (m : Interface) (name : Token) (params : Array ParamDecl)
     (result : TypeRef) (binders : Array Token := #[]) (effects : Array Token := #[]) :
     Driver.SignatureInfo := Id.run do
   let qualifier := (m.name.splitOn ".").getLast!

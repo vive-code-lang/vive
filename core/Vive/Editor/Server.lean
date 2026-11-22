@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Lean.Server.Utils
-import Vive.Editor.Physical
+import Vive.Editor.Project
 import Vive.Editor.Diagnostics
 import Vive.Surface.Authoring.Syntax
 
@@ -22,6 +22,7 @@ private structure Server where
   docs : Std.HashMap String OpenFile := {}
   published : Std.HashMap String (Array Json) := {}
   provider : Option FilePath := none
+  project : Option Project := none
 
 private def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
   let some (_,file) := s.docs.toList.find? (·.2.uri == uri) | throw s!"document is not open: {uri}"
@@ -29,6 +30,7 @@ private def Server.findDoc (s : Server) (uri : String) : Except String OpenFile 
 
 private def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
   try
+    if let some idx := s.project.bind (·.index? doc) then return idx
     if Source.isSurface doc.map.source && !Surface.Frame.isModule doc.map.source then return ← surface doc files s.provider
     return ← physical doc files
   catch e => return {doc,error := some e.toString}
@@ -48,7 +50,8 @@ private def report (idx : Index) (s : Server) (error : String) : IO (String × J
     affected import closures and clear any diagnostics whose last owner closed. -/
 private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
   let texts := server.docs.map fun _ f => f.index.doc.map.source
-  let mut s := server
+  let project ← server.project.mapM (·.refresh texts changed)
+  let mut s := {server with project}
   let mut publish : Std.HashSet String := {}
   for (path,f) in server.docs do
     if changed.all (fun file => path == file || f.index.error.isSome || f.index.files.toList.any (·.2 == file)) then
@@ -97,7 +100,8 @@ private def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (p
   | _ => return s
 
 private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool) : Json := Id.run do
-  let mut found := if includeDecl then #[target.location] else #[]
+  let some definition := target.location | return .arr #[]
+  let mut found := if includeDecl then #[definition] else #[]
   for (_,f) in s.docs do
     let idx := f.index
     for row in idx.doc.rows do
@@ -105,7 +109,7 @@ private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool
         if t.text != target.name then continue
         let some (sym,r) := idx.resolve? (idx.doc.start t) | continue
         let loc : Location := ⟨idx.doc.uri,r⟩
-        if sym.location == target.location && loc != target.location then found := found.push loc
+        if sym.location == target.location && loc != definition then found := found.push loc
   return toJson found
 
 private def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
@@ -138,7 +142,8 @@ private def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
   IO.ofExcept (Surface.Authoring.fragment doc.path text)
   let map := Lean.Server.applyDocumentChange doc.map (.rangeChange range text)
   let files := (s.docs.map fun _ item => item.index.doc.map.source).insert doc.path map.source
-  let updated ← validate (Document.parse doc.path map.source) files s
+  let project ← s.project.mapM (·.refresh files (some doc.path))
+  let updated ← validate (Document.parse doc.path map.source) files {s with project}
   if let some e := updated.error then throw (IO.userError e)
   let edit : Lean.Lsp.TextEdit := {range,newText := text}
   let change := Json.mkObj [("textDocument",toJson arg),("edits",toJson #[edit])]
@@ -152,10 +157,10 @@ private def capabilities := Json.mkObj [
   ("documentSymbolProvider",toJson true),("referencesProvider",toJson true),
   ("completionProvider",Json.mkObj [("triggerCharacters",toJson #["."])])]
 
-def serve (provider : Option FilePath := none) : IO UInt32 := do
+def serve (provider : Option FilePath := none) (project : Option Project := none) : IO UInt32 := do
   let input ← IO.getStdin
   let out ← IO.getStdout
-  let mut s : Server := {provider}
+  let mut s : Server := {provider,project}
   let mut shutdown := false
   repeat
     match ← input.readLspMessage with

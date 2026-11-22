@@ -39,17 +39,19 @@ def Inputs.usesProvider (inputs : Inputs) := inputs.units.any fun unit =>
       .function {body := .signature,..} => true
     | _ => false
 
-private def readFile (root : System.FilePath) (identity file : String) : IO (String × String) := do
+private def readFile (overlay : Std.HashMap String String) (root : System.FilePath) (identity file : String) : IO (String × String) := do
   let path := root / file
-  let canonical ← IO.FS.realPath path
+  let canonical ← ModuleGraph.overlayPath path
   unless canonical.toString.startsWith (root.toString ++ "/") do
     throw (IO.userError s!"{path}: source lies outside package {identity}")
-  return (canonical.toString,← IO.FS.readFile canonical)
+  let contents ← (overlay[canonical.toString]?).elim (IO.FS.readFile canonical) pure
+  return (canonical.toString,contents)
 
 /-- Parse each manifest unit once, with the authority of its declaring module. Both
     the lexical and canonical file names enter the incremental cache's input set. -/
 def inputFiles (root : System.FilePath) (identity : String) (ordinary : List String)
-    (specs : List ModuleSpec) (external : List Json) (choices : Source.Implementations := {}) : IO Inputs := do
+    (specs : List ModuleSpec) (external : List Json) (choices : Source.Implementations := {})
+    (overlay : Std.HashMap String String := {}) : IO Inputs := do
   let root ← IO.FS.realPath root
   let mut names : Std.HashSet String := {}
   let mut disks := Std.HashSet.ofList ordinary
@@ -62,7 +64,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
   let mut sources := []
   for spec in specs do
     for disk in spec.core.getD [] do
-      let src ← readFile root identity disk
+      let src ← readFile overlay root identity disk
       physical := physical.insert disk src
       sources := src :: sources
   let headers ← Source.declarationHeaders sources choices
@@ -71,7 +73,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
     names := names.insert spec.name
     let mut m : Interface := {package := identity,name := spec.name,path := "vive.toml"}
     if let some filename := spec.interface then
-      let (path,src) ← readFile root identity filename
+      let (path,src) ← readFile overlay root identity filename
       paths := paths.push (root / filename).toString |>.push path
       let unit ← IO.ofExcept (parseModule filename src .interface)
       m ← IO.ofExcept ({m with path := filename}.collect unit filename false)
@@ -79,7 +81,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
       for filename in files do
         if disks.contains filename then throw (IO.userError s!"{identity}: duplicate source {filename}")
         disks := disks.insert filename
-        let (path,src) ← if isSurface then readFile root identity filename else pure physical[filename]!
+        let (path,src) ← if isSurface then readFile overlay root identity filename else pure physical[filename]!
         paths := paths.push (root / filename).toString |>.push path
         if isSurface && Frame.isModule src then
           let ⟨values,frame⟩ ← IO.ofExcept (readModuleParts filename src (some path) .implementation)
@@ -122,7 +124,13 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
   let (closed,publicModules) ← IO.ofExcept (closeExports scope modules)
   return ⟨closed,publicModules,units,paths⟩
 
+structure SourceIndex where
+  units : Array InputFile
+  functions : Array CheckedFunction
+  deriving Inhabited
+
 structure Prepared where
+  index? : Option SourceIndex := none
   scope : Scope := {}
   infos : Array SourceInfo := #[]
   coreText : Array (String × String) := #[]
@@ -200,7 +208,7 @@ private def exportedBinding (f : CheckedFunction) : CheckedFunction := Id.run do
   let body := .statements #[.ret target.toSite (some (.call target args))]
   return {f with exprs := info,decl := {f.decl with value := .function {fn with body}}}
 
-def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prepared := do
+def prepare (inputs : Inputs) (provider : Option Provider.Catalog) (retainSyntax := false) : Result Prepared := do
   let mut used : Std.HashSet String := {}
   for m in inputs.modules do
     for (_,alias) in m.imports do used := used.insert (← inputs.scope.module? alias).origin
@@ -228,11 +236,10 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let declarations := unit.framed.elim #[] fun f => f.unit.declarations.filterMap valueSignature?
     let bundle := {parsed with declarations := parsed.declarations ++ declarations}
     let resolved ← linked inputs.scope m unit.disk bundle
-    if unit.framed.isSome then
-      let localIds := unitNames m unit.disk bundle
-      privateNames := privateNames.insert unit.disk localIds
-      for d in declarations do
-        stubs := stubs.insert (localIds.getD d.name.text (memberName m.package m.name d.name.text))
+    let localIds := unitNames m unit.disk bundle
+    privateNames := privateNames.insert unit.disk localIds
+    for d in declarations do
+      stubs := stubs.insert (localIds.getD d.name.text (memberName m.package m.name d.name.text))
     sources := sources.push (unit.disk,resolved)
     let mut members := #[]
     let mut hidden := #[]
@@ -335,6 +342,8 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let mut sourceNames := Std.HashMap.ofList <| inputs.scope.modules.toList.flatMap fun (_,m) =>
       (m.order.toList ++ m.schemes.toList.map Prod.fst).map fun n =>
         (memberName m.package m.name n, m.name ++ "." ++ n)
+    for (_,locals) in privateNames do
+      for (name,id) in locals do sourceNames := sourceNames.insert id name
     for f in p.checked.functions do
       if let some origin := f.templateOrigin then
         if let some name := sourceNames[origin.declaration]? then
@@ -372,6 +381,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
       let previous := (lowered[path]?).map (·.declarations) |>.getD #[]
       lowered := lowered.insert path ⟨some path,previous ++ ds,[]⟩
   return {
+    index? := if retainSyntax then some ⟨inputs.units, pipeline.elim #[] (·.checked.functions)⟩ else none
     scope := inputs.scope, infos, coreText, privateNames, frames := physicalSources, signatures, compiled := lowered
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }

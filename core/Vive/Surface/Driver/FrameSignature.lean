@@ -39,7 +39,7 @@ private def templates (target : String) (c : Callable) : List (String × String)
   if outputs.isEmpty then return [("statement",expr),explicit]
   return [("binding",String.intercalate ", " outputs ++ " = " ++ expr),explicit]
 
-private def describe (scope : Callables) (target : String) (c : Callable) : SignatureInfo :=
+def frameSignatureInfo (scope : Callables) (target : String) (c : Callable) : SignatureInfo :=
   let orig := c.origin
   let private_ := orig.words.head? == some "private"
   let words := if private_ then orig.words.drop 1 else orig.words
@@ -60,10 +60,10 @@ def frameSignatureInfos (files : Source.Files) (only : Option String := none) : 
   let (path,_) :: _ := files.texts | throw "missing entry module"
   let scope ← files.callScope path
   match only with
-    | none => pure <| scope.toList.toArray.map fun (name,c) => describe scope name c
+    | none => pure <| scope.toList.toArray.map fun (name,c) => frameSignatureInfo scope name c
     | some target =>
       if let some c ← scope.lookup target then
-        pure #[describe scope target c]
+        pure #[frameSignatureInfo scope target c]
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
       else pure #[]

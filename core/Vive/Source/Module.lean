@@ -84,11 +84,11 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
 
 /-- Admit value definitions with the visible call contracts. The place
     implementations are filled later, after collecting all imported frames. -/
-private def readFrameModule (path source : String) (file : Option String) :
-    Except String (String × Surface.Frame.Pending) := do
+def frameWithValues (path source : String) (file : Option String) :
+    Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
   let ⟨values,places⟩ ← Surface.readModuleParts path source file
   if !values.declarations.any (·.value matches .function .. | .projection ..) then
-    return (values.name.text,places)
+    return (values.name.text,places,none)
   let signatures := places.unit.declarations.filterMap Surface.valueSignature?
   let names := Std.HashSet.ofList (signatures.toList.map (·.name.text))
   let unit := {values with declarations := values.declarations ++ signatures}
@@ -96,7 +96,12 @@ private def readFrameModule (path source : String) (file : Option String) :
   let module ← p.lowerModule
   let valueDecls := module.declarations.filter fun d => !d.procedure.any (fun f => names.contains f.name)
   let unit := {places.unit with declarations := places.unit.declarations ++ valueDecls}
-  return (values.name.text,{places with unit})
+  return (values.name.text,{places with unit},some p)
+
+private def readFrameModule (path source : String) (file : Option String) :
+    Except String (String × Surface.Frame.Pending) := do
+  let (name,places,_) ← frameWithValues path source file
+  return (name,places)
 
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
     Except String Module := do

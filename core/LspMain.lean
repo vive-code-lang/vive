@@ -4,4 +4,7 @@ import Vive.Editor.Server
 def main : List String → IO UInt32
   | [] | ["--stdio"] => Vive.Editor.serve
   | ["--core-library",path] => Vive.Editor.serve (some path)
-  | _ => do IO.eprintln "usage: viveLsp [--stdio | --core-library FILE]"; return 2
+  | "--project" :: dir :: options => do
+    let project ← Vive.Editor.Project.load (dir :: options).toArray
+    Vive.Editor.serve (project := some project)
+  | _ => do IO.eprintln "usage: viveLsp [--stdio | --core-library FILE | --project DIR [--feature NAME]...]"; return 2

@@ -18,7 +18,15 @@ cd ..
 ./vive lsp
 ```
 
-Use `--core-library FILE` to supply a Surface provider. The server checks open
+For a mixed package, use `./vive lsp --project DIR`. This resolves the
+`vive.toml` graph with the project's Python 3.11+ manifest reader and checks
+in-memory edits with the package compiler. Add `--feature NAME` for each
+selected feature. Reload the server after changing manifests or replacing a
+package archive. Source dependencies support navigation to implementations.
+An object-only dependency can supply signatures without navigable source.
+
+For a standalone Surface file, use `--core-library FILE` to supply a provider.
+The server checks open
 buffers in memory. An unsaved import shadows its file on disk and updates
 dependent diagnostics. Closing the buffer restores the disk version.
 

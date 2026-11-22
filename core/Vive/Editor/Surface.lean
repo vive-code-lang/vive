@@ -90,24 +90,35 @@ def Index.scalarLocals (index : Index) (functions : Array Surface.CheckedFunctio
     for ((line,col),origin) in f.origins do
       if line == 0 then continue
       let some ty := f.bindings[(line,col)]? | continue
-      let s := d.symbol origin .variable (origin.text ++ ": " ++ ty.spelling)
+      let s := d.symbol origin .variable (origin.text ++ ": " ++ idx.typeNames.getD ty.spelling ty.spelling)
       let s := {s with typeName := ty.spelling}
       idx := {idx with uses := idx.uses.insert (d.pos line col) s}
       if (line,col) == origin.toSite.key then
         idx := idx.bind s ⟨d.start origin,ends.getD origin.toSite.key stop⟩
   return {idx with locals := idx.locals.qsort (·.scope.start < ·.scope.start)}
 
+def Index.scalarMembers (index : Index) (p : Surface.Program) : Index := Id.run do
+  let mut idx := index
+  for s in Surface.Driver.scalarSignatureInfos p do
+    if let some n := idx.globals[s.name]? then
+      idx := idx.add s.name (n.signature s)
+  let root := p.graph.modules[0]!
+  return idx.scalarLocals (p.checked.functions.filter (·.path == root.label))
+
+def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.run do
+  let values := (surfaceHeader idx.doc frontend.graph).scalarMembers {toFrontend := frontend}
+  let mut globals := idx.globals
+  for (name,sym) in values.globals do
+    if values.bodies.contains name || !globals.contains name then globals := globals.insert name sym
+  return {idx with
+    globals, bodies := values.bodies, fields := idx.fields.insertMany values.fields
+    locals := idx.locals ++ values.locals, uses := idx.uses.insertMany values.uses}
+
 def surface (d : Document) (files : Std.HashMap String String)
     (provider : Option _root_.System.FilePath) : IO Index := do
   let graph ← Surface.ModuleGraph.load d.path (some d.map.source) files
-  let mut idx := surfaceHeader d graph
-  try
-    let p ← Surface.Program.ofGraph graph {provider}
-    for s in Surface.Driver.scalarSignatureInfos p do
-      if let some n := idx.globals[s.name]? then
-        idx := idx.add s.name (n.signature s)
-    let root := graph.modules[0]!
-    return idx.scalarLocals (p.checked.functions.filter (·.path == root.label))
+  let idx := surfaceHeader d graph
+  try return idx.scalarMembers (← Surface.Program.ofGraph graph {provider})
   catch e => return {idx with error := some e.toString}
 
 end Vive.Editor

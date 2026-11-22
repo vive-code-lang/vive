@@ -1,0 +1,161 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Compiler.Package.Admission
+import Vive.Compiler.Package.Refinements
+import Vive.Core.Declarations.Projection
+import Vive.Surface.Package.Sources
+
+namespace Vive.Compiler.Package
+open Lean Core
+
+structure SourceRequest where
+  identity : String
+  directory : String
+  sources : List String
+  logicalModules : Option (List Surface.Package.ModuleSpec) := none
+  logicalImports : Option (List Json) := none
+  providers : List (String × String) := []
+  imports : List String := []
+  previous : Option String := none
+  deriving FromJson
+
+def declarations (units : List Unit) : Result Declarations.Interface := do
+  let checked ← link units
+  let rows := Std.HashMap.ofList ((units.flatMap (·.members)).map fun m => (m.signature.name,m.requirements))
+  return Declarations.ofChecked checked rows
+
+/-- Feed dependency declarations into the same signature scope as source files.
+    Final package visibility includes the shared module interface's restrictions. -/
+private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables := do
+  let mut calls := {}
+  for dep in deps do
+    let publicNames := Std.HashSet.ofList (dep.members.filterMap fun m =>
+      if m.signature.isPrivate then none else some m.signature.name)
+    for file in dep.headers do
+      for d in file.declarations do
+        let some p := d.procedure | continue
+        let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
+        if d.isPrivate then calls := calls.hide name d.header
+        else if publicNames.contains name then calls := calls.insert name c
+  for dep in deps do
+    for (name,row) in dep.methods do
+      let some c := calls.find? name | continue
+      if c.frame.member.isNone then continue
+      for (types,_) in row.targets do
+        let key := c.memberKey types.head!.spelling
+        calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling))}
+  return calls
+
+private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option (Std.HashMap String String)) :
+    IO (List Source.Module × List String × Surface.Package.Prepared) := do
+  let root ← IO.FS.realPath r.directory
+  let dir := root.toString ++ "/"
+  let mut choices := {}
+  for (a,b) in r.providers do
+    choices := choices.insert (← IO.FS.realPath (dir ++ a)).toString (← IO.FS.realPath (dir ++ b)).toString
+  let specs := r.logicalModules.getD []
+  let prepared ← if specs.isEmpty then pure {} else do
+    let inputs ← Surface.Package.inputFiles root r.identity r.sources specs (r.logicalImports.getD []) choices (overlay.getD {})
+    let provider ← if inputs.usesProvider then
+      pure (some (Surface.Provider.Catalog.ofInterface (← IO.ofExcept (declarations deps))))
+    else pure none
+    IO.ofExcept (Surface.Package.prepare inputs provider overlay.isSome)
+  let mut modules := #[]
+  let mut paths := prepared.paths ++ (r.providers.flatMap (fun (a,b) => [dir++a,dir++b])).toArray
+  let mut logical : Std.HashMap String (Surface.Package.SourceInfo × Surface.Package.Names) := {}
+  for info in prepared.infos do
+    let ctx ← IO.ofExcept (info.names prepared.scope)
+    let ctx := {ctx with privateNames := prepared.privateNames.getD info.disk {}}
+    logical := logical.insert (← Surface.ModuleGraph.overlayPath (root / info.disk)).toString (info,ctx)
+  let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
+  let mut supplied := (overlay.getD {}).toList
+  for (disk,text) in prepared.coreText do
+    supplied := ((← Surface.ModuleGraph.overlayPath (root / disk)).toString,text) :: supplied
+  let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
+  let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
+  let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
+    (seed := ← IO.ofExcept (dependencyCalls deps)) (symbol := symbol)
+  let mut shapes : Surface.Frame.RecordShapes := {}
+  for dep in deps do
+    for file in dep.headers do
+      for d in file.declarations do shapes := shapes.add d.header.words
+  for (_,p) in prepared.frames do
+    for d in p.unit.declarations do shapes := shapes.add d.header.words
+  let mut associated := files.publicCalls.associated
+  let mut frameImports := files.frameImports
+  for (path,_,ctx) in logical do
+    if let some env := frameImports[path]? then
+      let calls := prepared.frameScope ctx files.publicCalls env.calls
+      if let some frame := files.frames[path]? then
+        let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
+        associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
+      let visible := env.shapes.fold (fun all name shape => all.insert name shape) shapes
+      frameImports := frameImports.insert path {env with calls,shapes := visible}
+  if !associated.isEmpty then
+    frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
+  let files := {files with frameImports}
+  paths := paths ++ files.sourcePaths
+  let mut compiled := prepared.compiled
+  let locate := fun path (d : Source.Declaration) =>
+    let site := fun (l : Source.Line) => {l with file := path}
+    {d with header := site d.header,body := d.body.map site}
+  for (path,src) in files.texts do
+    unless path.startsWith dir do
+      throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
+    let m ← IO.ofExcept (files.moduleAt path src (some (origin path)))
+    let m := {m with dependencies := (files.dependencies.getD path []).map origin}
+    if let some (_,ctx) := logical[path]? then
+      let m ← IO.ofExcept (Surface.Package.linkCore ctx m)
+      let values := compiled[ctx.file]?.map (·.declarations) |>.getD #[]
+      compiled := compiled.erase ctx.file
+      let m := {m with declarations := m.declarations ++ values.map (locate m.file)}
+      modules := modules.push m
+    else modules := modules.push m
+  for info in prepared.infos do
+    if let some m := compiled[info.disk]? then
+      let path := some (r.identity ++ "/" ++ info.disk)
+      let m := {m with file := path, declarations := m.declarations.map (locate path)}
+      modules := modules.push m
+  let mut seen : Std.HashSet String := {}
+  let mut distinct := #[]
+  for p in paths do
+    unless seen.contains p do
+      seen := seen.insert p
+      distinct := distinct.push p
+  return (modules.toList,distinct.toList,prepared)
+
+structure Admitted where
+  product : Product
+  modules : List Source.Module
+  paths : List String
+  sources : Surface.Package.Prepared
+
+/-- The package builder and editor admit the same units and check the same
+    refinements. Only an editor supplies an overlay and retains located syntax. -/
+def admitSources (r : SourceRequest) (deps : List Unit) (old : List (String × Previous))
+    (overlay : Option (Std.HashMap String String) := none) : IO Admitted := do
+  let (modules,paths,prepared) ← loadSources r deps overlay
+  let infos := prepared.infos.toList
+  let rules := prepared.rules
+  let origins := Std.HashMap.ofList (infos.flatMap fun input =>
+    input.functions.map fun name => (name, r.identity ++ "/" ++ input.origin))
+  let hidden := Std.HashSet.ofList (infos.flatMap (·.privateMembers))
+  let contracts := Std.HashMap.ofList (rules.map fun c => (c.name,c))
+  let surface := Std.HashSet.ofList (infos.flatMap fun o => if o.authoredSurface then o.functions else [])
+  let refine := fun (q : CheckedProc) (total : Std.HashSet String) => show Result CheckedProc from do
+    if surface.contains q.decl.name then
+      if let some c := contracts[q.decl.name]? then
+        if c.split then
+          checkSplit q c (SSA.WordFacts.contextOf q #[]) total contracts
+          return {q with excludesExplicitFault := true}
+    return q
+  let result ← IO.ofExcept (admit r.identity modules deps old origins hidden refine)
+  unless rules.isEmpty do
+    let members := result.image.members ++ deps.flatMap (·.members)
+    let sigs := SSA.signatures (members.map (·.signature))
+    for m in result.image.members do
+      if let some body := m.body then
+        let p := body.open sigs
+        IO.ofExcept (checkRefinements p contracts (!surface.contains p.decl.name) m.abi.parallel)
+  return ⟨result,modules,paths,prepared⟩
+
+end Vive.Compiler.Package
