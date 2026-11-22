@@ -18,7 +18,7 @@ Suppose `arm(take job:Job, reject:word) -> ok:Accepted ! error:Rejected`. Each l
 
 Use `if try parallel ... | ...`, `?`, `else label`, `either` or two labels when the same continuation can handle several outcomes. Core checks each incoming path. Calls can dispatch further work, including recursively. No task can detach. A successful sibling's writes persist if the other sibling fails.
 
-Logical scalar inputs get separate snapshots. An edited or consumed owner needs a distinct slot. A private record or resource crossing a worker boundary must declare `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
+Logical scalar inputs get separate snapshots. Shared incoming references and slices can expose any Core scalar, including a narrow integer. An edited or consumed owner needs a distinct slot. A private record or resource crossing a worker boundary must declare `mobile`, and its stored fields must qualify recursively. Public structural records inherit mobility. Worker calls must be free of reachable faults and use only providers with a concurrent-call contract. See [Core worker admission](../spec/SPEC.md#vc-008) for view captures.
 
 ## Return both typed results
 

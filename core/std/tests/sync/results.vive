@@ -38,3 +38,23 @@ fn outcomes(left, right) -> state
   unpack a x
   unpack b y
   return y -% x
+
+# Two incoming aliases can read the same octet through separate views.
+private fn read(cell:ref<u8>, delta:u8) -> out
+  let value:u8, n offset:word
+  dup value cell
+  u8.to_word n value
+  u8.to_word offset delta
+  out = n +% offset
+
+private fn read_pair(first second:ref<u8>, bias:u8) -> total
+  parallel read(first, bias, x) | read(second, bias, y) ?
+  total = x +% y
+
+fn sum_byte(input) -> count
+  let byte bias:u8
+  u8.from_word byte input ?
+  u8.from_word bias 1 ?
+  a = &byte
+  b = &byte
+  invoke read_pair a b bias count ?

@@ -173,10 +173,9 @@ theorem closed_guard_site {ctx : Context} {s : Site} (closed : Closed ctx bodies
     (prepared_uses ready scanned).1 s atSite (s.guarded q app t) (local_guard guarded held)
   exact ⟨fs, reduced, fun f hf => closed.root b member f (atRoot f hf)⟩
 
-/-- Only a word or IEEE scalar discharges the joined shared-element predicate. -/
-theorem concrete_shared_element (ok : sharedElementParams t = some []) :
-    t = .word ∨ ∃ precision, t = .fp precision := by
-  cases t <;> simp_all [sharedElementParams]
+/-- A shared worker view can only expose a scalar element. -/
+theorem concrete_shared_element (ok : sharedElementParams t = some []) : t.isScalar = true := by
+  cases t <;> simp_all [sharedElementParams, Ty.isScalar]
 
 theorem forwarded_property {c : Call} {f : Fact} (required : f.use.goal = .property k (.var n))
     (bound : (n,t) ∈ c.bindings) (ok : c.forward p f = .ok next) (included : ∀ x ∈ next, x ∈ facts) :

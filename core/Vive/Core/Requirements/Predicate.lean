@@ -38,9 +38,8 @@ def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
     | _ => none
 
 def sharedElementParams : Ty → Option (List String)
-  | .word | .fp _ => some []
   | .var name => some [name]
-  | _ => none
+  | ty => if ty.isScalar then some [] else none
 
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
@@ -72,7 +71,7 @@ def Property.refusal (k : Property) (t : Ty) : String :=
   | .forget => s!"'{name}' requires explicit transfer or disposal"
   | .dispose => s!"'{name}' has no implicit disposer. Consume or transfer the resource first."
   | .mobile => s!"'{name}' is not mobile"
-  | .sharedElement => s!"'{name}' is not a shared scalar element (expected word, f32 or f64)"
+  | .sharedElement => s!"'{name}' is not a shared scalar element"
   | .key => s!"'{name}' does not satisfy the key bound"
   | .order => s!"'{name}' does not satisfy the order bound"
 

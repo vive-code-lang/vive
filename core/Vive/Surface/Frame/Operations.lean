@@ -202,7 +202,8 @@ private def captures (site : Site) (words : List String) : Compile (List String)
   let mut places := #[target]
   for (f,x) in fs.zip args do
     let ty := ((← get).types[x]? <|> f.type).getD ""
-    if [CallMode.read, .value].contains (c.mode f) && ["word","u8","f32","f64"].contains ty then
+    if [CallMode.read, .value].contains (c.mode f) &&
+        (Core.parseTy [] ty).toOption.any (·.isScalar) then
       let tmp ← freshSlot ty
       emit site [if ty == "word" then "set" else "dup",tmp,x]
       places := places.push tmp

@@ -55,12 +55,13 @@ def check(work):
     units = [HERE / "main.c", CORE / "runtime/sync.c"]
     for file, entry, export in [
         ("results", "outcomes", "vive_outcomes"),
+        ("results", "sum_byte", "vive_sum_byte"),
         ("store", "run", "vive_store"),
         ("stop", "cancel_join", "vive_cancel"),
         ("tasks", "pair", "vive_pair"),
         ("lock", "after_error", "vive_after_error"),
     ]:
-        unit = work / (file + ".c")
+        unit = work / (export + ".c")
         with unit.open("w") as out:
             subprocess.run([NATIVE, "export", HERE / (file + ".vive"), entry, export,
                             "--trust-foreign-module", HERE.parents[1] / "sync.vive"],
