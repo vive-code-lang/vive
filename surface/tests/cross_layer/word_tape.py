@@ -49,17 +49,25 @@ def observe(library, entry):
     return observed
 
 
-def check(project, entries, work, *, lake, cc, report, save):
-    run([ROOT/'surface/vive', 'check', project])
+def check(project, entries, work, *, lake, cc, report, save,
+          core_library=None, core_query=None):
+    extra = []
+    if core_library is not None:
+        extra += ['--core-library', str(core_library)]
+    if core_query is not None:
+        extra += ['--core-query', core_query]
+    if core_library is not None:
+        extra += ['--lake', str(lake)]
+    run([ROOT/'surface/vive', 'check', project, *extra])
     for entry in entries:
         for route in ['inline', 'shared']:
             out = work/route/entry.name
             out.mkdir(parents=True)
             program = out/'program.vive'
-            api = run([ROOT/'surface/vive', 'api', project, '--entry', entry.name])
+            api = run([ROOT/'surface/vive', 'api', project, '--entry', entry.name, *extra])
             (out/'api.json').write_text(api)
             run([ROOT/'surface/vive', 'emit-core-export', project, '--entry', entry.name,
-                 '--calls', route, '--output', program])
+                 '--calls', route, '--output', program, *extra])
             run([TOOLS/'vive', 'check', program])
             tape = out/'inputs.json'
             tape.write_text(json.dumps([dict(id=row['id'], procedure='surface_export',
