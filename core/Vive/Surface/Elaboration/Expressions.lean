@@ -237,16 +237,12 @@ mutual
       unless source == some .rawWord do require (.numeric a.site v)
       return ← note t.toSite (← fresh (some ty)) (some (.convert ty))
     if let some template := q.templates[t.text]? then
-      if q.templateRequestCount >= 4096 then
-        atSite t.toSite "S_LIMIT" "numeric template requests exceed 4096"
       if template.arity != args.size then
         atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
       if template.parameterTypes.size != template.arity then
         atSite t.toSite "S_UNSUPPORTED" "numeric template parameter plan is incomplete"
       if q.functionName.isEmpty then
         atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
-      -- Reserve before recursively checking actuals, which may request templates.
-      modify fun st => {st with templateRequestCount := st.templateRequestCount+1}
       -- Only binder actuals and a binder-valued result share this numeric cell.
       -- A fixed Bool result cannot choose the numeric specialization from context.
       let v ← fresh

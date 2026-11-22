@@ -224,26 +224,17 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
     solveConstraints
     let mut instances : Std.HashMap (String × Ty) String := {}
     let mut origins : Std.HashMap String TemplateOrigin := {}
-    let mut counts : Std.HashMap String Nat := {}
+    let mut instantiated : Std.HashSet String := {}
     let mut target : Std.HashMap String (SiteMap String) := {}
-    let mut cost := 0
     let mut cursor := 0
     while cursor < (← get).templateCalls.size do
       let request := (← get).templateCalls[cursor]!
       cursor := cursor+1
-      if cursor > Templates.requests then
-        liftM <| failAt request.path request.site "S_LIMIT" "numeric template requests exceed 4096"
       modify fun q => {q with path := request.path}
       let argument ← known request.site request.variable "unresolved numeric template argument; add a concrete context"
       let template := templates.get! request.template.text
       let key := (request.template.text,argument)
       let name ← if let some name := instances[key]? then pure name else do
-        if counts.getD key.1 0 >= Templates.perTemplate || instances.size >= Templates.perGraph then
-          liftM <| failAt request.path request.site "S_LIMIT" "numeric template instances exceed 16 per template or 64 per graph"
-        let shape ← liftM <| Templates.shape template
-        if cost+shape.nodes > Templates.clonedNodes then
-          liftM <| failAt request.path request.site "S_LIMIT" "numeric template cloned syntax exceeds 16384 nodes"
-        cost := cost+shape.nodes
         let name := key.1 ++ "$instance" ++ toString instances.size
         let decl ← liftM <| Templates.instantiate template argument name
         let .function fn := decl.value | unreachable!
@@ -254,14 +245,14 @@ def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (ex
         rows := rows.push (← infer w)
         solveConstraints
         instances := instances.insert key name
-        counts := counts.insert key.1 (counts.getD key.1 0+1)
+        instantiated := instantiated.insert key.1
         origins := origins.insert name {declaration := key.1,binder := template.binder.text,argument}
         pure name
       let origin := origins.get! name
       origins := origins.insert name {origin with requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩}
       target := target.alter request.functionName fun found => some ((found.getD {}).insert request.site.key name)
     for (name,template) in templates do
-      unless counts.contains name || publicNames.contains name do
+      unless instantiated.contains name || publicNames.contains name do
         liftM <| failAt template.path template.binder.toSite "S_INFERENCE" "unused numeric template has no checked closed instance"
     let mut functions := #[]
     for row in rows do

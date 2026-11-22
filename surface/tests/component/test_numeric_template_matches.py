@@ -93,19 +93,12 @@ class NumericTemplateMatches(unittest.TestCase):
                     self.assertEqual(caught.exception.code,row['expected_code'])
                     self.assertNotEqual(caught.exception.code,'S_SYNTAX')
 
-    def test_all_match_arms_and_payload_nodes_count_towards_cloned_syntax(self):
-        # Independent accounting per closed instance: header3 +bind2 +match
-        # assignment10 (scrutinee2,match1,two*(arm1+payload1+value1),stmt1)
-        # +conversion assignment3 +502*ordinary assignment2 +return2 =1024.
-        # Sixteen exact nominal instances total16384. One extra assignment
-        # gives16416. Omitting either arm's nodes wrongly admits that actor.
+    def test_bulk_match_specialization_keeps_each_nominal(self):
         with tempfile.TemporaryDirectory() as directory:
-            path=Path(directory)/'budget.vive'
-            checked=load(path,source=clone_source(502))
-            self.assertEqual(sum('template_instance' in f for f in checked.functions.values()),16)
-            with self.assertRaises(Diagnostic) as caught:load(path,source=clone_source(503))
-            self.assertEqual(caught.exception.code,'S_LIMIT')
-            self.assertEqual(caught.exception.message,'numeric template cloned syntax exceeds 16384 nodes')
+            checked=load(Path(directory)/'match.vive',source=clone_source(503))
+            instances = [f['template_instance'] for f in checked.functions.values()
+                         if 'template_instance' in f]
+            self.assertEqual({row['argument'] for row in instances},{f'N{i}' for i in range(16)})
 
 
 if __name__=='__main__':unittest.main()

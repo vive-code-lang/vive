@@ -5,72 +5,40 @@ import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Elaboration.Templates
 
-/-- Limits bound requested closed code, independently of later emission budgets. -/
-def perTemplate := 16
-def perGraph := 64
-def clonedNodes := 16384
-def requests := 4096
+private partial def expression (path binder : String) (e : Expr) : Except String (Array String) := do
+  match e with
+  | .literal .. | .boolean .. | .name _ => return #[]
+  | .unary _ a => expression path binder a
+  | .binary _ a b => return (← expression path binder a) ++ (← expression path binder b)
+  | .call t args =>
+    let mut calls := if t.text == binder then #[] else #[t.text]
+    for arg in args do calls := calls ++ (← expression path binder arg)
+    return calls
+  | .matchValue _ value arms =>
+    let mut calls ← expression path binder value
+    for (_,_,_,arm) in arms do calls := calls ++ (← expression path binder arm)
+    return calls
+  | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
 
-structure Shape where
-  nodes : Nat := 0
-  calls : Array String := #[]
-  deriving Inhabited
+private partial def statements (path binder : String) (body : Array Stmt) : Except String (Array String) := do
+  let mut calls := #[]
+  for stmt in body do
+    match stmt with
+    | .bind _ _ e | .assign _ e | .ret _ (some e) =>
+      calls := calls ++ (← expression path binder e)
+    | .branch e yes no =>
+      calls := calls ++ (← expression path binder e) ++ (← statements path binder yes) ++ (← statements path binder no)
+    | .loop e b | .count _ e b =>
+      calls := calls ++ (← expression path binder e) ++ (← statements path binder b)
+    | .transfer _ => pure ()
+    | _ => failAt path stmt.site "S_UNSUPPORTED" "numeric templates require ordinary scalar statements"
+  return calls
 
-mutual
-  private partial def expression (path binder : String) (e : Expr) : Except String Shape := do
-    match e with
-    | .literal .. | .boolean .. | .name _ => return ⟨1,#[]⟩
-    | .unary _ a =>
-      let s ← expression path binder a
-      return {s with nodes := s.nodes+1}
-    | .binary _ a b =>
-      let l ← expression path binder a; let r ← expression path binder b
-      return ⟨1+l.nodes+r.nodes,l.calls++r.calls⟩
-    | .call t args =>
-      let mut s : Shape := ⟨1,if t.text == binder then #[] else #[t.text]⟩
-      for arg in args do
-        let a ← expression path binder arg
-        s := ⟨s.nodes+a.nodes,s.calls++a.calls⟩
-      return s
-    | .matchValue _ value arms =>
-      let mut s ← expression path binder value
-      s := {s with nodes := s.nodes+1}
-      for (_,names,_,arm) in arms do
-        let a ← expression path binder arm
-        s := ⟨s.nodes+1+names.size+a.nodes,s.calls++a.calls⟩
-      return s
-    | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
-  private partial def statements (path binder : String) (body : Array Stmt) : Except String Shape := do
-    let mut s : Shape := {}
-    for stmt in body do
-      let x ← match stmt with
-        | .bind _ _ e | .assign _ e => expression path binder e
-        | .ret _ (some e) => expression path binder e
-        | .branch e yes no => do
-          let c ← expression path binder e
-          let a ← statements path binder yes; let b ← statements path binder no
-          pure ⟨c.nodes+a.nodes+b.nodes,c.calls++a.calls++b.calls⟩
-        | .loop e b | .count _ e b => do
-          let c ← expression path binder e; let a ← statements path binder b
-          pure ⟨c.nodes+a.nodes,c.calls++a.calls⟩
-        | .transfer _ => pure ⟨0,#[]⟩
-        | _ => failAt path stmt.site "S_UNSUPPORTED" "numeric templates require ordinary scalar statements"
-      s := ⟨s.nodes+1+x.nodes,s.calls++x.calls⟩
-    return s
-end
-
-def shape (template : NumericTemplate) : Except String Shape := do
-  let .function fn := template.decl.value
-    | failAt template.path template.binder.toSite "S_UNSUPPORTED" "expected a numeric template definition"
-  let .statements body := fn.body
-    | failAt template.path template.binder.toSite "S_UNSUPPORTED" "numeric templates require an ordinary Source body"
-  let s ← statements template.path template.binder.text body
-  return {s with nodes := s.nodes+fn.params.size+1}
-
-/-- Closed domain conversions are not procedure/cycle/purity edges. The
-    original syntax charge still includes every conversion and actual. -/
+/-- A domain conversion contributes no procedure edge. -/
 def calls (env : TypeEnv) (template : NumericTemplate) : Except String (Array String) := do
-  return (← shape template).calls.filter fun name => (env.domain (env.asType name)).isNone
+  let .function {body := .statements body,..} := template.decl.value
+    | failAt template.path template.binder.toSite "S_UNSUPPORTED" "numeric templates require an ordinary Source body"
+  return (← statements template.path template.binder.text body).filter fun name => (env.domain (env.asType name)).isNone
 
 private def annotation (env : TypeEnv) (path binder : String) (t : Token) : Except String Unit := do
   if t.text == binder then return
@@ -209,7 +177,6 @@ def collect (sources : Array (String × ParsedModule)) (env : TypeEnv)
               failAt path p.name.toSite "S_VISIBILITY" s!"public signature exposes private type {name}"
         parameterTypes := parameterTypes.push (some closed)
       let template : NumericTemplate := {path,decl,binder,arity := fn.params.size,parameterTypes,resultType}
-      discard <| shape template
       templates := templates.insert decl.name.text template
   -- Instantiation cannot retroactively choose monomorphic helper contracts.
   -- Direct ordinary callees must already have explicit argument contracts.
@@ -301,8 +268,6 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
     ordinary-callee predicate used for real closed instances. -/
 def checkPublicPure (env : TypeEnv) (functions : Array CheckedFunction)
     (templates : Std.HashMap String NumericTemplate) (publicNames : Std.HashSet String) : Except String Unit := do
-  -- Seen template/function sets bound traversal by the captured definition graph;
-  -- cycles/depth were already checked before closed expansion.
   let mut pending := templates.toList.filterMap fun (name,_) => if publicNames.contains name then some name else none
   let mut seen : Std.HashSet String := {}
   let mut roots : Std.HashSet String := {}

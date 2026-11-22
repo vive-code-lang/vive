@@ -1,14 +1,11 @@
-"""Reserve numeric-template requests before recursively checking call actuals.
-
-API admission only: emission expansion and runtime are separate boundaries.
-"""
+"""Nested requests retain every call site and share the same instance."""
 import hashlib
 import json
 from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, load
+from surface.tests.native import load
 
 
 API = {
@@ -18,17 +15,15 @@ API = {
 }
 
 
-def materialize(directory, *, exceed=False):
+def materialize(directory):
     graph = Path(directory)
     (graph/'common.vive').write_text('module common;\npub domain N=0..9;\n')
     for worker in range(4):
         lines = [f'module worker{worker};', 'import common;',
                  'id[T](x:T)->T { return x; }',
                  'pub stage(value:common.N)->common.N {', '  out := value;']
-        if exceed and worker==3:
+        if worker==3:
             lines += ['  out = id(out);']*1023
-            # After4095 previous requests, OUTER reserves request4096 before
-            # its INNER actual requests4097. The inner token MUST refuse.
             lines += ['  out = id(id(out));']
         else:
             lines += ['  out = id(out);']*1024
@@ -52,7 +47,7 @@ pub run(value:common.N)->common.N {
 
 
 class PrivateNumericTemplateRequests(unittest.TestCase):
-    def test_4096_requests_across_four_templates_admit_api_without_emission(self):
+    def test_repeated_and_nested_requests_share_instances(self):
         with tempfile.TemporaryDirectory() as directory:
             root = materialize(directory)
             self.assertEqual(len(list(Path(directory).glob('*.vive'))), 6)
@@ -65,29 +60,12 @@ class PrivateNumericTemplateRequests(unittest.TestCase):
             self.assertEqual({row['declaration'] for row in instances},
                              {f'worker{i}.id' for i in range(4)})
             self.assertEqual({row['argument'] for row in instances},{'common.N'})
-            self.assertEqual(sum(len(row['requests']) for row in instances),4096)
+            self.assertEqual(sum(len(row['requests']) for row in instances),4097)
             for row in instances:
                 worker = row['declaration'].split('.')[0]
-                self.assertEqual(len(row['requests']),1024)
+                self.assertEqual(len(row['requests']),1025 if worker=='worker3' else 1024)
                 self.assertEqual({r['function'] for r in row['requests']},{worker+'.stage'})
                 self.assertEqual({r['source'] for r in row['requests']},{worker+'.vive'})
-
-    def test_4097th_request_refuses_at_inner_actual_before_late_outer_completion(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = materialize(directory,exceed=True)
-            lines = (Path(directory)/'worker3.vive').read_text().splitlines()
-            # Literal authored site, independent of compiler output: line1029,
-            # outer id at9 and inner id at12. The old late counter sees outer.
-            self.assertEqual(lines[1028],'  out = id(id(out));')
-            self.assertEqual(lines[1028].index('id(id')+1,9)
-            with self.assertRaises(Diagnostic) as caught:
-                load(root)
-            error = caught.exception
-            self.assertEqual(error.code,'S_LIMIT')
-            self.assertEqual(error.message,'numeric template requests exceed 4096')
-            self.assertEqual((error.token.source,error.token.line,error.token.column),
-                             ('worker3.vive',1029,12))
-
 
 if __name__ == '__main__':
     unittest.main()

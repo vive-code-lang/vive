@@ -68,7 +68,6 @@ structure Problem where
   signatures : Std.HashMap String Signature := {}
   templates : Std.HashMap String NumericTemplate := {}
   templateCalls : Array TemplateCall := #[]
-  templateRequestCount : Nat := 0
   functionName : String := ""
   tags : Std.HashSet String := {}
   constraints : Array (String × Constraint) := #[]

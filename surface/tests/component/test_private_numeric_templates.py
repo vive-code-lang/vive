@@ -80,13 +80,4 @@ class PrivateNumericTemplates(unittest.TestCase):
         self.refuses('module declared_effect; pub domain N=0..9; helper(a:N)->N !{spawn}{return a;} f[T](a:T)->T{return helper(a);} pub run(a:N)->N !{spawn}{return f(a);}',
                      'S_UNSUPPORTED','pure scalar Source')
 
-    def test_instance_budget_is_checked_before_seventeenth_clone(self):
-        def source(count):
-            return 'module bounded; id[T](a:T)->T{return a;}\n'+''.join(
-                f'pub domain N{i}=0..9; pub run{i}(a:N{i})->N{i}{{return id(a);}}\n' for i in range(count))
-        program=self.checked(source(16))
-        self.assertEqual(sum('template_instance' in fn for fn in program.functions.values()),16)
-        self.refuses(source(17),'S_LIMIT','16 per template')
-
-
 if __name__=='__main__':unittest.main()

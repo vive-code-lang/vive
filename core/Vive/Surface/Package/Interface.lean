@@ -116,8 +116,6 @@ private def sourceScheme (path : String) (document : Authoring.Document) (unit :
     throw s!"{path}: invalid authored scheme declaration extent"
   let definition := document.extractCharacters first stop
   let source := "module " ++ unit.name.text ++ ";\n" ++ definition ++ "\n"
-  unless source.utf8ByteSize <= 262144 do
-    failAt path d.name.toSite "S_LIMIT" "package scheme source exceeds 256 KiB"
   return ⟨source,isolated⟩
 
 def Interface.collect (m : Interface) (source : ParsedModule) (path : String) (body : Bool)
@@ -260,7 +258,6 @@ def Interface.fromApi (j : Json) : Result Interface := do
       unless (← row.getObjValAs? String "origin") == m.origin do
         throw "package scheme origin disagrees with its logical module"
       let source ← row.getObjValAs? String "source"
-      unless source.utf8ByteSize <= 262144 do throw "package scheme source exceeds 256 KiB"
       let unit ← parseModule m.path source .source
       let d ← schemeHeader m.path unit
       unless d.name.text == (← row.getObjValAs? String "name") do
