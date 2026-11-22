@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module nested_removal;
+import std.hashmap as h;
+
+pub record Logged { result:Result[h.Removal,h.Refused]; }
+
+pub lookup(key:h.Key, value:h.Value, query:h.Key)->Result[h.Removal,h.Refused] {
+  match h.init(1) {
+    Err(e) => { return Err(e); }
+    Ok(map) => {
+      match h.insert(map,key,value) {
+        Err(e) => { done := h.release(map); return Err(e); }
+        Ok(_) => {
+          report := Logged(Ok(h.remove_entry(map,query)));
+          done := h.release(map);
+          return report.result;
+        }
+      }
+    }
+  }
+}
+
+pub get(key:h.Key, value:h.Value, query:h.Key)->h.Value {
+  match lookup(key,value,query) {
+    Err(_) => return 0;
+    Ok(removed) => {
+      match removed {
+        Err(_) => return 1;
+        Ok(stored,item) => {
+          if stored == key { return item; }
+          return 2;
+        }
+      }
+    }
+  }
+}

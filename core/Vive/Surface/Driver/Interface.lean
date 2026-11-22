@@ -78,8 +78,7 @@ def Interface.lookup (i : Interface) (name : String) : Except String CheckedFunc
   return fn
 
 private def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
-  (fn.params.map (·.2) |>.push fn.result).any fun ty =>
-    env.isRecord ty || (env.alternatives ty).any fun (_,args) => args.any env.isRecord
+  ((fn.params.map (·.2)).push fn.result).any env.hasRecord
 
 private def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
   (Ownership.coreType? env ty).isSome || env.hasResident ty

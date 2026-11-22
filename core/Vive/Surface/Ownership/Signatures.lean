@@ -32,9 +32,7 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
       | .function f =>
         let types := (f.params.filterMap (·.type) ++ f.result.toArray).map env.resolve
         let isPublic := d.isPublic || publicNames.contains d.name.text
-        if !(f.body matches .statements _) && types.any (fun t =>
-            env.ownedRecords.contains t.spelling || (env.alternatives t).any
-              (fun a => a.2.any (fun f => env.ownedRecords.contains f.spelling))) then
+        if !(f.body matches .statements _) && types.any (fun t => env.hasRecord t && env.ownerCount t > 0) then
           failAt path d.name.toSite "S_UNSUPPORTED" "generated owning product signatures require a Source body"
         if isPublic then
           for ty in types do

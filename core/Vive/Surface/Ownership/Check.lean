@@ -109,12 +109,8 @@ private def propagateExit (c : Walk) (s : Site) (live : List Duty) : Check Unit 
     problem c s "propagation can abandon a live owner; finalize explicitly first"
   modify fun p => {p with failures := p.failures.insert s.key ⟨cleanupOrder live⟩}
 
-private def width (model : Model) (ty : Ty) : Nat :=
-  if model.types.isResource ty || (model.types.isRecord ty && model.linear ty) then 1
-  else (model.types.alternatives ty).foldl (fun w arm => max w (arm.2.filter model.linear).size) 0
-
 private def remember (c : Walk) (s : Site) (live : List Duty) (result : Ty) (helper : Bool) : Check Unit := do
-  if c.selected && ((live.foldl (fun n d => n + width c.model d.ty) 0 + width c.model result > 1) || helper) then
+  if c.selected && ((live.foldl (fun n d => n + c.model.types.ownerCount d.ty) 0 + c.model.types.ownerCount result > 1) || helper) then
     modify fun p => {p with profileViolation := p.profileViolation <|> some s}
 
 private def closure (incoming : Std.HashMap String (Array String)) (seeds : Std.HashSet String) : Std.HashSet String := Id.run do
@@ -533,10 +529,6 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule)
   let model := ctx.model
   let types := model.types
   let mut funcs := {}
-  for d in m.declarations do
-    let t := Ty.named d.name.text
-    if model.products.contains d.name.text && (types.fields t).any (fun f => model.pending f.2) then
-      failAt path d.name.toSite "S_UNSUPPORTED" "an owning record requires a finalizer for each resource"
   checkOutcomes path m types
   for d in m.declarations do
     let t := Ty.named d.name.text

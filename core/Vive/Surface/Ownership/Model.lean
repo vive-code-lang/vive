@@ -67,29 +67,34 @@ def Model.construct (model : Model) (name : String) : Option Ty :=
   if model.products.contains name then some (.named name) else none
 
 def Model.infer (env : TypeEnv) : Model := Id.run do
-  let mut products := env.ownedRecords
+  let mut products := {}
   let mut sums := {}
   let mut finalizers := {}
   for (n,finalizer) in env.resources.toList do
     if let some f := finalizer then finalizers := finalizers.insert n f
   for (n,fields) in env.records.toList do
-    if fields.any fun f => env.isResource f.2 then products := products.insert n
+    if env.ownerCount (.named n) > 0 || fields.any (fun f => env.isResource f.2) then products := products.insert n
   for (n,arms) in env.sums.toList do
-    if arms.any fun a => a.2.any fun t => env.isResource t ||
-        (match t with | .named k => products.contains k | _ => false) then
+    if env.ownerCount (.named n) > 0 || arms.any (fun a => a.2.any env.isResource) then
       sums := sums.insert n
   return { types := env, products, ownedSums := sums, finalizers }
 
-/-- A generated owning alternative has an ordinary finalizer for each
-    resource. Provider-owned variants have independently checked payloads. -/
+/-- Pending roles do not have a synchronous finalizer, so they cannot
+    become fields in generated storage. Raw provider roles are checked by
+    the operation and resident adapters. -/
+private def unfinalized (types : TypeEnv) : Ty → Bool
+  | .result ok err => unfinalized types ok || unfinalized types err
+  | .named n => types.resources[n]? == some none
+  | _ => false
+
 def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except String Unit := do
   for d in m.declarations do
-    let .sum _ := d.value | continue
     if types.ownerTypes.contains d.name.text then continue
-    let fields := (types.alternatives (.named d.name.text)).flatMap (·.2)
-    unless fields.any types.isResource do continue
-    unless fields.all (fun t => types.isScalar t || types.isRecord t || (types.resources[t.spelling]?).any Option.isSome) do
-      failAt path d.name.toSite "S_RESOURCE" "owning alternatives require ordinary resources, records or scalar payloads"
+    let t := Ty.named d.name.text
+    if (types.fields t).any (fun f => unfinalized types f.2) then
+      failAt path d.name.toSite "S_UNSUPPORTED" "an owning record requires a finalizer for each resource"
+    if (types.alternatives t).any (fun a => a.2.any (unfinalized types)) then
+      failAt path d.name.toSite "S_RESOURCE" "an owning alternative requires a finalizer for each resource"
 
 /-- Source-qualified names are legal Source input. The separator is escaped so two
     nominally distinct declarations cannot acquire the same private Core identity. -/
@@ -98,8 +103,8 @@ private def stamp (s : String) := s.replace "_" "_u" |>.replace "." "_d"
 private def suggestedCoreType (env : TypeEnv) : Ty → Option String
   | .named n =>
     if env.isResource (.named n) then some (env.ownerTypes.getD n n)
-    else if env.ownedRecords.contains n || (env.fields (.named n)).any (fun f => env.isResource f.2) then some ("_surface_product_" ++ stamp n)
-    else if (env.alternatives (.named n)).any (fun a => a.2.any (fun t => env.isResource t || env.ownedRecords.contains t.spelling)) then
+    else if env.records.contains n && env.ownerCount (.named n) > 0 then some ("_surface_product_" ++ stamp n)
+    else if env.sums.contains n && env.ownerCount (.named n) > 0 then
       some (env.ownerTypes.getD n ("_surface_variant_" ++ stamp n))
     else none
   | .result good bad => if (suggestedCoreType env good).isSome || (suggestedCoreType env bad).isSome then
@@ -113,21 +118,17 @@ def coreType? (env : TypeEnv) (ty : Ty) : Option String :=
   else if env.hasResident ty then none
   else env.privateCarriers[ty.spelling]? <|> env.ownerTypes[ty.spelling]? <|> suggestedCoreType env ty
 
-/-- Shape only: the ordinary layout pass supplies this finite scalar-leaf record.
-    A structural word copy is not authority to use it at a resource site. -/
+/-- All named shapes have already passed the finite layout check. -/
 def copyableRecordShape (env : TypeEnv) (ty : Ty) : Bool :=
-  env.isRecord ty && (coreType? env ty).isNone &&
-    (env.recordWidths[ty.spelling]?).any (fun width => 0 < width)
-
-def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
-  env.isScalar ty || copyableRecordShape env ty
+  env.isRecord ty && (coreType? env ty).isNone && env.layouts.contains ty.spelling
 
 def copyableOutcomeShape (env : TypeEnv) (ty : Ty) : Bool :=
-  env.isOutcome ty && (coreType? env ty).isNone &&
-    (env.alternatives ty).all (fun arm => arm.2.all (copyableMatchField env))
+  env.isOutcome ty && (coreType? env ty).isNone && !env.hasResident ty
 
-def copyableMatchResult (env : TypeEnv) (ty : Ty) : Bool :=
-  copyableMatchField env ty || copyableOutcomeShape env ty
+def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
+  env.isScalar ty || copyableRecordShape env ty || copyableOutcomeShape env ty
+
+abbrev copyableMatchResult := copyableMatchField
 
 /-- Allocate every generated physical name once for the compilation. A legal
     source or provider declaration can have exactly the emitter's preferred name. -/
@@ -135,6 +136,8 @@ def reserveCarriers (env : TypeEnv) (reserved : Std.HashSet String) : TypeEnv :=
   let mut used := reserved
   let mut names := env.privateCarriers
   let mut pending : List Ty := (env.records.keys ++ env.sums.keys).map Ty.named
+  for (_,fields) in env.records do pending := (fields.map (·.2)).toList ++ pending
+  for (_,arms) in env.sums do pending := (arms.flatMap (·.2)).toList ++ pending
   for (_,signature) in env.signatures do
     pending := signature.result :: (signature.params.toList.map (·.2) ++ pending)
   let mut order := pending.mergeSort (fun a b => a.spelling ≤ b.spelling)

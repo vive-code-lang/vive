@@ -22,11 +22,6 @@ private def isOwnerRef (ds : Declarations) : TypeRef → Bool
   | .named n => isResource ds n.text
   | _ => false
 
-private def isScalarRef (ds : Declarations) : TypeRef → Bool
-  | .named n => (n.text == "Bool" && !ds.contains n.text) ||
-      ds[n.text]?.any (·.decl.value matches .domain ..)
-  | _ => false
-
 private def leaves : TypeRef → Array Token
   | .result a b => #[a,b]
   | .named t => #[t]
@@ -127,22 +122,12 @@ def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Uni
     let provided := ds[fin.text]?.any fun a => a.decl.value matches .function {body := .provider .., ..}
     if d.isPublic && !provided then s.problem fin "S_RESOURCE" "public resource requires an explicit checked finalizer"
   | .sum variants =>
-    let owning := variants.any (fun (_, fields) => (fields.flatMap leaves).any (isResource ds ·.text))
-    for (_, fields) in variants do
-      let owners := (fields.flatMap leaves).filter (isResource ds ·.text)
-      if owning then
-        if d.isPublic then
-          for field in fields do closed ds s d.name field
-        unless fields.all (fun field => isOwnerRef ds field || isScalarRef ds field ||
-            ds[field.spelling]?.any (·.decl.value matches .record _)) && owners.all (fun ref =>
-            (ds[ref.text]?).any fun a => a.decl.isPublic == d.isPublic &&
-              a.owner.unit.parsed.name.text == s.unit.parsed.name.text &&
-              (a.decl.value matches .resource (some _))) do
-          s.problem d.name "S_UNSUPPORTED" "module owning alternatives require ordinary owners of matching visibility and scalar or record payloads"
-      for field in fields do
-        if (field matches .result ..) || (leaves field).any (fun t => isSum ds t.text) then
-          s.problem d.name "S_UNSUPPORTED" "named module outcomes require scalar payloads"
-        if d.isPublic then closed ds s d.name field
+    if d.isPublic then
+      for (_,fields) in variants do
+        for field in fields do closed ds s d.name field
+  | .record fields =>
+    if d.isPublic then
+      for (_,field) in fields do closed ds s d.name field
   | .function f => checkFunction ds s d f
   | _ => pure ()
 

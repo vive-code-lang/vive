@@ -81,7 +81,9 @@ Use `view` to read a retained owner, `edit` to change it or `take` to transfer i
 
 A sum can own resources in some or all of its alternatives. In the example, `throughPair` calls an imported alias that packs two boxes and a signed value into `Pair`. It forwards the result to a taking argument. Until the last argument finishes, the caller owns the temporary and must unwind it on failure. The callee can match and consume its active fields or transfer the entire value to another procedure. Source can construct its own alternatives from live owners. Only a provider can create its opaque stored variants.
 
-The same rules apply to records. `throughBatch` builds nested records containing two owners after a signed field. `settleBatch` reads the scalar metadata, then unpacks both owners. A public record exposes public field types. An owning record crosses a Surface function boundary by transfer and has no word-only native entry.
+Records and sums can contain each other when their by-value layout is acyclic. See [nested map outcomes](tests/modules/composition/removal.vive) for a record that holds a `Result` whose success value is a named sum. A copyable sum uses a tag followed by its active payload and zero padding.
+
+The same ownership rules apply to records. `throughBatch` builds nested records containing two owners after a signed field. `settleBatch` reads the scalar metadata, then unpacks both owners. A public record exposes public field types. An owning record crosses a Surface function boundary by transfer and has no word-only native entry.
 
 With `using keep` or `using replace`, a propagated error closes the marked owners in reverse order. Each owner retains its own choice of error policy. The caller still closes its owners explicitly on success. Modeled arithmetic and range failures also unwind local finalizers. A borrowed input stays live on both exits. Selecting a callback or host grant remains a separate Core or native host decision.
 

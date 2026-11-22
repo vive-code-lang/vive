@@ -107,3 +107,32 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                 ok = batch(n, ct.byref(result))
                 self.assertEqual((ok, result.value), (True, 12) if n == 12 else (False, 88))
                 self.assertEqual(released, [-2, -1])
+
+    def test_result_contains_a_named_map_outcome(self):
+        provider = CORE / 'std/owned_hash_map.vive'
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+            (folder / 'std').mkdir()
+            (folder / 'std/hashmap.vive').write_bytes((ROOT / 'surface/std/hashmap.vive').read_bytes())
+            entry = folder / 'removal.vive'
+            entry.write_bytes((HERE / 'removal.vive').read_bytes())
+            options = dict(path=str(entry), provider=str(provider))
+            for query, expected in [(11, 217), (17, 1)]:
+                observed = request('run', **options, entry='get', inputs=[11, 217, query])['observation']
+                self.assertEqual(observed, {'status': 'ok', 'value': expected})
+
+            unit, lib = folder / 'emitted.vive', folder / 'lookup.so'
+            subprocess.run([ROOT/'surface/vive', 'emit-core-export', entry, '--entry', 'lookup',
+                            '--core-library', provider, '--calls', 'shared', '--output', unit], check=True)
+            code = subprocess.check_output([BIN/'nativeC', 'export', unit, 'surface_export', 'vive_lookup'])
+            subprocess.run(['clang', '-x', 'c', '-O2', '-shared', '-fPIC', '-I', CORE/'runtime',
+                            '-o', lib, '-'], input=code, check=True)
+            lookup = ct.CDLL(str(lib)).vive_lookup
+            word = ct.c_uint64
+            lookup.argtypes = [word] * 3 + [ct.POINTER(word)] * 4
+            lookup.restype = ct.c_bool
+            key = 2**64-1
+            for query, expected in [(key, [0, 0, key, 217]), (0, [0, 1, 0, 0])]:
+                result = [word(77) for _ in expected]
+                self.assertTrue(lookup(key, 217, query, *map(ct.byref, result)))
+                self.assertEqual([w.value for w in result], expected)

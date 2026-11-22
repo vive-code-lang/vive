@@ -95,7 +95,7 @@ mutual
   partial def expression (e : Expr) (expected : Option Var := none) : Solve Var := do
     if let some v := expected then
       if let some ty ← typeOf v then
-        if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .propagate .. | .matchValue ..) then
+        if (← get).env.isOutcome ty && !(e matches .call .. | .name _ | .field .. | .propagate .. | .matchValue ..) then
           atSite e.site "S_RESULT" "expected an outcome constructor, local or helper call"
     let var ← expressionCore e expected
     if let some context := expected then
@@ -355,7 +355,7 @@ mutual
         let alternatives := q.env.alternatives inputTy
         unless q.env.isOutcome inputTy && !alternatives.isEmpty &&
             alternatives.all (fun arm => arm.2.all copyable) do
-          atSite value.site "S_UNSUPPORTED" "match values require an outcome with scalar or closed copyable record payloads"
+          atSite value.site "S_UNSUPPORTED" "match values require an outcome with copyable payloads"
         return inputTy
       let context ← match expected with | some result => typeOf result | none => pure none
       let (result,inputTy) ← if let (some result,some resultTy) := (expected,context) then do

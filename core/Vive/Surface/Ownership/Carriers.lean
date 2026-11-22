@@ -29,6 +29,7 @@ def declarations (env : TypeEnv) : Array Source.Declaration := Id.run do
     visited := visited.insert storage
     if env.isResource ty || env.ownerTypes.contains ty.spelling then continue
     let fields := env.fields ty
+    work := (fields.map (·.2)).toList ++ work
     let header ← if !fields.isEmpty then pure (["private","resource",storage] ++ schema env (fields.map (·.2)))
       else do
         let arms := env.alternatives ty

@@ -39,8 +39,7 @@ def arms (env : TypeEnv) (ty : Ty) : Array Arm :=
 /-- Copyable records cross package or authored calls as groups of Core words.
     A nominal owner has its own provider ABI, even when declared as a product. -/
 def recordBearing (env : TypeEnv) (ty : Ty) : Bool :=
-  (Ownership.coreType? env ty).isNone &&
-    (env.isRecord ty || (env.alternatives ty).any (fun a => a.2.any env.isRecord))
+  (Ownership.coreType? env ty).isNone && env.hasRecord ty
 
 /-- One physical place holds a nominal resource, view or host descriptor. Every
     lane of a copyable product or sum lives in a word place. -/
@@ -82,71 +81,80 @@ private def diagnostic (info : Declarations) (name code why : String) : Except S
 private def visible (info : Declarations) (ty : Ty) :=
   ty == .named "Bool" || !info.sites.contains ty.spelling || info.exported.contains ty.spelling
 
-/-- Compute checked widths bottom-up, before a use site can expand a record. An unused
-    diamond of repeated record types needs only one width per declaration. -/
-private def layoutRecords (env : TypeEnv) (info : Declarations) : Except String TypeEnv := do
+private def members (env : TypeEnv) (ty : Ty) : Array Ty :=
+  if env.isRecord ty then (env.fields ty).map (·.2)
+  else (env.alternatives ty).flatMap (·.2)
+
+private def leaves : Ty → Array Ty
+  | .result a b => leaves a ++ leaves b
+  | t => #[t]
+
+/-- A product stores every field. An alternative needs only the selected
+    payload, padded to the largest arm. Linear aggregates use a single Core
+    place. Check cycles before expanding any by-value type. -/
+private def layoutValues (types : TypeEnv) (info : Declarations) : Except String TypeEnv := do
   let mut pending : Std.HashMap String Nat := {}
   let mut parents : Std.HashMap String (List String) := {}
-  let mut widths : Std.HashMap String Nat := {}
   let mut ready := #[]
-  let mut owning : Std.HashSet String := {}
-  for (n,fields) in env.records do
+  for n in types.records.keys ++ types.sums.keys do
     let mut edges := 0
-    for (_,ty) in fields do
-      if (env.isRecord ty) then
+    for ty in (members types (.named n)).flatMap leaves do
+      if types.isRecord ty || types.isOutcome ty then
         parents := parents.alter ty.spelling (fun ps => some (n :: ps.getD []))
         edges := edges + 1
-      else if !env.isScalar ty && !env.isResource ty then
-        if ty matches .view .. then diagnostic info n "S_TYPE" "a borrowed view cannot be stored in a record"
-        if env.isOutcome ty || (ty matches .host ..) then
-          diagnostic info n "S_UNSUPPORTED" "record leaves require scalar numeric domains or Bool"
+      else if !types.isScalar ty && !types.isResource ty then
+        if ty matches .view .. then diagnostic info n "S_TYPE" "a borrowed view cannot be stored by value"
+        if ty matches .host .. then diagnostic info n "S_UNSUPPORTED" "a host descriptor cannot be stored by value"
         diagnostic info n "S_TYPE" s!"unknown type {ty}"
     pending := pending.insert n edges
     if edges == 0 then ready := ready.push n
+  let mut env := {types with layouts := {}}
   let mut next := 0
   while next < ready.size do
     let n := ready[next]!
-    let fields := env.fields (.named n)
-    if fields.any (fun (_,t) => env.isResource t || owning.contains t.spelling) then
-      owning := owning.insert n
-      widths := widths.insert n 1
-    else
-      let w := fields.foldl (fun w f => w + widths.getD f.2.spelling 1) 0
-      widths := widths.insert n w
+    let t := Ty.named n
+    let record := env.isRecord t
+    let fields := members env t
+    let positions := if record then #[fields] else (env.alternatives t).map (·.2)
+    let owners := positions.foldl (fun prev arm =>
+      max prev (arm.foldl (fun acc field => acc + env.ownerCount field) 0)) 0
+    let width := if record && owners > 0 then 1 else env.width t
+    let hasRecord := record || fields.any env.hasRecord
+    env := {env with layouts := env.layouts.insert n {width,owners,hasRecord}}
     for parent in parents.getD n [] do
       let remaining := pending[parent]! - 1
       pending := pending.insert parent remaining
       if remaining == 0 then ready := ready.push parent
     next := next + 1
-  for (n,_) in env.records do
-    unless widths.contains n do diagnostic info n "S_TYPE" "cyclic by-value record fields have no finite layout"
-  return {env with recordWidths := widths, ownedRecords := owning}
+  for (n,_) in pending do
+    unless env.layouts.contains n do diagnostic info n "S_TYPE" "cyclic by-value fields have no finite layout"
+  return env
 
 private def validateOutcome (env : TypeEnv) (info : Declarations)
     (source : String) (exposed : Bool) (ty : Ty) : Except String Unit := do
   let cases := env.alternatives ty
-  let withRecord := cases.any fun c => c.2.any env.isRecord
+  let withRecord := env.hasRecord ty
   if withRecord && exposed then
     if let .named n := ty then
       unless visible info (.named n) do diagnostic info source "S_VISIBILITY" "public signatures require a public outcome contract"
   for (_,fields) in cases do
-    for f in fields do
+    for f in fields.flatMap leaves do
       if withRecord && exposed && !visible info f then
         diagnostic info source "S_VISIBILITY" "public outcome payloads require public type contracts"
-      unless env.isScalar f || env.isRecord f || env.isResource f do
+      unless env.isScalar f || env.isRecord f || env.isOutcome f || env.isResource f do
         if f matches .view .. then diagnostic info source "S_TYPE" "a borrowed view cannot be stored in an alternative"
-        if env.isOutcome f || (f matches .host ..) then
-          diagnostic info source "S_UNSUPPORTED" "outcome payloads require copyable scalar or record arms"
+        if f matches .host .. then
+          diagnostic info source "S_UNSUPPORTED" "a host descriptor cannot be stored by value"
         diagnostic info source "S_TYPE" s!"unknown type {f}"
 
 /-- Validate all declared by-value layouts, including unused types. Linked declarations
     supply canonical names and retain their own visibility and module identities. -/
 def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String TypeEnv := do
   let info := declarationInfo sources
-  let env ← layoutRecords env info
+  let env ← layoutValues env info
   for (n,fields) in env.records do
     if info.exported.contains n then
-      for (_,f) in fields do
+      for f in fields.flatMap (leaves ·.2) do
         unless visible info f do
           diagnostic info n "S_VISIBILITY" "public record fields must expose public type contracts"
   for (n,_) in env.sums do

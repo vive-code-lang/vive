@@ -39,11 +39,18 @@ structure ResidentReturnSite where
   result : Ty
   deriving Inhabited
 
+/-- By-value storage and maximum live ownership are computed once per
+    declaration, bottom up through the acyclic layout graph. -/
+structure ValueLayout where
+  width : Nat
+  owners : Nat
+  hasRecord : Bool
+  deriving Inhabited
+
 structure TypeEnv where
   domains : Std.HashMap String NumericDomain := {}
   records : Std.HashMap String (Array (String × Ty)) := {}
-  recordWidths : Std.HashMap String Nat := {}
-  ownedRecords : Std.HashSet String := {}
+  layouts : Std.HashMap String ValueLayout := {}
   sums : Std.HashMap String (Array (String × Array Ty)) := {}
   resources : Std.HashMap String (Option String) := {}
   ownerTypes : Std.HashMap String String := {}
@@ -108,9 +115,19 @@ def TypeEnv.resolve (e : TypeEnv) : TypeRef → Ty
   | .host n => .host n.text
   | .result ok err => .result (e.asType ok.text) (e.asType err.text)
 
+def TypeEnv.ownerCount (e : TypeEnv) : Ty → Nat
+  | .named n => if e.resources.contains n then 1 else (e.layouts[n]?.map (·.owners)).getD 0
+  | .result a b => max (e.ownerCount a) (e.ownerCount b)
+  | _ => 0
+
+def TypeEnv.hasRecord (e : TypeEnv) : Ty → Bool
+  | .named n => e.records.contains n || (e.layouts[n]?).any (·.hasRecord)
+  | .result a b => e.hasRecord a || e.hasRecord b
+  | _ => false
+
 partial def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat := Id.run do
   if let .named n := ty then
-    if let some width := e.recordWidths[n]? then return width
+    if let some layout := e.layouts[n]? then return layout.width
   if e.isRecord ty then return (e.fields ty).foldl (fun n f => n+e.width f.2) 0
   if e.isOutcome ty then
     return 1+(e.alternatives ty).foldl (fun n v => max n (v.2.foldl (fun m f => m+e.width f) 0)) 0

@@ -155,7 +155,7 @@ private def payload (s : Site) (ty : Ty) (v : Value) : Emit (Array String) := do
 def metadataField? (eval : Expr → Emit Value) (base : Expr) (field : Token) : Emit (Option Value) := do
   let env := (← read).types
   let some ty ← typeOf? base | return none
-  unless env.ownedRecords.contains ty.spelling do return none
+  unless env.isRecord ty && env.ownerCount ty > 0 do return none
   let record ← eval base
   let mut offset := 0
   for (name,t) in env.fields ty do

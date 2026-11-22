@@ -103,7 +103,7 @@ flush_outcome(take owner:w.Dirty)->w.WriteState;
         worker = sources.worker_source()
         for after in ('DirtyLeft(Dirty,Retry)', 'DirtyLeft(Dirty,Result[Code,Code])'):
             with self.subTest(after=after):
-                self.refuse('S_UNSUPPORTED', worker=sources.replace_once(
+                self.refuse('S_LIBRARY', worker=sources.replace_once(
                     worker, 'DirtyLeft(Dirty,Code)', after))
 
     def test_copyable_record_beside_owner_does_not_become_scalar_metadata(self):
@@ -117,7 +117,7 @@ flush_outcome(take owner:w.Dirty)->w.WriteState;
                                        'module worker; import outside as f;')
         foreign = sources.replace_once(foreign, 'DirtyLeft(Dirty,Code)',
                                        'DirtyLeft(f.Other,Code)')
-        self.refuse('S_UNSUPPORTED', worker=foreign, extra={'outside.vive': sources.OUTSIDE})
+        self.refuse('S_VISIBILITY', worker=foreign, extra={'outside.vive': sources.OUTSIDE})
         public = sources.replace_once(worker, 'resource Dirty using discard_dirty;',
                                       'pub resource Dirty using discard_dirty;')
         # A public resource's ordinary finalizer must itself be an explicit
@@ -129,7 +129,7 @@ flush_outcome(take owner:w.Dirty)->w.WriteState;
             'discard_dirty(take owner:Dirty) -> Result[DoneValue,Code] = discard_dirty;')
         # Even a public resource with its required explicit checked finalizer
         # is outside this PRIVATE-local-carrier sum profile.
-        self.refuse('S_UNSUPPORTED', worker=public)
+        self.refuse('S_LIBRARY', worker=public)
 
     def test_identical_physical_carrier_does_not_import_a_different_owner_policy(self):
         data = interface()
@@ -150,7 +150,7 @@ flush_outcome(take owner:w.Dirty)->w.WriteState;
                                        'module worker; import outside as f;')
         worker = sources.replace_once(worker, 'DirtyLeft(Dirty,Code)',
                                        'DirtyLeft(f.Other,Code)')
-        self.refuse('S_UNSUPPORTED', data=data, worker=worker,
+        self.refuse('S_VISIBILITY', data=data, worker=worker,
                     extra={'outside.vive': outside})
 
     def test_pending_missing_and_wrong_phase_finalizers_stay_refused(self):

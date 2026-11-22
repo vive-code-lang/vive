@@ -187,7 +187,7 @@ steal(take owner:w.Clean)->Result[w.DoneValue,w.Code] { return w.drop_clean(owne
                         'DirtyLeft(Dirty,Metadata)'):
             with self.subTest(payload=payload):
                 contract=sources.replace_once(sources.CONTRACT, 'DirtyLeft(Dirty,Code)', payload)
-                code = 'S_LIBRARY' if payload in {'DirtyLeft(Dirty,Clean)', 'DirtyLeft(Dirty,Code,Code)'} else 'S_UNSUPPORTED'
+                code = 'S_UNSUPPORTED' if payload == 'DirtyLeft(Dirty,Metadata)' else 'S_LIBRARY'
                 self.refuse(code, contract=contract+'\npub record Metadata { code:Code; }\n')
 
     def test_same_physical_owner_from_another_policy_module_is_not_local_payload(self):
