@@ -1,0 +1,19 @@
+module app;
+import accumulate as lib;
+
+record Total { value:word; }
+
+fn add(edit t:Total, x:word) { with edit t { t.value = t.value +% x; } }
+fn current(t:ref<Total>) -> value:ref<word>@t { return &t.value; }
+impl lib.Accumulate for Total { type Item = word; push = add; current = current; }
+dynamic Op = lib.Accumulate<word> { Sum:Total }
+
+pub fn run(src:bytes) -> value:word {
+    let state:Op = Sum(Total(0));
+    on fail { drop(state); fail; }
+    lib.accumulate_bytes(edit state,src)?;
+    let current = lib.Accumulate.current(&state)?;
+    ref.word(value,current);
+    drop(current);
+    drop(state);
+}

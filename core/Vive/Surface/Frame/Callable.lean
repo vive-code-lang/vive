@@ -36,7 +36,19 @@ inductive AssociatedTypes where
   | ordered (types : List String)
   deriving Inhabited
 
-abbrev Associations := Std.HashMap (String × String) AssociatedTypes
+inductive AssociationKey where
+  | group (name receiver : String)
+  | method (origin : Option String) (name receiver : String)
+  deriving BEq, Hashable, Inhabited
+
+abbrev Associations := Std.HashMap AssociationKey AssociatedTypes
+
+/-- A method or interface name may be qualified by a package alias. Only
+    the type arguments follow Core's nominal application grammar. -/
+def qualifiedApplication (target : String) : Except String (String × List String) := do
+  let name := (target.splitOn "<").head!
+  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
+  return (name,args)
 
 namespace Callable
 
@@ -110,6 +122,13 @@ def specialize (c : Callable) (args : List String) : Except String Callable := d
   let err ← exitOf c.frame.err
   return {c with typeParams := [], frame := {c.frame with entry, ok, err}}
 
+private def methodName (c : Callable) :=
+  let words := c.origin.words
+  (words[words.idxOf "method" + 1]!.splitOn "<").head!
+
+def memberKey (c : Callable) (receiver : String) :=
+  AssociationKey.method c.modulePath c.methodName receiver
+
 /-- Infer temporary storage using the same structural matching as checked
     calls. Nominal aliases can hide their constructors in source; Core checks
     consistency after resolving aliases and the complete set of actuals. -/
@@ -125,10 +144,10 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
     if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
   if let some (member,_) := c.frame.member then
     if let some receiver := bindings.lookup "Self" then
-      let words := c.origin.words
-      let spec := words[words.idxOf "method" + 1]!
-      let name := (spec.splitOn "<").head!.dropRight (member.length+1)
-      if let some definition := associations[(name,receiver.spelling)]? then
+      let name := c.methodName.dropRight (member.length+1)
+      let definition := associations[c.memberKey receiver.spelling]? <|>
+        associations[AssociationKey.group name receiver.spelling]?
+      if let some definition := definition then
         let types := match definition with
           | .named fields => c.typeParams.tail!.map fun n => (fields.lookup n).getD n
           | .ordered args => args

@@ -74,8 +74,7 @@ def privateReason? (s : Callables) (name : String) : Option String := do
 
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
-  let name := (target.splitOn "<").head!
-  let (_,args) ← Core.typeApplication ("call" ++ target.drop name.length)
+  let (name,args) ← qualifiedApplication target
   (s.find? name).mapM fun c => c.specialize args
 
 def insert (s : Callables) (name : String) (c : Callable) :=
@@ -94,10 +93,10 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
     let types := d.body.toList.filterMap fun l => match l.words with
       | ["type",n,t] => some (n,t)
       | _ => none
-    return {s with associated := s.associated.insert (name,receiver) (.named types)}
+    return {s with associated := s.associated.insert (.group name receiver) (.named types)}
   | ["dynamic",spec,receiver] =>
-    let .ok (name,args) := Core.typeApplication spec | return s
-    return {s with associated := s.associated.insert (name,receiver) (.ordered args)}
+    let .ok (name,args) := qualifiedApplication spec | return s
+    return {s with associated := s.associated.insert (.group name receiver) (.ordered args)}
   | _ => return s
 
 /-- Build the shared index before attaching it to any caller. Keep just the

@@ -114,9 +114,11 @@ structure Contract where
   associated : List String
   methods : List (String × Callable)
 
-private def contract (calls : Callables) (site : Source.Line) (name : String) : Except String Contract := do
+def contract (calls : Callables) (site : Source.Line) (name : String) : Except String Contract := do
   let find := fun member => calls.find? (name ++ "_" ++ member)
-  let some first := calls.toList.findSome? (fun (_,c) => do
+  -- Resolve candidates through find? so package aliases obey the same
+  -- visibility rules as an ordinary procedure call.
+  let some first := (calls.own.toList ++ calls.shared.toList).findSome? (fun (_,c) => do
     let (member,_) ← c.frame.member
     let candidate ← find member
     guard (candidate.frame.member.any (·.1 == member))
@@ -129,7 +131,18 @@ private def contract (calls : Callables) (site : Source.Line) (name : String) : 
     return (member,c)
   return ⟨first.typeParams.tail!,methods⟩
 
-private def binding (site : Source.Line) (method : String) (types : List String) (target : String) :
+/-- Index package associations by defining procedure, independent of the
+    local alias used by an implementation or one of its clients. -/
+def index (calls : Callables) (entries : Associations) (shared : Associations) : Except String Associations := do
+  let mut shared := shared
+  for (key,types) in entries do
+    if let .group name receiver := key then
+      let c ← contract calls default name
+      for (_,method) in c.methods do
+        shared := shared.insert (method.memberKey receiver) types
+  return shared
+
+def binding (site : Source.Line) (method : String) (types : List String) (target : String) :
     Source.Declaration :=
   {header := {site with content := ["bind",applied method types,target]}}
 
@@ -193,7 +206,7 @@ def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Arra
   match d.words with
   | ["impl",name,receiver] => bindImpl calls d name receiver
   | ["dynamic",spec,receiver] =>
-    let (name,args) ← Core.typeApplication spec
+    let (name,args) ← qualifiedApplication spec
     let c ← contract calls d.header name
     unless c.associated.length == args.length do
       d.header.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"

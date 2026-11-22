@@ -90,3 +90,8 @@ or returned with its origin, such as `-> value:ref<word>@view`. Core checks
 the returned loan against the original backing and checks the caller's
 authority to edit or consume every capture. A lexical function name is local
 to its block. See [nested calls, moves and loans](../tests/integration/callable/closure.vive).
+
+[The package client](../tests/integration/callable/client.vive) implements
+the library's imported interface under an alias. The
+[package test](../tests/integration/callable/packages.py) packs the provider,
+builds a shared library against the archive and calls the exported client.

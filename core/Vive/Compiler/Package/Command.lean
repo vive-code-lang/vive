@@ -67,6 +67,13 @@ private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables 
         let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
         if d.isPrivate then calls := calls.hide name d.header
         else if publicNames.contains name then calls := calls.insert name c
+  for dep in deps do
+    for (name,row) in dep.methods do
+      let some c := calls.find? name | continue
+      if c.frame.member.isNone then continue
+      for (types,_) in row.targets do
+        let key := c.memberKey types.head!.spelling
+        calls := {calls with associated := calls.associated.insert key (.ordered (types.tail!.map Core.Ty.spelling))}
   return calls
 
 private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source.Module × List String × Surface.Package.Prepared) := do
@@ -103,12 +110,18 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
       for d in file.declarations do shapes := shapes.add d.header.words
   for (_,p) in prepared.frames do
     for d in p.unit.declarations do shapes := shapes.add d.header.words
+  let mut associated := files.publicCalls.associated
   let mut frameImports := files.frameImports
   for (path,_,ctx) in logical do
     if let some env := frameImports[path]? then
       let calls := prepared.frameScope ctx files.publicCalls env.calls
+      if let some frame := files.frames[path]? then
+        let own ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit)
+        associated ← IO.ofExcept (Surface.Frame.Interface.index (calls.withLocals own.calls) own.calls.associated associated)
       let visible := env.shapes.fold (fun all name shape => all.insert name shape) shapes
       frameImports := frameImports.insert path {env with calls,shapes := visible}
+  if !associated.isEmpty then
+    frameImports := frameImports.map fun _ env => {env with calls := {env.calls with associated}}
   let files := {files with frameImports}
   paths := paths ++ files.sourcePaths
   let mut compiled := prepared.compiled
