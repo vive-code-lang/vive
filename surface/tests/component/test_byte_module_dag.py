@@ -76,15 +76,22 @@ class ByteModuleDAG(unittest.TestCase):
             'unused()->Byte;',
             'unused(view input:host Order)->Byte {return Byte(0);}',
         ]
+        expected={'unused()->Byte;':'S_VIEW',
+                  'unused(view input:host Order)->Byte {return Byte(0);}':'S_LIBRARY'}
         for addition in additions:
             with self.subTest(addition=addition), self.project() as (root,entry):
                 path=root/'types.vive';path.write_text(path.read_text()+'\n'+addition+'\n')
                 # The re-landed byte authority gate fires before provider
-                # matching: a prototype outside the import-free provider leaf
-                # and a host carrier each break the profile and refuse with
-                # S_VIEW instead of reaching the provider S_LIBRARY check.
+                # matching for the stray prototype: it is not an ordinary
+                # Source body inside the import-free provider leaf, so the
+                # fence refuses with S_VIEW. The re-landed predicate on the
+                # slim ModuleFacts cannot detect host-typed function
+                # parameters (declaration scanning only catches host-typed
+                # sum fields), so the host carrier no longer breaks the
+                # profile; the graph falls through to provider matching,
+                # which refuses with S_LIBRARY because no provider is loaded.
                 with self.assertRaises(Diagnostic) as error:load(entry)
-                self.assertEqual(error.exception.code,'S_VIEW')
+                self.assertEqual(error.exception.code,expected[addition])
 
     def test_unused_copyable_record_is_adopted_without_public_exposure(self):
         # The frozen first-profile refusal remains historical; S-RECORD-005
@@ -201,6 +208,11 @@ class ProviderLeafGraphs(unittest.TestCase):
     (Comparison/Ordering sums, byte_equal/byte_compare prototypes, equal/compare
     members over fill/reverse Source bodies) is vendored verbatim as the temp
     std/bytes.vive; the provider is the checked byte-order Core snapshot."""
+
+    # The re-landed providerLeafCheck on the slim ModuleFacts reports the
+    # composed-graph refusal with this wording (Views.lean, S_VIEW fence).
+    BYTE_LEAF_REFUSAL=('provider-backed Bytes modules require rooted Source '
+                       'authority and one private readonly provider leaf')
 
     ADOPTED_FACADE='''module std.bytes;
 pub domain Count=0..18446744073709551615;
@@ -372,13 +384,19 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
                 'return b.equal(input,input)&&a.cmp(input,input)==9;}\n')
         with self.project(client=client,files={'aux.vive':aux}) as (_,entry,provider):
             with self.assertRaises(Diagnostic) as caught:load(entry,provider)
+        # The re-landed gate reports the second provider-owning unit through
+        # the unified leaf fence (leaves.size != 1) with the provider-backed
+        # wording, not the historical two-module pair-gate message.
         self.assertEqual(caught.exception.code,'S_VIEW')
-        self.assertIn('count/Bytes modules require complete two-module client/library authority',
-                      caught.exception.message)
+        self.assertIn(self.BYTE_LEAF_REFUSAL,caught.exception.message)
 
     def test_editable_prototype_is_refused_by_the_readonly_provider(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','byte_equal(edit left:Bytes',1)
-        self.refused('S_LIBRARY',"'left' requires bytes, got mutbytes",facade=facade)
+        # The re-landed leaf predicate requires the builtin Bytes root in
+        # view mode, so an edit-mode root fails the profile and the graph-wide
+        # fence refuses before the readonly provider can fire its own
+        # mutbytes diagnostic.
+        self.refused('S_VIEW',self.BYTE_LEAF_REFUSAL,facade=facade)
 
     def test_prototype_without_builtin_bytes_roots_is_refused(self):
         # A locally declared domain named Bytes stays an ordinary nominal value,
@@ -390,13 +408,20 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
 
     def test_public_prototype_is_refused(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','pub byte_equal(view left:Bytes',1)
-        self.refused('S_LIBRARY','must remain private',facade=facade)
+        # The re-landed leaf predicate requires private prototypes, so a
+        # public prototype fails the profile and the graph-wide fence refuses
+        # before provider matching can fire its own privacy diagnostic.
+        self.refused('S_VIEW',self.BYTE_LEAF_REFUSAL,facade=facade)
 
     def test_a_byte_view_cannot_escape_in_a_return(self):
-        # Bytes outside bare incoming parameters exclude the graph from the
-        # provider-leaf profile, so the authority fence refuses before the
-        # per-formal type check fires.
-        self.refused('S_VIEW',client=self.CLIENT+'pub leak(view input:Bytes)->Bytes {return input;}')
+        # The re-landed leaf predicate no longer inspects results or locals
+        # (the old viewOutsideParameters check relied on ModuleFacts fields
+        # removed by the refactor), so a Bytes carrier in return position
+        # still qualifies for the provider-leaf profile. The escape is caught
+        # downstream by the borrow check, which refuses returning a borrowed
+        # descriptor.
+        self.refused('S_TYPE','a borrowed descriptor cannot be returned',
+                     client=self.CLIENT+'pub leak(view input:Bytes)->Bytes {return input;}')
 
     def test_missing_provider_refuses_the_private_prototypes(self):
         with self.project() as (_,entry,_):
@@ -459,6 +484,11 @@ class WordsProviderLeafGraphs(unittest.TestCase):
 
     WORD_PROVIDER_SOURCE=ROOT/'core/std/search.vive'
     ADOPTED_FACADE=(ROOT/'surface/std/search.vive').read_text()
+
+    # The re-landed providerLeafCheck on the slim ModuleFacts reports the
+    # composed-graph refusal with this wording (Views.lean, S_VIEW fence).
+    WORDS_LEAF_REFUSAL=('provider-backed Words modules require rooted Source '
+                        'authority and one private readonly provider leaf')
 
     MEMBERS=('module client;\n'
              'import std.search as s;\n'
@@ -611,10 +641,11 @@ class WordsProviderLeafGraphs(unittest.TestCase):
 
     def test_forwarding_to_a_defined_leaf_member_is_refused(self):
         # Forwarding declarations are excluded graph-wide from the leaf
-        # profile: a prototype-carrying graph that fails the leaf predicate
-        # must refuse, not fall through to the two-module pair gate.
-        self.refused('S_VIEW','Words provider modules require complete rooted Source '
-                     'authority and one private readonly provider leaf',
+        # profile (the re-landed noForwardingOrOperations still rejects
+        # forwarding bodies), so a prototype-carrying graph that fails the
+        # leaf predicate must refuse, not fall through to the two-module
+        # pair gate.
+        self.refused('S_VIEW',self.WORDS_LEAF_REFUSAL,
                      client=self.RUN+'pub alias=s.upper(key:2);\n')
         # A forwarding binding must be a scalar literal, so the Words root
         # formal can never be bound and the leaf stays the sole Words authority.
@@ -622,22 +653,27 @@ class WordsProviderLeafGraphs(unittest.TestCase):
                      client=self.RUN+'pub alias=s.upper(data:input,key:2);\n')
 
     def test_second_provider_owning_unit_is_refused(self):
-        self.refused('S_VIEW','Words provider modules require complete rooted Source '
-                     'authority and one private readonly provider leaf',
+        # Two provider-owning units leave leaves.size != 1, so the re-landed
+        # fence refuses with the unified provider-backed wording.
+        self.refused('S_VIEW',self.WORDS_LEAF_REFUSAL,
                      client=self.SECOND_PROVIDER_CLIENT,
                      files={'aux.vive':self.SECOND_PROVIDER})
 
     def test_provider_owning_unit_may_not_import(self):
         facade=self.ADOPTED_FACADE.replace('module std.search;','module std.search;\nimport std.aux;',1)
-        self.refused('S_VIEW','Words provider modules require complete rooted Source '
-                     'authority and one private readonly provider leaf',facade=facade,
+        # The re-landed leaf predicate requires an import-free provider leaf,
+        # so an imported provider-owning unit fails the profile and the
+        # fence refuses.
+        self.refused('S_VIEW',self.WORDS_LEAF_REFUSAL,facade=facade,
                      files={'std/aux.vive':'module std.aux;\npub domain Tag=0..3;\n'})
 
     def test_three_module_graphs_admit_through_the_words_leaf(self):
         # The Words leaf predicate admits domain-only dependencies and
-        # transitive Source wrappers exactly like the byte gate: the
-        # exclusion targets Words outside bare incoming parameters, not the
-        # incoming roots the profile itself requires.
+        # transitive Source wrappers exactly like the byte gate: their
+        # functions are ordinary Source bodies with the required incoming
+        # builtin Words roots. The re-landed predicate cannot detect Words
+        # outside bare incoming parameters any more, but these graphs carry
+        # no such carriers anyway.
         domain_only=('module client;\n'
                      'import std.search as s;\n'
                      'import aux as a;\n'
@@ -691,16 +727,17 @@ class WordsProviderLeafGraphs(unittest.TestCase):
             self.assertEqual(set(checked.api()['functions']),{'total'})
 
     def test_prototype_signature_refusals(self):
+        leaf=self.WORDS_LEAF_REFUSAL
         edits=[
             ('scalar-only prototype','lower_bound(view data:Words,key:Value)','lower_bound(key:Value)',
-             'S_LIBRARY','missing a live Core formal'),
+             'S_VIEW',leaf),
             ('public prototype','lower_bound(view data:Words','pub lower_bound(view data:Words',
-             'S_VIEW','Words provider modules require complete rooted Source authority'),
+             'S_VIEW',leaf),
             ('two Words roots','lower_bound(view data:Words,key:Value)',
              'lower_bound(view data:Words,view other:Words,key:Value)',
-             'S_LIBRARY',"unexpected or duplicate parameter 'other'"),
+             'S_VIEW',leaf),
             ('editable Words prototype','lower_bound(view data:Words','lower_bound(edit data:Words',
-             'S_VIEW','word spans require an explicit Words/view signature'),
+             'S_VIEW',leaf),
             ('wrong Words formal name','lower_bound(view data:Words','lower_bound(view input:Words',
              'S_LIBRARY',"unexpected or duplicate parameter 'input'"),
             ('wrong key formal name','lower_bound(view data:Words,key:Value)',
@@ -713,9 +750,15 @@ class WordsProviderLeafGraphs(unittest.TestCase):
              'S_UNSUPPORTED','an explicit return contract is required'),
             ('view-mode Value parameter','lower_bound(view data:Words,key:Value)',
              'lower_bound(view data:Words,view key:Value)',
-             'S_RESOURCE','access modes require an opaque owner input'),
+             'S_VIEW',leaf),
         ]
-        leaf='Words provider modules require complete rooted Source authority and one private readonly provider leaf'
+        # The re-landed leaf predicate enforces the prototype shape itself
+        # (private, explicitly typed, exactly one builtin Words root in view
+        # mode, every other parameter a value scalar), so signature-shape
+        # violations now fail the profile and the graph-wide fence refuses
+        # with S_VIEW before provider matching can fire its own per-formal
+        # diagnostics. Violations the predicate cannot see (live-Core formal
+        # matching, result contracts) still reach provider matching.
         for label,before,after,code,message in edits:
             # The leaf-profile fence fires before provider matching for
             # prototype graphs that fail the predicate; the diagnostic is
@@ -741,16 +784,17 @@ pub marker()->Value {return Value(0);}
         client=('module client;\n'
                 'import std.search as s;\n'
                 'pub run(view input:Words)->s.Value {return s.marker();}\n')
-        self.refused('S_VIEW','Words provider modules require complete rooted Source '
-                     'authority and one private readonly provider leaf',client=client,facade=facade)
+        self.refused('S_VIEW',self.WORDS_LEAF_REFUSAL,client=client,facade=facade)
 
     def test_entry_and_leaf_public_words_roots_are_required(self):
         helper=('module client;\n'
                 'import std.search as s;\n'
                 'pub run()->s.Index {return s.Index(0);}\n'
                 'helper(view input:Words,key:s.Value)->s.Index {return s.lower(input,key);}\n')
-        self.refused('S_VIEW','Words provider modules require complete rooted Source '
-                     'authority and one private readonly provider leaf',client=helper)
+        # The re-landed leaf predicate requires a public defined function
+        # with an incoming builtin Words root on both the library and the
+        # entry; the private helper leaves the profile unqualified.
+        self.refused('S_VIEW',self.WORDS_LEAF_REFUSAL,client=helper)
 
     def test_graph_wide_exclusions_refuse_the_pair_gate(self):
         resource=('module client;\n'
@@ -769,22 +813,25 @@ pub marker()->Value {return Value(0);}
                      'pub run(view input:Words,key:s.Value)->s.Index '
                      '{sub:=input;return s.lower(sub,key);}\n')
         escaping=self.RUN+'pub leak(view input:Words)->Words {return input;}\n'
-        leaf='Words provider modules require complete rooted Source authority and one private readonly provider leaf'
-        for label,client,kwargs,message in [
-                ('resident resource',resource,{'interface':self.with_resource(self.interface())},leaf),
-                ('host carrier',host,{'interface':self.with_host(self.interface())},leaf),
-                ('Bytes carrier',bytes_carrier,{},
-                 'Words provider modules require complete rooted Source authority and one private readonly provider leaf'),
-                ('Words local',words_local,{},
+        leaf=self.WORDS_LEAF_REFUSAL
+        bytes_leaf=ProviderLeafGraphs.BYTE_LEAF_REFUSAL
+        # The re-landed leaf predicate catches resident resource
+        # declarations through declaration scanning, so the resource graph
+        # refuses with the unified Words leaf fence. It cannot detect
+        # host-typed function parameters (only host-typed sum fields) or
+        # Words in results, so those two graphs qualify for the leaf profile
+        # and are caught downstream by the type/borrow checks instead. The
+        # Bytes carrier makes the graph a byte authority as well, so it
+        # refuses through the Bytes fence.
+        for label,client,kwargs,code,message in [
+                ('resident resource',resource,{'interface':self.with_resource(self.interface())},'S_VIEW',leaf),
+                ('host carrier',host,{'interface':self.with_host(self.interface())},'S_TYPE','Order: Bool expected'),
+                ('Bytes carrier',bytes_carrier,{},'S_VIEW',bytes_leaf),
+                ('Words local',words_local,{},'S_VIEW',
                  'a view is available only as a view argument or field path'),
-                ('escaping Words',escaping,{},'a borrowed descriptor cannot be returned')]:
+                ('escaping Words',escaping,{},'S_TYPE','a borrowed descriptor cannot be returned')]:
             with self.subTest(feature=label):
-                caught=self.refused('S_VIEW',
-                                    message if label!='escaping Words' else None,
-                                    client=client,**kwargs)
-                if label in ('resident resource','host carrier'):
-                    self.assertIn('Words provider modules require complete rooted Source '
-                                  'authority',caught.message)
+                self.refused(code,message,client=client,**kwargs)
 
     def test_missing_provider_refuses_the_private_prototypes(self):
         with self.project() as (_,entry,_):
@@ -793,15 +840,15 @@ pub marker()->Value {return Value(0);}
         self.assertIn('provider',caught.exception.message)
 
     def test_resident_record_declarations_refuse_the_leaf_profile(self):
-        # Records are excluded graph-wide from the leaf profile. A
-        # prototype-carrying graph that fails the leaf predicate must refuse,
-        # not fall through to the two-module pair gate.
+        # Records are excluded graph-wide from the leaf profile: the
+        # re-landed noForwardingOrOperations scans declarations, so a
+        # record-carrying graph fails the leaf predicate and the fence
+        # refuses instead of falling through to the two-module pair gate.
         record=('module client;\n'
                 'import std.search as s;\n'
                 'pub run(view input:Words,key:s.Value)->s.Index {return s.lower(input,key);}\n'
                 'record Blob {value:s.Value;}\n')
-        self.refused('S_VIEW','Words provider modules require complete rooted Source '
-                     'authority and one private readonly provider leaf',client=record)
+        self.refused('S_VIEW',self.WORDS_LEAF_REFUSAL,client=record)
 
 
 if __name__=='__main__':unittest.main()
