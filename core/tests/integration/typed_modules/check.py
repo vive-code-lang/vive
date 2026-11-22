@@ -30,9 +30,17 @@ def ordinary(work):
 
     bad = work / 'invalidate.vive'
     source = SOURCE.read_text().replace('../../../std/', os.path.relpath(CORE / 'std', work) + '/')
-    bad.write_text(source.replace('  ref.load(answer,', '  invoke map_clear(map) either;\n  ref.load(answer,'))
+    bad.write_text(source.replace('  ref.load(check,', '  invoke map_clear(map) either;\n  ref.load(check,'))
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
+
+    bad.write_text(source + """
+fn wrong<T>(map:ref<HashMap<PackedBytes,Item<T>>>, item:ref<Item<T>>) -> hit:Hit<T>@map {
+    hit = Hit(&item.payload, item.revision);
+}
+""")
+    error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
+    assert error.returncode == 1 and "must derive from 'map'" in error.stderr, error.stderr
 
 
 if __name__ == '__main__':

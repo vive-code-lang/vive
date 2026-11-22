@@ -72,7 +72,7 @@ private def nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : 
     (fields : List Nat) : Result (List (Nat × Nat)) := do
   -- An ordinary payload has no scope origin. This also avoids resolving
   -- the record for the common case of a plain anchored position.
-  let members := fields.filter fun i => (slotAt d i).origins.isSome
+  let members := fields.filter fun i => (slotAt d i).origins.isSome && !(slotAt d i).ty.isLoan
   if members.isEmpty then return []
   let .named name _ := (slotAt d wrapper).ty | throw "expected scoped wrapper"
   let r ← findRecord p name
@@ -84,6 +84,14 @@ private def nestedPositions (p : Program) (d : Proc) (s : Live) (wrapper root : 
       let some (index, _) := r.rootProjection? p.records | throw "expected scoped projection"
       ScopedRecords.checkField s[child]! root index
     return (inner, child)
+
+/-- A payload may borrow through an intermediate projection. Every path
+    must reach the one view that remains live when this value changes hands. -/
+private def checkPayloads (scope : TransferScope) (s : Live) (root : Nat) (fields : List Nat)
+    (kind : String) : Result Unit := do
+  for i in fields do
+    if (scope.slot i).ty.isLoan && !CoveredBy.accepts s [root] i then
+      throw s!"{kind} payload must derive from '{(scope.slot root).name}'"
 
 /-- Packing and unpacking route each nested position through its own declared
     view. The order comes from the two named fields, not their nominal types. -/
@@ -195,8 +203,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       let ty := (slot i).ty
       if (ty.scopeRoot? p.records).isSome then
         ScopedRecords.checkSource s[i]! parent
-      else if ty.isLoan then
-        unless CoveredBy.accepts s [parent] i do throw s!"variant payload must derive from '{root}'"
+    checkPayloads scope s parent fields "variant"
     return moved.set! dst (.borrowed parent)
   | .caseOf src _ fields true => unchanged do
     read src; fields.forM fresh
@@ -244,6 +251,7 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
         for (member,root) in ← pairedMembers p d dst parent second fields do
           ScopedRecords.checkSource s[member]! root
         return moved.set! dst (.paired parent second)
+      checkPayloads scope s parent fields "record"
       for (inner, child) in ← nestedPositions p d s dst parent fields do
         ScopedRecords.checkSource s[inner]! child
       pure (moved.set! dst (.borrowed parent))
@@ -269,8 +277,10 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
         let bindings ← pairedMembers p d src parent second fields
         return bindings.foldl (fun held (member,root) => held.set! member (.borrowed root)) opened
       let nested ← nestedPositions p d s src parent fields
-      unless nested.isEmpty do ScopedRecords.checkSource s[src]! parent
-      return nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
+      let borrowed := fields.filter fun i => (slot i).ty.isLoan
+      unless nested.isEmpty && borrowed.isEmpty do ScopedRecords.checkSource s[src]! parent
+      let opened := nested.foldl (fun live (inner,child) => live.set! inner (.borrowed child)) opened
+      return ← borrowed.foldlM (init := opened) fun live i => do return live.set! i (← borrowState d s i parent)
     pure opened
   | .alloc dst n | .init dst n | .sinit dst n => unchanged do fresh dst; word n; pure (mark s dst true)
   | .fromWords dst values => unchanged do fresh dst; values.forM word; pure (mark s dst true)

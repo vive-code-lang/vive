@@ -307,7 +307,7 @@ private def Place.borrowType (place : Place) (t : Token) : Compile String := do
 private def constructorType? (shapes : RecordShapes) (name : String)
     (expected : Option String) : Option (String × Option String) := do
   if let some ty := expected then
-    if let .ok (record,_) := Core.typeApplication ty then
+    if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
       if let some shape := shapes[record]? then
         if shape.alternatives.contains name then return (ty,some name)
         if shape.alternatives.isEmpty && shape.hostName.isNone && name == record then

@@ -51,7 +51,7 @@ private def typedHeads (ts : Array Token) : Bool := Id.run do
           Identifier.valid after then return true
       if t == "import" && after.startsWith "\"" then return true
       if ["record","resource"].contains t &&
-          ts[i+2]?.any (fun u => ["<","anchored","paired","derive","align"].contains u.text ||
+          ts[i+2]?.any (fun u => ["<","anchored","paired","derive","align","repr"].contains u.text ||
             (t == "resource" && u.text == "{")) then return true
     if t == "{" then depth := depth+1
     if t == "}" then depth := depth-1
@@ -110,15 +110,18 @@ private def dataDeclaration (file : Option String) (modifier : List String) : Pa
     representation visibility, storage, disposal and mobility requirements. -/
 private def nominal (file : Option String) (modifier : List String) : Parse Source.Declaration := do
   let kind ← Surface.take
-  let name ← parseWord ["{","=","anchored","paired","align","derive"]
+  let name ← parseWord ["{","=","anchored","paired","align","repr","derive"]
   if kind.text == "type" then
     Surface.expect "="
     let target ← parseWord [";"]
     Surface.expect ";"
     return {header := declarationLine file kind ["type",name,"=",target]}
   let mut words := modifier ++ [kind.text,name]
+  if ← Surface.accept "repr" then words := words ++ ["repr",(← Surface.take).text]
   if ← Surface.accept "align" then words := words ++ ["align",(← Surface.take).text]
   if ← Surface.accept "anchored" then
+    if modifier.isEmpty then
+      words := (if kind.text == "variant" then "sealed" else "private") :: words
     words := words ++ ["anchored",← parseWord ["via","derive","{"]]
     if ← Surface.accept "via" then words := words ++ ["via",(← Surface.take).text]
   else if ← Surface.accept "paired" then

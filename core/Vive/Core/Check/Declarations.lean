@@ -133,14 +133,15 @@ private def checkRecords (p : Program) : Result (List Record) := do
         | .word | .boolean => pure ()
         | .host kind => checkHostKind p kind
         | _ => throw "host fields must refer to declared records, supported slices or scalars"
-        else if !r.cases.isEmpty && r.anchor.isSome then
+        else if r.anchor.isSome then
           match f.ty with
           | .ref t | .slice t => validType find r.params false t
           | t => do
-            if let some roots := t.scopedRoots? p.records then
-              let .single root := roots | throw "a stored position needs each of its exact roots"
-              unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
-            validType find r.params true t
+            if !r.cases.isEmpty then
+              if let some roots := t.scopedRoots? p.records then
+                let .single root := roots | throw "a stored position needs each of its exact roots"
+                unless some root == r.anchor do throw "a stored position must share the variant's exact root type"
+            validType find r.params (position || !r.cases.isEmpty) t
         else validType find r.params position f.ty
       atSource (f.location.getD s!"{r.name}.{f.name}") validate
   -- Keep ordinary declarations in their existing dependency order. Only an
