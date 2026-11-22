@@ -1,18 +1,11 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Closure.Environment
 import Vive.Surface.Frame.Declaration
 
 /-! Closure conversion for logical bodies. Resolve free names while elaborating
     the body with its own lexical scopes. Only used places become arguments.
     Ordinary Core checking then sees the actual storage on every call edge. -/
 namespace Vive.Surface.Frame.Closure
-
-structure Capture where
-  name : String
-  actual : String
-  ty : String
-  mode : CallMode
-  deriving Inhabited
 
 def starts : Compile Bool := do
   let mut i := 2
@@ -79,10 +72,11 @@ private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token
   let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
   return (compiled,used)
 
-private def signature (sig : Source.Signature) (captures : List Capture) : Source.Signature :=
+private def signature (sig : Source.Signature) (captures : List Capture) (env : Option Environment) : Source.Signature :=
   let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
-  let retained := (captures.filter (·.mode != .take)).map (·.name)
-  let exit := fun (e : Source.Exit) =>
+  let exit := fun (e : Source.Exit) (ok : Bool) =>
+    let keep := env.any fun ctx => ctx.retains (if ok then ctx.call.frame.ok else ctx.call.frame.err)
+    let retained := (captures.filter fun x => keep || x.mode != .take).map (·.name)
     if e.inheritEntry && retained.length == fields.length then e
     else ⟨false,e.tokens sig.entry ++ retained⟩
   let readonly := captures.zipIdx.filterMap fun (x,i) =>
@@ -90,7 +84,7 @@ private def signature (sig : Source.Signature) (captures : List Capture) : Sourc
   let logical := sig.logical.map fun m => {m with
     edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
     consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
-  {sig with entry := sig.entry ++ fields, ok := exit sig.ok, err := exit sig.err,
+  {sig with entry := sig.entry ++ fields, ok := exit sig.ok true, err := exit sig.err false,
             requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
 
 private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
@@ -113,24 +107,34 @@ def read (run : Compile Unit) : Compile Unit := do
   let t ← name
   let parent ← get
   if parent.scope.contains t.text then problem t s!"duplicate local '{t.text}'"
+  let annotation ← if ← accept ":" then some <$> wordsUntil ["="] else pure none
   expect "="
   let moveAll ← accept "move"
   let words := parent.logical.get!.declaration.words
   let owner := words[words.idxOf "proc" + 1]!
   let declared ← liftM <| Core.declaredProc owner
   let stem := "_closure_" ++ Identifier.component declared.name ++ "_" ++ toString parent.helpers.size
-  let worker := stem ++ owner.drop declared.name.length
-  let target := if declared.params.isEmpty then stem else stem ++ "<" ++ String.intercalate "," declared.params ++ ">"
-  let h ← readHeader worker
+  let site : Source.Line := ⟨t.line,.text [],parent.file,t.column⟩
+  let env ← annotation.mapM (Environment.resolve site · stem)
+  let generic := env.isNone && !declared.params.isEmpty
+  let worker := if generic then stem ++ owner.drop declared.name.length else stem
+  let target := if generic then stem ++ "<" ++ String.intercalate "," declared.params ++ ">" else stem
+  let h ← match env, (← peekAt 1).text with
+    | some e, "{" =>
+      expect "fn"
+      pure (e.header site worker)
+    | _, _ => readHeader worker
   let tokens ← if h.expression.isEmpty then syntaxP <| bracedBody t.text
     else liftM <| h.expressionBody parent.cursor.path
   discard <| accept ";"
   let (compiled,captures) ← body run h tokens
   let decl := h.declaration
   let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
-  let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures) #[]
+  let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures env) #[]
   let generated := compiled.procedureBody lifted
   modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
-  lexical t target {c with typeParams := []} captures moveAll
+  match env with
+  | some e => e.construct t site target captures moveAll
+  | none => lexical t target {c with typeParams := []} captures moveAll
 
 end Vive.Surface.Frame.Closure

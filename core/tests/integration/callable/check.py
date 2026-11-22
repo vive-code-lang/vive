@@ -55,8 +55,25 @@ def closures(work):
            "live read span or reference")
 
 
+def implementations(work):
+    fixture = HERE / "implement.vive"
+    compare(work, fixture, "read_twice", [((21,), 42)])
+    compare(work, fixture, "settle", [((17,), 17)])
+    mask = export(work, fixture, "mask", [c.POINTER(c.c_uint8), c.c_size_t, WORD])
+    data = (c.c_uint8 * 256)(*range(256))
+    count = WORD()
+    assert mask(data, len(data), 73, c.byref(count)) and count.value == len(data)
+    assert list(data) == [i ^ ((74 + i) % 256) for i in range(256)]
+
+    source = fixture.read_text().replace("../../../std/", os.path.relpath(CORE / "std", work) + "/")
+    reject(work, source.replace("return n;", "return move n;"),
+           "requires a take receiver")
+    reject(work, source.replace("return n;","n = 1; return n;"), "requires a writable receiver")
+
+
 def main(work):
     closures(work)
+    implementations(work)
     high = 2**64 - 1
     compare(work, SOURCE, "static_fold", [((17, 25), 42), ((high, 1), None)])
     compare(work, SOURCE, "dynamic_fold", [
@@ -81,4 +98,4 @@ def main(work):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as tmp:
-        main(Path(tmp))
+        main(Path(tmp).resolve())

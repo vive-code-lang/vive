@@ -1,0 +1,120 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Interface
+
+/-! An implementing closure owns a nominal environment. Library callers see
+    the usual static method contract. Its worker exposes the fields to the
+    same lifted body as a lexical closure. -/
+namespace Vive.Surface.Frame.Closure
+
+structure Capture where
+  name : String
+  actual : String
+  ty : String
+  mode : CallMode
+  deriving Inhabited
+
+structure Environment where
+  receiver : String
+  method : String
+  arguments : List String
+  call : Callable
+
+namespace Environment
+
+def resolve (site : Source.Line) (spec stem : String) : Compile Environment := do
+  let s ← get
+  let (name,args) ← liftM <| qualifiedApplication (s.calls.nominals.call spec)
+  let c ← liftM <| Interface.contract s.calls site name
+  let [(member,method)] := c.methods |
+    liftM (site.problem s!"a closure implements one method, but '{name}' declares {c.methods.length}")
+  let file := ((_root_.System.FilePath.mk s.cursor.path).fileStem).getD "source"
+  let receiver := stem ++ "_env_" ++ Identifier.component file
+  let arguments := receiver :: args
+  let call ← liftM <| method.specialize arguments
+  return ⟨receiver,name ++ "_" ++ member,arguments,call⟩
+
+def retains (e : Environment) (exit_ : Source.Exit) :=
+  exit_.inheritEntry || exit_.fields.contains e.call.inputs.head!.name
+
+/-- A contextual closure inherits all inputs and exits except the receiver.
+    It sees that place through the captured fields instead. -/
+def header (e : Environment) (site : Source.Line) (name : String) : Logical.Header :=
+  let f := e.call.frame
+  let self := e.call.inputs.head!.name
+  let rest := fun (xs : List String) => xs.filter (· != self)
+  let m := f.logical.get!
+  let logical : Source.LogicalCall := ⟨rest m.edits,rest m.consumed,rest m.success,rest m.failure⟩
+  let formals := f.formals.filter (·.name != self)
+  let readonly := formals.zipIdx.filterMap fun (a,i) => if e.call.mode a == .read then some i else none
+  let frame : Source.Signature := {
+    entry := formals.map Source.Field.slot, requiredReadOnly := readonly, logical := some logical
+    ok := {f.ok with fields := rest f.ok.fields}
+    err := {f.err with fields := rest f.err.fields}}
+  let param := fun (a : Source.Formal) =>
+    ({name := a.name, ty := a.type.get!, mode := (e.call.mode a).parameter} : Logical.Parameter)
+  {declaration := Source.Declaration.worker site name frame #[]
+   inputs := e.call.inputs.tail!.map param
+   outputs := ((e.call.successResults.filter (·.name != self)).map param)
+   failure := logical.failure, expression := #[]}
+
+/-- The adapter lends fields for a reusable call and opens a consuming
+    environment exactly once. Refusal may restore it if the method says so. -/
+private def adapter (e : Environment) (site : Source.Line) (target : String) (captures : List Capture) :
+    Source.Declaration := Id.run do
+  let self := e.call.inputs.head!
+  let f := e.call.frame
+  let args := (f.formals.filter (·.name != self.name)).map (·.name)
+  let emit := fun (ws : List String) => {site with content := .text ws}
+  let worker := e.receiver ++ "_call"
+  let mut body := #[]
+  if e.call.mode self != .take then
+    let fields := captures.map fun c => self.name ++ "." ++ c.name
+    body := #[emit (["call",target] ++ args ++ fields ++ ["?"]),emit ["return","ok"]]
+  else
+    let mut slots := #[]
+    for (_,i) in captures.zipIdx do
+      let mut n := "_capture" ++ toString i
+      while n == self.name || args.contains n do n := n ++ "_"
+      slots := slots.push n
+    let fields := slots.toList
+    unless fields.isEmpty do
+      body := body.push <| emit ("locals" :: fields.zipWith (fun n c => n ++ ":" ++ c.ty) captures)
+    body := body.push (emit (["unpack",self.name] ++ fields))
+    body := body.push (emit (["call",target] ++ args ++ fields ++ ["->","accepted","declined"]))
+    for (label,outcome,exit_) in [("accepted","ok",f.ok),("declined","err",f.err)] do
+      body := body.push (emit [label ++ ":"])
+      if e.retains exit_ then body := body.push (emit (["pack",self.name] ++ fields))
+      else
+        for (slot,c) in fields.zip captures do
+          if c.mode != .take then body := body.push (emit ["drop",slot])
+      body := body.push (emit ["return",outcome])
+  return Source.Declaration.worker site worker {f with member := none} body
+
+def construct (e : Environment) (t : Token) (site : Source.Line) (target : String)
+    (captures : List Capture) (moveAll : Bool) : Compile Unit := do
+  let self := e.call.inputs.head!
+  let mode := e.call.mode self
+  let mut fields := #[]
+  for c in captures do
+    if c.mode == .take && mode != .take then
+      problem t s!"consuming capture '{c.name}' requires a take receiver"
+    if c.mode == .edit && (mode == .read || self.type.any (·.startsWith "ref<")) then
+      problem t s!"editing capture '{c.name}' requires a writable receiver"
+    let field ← if moveAll || c.mode != .read then pure c.actual else do
+      let copy ← freshSlot c.ty
+      emit t.toSite ["dup",copy,c.actual]
+      pure copy
+    fields := fields.push field
+  let record := ["private","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
+  let adapter := e.adapter site target captures
+  let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
+  let key := e.call.memberKey e.receiver
+  modify fun s => {s with
+    calls := {s.calls with associated := s.calls.associated.insert key (.ordered e.arguments.tail!)}
+    shapes := s.shapes.add record
+    helpers := s.helpers ++ #[{header := {site with content := .text record}},adapter,bind]}
+  let place ← declare t e.receiver
+  emit t.toSite (["pack",place] ++ fields.toList)
+
+end Environment
+end Vive.Surface.Frame.Closure

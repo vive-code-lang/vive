@@ -95,3 +95,36 @@ to its block. See [nested calls, moves and loans](../tests/integration/callable/
 the library's imported interface under an alias. The
 [package test](../tests/integration/callable/packages.py) packs the provider,
 builds a shared library against the archive and calls the exported client.
+
+## Passing a closure to a library
+
+Use a single-method interface as the annotation when the closure needs to
+travel as a value. Here [Transform](transform.vive) declares the parameter
+`item`, the result type and an editable receiver.
+
+```vive
+let visits:word = 0;
+let mask:Transform<word> = fn {
+    visits = visits +% 1;
+    return item ^ 127;
+};
+on fail { drop(mask); fail; }
+transform_bytes(edit mask, edit data)?;
+count = mask.visits;
+drop(mask);
+```
+
+An implementing closure owns a private record of captures. A read copies
+a duplicable value. An edit or consuming use transfers the original place
+into the record. `move fn` transfers read captures too. Repeated calls see
+the updated fields. Borrowed views cannot be stored in this record. Pass
+them as ordinary method inputs or use a lexical closure while their sources
+are live.
+
+A shared receiver permits reads. Editing a capture requires a writable
+receiver. Consuming a capture requires a `take` receiver. The environment
+follows the same cleanup and movement rules as any owned record. The
+[example](../tests/integration/callable/implement.vive) exercises a mutable
+byte transform, a shared reader and a resource consumed through a generic
+library call. State and associated types in the generated implementation
+must be concrete.
