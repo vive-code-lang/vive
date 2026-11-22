@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import byte_copy.vive
+import leb128.vive
+
+places: word
+namespace frame
+
+# One canonical unsigned LEB128 length followed by that many payload bytes.
+fn write src:bytes edit dst:mutbytes at -> next
+  size = src.len
+  prefix, remaining = 1, size
+  while remaining >= 128
+    prefix +%= 1
+    remaining >>= 7
+  stop = at + prefix + size
+  guard stop <= dst.len
+  invoke uleb64_write dst at size first ?
+  invoke byte_copy_into src dst[first,size] ?
+  return stop
+
+# Return a validated range in the original input, without allocation or copy.
+fn read src:bytes at -> first count next
+  uleb64_read src at start size ?
+  guard size <= src.len -% start
+  return start, size, start +% size

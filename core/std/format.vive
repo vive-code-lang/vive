@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ascii.vive
+import byte_buffer.vive
+
+places: word
+places data:buffer<u8>
+namespace format
+
+private fn magnitude value sign -> data
+  width = ascii_decimal_width(value)?
+  size = width +% sign
+  byte_buffer_zeroed size data ?
+  on fail drop(data)
+  if sign
+    invoke prefix data ?
+  invoke ascii_write_decimal data sign value end ?
+
+private fn prefix edit dst:mutbytes
+  dst[0] = 45
+
+fn decimal value -> data
+  magnitude value 0 data ?
+
+# The smallest signed word has the unsigned magnitude 2^63.
+fn signed value -> data
+  sign = value >> 63
+  absolute = value
+  if sign
+    absolute = 0 -% value
+  magnitude absolute sign data ?

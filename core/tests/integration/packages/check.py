@@ -605,10 +605,55 @@ def platform_programs(work):
     assert path.read_bytes() == b"data"
 
 
+def codecs(work):
+    product = invoke(HERE / "codecs", work / "cache", "build", "-o", work / "codec.so")
+    native = ctypes.CDLL(product["output"])
+    word = ctypes.c_uint64
+    view = [ctypes.c_char_p, ctypes.c_size_t]
+    out = ctypes.POINTER(word)
+    for call, signature in (
+        (native.vive_quote, view + view + [word, out]),
+        (native.vive_unquote, view + [word] + view + [out, out]),
+        (native.vive_number, [word, word] + view + [out]),
+        (native.vive_write, view + view + [word, out]),
+        (native.vive_read, view + [word, out, out, out]),
+        (native.vive_uleb_read, view + [word, out, out]),
+        (native.vive_uleb_write, view + [word, word, out]),
+    ):
+        call.restype, call.argtypes = ctypes.c_bool, signature
+    first, size, end = word(), word(), word()
+    buf = ctypes.create_string_buffer(256)
+    for value in (0, -42, -2**63, 2**63-1, 2**64-1):
+        assert native.vive_number(value < 0, value, buf, len(buf), size)
+        assert buf.raw[:size.value] == str(value).encode()
+
+    for text in ("", '" \\ /', "".join(map(chr, range(32))), "é𝄞水"):
+        payload = text.encode()
+        assert native.vive_quote(payload, len(payload), buf, len(buf), 2, end)
+        assert json.loads(buf.raw[2:end.value]) == text
+        token = json.dumps(text).encode()
+        assert native.vive_unquote(token, len(token), 0, buf, len(buf), end, size)
+        assert end.value == len(token) and buf.raw[:size.value] == payload
+    for token in (b'"\\udfff"', b'"\\ud800\\u1040"', b'"\\u123"', b'"\xff"', b'"\0"'):
+        assert not native.vive_unquote(token, len(token), 0, buf, len(buf), end, size)
+
+    for payload, prefix in ((b"", b"\0"), (b"a"*128, b"\x80\1")):
+        assert native.vive_write(payload, len(payload), buf, len(buf), 1, end)
+        assert buf.raw[1:end.value] == prefix + payload
+        assert native.vive_read(buf, end.value, 1, first, size, end)
+        assert size.value == len(payload) and buf.raw[first.value:end.value] == payload
+        assert not native.vive_read(buf, end.value-1, 1, first, size, end)
+    assert native.vive_uleb_write(buf, 10, 0, 2**64-1, end) and end.value == 10
+    assert native.vive_uleb_read(buf, 10, 0, end, size) and size.value == 2**64-1
+    for malformed in (b"\x80\0", b"\x80"*9+b"\2"):
+        assert not native.vive_uleb_read(malformed, len(malformed), 0, end, size)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
         programs(Path(directory))
         platform_programs(Path(directory))
+        codecs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
         suite(Path(directory))

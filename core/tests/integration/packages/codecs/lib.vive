@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn number signed value:word edit dst:mutbytes -> size:word
+  let data:buffer<u8>
+  if signed
+    invoke format_signed value data ?
+  else
+    invoke format_decimal value data ?
+  on fail drop(data)
+  invoke byte_copy data dst size ?
+  drop data
