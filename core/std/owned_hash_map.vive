@@ -69,7 +69,7 @@ fn map_release_empty<K,V> take map ! map
 
 # Only the table needs a placement hash. Structural hashes remain observable
 # through value.hash and ref.hash, and packed-byte queries use the same fold.
-private fn hm_digest<K>(edit query:ref<K>) -> hash ! hash
+private fn hm_digest<K:key>(edit query:ref<K>) -> hash ! hash
   ref.hash hash query
 
 private fn hm_word_digest(edit query:ref<word>) -> hash ! hash

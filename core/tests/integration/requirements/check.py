@@ -47,6 +47,13 @@ def check():
     answer = json.loads(subprocess.check_output([BIN / "nativeC", "reference", receiver, "main"]))
     assert answer == {"status": "ok", "result": 141}
 
+    # Placement overrides are private and nonfaulting for every key.
+    # Neither resizing nor a resident loan should require a protocol.
+    mapping = declarations(CORE / "std/owned_hash_map.vive")
+    assert not mapping["map_reserve"].get("requirements")
+    key, = mapping["map_get"]["requirements"]
+    assert key["kind"] == "key" and key["type"]["name"] == "K"
+
     child = declarations(CORE / "std/slice_stable_by.vive")["slice_sort_by_cached_key"]
     assert child["orderParams"] == ["K"]
 

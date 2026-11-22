@@ -125,8 +125,16 @@ def Checked.callRestrictions (p : Checked) (instances : List ProcInstance) (work
   let dynamic := Std.HashSet.ofList choices
   let fixedEdges := graph.edges.filter fun (caller, _) => !dynamic.contains caller
   let intrinsic := propagate p.procs.length fixedEdges (graph.direct.filter (!dynamic.contains ·))
-  let dependent := propagate p.procs.length graph.edges choices
-  return {known with openEffects := some ⟨.ofList p.methods, .ofList intrinsic, .ofList dependent⟩}
+  -- Only the defining module can specialize an ordinary generic. The
+  -- restriction graph already visits its default and every override.
+  -- Extensible methods remain conditional, even through a closed helper.
+  let closed := Std.HashSet.ofList <| p.procs.filterMap fun q =>
+    if q.decl.isMethod || q.decl.policyDefault then none else some q.decl.name
+  let blocked := Std.HashSet.ofList known.names
+  let seeds := choices.filter fun n => !closed.contains n || blocked.contains n
+  let dependent := Std.HashSet.ofList (propagate p.procs.length graph.edges seeds)
+  let methods := p.methods.filter fun (n,_) => dependent.contains n
+  return {known with openEffects := some ⟨.ofList methods, .ofList intrinsic, dependent⟩}
 
 def Checked.faultingProcs (p : Checked) : Result (List String) := do
   return (← p.callRestrictions [] false).names
