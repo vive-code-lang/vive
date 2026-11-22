@@ -7,7 +7,7 @@ init(reserve:N)->Result[Map,Code] = map_init[word,word];
 put(edit map:Map,key:N,value:N)->Result[Code,Code] = map_put[word,word];
 close(take map:Map)->Result[Code,Code] = map_drop[word,word];
 resource Cell;
-find(view map:Map,query:N)->Result[Cell,Code] = map_get[word,word];
+find(view map:Map,query:N,low:N)->Result[Cell,Code] = range_find;
 pub sum Found { Both(N,N), Absent }
 
 checked(value:N)->Result[N,Code] {
@@ -16,11 +16,11 @@ checked(value:N)->Result[N,Code] {
 }
 
 inspect(view map:Map,edit other:Map,key:N,query:N)->Result[Found,Code] {
-  match find(map,key) {
+  match find(map,key,0) {
     Err(_) => { return Ok(Absent()); }
     Ok(first) => {
       for i in 0..N(2) {
-        match find(other,query) {
+        match find(other,query,key) {
           Err(_) => { break; }
           Ok(second) => {
             if i == 0 { continue; }

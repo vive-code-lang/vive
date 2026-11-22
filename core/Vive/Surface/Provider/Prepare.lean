@@ -235,7 +235,6 @@ private def prepareResidents (c : Catalog) (sources : Array (Prod String ParsedM
             item.loanFromAny?.isNone && item.pairedFrom?.isNone do
           fail "resident output requires one fresh success-only ref<word> of the exact parent"
         let wordReferences := fs.zipIdx.filter (fun (formal,_) => formal.entry && formal.ty == .ref .word)
-        unless wordReferences.size <= 1 do fail "resident producers admit one scalar word reference input"
         unless fs.all (fun f => !f.entry || (f.ok && f.err && !hasLoan f &&
             (f.ty == .ref carrier || f.ty == .word || f.ty == .ref .word))) do
           fail "resident inputs must be retained references and words"

@@ -107,8 +107,7 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                 self.assertEqual((ok, result.value), (True, 12) if n == 12 else (False, 88))
                 self.assertEqual(released, [-2, -1])
 
-    def assert_nested_map(self, source, name, cases):
-        provider = CORE / 'std/owned_hash_map.vive'
+    def assert_nested_map(self, source, name, cases, provider=CORE / 'std/owned_hash_map.vive'):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve()
             (folder / 'std').mkdir()
@@ -141,15 +140,17 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
         ])
 
     def test_nested_loans_close_at_their_owning_loop_or_function_exit(self):
+        provider = HERE / 'resident-provider.vive'
         self.assert_nested_map('resident.vive', 'run', [
             ((11, 217, 11), 222, [0, 0, 5, 217]),
             ((11, 7, 11), 0, [1, 0, 0, 0]),
             ((11, 217, 0), 1, [0, 1, 0, 0]),
-        ])
+            ((11, 217, 19), 1, [0, 1, 0, 0]),
+        ], provider)
         path = HERE / 'resident.vive'
         changed = path.read_text().replace('value := checked', 'invalid := put(other,key,0); value := checked')
         with self.assertRaises(Diagnostic) as caught:
-            request('check', path=str(path), provider=str(CORE / 'std/owned_hash_map.vive'),
+            request('check', path=str(path), provider=str(provider),
                     files={path.name: changed})
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
 
