@@ -184,15 +184,8 @@ structure FailureExit where
   cleanup : Array Duty
   deriving Inhabited, Repr
 
-/-- Scalars, validated scalar-leaf records and flat scalar outcomes can be
-    copied before a loan ends. Outcome record payloads remain excluded. -/
-def residentReturnShape (env : TypeEnv) (ty : Ty) : Bool := Id.run do
-  let scalar := fun t => env.isScalar t && !env.isResource t &&
-    !env.isRecord t && !env.isOutcome t && !env.residents.contains t.spelling
-  if scalar ty || copyableRecordShape env ty then return true
-  unless env.isOutcome ty do return false
-  let arms := env.alternatives ty
-  return !arms.isEmpty && arms.all (fun (_,fields) => fields.all scalar)
+/-- Resident returns copy their full typed value before releasing the loan. -/
+abbrev residentReturnShape := copyableMatchResult
 
 structure FunctionPlan where
   operands : OperandTemps := {}
@@ -200,7 +193,6 @@ structure FunctionPlan where
   failures : SiteMap FailureExit := {}
   residents : SiteMap ResidentSite := {}
   residentReturns : SiteMap ResidentReturnSite := {}
-  residentRoots : Std.HashSet String := {}
   profileViolation : Option Site := none
   deriving Inhabited
 

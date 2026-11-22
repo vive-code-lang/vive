@@ -63,6 +63,7 @@ structure ResidentExit where
   resident : String
   adapter : String
   outerFailure : Option String
+  loop : Option (String × String)
   deriving Inhabited
 
 structure Context where
@@ -86,7 +87,7 @@ structure Context where
   hasOwners : Bool := false
   hasHosts : Bool := false
   failure : Option String := none
-  residentExit : Option ResidentExit := none
+  residentExits : List ResidentExit := []
   deriving Inhabited
 
 def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do

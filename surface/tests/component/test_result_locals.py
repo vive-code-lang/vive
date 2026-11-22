@@ -50,7 +50,7 @@ class ResultLocalContracts(unittest.TestCase):
         # Former unsupported case: a closed helper result now fixes the input.
         check(PREFIX + HELPER + 'f(r)->N{return 0;} pub h()->N{r:=g(0);return f(r);}')
         self.rejected('pub f()->N { r:=g(0); return r; }', 'S_TYPE')
-        self.rejected('pub f()->Result[N,E] { r:=f();return r; }', 'S_UNSUPPORTED')
+        check(PREFIX + 'pub f()->Result[N,E] { r:=f();return r; }')
 
     def test_initializer_uses_outer_binding_and_scalar_constructor_names(self):
         check(PREFIX + HELPER + 'pub f(n:N)->Result[N,E]{r:=g(n);if n>0{r:=r;return r;}return r;}')

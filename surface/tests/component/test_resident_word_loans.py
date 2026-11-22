@@ -113,7 +113,7 @@ class ResidentWordLoans(unittest.TestCase):
         forwarded = self.source+'\nforward(view vec:Vector,index:Count)->Result[Cell,Empty] { return at(vec,index); }\n'
         self.refused(forwarded, code='S_LIBRARY')
 
-    def test_parent_edits_takes_returns_propagation_and_loops_wait_for_arm_end(self):
+    def test_parent_mutation_and_abandonment_are_rejected_inside_a_loan(self):
         self.checked()
         marker = '          saved=Value(cell.value);'
         for label, statement, message in [
@@ -124,13 +124,12 @@ class ResidentWordLoans(unittest.TestCase):
                 self.refused(self.replace_one(self.source, marker, '          '+statement+'\n'+marker), message=message)
         self.refused(self.replace_one(self.source, '          if cap==3 { checked:=Small(cell.value); }',
             '          if cap==3 { checked:=Small(cell.value); }\n          if cap==2 { return Invalid(); }'),
-            message='first resident arm must fall through')
+            message='ordinary return must consume')
         loop = 'while false { saved=saved; }'
         control = self.replace_one(self.source, '      if saved!=repeated || saved!=item',
                                    '      '+loop+'\n      if saved!=repeated || saved!=item')
         self.checked(control)
-        self.refused(self.replace_one(self.source, marker, '          '+loop+'\n'+marker),
-                     message='first resident arm must fall through')
+        self.checked(self.replace_one(self.source, marker, '          '+loop+'\n'+marker))
         # A genuine Result context is needed to reach propagation admission.
         header = self.source[:self.source.index('pub sum Report')].replace(
             'domain Empty = 0..0;', 'pub domain Empty = 0..0;', 1)
@@ -155,7 +154,7 @@ pub run(cap:Count,item:Value,index:Count,replacement:Value)->Result[Value,Empty]
         self.checked(control)
         self.refused(self.replace_one(control, 'Ok(cell) => { saved=Value(cell.value); }',
             'Ok(cell) => { saved=Value(cell.value); inside:=maybe(saved)?; }'),
-            message='propagation cannot exit an active lexical resident arm')
+            message='propagation can abandon')
 
     def test_genuine_catalog_corruption_and_immediate_scalar_conversion_fences(self):
         self.checked()

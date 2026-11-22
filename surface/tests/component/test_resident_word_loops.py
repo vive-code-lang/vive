@@ -83,7 +83,7 @@ class ResidentWordLoops(unittest.TestCase):
         for treatment in ('control', 'candidate'):
             self.core_modes(self.files(treatment), treatment)
 
-    def test_outer_context_resumes_but_nested_and_header_sites_stay_closed(self):
+    def test_nested_loops_resume_the_enclosing_context(self):
         candidate = self.files()
         # Completing a nested scalar loop restores the immutable outer Walk.
         after_nested = self.scan_edit(candidate, lambda s: s.replace(
@@ -97,8 +97,7 @@ class ResidentWordLoops(unittest.TestCase):
                 body = s[begin:end]
                 return s[:begin]+'    while true {\n'+body+'      break;\n    }\n'+s[end:]
             files = self.scan_edit(self.files(treatment), nested)
-            if call == 'get': self.checked(files)
-            else: self.refused(files, 'resident matches require one non-loop lexical arm')
+            self.checked(files)
         def counted(s):
             return s.replace('  while index<limit {', '  for index in 0..limit {', 1).replace(
                 '    index=index+1;\n', '', 1)
@@ -114,13 +113,12 @@ class ResidentWordLoops(unittest.TestCase):
         # a resident producer is never an ordinary condition expression.
         self.refused(bad_header, 'numeric operation requires a numeric domain', code='S_TYPE')
 
-    def test_explicit_readonly_origin_not_same_nominal_edit_or_inferred_AST(self):
+    def test_explicit_inferred_and_local_parents_keep_their_own_origins(self):
         self.checked(self.files())
         renamed = self.scan_edit(self.files(), lambda s: re.sub(r'\bvec\b', 'incoming', s))
         self.core_modes(renamed, 'renamed-view')
         self.checked(self.scan_edit(self.files('control'), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)))
-        self.refused(self.scan_edit(self.files(), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)),
-                     'loop residents require the exact explicit retained view formal')
+        self.checked(self.scan_edit(self.files(), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)))
         def inferred(s):
             s = s.replace('pub scan(view vec:Vector,', 'scan_impl(view vec,', 1)
             return s+'''\npub scan(view vec:Vector,limit:Count,cap:Count)->Result[Value,Value] {
@@ -128,8 +126,7 @@ class ResidentWordLoops(unittest.TestCase):
 }
 '''
         self.checked(self.scan_edit(self.files('control'), inferred))
-        self.refused(self.scan_edit(self.files(), inferred),
-                     'loop residents require the exact explicit retained view formal')
+        self.checked(self.scan_edit(self.files(), inferred))
         local = '''
 pub local_scan(cap:Count,item:Value,limit:Count)->Result[Value,Value] {
   match init(cap) {
@@ -155,10 +152,9 @@ pub local_scan(cap:Count,item:Value,limit:Count)->Result[Value,Value] {
         for call, payload, read in [('get', 'value', 'value'), ('at', 'cell', 'Value(cell.value)')]:
             files = self.files()
             files['std/vector.vive'] += local.replace('CALL', call).replace('PAYLOAD', payload).replace('READ', read)
-            if call == 'get': self.checked(files)
-            else: self.refused(files, 'loop residents require the exact explicit retained view formal')
+            self.checked(files)
 
-    def test_live_arm_transfers_and_propagation_remain_refused(self):
+    def test_live_arm_transfers_and_propagation_release_the_loan(self):
         self.checked(self.files())
         marker = '        total=total+Value(cell.value);'
         returned = self.scan_edit(self.files(), lambda s: s.replace(marker,
@@ -168,11 +164,11 @@ pub local_scan(cap:Count,item:Value,limit:Count)->Result[Value,Value] {
                           'if cap==4 { continue; }', 'while false { total=total; }'):
             with self.subTest(statement=statement):
                 files = self.scan_edit(self.files(), lambda s: s.replace(marker, statement+'\n'+marker, 1))
-                self.refused(files, 'first resident arm must fall through')
+                self.core_modes(files, 'arm-exit')
         helper = '\nmaybe(value:Value)->Result[Value,Value] { return Ok(value); }\n'
         control = self.scan_edit(self.files(), lambda s: helper+s.replace(
             '    index=index+1;', '    after:=maybe(total)?;\n    index=index+1;', 1))
         self.checked(control)
         candidate = self.scan_edit(self.files(), lambda s: helper+s.replace(marker,
             marker+'\n        inside:=maybe(total)?;', 1))
-        self.refused(candidate, 'propagation cannot exit an active lexical resident arm')
+        self.core_modes(candidate, 'propagation')

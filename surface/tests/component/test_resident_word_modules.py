@@ -143,15 +143,13 @@ class ResidentWordModules(unittest.TestCase):
         pending['std/vector.vive'] += '\nresource Pending;\n'
         self.refused(pending, 'S_OPERATION', 'private incoming view and duty units cannot be imported')
 
-    def test_unused_resident_roles_do_not_poison_count_clients_but_loans_stay_nonloop(self):
+    def test_modular_loans_and_loop_clients_preserve_role_checks(self):
         files = self.files()
         files['source.vive'] = COUNT_CLIENT
         self.check_files(files)
         pending = dict(files)
         pending['std/vector.vive'] += '\nresource Pending;\n'
-        self.refused(pending, 'S_OPERATION', 'count iteration excludes pending duties')
-        # Ordinary scalar work after the scope is admitted; the same loop inside
-        # the active resident arm has no new permission from modular admission.
+        self.refused(pending, 'S_OPERATION', 'private incoming view and duty units cannot be imported')
         files = self.files()
         library = files['std/vector.vive']
         before = '  if saved!=repeated { return Err(0); }'
@@ -165,4 +163,4 @@ class ResidentWordModules(unittest.TestCase):
         self.assertEqual(library.count(marker), 1)
         inside['std/vector.vive'] = library.replace(marker,
             '      while false { saved=saved; }\n'+marker, 1)
-        self.refused(inside, 'S_RESOURCE', 'first resident arm must fall through')
+        self.check_files(inside)

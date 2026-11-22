@@ -95,7 +95,6 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                                  (False, 77, 88) if expected is None else (True, *expected))
                 self.assertEqual(released, [-1] * opened + [2, 1, 0, -2, -1])
 
-
             # The last argument can trap after two owners were packed into
             # nested records. The caller then releases their active fields.
             batch = build('throughBatch').vive_throughBatch
@@ -108,21 +107,16 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                 self.assertEqual((ok, result.value), (True, 12) if n == 12 else (False, 88))
                 self.assertEqual(released, [-2, -1])
 
-    def test_result_contains_a_named_map_outcome(self):
+    def assert_nested_map(self, source, name, cases):
         provider = CORE / 'std/owned_hash_map.vive'
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve()
             (folder / 'std').mkdir()
             (folder / 'std/hashmap.vive').write_bytes((ROOT / 'surface/std/hashmap.vive').read_bytes())
-            entry = folder / 'removal.vive'
-            entry.write_bytes((HERE / 'removal.vive').read_bytes())
-            options = dict(path=str(entry), provider=str(provider))
-            for query, expected in [(11, 217), (17, 1)]:
-                observed = request('run', **options, entry='get', inputs=[11, 217, query])['observation']
-                self.assertEqual(observed, {'status': 'ok', 'value': expected})
-
+            entry = folder / source
+            entry.write_bytes((HERE / source).read_bytes())
             unit, lib = folder / 'emitted.vive', folder / 'lookup.so'
-            subprocess.run([ROOT/'surface/vive', 'emit-core-export', entry, '--entry', 'lookup',
+            subprocess.run([ROOT/'surface/vive', 'emit-core-export', entry, '--entry', name,
                             '--core-library', provider, '--calls', 'shared', '--output', unit], check=True)
             code = subprocess.check_output([BIN/'nativeC', 'export', unit, 'surface_export', 'vive_lookup'])
             subprocess.run(['clang', '-x', 'c', '-O2', '-shared', '-fPIC', '-I', CORE/'runtime',
@@ -131,8 +125,30 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
             word = ct.c_uint64
             lookup.argtypes = [word] * 3 + [ct.POINTER(word)] * 4
             lookup.restype = ct.c_bool
-            key = 2**64-1
-            for query, expected in [(key, [0, 0, key, 217]), (0, [0, 1, 0, 0])]:
-                result = [word(77) for _ in expected]
-                self.assertTrue(lookup(key, 217, query, *map(ct.byref, result)))
-                self.assertEqual([w.value for w in result], expected)
+            for inputs, scalar, payload in cases:
+                observed = request('run', path=str(entry), provider=str(provider),
+                                   entry='get', inputs=[str(n) if n >= 2**53 else n for n in inputs])['observation']
+                self.assertEqual(observed, {'status': 'ok', 'value': scalar})
+                result = [word(77) for _ in payload]
+                self.assertTrue(lookup(*inputs, *map(ct.byref, result)))
+                self.assertEqual([w.value for w in result], payload)
+
+    def test_result_contains_a_named_map_outcome(self):
+        key = 2**64-1
+        self.assert_nested_map('removal.vive', 'lookup', [
+            ((key, 217, key), 217, [0, 0, key, 217]),
+            ((key, 217, 0), 1, [0, 1, 0, 0]),
+        ])
+
+    def test_nested_loans_close_at_their_owning_loop_or_function_exit(self):
+        self.assert_nested_map('resident.vive', 'run', [
+            ((11, 217, 11), 222, [0, 0, 5, 217]),
+            ((11, 7, 11), 0, [1, 0, 0, 0]),
+            ((11, 217, 0), 1, [0, 1, 0, 0]),
+        ])
+        path = HERE / 'resident.vive'
+        changed = path.read_text().replace('value := checked', 'invalid := put(other,key,0); value := checked')
+        with self.assertRaises(Diagnostic) as caught:
+            request('check', path=str(path), provider=str(CORE / 'std/owned_hash_map.vive'),
+                    files={path.name: changed})
+        self.assertEqual(caught.exception.code, 'S_RESOURCE')

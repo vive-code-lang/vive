@@ -80,7 +80,7 @@ class ResidentRecordReturns(unittest.TestCase):
         self.assertEqual(candidate.api(), copied.api())
         self.assertEqual(candidate.observation['providers']['get'], copied.observation['providers']['get'])
 
-    def test_Result_record_payload_and_outcome_record_leaf_do_not_gain_permission(self):
+    def test_result_record_payload_can_be_copied_before_arm_exit(self):
         control = '''
 record_result(view vec:Vector,index:Count,selected:Bool)->Result[ReadPair,Empty] {
   saved:Value:=0;
@@ -98,13 +98,10 @@ record_result(view vec:Vector,index:Count,selected:Bool)->Result[ReadPair,Empty]
             base = vendor.read_text()
             vendor.write_text(base+control)
             load(root/'application.vive', self.library)
-            self.refusal(root, base+inside, 'S_RESOURCE', 'first resident arm must fall through')
-            vendor.write_text(base)
+            vendor.write_text(base+inside)
             load(root/'application.vive', self.library)
-            self.refusal(root, base+'\nrecord BadRecord { payload:Search; }\n',
-                         'S_UNSUPPORTED', 'record leaves require scalar numeric domains or Bool')
 
-    def test_same_nominal_edit_and_locally_owned_parents_still_cannot_return_live(self):
+    def test_retained_edit_parent_survives_but_a_local_owner_must_be_closed(self):
         with self.tree('control') as root:
             vendor = root/'std/vector.vive'
             base = vendor.read_text()
@@ -113,8 +110,8 @@ record_result(view vec:Vector,index:Count,selected:Bool)->Result[ReadPair,Empty]
             vendor.write_text(base.replace(anchor, anchor.replace('(view ', '(edit ')))
             load(root/'application.vive', self.library)
             early = (PACKET/'candidate/std/vector.vive').read_text()
-            self.refusal(root, early.replace(anchor, anchor.replace('(view ', '(edit ')),
-                         'S_RESOURCE', 'first resident arm must fall through')
+            vendor.write_text(early.replace(anchor, anchor.replace('(view ', '(edit ')))
+            load(root/'application.vive', self.library)
             control = '''
 local_pair(item:Value)->ReadPair {
   match init(1) {
@@ -136,9 +133,9 @@ local_pair(item:Value)->ReadPair {
             load(root/'application.vive', self.library)
             early = control.replace('saved=Value(cell.value);',
                 'if item==7 { return ReadPair(0,Value(cell.value)); } saved=Value(cell.value);', 1)
-            self.refusal(root, base+early, 'S_RESOURCE', 'first resident arm must fall through')
+            self.refusal(root, base+early, 'S_RESOURCE', 'ordinary return must consume')
 
-    def test_record_callee_purity_defaults_are_not_widened_by_direct_record_returns(self):
+    def test_resident_projection_can_supply_a_copyable_record_helper(self):
         control = '''
 echo_pair(value:ReadPair)->ReadPair { return value; }
 relay_pair(view vec:Vector,index:Count,selected:Bool)->ReadPair {
@@ -157,5 +154,5 @@ relay_pair(view vec:Vector,index:Count,selected:Bool)->ReadPair {
             base = vendor.read_text()
             vendor.write_text(base+control)
             load(root/'application.vive', self.library)
-            self.refusal(root, base+early, 'S_UNSUPPORTED',
-                         'resident scalar work require pure scalar Source callees or scalar-payload Result computations')
+            vendor.write_text(base+early)
+            load(root/'application.vive', self.library)

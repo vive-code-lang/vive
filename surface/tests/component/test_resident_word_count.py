@@ -117,7 +117,7 @@ class ResidentWordCount(unittest.TestCase):
                 target.write_text(core)
                 self.core_admits(target)
 
-    def test_nested_bodies_and_direct_header_producers_stay_closed(self):
+    def test_nested_bodies_admit_and_producers_still_require_matching(self):
         def nested(s, call, loop):
             begin = s.index('    match '+call+'(vec,index) {')
             # This is the count body's final close followed by the result return.
@@ -129,17 +129,16 @@ class ResidentWordCount(unittest.TestCase):
                 copied = self.scan_edit(self.files('control'), lambda s: nested(s, 'get', loop))
                 resident = self.scan_edit(self.files(), lambda s: nested(s, 'at', loop))
                 self.checked(copied)
-                self.refused(resident, 'S_RESOURCE', 'resident matches require one non-loop lexical arm')
+                self.core_modes(resident, 'nested')
         control = self.scan_edit(self.files('control'), lambda s: s.replace('0..limit', '0..Count(1)', 1))
         self.checked(control)
         header = self.scan_edit(self.files('control'), lambda s: s.replace('0..limit', '0..Count(at(vec,0))', 1))
         self.refused(header, 'S_TYPE', 'numeric operation requires a numeric domain')
 
-    def test_exact_view_formal_and_live_arm_rules_do_not_follow_from_count_syntax(self):
+    def test_loop_exits_close_resident_loans_for_each_parent_mode(self):
         self.checked(self.files())
         self.checked(self.scan_edit(self.files('control'), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)))
-        self.refused(self.scan_edit(self.files(), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)),
-                     'S_RESOURCE', 'loop residents require the exact explicit retained view formal')
+        self.checked(self.scan_edit(self.files(), lambda s: s.replace('scan(view vec:', 'scan(edit vec:', 1)))
         marker = '        total=total+Value(cell.value);'
         returned = self.scan_edit(self.files(), lambda s: s.replace(marker,
             'if cap==4 { return Err(total); }\n'+marker, 1))
@@ -148,9 +147,7 @@ class ResidentWordCount(unittest.TestCase):
                           'if cap==4 { continue; }', 'while false { total=total; }'):
             with self.subTest(statement=statement):
                 candidate = self.scan_edit(self.files(), lambda s: s.replace(marker, statement+'\n'+marker, 1))
-                self.refused(candidate, 'S_RESOURCE', 'first resident arm must fall through')
-        # The existing lexical count profile still requires an authored type;
-        # resolved private inference never fills the source AST for this gate.
+                self.core_modes(candidate, 'scope-exit')
         def inferred(s):
             return s.replace('pub scan(view vec:Vector,', 'scan_impl(view vec,', 1)+'''
 pub scan(view vec:Vector,limit:Count,cap:Count)->Result[Value,Value] {
@@ -158,5 +155,4 @@ pub scan(view vec:Vector,limit:Count,cap:Count)->Result[Value,Value] {
 }
 '''
         for treatment in ('control', 'candidate'):
-            self.refused(self.scan_edit(self.files(treatment), inferred), 'S_RESOURCE',
-                         'count loops require an ordinary retained edit or view helper')
+            self.checked(self.scan_edit(self.files(treatment), inferred))

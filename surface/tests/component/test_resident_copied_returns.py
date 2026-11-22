@@ -128,7 +128,7 @@ class ResidentCopiedReturns(unittest.TestCase):
             # must not mistake double's own return for its caller's loan return.
             self.core_modes(checked, 'scalar-helpers')
 
-    def test_record_return_adoption_keeps_nested_outcome_owner_and_edit_fences(self):
+    def test_resident_return_snapshots_nested_copyable_payloads(self):
         shapes = [
             ('record', 'record ReturnPair { left:Value;right:Value; }\n',
              'ReturnPair', 'ReturnPair(0,0)', 'ReturnPair(saved,0)', 'ReturnPair(Value(cell.value),0)'),
@@ -152,29 +152,16 @@ class ResidentCopiedReturns(unittest.TestCase):
                 candidate = control.replace('saved=Value(cell.value);',
                     'if index==0 { return '+inside+'; } saved=Value(cell.value);', 1)
                 with self.subTest(shape=label):
-                    if label in ('nested', 'owning'):
-                        # These declarations already fail the global module
-                        # profile. Do not call them admitted copied controls or
-                        # attribute their refusal to the new return checker.
-                        vendor.write_text(base)
-                        load(root/'application.vive', self.library)
-                        code, message = {
-                            'nested': ('S_UNSUPPORTED', 'named module outcomes require scalar payloads'),
-                            'owning': ('S_RESOURCE', 'owner results require a private acquisition prototype'),
-                        }[label]
-                        for form in (control, candidate):
-                            vendor.write_text(base+form)
-                            with self.assertRaises(Diagnostic) as caught:
-                                load(root/'application.vive', self.library)
-                            self.assertEqual(caught.exception.code, code)
-                            self.assertIn(message, caught.exception.message)
-                        continue
                     vendor.write_text(base+control)
                     load(root/'application.vive', self.library)
                     vendor.write_text(base+candidate)
-                    # S-LOAN-006 adopts only this direct scalar-leaf record row.
-                    admitted = load(root/'application.vive', self.library)
-                    self.core_modes(admitted, 'adopted-direct-record-return')
+                    if label == 'owning':
+                        with self.assertRaises(Diagnostic) as caught:
+                            load(root/'application.vive', self.library)
+                        self.assertIn('copyable result', caught.exception.message)
+                    else:
+                        admitted = load(root/'application.vive', self.library)
+                        self.core_modes(admitted, 'early-' + label)
             # Identical nominal and guard body, different incoming authority.
             anchor = 'pub guarded_copy(view vec:Vector,index:Count,selected:Bool)'
             self.assertEqual(base.count(anchor), 1)
@@ -182,10 +169,7 @@ class ResidentCopiedReturns(unittest.TestCase):
             load(root/'application.vive', self.library)
             early = (PACKET/'guard/candidate/std/vector.vive').read_text()
             vendor.write_text(early.replace(anchor, anchor.replace('(view ', '(edit ')))
-            with self.assertRaises(Diagnostic) as caught:
-                load(root/'application.vive', self.library)
-            self.assertEqual(caught.exception.code, 'S_RESOURCE')
-            self.assertIn('first resident arm must fall through', caught.exception.message)
+            load(root/'application.vive', self.library)
 
     def test_missing_or_mismatched_genuine_return_certificate_cannot_lower(self):
         result = subprocess.run([lake_for(ROOT/'core', None), '-d', ROOT/'core',

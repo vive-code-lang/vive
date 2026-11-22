@@ -35,12 +35,6 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   if !checked.types.resources.isEmpty then
     Ownership.Signatures.resolved checked
     ownership ← Ownership.checkUnits units checked.types checked.functions singleOwner
-    let mut roots : Std.HashSet String := {}
-    for plan in ownership do
-      for (_,function) in plan.functions do
-        roots := function.residentRoots.fold (fun found name => found.insert name) roots
-    unless roots.isEmpty do
-      Elaboration.Templates.checkPure checked.types checked.functions roots "resident scalar work"
     checked := {checked with functions := checked.functions.map fun fn =>
       let sites := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (·.residents))
       let returns := ownership.findSome? (fun plan => plan.functions[fn.decl.name.text]?.map (fun checkedPlan => checkedPlan.residentReturns))

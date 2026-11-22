@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module resident_paths;
+pub domain N = 0..18446744073709551615;
+pub domain Code = 0..0;
+resource Map using close;
+init(reserve:N)->Result[Map,Code] = map_init[word,word];
+put(edit map:Map,key:N,value:N)->Result[Code,Code] = map_put[word,word];
+close(take map:Map)->Result[Code,Code] = map_drop[word,word];
+resource Cell;
+find(view map:Map,query:N)->Result[Cell,Code] = map_get[word,word];
+pub sum Found { Both(N,N), Absent }
+
+checked(value:N)->Result[N,Code] {
+  if value == 7 { return Err(0); }
+  return Ok(value);
+}
+
+inspect(view map:Map,edit other:Map,key:N,query:N)->Result[Found,Code] {
+  match find(map,key) {
+    Err(_) => { return Ok(Absent()); }
+    Ok(first) => {
+      for i in 0..N(2) {
+        match find(other,query) {
+          Err(_) => { break; }
+          Ok(second) => {
+            if i == 0 { continue; }
+            value := checked(N(second.value))?;
+            return Ok(Both(N(first.value),value));
+          }
+        }
+      }
+      return Ok(Absent());
+    }
+  }
+}
+
+pub run(key:N,value:N,query:N)->Result[Found,Code] {
+  using keep map := init(1);
+  using keep other := init(1);
+  first := put(map,key,5)?;
+  second := put(other,key,value)?;
+  result := inspect(map,other,key,query)?;
+  a := close(other)?;
+  b := close(map)?;
+  return Ok(result);
+}
+
+pub get(key:N,value:N,query:N)->N {
+  match run(key,value,query) {
+    Err(_) => return 0;
+    Ok(result) => {
+      match result {
+        Both(left,right) => return left + right;
+        Absent => return 1;
+      }
+    }
+  }
+}

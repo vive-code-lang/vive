@@ -17,7 +17,8 @@ private structure Walk where
   produces : Std.HashSet String := {}
   terminals : Std.HashSet String := {}
   residentAcquire : Option (Prod Nat Nat) := none
-  activeResident : Option ResidentSite := none
+  residents : List ResidentSite := []
+  enclosingOwners : List Duty := []
   deriving Inhabited
 
 @[noinline] private def expectedWalk (c : Walk) (expected : List Duty) : Walk :=
@@ -47,6 +48,8 @@ private def exprTy (c : Walk) (locals : Locals) (e : Expr) : Ty := Id.run do
 private def takeDuty (c : Walk) (s : Site) (live : List Duty) (identity : DutyId) : Check (List Duty) := do
   let some atName := live.find? (fun d => d.identity == identity)
     | problem c s "owner is unavailable or already consumed"
+  if c.enclosingOwners.any (·.identity == identity) then
+    problem c s "close the lexical resident before transferring an enclosing owner"
   if atName.retained then problem c s "a retained input cannot be consumed"
   let some top := live.find? (!·.retained)
     | problem c s "owner is unavailable or already consumed"
@@ -164,7 +167,8 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
   | .field (.name token) field =>
     if let some binding := ls[token.text]? then
       if c.model.types.residents.contains binding.type.spelling then
-        let some loan := c.activeResident | problem c field.toSite "resident projection is outside its lexical arm"
+        let some loan := c.residents.find? (·.binder == binding.token.toSite.key)
+          | problem c field.toSite "resident projection is outside its lexical arm"
         unless field.text == "value" && loan.binder == binding.token.toSite.key &&
             loan.role == binding.type.spelling && live.any (fun d => d.identity == .inl loan.parent) do
           problem c field.toSite "resident projection requires its exact live parent and binding"
@@ -188,8 +192,6 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
     return after
   | .propagate t a =>
-    if c.activeResident.isSome then
-      problem c t.toSite "propagation cannot exit an active lexical resident arm"
     let mut after ← eval c ls live a
     if a matches .name _ then
       if c.model.linear (exprTy c ls a) then after ← takeNamed c ls after a
@@ -210,18 +212,12 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
     if let some (.alternative ty _) := resolution then
       if c.model.types.ownerTypes.contains ty.spelling then
         problem c t.toSite "only the provider may construct its opaque stored outcome" "S_VISIBILITY"
-    if c.activeResident.isSome then
-      if let some sig := signature then
-        for (((_,ty),mode),arg) in (sig.params.zip sig.modes).zip args do
-          if c.model.linear ty then
-            if let .name name := arg then
-              if let some binding := ls[name.text]? then
-                if c.activeResident.any (fun loan => loan.parent == binding.token.toSite.key) && mode != .view then
-                  problem c arg.site "the parent cannot be edited or taken while its resident is live"
-            problem c arg.site "resource calls require closing the lexical resident first"
-        modify fun p => {p with residentRoots := p.residentRoots.insert t.text}
-      if c.model.products.contains t.text then
-        problem c t.toSite "a resident arm cannot construct an owning value"
+    if let some sig := signature then
+      for mode in sig.modes, arg in args do
+        let .name name := arg | continue
+        let some binding := ls[name.text]? | continue
+        if mode != .view && c.residents.any (fun loan => loan.parent == binding.token.toSite.key) then
+          problem c arg.site "the parent cannot be edited or taken while its resident is live"
     let mut after := live
     let formals := signature.map (fun sig => sig.params.map (·.2)) |>.getD payload
     let modes := signature.map (·.modes) |>.getD (Array.replicate payload.size .take)
@@ -297,19 +293,11 @@ private def returned (c : Walk) (ls : Locals) (s : Site) (e : Expr) (live : List
     | .name _ => flow ← takeNamed c ls flow e
     | .call .. => pure ()
     | _ => problem c s "owning return requires a named value or a complete constructor"
-  if let some loan := c.activeResident then
-    let denied := "the first resident arm must fall through without loops, transfers or owning scopes"
-    let [parent] := flow | problem c s denied
-    let some checked := c.checked | problem c s denied
-    unless parent.identity == .inl loan.parent && parent.retained &&
-        parent.operand.isNone && parent.policy.isNone &&
-        c.model.types.isResource parent.ty && !c.model.pending parent.ty &&
-        (c.model.types.resources[parent.ty.spelling]?).any Option.isSome &&
-        c.fn.params.any (fun formal => formal.mode == .view && formal.type.isSome &&
-          formal.name.toSite.key == loan.parent) &&
-        sameState flow c.expected && residentReturnShape c.model.types c.result &&
-        (checked.exprs[e.site.key]?).any (fun info => info.type == c.result) do
-      problem c s denied
+  if let some loan := c.residents.head? then
+    unless c.residents.all (fun r => flow.any (fun d => d.identity == .inl r.parent)) do
+      problem c s "return changes a live resident parent"
+    unless residentReturnShape c.model.types c.result do
+      problem c s "return from a resident arm requires a copyable result"
     let returnSite := ResidentReturnSite.mk loan c.result
     modify fun p => {p with residentReturns := p.residentReturns.insert s.key returnSite}
   failReturn c s e flow
@@ -321,11 +309,8 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
   for st in stmts do
     let s := st.site
     modify fun p => {p with entries := p.entries.insert s.key flow}
-    if c.activeResident.isSome then
-      match st with
-      | .ret _ none | .transfer .. | .loop .. | .count .. | .usingOwner .. | .taskScope .. | .patternBind .. =>
-        problem c s "the first resident arm must fall through without loops, transfers or owning scopes"
-      | _ => pure ()
+    if !c.residents.isEmpty && (st matches .usingOwner .. | .taskScope ..) then
+      problem c s "close the lexical resident before entering an ownership or task scope"
     match st with
     | .ret _ none =>
       unless sameState flow c.expected do problem c s "return leaves outstanding owner duties"
@@ -399,8 +384,6 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .matchValue _ e arms =>
       if let .call target args := e then
         if let some role := c.model.types.residentProducers[target.text]? then
-          if c.activeResident.isSome then
-            problem c s "resident matches require one non-loop lexical arm"
           let registered := c.model.types.residents[role]!
           let some checked := c.checked | problem c s "resident match requires checked Source metadata"
           let some call := checked.exprs[e.site.key]? | problem c s "resident call metadata is absent"
@@ -410,19 +393,12 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
           let some (.name root) := args[registered.parentInput]? | problem c s "resident parent must name its exact duty"
           let some binding := locals[root.text]? | problem c root.toSite "resident parent is unavailable"
           let identity : DutyId := .inl binding.token.toSite.key
-          let [parent] := flow | problem c s "resident match requires one ordinary parent duty"
-          unless parent.identity == identity && parent.ty == registered.parent && parent.operand.isNone &&
-              parent.policy.isNone && c.model.types.isResource parent.ty && !c.model.pending parent.ty &&
+          let some parent := flow.find? (·.identity == identity)
+            | problem c root.toSite "resident parent is unavailable"
+          unless parent.ty == registered.parent && c.model.types.isResource parent.ty &&
+              !c.model.pending parent.ty &&
               (checked.origins[root.toSite.key]?).any (fun t => t.toSite.key == binding.token.toSite.key) do
             problem c root.toSite "resident match requires its exact ordinary finalized parent"
-          if let some loopEntry := c.loops then
-            unless parent.retained && sameState flow loopEntry && c.fn.params.any (fun formal =>
-                formal.mode == .view && formal.type.isSome &&
-                formal.name.toSite.key == parent.source.toSite.key) do
-              problem c s "loop residents require the exact explicit retained view formal"
-          unless checked.effects.isEmpty && checked.params.all (fun (_,ty) =>
-              c.model.types.isScalar ty || ty == registered.parent) do
-            problem c s "resident callers require scalar inputs and their one ordinary parent"
           let entry <- eval {c with residentAcquire := some e.site.key} locals flow e
           unless sameState entry flow do problem c s "resident acquisition changes Source parent custody"
           let mut alternatives := #[]
@@ -435,7 +411,8 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
               let fact : ResidentSite := {producer := target.text,role := role,parent := binding.token.toSite.key,binder := name.toSite.key}
               modify fun p => {p with residents := p.residents.insert e.site.key fact}
               let armLocals := locals.insert name.text {token := name,type := .named role}
-              let exit <- block {c with activeResident := some fact,residentAcquire := none} armLocals entry body
+              let scope := {c with residents := fact :: c.residents, enclosingOwners := entry, residentAcquire := none}
+              let exit ← block scope armLocals entry body
               unless exit.isNone || exit.any (sameState entry) do
                 problem c tag.toSite "resident success must preserve its parent and fall through"
               alternatives := alternatives.push exit

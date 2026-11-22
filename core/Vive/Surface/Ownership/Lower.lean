@@ -443,8 +443,8 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   jump site outer
   mark site ready
   modify fun b => {b with ownerFailure := some cleanup}
-  let exitContext := ResidentExit.mk fact resident adapter base.ownerFailure
-  let alive <- withReader (fun context => {context with residentExit := some exitContext}) <| withScope do
+  let exitContext := ResidentExit.mk fact resident adapter base.ownerFailure c.loops
+  let alive <- withReader (fun context => {context with residentExits := exitContext :: context.residentExits}) <| withScope do
     bind name {name := resident,kind := .place,immutable := true,type := some (.named role)}
     block body
   if alive then
@@ -465,6 +465,16 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   modify fun b => {b with toCleanup := base.toCleanup,bounds := base.bounds.afterWrite}
   return falls
 
+/-- Close loans in reverse acquisition order. A loop transfer closes only
+    loans acquired inside its destination loop. -/
+private def closeResidents (s : Site) (transfer := false) : Emit Unit := do
+  let c ← read
+  for loan in c.residentExits do
+    if transfer && loan.loop != c.loops then break
+    emit s ["drop",loan.resident]
+    emit s ["drop",loan.adapter]
+    modify fun b => {b with ownerFailure := loan.outerFailure}
+
 /-- Settle only the owners explicitly marked by a using scope, innermost first.
     The carried error is updated only by a failing replacement terminal. -/
 private def returnError (publish : Site → Value → Emit Unit) (s : Site) (error : Value) : Emit Unit := do
@@ -473,6 +483,7 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
   let returnTy := c.fn.get!.result
   let .result _ errorTy := returnTy | problem s "S_RESULT" "missing error contract"
   let carry ← payload s errorTy error
+  closeResidents s
   for (place,ty,replace) in b.ownerScopes.reverse do
     removeDuty place
     let .named n := ty | problem s "S_SCOPE" "scope terminal requires a named resource"
@@ -500,7 +511,8 @@ def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit U
   let some ty@(.result good bad) ← typeOf? e | return none
   let s := tok.toSite
   if (coreType? c.types ty).isNone then
-    if (← get).ownerScopes.isEmpty && (coreType? c.types c.fn.get!.result).isNone then return none
+    if (← get).ownerScopes.isEmpty && c.residentExits.isEmpty &&
+        (coreType? c.types c.fn.get!.result).isNone then return none
     let failed := fun (site : Site) (result : Value) =>
       returnError publish site (Value.ofOperands (result.tail.extract 0 (c.types.width bad)))
     return ← Aggregate.propagate? eval failed tok e
@@ -560,8 +572,14 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
         for n in names, (_,field) in fields, homes in places do
           if (coreType? c.types field).isSome == owning then bindField n field homes
       return some true
+  | .transfer t => closeResidents t.toSite true
   | .ret s (some e) =>
-    if let some loan := c.residentExit then
+    if !(← get).ownerScopes.isEmpty then
+      if let .call tag #[arg] := e then
+        if tag.tagName == "Err" then
+          returnError publish s (← eval arg)
+          return some false
+    if let some loan := c.residentExits.head? then
       let some fn := c.fn | problem s "S_RESOURCE" "resident return requires checked metadata"
       let some proof := fn.residentReturns[s.key]?
         | problem s "S_RESOURCE" "resident return lacks its ownership certificate"
@@ -576,16 +594,9 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
         moveTo s home source
         return home
       Aggregate.guardValue guardScalar s fn.result copied
-      emit s ["drop",loan.resident]
-      emit s ["drop",loan.adapter]
-      modify fun build => {build with ownerFailure := loan.outerFailure}
+      closeResidents s
       publish s (Value.ofOperands copied value.kind)
       return some false
-    if !(← get).ownerScopes.isEmpty then
-      if let .call tag #[arg] := e then
-        if tag.tagName == "Err" then
-          returnError publish s (← eval arg)
-          return some false
     let some ty ← typeOf? e | return none
     if (coreType? c.types ty).isSome then
       let result ← eval e; removeDuty result.operand

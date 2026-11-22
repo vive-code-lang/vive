@@ -87,6 +87,8 @@ The same ownership rules apply to records. `throughBatch` builds nested records 
 
 With `using keep` or `using replace`, a propagated error closes the marked owners in reverse order. Each owner retains its own choice of error policy. The caller still closes its owners explicitly on success. Modeled arithmetic and range failures also unwind local finalizers. A borrowed input stays live on both exits. Selecting a callback or host grant remains a separate Core or native host decision.
 
+A [resident lookup](tests/modules/composition/resident.vive) lends a field of an opaque owner for the success arm of a match. A nested loan keeps its own parent. A loop transfer releases loans opened inside that loop and preserves surrounding loans. A return copies its result and releases the loans before publication. Editing the borrowed parent or moving a resident out of its arm is invalid.
+
 ## Build a callable Linux library
 
 ```sh
