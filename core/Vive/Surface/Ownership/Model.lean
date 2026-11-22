@@ -137,35 +137,17 @@ def coreType? (env : TypeEnv) (ty : Ty) : Option String :=
     A structural word copy is not authority to use it at a resource site. -/
 def copyableRecordShape (env : TypeEnv) (ty : Ty) : Bool :=
   env.isRecord ty && (coreType? env ty).isNone &&
-    (env.recordWidths[ty.spelling]?).any (fun width => 0 < width && width ≤ 256)
+    (env.recordWidths[ty.spelling]?).any (fun width => 0 < width)
 
-/-- Match payload fields are scalar or validated scalar-leaf records. Real
-    resource graphs require the existing exact-site ownership certification;
-    mapping-only contexts grant no record permission. Outcomes remain excluded. -/
 def copyableMatchField (env : TypeEnv) (ty : Ty) : Bool :=
-  env.isScalar ty ||
-    ((!env.resources.isEmpty || (env.ownerTypes.isEmpty && env.privateCarriers.isEmpty)) &&
-      copyableRecordShape env ty)
+  env.isScalar ty || copyableRecordShape env ty
 
-/-- Structural tagged value only. Every field is a scalar or a validated
-    scalar-leaf record; nested outcomes and physical owner carriers do not
-    qualify. Shape alone cannot authorize a resource match site. -/
-def copyableOutcomeShape (env : TypeEnv) (ty : Ty) : Bool := Id.run do
-  unless env.isOutcome ty && (coreType? env ty).isNone do return false
-  let variants := env.alternatives ty
-  unless !variants.isEmpty && variants.all (fun arm => arm.2.all fun field =>
-      env.isScalar field || copyableRecordShape env field) do return false
-  let width := env.width ty
-  return 0 < width && width <= 256
+def copyableOutcomeShape (env : TypeEnv) (ty : Ty) : Bool :=
+  env.isOutcome ty && (coreType? env ty).isNone &&
+    (env.alternatives ty).all (fun arm => arm.2.all (copyableMatchField env))
 
-/-- Copyable result shape retains the global mapping fence without resources.
-    A real resource graph additionally needs the mandatory exact-site typed
-    certificate and its unchanged duty-state walk. No ABI/effect is granted. -/
 def copyableMatchResult (env : TypeEnv) (ty : Ty) : Bool :=
-  if copyableMatchField env ty then true
-  else if !env.resources.isEmpty then
-    copyableRecordShape env ty || copyableOutcomeShape env ty
-  else env.ownerTypes.isEmpty && env.privateCarriers.isEmpty && copyableOutcomeShape env ty
+  copyableMatchField env ty || copyableOutcomeShape env ty
 
 /-- Allocate every generated physical name once for the compilation. A legal
     source or provider declaration can have exactly the emitter's preferred name. -/

@@ -155,7 +155,6 @@ structure CheckedFunction where
   exprs : SiteMap ExprInfo := {}
   bindings : SiteMap Ty := {}
   origins : SiteMap Token := {}
-  hasPattern : Bool := false
   calls : Array String := #[]
   effects : Array String := #[]
   templateOrigin : Option TemplateOrigin := none

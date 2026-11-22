@@ -1,0 +1,28 @@
+module client;
+import boxes as b;
+pub compute(view data:Bytes,n:b.Count)->Result[b.Value,b.Done] {
+  using keep first := b.open(-1);
+  using keep second := b.open(-2);
+  using keep third := b.open(0);
+  using keep fourth := b.open(1);
+  using replace fifth := b.open(2);
+  total := b.add(data[0..n],first,second,n)?;
+  a := b.close(fifth)?;
+  c := b.close(fourth)?;
+  d := b.close(third)?;
+  e := b.close(second)?;
+  f := b.close(first)?;
+  return Ok(total);
+}
+
+pub consume(n:b.Value)->b.Value {
+  match b.open(-1) {
+    Err(_) => { return 0; }
+    Ok(first) => {
+      match b.open(-2) {
+        Err(_) => { done := b.close(first); return 0; }
+        Ok(second) => { return b.finish(first,second,n); }
+      }
+    }
+  }
+}

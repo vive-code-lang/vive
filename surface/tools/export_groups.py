@@ -15,7 +15,6 @@ from surface.tools.edit import source_revision, revision_scope
 
 PROFILE = 'scalar-0'
 
-MAX_ENTRIES=8
 
 
 class ExportGroupError(Exception):
@@ -30,9 +29,9 @@ def fresh(plan):
 
 
 def validate_entries(entries):
-    if not 1<=len(entries)<=MAX_ENTRIES or any(not isinstance(e,str) or
+    if not entries or any(not isinstance(e,str) or
             not re.fullmatch('[A-Za-z_][A-Za-z_0-9]*',e) for e in entries) or len(set(entries))!=len(entries):
-        raise ExportGroupError('S_EXPORT_GROUP','select one to eight distinct public entry names')
+        raise ExportGroupError('S_EXPORT_GROUP','select distinct public entry names')
 
 
 def prepare(source, entries, *, calls='inline', bundle=False, library=None,
@@ -108,7 +107,7 @@ def publish(plan,destination):
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Emit a bounded group of pure Surface callable exports')
+    parser=argparse.ArgumentParser(description='Emit Surface callable exports')
     parser.add_argument('source',type=Path)
     parser.add_argument('--entry',action='append',required=True)
     parser.add_argument('--output-dir',type=Path,required=True)

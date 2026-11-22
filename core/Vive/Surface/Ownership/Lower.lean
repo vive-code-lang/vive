@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Ownership.Carriers
 import Vive.Surface.Lowering.Calls
-import Vive.Surface.Lowering.Numeric
+import Vive.Surface.Provider.Emit
 
 namespace Vive.Surface.Ownership
 open Lowering
@@ -17,8 +17,9 @@ private def guardPayload (s : Site) (ty : Ty) (vals : Array String) : Emit Unit 
 
 private def removeDuty (place : String) : Emit Unit := do
   let b ← get
-  if let some parent := b.ownerParent[place]? then
-    set {b with ownerFailure := parent, ownerParent := b.ownerParent.erase place, ownerScopes := b.ownerScopes.filter (fun (home,_,_) => home != place)}
+  if let (home,parent) :: rest := b.ownerParent then
+    if home == place then
+      set {b with ownerFailure := parent, ownerParent := rest, ownerScopes := b.ownerScopes.filter (·.1 != place)}
 
 private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     (yes no : String) : Emit (Array String) := do
@@ -141,7 +142,7 @@ private def track (s : Site) (ty : Ty) (home : String) : Emit Unit := do
   jump s ready; mark s cleanup
   clean s ty home outer
   mark s ready
-  modify fun b => {b with ownerFailure := some cleanup, ownerParent := b.ownerParent.insert home parent}
+  modify fun b => {b with ownerFailure := some cleanup, ownerParent := (home,parent)::b.ownerParent}
 
 private def bindField (n : Token) (ty : Ty) (vs : Array String) : Emit Unit := do
   let env := (← read).types
@@ -181,12 +182,16 @@ private def physicalEdge (p : Provider.CallPlan) (homes : Array String) (which :
 
 private def transferArgs (sym : String) (values : Array Value) : Emit Unit := do
   if let some sig := (← read).types.signatures[sym]? then
-    for mode in sig.modes, v in values do
-      if mode == .take then removeDuty v.operand
+    let moved := (sig.modes.zip values).filterMap fun (mode,v) => if mode == .take then some v.operand else none
+    for (home,_) in (← get).ownerParent do
+      unless moved.contains home do break
+      removeDuty home
 
-private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty) : Emit Value := do
+private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty)
+    (windows : Array CallWindow := #[]) : Emit Value := do
   let c ← read
   let args := values.flatMap (·.operands)
+  openWindows s windows
   transferArgs sym values
   if let some p := c.providers[sym]? then
     if p.resident.isSome then problem s "S_RESOURCE" "a resident producer requires its certified lexical match"
@@ -200,8 +205,10 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
     let linear := (coreType? c.types ty).isSome
     let outputs ← if linear then (carriers c.types ty).mapM vacant else (carriers c.types ty).mapM fun _ => slot
     let done_ ← fresh
-    for (ok,idx,label) in [(true,0,yes),(false,1,no)] do
+    for (ok,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
+      let idx := (alts.findIdx? (·.1 == tag)).get!
       mark s label
+      closeWindows s windows
       for index in p.ownerViews.reverse do emit s ["drop",homes[index]!]
       let (tag,expected) := alts[idx]!
       let actual := physicalEdge p homes ok c.types expected
@@ -231,7 +238,7 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
     mark s done_
     return Value.ofOperands outputs (if linear then .place else kindOf c.types ty)
   let some l := c.links[sym]? | problem s "S_CALL" s!"missing checked owner call '{sym}'"
-  let result ← invoke s l args ty
+  let result ← invoke s l args ty none windows
   return if (coreType? c.types ty).isSome then {result with kind := .place} else result
 
 def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info : ExprInfo) : Emit (Option Value) := do
@@ -246,9 +253,17 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
           unless descriptors.size == args.size do
             problem n.toSite "S_RESOURCE" "checked owning operand plan has stale arity"
         let mut values := #[]
+        let mut windows := #[]
         for (arg,i) in args.zipIdx do
           let descriptor := temps.bind fun ds => ds[i]?.join
-          let formal := sig.params[i]?.map (·.2)
+          let formal : Option Ty := sig.params[i]?.map (·.2)
+          if let some (.view access) := formal then
+            let carrier := match access with
+              | .words => Core.Ty.span | .bytes => .bytes | .mutableBytes => .mutbytes
+            let (home,window) ← borrowArgument eval arg carrier
+            values := values.push {operand := home,kind := .place}
+            if let some w := window then windows := windows.push w
+            continue
           let taking := sig.modes[i]? == some .take
           let nested := match arg with | .call .. => true | _ => false
           if nested && taking && (formal.any (storedNamedOwner c.types)) && descriptor.isNone then
@@ -265,7 +280,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
             unless value.kind == .place do problem arg.site "S_RESOURCE" "owning operand requires a physical place"
             track arg.site d.ty value.operand
           values := values.push value
-        return some (← sourceCall n.toSite sym values ty)
+        return some (← sourceCall n.toSite sym values ty windows)
   let some storage := coreType? c.types ty | return none
   let dst ← vacant storage
   match resolution with
@@ -306,15 +321,15 @@ private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (
   let c ← read
   if let .call name args := expr then
     if let some p := c.providers[name.text]? then
-      if p.stored.isNone then
+      if p.stored.isNone && p.ownerViews.isEmpty && !p.formals.any (·.ty.isMemoryView) then
         let values ← args.mapM eval
         transferArgs name.text values
         let yes ← fresh; let no ← fresh
         let homes ← callFrame expr.site p (values.flatMap (·.operands)) yes no
         let alternatives := c.types.alternatives ty
         let mut cases := #[]
-        for (success,i,label) in [(true,0,yes),(false,1,no)] do
-          let (tag,expected) := alternatives[i]!
+        for (success,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
+          let (_,expected) := (alternatives.find? (·.1 == tag)).get!
           let projected := physicalEdge p homes success c.types expected
           let mut offset := 0
           let mut fields := #[]
@@ -336,12 +351,12 @@ private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit
   let base ← get
   let done_ ← fresh
   let mut falls := false
-  let mut next := base.ownerFailure
+  let mut next := base.toCleanup
   for (tag,names,stmts) in arms do
     let some arm := cases.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown owning alternative '{tag.text}'"
     mark tag.toSite arm.label
-    modify fun b => {b with ownerFailure := base.ownerFailure, ownerParent := base.ownerParent, ownerScopes := base.ownerScopes, bounds := base.bounds}
+    modify fun b => {b with toCleanup := base.toCleanup, bounds := base.bounds}
     let alive ← withScope do
       for name in names, (ty,places) in arm.fields do
         -- A wildcard is still range-checked, but no binding needs to survive
@@ -354,9 +369,9 @@ private def matchOwner (eval : Expr → Emit Value) (block : Array Stmt → Emit
       for home in arm.release do emit tag.toSite ["drop",home]
       block stmts
     if alive then
-      falls := true; next := (← get).ownerFailure; jump tag.toSite done_
+      falls := true; next := (← get).toCleanup; jump tag.toSite done_
   if falls then mark site done_
-  modify fun b => {b with ownerFailure := next, bounds := base.bounds.afterWrite}
+  modify fun b => {b with toCleanup := next, bounds := base.bounds.afterWrite}
   return falls
 
 /-- A certified lexical arm retains the provider adapter until its resident
@@ -409,7 +424,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     emit site ["drop",resident]
     emit site ["drop",adapter]
     jump site done_
-  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
+  modify fun b => {b with toCleanup := base.toCleanup,bounds := base.bounds.afterWrite}
   mark site no
   emit site ["drop",adapter]
   let some (_,errors,body) := arms.find? (fun (tag,_,_) => tag.text == "Err")
@@ -420,7 +435,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
     block body
   let falls := alive || refusedFalls
   if falls then mark site done_
-  modify fun b => {b with ownerFailure := base.ownerFailure,ownerParent := base.ownerParent,ownerScopes := base.ownerScopes,bounds := base.bounds.afterWrite}
+  modify fun b => {b with toCleanup := base.toCleanup,bounds := base.bounds.afterWrite}
   return falls
 
 /-- Settle only the owners explicitly marked by a using scope, innermost first.
@@ -448,7 +463,7 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
   else
     let words := #["1", carry] ++ Array.replicate (c.types.width returnTy - 2) "0"
     publish s (Value.ofOperands words)
-  modify fun st => {st with ownerFailure := b.ownerFailure, ownerParent := b.ownerParent, ownerScopes := b.ownerScopes}
+  modify fun st => {st with toCleanup := b.toCleanup}
 
 def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
     (publish : Site → Value → Emit Unit) (st : Stmt) : Emit (Option Bool) := do

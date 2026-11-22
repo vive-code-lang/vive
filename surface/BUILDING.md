@@ -65,6 +65,22 @@ The default `--calls inline` expands small calls and switches to shared frames f
 
 Imports resolve inside the entry directory. Loading visits a shared file once and checks its declared name on every incoming edge. Import cycles and paths that escape the entry directory are invalid. There is no file count, import depth or lexical size limit. A recursive call between functions is independent of the import-cycle rule.
 
+## Compose resource and value modules
+
+Each procedure's signature determines how a call uses its arguments. Signed values, records, count loops, byte and word inputs, and finalized opaque owners can coexist in a module and across imports. A provider-backed module still needs the checked Core library that defines its operations. A prototype can only bind an opaque owner in its defining module.
+
+The [composition example](tests/modules/composition/entry.vive) imports a [box library](tests/modules/composition/boxes.vive) and calls it with a byte window, a read-only box, an editable box and a count. Its scalar entry transfers two boxes to a helper. Try both routes from the repository root.
+
+```sh
+dir=surface/tests/modules/composition
+surface/vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry consume --inputs '[12]'
+surface/vive emit-core-export "$dir/entry.vive" --core-library "$dir/provider.vive" --entry compute --output /tmp/compute.vive
+```
+
+Use `view` to read a retained owner, `edit` to change it or `take` to transfer it. Owner arguments must name distinct live duties. When several move together they must be the innermost live duties. The parameter order determines how the callee acquires them. Each continuing branch and each loop back edge must agree on the duties that remain live. A helper may allocate internally, including in a loop. It remains responsible for its own cleanup.
+
+With `using keep` or `using replace`, a propagated error closes the marked owners in reverse order. Each owner retains its own choice of error policy. The caller still closes its owners explicitly on success. Modeled arithmetic and range failures also unwind local finalizers. A borrowed input stays live on both exits. Selecting a callback or host grant remains a separate Core or native host decision.
+
 ## Build a callable Linux library
 
 ```sh

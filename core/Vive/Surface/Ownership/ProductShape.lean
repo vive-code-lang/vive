@@ -32,7 +32,7 @@ private partial def leafTypes (env : TypeEnv) (isLocal : String → Bool) (t : T
 def shape (env : TypeEnv) (plans : Provider.Plans) (isLocal : String → Bool)
     (fields : Array (String × Ty)) : Except String Shape := do
   let some (_,owner) := fields[0]? | throw "owned product requires an owner"
-  unless isLocal owner.spelling && env.hosts.isEmpty do throw "expected a standalone ordinary owner"
+  unless isLocal owner.spelling do throw "expected a standalone ordinary owner"
   let some (some terminal) := env.resources[owner.spelling]? | throw "expected an ordinary resource with a finalizer"
   let some call := plans[terminal]? | throw "expected a checked provider finalizer"
   let #[f] := call.formals | throw "product finalizer requires a single buffer port"
@@ -44,7 +44,6 @@ def shape (env : TypeEnv) (plans : Provider.Plans) (isLocal : String → Bool)
     let bounds := if ty == .named "Bool" then some ⟨0,1⟩ else env.domain ty
     return ({name,ty,leaves,bounds} : Metadata)
   let physical := fields.flatMap fun (_,t) => carriers env t
-  unless physical.size ≤ 5 do throw "owned metadata requires at most four flattened words"
   return ⟨fields,metadata,physical,terminal,call⟩
 
 /-- Check all declared owning records, including unreachable declarations.

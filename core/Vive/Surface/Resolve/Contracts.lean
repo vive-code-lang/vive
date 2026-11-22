@@ -1,7 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Resolve.Names
 import Vive.Surface.Resident.Syntax
-import Vive.Surface.Profiles.Facts
 import Vive.Surface.Ownership.Signatures
 
 namespace Vive.Surface.Resolve
@@ -175,26 +174,21 @@ structure ForwardState where
   active : Std.HashSet String := {}
   deriving Inhabited
 
-structure Forwards where
-  declarations : Declarations
-  mutableBytes : Bool
-  count : Bool
-
 /-- Expand a forward once and memoize its checked signature. The generated call
     still targets the immediate alias so sharing and dependency information survive. -/
-partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardState (Except String) FunctionDecl := do
+partial def resolveForward (declarations : Declarations) (name : String) : StateT ForwardState (Except String) FunctionDecl := do
   if let some f := (← get).resolved[name]? then return f
-  let a := ctx.declarations.get! name
+  let a := declarations.get! name
   let d := a.decl
   let s := a.owner
   let .function f := d.value | s.problem d.name "S_FORWARD" "forwarding requires a function"
   let .forwarding target bindings := f.body | return f
   if (← get).active.contains name then s.problem d.name "S_FORWARD" "cyclic forwarding declarations are unsupported"
   modify fun st => {st with active := st.active.insert name}
-  let targetDecl := (ctx.declarations.get! target.text).decl
-  let targetFn ← ctx.resolve target.text
-  let owningInput := targetFn.params.any (fun p => p.type.any (publicOwningOutcome ctx.declarations))
-  let owningResult := targetFn.result.any (publicOwningOutcome ctx.declarations)
+  let targetDecl := (declarations.get! target.text).decl
+  let targetFn ← resolveForward declarations target.text
+  let owningInput := targetFn.params.any (fun p => p.type.any (publicOwningOutcome declarations))
+  let owningResult := targetFn.result.any (publicOwningOutcome declarations)
   -- A zero-binding alias only copies an already public provider contract.
   -- The resolved S-MODULE-014 gate still checks its exact stored nominal,
   -- one take owner and scalar extras; no new provider authority is inferred.
@@ -202,12 +196,6 @@ partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardSt
     (targetDecl.value matches .function {body := .provider ..,..})
   if owningInput || (owningResult && !directOwningProvider) then
     s.problem target "S_UNSUPPORTED" "owning outcome forwarding requires a separate Source carrier profile"
-  if targetFn.params.any (fun p => p.type.any (·.spelling == "Words")) then
-    unless targetDecl.value matches .function {body := .statements _, ..} do
-      s.problem target "S_FORWARD" "Words forwarding requires a direct defined Source target"
-  if ctx.mutableBytes && !targetFn.params.any (fun p => p.type.any (·.spelling == "Bytes")) then
-    s.problem target "S_VIEW" "mutable byte forwarding requires a byte target"
-
   let formals := targetFn.params.foldl (fun names p => names.insert p.name.text) ({} : Std.HashSet String)
   let mut bound : Std.HashMap String Expr := {}
   for (formal,x) in bindings do
@@ -218,22 +206,18 @@ partial def Forwards.resolve (ctx : Forwards) (name : String) : StateT ForwardSt
   for p in targetFn.params do
     let some ty := p.type | s.problem target "S_SIGNATURE" "forwarding target requires closed parameter contracts"
     if let some x := bound[p.name.text]? then
-      if (ty matches .result ..) || ["Bytes","Words"].contains ty.spelling || isSum ctx.declarations ty.spelling then
+      if p.mode != .value || (ty matches .result ..) || isSum declarations ty.spelling then
         failAt s.unit.label x.site "S_FORWARD" "forwarding literals require scalar parameter contracts"
       args := args.push x
     else
       -- Generated arguments share the alias declaration's location and keep
       -- distinct identities in the type and ownership checkers.
       let arg := {d.name with text := p.name.text,ordinal := args.size + 1}
-      if ty.spelling == "Words" && p.mode != .view then
-        s.problem arg "S_VIEW" "Words forwarding requires an exact readonly access contract"
-      if ty.spelling == "Bytes" && (!([ParamMode.view,.edit].contains p.mode) || (!ctx.mutableBytes && !ctx.count)) then
-        s.problem arg "S_VIEW" "byte forwarding requires a checked byte-library access contract"
       params := params.push {p with name := arg}
       args := args.push (.name arg)
   let body := FunctionBody.statements #[.ret d.name.toSite (some (.call target args))]
-  let fn := {f with params, result := targetFn.result, body}
-  checkResultName ctx.declarations s d fn
+  let fn := {f with params, result := targetFn.result, effects := targetFn.effects, body}
+  checkResultName declarations s d fn
   modify fun st => {st with resolved := st.resolved.insert name fn, active := st.active.erase name}
   return fn
 

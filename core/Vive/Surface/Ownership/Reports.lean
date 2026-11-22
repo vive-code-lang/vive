@@ -103,8 +103,6 @@ def scopeInspection (p : Program) : Json := Id.run do
     ("marked_owners",toJson s.markedOwners),("failure_sites",toJson exits.size),("failures",.arr exits),
     ("scope_cost",toJson (scopeCost p)),("ownership_checked",toJson (!p.ownership.isEmpty)),("loop_scope",toJson s.loopScope),
     ("module_scope",toJson s.moduleScope)]
-  if s.loopScope && s.publicAdmission && !s.usesCount then
-    report := report.setObjVal! "loop_profile" (toJson "standalone-private-one-marked-owner-v1")
   if let some tails := p.terminalTails then
     report := report.setObjVal! "terminal_sharing" (tails.report s.experimental)
   return Json.mkObj [("failure_scope_report",report)]

@@ -50,7 +50,6 @@ private def parseSum (name : Token) : Parse DeclValue := do
       payload := payload.push (← typeRef)
       while ← accept "," do payload := payload.push (← typeRef)
       expect ")"
-    if payload.size > 3 then parseError tag "S_UNSUPPORTED" "scalar-0 admits at most three payloads per named alternative"
     variants := variants.push (tag,payload)
     unless ← accept "," do break
   expect "}"

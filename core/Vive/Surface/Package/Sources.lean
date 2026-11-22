@@ -156,14 +156,9 @@ private def resolveForwards (units : Array (String × ParsedModule)) (scope : Sc
     if d.value matches .function {body := .forwarding ..,..} then some d else none
   if requests.isEmpty then return units
   let mut entries : Resolve.Declarations := {}
-  let mut editableBytes := false
-  let mut count := false
   for (file,m) in units do
     let owner : Resolve.Scope := ⟨⟨file,file,"",m⟩,{},{}⟩
     for d in m.declarations do entries := entries.insert d.name.text ⟨d,owner⟩
-    let facts := Profiles.unitOf file m
-    editableBytes := editableBytes || facts.functions.any (fun f => (facts.roots "Bytes" f).any (·.mode == .edit))
-    count := count || facts.functions.any (·.facts.count.isSome)
   for (_,m) in scope.modules do
     let owner : Resolve.Scope := ⟨⟨m.path,m.path,"",{name := textToken m.name,imports := #[],declarations := #[]}⟩,{},{}⟩
     for name in m.order do
@@ -174,12 +169,11 @@ private def resolveForwards (units : Array (String × ParsedModule)) (scope : Sc
         let fn ← resolvedFn ⟨scope,m,m.path,{}⟩ f
         let d := {name := {member.name with text := n},isPublic := member.public,value := .function fn : Decl}
         entries := entries.insert n ⟨d,owner⟩
-  let ctx : Resolve.Forwards := ⟨entries,editableBytes,count⟩
   let mut state : Resolve.ForwardState := {}
   for d in requests do
     if let .function {body := .forwarding t _,..} := d.value then
       unless entries.contains t.text do throw s!"unknown forwarding target {t.text}"
-    state := (← (ctx.resolve d.name.text).run state).2
+    state := (← (Resolve.resolveForward entries d.name.text).run state).2
   return units.map fun (file,m) =>
     let declarations := m.declarations.map fun d =>
       match state.resolved[d.name.text]? with

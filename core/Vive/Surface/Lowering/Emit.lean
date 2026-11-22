@@ -97,7 +97,13 @@ def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do
   for (n,_) in c.peers do names := names.insert n
   return names
 
-structure Build where
+structure Cleanup where
+  ownerFailure : Option String := none
+  ownerParent : List (String × Option String) := []
+  ownerScopes : Array (String × Ty × Bool) := #[]
+  deriving Inhabited, BEq
+
+structure Build extends Cleanup where
   vars : Std.HashMap String Binding := {}
   scope : Std.HashSet String := {}
   mutableHomes : Std.HashSet String := {}
@@ -110,9 +116,6 @@ structure Build where
   quotients : Std.HashMap String Quotient := {}
   products : Std.HashMap String Capacity := {}
   returned : Std.HashMap Nat String := {}
-  ownerFailure : Option String := none
-  ownerParent : Std.HashMap String (Option String) := {}
-  ownerScopes : Array (String × Ty × Bool) := #[]
   hostCaptures : Array String := #[]
   refusalUsed : Bool := false
   deriving Inhabited
@@ -219,9 +222,7 @@ def withScope (action : Emit Bool) : Emit Bool := do
   let r ← action
   modify fun b => {b with
     vars := before.vars, scope := before.scope
-    ownerFailure := if r then b.ownerFailure else before.ownerFailure,
-    ownerParent := if r then b.ownerParent else before.ownerParent,
-    ownerScopes := if r then b.ownerScopes else before.ownerScopes}
+    toCleanup := if r then b.toCleanup else before.toCleanup}
   return r
 
 def typed (s : Site) (v : Value) (k : Kind) : Emit Value := do

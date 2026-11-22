@@ -6,8 +6,7 @@ import Vive.Compiler.Reference
 namespace Vive.Surface.Driver
 open Lean _root_.System
 
-def runCore (text : String) (types : TypeEnv) (result : Ty) : IO Json :=
-  IO.FS.withTempDir fun dir => do
+def runCoreIn (dir : FilePath) (text : String) (types : TypeEnv) (result : Ty) : IO Json := do
     let source := dir / "program.vive"
     IO.FS.writeFile source text
     let graph ← Compiler.load source
@@ -43,8 +42,5 @@ def buildCoreIn (dir : FilePath) (text : String) (target : FilePath) (opt : Stri
       return json [("status","built"),("profile","scalar-0"),("format","Core observation JSON executable"),("bytes",toJson size.toNat)]
     finally
       if ← temporary.pathExists then IO.FS.removeFile temporary
-
-def buildCore (text : String) (target : FilePath) (opt : String) : IO Json :=
-  IO.FS.withTempDir fun dir => buildCoreIn dir text target opt
 
 end Vive.Surface.Driver

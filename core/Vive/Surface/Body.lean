@@ -216,12 +216,13 @@ mutual
       if conversion then
         unless args.size == 1 do problem n.toSite "S_ARITY" "Word requires one operand"
         let arg := args[0]!
-        let asNumber : Emit Value := do
-          let v ← typed arg.site (← value arg) .word
+        let converted := fun (site : Site) (v : Value) => do
           let fromType ← typeOf? arg
-          if signed (fromType.bind c.types.domain) != signed (ty.bind c.types.domain) then
-            emit n.toSite ["le",v.operand,toString (2^63-1),"else",← refusal]
-          constrain n.toSite ty v
+          if v.upper ≥ 2^63 && signed (fromType.bind c.types.domain) != signed (ty.bind c.types.domain) then
+            emit site ["le",v.operand,toString (2^63-1),"else",← refusal]
+          constrain site ty v
+        let asNumber : Emit Value := do
+          converted n.toSite (← typed arg.site (← value arg) .word)
         match arg with
         | .index root s idx =>
           if let some t ← typeOf? root then
@@ -237,13 +238,13 @@ mutual
           let r ← slot
           let op := if base.kind == .words then "span.load" else if layout.isSome then "bytes.read" else "bytes.load"
           emit s ([op,r,base.name,i.operand] ++ layout.toList ++ ["else",← refusal])
-          return ← constrain s ty {operand := r, upper := 2^(8*width)-1}
+          return ← converted s {operand := r, upper := 2^(8*width)-1}
         | .field (.name t) field =>
           let v ← findVar t
           unless [.bytes,.mutableBytes,.words].contains v.kind do return ← asNumber
           unless field.text == "len" do problem field.toSite "S_TYPE" "expected len"
           let r ← slot; emit field.toSite [if v.kind == .words then "span.len" else "bytes.len",r,v.name]
-          return ← constrain field.toSite ty {operand := r}
+          return ← converted field.toSite {operand := r}
         | _ => asNumber
       else
         let callee := match target with | some (.procedure name) => name | _ => n.text
@@ -404,6 +405,7 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       let before := (← get).bounds
       let (good,bad) ← condition cond y n
       mark cond.site y; modify fun b => {b with bounds := good}
+      let initial := (← get).toCleanup
       let fy ← withScope (statements yes)
       let afterYes := (← get).bounds
       if no.isEmpty then
@@ -411,10 +413,13 @@ private partial def statements (xs : Array Stmt) : Emit Bool := do
       else
         let join_ ← fresh
         if fy then jump cond.site join_
-        mark cond.site n; modify fun b => {b with bounds := bad}
+        let yesCleanup := (← get).toCleanup
+        mark cond.site n; modify fun b => {b with bounds := bad,toCleanup := initial}
         let fn_ ← withScope (statements no)
         falls := fy || fn_
-        if fy then mark cond.site join_
+        if fy then
+          mark cond.site join_
+          modify fun b => {b with toCleanup := yesCleanup}
         modify fun b => {b with bounds := if fy && fn_ then before.afterWrite else if fy then afterYes else b.bounds}
     | .loop cond body =>
       let test ← fresh; let execute ← fresh; let stop ← fresh

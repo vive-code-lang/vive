@@ -69,15 +69,9 @@ def linkGraph (graph : ModuleGraph) (hasLibrary := true) : Except String Linked 
     let s := names.modules.get! m.name.text
     for d in m.declarations do Resolve.checkContract all s d
   let mut expanded : Resolve.ForwardState := {}
-  unless forwards.isEmpty do
-    let facts := Profiles.Graph.ofModules result.units
-    let mutableBytes := facts.units.any fun u => u.functions.any fun f =>
-      (u.roots "Bytes" f).any (·.mode == .edit)
-    let hasCount := (facts.site? (·.facts.count)).isSome
-    let ctx : Resolve.Forwards := ⟨all,mutableBytes,hasCount⟩
-    for name in forwards do
-      let (_,next) ← (ctx.resolve name).run expanded
-      expanded := next
+  for name in forwards do
+    let (_,next) ← (Resolve.resolveForward all name).run expanded
+    expanded := next
   let units := result.units.map fun (path,m) =>
     let ds := m.declarations.map fun d =>
       let d := if let some f := expanded.resolved[d.name.text]? then {d with value := .function f} else d

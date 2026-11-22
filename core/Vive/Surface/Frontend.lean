@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Resolve
-import Vive.Surface.Profiles.ScopedPatterns
 import Vive.Surface.Profiles.FailureScopes
 import Vive.Surface.Pipeline
 import Vive.Surface.Operations
@@ -34,7 +33,7 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
   let units := graph.modules.map fun u => (u.label,u.parsed)
   let entry := graph.modules[0]!
   let lexical := Profiles.Graph.ofModules units
-  let failureScopes ← Profiles.FailureScopes.admitGraph lexical options.profile options.features
+  let failureScopes ← Profiles.FailureScopes.admitGraph lexical options.features
   for dep in graph.modules.extract 1 graph.modules.size do
     Operations.checkImport dep.label dep.parsed
   let operationOptions := Operations.Options.ofWire options.features options.providerOptions
@@ -45,43 +44,27 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
   let mode := if options.profile == some "control" then
     Profiles.Mode.control ((options.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
     else .normal
-  let ordinaryLimit ← match lexical.admit mode with
-    | .ok limit => pure limit
-    | .error why => do
-      -- A private product's declared calling convention precedes profile errors
-      -- in its source module. Reuse the same declarations and signature check.
-      for (path,m) in units do
-        unless m.declarations.any (·.value matches .record _) &&
-            m.declarations.any (·.value matches .resource _) do continue
-        Ownership.Signatures.admit (Ownership.declarationTypes m) #[(path,m)]
-      throw why
+  lexical.admit mode
   for dep in graph.modules.extract 1 graph.modules.size do
     Operations.checkDutyImport dep.label dep.parsed
-  -- Global lexical admission is unchanged. Its count restriction belongs to
-  -- functions containing count syntax, while marked failure limits stay global.
-  let ownerLimit := if failureScopes.singleCountOwner then 1 else 4
-  let countOwnerLimit := if ordinaryLimit < 4 then some ordinaryLimit else none
   let expanded ← graph.modules.mapM fun unit => do
     return {unit with parsed := ← Operations.expandProjections unit.label unit.parsed provider operationOptions}
   let linked ← linkGraph {graph with modules := expanded} provider.isSome
   let requests := (options.features.getObjValAs? (Array String) "single_owner_functions").toOption.getD #[]
-  let mut singleOwner := if failureScopes.mixedFunctions.isEmpty then {} else
-    Std.HashSet.ofList (linked.origins.toList.filterMap fun (name,origin) =>
-      if failureScopes.mixedFunctions.contains (origin.moduleName,origin.name) then some name else none)
+  let mut singleOwner : Std.HashSet String := {}
   for name in requests do
     let n := linked.publicNames.getD name name
     unless linked.origins.contains n do failAt entry.label entry.parsed.name.toSite "S_RESOURCE" s!"unknown single-owner function '{name}'"
     singleOwner := singleOwner.insert n
   let context : TypeEnv := {contextualPositions := mode == .normal && options.profile != some "scalar-0/internal-byte-views"}
-  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} ownerLimit singleOwner failureScopes countOwnerLimit
+  let pipeline <- Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} singleOwner
   let mut linked := linked
   for f in pipeline.checked.functions do
     if let some origin := f.templateOrigin then
       let some authored := linked.origins[origin.declaration]? | throw s!"missing template origin for {origin.declaration}"
       linked := {linked with origins := linked.origins.insert f.decl.name.text {authored with public := false}}
-  Profiles.ScopedPatterns.check linked.units pipeline.checked graph.root pipeline.providers
   let terminalTails ← if failureScopes.terminalSharing then
-    some <$> Ownership.TerminalTails.plan pipeline.checked pipeline.ownership entry else pure none
+    some <$> Ownership.TerminalTails.plan pipeline.checked pipeline.ownership graph.modules else pure none
   return {toPipeline := pipeline, graph, linked, provider, failureScopes, terminalTails}
 
 /-- The defining file and spelling of procedures renamed during lexical linking. -/

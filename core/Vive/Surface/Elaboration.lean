@@ -24,7 +24,6 @@ private structure Inferred where
   synthetic : SiteMap Site
   calls : Array String
   task : Bool
-  hasPattern : Bool
 
 private def formals (w : Work) : Solve Signature := do
   let env := (← get).env
@@ -58,9 +57,6 @@ private def formals (w : Work) : Solve Signature := do
         if env.isScalar t && p.mode != .value then atSite p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
     else
       if w.decl.isPublic || nativeProvider then atSite p.name.toSite "S_SIGNATURE" "public or provider parameters require explicit contracts"
-      if p.mode == .view && !env.hosts.isEmpty then atSite p.name.toSite "S_SIGNATURE" "incoming host views require an explicit contract"
-      if p.mode == .view && env.signatures.fold (fun found _ sig => found || sig.params.any (fun x => x.2 matches .view _)) false then
-        atSite p.name.toSite "S_VIEW" "incoming views require an explicit contract"
       unless p.mode == .value ||
           (p.mode == .view && Ownership.Signatures.privateViewInference env w.decl fn) do
         atSite p.name.toSite "S_RESOURCE" "access modes require an explicit owner or view type"
@@ -113,7 +109,7 @@ private def infer (w : Work) : Solve Inferred := do
       unless (← get).env.isScalar ty do
         atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
   modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
-                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,hasPattern := false,
+                          stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
                           functionName := w.decl.name.text,
                           markedScope := false,propagation := none,rhs := none}
   for (name,v,_) in f.params do bind name v false true
@@ -131,7 +127,7 @@ private def infer (w : Work) : Solve Inferred := do
   let q ← get
   if q.markedScope then
     if let some s := q.propagation then atSite s "S_SCOPE" "failure-scope propagation requires a complete statement operand"
-  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task,q.hasPattern⟩
+  return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
 
 private def solveDefaults : Solve Unit := do
   let mut targets : Std.HashMap Nat Ty := {}
@@ -165,7 +161,7 @@ private def finish (row : Inferred) : Solve CheckedFunction := do
   let body := match w.function.body with | .statements xs => xs | _ => #[]
   let resolved ← liftM <| constants w.path q.env body row.stored exprs
   return {path := w.path,decl := w.decl,params := ps,result := ← known w.decl.name.toSite sig.result,exprs := resolved,bindings,origins := row.origins,
-          hasPattern := row.hasPattern,calls := row.calls,effects := if row.task then #["spawn"] else #[]}
+          calls := row.calls,effects := if row.task then #["spawn"] else #[]}
 
 private def solveConstraints : Solve Unit := do
   solveDefaults

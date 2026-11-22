@@ -80,7 +80,7 @@ def hostValue? (eval : Expr → Emit Value) (e : Expr) : Emit (Option Value) := 
   clearHosts e.site holds
   return some {operand := carrier}
 
-private def borrowArgument (eval : Expr → Emit Value) (e : Expr) (carrier : Core.Ty) :
+def borrowArgument (eval : Expr → Emit Value) (e : Expr) (carrier : Core.Ty) :
     Emit (String × Option CallWindow) := do
   let .window root s first stop := e | do
     let actual ← eval e

@@ -50,20 +50,15 @@ def matchInputs (target : String) (formals : Array Formal) (args : Array (String
 private def retained (f : Formal) := f.entry && f.ok && f.err
 
 private def memoryOrHostInputs (target : String) (formals : Array Formal) : Except String Unit := do
-  let mut views := 0
-  let mut hosts := 0
   for f in formals do
     if hasLoan f then throw s!"{target}: '{f.name}' carries a loan dependency"
     if f.ty == .word then continue
     if !retained f then throw s!"{target}: borrowed '{f.name}' must be retained on both exits"
     match f.ty with
-    | .span | .bytes | .mutbytes => views := views + 1
+    | .span | .bytes | .mutbytes => pure ()
     | .host (.record _) =>
       unless f.valueInput? == some true do throw s!"{target}: host root '{f.name}' must be val"
-      hosts := hosts + 1
     | _ => throw s!"{target}: unsupported input carrier '{f.ty.spelling}'"
-  if views > 0 && hosts > 0 then
-    throw s!"{target}: a provider cannot mix memory and host views"
 
 private def edge (callee : String) (formals : Array Formal) (success : Bool) (arity : Nat)
     (constant : Option Nat) : Except String EdgePlan := do
@@ -111,7 +106,6 @@ def bindCall (catalog : Catalog) (target : String) (typeArgs : Array Core.Ty)
       | .words ok err => (ok,err,none,none)
       | .single ok err => (1,1,ok,err)
       | .variant _ => (0,0,none,none)
-    if okN > 3 || errN > 3 then throw s!"{callee}: structured exits support up to three word fields"
     plan := {plan with ok := ← edge callee formals true okN okOne, err := ← edge callee formals false errN errOne}
     return plan
 

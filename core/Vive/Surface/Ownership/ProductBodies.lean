@@ -82,7 +82,7 @@ private def bindNames (locals : Locals) (names : Array Token) (types : Array Ty)
   for n in names, t in types do if n.text != "_" then next := next.insert n.text t
   return next
 
-private partial def block (c : Context) (incoming : Locals) (loop : Bool) (stmts : Array Stmt) : Except String Unit := do
+private partial def block (c : Context) (incoming : Locals) (stmts : Array Stmt) : Except String Unit := do
   let mut locals := incoming
   for st in stmts do
     match st with
@@ -92,9 +92,6 @@ private partial def block (c : Context) (incoming : Locals) (loop : Bool) (stmts
         if ty.any (wrapped c.model) then
           if ann.isSome && ty.any (carrier c.model) then blame c n.toSite "annotated owning results require a fresh factory call" "S_UNSUPPORTED"
           blame c e.site "an owning value cannot be copied"
-      if let .propagate t arg := e then
-        if loop && (resultOf c locals arg).any (carrier c.model) then
-          blame c t.toSite "owning propagation requires a fresh binding outside loops" "S_SCOPE"
       arguments c e
       let value := ty <|> ann.map (fun t => c.model.types.annotation t.text)
       locals := value.elim (locals.erase n.text) (locals.insert n.text)
@@ -102,33 +99,31 @@ private partial def block (c : Context) (incoming : Locals) (loop : Bool) (stmts
       if (resultOf c locals e).any (wrapped c.model) || locals[n.text]?.any (wrapped c.model) then
         blame c n.toSite "an owning value requires a fresh local binding"
       arguments c e
-    | .usingOwner tok .. => blame c tok.toSite "owned products and failure scopes require a separate profile" "S_SCOPE"
+    | .usingOwner _ _ e => arguments c e
     | .ret _ (some e) => returnForm c locals e; arguments c e
-    | .branch cond yes no => arguments c cond; block c locals loop yes; block c locals loop no
-    | .loop cond body => arguments c cond; block c locals true body
-    | .count index bound body => arguments c bound; block c (locals.erase index.text) true body
-    | .matchValue t e arms =>
+    | .branch cond yes no => arguments c cond; block c locals yes; block c locals no
+    | .loop cond body => arguments c cond; block c locals body
+    | .count index bound body => arguments c bound; block c (locals.erase index.text) body
+    | .matchValue _ e arms =>
       let ty := resultOf c locals e
-      if loop && ty.any (carrier c.model) then
-        blame c t.toSite "owning result matching inside loops requires a separate profile" "S_SCOPE"
       arguments c e
       for (tag,names,body) in arms do
         let fields := ty.bind fun kind => (c.model.types.alternatives kind).find? (·.1 == tag.tagName)
         let payload := fields.map (·.2) |>.getD #[]
         for n in names, f in payload do
           if n.text == "_" && product c.model f then blame c n.toSite "an owning payload cannot be discarded"
-        block c (bindNames locals names payload) loop body
+        block c (bindNames locals names payload) body
     | .unpack _ ns e =>
       let fields := (resultOf c locals e).map (fun t => (c.model.fields t).map (·.2)) |>.getD #[]
       locals := bindNames locals ns fields
     | .patternBind tag names e failure =>
       arguments c e
-      block c locals loop failure
+      block c locals failure
       let fields := (resultOf c locals e).bind fun t => (c.model.types.alternatives t).find? (·.1 == tag.tagName)
       locals := bindNames locals names (fields.map (·.2) |>.getD #[])
     | .assignField _ _ e | .capture _ e => arguments c e
     | .store _ i e => arguments c i; arguments c e
-    | .taskScope _ body => block c locals loop body
+    | .taskScope _ body => block c locals body
     | _ => pure ()
 
 /-- Check the selected private product and carrier source forms before a generic
@@ -150,6 +145,6 @@ def admit (types : TypeEnv) (units : Array (String × ParsedModule)) : Except St
       let h := headers.get! decl.name.text
       let locals := Std.HashMap.ofList <| (f.params.zip h.params).toList.filterMap fun (p,ty) =>
         ty.map (fun t => (p.name.text,t))
-      block ⟨model,headers,path,h.result,h.params.any (·.any (carrier model))⟩ locals false stmts
+      block ⟨model,headers,path,h.result,h.params.any (·.any (carrier model))⟩ locals stmts
 
 end Vive.Surface.Ownership.ProductBodies

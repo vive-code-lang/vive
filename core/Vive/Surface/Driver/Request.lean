@@ -50,8 +50,6 @@ def interface (p : Program) (opts : Program.LoadOptions) : Interface := Id.run d
     publicNames := p.linked.publicNames
     publicTypes := names
     provider := p.provider
-    allowsRecordABI := p.provider.isNone && p.checked.types.resources.isEmpty && p.checked.types.hosts.isEmpty &&
-      !p.checked.functions.any (fun f => f.params.any fun (_,t) => t matches .view _ | .host _)
     internalBytes := opts.profile == some "scalar-0/internal-byte-views" ||
       (opts.profile == some "control" && (opts.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
   }
@@ -93,14 +91,9 @@ private def unitExport (p : Program) (entry : String) (r : Json) : IO Json := do
   return json [("core",text),("mappings",.arr mappings),("core_entry",entry)]
 
 private def exportGroup (p : Program) (api : Interface) (r : Json) : IO Json := do
-  let openViews := p.checked.functions.any fun fn =>
-    fn.params.any fun (_,ty) => (ty matches .host _ | .view .mutableBytes)
   let allowProvider := (r.getObjValAs? Bool "allowProvider").toOption.getD false
-  if !p.checked.types.resources.isEmpty || p.operations.isSome || openViews || (p.provider.isSome && !allowProvider) then
-    throw <| IO.userError s!"{p.graph.modules[0]!.label}:1:1: S_EXPORT_GROUP: export groups require closed copyable values or normal readonly Bytes/Words inputs"
-  if allowProvider && (!p.checked.types.hosts.isEmpty || p.providers.toList.any fun (_,plan) =>
-      plan.stored.isSome || plan.formals.any fun f => !(f.ty == .word || f.ty == .bytes || f.ty == .span)) then
-    throw <| IO.userError s!"{p.graph.modules[0]!.label}:1:1: S_EXPORT_GROUP: provider exports require ordinary words or retained readonly bytes/spans"
+  if p.operations.isSome || (p.provider.isSome && !allowProvider) then
+    throw <| IO.userError s!"{p.graph.modules[0]!.label}:1:1: S_EXPORT_GROUP: select a checked provider for provider-backed exports"
   let entries ← IO.ofExcept <| r.getObjValAs? (Array String) "entries"
   let bundle := (r.getObjValAs? Bool "bundle").toOption.getD false
   let fns ← IO.ofExcept <| entries.mapM (api.hostEntry ·)
@@ -197,23 +190,24 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
   | "export-group" => exportGroup p api r
   | "measure" => measure path opts p entry r
   | "emit-core" | "run" | "build" =>
-    let path := p.graph.modules[0]!.label
-    if !p.checked.types.hosts.isEmpty then throw <| IO.userError s!"{path}:1:1: S_VIEW: host roots require a checked callable export"
-    if !p.providers.isEmpty then throw <| IO.userError s!"{path}:1:1: S_UNSUPPORTED: Core library calls require emit-core-export"
     let fn ← IO.ofExcept <| api.hostEntry entry
     if fn.params.any fun (_,t) => t matches .view _ | .host _ then
       throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_VIEW: byte roots require a checked typed export"
     if !(p.checked.types.isScalar fn.result && fn.params.all fun (_,t) => p.checked.types.isScalar t) then
       throw <| IO.userError s!"{fn.path}:{fn.decl.name.line}:{fn.decl.name.column}: S_UNSUPPORTED: standalone execution requires a scalar entry; use emit-core-export"
-    let input ← IO.ofExcept <| p.exportInput fn.decl.name.text (← outputDir r)
     let args := (r.getObjValAs? (Array Json) "inputs").toOption.getD #[]
     let words ← IO.ofExcept <| boundWords p.checked.types fn args
-    let prod ← IO.ofExcept <| Export.bindWords input words
-    let payload := productJson prod
-    if op == "emit-core" then return payload
-    let result ← if op == "run" then runCore prod.text p.checked.types fn.result
-      else buildCore prod.text (← stringField r "output") ((string? r "opt").getD "2")
-    return payload.setObjVal! "observation" result
+    let bind := fun (dir : FilePath) => IO.ofExcept do
+      let input ← p.exportInput fn.decl.name.text (some dir)
+      Export.bindWords input words
+    if op == "emit-core" then
+      let dir := (← outputDir r).getD (← IO.currentDir)
+      return productJson (← bind dir)
+    IO.FS.withTempDir fun dir => do
+      let prod ← bind (← IO.FS.realPath dir)
+      let result ← if op == "run" then runCoreIn dir prod.text p.checked.types fn.result
+        else buildCoreIn dir prod.text (← stringField r "output") ((string? r "opt").getD "2")
+      return (productJson prod).setObjVal! "observation" result
   | _ => throw <| IO.userError s!"unknown native Surface request {op}"
 
 end Vive.Surface.Driver

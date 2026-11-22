@@ -78,73 +78,35 @@ private def exitsOf (env : TypeEnv) (t : Ty) : Except String (Array Ty × Array 
   unless arms.size == 2 do throw "a pair of Core exits requires exactly Ok and Err"
   return (ok,err)
 
-/-- A resource view opens one immutable reference for this call only. The
-    checked reference type grants no owning output or writable buffer access. -/
-private def bindOwnerView (c : Catalog) (callee : String) (p : Procedure) (env : TypeEnv)
-    (owners : Owners) (sig : FunctionType) : Except String CallPlan := do
-  let #[((_,resource),resourceAt)] := sig.params.zipIdx.filter (fun item => env.isResource item.1.2)
-    | throw s!"{callee}: a resource view requires one ordinary finalized resource"
-  unless sig.modes.size == sig.params.size && sig.modes[resourceAt]? == some .view &&
-      (env.resources[resource.spelling]?).any Option.isSome do
-    throw s!"{callee}: a resource view requires one ordinary finalized resource"
-  for ((_,ty),i) in sig.params.zipIdx do
-    if i != resourceAt then
-      unless env.isScalar ty && sig.modes[i]? == some .value do
-        throw s!"{callee}: resource view extras require scalar value inputs"
-  let carrier <- physical env owners resource
-  let _ <- ownerType c carrier
-  let .result good bad := sig.result | throw s!"{callee}: resource views require a scalar Result"
-  unless env.isScalar good && env.isScalar bad do
-    throw s!"{callee}: resource view results must be scalar"
-  let fs := p.formals.toArray
-  unless fs.all (fun f => !hasLoan f && (if f.entry then
-      (f.ty == .ref carrier || f.ty == .word) && f.ok && f.err
-    else f.ty == .word && (f.ok || f.err))) do
-    throw s!"{callee}: resource views require retained reference/word inputs and vacant word results"
-  let #[reference] := fs.filter (fun f => f.entry && f.ty == .ref carrier)
-    | throw s!"{callee}: resource views require exactly one incoming reference"
-  let args := sig.params.zipIdx.map fun ((name,_),i) =>
-    if i == resourceAt then (reference.name,.ref carrier) else (name,Core.Ty.word)
-  let indices <- matchInputs callee fs args
-  let some referenceAt := indices[resourceAt]?
-    | throw s!"{callee}: resource view input mapping is incomplete"
-  let edge := fun (success : Bool) (ty : Ty) => do
-    let outputs := fs.zipIdx.filterMap fun (f,i) =>
-      if !f.entry && (if success then f.ok else f.err) then some i else none
-    if outputs.size == 1 then return ({outputs} : EdgePlan)
-    if outputs.isEmpty then
-      if let some value := singleton env #[ty] then return ({singleton := some value} : EdgePlan)
-    throw s!"{callee}: resource view exit requires one word or a declared singleton"
-  let ok <- edge true good
-  let err <- edge false bad
-  return {callee,formals := fs,inputs := indices,ownerViews := #[referenceAt],ok,err}
-
-/-- Build the ownership-aware mapping of a checked frame, including acquisition, ordinary
-    read/take and transitions returning either a new owner or the original on refusal. -/
-private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : TypeEnv)
-    (owners : Owners) (sig : FunctionType) (explicit retainedPair : Bool) : Except String CallPlan := do
-  if sig.params.zip sig.modes |>.any (fun ((_,ty),mode) => env.isResource ty && mode == .view) then
-    return <- bindOwnerView c callee p env owners sig
+/-- Match every owner to its typed Core input. A view requires a retained
+    immutable reference. Edit retains the place and take accounts for any
+    surviving input in the selected output projection. -/
+private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
+    (owners : Owners) (sig : FunctionType) (explicit : Bool) : Except String CallPlan := do
   let fs := p.formals.toArray
   unless fs.all (!hasLoan ·) do throw s!"{callee}: ordinary owners cannot carry a loan dependency"
-  if retainedPair then
-    unless fs.size == 2 && fs.all (fun f => f.entry && f.ok && f.err && f.ty == .buf .word) do
-      throw s!"{callee}: two-owner calls require exactly two retained word-buffer formals"
-  let mut ownedInputs := #[]
+  let mut ownerViews := #[]
+  let mut retained : Std.HashSet String := {}
   let mut args : Array (String × Core.Ty) := #[]
-  for ((n,t),i) in sig.params.zipIdx do
+  for ((name,t),mode) in sig.params.zip sig.modes do
     let carrier ← physical env owners t
     if env.isResource t then
-      let candidates := fs.filter fun f => f.entry && f.ty == carrier && (!retainedPair || f.name == n)
-      let #[f] := candidates | throw s!"{callee}: expected one incoming {carrier.spelling}"
-      let mode := sig.modes[i]?.getD .value
-      unless mode == .take || (mode == .edit && f.ok && f.err) do throw s!"{callee}: inconsistent owner access"
-      ownedInputs := ownedInputs.push (f,mode)
-      args := args.push (f.name,carrier)
+      let expected := if mode == .view then Core.Ty.ref carrier else carrier
+      let candidates := fs.zipIdx.filter fun (f,_) => f.entry && f.ty == expected
+      let some (f,index) := if candidates.size == 1 then candidates[0]? else candidates.find? (·.1.name == name)
+        | throw s!"{callee}: expected an unambiguous incoming {expected.spelling} for '{name}'"
+      if mode == .view then ownerViews := ownerViews.push index
+      if mode != .take then
+        unless (mode == .edit || mode == .view) && f.ok && f.err do throw s!"{callee}: inconsistent owner access"
+        retained := retained.insert f.name
+      args := args.push (f.name,expected)
     else
-      unless carrier == .word do throw s!"{callee}: owner operations take scalar arguments"
-      args := args.push (n,carrier)
-  if ownedInputs.size > 1 && !retainedPair then throw s!"{callee}: expected at most one incoming owner"
+      args := args.push (name,carrier)
+      if carrier != .word then
+        let some input := fs.find? (·.name == name) | throw s!"{callee}: missing borrowed input '{name}'"
+        unless input.entry && input.ok && input.err && (!carrier.isHostBorrow || input.valueInput? == some true) do
+          throw s!"{callee}: borrowed '{name}' must retain its declared access on both exits"
+        retained := retained.insert name
   let indices ← matchInputs callee fs args
   unless explicit || fs.all (fun f => !f.entry || f.ty != .word || (f.ok && f.err)) do
     throw s!"{callee}: scalar owner-operation inputs must be retained"
@@ -153,8 +115,8 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
     let on := fun (f : Formal) => if success then f.ok else f.err
     let wordOuts := fs.zipIdx.filterMap fun (f,i) => if !f.entry && on f && f.ty == .word then some i else none
     let ownerOuts := fs.zipIdx.filterMap fun (f,i) =>
-      if f.ty != .word && on f && !(ownedInputs.any fun (g,mode) => g.name == f.name && mode == .edit) then some i else none
-    if ownedInputs.isEmpty && success && ts.size == 1 && ts.any env.isResource && ownerOuts.size == 1 && wordOuts.size ≤ 1 then
+      if f.ty != .word && on f && !retained.contains f.name then some i else none
+    if !sig.params.any (env.isResource ·.2) && success && ts.size == 1 && ts.any env.isResource && ownerOuts.size == 1 && wordOuts.size ≤ 1 then
       let ty ← physical env owners ts[0]!
       unless (fs[ownerOuts[0]!]?).any (·.ty == ty) do throw s!"{callee}: incorrect returned owner carrier"
       pure ({outputs := ownerOuts} : EdgePlan)
@@ -180,15 +142,13 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
         unless (fs[k]?).any (·.ty == ty) do throw s!"{callee}: incorrect exit carrier for {t}"
         outputs := outputs.push k
       pure ({outputs} : EdgePlan)
-  return {callee,formals := fs,inputs := indices,ok := ← oneEdge true okTs,err := ← oneEdge false errTs}
+  return {callee,formals := fs,inputs := indices,ownerViews,ok := ← oneEdge true okTs,err := ← oneEdge false errTs}
 
 private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl)
     (fn : FunctionDecl) (sig : FunctionType) : Except String CallPlan := do
   if d.isPublic && !((fn.body matches .provider ..) &&
       (sig.params.any (env.isResource ·.2) || (env.alternatives sig.result).any (fun (_,ts) => ts.any env.isResource))) then
     throw "Core providers are selected by private Source prototypes"
-  if (sig.result matches .result ..) && sig.params.any (fun (_,t) => t == .view .bytes || t == .view .words || (t matches .host _)) then
-    throw "read-only provider prototypes require a named Ok/Err sum"
   let (name,types) ← target d fn.body
   let (callee,p) ← c.select name types
   let mem := sig.params.any (fun (_,t) => t matches .view _ | .host _)
@@ -220,12 +180,11 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
           return {callee,formals := p.formals.toArray,inputs := indices,stored := some (← storedVariant c p actualArms)}
         return ← bindCall c name types args (.variant actualArms)
   if sig.params.any (env.isResource ·.2) || arms.any (fun (_,ts) => ts.any env.isResource) then
-    return <- bindOwned c callee p env owners sig (fn.body matches .provider ..)
-      (Ownership.Signatures.retainedPairHeader env d fn sig)
+    return ← bindOwned callee p env owners sig (fn.body matches .provider ..)
   let (ok,err) ← exitsOf env sig.result
   unless (ok ++ err).all env.isScalar do throw "provider outputs require scalar payloads"
   if !(sig.result matches .result ..) && !c.access.outcomes then throw "structured word outcomes require the internal provider option"
-  let shape := if (sig.result matches .result ..) && !args.any (·.2 != .word) then
+  let shape := if sig.result matches .result .. then
     ResultShape.single (singleton env ok) (singleton env err)
     else .words ok.size err.size
   bindCall c name types args shape
@@ -368,8 +327,6 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
       unless fn.body matches .signature | .provider .. do continue
       if exclude.contains d.name.text || plans.contains d.name.text then continue
       let some sig := env.signatures[d.name.text]? | failAt path d.name.toSite "S_SIGNATURE" "provider parameters and result must have explicit types"
-      unless Ownership.Signatures.retainedPairHeader env d fn sig do
-        Ownership.Signatures.ordinaryInputs env path d.name sig.params
       if fn.body matches .signature then
         let special := fun (t : Ty) => match t with | .named n => explicitResources.contains n | _ => false
         if sig.params.any (fun (_,t) => special t) || (env.alternatives sig.result).any (fun (_,ts) => ts.any special) then

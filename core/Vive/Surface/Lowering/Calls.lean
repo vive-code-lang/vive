@@ -32,7 +32,15 @@ def invoke (site : Site) (layout : ProcedureLayout) (actuals : Array String)
       jump site join_
     mark site join_
     return Value.ofOperands logical kind
-  call (.otherwise (← refusal))
+  if windows.isEmpty then call (.otherwise (← refusal))
+  else
+    let yes ← fresh; let no ← fresh
+    call (.branch yes no)
+    mark site no
+    closeWindows site windows
+    jump site (← refusal)
+    mark site yes
+    closeWindows site windows
   if dest.isNone && (kind == .word || kind == .boolean || kind == .composite) then
     let values ← outputs.mapM fun output => do
       let home ← slot

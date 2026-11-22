@@ -35,7 +35,6 @@ structure Interface where
   publicNames : Std.HashMap String String
   publicTypes : Std.HashSet String
   provider : Option Provider.Catalog := none
-  allowsRecordABI : Bool := true
   internalBytes : Bool := false
   deriving Inhabited
 
@@ -88,12 +87,11 @@ private def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
 private def nativeRecord (i : Interface) (fn : CheckedFunction) : Bool :=
   let env := i.checked.types
   let contract := (fn.params.map (·.2)).push fn.result
-  hasRecordBoundary env fn && contract.all (fun t => env.isScalar t || env.isRecord t || env.isOutcome t) &&
-    i.allowsRecordABI
+  hasRecordBoundary env fn && !contract.any (hasOwner env)
 
 private def sourceOnly (i : Interface) (fn : CheckedFunction) : Bool :=
   let env := i.checked.types
-  ((fn.params.map (·.2)).push fn.result).any (hasOwner env) || (hasRecordBoundary env fn && !nativeRecord i fn)
+  ((fn.params.map (·.2)).push fn.result).any (hasOwner env)
 
 def Interface.hostEntry (i : Interface) (name : String) : Except String CheckedFunction := do
   let fn ← i.lookup name

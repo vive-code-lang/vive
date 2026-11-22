@@ -1,0 +1,88 @@
+"""Exercise mixed typed calls through the real provider, interpreter and native workers."""
+import ctypes as ct
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+
+from surface.tests.native import Diagnostic, request
+
+ROOT = Path(__file__).resolve().parents[3]
+CORE = ROOT / 'core'
+BIN = CORE / '.lake/build/bin'
+HERE = ROOT / 'surface/tests/modules/composition'
+ENTRY = HERE / 'entry.vive'
+PROVIDER = HERE / 'provider.vive'
+
+
+class ComposableModules(unittest.TestCase):
+    def test_imported_owner_transfers_and_branch_cleanup(self):
+        options = dict(path=str(ENTRY), provider=str(PROVIDER), entry='consume')
+        for n, expected in [(0, 0), (12, 12), (127, None)]:
+            actual = request('run', **options, inputs=[n])['observation']
+            self.assertEqual(actual, {'status': 'trap'} if expected is None else {'status': 'ok', 'value': expected})
+
+    def test_alias_and_access_errors_stay_local(self):
+        for name, original, replacement in [
+            ('entry', 'first,second,n', 'first,first,n'),
+            ('boxes', 'left,right)?', 'right,left)?'),
+            ('boxes', 'done := close(temp)?;', ''),
+        ]:
+            source = (HERE / (name + '.vive')).read_text()
+            self.assertIn(original, source)
+            with self.subTest(replacement=replacement), self.assertRaises(Diagnostic) as caught:
+                request('check', path=str(ENTRY), provider=str(PROVIDER),
+                        files={name+'.vive': source.replace(original, replacement)})
+            self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
+    def test_windows_and_mixed_owners_on_success_and_refusal(self):
+        # Each iteration adds its byte minus three. A failed window precedes
+        # the call. A bad signed payload refuses while the inner Box is live.
+        cases = [(b'\x01\x09', 2, 4, 2), (b'\x00\xc8', 2, None, 2),
+                 (b'\x07', 3, None, 0), (b'', 0, 0, 0)]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp).resolve()
+            unit, rows = folder / 'compute.vive', folder / 'rows.json'
+            def emit(provider, mode):
+                subprocess.run([ROOT/'surface/vive', 'emit-core-export', ENTRY, '--entry', 'compute',
+                                '--core-library', provider, '--calls', mode, '--output', unit], check=True)
+
+            emit(PROVIDER, 'shared')
+            rows.write_text(json.dumps([dict(id=str(i), bytes=list(data), inputs=[n], mutable=False)
+                                        for i, (data, n, _, _) in enumerate(cases)]))
+            tape = ROOT / 'surface/tests/stdlib/bytes/Reference.lean'
+            observed = json.loads(subprocess.check_output(
+                ['lake', 'env', 'lean', '--run', tape, unit, 'surface_export', rows], cwd=CORE))
+            self.assertEqual([(r['ok'], r['words'], r['fault']) for r in observed],
+                             [(v is not None, [] if v is None else [0, v], None) for _, _, v, _ in cases])
+
+            # Native-only observation of the actual finalizer order.
+            provider = folder / 'logged.vive'
+            provider.write_text('private foreign trusted nounwind proc retired c vive_retired in x:word ok = err =\n'
+                + PROVIDER.read_text().replace('unpack box x', 'unpack box x\n  call retired x ?'))
+            emit(provider, 'inline')
+            code = subprocess.check_output([BIN/'nativeC', 'export', unit, 'surface_export', 'vive_compute',
+                                             '--trust-foreign-module', provider])
+            shim = b'''
+void (*observer)(uint64_t);
+bool vive_retired(uint64_t value) { observer(value); return true; }
+'''
+            library = folder / 'compute.so'
+            subprocess.run(['clang', '-x', 'c', '-O2', '-shared', '-fPIC', '-I', CORE/'runtime', '-o', library, '-'],
+                           input=code + shim, check=True)
+            native = ct.CDLL(str(library))
+            word = ct.c_int64
+            released = []
+            callback = ct.CFUNCTYPE(None, word)(released.append)
+            ct.c_void_p.in_dll(native, 'observer').value = ct.cast(callback, ct.c_void_p).value
+            fn = native.vive_compute
+            fn.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_uint64, ct.POINTER(word), ct.POINTER(word)]
+            fn.restype = ct.c_bool
+            for data, count, expected, opened in cases:
+                released.clear()
+                tag, result = word(77), word(88)
+                ok = fn(data, len(data), count, ct.byref(tag), ct.byref(result))
+                self.assertEqual((ok, tag.value, result.value),
+                                 (False, 77, 88) if expected is None else (True, 0, expected))
+                self.assertEqual(released, [-1] * opened + [2, 1, 0, -2, -1])

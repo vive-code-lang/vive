@@ -125,25 +125,33 @@ private def origin (file : UnitSource) (ends : SiteMap Site) (r : Rewrite) : Lea
 
 /-- Build lowering bodies from admitted, typed statements. The authored tree remains available
     for tooling. Semicolon ends are read from tokens only when a tail was actually shared. -/
-def plan (checked : CheckedModule) (owners : Array Ownership.Plan) (file : UnitSource) : Except String Plan := do
-  let mut functions := {}
-  let mut rewrites := #[]
-  for f in checked.functions do
-    let .function decl := f.decl.value | continue
-    let .statements body := decl.body | continue
-    let some (model,owned) := owners.findSome? (fun p => p.functions[f.decl.name.text]?.map (p.model,·)) | continue
-    let (stmts,changes) := (share ⟨f,owned,model⟩ body).run {exprs := f.exprs}
-    if changes.rewrites.isEmpty then continue
-    let fn := {f with exprs := changes.exprs, decl := {f.decl with value := .function {decl with body := .statements stmts}}}
-    functions := functions.insert f.decl.name.text fn
-    rewrites := rewrites ++ changes.rewrites
-  if rewrites.isEmpty then return {}
+private def origins (file : UnitSource) (rewrites : Array Rewrite) : Except String (Array Lean.Json) := do
   let wanted := Std.HashSet.ofList <| rewrites.toList.flatMap fun r => (r.original ++ r.shared).toList.map Site.key
   let mut ends : SiteMap Site := {}
   let mut stop : Site := default
   for tok in (← lex file.label file.source 1).reverse do
     if tok.text == ";" then stop := {tok.toSite with column := tok.column+1}
     if wanted.contains tok.toSite.key then ends := ends.insert tok.toSite.key stop
-  return {functions,origins := rewrites.map (origin file ends)}
+  return rewrites.map (origin file ends)
+
+def plan (checked : CheckedModule) (owners : Array Ownership.Plan) (files : Array UnitSource) : Except String Plan := do
+  let plans := Std.HashMap.ofList <| (files.zip owners).toList.map fun (file,p) => (file.label,p)
+  let mut functions := {}
+  let mut changesByPath : Std.HashMap String (Array Rewrite) := {}
+  for f in checked.functions do
+    let .function decl := f.decl.value | continue
+    let .statements body := decl.body | continue
+    let some group := plans[f.path]? | continue
+    let some owned := group.functions[f.decl.name.text]? | continue
+    let (stmts,changes) := (share ⟨f,owned,group.model⟩ body).run {exprs := f.exprs}
+    if changes.rewrites.isEmpty then continue
+    let fn := {f with exprs := changes.exprs, decl := {f.decl with value := .function {decl with body := .statements stmts}}}
+    functions := functions.insert f.decl.name.text fn
+    changesByPath := changesByPath.alter f.path fun xs => some (xs.getD #[] ++ changes.rewrites)
+  let mut locations := #[]
+  for file in files do
+    if let some changes := changesByPath[file.label]? then
+      locations := locations ++ (← origins file changes)
+  return {functions,origins := locations}
 
 end Vive.Surface.Ownership.TerminalTails

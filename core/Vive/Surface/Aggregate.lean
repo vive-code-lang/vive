@@ -110,12 +110,6 @@ private def dispatch (s : Site) (tag : String) (labels : Array String) : Emit Un
     if i+2 < labels.size then mark s next
   if labels.size == 1 then jump s labels[0]!
 
-/-- Compare logical cleanup state without relying on hash-map iteration order. -/
-private def sameOwners (a b : Build) : Bool :=
-  a.ownerFailure == b.ownerFailure && a.ownerScopes == b.ownerScopes &&
-    a.ownerParent.size == b.ownerParent.size &&
-    a.ownerParent.toList.all (fun (k,v) => b.ownerParent[k]? == some v)
-
 /-- Every join lane is vacant until the selected arm writes its complete vector.
     No default value (especially an invalid zero record) is fabricated. -/
 def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → Emit Value)
@@ -135,11 +129,11 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
   let result ← (Array.range width).mapM fun _ => slot
   let labels ← variants.mapM fun _ => fresh
   let done_ ← fresh
-  let owners ← get
+  let owners := (← get).toCleanup
   let input := (← eval value).operands
   unless input.size == types.width inputTy do
     problem value.site "S_TYPE" "match scrutinee word width differs from its checked contract"
-  unless sameOwners owners (← get) do
+  unless owners == (← get).toCleanup do
     problem value.site "S_RESOURCE" "scalar match scrutinee changed cleanup state"
   let before := (← get).bounds
   dispatch keyword.toSite input[0]! labels
@@ -147,7 +141,7 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
     let some arm := variants.find? (·.tag == tag.text)
       | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
     mark arrow.toSite labels[arm.ordinal]!
-    modify fun b => {b with bounds := before, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
+    modify fun b => {b with bounds := before, toCleanup := owners}
     discard <| withScope do
       bindFields names arm.fields input
       let raw ← eval expression
@@ -160,13 +154,13 @@ def matchValue (eval : Expr → Emit Value) (guard : Site → Ty → Value → E
       assignWords arrow.toSite result selected.operands
       jump arrow.toSite done_
       pure true
-    unless sameOwners owners (← get) do
+    unless owners == (← get).toCleanup do
       problem arrow.toSite "S_RESOURCE" "scalar match arm changed cleanup state"
-    modify fun b => {b with ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
+    modify fun b => {b with toCleanup := owners}
   mark keyword.toSite done_
-  unless sameOwners owners (← get) do
+  unless owners == (← get).toCleanup do
     problem keyword.toSite "S_RESOURCE" "scalar match join changed cleanup state"
-  modify fun b => {b with bounds := before.afterWrite, ownerFailure := owners.ownerFailure, ownerParent := owners.ownerParent, ownerScopes := owners.ownerScopes}
+  modify fun b => {b with bounds := before.afterWrite, toCleanup := owners}
   let kind := kindOf types resultTy
   let mut joined := Value.ofOperands result kind
   if resultTy == .named "Bool" then joined := {joined with upper := 1}
@@ -212,17 +206,22 @@ def statement? (eval : Expr → Emit Value) (stmts : Array Stmt → Emit Bool) (
     dispatch token.toSite result[0]! labels
     let done_ ← fresh
     let before := (← get).bounds
+    let initial := (← get).toCleanup
+    let mut joined := initial
     let mut falls := false
     for (tag,names,body) in branches do
       let some arm := variants.find? (·.tag == tag.text) | problem tag.toSite "S_MATCH" s!"unknown alternative {tag.text}"
       mark tag.toSite labels[arm.ordinal]!
-      modify fun b => {b with bounds := before}
+      modify fun b => {b with bounds := before,toCleanup := initial}
       let alive ← withScope do
         bindFields names arm.fields result
         stmts body
-      if alive then jump tag.toSite done_; falls := true
+      if alive then
+        joined := (← get).toCleanup
+        jump tag.toSite done_
+        falls := true
     if falls then mark token.toSite done_
-    modify fun b => {b with bounds := before.afterWrite}
+    modify fun b => {b with bounds := before.afterWrite,toCleanup := joined}
     return some falls
   | _ => return none
 

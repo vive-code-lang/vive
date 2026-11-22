@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Profiles.Counts
+import Vive.Surface.Profiles.Facts
 import Vive.Surface.Types
 
 namespace Vive.Surface.Profiles
@@ -39,20 +39,9 @@ private def control (g : Graph) (providerBytes : Bool) : Except String Unit := d
           if target.defined then u.fail at_ "S_VIEW" "window arguments to Surface helpers require a later profile"
           if literalEnds then u.fail at_ "S_VIEW" "byte window bounds require determined numeric domains"
 
-/-- Admission at a file or package graph boundary uses original, resolved lexical
-    modules. Private and unreachable declarations contribute the same authority as
-    public ones. The import loader has already checked cycles and module identity. -/
-def Graph.admit (graph : Graph) (mode : Mode := .normal) : Except String Nat := do
+/-- Normal mode checks capabilities against the resolved parameter types in
+    elaboration. The explicit experimental control retains its lexical subset. -/
+def Graph.admit (graph : Graph) (mode : Mode := .normal) : Except String Unit := do
   if let .control providerBytes := mode then control graph providerBytes
-  viewGraph graph
-  counts graph
-  viewRoots graph
-  return ownerLimit graph
-
-def admit (modules : Array (String × ParsedModule)) (mode : Mode := .normal) :=
-  (Graph.ofModules modules).admit mode
-
-def check (modules : Array (String × ParsedModule)) : Except String Unit :=
-  discard <| admit modules
 
 end Vive.Surface.Profiles

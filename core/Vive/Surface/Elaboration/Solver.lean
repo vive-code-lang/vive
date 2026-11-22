@@ -84,7 +84,6 @@ structure Problem where
   result : Ty := .named "Bool"
   inside : Nat := 0
   task : Bool := false
-  hasPattern : Bool := false
   markedScope : Bool := false
   propagation : Option Site := none
   rhs : Option (Nat × Nat) := none

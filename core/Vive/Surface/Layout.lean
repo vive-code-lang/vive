@@ -62,7 +62,6 @@ private abbrev Sources := Std.HashMap String (String × Token)
 private structure Declarations where
   sites : Sources := {}
   exported : Std.HashSet String := {}
-  modules : Std.HashMap String String := {}
   deriving Inhabited
 
 private def declarationInfo (sources : Array (String × ParsedModule)) : Declarations := Id.run do
@@ -70,7 +69,7 @@ private def declarationInfo (sources : Array (String × ParsedModule)) : Declara
   for (file,m) in sources do
     for d in m.declarations do
       let name := d.name.text
-      info := {info with sites := info.sites.insert name (file,d.name), modules := info.modules.insert name m.name.text}
+      info := {info with sites := info.sites.insert name (file,d.name)}
       if d.isPublic then info := {info with exported := info.exported.insert name}
   return info
 
@@ -100,8 +99,6 @@ private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (
     for (_,ty) in fields do
       if (env.isRecord ty) then
         if owns ty then diagnostic info n "S_UNSUPPORTED" "owned products cannot be nested in records"
-        if info.sites.contains n && info.modules[n]? != info.modules[ty.spelling]? then
-          diagnostic info n "S_TYPE" "nested records must belong to the same module"
         parents := parents.alter ty.spelling (fun ps => some (n :: ps.getD []))
         edges := edges + 1
       else if !env.isScalar ty then

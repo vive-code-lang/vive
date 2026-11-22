@@ -53,6 +53,8 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
     | .usingOwner _ name e =>
       let v ← expression e
       let .result owner _ ← known e.site v | atSite e.site "S_SCOPE" "failure scope requires a direct owner acquisition"
+      unless (← get).env.isResource owner do
+        atSite e.site "S_SCOPE" "failure scope requires a synchronous owner acquisition"
       -- Each acquired owner encloses the remaining statements in its success arm.
       modify fun q => {q with scope := {},markedScope := true}
       bind name (← fresh (some owner))
@@ -124,7 +126,6 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
       let missing := ((← get).env.alternatives ty).filter (!seen.contains ·.1)
       if !missing.isEmpty then atSite t.toSite "S_MATCH" ("missing outcome arms: " ++ String.intercalate ", " (missing.toList.map (·.1)))
     | .patternBind tag names e otherwise =>
-      modify fun q => {q with hasPattern := true}
       let ty ← outcome e
       let env := (← get).env
       let owns := fun kind => env.isResource kind || (env.fields kind).any (env.isResource ·.2)

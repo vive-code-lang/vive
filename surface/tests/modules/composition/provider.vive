@@ -1,0 +1,24 @@
+resource Box value:word
+proc create_box in val value:word box?:Box ok = box err =
+  locals copy:word
+  set copy value
+  pack box copy
+  return ok
+end
+proc release_box in box:Box ok - err -
+  locals x:word
+  unpack box x
+  return ok
+end
+proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
+  locals item:ref<word> a:word b:word c:word
+  bytes.load c data 0 ?
+  ref.field item left value
+  ref.word a item
+  drop item
+  unpack right b
+  add total a b
+  add total total c
+  pack right b
+  return ok
+end

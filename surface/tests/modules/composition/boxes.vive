@@ -1,0 +1,31 @@
+module boxes;
+pub domain Count = 0..18446744073709551615;
+pub domain Value = -128..127;
+pub domain Done = 0..0;
+pub resource Box using close;
+
+pub open(value:Value)->Result[Box,Done] = create_box;
+pub close(take box:Box)->Result[Done,Done] = release_box;
+read(view data:Bytes, view left:Box, edit right:Box)->Result[Value,Done] = load_box;
+
+pub add(view data:Bytes, view left:Box, edit right:Box, count:Count)->Result[Value,Done] {
+  subtotal:Value := 0;
+  for i in 0..count {
+    using keep temp := open(-1);
+    term := read(data[i..i+1],left,right)?;
+    subtotal = subtotal + term;
+    done := close(temp)?;
+  }
+  return Ok(subtotal);
+}
+
+pub finish(take left:Box, take right:Box, n:Value)->Value {
+  if n == 0 {
+    first := close(right);
+  } else {
+    m := n + 1;
+    first := close(right);
+  }
+  last := close(left);
+  return n;
+}
