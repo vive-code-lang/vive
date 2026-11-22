@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module pool;
+
+pub record Cell<T> align 64 allocator c pool_alloc pool_free {
+  value:T;
+}
+pub type Row = buffer<Cell<word>>;
+pub type Table = slots<Cell<Row>>;
+
+pub fn make(seed:word) -> table:Table {
+  let row:Row, item:Cell<word>, entry:Cell<Row>;
+  slots.init(table,3)?;
+  buffer.init(row,4) else empty;
+  item = Cell(seed);
+  buffer.put(row,item) else unused;
+  buffer.shrink_to(row,1) either;
+  entry = Cell(move row);
+  slots.put(table,1,entry) else refused;
+  return;
+refused:
+  drop(entry);
+  goto empty;
+unused:
+  drop(item);
+  drop(row);
+empty:
+  drop(table);
+  fail;
+}
+
+fn scratch<T>(count:word) -> n:word {
+  let data:buffer<T>;
+  buffer.init(data,count)?;
+  n = data.capacity;
+  drop(data);
+}
+
+pub fn hidden(count:word) -> n:word {
+  invoke scratch<Cell<i16>>(count,n)?;
+}
+
+pub fn plain(count:word) -> n:word {
+  invoke scratch<array<Cell<word>,1>>(count,n)?;
+}
+
+record Node {
+  children:slots<Cell<Node>>;
+}
+
+pub fn chain(val depth:word) -> remaining:word {
+  let node:Node, children:slots<Cell<Node>>, cell:Cell<Node>;
+  slots.init(children,0)?;
+  node = Node(move children);
+  while depth {
+    slots.init(children,3) else finish;
+    cell = Cell(move node);
+    slots.put(children,1,cell) else failed;
+    node = Node(move children);
+    depth = depth -% 1;
+  }
+finish:
+  drop(node);
+  return depth;
+failed:
+  drop(cell);
+  drop(children);
+  fail;
+}

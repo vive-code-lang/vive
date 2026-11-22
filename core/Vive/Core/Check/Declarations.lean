@@ -205,6 +205,9 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
+    if let some a := r.allocator then
+      unless Foreign.isCSymbol a.allocate && Foreign.isCSymbol a.release && a.allocate != a.release do
+        throw s!"'{r.name}': allocator needs distinct allocation and release symbols valid in C"
     if r.reprC then
       if r.isPrivate || r.isScoped || r.isResource then
         throw s!"'{r.name}': repr C requires a public ordinary product"

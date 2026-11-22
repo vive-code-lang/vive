@@ -39,8 +39,8 @@ private def localGroup (dir : System.FilePath) (inlineRoots : List String) (with
     return (group.sources, jobs)
 
 private def sharedProviders (units : List ExportNames) (checkName : String → Result Unit) :
-    Result (List (String × List Core.Foreign.Param)) := do
-  let mut known : Std.HashMap String (List Core.Foreign.Param) := {}
+    Result (List (String × Core.Native.Provider)) := do
+  let mut known : Std.HashMap String Core.Native.Provider := {}
   let mut ordered := #[]
   for unit in units do
     for (name,params) in unit.providers do

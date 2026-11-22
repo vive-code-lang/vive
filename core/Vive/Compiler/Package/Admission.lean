@@ -150,8 +150,10 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
   -- Close concrete call paths through generic methods before publishing
   -- grants and worker permissions. An object-only caller cannot recover a
   -- missing provider edge from the optional body or optimization summary.
-  let graph ← if p.methods.isEmpty then pure p else do
-    let instances ← p.methodInstances
+  -- A generic body may allocate a resident passed only as a type argument.
+  let pools := p.records.any (·.allocator.isSome)
+  let graph ← if p.methods.isEmpty && !pools then pure p else do
+    let instances ← p.methodInstances (visitOrdinary := pools)
     let (selected, _, _) ← AdmissionInstances.prepare p instances (p.procs.map (·.decl))
     pure selected
   let byName := graph.proceduresByName
@@ -159,7 +161,7 @@ private def describeMember (p : Checked) (dependencies : List Unit) :
   let known := Std.HashMap.ofList <| (dependencies.flatMap (·.members)).filterMap fun m => m.effects.map (m.signature.name,·)
   let effects := EffectPlan.build graph inputs {lookup := fun n k => (known[n]?).getD (CallSummary.unknown k)}
   let env := environment graph
-  let origins := originGrants graph
+  let origins ← originGrants graph
   let faulty ← graph.callRestrictions [] false
   let unsafeWorkers ← graph.callRestrictions [] true
   return fun source q withoutRefusal requirements => Id.run do

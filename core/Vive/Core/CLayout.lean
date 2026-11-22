@@ -1,5 +1,6 @@
 import Vive.Core.Requirements.Structural
 import Vive.Core.CLayout.Recursive
+import Vive.Core.Native.CSignatures
 
 namespace Vive.Core.Native
 
@@ -89,6 +90,16 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
     | _ => throw "unexpected native drop type"
   return dropSignature l t ++ " {\n" ++ String.intercalate "\n" (body.map ("  " ++ ·)) ++ "\n}"
 
+/-- Recursive destruction borrows the descriptor's counters for its walk.
+    It restores the original allocation pointer, which is all release needs. -/
+private def Layout.allocatorBindings (l : Layout) : List String :=
+  (l.allocators.map Prod.snd).eraseDups.flatMap fun a =>
+    let pool := l.allocatorName a
+    let v := if a.release.startsWith "p" then "q" else "p"
+    [s!"static inline void {pool}_release(void *{v}, size_t {v}n, size_t {v}a) " ++
+      "{ " ++ s!"(void){v}n; (void){v}a; {a.release}({v}); " ++ "}",
+     s!"static const vv_storage_allocator {pool} = " ++ "{" ++ a.allocate ++ ", " ++ pool ++ "_release};"]
+
 def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let declarations ← l.types.filterMapM fun t => match t with
     | .array .. => return some (← objectDeclaration p l t)
@@ -103,7 +114,8 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let walk := RecursiveDrop.emit l plans
   let drops ← dropTypes.mapM (emitDrop p l plans)
   let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
-  return String.intercalate "\n" ((if l.hosts.isEmpty && l.aligned.isEmpty then [] else ["#include \"host_owned_storage.h\""]) ++
+  return String.intercalate "\n" ((if l.hosts.isEmpty && l.aligned.isEmpty && l.allocators.isEmpty then [] else ["#include \"host_owned_storage.h\""]) ++
+    (l.storageProviders.map fun (name,provider) => foreignPrototype name provider) ++ l.allocatorBindings ++
     l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ declarations ++ prototypes ++ walk ++ drops)
 
 end Vive.Core.Native

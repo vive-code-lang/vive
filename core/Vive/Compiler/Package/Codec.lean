@@ -77,6 +77,7 @@ deriving instance ToJson, FromJson for Core.Ty
 deriving instance ToJson, FromJson for Core.Field
 deriving instance ToJson, FromJson for Core.HostOwnedBinding
 deriving instance ToJson, FromJson for Core.ValueUse
+deriving instance ToJson, FromJson for Core.StorageAllocator
 deriving instance ToJson, FromJson for Core.Record
 deriving instance ToJson, FromJson for Core.ByteLiteral
 deriving instance ToJson, FromJson for Core.ByteSource

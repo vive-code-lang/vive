@@ -23,7 +23,7 @@ structure Export extends Core.Native.HostABI.Interface where
   symbol : String
   workers : List Worker
   unit : TranslationUnit
-  providers : List (String × List Core.Foreign.Param)
+  providers : List (String × Core.Native.Provider)
   providerObjects : List String := []
   fpEnvironment : Bool
   requiresUnsafe : Bool := false

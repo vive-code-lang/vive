@@ -1,0 +1,30 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module client;
+import pool as p;
+
+pub fn inspect(seed:word) -> answer:word {
+  invoke p.make(seed,table)?;
+  slots.reserve(table,7) either;
+  let entry:ref<p.Cell<p.Row>>, row:ref<p.Row>, item:ref<p.Cell<word>>;
+  slots.borrow(entry,table,1) else missing;
+  ref.field(row,entry,value);
+  buffer.borrow(item,row,0) else missing;
+  answer = item.value +% table.capacity +% row.capacity;
+  drop(table);
+  return;
+missing:
+  drop(table);
+  fail;
+}
+
+pub fn temp(count:word) -> n:word {
+  invoke p.hidden(count,n)?;
+}
+
+pub fn control(count:word) -> n:word {
+  invoke p.plain(count,n)?;
+}
+
+pub fn tree(depth:word) -> remaining:word {
+  invoke p.chain(depth,remaining)?;
+}

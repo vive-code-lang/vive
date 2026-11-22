@@ -176,6 +176,12 @@ inductive ValueUse where
   | duplicate | forget
   deriving BEq, DecidableEq, Repr, Inhabited
 
+/-- A nominal resident selects both sides of its storage contract. -/
+structure StorageAllocator where
+  allocate : String
+  release : String
+  deriving BEq, Repr, Inhabited
+
 structure Record where
   name : String
   fields : List Field
@@ -202,6 +208,7 @@ structure Record where
   openCases : Bool := false
   reprC : Bool := false
   alignment : Option Nat := none
+  allocator : Option StorageAllocator := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=

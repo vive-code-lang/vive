@@ -67,7 +67,7 @@ def ExportGroup.prepare (path : String) (selection : ExportSelection) (flags : L
 /-- Retain just the interface after a translation unit reaches its provisional file. -/
 structure ExportNames where
   symbol : String
-  providers : List (String × List Core.Foreign.Param)
+  providers : List (String × Core.Native.Provider)
   fpEnvironment : Bool
   metadata : Option Lean.Json
   providerObjects : List String := []

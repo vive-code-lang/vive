@@ -50,7 +50,7 @@ def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) : 
   if t == "proc" then return after != "("
   if t == "record" || t == "resource" then
     let marker := ts[i+2]?.map (·.text) |>.getD ""
-    if ["<","anchored","paired","derive","align","repr"].contains marker then return true
+    if ["<","anchored","paired","derive","align","repr","allocator"].contains marker then return true
     if marker != "{" then return false
     if t == "resource" || !scalarRecords then return true
     for j in [i+3:ts.size] do
@@ -124,7 +124,7 @@ private def dataDeclaration (file : Option String) (modifier : List String) : Pa
     representation visibility, storage, disposal and mobility requirements. -/
 private def nominal (file : Option String) (modifier : List String) : Parse Source.Declaration := do
   let kind ← Surface.take
-  let name ← parseWord ["{","=","anchored","paired","align","repr","derive"]
+  let name ← parseWord ["{","=","anchored","paired","align","repr","allocator","derive"]
   if kind.text == "type" then
     Surface.expect "="
     let target ← parseWord [";"]
@@ -133,6 +133,9 @@ private def nominal (file : Option String) (modifier : List String) : Parse Sour
   let mut words := modifier ++ [kind.text,name]
   if ← Surface.accept "repr" then words := words ++ ["repr",(← Surface.take).text]
   if ← Surface.accept "align" then words := words ++ ["align",(← Surface.take).text]
+  if ← Surface.accept "allocator" then
+    Surface.expect "c"
+    words := words ++ ["allocator","c",(← Surface.identifier).text,(← Surface.identifier).text]
   if ← Surface.accept "anchored" then
     if modifier.isEmpty then
       words := (if kind.text == "variant" then "sealed" else "private") :: words

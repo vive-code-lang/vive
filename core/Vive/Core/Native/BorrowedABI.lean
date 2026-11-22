@@ -135,7 +135,7 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   let concrete := request.host
   let decl := proc.decl
   HostABI.checkSymbol symbol m.frames.runtime
-  if m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
+  if !m.layout.allocators.isEmpty || m.graph.procs.any (·.decl.needsHost) then throw "a safe Rust binding cannot call a foreign provider"
   let outputs := (← decl.hostEntryResults true).filter fun (s,_) => decl.liveOnExit true s || decl.liveOnExit false s
   if decl.args.any (·.ty == .owner) then checkOwnerBorrows m.graph
   if m.frames.banked decl.name || m.faulty.contains decl.name then throw "Rust bindings require an ordinary return without scheduler banks or faults"

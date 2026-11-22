@@ -70,8 +70,8 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
   let aggregates ← aggregates p roots
   return (← aggregates.mapM (objectDeclaration p l), ← aggregates.mapM (rustDeclaration p))
 
-def providerObjects (p : Checked) (l : Layout) (providers : List (String × List Foreign.Param)) : Result (List String) := do
-  let roots := providers.flatMap fun (_,params) => params.flatMap Foreign.Param.objectTypes
+def providerObjects (p : Checked) (l : Layout) (providers : List (String × Provider)) : Result (List String) := do
+  let roots := providers.flatMap fun (_,provider) => provider.params.flatMap Foreign.Param.objectTypes
   (← aggregates p roots).mapM (objectDeclaration p l)
 
 end Vive.Core.Native.Object

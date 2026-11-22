@@ -68,6 +68,7 @@ structure Nominal where
   hostView : Bool := false
   reprC : Bool := false
   alignment : Option Nat := none
+  allocator : Option StorageAllocator := none
   deriving Repr
 
 structure Interface where

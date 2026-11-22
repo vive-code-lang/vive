@@ -29,36 +29,38 @@ private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) 
 /-- Check names after reachable specialization has fixed the generated symbols.
     Reused foreign symbols may vary their ordinary occupancy summary, but their
     C argument shapes must agree. -/
-def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × List Foreign.Param)) := do
+def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (String × Provider)) := do
   let p := l.graph
   let namePrefix := l.layout.namePrefix
   let generated := Thunk.mk fun _ => l.workerFrames.zip (p.procs.map (l.symbol ·.decl.name))
-  let mut shapes : List (String × List Foreign.Param) := []
-  for proc in p.procs do
-    if let some symbol := proc.decl.foreignSymbol then
-      if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
-        throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
-      if symbol == exported then
-        throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
-      if (l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))) && fpRuntimeSymbol symbol then
-        throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
-      if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
-          l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
-          l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
-          (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
-        throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-      let param := fun s => Foreign.checkedParam proc.decl s p.records
-      let shape ← match proc.decl.callback with
-        | none => proc.decl.args.mapM param
-        | some (name,_) => do
-          let cb ← p.procedure name
-          let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
-          pure (Foreign.Param.callback fields :: (← proc.decl.args.tail!.mapM param))
-      if let some prior := shapes.lookup symbol then
-        unless prior == shape do
-          throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
-      else
-        shapes := (symbol, shape) :: shapes
+  let calls ← p.procs.filterMapM fun proc => do
+    let some symbol := proc.decl.foreignSymbol | return none
+    let param := fun s => Foreign.checkedParam proc.decl s p.records
+    let shape ← match proc.decl.callback with
+      | none => proc.decl.args.mapM param
+      | some (name,_) => do
+        let cb ← p.procedure name
+        let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
+        pure (Foreign.Param.callback fields :: (← proc.decl.args.tail!.mapM param))
+    return some (symbol, Provider.call shape)
+  let mut shapes : List (String × Provider) := []
+  for (symbol,shape) in calls ++ l.layout.storageProviders do
+    if symbol.startsWith "pthread_" && p.procs.any (fun q => Parallel.hasGate q || q.decl.threadSafeForeign) then
+      throw s!"foreign C symbol '{symbol}' conflicts with the concurrent POSIX runtime"
+    if symbol == exported then
+      throw s!"foreign C symbol '{symbol}' conflicts with the public export symbol"
+    if (l.fpEnvironment || l.graph.procs.any (fun q => q.decl.nativeLeaf matches some (.ambient _))) && fpRuntimeSymbol symbol then
+      throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
+    if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
+        l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
+        l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
+        (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
+      throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
+    if let some prior := shapes.lookup symbol then
+      unless prior == shape do
+        throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"
+    else
+      shapes := (symbol, shape) :: shapes
   return shapes.reverse
 
 /-- Shared checked worker emission for the separately admitted owning profile.
@@ -68,7 +70,7 @@ def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String
   Capabilities.checkCallable p
   unless l.faulty.isEmpty do throw "owning worker rejects reachable Fault"
   if p.procs.any Parallel.hasGate then throw "owning export requires host cancellation custody for parallel workers"
-  if p.procs.any (·.decl.nativeLeaf.isSome) then throw "owning worker rejects foreign leaves"
+  if !l.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome) then throw "owning worker rejects foreign leaves"
   if l.fpEnvironment then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   discard <| checkForeignSymbols l symbol
   let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
@@ -83,7 +85,7 @@ def embeddedPrefix (symbol : String) : String := s!"vv_local_{symbol.length}_{sy
 structure Native.Callable where
   lowering : Native.Lowering
   wrapper : Native.HostABI.Wrapper
-  providers : List (String × List Foreign.Param)
+  providers : List (String × Native.Provider)
   includes : List String
   fuseResultAdapter : Bool
 
@@ -138,7 +140,7 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
                             definitions := workers.definitions ++ [entry.wrapper.code]}
   let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
   return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
-           requiresUnsafe := p.procs.any (·.decl.nativeLeaf.isSome),
+           requiresUnsafe := !entry.lowering.layout.allocators.isEmpty || p.procs.any (·.decl.nativeLeaf.isSome),
            providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment }
 
 /-- Render one checked root with its own foreign grants. Embedded roots give their

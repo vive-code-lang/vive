@@ -70,11 +70,15 @@ instance : Encode Procedure := ⟨fun p => object <|
 
 instance : Encode ReadableField := ⟨fun f => object [("name", encode f.name), ("ty", encode f.ty)]⟩
 
+instance : Encode StorageAllocator := ⟨fun a =>
+  object [("allocate", encode a.allocate), ("release", encode a.release)]⟩
+
 instance : Encode Nominal := ⟨fun n => object <|
   [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
    ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
    ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
   (if n.reprC then [("repr",encode "C")] else []) ++ optional "alignment" n.alignment ++
+  optional "allocator" n.allocator ++
   (if n.hostView then [("hostView", encode true)] else []) ++
   (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
     object [("name",encode tag),("payload",encode ts)]))]) ++
@@ -141,7 +145,7 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
       r.cases.zipIdx.map fun ((name,_),i) => (name,(r.caseFields (r.params.map Ty.var) i).map (·.1.ty))
       else []
     uses := r.derives.map fun use => match use with | .duplicate => "copy" | .forget => "forget"
-    hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment }
+    hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment, allocator := r.allocator }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

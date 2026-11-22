@@ -118,7 +118,7 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let members := Vive.Source.recordMembers r.fields
-  if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome) then
+  if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome || members.allocator.isSome) then
     throw "layout declarations apply to ordinary records"
   let alignment ← members.alignment.mapM fun text => do
     let some n := text.toNat? | throw "expected a power-of-two alignment"
@@ -171,6 +171,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
+           allocator := members.allocator.map (fun (allocate,release) => {allocate,release})
            alignment, reprC := members.reprC, readableFields := readable.toList, anchor, anchorField, pairedFields, derives, mobile := r.mobile }
 
 private def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target : String) : Result Line := do

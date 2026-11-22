@@ -1,6 +1,7 @@
 import Vive.Core.Requirements.Structural
 import Vive.HostView.ABI
 import Vive.Core.IR.Program
+import Vive.Core.StorageAllocator
 
 namespace Vive.Core.Native
 
@@ -53,6 +54,7 @@ structure Layout where
   /-- Explicit C products and elements whose storage needs aligned allocation. -/
   products : Std.HashSet String := {}
   aligned : Std.HashSet Ty := {}
+  allocators : List (String × StorageAllocator) := []
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
   runStores : List Ty := []
@@ -90,7 +92,8 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
         if r.alignment.isSome || (r.fieldsAt args).any (fun f => aligned.contains f.ty) then
           aligned := aligned.insert t
     | _ => pure ()
-  return { types, hosts, hostViews, products, aligned, recursiveDrops := cyclic }
+  let allocators := (StorageAllocator.select p.records types).map fun (r, a) => (r.name, a)
+  return { types, hosts, hostViews, products, aligned, allocators, recursiveDrops := cyclic }
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
@@ -142,12 +145,22 @@ def Layout.transfer (l : Layout) (t : Ty) (dst src : String) : String :=
     "memcpy(&(" ++ dst ++ "), &(" ++ src ++ "), sizeof(" ++ l.ctype t ++ "));"
   else dst ++ " = " ++ src ++ ";"
 
+def Layout.allocator? (l : Layout) : Ty → Option StorageAllocator
+  | .named n _ => l.allocators.lookup n
+  | _ => none
+
+def Layout.allocatorName (l : Layout) (a : StorageAllocator) :=
+  l.namePrefix ++ "pool_" ++ Identifier.component a.allocate ++ Identifier.component a.release
+
 def Layout.layoutAllocator (l : Layout) (elem : Ty) :=
-  (l.hostBinding elem).isSome || l.aligned.contains elem
+  (l.allocator? elem).isSome || (l.hostBinding elem).isSome || l.aligned.contains elem
 
 def Layout.storeArgs (l : Layout) (elem : Ty) : String :=
-  let symbols := if (l.hostBinding elem).isSome then "vive_host_" else "vv_object_"
-  let allocator := "(vv_storage_allocator){" ++ symbols ++ "allocate, " ++ symbols ++ "deallocate}"
+  let allocator := match l.allocator? elem with
+    | some a => l.allocatorName a
+    | none =>
+      let symbols := if (l.hostBinding elem).isSome then "vive_host_" else "vv_object_"
+      "(vv_storage_allocator){" ++ symbols ++ "allocate, " ++ symbols ++ "deallocate}"
   ", sizeof(" ++ l.ctype elem ++ ")" ++
     (if l.layoutAllocator elem then ", _Alignof(" ++ l.ctype elem ++ "), " ++ allocator else "")
 

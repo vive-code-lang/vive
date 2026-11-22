@@ -2,6 +2,7 @@
 import Vive.Core.ScalarInputs
 import Vive.Core.Instantiation
 import Vive.Core.Parallel.Site
+import Vive.Core.StorageAllocator
 import Vive.Identifier
 
 namespace Vive.Compiler.Package
@@ -11,8 +12,9 @@ private partial def nominalIdentities (records : List Record) : Ty → List Stri
     let record := records.find? (·.name == n)
     let provider := (record.bind (·.hostBinding)).toList.flatMap fun h =>
       [h.typeIdentity,h.dropSymbol,toString h.size,toString h.alignment]
-    (record.map (·.origin)).toList ++ provider ++ ts.flatMap (nominalIdentities records)
-  | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
+    let pool := (record.bind (·.allocator)).toList.flatMap fun a => [a.allocate, a.release]
+    (record.map (·.origin)).toList ++ provider ++ pool ++ ts.flatMap (nominalIdentities records)
+  | .array _ t | .view _ t | .buf t | .slots t | .slice t | .compact t | .ref t => nominalIdentities records t
   | _ => []
 
 def workerSymbol (records : List Record) (p : CheckedProc) (i : ProcInstance) (providers : List String := []) :=
@@ -93,7 +95,9 @@ def environment (p : Checked) : Std.HashMap String Nat := Id.run do
 
 
 /-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
-def originGrants (p : Checked) : Std.HashMap String (List String) := Id.run do
+def originGrants (p : Checked) : Result (Std.HashMap String (List String)) := do
+  let allocators := StorageAllocator.required p.records
+  let hasAllocators := p.records.any (·.allocator.isSome)
   let mut result := {}
   let mut callers : Std.HashMap String (List String) := {}
   let mut work := []
@@ -103,6 +107,8 @@ def originGrants (p : Checked) : Std.HashMap String (List String) := Id.run do
       | some (.external _) | some (.ambient _) => [q.decl.origin]
       | some (.linked w) => w.grants
       | none => []
+    let storage ← if hasAllocators then allocators (q.decl.slots.map (·.ty)) else pure []
+    let grants := (grants ++ storage.map (·.1.origin)).eraseDups
     if !grants.isEmpty then
       result := result.insert q.decl.name grants
       work := q.decl.name :: work

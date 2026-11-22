@@ -83,6 +83,7 @@ structure RecordMembers where
   derives : List String := []
   reprC : Bool := false
   alignment : Option String := none
+  allocator : Option (String × String) := none
   deriving Inhabited
 
 def recordMembers (source : List String) : RecordMembers := Id.run do
@@ -92,13 +93,16 @@ def recordMembers (source : List String) : RecordMembers := Id.run do
   let (alignment,source) := match source with
     | "align" :: n :: rest => (some n, rest)
     | rest => (none, rest)
+  let (allocator,source) := match source with
+    | "allocator" :: "c" :: allocate :: release :: rest => (some (allocate,release), rest)
+    | rest => (none, rest)
   let (anchor,viaField,paired,body) := match source with
     | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
     | "anchored" :: root :: rest => (some root, none, none, rest)
     | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
     | rest => (none, none, none, rest)
   let (fields,derives) := body.span (· != "derive")
-  return ⟨anchor,viaField,paired,fields,derives,reprC,alignment⟩
+  return ⟨anchor,viaField,paired,fields,derives,reprC,alignment,allocator⟩
 
 structure Procedure where
   name : String

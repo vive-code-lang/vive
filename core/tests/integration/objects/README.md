@@ -19,7 +19,7 @@ A typed index reads a copy of a resident. For an exclusive array or buffer, assi
 
 ## Allocation
 
-Buffers maintain an initialized prefix and `slots<T>` tracks sparse occupancy. For a type with explicit alignment, both preserve that alignment through reallocation and honor the runtime's `VV_REALLOC` and `VV_FREE` hooks. A refused resize preserves the original allocation and residents. The Rust-owned object path uses its own allocation and release callbacks with the original size and alignment.
+Buffers maintain an initialized prefix and `slots<T>` tracks sparse occupancy. By default, explicitly aligned types use the runtime’s `VV_REALLOC` and `VV_FREE` hooks. A product can [select a C allocator](../allocators/README.md). Both paths preserve alignment through reallocation. A refused resize preserves the original allocation and residents. The Rust-owned object path uses its own allocation and release callbacks with the original size and alignment.
 
 Import [box.vive](../../../std/box.vive) for a private, one-cell owner. `box_new` consumes a disposable value on success and returns it on allocation refusal. Moving the resulting descriptor leaves the cell at the same address. `box_ref` lends shared access rooted in the box. `box_take` consumes the box, returns the value and releases the backing. A live loan prevents consumption. Stability lasts until consumption or disposal and does not extend the lifetime of a loan.
 

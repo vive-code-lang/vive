@@ -2,6 +2,7 @@ import Vive.Identifier
 import Vive.Core.Foreign.Parameters
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.IR.Program
+import Vive.Core.StorageAllocator
 
 namespace Vive.Core
 
@@ -173,6 +174,11 @@ theorem writeIndices_nodup (d : Proc) (ok : Bool) :
 end Foreign
 
 def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
+  if p.records.any (·.allocator.isSome) then
+    let roots := p.procs.flatMap fun q => q.decl.slots.map (·.ty)
+    for (r, a) in ← StorageAllocator.required p.records roots do
+      unless trusted.contains r.origin do
+        throw s!"allocator '{a.allocate}' for '{r.name}' requires --trust-foreign-module for '{r.origin}'"
   for leaf in p.procs do
     if let some (.linked w) := leaf.decl.nativeLeaf then
       if let some missing := w.grants.find? (!trusted.contains ·) then

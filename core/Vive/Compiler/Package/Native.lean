@@ -136,7 +136,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     isCallback := (HostView.ABI.direct none).isCallback }
   let faulty ← g.faultingProcs
   let env := environment g
-  let grants := originGrants g
+  let grants ← originGrants g
   let unsafeWorkers ← g.callRestrictions [] true
   let abi := fun n =>
     let flags := env.getD n 0

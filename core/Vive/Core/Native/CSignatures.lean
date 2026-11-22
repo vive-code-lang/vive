@@ -56,16 +56,34 @@ private def recordDefinitions (symbol : String) (params : List Foreign.Param) : 
     return String.intercalate "\n" (["#ifndef " ++ guardName, "#define " ++ guardName, "struct " ++ tag ++ " {"] ++
       members ++ ["};", "#endif", ""])
 
-private def prototype (symbol : String) (params : List Foreign.Param) :=
-  s!"extern bool {symbol}({foreignParams symbol params});"
+/-- Host-supplied functions share one C namespace across exported roots. -/
+inductive Provider where
+  | call (params : List Foreign.Param)
+  | allocate
+  | release
+  deriving BEq
 
-def foreignDeclaration (symbol : String) (params : List Foreign.Param) : String :=
-  recordDefinitions symbol params ++ prototype symbol params
+def Provider.params : Provider → List Foreign.Param
+  | .call ps => ps
+  | _ => []
 
-/-- Shared providers appear in multiple root headers. As with record tags,
-    guard equivalent declarations and let C diagnose incompatible shapes. -/
-def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
-  let shape := String.join (params.map fun
+def Layout.storageProviders (l : Layout) : List (String × Provider) :=
+  (l.allocators.flatMap fun (_, a) => [(a.allocate, Provider.allocate), (a.release, Provider.release)]).eraseDups
+
+private def Provider.signature (symbol : String) : Provider → String × String
+  | .call ps => ("bool", foreignParams symbol ps)
+  | .allocate => ("void *", "size_t bytes, size_t alignment")
+  | .release => ("void", "void *data")
+
+private def prototype (symbol : String) (provider : Provider) :=
+  let (result,args) := provider.signature symbol
+  s!"extern {result} {symbol}({args});"
+
+def foreignDeclaration (symbol : String) (provider : Provider) : String :=
+  recordDefinitions symbol provider.params ++ prototype symbol provider
+
+private def paramKey (params : List Foreign.Param) : String :=
+  String.join (params.map fun
     | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
     | .readBytes => "s" | .writeBytes => "S" | .recordOut _ => "R"
     | .objectIn t => "i" ++ Identifier.component t.spelling
@@ -74,12 +92,21 @@ def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
     | .objectSlice t => "v" ++ Identifier.component t.spelling
     | .callback slots => "c" ++ Identifier.component (String.join <| slots.map fun (t,live) =>
         (if live then "i" else "o") ++ Identifier.component t.spelling))
-  let key := s!"VV_PROVIDER_{symbol}_{shape}"
-  recordDefinitions symbol params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol params}\n#endif"
 
-def foreignTypeCheck (symbol : String) (params : List Foreign.Param) : String :=
-  recordDefinitions symbol params ++
-    s!"_Static_assert(_Generic(&{symbol}, bool (*)({foreignParams symbol params}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
+/-- Shared providers appear in multiple root headers. As with record tags,
+    guard equivalent declarations and let C diagnose incompatible shapes. -/
+def foreignPrototype (symbol : String) (provider : Provider) : String :=
+  let shape := match provider with
+    | .call ps => paramKey ps
+    | .allocate => "alloc"
+    | .release => "free"
+  let key := s!"VV_PROVIDER_{symbol}_{shape}"
+  recordDefinitions symbol provider.params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol provider}\n#endif"
+
+def foreignTypeCheck (symbol : String) (provider : Provider) : String :=
+  let (result,args) := provider.signature symbol
+  recordDefinitions symbol provider.params ++
+    s!"_Static_assert(_Generic(&{symbol}, {result} (*)({args}): 1, default: 0), \"incompatible Vive provider {symbol}\");"
 
 def HostABI.resultIncludes := "#include <stdbool.h>\n#include <stddef.h>\n#include <stdint.h>\n"
 
@@ -88,14 +115,16 @@ def providerHeaderStart (symbol : String) : String :=
 
 /-- The wrapper's header already supplies its standard C types. A buffer
     parameter additionally needs the Core runtime descriptor. -/
-def providerDeclarations (providers : List (String × List Foreign.Param)) : String :=
-  let buffers := providers.any fun (_,params) => params.any fun p => p == .bufferIn || p == .bufferOut
+def providerDeclarations (providers : List (String × Provider)) : String :=
+  let buffers := providers.any fun (_,provider) => provider.params.any fun p => p == .bufferIn || p == .bufferOut
   let includes := if buffers then "#include \"vive_core.h\"\n" else ""
   includes ++ String.join (providers.map fun (name,params) => foreignPrototype name params ++ "\n")
 
-def providerHeader? (symbol : String) (providers : List (String × List Foreign.Param))
+def providerHeader? (symbol : String) (providers : List (String × Provider))
     (objects : List String := []) : Option String := do
-  let records := providers.filter fun (_,params) => params.any fun p => (p matches .recordOut _ | .callback _) || p.objectType?.isSome
+  let records := providers.filter fun
+    | (_, .call ps) => ps.any fun p => (p matches .recordOut _ | .callback _) || p.objectType?.isSome
+    | _ => true
   guard (!records.isEmpty)
   return providerHeaderStart symbol ++ HostABI.resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ providerDeclarations records
 
