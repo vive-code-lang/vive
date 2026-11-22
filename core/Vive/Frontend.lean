@@ -332,7 +332,8 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
       let binding ← decl.foreignBinding
       doc := {doc with procs := doc.procs.push {
         header := ln, name := binding.procedure.name, sig := [], frame := some binding.procedure.frame,
-        isPrivate := decl.isPrivate, nativeLeaf := some (.external binding.symbol), foreignMode := binding.mode }}
+        isPrivate := decl.isPrivate, nativeLeaf := some (.external binding.symbol), foreignMode := binding.mode,
+        callback := binding.callback }}
     | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
       doc := {doc with procs := doc.procs.push {
         header := ln, name, sig, frame := decl.procedure.map (·.frame), isPrivate := decl.isPrivate, isMethod := true }}
@@ -360,7 +361,10 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
     cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
   if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member.isSome}
   if let some leaf := raw.nativeLeaf then
-    return { p with nativeLeaf := some leaf, foreignMode := raw.foreignMode }
+    let callback ← raw.callback.mapM fun spec => problemAt loc do
+      let (name,args) ← nameArg spec
+      return (name,← args.mapM (resolve p.params))
+    return {p with nativeLeaf := some leaf, foreignMode := raw.foreignMode, callback}
   let mut names := Std.HashSet.ofList (p.slots.map (·.name))
   let mut locals := p.locals.toArray
   let mut sourceLabels := {}

@@ -65,13 +65,16 @@ private def transportShape (d : Proc) : Bool := Id.run do
 def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   let declaration := d.keyParams.isEmpty && d.orderParams.isEmpty &&
     d.locals.isEmpty && d.labels.isEmpty && d.body.isEmpty && d.tabulate.isNone && d.byteMap.isNone
+  if d.callback.isSome && !d.foreignMode.borrowsBytes then
+    throw "a scoped callback requires a noescape provider"
   if d.foreignMode == .transport then
     unless declaration && !d.floatFamily && transportShape d do
       throw "descriptor transfer requires words and whole buffers with one common element type"
   else if d.foreignMode.borrowsBytes then
-    unless declaration && d.params.isEmpty do
+    unless declaration && (d.params.isEmpty || d.callback.isSome) do
       throw "noescape leaves must be non-generic declarations without a body"
-    for s in d.args do
+    let args := if d.callback.isSome then d.args.drop 1 else d.args
+    for s in args do
       if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
       discard <| checkedParam d s records
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
@@ -85,6 +88,30 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
   unless d.args.all (transfersOnSuccess d) do
     let kind := if d.foreignMode == .transport then "transported buffer" else "foreign word buffer"
     throw s!"a {kind} must transfer on success and keep its entry occupancy on refusal"
+
+/-- C receives only an opaque context. Each synchronous invocation must
+    return it intact on both ordinary exits. All other arguments must have
+    the regular scoped C ABI, so a callback cannot publish a borrowed slot. -/
+def checkCallback (d target : Proc) (types : List Ty) (records : List Record) : Result Unit := do
+  unless target.params.length == types.length do
+    throw s!"callback '{target.name}' expects {target.params.length} type arguments"
+  if target.capabilities.used then throw "a C callback cannot receive protocol grants"
+  let some context := d.args.head? | throw "missing callback context"
+  let bind := target.params.zip types
+  let receiver :: args := target.args.map (fun s => {s with ty := s.ty.subst bind}) |
+    throw "missing callback receiver"
+  unless context.ty == receiver.ty && (context.ty matches .var _ | .named .. | .ref _) do
+    throw "the callback receiver must match the driver's nominal or shared context"
+  let retained := fun (p : Proc) (s : Slot) =>
+    s.live && p.liveOnExit true s && p.liveOnExit false s
+  unless retained d context && retained target receiver do
+    throw "a scoped callback must retain its context on both exits"
+  if d.requiredReadOnly.contains 0 && !target.requiredReadOnly.contains 0 && !(context.ty matches .ref _) then
+    throw "the callback requires an edit context"
+  let receiverFrame := {target with foreignMode := d.foreignMode}
+  for s in args do
+    if s.ty matches .buf _ then throw "a scoped callback cannot transfer owned buffers"
+    discard <| checkedParam receiverFrame s records
 
 def checkDeclaration (d : Proc) (symbol : String) (records : List Record := []) : Result Unit := do
   checkShape d records

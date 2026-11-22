@@ -193,6 +193,11 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
       throw "invalid ambient floating instruction signature"
   else if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol p.records
+    if let some (name,types) := d.callback then
+      let target ← findProc p name
+      types.forM (validTy p d.params false)
+      Requirements.checkArguments p.records target (target.params.zip types)
+      Foreign.checkCallback d target types p.records
   else if d.isMethod then
     if d.params.isEmpty || d.floatFamily then throw "a method needs a nominal policy type parameter"
   else if d.body.isEmpty then throw "empty procedure"

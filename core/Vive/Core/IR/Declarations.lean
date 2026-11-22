@@ -502,6 +502,8 @@ structure Proc where
   stagedResults : List String := []
   nativeLeaf : Option NativeLeaf := none
   foreignMode : ForeignMode := .localCall
+  /-- Noescape providers may synchronously invoke this checked target. Slot zero is its context. -/
+  callback : Option (String × List Ty) := none
   /-- Its sole type parameter ranges over the two IEEE precisions. -/
   floatFamily : Bool := false
   /-- A source signature whose implementation is selected by concrete type arguments. -/

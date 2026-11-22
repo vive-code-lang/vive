@@ -56,7 +56,7 @@ def scalarPermissions (p : Checked) (q : CheckedProc) : List Nat :=
   q.decl.args.zipIdx.filterMap fun (s,i) =>
     if s.live && s.ty.isScalar && ScalarInputs.acceptsReadOnly p q i then some i else none
 
-def calls (q : CheckedProc) := (q.graph.flow.get.toOption.map (·.calls.map Prod.fst)).getD []
+def calls (q : CheckedProc) := (q.callSites.toOption.getD []).map Prod.fst
 
 /-- These native calling-convention properties must hold through nested and
     recursive calls. Use reverse edges and propagate only newly added bits. -/

@@ -33,6 +33,8 @@ def Frames.lower (optimized : Optimizer.Program) (inputs : InputPlan) (faulty : 
   for p in graph.procs do
     if let some (.linked w) := p.decl.nativeLeaf then
       if w.banks then frames := {frames with banks := frames.banks.insert p.decl.name, runtime := true}
+    if let some (name,_) := p.decl.callback then
+      callers := callers.alter name fun xs => some (p.decl.name :: xs.getD [])
     for ins in p.code do
       if let .step op _ _ := ins then
         if let .call name .. := op then

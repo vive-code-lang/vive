@@ -23,17 +23,26 @@ def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position 
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
   | .recordOut _ => "struct " ++ recordTag symbol position
+  | .callback _ => "void *"
+
+/-- The same C types are used in provider prototypes and callback definitions. -/
+def foreignArguments (p : Foreign.Param) (symbol := "") (i := 0) : List String :=
+  let ty := foreignObjectType p symbol i
+  match p with
+  | .wordIn | .objectIn _ | .bufferIn => [ty]
+  | .objectRef _ => ["const " ++ ty ++ " *"]
+  | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
+  | .wordOut | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
+  | .readBytes => ["const uint8_t *", "size_t"]
+  | .writeBytes => ["uint8_t *", "size_t"]
+  | .callback _ => [ty]
 
 private def foreignParams (symbol : String) (params : List Foreign.Param) : String :=
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
-    let ty := foreignObjectType p symbol i
-    match p with
-    | .wordIn | .objectIn _ | .bufferIn => [ty]
-    | .objectRef _ => ["const " ++ ty ++ " *"]
-    | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
-    | .wordOut | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
-    | .readBytes => ["const uint8_t *", "size_t"]
-    | .writeBytes => ["uint8_t *", "size_t"])
+    if let .callback slots := p then
+      let args := (Foreign.callbackParams slots).flatMap fun s => foreignArguments s
+      ["bool (*)(" ++ HostABI.cParameters ("void *" :: args) ++ ")", "void *"]
+    else foreignArguments p symbol i)
 
 private def recordDefinitions (symbol : String) (params : List Foreign.Param) : String :=
   String.join <| params.zipIdx.filterMap fun (p,i) => do
@@ -62,7 +71,9 @@ def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
     | .objectIn t => "i" ++ Identifier.component t.spelling
     | .objectOut t => "o" ++ Identifier.component t.spelling
     | .objectRef t => "r" ++ Identifier.component t.spelling
-    | .objectSlice t => "v" ++ Identifier.component t.spelling)
+    | .objectSlice t => "v" ++ Identifier.component t.spelling
+    | .callback slots => "c" ++ Identifier.component (String.join <| slots.map fun (t,live) =>
+        (if live then "i" else "o") ++ Identifier.component t.spelling))
   let key := s!"VV_PROVIDER_{symbol}_{shape}"
   recordDefinitions symbol params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol params}\n#endif"
 
@@ -84,7 +95,7 @@ def providerDeclarations (providers : List (String × List Foreign.Param)) : Str
 
 def providerHeader? (symbol : String) (providers : List (String × List Foreign.Param))
     (objects : List String := []) : Option String := do
-  let records := providers.filter fun (_,params) => params.any fun p => (p matches .recordOut _) || p.objectType?.isSome
+  let records := providers.filter fun (_,params) => params.any fun p => (p matches .recordOut _ | .callback _) || p.objectType?.isSome
   guard (!records.isEmpty)
   return providerHeaderStart symbol ++ HostABI.resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ providerDeclarations records
 

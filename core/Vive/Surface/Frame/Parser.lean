@@ -268,13 +268,7 @@ def callTarget (name : String) : Compile String := do
   let st ← get
   if st.localCalls.contains name then return name
   let name := st.calls.nominals.call name
-  if name.contains '.' then
-    let stem := (name.splitOn "<").head!
-    let parts := stem.splitOn "."
-    let member := parts.getLast!
-    let flat := String.intercalate "." parts.dropLast ++ "_" ++ member
-    if (st.calls.find? flat).any (fun c => c.frame.member.any (·.1 == member)) then
-      return flat ++ name.drop stem.length
+  if let some member := st.calls.memberTarget? name then return member
   let some scope := st.logical | return name
   if scope.qualifier.isEmpty then return name
   let stem := (name.splitOn "<").head!

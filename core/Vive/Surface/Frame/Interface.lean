@@ -204,6 +204,13 @@ private def dispatch (d : Source.Declaration) (name receiver member : String)
 
 def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Array Source.Declaration) := do
   match d.words with
+  | "foreign" :: _ =>
+    let decl ← d.mapCallback fun target => do
+      let target := calls.nominals.shadow d.procedure.get!.name |>.call target
+      let resolved := (calls.memberTarget? target).getD target
+      if let some error := calls.privateReason? resolved then d.header.problem error
+      return resolved
+    return #[decl]
   | ["impl",name,receiver] => bindImpl calls d name receiver
   | ["dynamic",spec,receiver] =>
     let (name,args) ← qualifiedApplication spec

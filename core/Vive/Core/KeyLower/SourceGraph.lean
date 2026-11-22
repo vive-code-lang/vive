@@ -20,7 +20,7 @@ def keyOperand? : Instr → Option (Keys.Kind × Nat)
 /-- Checked value inputs already have their private copy slots and entry copies. -/
 def reusableBody (p : Checked) (proc : CheckedProc) : Bool :=
   let d := proc.decl
-  d.params.isEmpty && d.byteMap.isNone && d.tabulate.isNone &&
+  d.params.isEmpty && d.callback.all (·.2.isEmpty) && d.byteMap.isNone && d.tabulate.isNone &&
     !proc.code.any fun ins => (keyOperand? ins).isSome || match ins with
       | .step (.call n ..) .. => (p.methods.lookup n).isSome
       | _ => false

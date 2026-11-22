@@ -1,0 +1,19 @@
+record Row repr C key:word grade:i16 derive copy forget
+private record Bias n:word
+
+private fn weigh(state:ref<Bias>, row:ref<Row>, weights:slice<word>) -> value:word
+  let first:ref<word>
+  slice.get(first,weights,0)?
+  let w:word
+  ref.word(w,first)
+  return state.n +% row.key *% w
+
+extern c noescape apply(state:ref<Bias>) -> value:word = call_weigh via weigh
+
+fn weighted(n:word) -> value:word
+  let bias:Bias = Bias(n)
+  on fail
+    drop(bias)
+    fail
+  value = apply(&bias)?
+  drop(bias)

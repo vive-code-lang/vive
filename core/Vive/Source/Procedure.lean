@@ -8,6 +8,7 @@ structure ForeignBinding where
   procedure : Procedure
   symbol : String
   mode : Core.ForeignMode
+  callback : Option String
 
 /-- Bind the C symbol to the procedure frame used by ordinary callers. -/
 def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding := do
@@ -20,12 +21,24 @@ def Declaration.foreignBinding (d : Declaration) : Except String ForeignBinding 
     | _ => d.header.problem "expected a trusted nounwind foreign contract"
   let "proc" :: name :: "c" :: symbol :: sig := words |
     d.header.problem "expected proc NAME c SYMBOL followed by a frame signature"
+  let (callback,sig) := match sig with
+    | "via" :: target :: rest => (some target,rest)
+    | rest => (none,rest)
   let procedure ← match d.procedure with
     | some p => pure p
     | none => do
       let frame ← (Signature.parse sig).mapError fun msg => s!"{d.header.location}: {name}: {msg}"
       pure ⟨name,frame,false⟩
-  return ⟨procedure,symbol,mode⟩
+  return ⟨procedure,symbol,mode,callback⟩
+
+/-- A provider's callback target belongs to its defining lexical scope. -/
+def Declaration.mapCallback (d : Declaration) (resolve : String → Except String String) : Except String Declaration := do
+  if d.words.head? != some "foreign" then return d
+  let words := d.header.words
+  let i := words.idxOf "proc" + 4
+  unless words[i]? == some "via" do return d
+  let target ← resolve words[i+1]!
+  return {d with header := {d.header with content := .text (words.set (i+1) target)}}
 
 /-- The header index and body loader parse the same physical declaration. -/
 def Declaration.parseProcedure (d : Declaration) : Except String Procedure := do
@@ -53,6 +66,7 @@ def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration 
 
 def Declaration.frameWords (d : Declaration) : List String :=
   match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
+  | "c" :: _ :: "via" :: _ :: frame => frame
   | "c" :: _ :: frame => frame
   | frame => frame
 

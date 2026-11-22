@@ -1,0 +1,66 @@
+"""Send checked Vive closures and borrowed payloads through real C providers."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+BIN = CORE / ".lake/build/bin"
+
+
+def main(work):
+    lines = HERE / "lines.vive"
+    for file, roots in [(lines, ["score", "cancel"]), (HERE / "typed.vive", ["weighted"])]:
+        request = [BIN / "nativeC", "export-many", "--interface", work / "api.json", file, work]
+        for root in roots:
+            request += [root, "vive_" + root]
+        denied = subprocess.run(request, text=True, capture_output=True)
+        assert denied.returncode == 1 and "requires host trust" in denied.stderr, denied.stderr
+        subprocess.run([*request, "--trust-foreign-module", file], check=True)
+
+    def exercise(*workers):
+        binary = work / "client"
+        subprocess.run([os.getenv("CC", "cc"), "-O2", "-std=c11", "-I", CORE / "runtime", "-I", work,
+                        HERE / "client.c", work / "vive_weighted.c", *workers, "-o", binary], check=True)
+        subprocess.run([binary], check=True)
+
+    exercise(work / "vive_score.c", work / "vive_cancel.c")
+
+    # Use the same C client after the package linker has renamed the callbacks.
+    (work / "lines.vive").write_text(lines.read_text())
+    (work / "vive.toml").write_text("""[package]
+name = "lines"
+version = "1"
+[[module]]
+name = "lines"
+surface = ["lines.vive"]
+[exports]
+"lines.score" = "vive_score"
+"lines.cancel" = "vive_cancel"
+[native]
+trust = ["lines@1/lines.vive"]
+""")
+    archive = work / "lines.a"
+    subprocess.run([sys.executable, "-S", CORE.parent / "vive", "package", "build", work,
+                    "--cache", work / "cache", "--kind", "static", "-o", archive],
+                   stdout=subprocess.DEVNULL, check=True)
+    exercise(archive)
+
+    path = work / "bad.vive"
+    for old, new, reason in [
+        ("c noescape", "c", "requires a noescape provider"),
+        ("Visitor.line<C>", "Visitor.line<word>", "must match"),
+        ("line(edit self", "line(take self", "retain its context"),
+        ("weight:word", "weight:bytes@part", "remain live on both exits"),
+    ]:
+        path.write_text(lines.read_text().replace(old,new))
+        bad = subprocess.run([BIN / "vive", "check", path], capture_output=True, text=True)
+        assert bad.returncode == 1 and reason in bad.stderr, bad.stderr
+    print("Scoped callback, repeated edits, refusal, fault and borrowed typed C payloads passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        main(Path(tmp).resolve())

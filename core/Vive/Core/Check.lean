@@ -76,6 +76,14 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   for d in localScope.procs do
     if d.floatFamily then
       for body in ← Check.floatImplementations scope d do bodies := body :: bodies
+    else if let some (name,types) := d.callback then
+      let target ← atSource d.location (scope.resolve d.origin name "callback")
+      let types ← if !types.isEmpty || target.params.isEmpty then pure types else do
+        let some actual := d.args.head? | throw "missing callback context"
+        let some formal := target.args.head? | throw "missing callback receiver"
+        let bindings ← inferCallBinding name [] formal.ty actual.ty
+        inferredCallTypes name target.params bindings
+      bodies := {d with callback := some (target.name,types)} :: bodies
     else if let some spec := d.byteMap then
       let mapper ← atSource d.location (scope.resolve d.origin spec.mapper "map procedure")
       bodies := { d with byteMap := some { spec with mapper := mapper.name } } :: bodies
@@ -94,6 +102,10 @@ private def prepareBindings (p : Program) (rechecking : Bool)
   let callees := Std.HashMap.ofList (p.procs.map fun q => (q.name,q))
   let resolved := localBodies.map fun d => show Result (Proc × Array Instr × Proc) from do
     if d.nativeLeaf.isSome || d.isMethod then
+      if let some (n,ts) := d.callback then
+        if let some target := methods.target? n ts then
+          let d := {d with callback := some (target,[])}
+          return (d,#[],d)
       return (d, #[], d)
     let d ← Check.dispatch bodyCalls d
     let (d, matchResults) ← matchCalls p.records bodyCalls d

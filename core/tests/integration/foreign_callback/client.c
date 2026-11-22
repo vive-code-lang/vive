@@ -1,0 +1,41 @@
+#include "vive_score.abi.h"
+#include "vive_score.providers.h"
+#include "vive_cancel.abi.h"
+#include "vive_weighted.abi.h"
+#include "vive_weighted.providers.h"
+#include <assert.h>
+
+// Each borrowed window lies in the original input and expires on return.
+bool visit_lines(bool (*line)(void *, const uint8_t *, size_t, uint64_t *),
+                 void *ctx, const uint8_t *data, size_t len, uint64_t *total) {
+    *total = 0;
+    for (size_t start = 0, end = 0; end < len; ++end) {
+        if (data[end] != '\n' && end + 1 != len) continue;
+        size_t count = end - start + (data[end] != '\n');
+        uint64_t weight = UINT64_MAX;
+        if (!line(ctx, data + start, count, &weight)) {
+            assert(weight == UINT64_MAX);
+            return false;
+        }
+        *total += weight;
+        start = end + 1;
+    }
+    return true;
+}
+
+bool call_weigh(bool (*visit)(void *, const vv_obj_Row *, const uint64_t *, size_t, uint64_t *),
+                void *ctx, uint64_t *result) {
+    vv_obj_Row row = {.field_key = 7, .field_grade = -2};
+    uint64_t weights[] = { 3, 1 };
+    return visit(ctx, &row, weights, 2, result);
+}
+
+int main(void) {
+    const uint8_t data[] = "a\nbb\nccc";
+    uint64_t result = 99;
+    assert(!vive_cancel(data, 8, &result) && result == 99);
+    assert(!vive_score(data, 8, 2, &result) && result == 99);
+    assert(vive_score(data, 8, 3, &result) && result == 17);
+    assert(vive_score(data, 0, 0, &result) && result == 0);
+    assert(vive_weighted(21, &result) && result == 42);
+}

@@ -12,7 +12,7 @@ namespace Vive.Core
 namespace Native
 
 private def usesGeneratedSymbol (frames : Frames) (w : Optimizer.Workers.Frame) (base symbol : String) : Bool := Id.run do
-  if symbol == base then return true
+  if symbol == base || (w.proc.decl.callback.isSome && symbol == base ++ "_callback") then return true
   if symbol == base ++ "_fp_expr" then
     return match w.proc.decl.nativeLeaf with
       | some (.ambient (.expressionCall ..)) | some (.ambient (.expressionGroup ..)) => true
@@ -47,7 +47,13 @@ def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (Strin
           l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
           (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
-      let shape ← proc.decl.args.mapM (fun s => Foreign.checkedParam proc.decl s p.records)
+      let param := fun s => Foreign.checkedParam proc.decl s p.records
+      let shape ← match proc.decl.callback with
+        | none => proc.decl.args.mapM param
+        | some (name,_) => do
+          let cb ← p.procedure name
+          let fields := cb.decl.args.tail!.map fun s => (s.ty,s.live)
+          pure (Foreign.Param.callback fields :: (← proc.decl.args.tail!.mapM param))
       if let some prior := shapes.lookup symbol then
         unless prior == shape do
           throw s!"foreign C symbol '{symbol}' has incompatible foreign parameter types"

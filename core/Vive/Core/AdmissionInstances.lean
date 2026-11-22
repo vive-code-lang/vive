@@ -137,8 +137,14 @@ def instantiate (dispatch : Dispatch) (proc : CheckedProc)
   let d := proc.decl
   let bindings := d.params.zip inst.types
   let concrete := fun (slot : Slot) => {slot with ty := slot.ty.subst bindings}
+  let callback := d.callback.map fun (name,types) =>
+    let actual := ProcInstance.ofCall name types bindings
+    let selected := (dispatch.methods.select actual).toOption.getD actual
+    match dispatch.names.lookup selected with
+    | some n => (n,[])
+    | none => (selected.name,selected.types)
   let decl := {d with
-    name := symbol, params := [], keyParams := [], orderParams := []
+    name := symbol, callback, params := [], keyParams := [], orderParams := []
     args := d.args.map concrete, locals := d.locals.map concrete}
   let implicitForgets := proc.implicitForgets.map fun (pc, ty) => (pc, ty.subst bindings)
   bindCalls dispatch bindings {proc with decl, implicitForgets}

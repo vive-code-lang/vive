@@ -24,9 +24,16 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
   let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements p q
   let forgets := q.implicitForgets.map fun (pc,ty) =>
     ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
-  let uses := declared q.decl ++ (forgets ++ parallel) ++ sites.flatMap (Site.uses q p)
+  let mut uses := declared q.decl ++ (forgets ++ parallel) ++ sites.flatMap (Site.uses q p)
+  let mut calls := sites.filterMap (Site.call q)
+  if let some (name,types) := q.decl.callback then
+    if (p.methods.lookup name).any (!·.hasDefault) then
+      uses := ⟨.binding name types,q.decl.location,.call name,none⟩ :: uses
+    unless types.isEmpty do
+      let bindings := ctx.procs[name]!.decl.params.zip types
+      calls := (name,⟨q.decl.name,q.decl.location,bindings⟩) :: calls
   let facts ← uses.mapM (reduce ctx q.decl.name)
-  return ⟨facts.flatten, sites.filterMap (Site.call q)⟩
+  return ⟨facts.flatten,calls⟩
 
 private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport
 

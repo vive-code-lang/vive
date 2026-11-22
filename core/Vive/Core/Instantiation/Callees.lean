@@ -7,9 +7,10 @@ namespace Vive.Core
 def CheckedProc.reachableMask (p : CheckedProc) : Result (Array Bool) :=
   p.graph.flow.get.map (·.live)
 
-/-- Foreign and abstract declarations expose no executable call sites. -/
+/-- A foreign driver has no Vive instructions. Its scoped callback still
+    contributes a call edge for specialization, fault effects and linkage. -/
 private def CheckedProc.bodyFlow (p : CheckedProc) : Result ProcFlow :=
-  if p.decl.nativeLeaf.isSome || p.decl.isMethod then .ok ⟨#[], [], p.code.isEmpty⟩
+  if p.decl.nativeLeaf.isSome || p.decl.isMethod then .ok ⟨#[], p.decl.callback.toList, p.code.isEmpty⟩
   else p.graph.flow.get
 
 @[inline] def CheckedProc.filterMapReachable (p : CheckedProc) (select : Instr → Nat → Option α) :

@@ -59,6 +59,7 @@ private def Checked.restrictionGraph (p : Checked) (workers : Bool) : Result Res
       if !workers && worker.mayFault then direct := d.name :: direct
       if workers && !worker.workerSafe then direct := d.name :: direct
     else if workers && d.nativeLeaf.isSome && !d.threadSafeForeign then direct := d.name :: direct
+    if let some (name,_) := d.callback then edges := (d.name,name) :: edges
     if let some bindings := p.methods.lookup d.name then
       if !bindings.hasDefault && bindings.targets.isEmpty && bindings.receivers.isEmpty then openMethods := d.name :: openMethods
       for target in bindings.targets.map Prod.snd ++ bindings.receivers.map Prod.snd do

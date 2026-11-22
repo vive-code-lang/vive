@@ -18,7 +18,11 @@ def clone (p : Checked) (named : List (ProcInstance × String)) (nameAt : Nat �
   if d.nativeLeaf.isSome then
     -- A linked worker already implements the public value-argument convention.
     -- Rechecking the concrete frame must not generate entry copies for it.
-    return { d with name := ownName, params := [], args := d.args.map concrete, valueInputs := [] }
+    let callback ← d.callback.mapM fun (name,types) => do
+      let target ← p.selectMethod (ProcInstance.ofCall name types bindings)
+      let some symbol := named.lookup target | throw s!"missing callback instance '{name}'"
+      return (symbol,[])
+    return {d with name := ownName, params := [], args := d.args.map concrete, valueInputs := [], callback}
   -- The checker elaborates a map body from its declaration after linking the mapper.
   if let some spec := d.byteMap then
     let mapper := match named.lookup ⟨spec.mapper, []⟩ with

@@ -1,0 +1,28 @@
+module lines;
+
+interface Visitor {
+    fn line(edit self:Self, part:bytes) -> weight:word;
+}
+
+extern c noescape walk<C>(edit visitor:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>;
+
+pub fn score(data:bytes, limit:word) -> result:word {
+    let rows:word = 0;
+    let measure:Visitor = fn {
+        guard part.len <= limit;
+        rows = rows +% 1;
+        return part.len *% rows;
+    };
+    on fail { drop(measure); fail; }
+    let total = walk(edit measure, data)?;
+    result = total +% measure.rows;
+    drop(measure);
+}
+
+pub fn cancel(data:bytes) -> result:word {
+    let stop:Visitor = fn { fault(); };
+    on fail { drop(stop); return 1; }
+    let total = walk(edit stop, data)?;
+    drop(stop);
+    return total;
+}

@@ -72,6 +72,16 @@ def privateReason? (s : Callables) (name : String) : Option String := do
         "Use 'pub extern c' to export the binding or expose a public wrapper in the declaring module.")
     else some (Source.privateMemberMessage "procedure" stem location)
 
+def memberTarget? (s : Callables) (name : String) : Option String := do
+  if name.contains '.' then
+    let stem := (name.splitOn "<").head!
+    let parts := stem.splitOn "."
+    let member := parts.getLast!
+    let flat := String.intercalate "." parts.dropLast ++ "_" ++ member
+    if (s.find? flat).any (fun c => c.frame.member.any (·.1 == member)) then
+      return flat ++ name.drop stem.length
+  none
+
 def lookup (s : Callables) (target : String) : Except String (Option Callable) := do
   if !target.contains '<' then return s.find? target
   let (name,args) ← qualifiedApplication target

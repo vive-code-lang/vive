@@ -346,7 +346,8 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
       let header := prepared.headers[number]!
       let header := {header with declaration := interface.calls.nominals.declaration header.declaration}
       if header.declaration.words.head? == some "foreign" then
-        result := {result with declarations := result.declarations.push header.declaration}
+        let ds ← Surface.Frame.Interface.elaborate interface.calls header.declaration
+        result := {result with declarations := result.declarations ++ ds}
         continue
       let start := pos
       let first := number + 1

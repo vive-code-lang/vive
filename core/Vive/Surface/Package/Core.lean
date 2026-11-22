@@ -139,6 +139,10 @@ def linkCore (ctx : Names) (unit : Source.Module) : Result Source.Module := do
       return (← ctx.resolve ((Site.atPosition line.number line.column).token name)).text
     return {line with content}
   let ds ← unit.declarations.mapM fun d => do
+    let d ← d.mapCallback fun spec => do
+      let n := Source.Targets.name spec
+      if localNames.contains n then return spec
+      return (← ctx.resolve ((Site.atPosition d.header.number d.header.column).token n)).text ++ spec.drop n.length
     let body ← d.body.mapM calls
     if let some p := d.procedure then
       if d.isPrivate && !ctx.privateNames.contains p.name then return {d with body}

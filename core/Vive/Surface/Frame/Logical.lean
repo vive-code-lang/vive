@@ -214,9 +214,14 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
   if tokens[0]!.text == "extern" then
     let site := tokens[0]!
     unless tokens[1]!.text == "c" do failAt path site.toSite "S_SIGNATURE" "expected extern c"
-    let binding := tokens.size-3
-    unless tokens[binding]!.text == "=" && Identifier.valid tokens[binding+1]!.text do
+    let some binding := tokens.findIdx? (·.text == "=") |
       failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
+    unless Identifier.valid tokens[binding+1]!.text do
+      failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
+    let callback ← if binding+3 == tokens.size then pure [] else do
+      let read := Surface.expect "via" *> parseWord ["<eof>"]
+      let (target,_) ← Pass.finish read {path,tokens,pos := binding+2}
+      pure ["via",target]
     let mode := if Identifier.valid tokens[3]!.text then tokens[2]!.text else ""
     let (start, contract) := match mode with
       | "noescape" => (3, ["nounwind", mode])
@@ -226,7 +231,7 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
         else (3, [mode, "nounwind"])
       | "transfer" => (3, [mode, "nounwind"])
       | _ => (2, ["nounwind"])
-    provider := some (contract, tokens[binding+1]!.text)
+    provider := some (contract, tokens[binding+1]!.text, callback)
     tokens := #[site.toSite.token "fn"] ++
       tokens.extract start binding ++ #[tokens.back!]
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
@@ -238,11 +243,11 @@ def parseTokens (path : String) (file : Option String) (input : Array Token)
     let name := tokens[i-1]!
     tokens := tokens.set! (i-1) {name with text := qualifier ++ name.text}
   let h := (← Pass.finish (parseHeader file defaults) {path,tokens := signaturePlaces tokens}).1
-  let some (contract, externalName) := provider | return h
+  let some (contract, externalName, callback) := provider | return h
   let proc := h.declaration.procedure.get!
   if proc.cold || !h.expression.isEmpty then
     failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
-  let words := visibility ++ ["foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
+  let words := visibility ++ ["foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++ callback ++
     h.declaration.header.words.drop 2
   return {h with declaration := {h.declaration with header := {h.declaration.header with content := .text words}}}
 

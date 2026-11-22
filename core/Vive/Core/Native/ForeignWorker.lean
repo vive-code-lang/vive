@@ -1,6 +1,6 @@
 import Vive.Core.Foreign.SlotEffects
 import Vive.Core.Native.CSignatures
-import Vive.Core.Native.Emitter
+import Vive.Core.Native.Callback
 
 /-! Render trusted foreign providers with the selected native worker calling convention. -/
 namespace Vive.Core.Native
@@ -12,10 +12,13 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let arg := fun (i : Nat) => stem ++ toString i
   let out := fun (i : Nat) => stem ++ "out" ++ toString i
   let status := stem ++ "status"
+  let cb := (e.proc.decl.callback.map fun (name,_) =>
+    e.callbackAdapter name stem (arg 0)).getD {}
   let shape := fun s => Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
-    if s.ty.isByteView || (s.ty matches .slice _) then
+    if i == 0 && !cb.arguments.isEmpty then cb.arguments
+    else if s.ty.isByteView || (s.ty matches .slice _) then
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
       [view ++ "data", view ++ "len"]
     else [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]
@@ -24,12 +27,12 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
     | .recordOut fields => fields.zipIdx.map fun (name,n) =>
       s!"    {arg i}->f{n} = {out i}.{foreignField name n};"
     | _ => ["    *" ++ arg i ++ " = " ++ out i ++ ";"]
-  return prototype ++ " {\n" ++ String.intercalate "\n"
+  return cb.definition ++ prototype ++ " {\n" ++ String.intercalate "\n"
     (["  /* Trusted ABI, exit occupancy and nounwind; no foreign semantics are proved. */"] ++ temps ++
      (if e.fpEnvironment then ["  vv_ieee_control " ++ stem ++ "env = vv_ieee_save();"] else []) ++
-     ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
+     cb.setup ++ ["  bool " ++ status ++ " = " ++ symbol ++ "(" ++ String.intercalate ", " actuals ++ ");"] ++
      (if e.fpEnvironment then ["  vv_ieee_restore(" ++ stem ++ "env);"] else []) ++
-     ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
+     cb.fault ++ ["  if (" ++ status ++ ") {"] ++ copies true ++ ["  } else {"] ++
      copies false ++ ["  }", "  return " ++ status ++ ";", "}"])
 
 end Vive.Core.Native

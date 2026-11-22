@@ -9,6 +9,7 @@ inductive Param where
   | objectIn (ty : Ty) | objectOut (ty : Ty)
   | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
+  | callback (slots : List (Ty × Bool))
   deriving BEq, Repr
 
 def Param.objectType? : Param → Option Ty
@@ -36,5 +37,12 @@ def param (s : Slot) (recordResult : Option (List String) := none) : Param :=
   | .ref e, _ => .objectRef e
   | .slice e, _ => .objectSlice e
   | ty, _ => if s.live then .objectIn ty else .objectOut ty
+
+def callbackParams (slots : List (Ty × Bool)) : List Param :=
+  slots.map fun (ty,live) => param {name := "",ty,live}
+
+def Param.objectTypes : Param → List Ty
+  | .callback slots => (callbackParams slots).filterMap Param.objectType?
+  | p => p.objectType?.toList
 
 end Vive.Core.Foreign

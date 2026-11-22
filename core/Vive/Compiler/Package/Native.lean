@@ -45,6 +45,7 @@ private def rename (q : CheckedProc) (names : Std.HashMap String String)
   let change := fun n => names.getD n n
   let decl := {q.decl with
     name := change q.decl.name
+    callback := q.decl.callback.map fun (n,ts) => (change n,ts)
     byteMap := q.decl.byteMap.map fun m => {m with mapper := change m.mapper}}
   let code := q.code.map fun
     | .step (.call n ts args ws) yes no => .step (.call (change n) ts args ws) yes no
