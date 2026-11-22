@@ -1,13 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Statements
 import Lean.Data.Json.Parser
 
 namespace Vive.Surface.Frame
 
 def Declaration.lower (d : Declaration) (path : String) (file : Option String) : Except String Source.Declaration := do
-  Frame.lower path file {header := d.header, procedure := some d.procedure} d.body
+  return (← Frame.lower path file {header := d.header, procedure := some d.procedure} d.body)[0]!
 
 private def trivia (s : String) (pos : String.Pos) : String.Pos := Id.run do
   let mut p := pos

@@ -101,13 +101,15 @@ private def readFrameModule (path source : String) (file : Option String) :
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
     Except String Module := do
   let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
-  let declarations ← p.unit.declarations.mapM fun d => do
-    let some body := p.bodies[(d.header.number,d.header.column)]? | return d
-    Surface.Frame.lower path p.unit.file d body.tokens body.logical (shapes := env.shapes)
-      (calls := env.calls) (tables := env.tables)
-  let mut expanded := #[]
-  for d in declarations do expanded := expanded ++ (← Surface.Frame.Interface.elaborate env.calls d)
-  return {p.unit with declarations := expanded}
+  let mut declarations := #[]
+  for d in p.unit.declarations do
+    let group ← match p.bodies[(d.header.number,d.header.column)]? with
+      | none => Surface.Frame.Interface.elaborate env.calls d
+      | some body =>
+        Surface.Frame.lower path p.unit.file d body.tokens body.logical
+          (shapes := env.shapes) (calls := env.calls) (tables := env.tables)
+    declarations := declarations ++ group
+  return {p.unit with declarations}
 
 private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
     (overlays : Std.HashMap Nat Surface.Frame.PlaceTypes) (line : Nat) : Surface.Frame.PlaceTypes :=
@@ -305,8 +307,8 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
         let mut d := decl
         if physical then
           let tokens ← Surface.lexFrame path body firstLine
-          d ← Surface.Frame.lower path file d tokens
-            (shapes := shapes) (calls := interface.calls) (tables := tables)
+          d := (← Surface.Frame.lower path file d tokens
+            (shapes := shapes) (calls := interface.calls) (tables := tables))[0]!
         else structured := structured.push (result.declarations.size,dest,firstLine,body)
         result := { result with declarations := result.declarations.push d }
         current := none
@@ -347,8 +349,8 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic tables qualifier
-      result := {result with declarations := result.declarations.push d}
+      let group ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic tables qualifier
+      result := {result with declarations := result.declarations ++ group}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then
       ["|", ((slice.trimLeft.drop 1).trimLeft).toString]

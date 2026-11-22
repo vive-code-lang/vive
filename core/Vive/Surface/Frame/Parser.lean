@@ -49,7 +49,18 @@ structure PlaceTypes where
 
 def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.defaultType
 
+/-- A lexical closure fixes the actual captured places at its declaration,
+    even when later scopes shadow their names. -/
+structure LocalCall where
+  target : String
+  actuals : List (String × CallMode)
+  deriving Inhabited
+
 structure State where
+  localCalls : Std.HashMap String LocalCall := {}
+  helpers : Array Source.Declaration := #[]
+  outer : Std.HashSet String := {}
+  captures : Std.HashMap String CallMode := {}
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
   missingCalls : Std.HashSet String := {}
@@ -115,7 +126,39 @@ private def failureTarget : Compile (Option String) := do
     return some label
   return none
 
-private def append (site : Site) (content : Source.Instruction) : Compile Unit :=
+/-- Repeated uses can strengthen a shared capture to exclusive access or
+    ownership. Only places resolved in the enclosing lexical scope participate. -/
+def captureUse (n : String) (mode : CallMode) : Compile Unit := do
+  let st ← get
+  unless st.outer.contains n do return
+  let previous := st.captures[n]?
+  let mode := if mode == .take || previous == some .take then CallMode.take
+    else if mode == .edit || previous == some .edit then .edit else .read
+  if previous != some mode then
+    modify fun s => {s with captures := s.captures.insert n mode}
+
+private def captureOperands (ins : Source.Instruction) : Compile Unit := do
+  match ins with
+  | .invoke call =>
+    let target := (call.target.splitOn "<").head!
+    if let some c := (← get).calls.find? target then
+      for (f,n) in c.frame.formals.zip (call.binding.operands.getD []) do
+        captureUse n (c.mode f)
+    if let some fn := (← get).localCalls[call.target]? then
+      for (n,mode) in fn.actuals do captureUse n mode
+  | .text ("drop" :: n :: _) | .text ("clear" :: n :: _) | .text ("move" :: n :: _) =>
+    captureUse n .take
+  | .text ("pack" :: _ :: args) | .text ("inject" :: _ :: _ :: args) =>
+    for n in args do captureUse n .take
+  | _ => pure ()
+
+private def append (site : Site) (content : Source.Instruction) : Compile Unit := do
+  unless (← get).outer.isEmpty do captureOperands content
+  let mut content := content
+  if let .invoke call := content then
+    if let some closure := (← get).localCalls[call.target]? then
+      let actuals := call.binding.operands.getD [] ++ closure.actuals.map Prod.fst
+      content := .invoke {call with target := closure.target, binding := {call.binding with operands := some actuals}}
   modify fun s => {s with lines := s.lines.push ⟨site.line,content,s.file,site.column⟩}
 
 def emitCall (site : Site) (target : String) (args : List String) (edge : Core.Check.Continuation) : Compile Unit := do
@@ -167,7 +210,11 @@ def declare (name : Token) (ty : String) : Compile String := do
     cursor := {s.cursor with placeNames := s.cursor.placeNames.insert name.text}}
   return n
 
-def resolve (name : String) : Compile String := return (← get).bindings.getD name name
+def resolve (name : String) : Compile String := do
+  let st ← get
+  let n := st.bindings.getD name name
+  unless st.outer.isEmpty do captureUse n .read
+  return n
 
 def declarationSite (d : Source.Line) : Compile String := do
   let path := d.file.getD (← get).cursor.path
@@ -183,6 +230,7 @@ def writablePlace (n : Token) (action := "assignment") : Compile String := do
   let place ← resolve n.text
   if let some why ← readOnlyReason? place then
     syntaxP <| Surface.parseError n "S_EFFECT" s!"{action} requires an edit parameter. {why}"
+  unless (← get).outer.isEmpty do captureUse place .edit
   return place
 
 /-- An implicit assignment names one place throughout the procedure. A lexical
@@ -218,6 +266,7 @@ def hasCall (name : String) : Compile Bool := do
     module. Preserve explicit type arguments and already qualified targets. -/
 def callTarget (name : String) : Compile String := do
   let st ← get
+  if st.localCalls.contains name then return name
   let name := st.calls.nominals.call name
   if name.contains '.' then
     let stem := (name.splitOn "<").head!
@@ -248,11 +297,11 @@ def lookupCall (t : Token) : Compile (Option Callable) := do
     return none
 
 def withScope (action : Compile α) : Compile α := do
-  let {bindings,scope,nested,recoveryLabel,cursor := {placeNames,..},..} ← get
+  let {bindings,scope,nested,recoveryLabel,calls,localCalls,cursor := {placeNames,..},..} ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
   modify fun s => {s with
-    bindings, scope, nested, recoveryLabel
+    bindings, scope, nested, recoveryLabel, calls, localCalls
     cursor := {s.cursor with placeNames}}
   return result
 
@@ -275,5 +324,19 @@ def name : Compile Token := do
   return {t with text := s}
 
 def arguments : Compile (List String) := syntaxP parseArguments
+
+def State.procedureBody (s : State) (declaration : Source.Declaration) : Source.Declaration := Id.run do
+  let start := s.cursor.tokens[0]!.toSite
+  let file := s.file
+  let mut lines := #[]
+  if !s.locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: s.locals.toList,file,start.column⟩
+  if s.matchGuards.isEmpty then lines := lines ++ s.lines
+  else
+    for h : i in [:s.lines.size] do
+      if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
+      lines := lines.push s.lines[i]
+  return {declaration with
+    body := lines
+    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
 
 end Vive.Surface.Frame

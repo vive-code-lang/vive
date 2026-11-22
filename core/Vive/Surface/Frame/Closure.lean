@@ -1,0 +1,136 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Interface
+import Vive.Surface.Frame.Declaration
+
+/-! Closure conversion for logical bodies. Resolve free names while elaborating
+    the body with its own lexical scopes. Only used places become arguments.
+    Ordinary Core checking then sees the actual storage on every call edge. -/
+namespace Vive.Surface.Frame.Closure
+
+structure Capture where
+  name : String
+  actual : String
+  ty : String
+  mode : CallMode
+  deriving Inhabited
+
+def starts : Compile Bool := do
+  let mut i := 2
+  if (← peekAt i).text == ":" then
+    while !(["=",";","<eof>"].contains (← peekAt i).text) do i := i+1
+  return (← peekAt i).text == "=" && ((← peekAt (i+1)).text == "fn" ||
+    ((← peekAt (i+1)).text == "move" && (← peekAt (i+2)).text == "fn"))
+
+private def readHeader (name : String) : Compile Logical.Header := do
+  let t ← peek
+  expect "fn"
+  let start := (← get).cursor.pos
+  while !(["{",";","<eof>"].contains (← peek).text) do discard take
+  let st ← get
+  let c := st.cursor
+  let signature := #[t.toSite.token "private",t,t.toSite.token name] ++ c.tokens.extract start c.pos
+  let h ← liftM <| Logical.parseTokens c.path st.file (signature.push ((← peek).toSite.token "<eof>"))
+    (defaults := st.placeTypes)
+  return {h with declaration := st.calls.nominals.declaration h.declaration}
+
+/-- The child inherits lexical bindings, including already lifted closures.
+    A place shadowed by a new formal can still be needed by an older closure.
+    Give such hidden inputs fresh names before lowering either call. -/
+private def body (run : Compile Unit) (h : Logical.Header) (tokens : Array Token) :
+    Compile (State × List Capture) := do
+  let s ← get
+  let sig := h.declaration.procedure.get!.frame
+  let scope := Std.HashSet.ofList (sig.formals.map (·.name))
+  let logical ← liftM <| h.exits s.logical.get!.arithmetic s.logical.get!.qualifier
+  let mut types := Std.HashMap.ofList (sig.formals.map fun f => (f.name,f.type.getD "word"))
+  let mut captures : Array Capture := #[]
+  let mut names : Std.HashMap String String := {}
+  let mut outer : Std.HashSet String := {}
+  let visible := s.cursor.placeNames.union s.cursor.procedureNames
+  for n in visible.toList.mergeSort do
+    if scope.contains n then continue
+    let actual := s.bindings.getD n n
+    let some ty := s.types[actual]? | continue
+    let ty := if ty.isEmpty then "word" else ty
+    types := types.insert n ty
+    outer := outer.insert n
+    names := names.insert actual n
+    captures := captures.push ⟨n,actual,ty,.read⟩
+  let mut localCalls := {}
+  for (f,call) in s.localCalls do
+    let mut args := #[]
+    for (actual,mode) in call.actuals do
+      unless names.contains actual do
+        let n ← freshLabel
+        let ty := s.types.get! actual
+        names := names.insert actual n
+        types := types.insert n ty
+        outer := outer.insert n
+        captures := captures.push ⟨n,actual,ty,.read⟩
+      args := args.push (names.get! actual,mode)
+    localCalls := localCalls.insert f {call with actuals := args.toList}
+  let child : State := {
+    signature := sig, file := s.file, scope, types, outer, localCalls
+    reserved := s.reserved.union outer, logical := some logical, calls := s.calls
+    tables := s.tables, shapes := s.shapes, placeTypes := s.placeTypes
+    cursor := {path := s.cursor.path,tokens,placeNames := scope.union outer,logicalFrame := true}
+  }
+  let (_,compiled) ← liftM <| Pass.finish run child
+  let used := captures.toList.filterMap fun x => compiled.captures[x.name]?.map fun m => {x with mode := m}
+  return (compiled,used)
+
+private def signature (sig : Source.Signature) (captures : List Capture) : Source.Signature :=
+  let fields := captures.map fun x => Source.Field.slot {name := x.name,type := some x.ty,live := true}
+  let retained := (captures.filter (·.mode != .take)).map (·.name)
+  let exit := fun (e : Source.Exit) =>
+    if e.inheritEntry && retained.length == fields.length then e
+    else ⟨false,e.tokens sig.entry ++ retained⟩
+  let readonly := captures.zipIdx.filterMap fun (x,i) =>
+    if x.mode == .read then some (sig.formals.length+i) else none
+  let logical := sig.logical.map fun m => {m with
+    edits := m.edits ++ (captures.filter (·.mode == .edit)).map (·.name)
+    consumed := m.consumed ++ (captures.filter (·.mode == .take)).map (·.name)}
+  {sig with entry := sig.entry ++ fields, ok := exit sig.ok, err := exit sig.err,
+            requiredReadOnly := sig.requiredReadOnly ++ readonly, logical}
+
+private def lexical (t : Token) (target : String) (c : Callable) (captures : List Capture)
+    (moveAll : Bool) : Compile Unit := do
+  let mut actuals := #[]
+  for cap in captures do
+    let actual ← if cap.mode == .take || moveAll then do
+        let dst ← freshSlot cap.ty
+        emit t.toSite ["move",cap.actual,dst]
+        pure dst
+      else pure cap.actual
+    actuals := actuals.push (actual,cap.mode)
+  modify fun s => {s with
+    scope := s.scope.insert t.text
+    calls := s.calls.insert t.text c
+    localCalls := s.localCalls.insert t.text ⟨target,actuals.toList⟩}
+
+def read (run : Compile Unit) : Compile Unit := do
+  expect "let"
+  let t ← name
+  let parent ← get
+  if parent.scope.contains t.text then problem t s!"duplicate local '{t.text}'"
+  expect "="
+  let moveAll ← accept "move"
+  let words := parent.logical.get!.declaration.words
+  let owner := words[words.idxOf "proc" + 1]!
+  let declared ← liftM <| Core.declaredProc owner
+  let stem := "_closure_" ++ Identifier.component declared.name ++ "_" ++ toString parent.helpers.size
+  let worker := stem ++ owner.drop declared.name.length
+  let target := if declared.params.isEmpty then stem else stem ++ "<" ++ String.intercalate "," declared.params ++ ">"
+  let h ← readHeader worker
+  let tokens ← if h.expression.isEmpty then syntaxP <| bracedBody t.text
+    else liftM <| h.expressionBody parent.cursor.path
+  discard <| accept ";"
+  let (compiled,captures) ← body run h tokens
+  let decl := h.declaration
+  let (_,c) ← liftM <| Callable.ofProcedure decl.header decl.procedure.get!
+  let lifted := Source.Declaration.worker decl.header worker (signature c.frame captures) #[]
+  let generated := compiled.procedureBody lifted
+  modify fun s => {s with helpers := (s.helpers.push generated) ++ compiled.helpers}
+  lexical t target {c with typeParams := []} captures moveAll
+
+end Vive.Surface.Frame.Closure

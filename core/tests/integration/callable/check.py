@@ -42,7 +42,21 @@ def reject(work, source, reason):
     assert proc.returncode == 1 and reason in proc.stderr, proc.stderr
 
 
+def closures(work):
+    fixture = HERE / "closure.vive"
+    compare(work, fixture, "sum", [((1, 2), 45), ((2**64 - 1, 3), 37)])
+    compare(work, fixture, "run_job", [((42,), 42)])
+    compare(work, fixture, "borrowed", [((17,), 17)])
+    source = fixture.read_text()
+    reject(work, source.replace("return finish()?;", "finish()?; return finish()?;"),
+           "not definitely live")
+    reject(work, source.replace("count = count +% x;", "seed = seed +% x;"), "requires edit")
+    reject(work, source.replace("ref.word(result,current);", "with move task {} ref.word(result,current);"),
+           "live read span or reference")
+
+
 def main(work):
+    closures(work)
     high = 2**64 - 1
     compare(work, SOURCE, "static_fold", [((17, 25), 42), ((high, 1), None)])
     compare(work, SOURCE, "dynamic_fold", [
@@ -62,7 +76,7 @@ def main(work):
            "live read span or reference")
     reject(work, source[:source.index("impl Accumulate for Largest")] + source[source.index("private dynamic"):],
            "no implementation")
-    print("Static and dynamic reductions, borrowed results, refusal and implementation checks passed")
+    print("Lexical closures, static and dynamic reductions, borrowed results, refusal and implementation checks passed")
 
 
 if __name__ == "__main__":

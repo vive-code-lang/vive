@@ -1,0 +1,43 @@
+module closure;
+
+pub fn sum(seed:word, n:word) -> result:word {
+    let count:word = seed;
+    let add = fn(x:word) -> value:word {
+        count = count +% x;
+        return count;
+    };
+    let twice = fn(count:word) -> value:word {
+        let partial = add(count)?;
+        return add(partial)?;
+    };
+    let bias = fn() -> value:word { return count +% seed; };
+    {
+        let count:word = 9;
+        twice(count)?;
+    }
+    return add(n)? +% bias()?;
+}
+
+resource Job { sequence:word; }
+
+pub fn run_job(n:word) -> result:word {
+    let job:Job = Job(n);
+    let finish = fn() -> value:word {
+        with move job {
+            return job.sequence;
+        }
+    };
+    return finish()?;
+}
+
+pub fn borrowed(n:word) -> result:word {
+    let task:Job = Job(n);
+    let view:ref<Job> = &task;
+    let read_job = fn() -> current:ref<word>@view {
+        return &view.sequence;
+    };
+    let current = read_job()?;
+    ref.word(result,current);
+    drop(current);
+    with move task { }
+}

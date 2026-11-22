@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frame.Statements
+import Vive.Surface.Frame.Parser
 import Vive.Surface.Frame.Family
 
 namespace Vive.Surface.Frame.Logical
@@ -415,6 +415,7 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     let assigned := line[1]?.any (fun t => ["=",":="].contains t.text) || line[2]?.any (·.text == "=")
     let indented := i < tokens.size - 1 && tokens[i]!.column > first.column
     let pending := (!assigned && ["if","else","while","for","with","match","retry","repeat"].contains first.text && !(first.text == "match" && line[1]?.any (·.text == "(")) && line.back!.text != ":") || arm == some (line.size-1) ||
+      (indented && first.text == "let" && line.any (·.text == "fn")) ||
       (first.text == "on" && line.size == 2 && line.back!.text == "fail")
     if let some recovery := line.findIdx? (·.text == "or") then
       if line[recovery+1]?.any (·.text == "return") && !pending then
@@ -502,20 +503,10 @@ def Header.expressionBody (h : Header) (path : String) : Except String (Array To
     else #[s.token "return"] ++ h.expression
   layout path (← expandStatic path (placeCalls (body.push (s.token "<eof>"))))
 
-def lower (path : String) (file : Option String) (h : Header) (source : String)
-    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
-    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String Source.Declaration := do
-  let procedure := h.declaration.procedure.get!
-  let sig := procedure.frame
-  let logical ← h.exits arithmetic qualifier
-  let tokens ← if h.expression.isEmpty then do
+def Header.body (h : Header) (path source : String) (firstLine : Nat) : Except String (Array Token) := do
+  if h.expression.isEmpty then do
       let tokens ← lexFrame path source firstLine
       layout path (← expandStatic path (placeCalls tokens))
     else h.expressionBody path
-  let groupFormals := sig.entry.flatMap fun field => match field with
-    | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
-    | _ => []
-  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables
 
 end Vive.Surface.Frame.Logical

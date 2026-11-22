@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Expressions
+import Vive.Surface.Frame.Closure
 
 namespace Vive.Surface.Frame
 
@@ -359,6 +360,28 @@ private def procedureStatement? (head : Token) : Compile Bool := do
     expect ";"
   return true
 
+private def compileBody (contents : Compile Unit) : Compile Unit := do
+  let logical := (← get).logical
+  let start := (← peek).toSite
+  if logical.any (fun l => !l.clearFailure.isEmpty) then
+    let label ← freshLabel
+    modify fun s => {s with failureLabel := label}
+  contents; expect "<eof>"
+  if let some l := logical then
+    let last := (← get).lines.back?.bind (·.words.head?)
+    unless last == some "return" || last == some "jump" || last == some "fault" do
+      for n in l.clearSuccess do emit start ["clear",n]
+      emit start ["return","ok"]
+    for (label,opened,target) in (← get).cleanupBodies do
+      emit start [label ++ ":"]
+      for record in opened do emit start record.pack
+      emit start (if target.isEmpty then ["return","err"] else ["jump",target])
+    let st ← get
+    if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
+      emit start [st.failureLabel ++ ":"]
+      for n in l.clearFailure do emit start ["clear",n]
+      emit start ["return","err"]
+
 mutual
   private partial def statement : Compile Unit := do
     let t ← peek
@@ -396,7 +419,9 @@ mutual
     else if t.text == "goto" && next != "(" then
       discard take; let n ← name; expect ";"; emit t.toSite ["jump",n.text]
     else if t.text == "guard" then guardEdges
-    else if t.text == "let" && next != "(" then localPlaces
+    else if t.text == "let" && next != "(" then
+      if logical.isSome && (← Closure.starts) then Closure.read (compileBody contents)
+      else localPlaces
     else if logical.isSome && t.text == "on" && next == "fail" then
       discard take; discard take
       let handler ← recoveryHandler t.toSite statement
@@ -470,6 +495,7 @@ mutual
       unless consume do expect "edit"
       let t ← name
       let root ← resolve t.text
+      captureUse root (if consume then .take else .edit)
       let some ty ← placeType root | problem t "expected a typed record place"
       let st ← get
       let fields ← liftM <| st.shapes.fields ty
@@ -521,7 +547,7 @@ end
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (declaration : Source.Declaration)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String Source.Declaration := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Declaration) := do
   let proc := declaration.procedure.get!
   let calls := {calls with nominals := calls.nominals.shadow proc.name}
   let signature := proc.frame
@@ -529,36 +555,23 @@ def lower (path : String) (file : Option String) (declaration : Source.Declarati
   let scope := Std.HashSet.ofList (formals.map (·.name))
   let types := Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
-  let start := tokens[0]!.toSite
-  let run : Compile Unit := do
-    if logical.any (fun l => !l.clearFailure.isEmpty) then
-      let label ← freshLabel
-      modify fun s => {s with failureLabel := label}
-    contents; expect "<eof>"
-    if let some l := logical then
-      let last := (← get).lines.back?.bind (·.words.head?)
-      unless last == some "return" || last == some "jump" || last == some "fault" do
-        for n in l.clearSuccess do emit start ["clear",n]
-        emit start ["return","ok"]
-      for (label,opened,target) in (← get).cleanupBodies do
-        emit start [label ++ ":"]
-        for record in opened do emit start record.pack
-        emit start (if target.isEmpty then ["return","err"] else ["jump",target])
-      let st ← get
-      if !l.clearFailure.isEmpty && st.lines.any (fun line => line.words.getLast? == some st.failureLabel) then
-        emit start [st.failureLabel ++ ":"]
-        for n in l.clearFailure do emit start ["clear",n]
-        emit start ["return","err"]
-  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes}
-  let mut lines := #[]
-  if !s.locals.isEmpty then lines := lines.push ⟨start.line,"locals" :: s.locals.toList,file,start.column⟩
-  if s.matchGuards.isEmpty then lines := lines ++ s.lines
-  else
-    for h : i in [:s.lines.size] do
-      if let some guardLines := s.matchGuards[i]? then lines := lines ++ guardLines
-      lines := lines.push s.lines[i]
-  return {declaration with
-    body := lines
-    missingCalls? := if s.missingCalls.isEmpty then none else some s.missingCalls.toList}
+  let (_,s) ← Pass.finish (compileBody contents) {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes}
+  return #[s.procedureBody declaration] ++ s.helpers
 
+namespace Logical
+
+def lower (path : String) (file : Option String) (h : Header) (source : String)
+    (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
+    (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) (qualifier := "") : Except String (Array Source.Declaration) := do
+  let procedure := h.declaration.procedure.get!
+  let sig := procedure.frame
+  let logical ← h.exits arithmetic qualifier
+  let tokens ← h.body path source firstLine
+  let groupFormals := sig.entry.flatMap fun field => match field with
+    | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
+    | _ => []
+  Frame.lower path file h.declaration tokens (some logical) shapes calls groupFormals defaults tables
+
+end Logical
 end Vive.Surface.Frame

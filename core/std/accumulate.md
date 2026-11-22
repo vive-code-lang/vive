@@ -63,3 +63,30 @@ do not support this form of dispatch.
 indented declarations, two implementations, overflow refusal and a borrowed
 result. From the repository root run `python3 core/tests/integration/callable/check.py`
 after building `vive` and `nativeC` under `core/`.
+
+## Lexical closures
+
+```vive
+pub fn total(seed:word, delta:word) -> result:word {
+    let count:word = seed;
+    let add = fn(x:word) -> value:word {
+        count = count +% x;
+        return count;
+    };
+    add(delta)?;
+    return add(delta)?;
+}
+```
+
+A local function binds places from its enclosing scope. In this example each
+call edits the same `count`. A read sees the current value. Names bind where
+the function is declared, so shadowing `count` at a call site does not
+redirect the edit. A move, a consuming call or a drop in the body transfers
+that capture at declaration. Such a function consumes the captured place
+and can run once. `move fn` transfers all the used places at declaration.
+
+Lexical calls pass the captured places directly. A reference can be captured
+or returned with its origin, such as `-> value:ref<word>@view`. Core checks
+the returned loan against the original backing and checks the caller's
+authority to edit or consume every capture. A lexical function name is local
+to its block. See [nested calls, moves and loans](../tests/integration/callable/closure.vive).
