@@ -122,7 +122,8 @@ private def bindOwnerView (c : Catalog) (callee : String) (p : Procedure) (env :
 /-- Build the ownership-aware mapping of a checked frame, including acquisition, ordinary
     read/take and transitions returning either a new owner or the original on refusal. -/
 private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : TypeEnv)
-    (owners : Owners) (sig : FunctionType) (explicit retainedPair : Bool) : Except String CallPlan := do
+    (owners : Owners) (sig : FunctionType) (fn : FunctionDecl) (explicit retainedPair : Bool) :
+    Except String CallPlan := do
   if sig.params.zip sig.modes |>.any (fun ((_,ty),mode) => env.isResource ty && mode == .view) then
     return <- bindOwnerView c callee p env owners sig
   let fs := p.formals.toArray
@@ -131,6 +132,7 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
     unless fs.size == 2 && fs.all (fun f => f.entry && f.ok && f.err && f.ty == .buf .word) do
       throw s!"{callee}: two-owner calls require exactly two retained word-buffer formals"
   let mut ownedInputs := #[]
+  let mut wordViews : Array Nat := #[]
   let mut args : Array (String × Core.Ty) := #[]
   for ((n,t),i) in sig.params.zipIdx do
     let carrier ← physical env owners t
@@ -143,7 +145,26 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
       args := args.push (f.name,carrier)
     else
       unless carrier == .word do throw s!"{callee}: owner operations take scalar arguments"
-      args := args.push (n,carrier)
+      match fs.findIdx? (fun f => f.entry && f.name == n && f.ty == .ref .word) with
+      | some at_idx =>
+        -- A copied scalar value may satisfy one loan-free retained ref<word>
+        -- entry formal of an explicit provider operation: the emitter copies
+        -- the value into a call-scoped home, opens the reference around the
+        -- invocation, and closes reference and home on both edges.
+        let some f := fs[at_idx]? | throw s!"{callee}: reference formal missing"
+        unless f.ok && f.err && !hasLoan f do
+          throw s!"{callee}: scalar reference input '{n}' must be retained on both exits without a loan dependency"
+        unless (sig.modes[i]?.getD .value) == .value do
+          throw s!"{callee}: scalar reference input '{n}' must be a copied value argument"
+        unless fn.body matches .provider .. do
+          throw s!"{callee}: scalar reference inputs require an explicit provider declaration"
+        unless sig.params.size == 2 do
+          throw s!"{callee}: scalar reference inputs require one edit owner and one copied value"
+        unless wordViews.isEmpty do
+          throw s!"{callee}: at most one scalar reference input"
+        args := args.push (n, .ref .word)
+        wordViews := wordViews.push at_idx
+      | none => args := args.push (n,carrier)
   if ownedInputs.size > 1 && !retainedPair then throw s!"{callee}: expected at most one incoming owner"
   let indices ← matchInputs callee fs args
   unless explicit || fs.all (fun f => !f.entry || f.ty != .word || (f.ok && f.err)) do
@@ -153,7 +174,8 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
     let on := fun (f : Formal) => if success then f.ok else f.err
     let wordOuts := fs.zipIdx.filterMap fun (f,i) => if !f.entry && on f && f.ty == .word then some i else none
     let ownerOuts := fs.zipIdx.filterMap fun (f,i) =>
-      if f.ty != .word && on f && !(ownedInputs.any fun (g,mode) => g.name == f.name && mode == .edit) then some i else none
+      if f.ty != .word && on f && !wordViews.contains i &&
+          !(ownedInputs.any fun (g,mode) => g.name == f.name && mode == .edit) then some i else none
     if ownedInputs.isEmpty && success && ts.size == 1 && ts.any env.isResource && ownerOuts.size == 1 && wordOuts.size ≤ 1 then
       let ty ← physical env owners ts[0]!
       unless (fs[ownerOuts[0]!]?).any (·.ty == ty) do throw s!"{callee}: incorrect returned owner carrier"
@@ -180,7 +202,7 @@ private def bindOwned (c : Catalog) (callee : String) (p : Procedure) (env : Typ
         unless (fs[k]?).any (·.ty == ty) do throw s!"{callee}: incorrect exit carrier for {t}"
         outputs := outputs.push k
       pure ({outputs} : EdgePlan)
-  return {callee,formals := fs,inputs := indices,ok := ← oneEdge true okTs,err := ← oneEdge false errTs}
+  return {callee,formals := fs,inputs := indices,wordViews,ok := ← oneEdge true okTs,err := ← oneEdge false errTs}
 
 private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : Decl)
     (fn : FunctionDecl) (sig : FunctionType) : Except String CallPlan := do
@@ -220,7 +242,7 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
           return {callee,formals := p.formals.toArray,inputs := indices,stored := some (← storedVariant c p actualArms)}
         return ← bindCall c name types args (.variant actualArms)
   if sig.params.any (env.isResource ·.2) || arms.any (fun (_,ts) => ts.any env.isResource) then
-    return <- bindOwned c callee p env owners sig (fn.body matches .provider ..)
+    return <- bindOwned c callee p env owners sig fn (fn.body matches .provider ..)
       (Ownership.Signatures.retainedPairHeader env d fn sig)
   let (ok,err) ← exitsOf env sig.result
   unless (ok ++ err).all env.isScalar do throw "provider outputs require scalar payloads"

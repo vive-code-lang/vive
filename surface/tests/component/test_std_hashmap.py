@@ -53,7 +53,7 @@ class StandardHashmap(unittest.TestCase):
         module = load(LIBRARY, self.library)
         api = module.api()
         prior = {'init', 'len', 'capacity', 'release', 'insert'}
-        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear'})
+        self.assertEqual(set(api['functions']), prior | {'get', 'remove', 'upsert', 'contains', 'is_empty', 'reserve', 'shrink_to', 'shrink_to_fit', 'clear', 'remove_entry', 'take_entry'})
         for name in prior:
             self.assertEqual(module.api(name), frozen.api(name))
         # get, remove and upsert keep their individually pinned API shapes in
