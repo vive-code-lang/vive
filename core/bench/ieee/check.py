@@ -2,7 +2,6 @@
 import argparse
 import ctypes as C
 import json
-import os
 from pathlib import Path
 import platform
 import shutil
@@ -40,12 +39,11 @@ def run_tests(work, lean):
     work.mkdir(parents=True, exist_ok=True)
     generated = work / "generated"
     generated.mkdir(exist_ok=True)
-    env = dict(os.environ, LEAN_PATH=str(CORE / ".lake/build/lib/lean"), LEAN_SYSROOT=str(lean.parents[1]))
     journal = []
 
     def run(label, args, data=None, status=0):
         args = list(map(str, args))
-        p = subprocess.run(args, cwd=CORE, env=env, input=data, capture_output=True)
+        p = subprocess.run(args, cwd=CORE, input=data, capture_output=True)
         journal.append({"label": label, "argv": args, "cwd": str(CORE), "exit": p.returncode})
         for stream in ("stdout", "stderr"):
             (work / f"{label}.{stream}").write_bytes(getattr(p, stream))
@@ -99,17 +97,17 @@ def run_tests(work, lean):
     cases = list(point_cases())
     requests = "".join(f"swr_point_float_one b:{view(src)} m:{view(dst)} {sel} {width} {big}\n"
                        for src, dst, sel, width, big in cases).encode()
-    probe = CORE / "design/ieee/MachineProbe.lean"
-    reference = run("point-reference", [lean, "--run", probe, POINT], requests).stdout.decode().splitlines()
+    probe = [lean.with_name("lake"), "env", lean, "--run", CORE / "design/ieee/MachineProbe.lean"]
+    reference = run("point-reference", [*probe, POINT], requests).stdout.decode().splitlines()
     pairs = [(1 << 31, 1 << 63), (0xff800001, 0x7ff0000000000001), (1, 1), (1 << 32, 7)]
     aggregate = "".join(f"vector_bits {low} {high}\n" for low, high in pairs).encode()
-    aggregate_ref = run("aggregate-reference", [lean, "--run", probe, SOURCE], aggregate).stdout.decode().splitlines()
+    aggregate_ref = run("aggregate-reference", [*probe, SOURCE], aggregate).stdout.decode().splitlines()
     # Signed zero, the smallest subnormal and rounding in each precision.
     root_cases = [(32, 0x80000000, 0x80000000), (32, 1, 0x1a3504f3),
                   (32, 0x40000000, 0x3fb504f3), (64, 1, 0x1e60000000000000),
                   (64, 0x4000000000000000, 0x3ff6a09e667f3bcd)]
     root_inputs = "".join(f"root{w} {bits}\n" for w, bits, _ in root_cases).encode()
-    root_ref = run("sqrt-reference", [lean, "--run", probe, roots], root_inputs).stdout.splitlines()
+    root_ref = run("sqrt-reference", [*probe, roots], root_inputs).stdout.splitlines()
     assert list(map(int, root_ref)) == [result for _, _, result in root_cases]
     units = sorted(generated.glob("*.c"))
     for cc in ("clang", "gcc"):
@@ -161,4 +159,4 @@ if __name__ == "__main__":
     cli.add_argument("--work", type=Path, required=True)
     cli.add_argument("--lean", type=Path, default=shutil.which("lean"))
     ns = cli.parse_args()
-    run_tests(ns.work.resolve(), Path(ns.lean).resolve())
+    run_tests(ns.work.resolve(), Path(ns.lean).absolute())
