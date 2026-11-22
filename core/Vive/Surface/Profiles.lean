@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Profiles.Facts
-import Vive.Surface.Profiles.Views
 import Vive.Surface.Types
 
 namespace Vive.Surface.Profiles
@@ -44,7 +43,5 @@ private def control (g : Graph) (providerBytes : Bool) : Except String Unit := d
     elaboration. The explicit experimental control retains its lexical subset. -/
 def Graph.admit (graph : Graph) (mode : Mode := .normal) : Except String Unit := do
   if let .control providerBytes := mode then control graph providerBytes
-  providerLeafCheck graph "Bytes"
-  providerLeafCheck graph "Words"
 
 end Vive.Surface.Profiles
