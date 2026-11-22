@@ -195,7 +195,7 @@ private def workerArgument (site : Site) (mode : CallMode) (x : String)
   captureUse x mode
   unless mode == .read || mode == .value do return x
   let some ty := (← get).types[x]? <|> declared | return x
-  unless (Core.parseTy [] ty).toOption.any (·.isScalar) do return x
+  unless (← isFixedInteger ty) || (Core.parseTy [] ty).toOption.any (·.isScalar) do return x
   let tmp ← freshSlot ty
   emit site [if ty == "word" then "set" else "dup",tmp,x]
   return tmp
