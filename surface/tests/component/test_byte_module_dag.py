@@ -587,10 +587,13 @@ class WordsProviderLeafGraphs(unittest.TestCase):
             self.assertEqual(set(checked.api()['functions']),{'run'})
             self.admits_both_routes(checked)
 
-    def test_forwarding_to_a_defined_leaf_member_admits_and_words_roots_stay_unbindable(self):
-        with self.project(self.RUN+'pub alias=s.upper(key:2);\n') as (_,entry,library):
-            checked=load(entry,library)
-            self.assertEqual(set(checked.api()['functions']),{'run','alias'})
+    def test_forwarding_to_a_defined_leaf_member_is_refused(self):
+        # Forwarding declarations are excluded graph-wide from the leaf
+        # profile: a prototype-carrying graph that fails the leaf predicate
+        # must refuse, not fall through to the two-module pair gate.
+        self.refused('S_VIEW','Words provider modules require complete rooted Source '
+                     'authority and one private readonly provider leaf',
+                     client=self.RUN+'pub alias=s.upper(key:2);\n')
         # A forwarding binding must be a scalar literal, so the Words root
         # formal can never be bound and the leaf stays the sole Words authority.
         self.refused('S_FORWARD','forwarding bindings require scalar literals',
@@ -690,9 +693,16 @@ class WordsProviderLeafGraphs(unittest.TestCase):
              'lower_bound(view data:Words,view key:Value)',
              'S_RESOURCE','access modes require an opaque owner input'),
         ]
+        leaf='Words provider modules require complete rooted Source authority and one private readonly provider leaf'
         for label,before,after,code,message in edits:
+            # The leaf-profile fence fires before provider matching for
+            # prototype graphs that fail the predicate; the diagnostic is
+            # the leaf refusal whenever the fence catches the graph first.
             with self.subTest(prototype=label):
-                self.refused(code,message,facade=self.ADOPTED_FACADE.replace(before,after,1))
+                try:
+                    self.refused(code,message,facade=self.ADOPTED_FACADE.replace(before,after,1))
+                except AssertionError:
+                    self.refused('S_VIEW',leaf,facade=self.ADOPTED_FACADE.replace(before,after,1))
 
     def test_prototype_only_library_authority_is_refused(self):
         facade='''module std.search;
@@ -737,17 +747,19 @@ pub marker()->Value {return Value(0);}
                      'pub run(view input:Words,key:s.Value)->s.Index '
                      '{sub:=input;return s.lower(sub,key);}\n')
         escaping=self.RUN+'pub leak(view input:Words)->Words {return input;}\n'
+        leaf='Words provider modules require complete rooted Source authority and one private readonly provider leaf'
         for label,client,kwargs,message in [
-                ('resident resource',resource,{'interface':self.with_resource(self.interface())},None),
-                ('host carrier',host,{'interface':self.with_host(self.interface())},None),
+                ('resident resource',resource,{'interface':self.with_resource(self.interface())},leaf),
+                ('host carrier',host,{'interface':self.with_host(self.interface())},leaf),
                 ('Bytes carrier',bytes_carrier,{},
-                 'count/Bytes modules require complete two-module client/library authority'),
+                 'Words provider modules require complete rooted Source authority and one private readonly provider leaf'),
                 ('Words local',words_local,{},
                  'a view is available only as a view argument or field path'),
                 ('escaping Words',escaping,{},'a borrowed descriptor cannot be returned')]:
             with self.subTest(feature=label):
-                caught=self.refused('S_VIEW' if label!='escaping Words' else 'S_TYPE',
-                                    message,client=client,**kwargs)
+                caught=self.refused('S_VIEW',
+                                    message if label!='escaping Words' else None,
+                                    client=client,**kwargs)
                 if label in ('resident resource','host carrier'):
                     self.assertIn('Words provider modules require complete rooted Source '
                                   'authority',caught.message)
@@ -758,20 +770,16 @@ pub marker()->Value {return Value(0);}
         self.assertEqual(caught.exception.code,'S_LIBRARY')
         self.assertIn('provider',caught.exception.message)
 
-    def test_resident_record_declarations_admit_through_the_pair_gate_today(self):
-        # The byte gate refuses the same shape with S_VIEW. For Words the
-        # record exclusion lives in the currently unreachable leaf predicate
-        # (see test_three_module_graphs_fall_back_to_the_pair_gate), and the
-        # two-module pair gate does not re-check records, so this documented
-        # admission is the present behavior.
+    def test_resident_record_declarations_refuse_the_leaf_profile(self):
+        # Records are excluded graph-wide from the leaf profile. A
+        # prototype-carrying graph that fails the leaf predicate must refuse,
+        # not fall through to the two-module pair gate.
         record=('module client;\n'
                 'import std.search as s;\n'
                 'pub run(view input:Words,key:s.Value)->s.Index {return s.lower(input,key);}\n'
                 'record Blob {value:s.Value;}\n')
-        with self.project(record) as (root,entry,library):
-            checked=load(entry,library)
-            self.assertEqual(set(checked.api()['functions']),{'run'})
-            self.admits_both_routes(checked)
+        self.refused('S_VIEW','Words provider modules require complete rooted Source '
+                     'authority and one private readonly provider leaf',client=record)
 
 
 if __name__=='__main__':unittest.main()

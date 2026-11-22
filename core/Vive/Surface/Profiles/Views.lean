@@ -130,12 +130,18 @@ private def graphViews (g : Graph) (kind : String) (allowRecords ordinary : Bool
   for u in g.units do
     if !u.resources.isEmpty || u.projections || u.hasHost then bad
     if kind == "Bytes" && u.viewOutsideParameters "Bytes" then bad
+  let wordProviderGraph := kind == "Words" &&
+    g.units.any (fun u => u.functions.any fun f => f.external)
   if ordinary &&
       (g.sourceBodies allowRecords ||
         (kind == "Bytes" && byteProviderLeafDAG g) ||
         (kind == "Words" && wordProviderLeafDAG g)) then
     let some top := g.root? | bad
     unless top.functions.any (publicRoot top kind) do bad
+  else if wordProviderGraph then
+    -- A Words graph carrying provider prototypes MUST satisfy the leaf
+    -- profile; the legacy two-module pair gate must not admit it instead.
+    bad
   else
     unless g.pair do bad
     for u in g.units do

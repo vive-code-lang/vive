@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "709b83b311089bd216d7e595a42d4f129d38d25e",
-  "review_scope": "The recorded Git revision identifies the interface source under review. Modeled guarantees, native code and host obligations have separate scopes.",
+  "reviewed_commit": "d0ec409937ffc2cfe3e7e001c408c73b30db6770",
+  "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
       "path": "core/lean-toolchain"
@@ -2542,6 +2542,9 @@
       "path": "core/Vive/Surface/Ownership.lean"
     },
     {
+      "path": "core/Vive/Surface/Ownership/Iteration.lean"
+    },
+    {
       "path": "core/Vive/Surface/Effects.lean"
     },
     {
@@ -3580,260 +3583,11 @@
       "path": "surface/tests/stdlib/hashmap-remove-entry/application.vive"
     },
     {
+      "path": "surface/tests/stdlib/search-provider/application.vive"
+    },
+    {
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
-    },
-    {
-      "path": "core/LspMain.lean"
-    },
-    {
-      "path": "core/Vive/C/Lanes.lean"
-    },
-    {
-      "path": "core/Vive/Compiler/Package/Load.lean"
-    },
-    {
-      "path": "core/Vive/Compiler/VTable.lean"
-    },
-    {
-      "path": "core/Vive/Core/Check/Integer.lean"
-    },
-    {
-      "path": "core/Vive/Core/DebugInfo.lean"
-    },
-    {
-      "path": "core/Vive/Core/IR/Integer.lean"
-    },
-    {
-      "path": "core/Vive/Core/IR/Interface.lean"
-    },
-    {
-      "path": "core/Vive/Core/IR/Lanes.lean"
-    },
-    {
-      "path": "core/Vive/Core/IR/Object.lean"
-    },
-    {
-      "path": "core/Vive/Core/IR/StoredTypes.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/Callback.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/Debug.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/Integer.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/Object.lean"
-    },
-    {
-      "path": "core/Vive/Core/Native/ObjectAccess.lean"
-    },
-    {
-      "path": "core/Vive/Core/StorageAllocator.lean"
-    },
-    {
-      "path": "core/Vive/Core/Syntax/RawProc.lean"
-    },
-    {
-      "path": "core/Vive/Editor/Diagnostics.lean"
-    },
-    {
-      "path": "core/Vive/Editor/Index.lean"
-    },
-    {
-      "path": "core/Vive/Editor/Physical.lean"
-    },
-    {
-      "path": "core/Vive/Editor/Project.lean"
-    },
-    {
-      "path": "core/Vive/Editor/Server.lean"
-    },
-    {
-      "path": "core/Vive/Editor/Surface.lean"
-    },
-    {
-      "path": "core/Vive/Source/FileNames.lean"
-    },
-    {
-      "path": "core/Vive/Source/Targets.lean"
-    },
-    {
-      "path": "core/Vive/Source/ValueContracts.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Aggregate.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Authoring/Graph.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Authoring/Syntax.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Driver/Native.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Driver/Options.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Driver/Request.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Elaboration/Environment.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Export/Body.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Frame/Closure.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Frame/Closure/Environment.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Frame/Interface.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Frame/Operations.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Frame/TypeNames.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Layout.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Lowering/Calls.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Lowering/Emit.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Operations/Duties.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Operations/Elaborate.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Operations/Syntax.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Operations/TypedUnit.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/Carriers.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/Check.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/Lower.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/Model.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/ProductShape.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/Reports.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/Signatures.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Ownership/TerminalTails.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Package/Core.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Profiles/Facts.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Profiles/FailureScopes.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Provider.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Provider/Emit.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Provider/Json.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Provider/Model.lean"
-    },
-    {
-      "path": "core/Vive/Surface/Resolve/Names.lean"
-    },
-    {
-      "path": "core/runtime/os.c"
-    },
-    {
-      "path": "core/runtime/program.c"
-    },
-    {
-      "path": "core/runtime/sync.c"
-    },
-    {
-      "path": "core/std/accumulate.vive"
-    },
-    {
-      "path": "core/std/box.vive"
-    },
-    {
-      "path": "core/std/byte_buffer.vive"
-    },
-    {
-      "path": "core/std/format.vive"
-    },
-    {
-      "path": "core/std/json.vive"
-    },
-    {
-      "path": "core/std/leb128.vive"
-    },
-    {
-      "path": "core/std/map.vive"
-    },
-    {
-      "path": "core/std/os.vive"
-    },
-    {
-      "path": "core/std/path.vive"
-    },
-    {
-      "path": "core/std/serialization.vive"
-    },
-    {
-      "path": "core/std/sync.vive"
-    },
-    {
-      "path": "core/std/tasks.vive"
-    },
-    {
-      "path": "core/std/transform.vive"
-    },
-    {
-      "path": "core/std/vive.toml"
-    },
-    {
-      "path": "core/tools/packages/editor.py"
-    },
-    {
-      "path": "editors/vive/extension.cjs"
-    },
-    {
-      "path": "editors/vive/package.json"
-    },
-    {
-      "path": "vive"
     }
   ],
-  "review_reason": "Reviewed typed procedures, value contracts, module identities, object and allocator layouts, interfaces, workers and multiple scoped numeric queries. Only the resident parent anchors the returned loan."
+  "review_reason": "Review provider-backed search queries via the Words leaf profile and the private prototype pattern"
 }
