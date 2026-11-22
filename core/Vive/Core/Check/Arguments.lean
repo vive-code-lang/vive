@@ -136,12 +136,18 @@ def Check.inferredCallTypes (name : String) (params : List String) (bindings : L
 /-- Infer omitted type arguments once from the known actuals. A vacant discarded
     result contributes no type evidence. -/
 def Check.callTypes (callee : Proc) (d : Proc) (spelled : List Ty)
-    (actuals : List (Option (Nat × Option CallWindow))) : Result (List Ty) := do
+    (actuals : List (Option (Nat × Option CallWindow))) (methods : MethodTable := []) : Result (List Ty) := do
   if callee.params.isEmpty || !spelled.isEmpty then return spelled
   let bindings ← (callee.args.zip actuals).foldlM (init := []) fun bs (formal, actual) =>
     match actual with
     | some (i,_) => inferCallBinding callee.name bs formal.ty (slotAt d i).ty
     | none => pure bs
+  if callee.interfaceMember then
+    if let some receiver := bindings.lookup "Self" then
+      if let some choices := methods.lookup callee.name then
+        if let some (types,_) := choices.targets.find? (fun t => t.1.head? == some receiver) then
+          -- resolveCall checks every actual against this unique associated tuple.
+          return types
   inferredCallTypes callee.name callee.params bindings
 
 def Check.resolveCall (p : Program) (methods : MethodTable) (d callee : Proc) (types : List Ty)

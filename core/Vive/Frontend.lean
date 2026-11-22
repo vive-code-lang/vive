@@ -327,10 +327,9 @@ private def parseModule (module : Vive.Source.Module) : Result Source := do
       doc := {doc with procs := doc.procs.push {
         header := ln, name := binding.procedure.name, sig := [], frame := some binding.procedure.frame,
         isPrivate := decl.isPrivate, nativeLeaf := some (.external binding.symbol), foreignMode := binding.mode }}
-    | "method" :: name :: sig =>
-      doc := { doc with procs := doc.procs.push { header := ln, name, sig, isPrivate := false, isMethod := true } }
-    | "private" :: "method" :: name :: sig =>
-      doc := { doc with procs := doc.procs.push { header := ln, name, sig, isPrivate := true, isMethod := true } }
+    | "method" :: name :: sig | "private" :: "method" :: name :: sig =>
+      doc := {doc with procs := doc.procs.push {
+        header := ln, name, sig, frame := decl.procedure.map (·.frame), isPrivate := decl.isPrivate, isMethod := true }}
     | "bind" :: _ => doc := { doc with bindings := doc.bindings.push ln }
     | "proc" :: _ | "policy" :: "proc" :: _ | "private" :: "proc" :: _ =>
       let some p := decl.procedure | throw s!"{loc}: expected a procedure signature"
@@ -350,7 +349,7 @@ private def procedure (resolve : Resolve) (records : List Record) (fields : List
     | none => problemAt loc (Vive.Source.Signature.parse raw.sig)
   let mut p ← problemAt loc (header resolve imports loc file raw.name raw.isPrivate signature)
   p := {p with cold := raw.cold, policyDefault := raw.header.words.head? == some "policy"}
-  if raw.isMethod then return { p with isMethod := true }
+  if raw.isMethod then return {p with isMethod := true, interfaceMember := signature.member.isSome}
   if let some leaf := raw.nativeLeaf then
     return { p with nativeLeaf := some leaf, foreignMode := raw.foreignMode }
   let mut names := Std.HashSet.ofList (p.slots.map (·.name))

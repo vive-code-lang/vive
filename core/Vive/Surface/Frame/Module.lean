@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Procedure
 import Vive.Surface.Frame.Declaration
-import Vive.Surface.Frame.Logical
+import Vive.Surface.Frame.Interface
 import Lean.Data.Json.Parser
 
 namespace Vive.Surface.Frame
@@ -195,6 +195,9 @@ def readDeclaration (p : Pending) (ordinary : Bool) : Parse Pending := do
   let prefix_ := if ["private","policy"].contains visibility && op != "resource" then [visibility] else []
   let modifier := prefix_ ++ if mobile then ["mobile"] else []
   let file := p.unit.file
+  if Interface.keywords.contains op then
+    let ds ← Interface.parse file (visibility == "private")
+    return ds.foldl (fun st d => st.add d) p
   if op == "fn" then return ← logicalDeclaration p modifier
   if op == "extern" then return ← logicalDeclaration p (if visibility == "pub" then ["pub"] else [])
   if op == "proc" then

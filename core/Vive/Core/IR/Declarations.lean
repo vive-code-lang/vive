@@ -474,6 +474,8 @@ structure Proc where
   floatFamily : Bool := false
   /-- A source signature whose implementation is selected by concrete type arguments. -/
   isMethod : Bool := false
+  /-- An interface fixes one associated-type tuple per nominal receiver. -/
+  interfaceMember : Bool := false
   policyDefault : Bool := false
   childWindows : List ChildWindow := []
   imports : List Vive.Std.Library := []

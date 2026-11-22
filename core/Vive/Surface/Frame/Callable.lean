@@ -28,6 +28,16 @@ structure Callable where
   frame : Source.Signature
   deriving Inhabited
 
+/-- An impl names its associated types, while a dynamic receiver fixes
+    them in declaration order. These are lexical hints for temporary storage.
+    Core resolves the nominal receiver and checks the complete tuple. -/
+inductive AssociatedTypes where
+  | named (bindings : List (String × String))
+  | ordered (types : List String)
+  deriving Inhabited
+
+abbrev Associations := Std.HashMap (String × String) AssociatedTypes
+
 namespace Callable
 
 def ofProcedure (origin : Source.Line) (proc : Source.Procedure) : Except String (String × Callable) := do
@@ -103,7 +113,8 @@ def specialize (c : Callable) (args : List String) : Except String Callable := d
 /-- Infer temporary storage using the same structural matching as checked
     calls. Nominal aliases can hide their constructors in source; Core checks
     consistency after resolving aliases and the complete set of actuals. -/
-def inferStorage (c : Callable) (evidence : Array (Source.Formal × String)) : Except String Callable := do
+def inferStorage (c : Callable) (evidence : Array (Source.Formal × String))
+    (associations : Associations) : Except String Callable := do
   if c.typeParams.isEmpty then return c
   let mut bindings := []
   for (formal,actual) in evidence do
@@ -111,6 +122,16 @@ def inferStorage (c : Callable) (evidence : Array (Source.Formal × String)) : E
     let .ok f := Core.parseTy c.typeParams (declared.splitOn "@").head! | continue
     let .ok a := Core.parseTy [] (actual.splitOn "@").head! | continue
     if let .ok bs := Core.Check.inferCallBinding "" bindings f a then bindings := bs
+  if let some (member,_) := c.frame.member then
+    if let some receiver := bindings.lookup "Self" then
+      let words := c.origin.words
+      let spec := words[words.idxOf "method" + 1]!
+      let name := (spec.splitOn "<").head!.dropRight (member.length+1)
+      if let some definition := associations[(name,receiver.spelling)]? then
+        let types := match definition with
+          | .named fields => c.typeParams.tail!.map fun n => (fields.lookup n).getD n
+          | .ordered args => args
+        return ← c.specialize (receiver.spelling :: types)
   let types := c.typeParams.map fun n => (bindings.lookup n).elim n Core.Ty.spelling
   let resolved ← c.specialize types
   return {resolved with typeParams := c.typeParams.filter (fun n => (bindings.lookup n).isNone)}

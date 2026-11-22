@@ -42,6 +42,9 @@ structure Signature where
   /-- Ordinary logical inputs. This is a checked obligation, not readonly evidence. -/
   requiredReadOnly : List Nat := []
   logical : Option LogicalCall := none
+  /-- An interface method carries its relative name and ordered sibling names.
+      Associated types follow the receiver in the declaration's type parameters. -/
+  member : Option (String × List String) := none
   deriving Repr, Inhabited
 
 private abbrev Result := Except String

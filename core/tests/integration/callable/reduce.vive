@@ -1,0 +1,70 @@
+import ../../../std/accumulate.vive
+
+private fn fold_pair<A,T>(edit state:A, left:T, right:T)
+  Accumulate.push(edit state,left)?
+  Accumulate.push(edit state,right)?
+
+private record Total total:word
+private record Largest largest:word
+
+private fn plus(edit state:Total, item:word)
+  with edit state
+    state.total = state.total + item
+
+private fn largest(edit state:Largest, item:word)
+  with edit state
+    state.largest = max(state.largest,item)
+
+private fn get_total(state:ref<Total>) -> value:ref<word>@state = &state.total
+private fn get_largest(state:ref<Largest>) -> value:ref<word>@state = &state.largest
+
+impl Accumulate for Total
+  type Item = word
+  current = get_total
+  push = plus
+
+impl Accumulate for Largest
+  type Item = word
+  push = largest
+  current = get_largest
+
+private dynamic Operation = Accumulate<word>
+  Sum:Total
+  Max:Largest
+
+fn dynamic_fold(choice left right:word) -> result:word
+  let state:Operation
+  if choice == 0
+    state = Sum(Total(0))
+  else
+    state = Max(Largest(0))
+  on fail
+    drop(state)
+    fail
+  fold_pair(edit state,left,right)?
+  let current = Accumulate.current(&state)?
+  ref.word(result,current)
+  drop(current)
+  drop(state)
+
+fn static_fold(left right:word) -> result:word
+  let state:Total = Total(0)
+  on fail
+    drop(state)
+    fail
+  fold_pair(edit state,left,right)?
+  let current = Accumulate.current(&state)?
+  ref.word(result,current)
+  drop(current)
+  drop(state)
+
+fn sum_bytes(input:bytes) -> result:word
+  let state:Total = Total(0)
+  on fail
+    drop(state)
+    fail
+  accumulate_bytes(edit state,input)?
+  let current = Accumulate.current(&state)?
+  ref.word(result,current)
+  drop(current)
+  drop(state)

@@ -22,7 +22,7 @@ def coreNames (m : Interface) (disk : String) (headers : Frame.Callables) :
   let mut m := m
   let mut defs := []
   for (name,call) in headers.own do
-    if call.origin.words.head? == some "method" then continue
+    if call.origin.words.head? == some "method" && call.frame.member.isNone then continue
     unless m.members.contains name do
       m := m.noteProcedure name disk (Site.atPosition call.origin.number call.origin.column) false
       m := {m with core := m.core.insert name (memberName m.package m.name name)}

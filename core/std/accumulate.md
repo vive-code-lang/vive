@@ -1,0 +1,65 @@
+# Interfaces and dynamic values
+
+[Accumulate](accumulate.vive) lets an algorithm update a caller's state and
+borrow its current value. The state determines the element type. For example,
+a running total uses a word.
+
+```vive
+module sums;
+import "accumulate.vive";
+
+record Total { value:word; }
+
+fn add(edit state:Total, item:word) {
+    with edit state {
+        state.value = state.value + item;
+    }
+}
+
+fn current(state:ref<Total>) -> value:ref<word>@state {
+    return &state.value;
+}
+
+impl Accumulate for Total {
+    type Item = word;
+    push = add;
+    current = current;
+}
+```
+
+An interface lists the associated types and logical signatures. Its first
+input is the receiver, spelled `Self` or `ref<Self>`. Each implementation
+provides every member exactly once. Its procedures can use different place
+names. Their types, modes, live places on each exit and origins of returned
+loans must satisfy the declared contract. The module defining the nominal
+receiver owns its implementation. Core checks primitive receivers in the
+interface's module.
+
+Call `Accumulate.push(edit state, x)?` to update the state. In generic code
+the call infers a requirement on the pair of types of `state` and `x`.
+A concrete call selects the implementation during specialization.
+`accumulate_bytes(edit state, input)?` sends every byte as a word and stops
+on the first refusal. Earlier updates remain visible. The result of
+`Accumulate.current(&state)?` borrows the state. Finish using it before
+editing or destroying the state.
+
+When the choice belongs to the running program, declare a nominal variant.
+
+```vive
+dynamic Operation = Accumulate<word> { Sum:Total, Max:Largest }
+```
+
+`Largest` must also implement `Accumulate` with `Item = word`. Construct
+an `Operation` with either payload and use the same generic API. The
+compiler emits a checked exhaustive match for each method. Shared receivers
+borrow the active payload. Owned receivers restore the selected alternative
+on every exit that retains it. The set of alternatives is closed, and the
+value needs storage for a tag and the largest payload. This introduces no
+function pointer or heap allocation. Signatures that cannot forward through
+the selected payload, such as a second independently varying `Self` input,
+do not support this form of dispatch.
+
+[The executable example](../tests/integration/callable/reduce.vive) uses
+indented declarations, two implementations, overflow refusal and a borrowed
+result. From the repository root run `python3 core/tests/integration/callable/check.py`
+after building `vive` and `nativeC` under `core/`.

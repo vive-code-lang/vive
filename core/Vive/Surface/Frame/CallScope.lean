@@ -21,6 +21,7 @@ structure Callables where
   directImports : Std.HashSet String := {}
   hidden : Std.HashMap String Source.Line := {}
   package : Option PackageResolver := none
+  associated : Associations := {}
   deriving Inhabited
 
 namespace Callables
@@ -84,16 +85,30 @@ def declare (s : Callables) (name : String) (c : Callable) (exportedOnly : Bool)
   if exportedOnly && c.origin.words.head? == some "private" then s.hide name c.origin
   else s.insert name c
 
+def withImplementation (s : Callables) (d : Source.Declaration) : Callables := Id.run do
+  match d.words with
+  | ["impl",name,receiver] =>
+    let types := d.body.toList.filterMap fun l => match l.words with
+      | ["type",n,t] => some (n,t)
+      | _ => none
+    return {s with associated := s.associated.insert (name,receiver) (.named types)}
+  | ["dynamic",spec,receiver] =>
+    let .ok (name,args) := Core.typeApplication spec | return s
+    return {s with associated := s.associated.insert (name,receiver) (.ordered args)}
+  | _ => return s
+
 /-- Build the shared index before attaching it to any caller. Keep just the
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
+  let scope := {scope with associated := declarations.associated.fold (fun m k v => m.insert k v) scope.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else {s with shared := s.shared.insert (symbol n) c}) scope
 
 def withLocals (s declarations : Callables) :=
-  {s with own := declarations.own, bindings := declarations.bindings}
+  {s with own := declarations.own, bindings := declarations.bindings,
+          associated := declarations.associated.fold (fun m k v => m.insert k v) s.associated}
 
 def toList (s : Callables) : List (String × Callable) :=
   s.own.toList ++ s.shared.toList.filter fun (n,c) => !s.own.contains n && (s.bindings.contains n || s.visible c)

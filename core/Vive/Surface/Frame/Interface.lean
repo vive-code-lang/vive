@@ -1,0 +1,206 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Frame.Logical
+import Vive.Source.Procedure
+
+/-! An interface introduces ordinary logical methods. Their first parameter
+    selects an implementation and the remaining parameters name its associated
+    types. Core checks the substituted signatures and specializes the calls. -/
+namespace Vive.Surface.Frame.Interface
+
+def keywords := ["interface", "impl", "dynamic"]
+
+private def applied (name : String) (args : List String) :=
+  if args.isEmpty then name else name ++ "<" ++ String.intercalate "," args ++ ">"
+
+private def line (file : Option String) (site : Token) (words : List String) : Source.Line :=
+  ⟨site.line,words,file,site.column⟩
+
+private def memberHeader (file : Option String) : Parse Source.Declaration := do
+  let first := (← get).pos
+  Surface.expect "fn"
+  while !([";", "}", "<eof>"].contains (← Surface.peek).text) do
+    discard Surface.take
+  let c ← get
+  let tokens := (c.tokens.extract first c.pos).push ((← Surface.peek).toSite.token "<eof>")
+  let (h,_) ← liftM <| Pass.finish (Logical.parseHeader file {}) {path := c.path,tokens}
+  let name := h.declaration.procedure.get!.name
+  unless Identifier.valid name && h.expression.isEmpty do
+    Surface.syntaxError tokens[0]! "expected an interface method signature"
+  unless h.inputs.head?.any (fun x => ["Self","ref<Self>"].contains x.ty) do
+    Surface.syntaxError tokens[0]! "the first method input must be Self or ref<Self>"
+  return h.declaration
+
+private def protocol (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+  let name ← Surface.identifier
+  Surface.expect "{"
+  let mut types := #["Self"]
+  let mut methods := #[]
+  while !(← Surface.accept "}") do
+    if ← Surface.accept "type" then types := types.push (← Surface.identifier).text
+    else methods := methods.push (← memberHeader file)
+    if (← Surface.peek).text != "}" then Surface.expect ";"
+  let members := methods.toList.map (·.procedure.get!.name)
+  unless !members.isEmpty && Vive.allDistinct (types.toList ++ members) do
+    Surface.syntaxError name "an interface needs distinct members and at least one method"
+  return methods.map fun d =>
+    let p := d.procedure.get!
+    let method := applied (name.text ++ "_" ++ p.name) types.toList
+    let frame := {p.frame with member := some (p.name,members)}
+    let words := vis ++ ["method",method] ++ d.header.words.drop 2
+    {header := {d.header with content := .text words}, procedure := some {p with name := method,frame}}
+
+private def implementation (file : Option String) : Parse Source.Declaration := do
+  let name ← Surface.reference
+  Surface.expect "for"
+  let receiver ← parseWord ["{"]
+  Surface.expect "{"
+  let mut body := #[]
+  while !(← Surface.accept "}") do
+    let type ← Surface.accept "type"
+    let member ← Surface.identifier
+    Surface.expect "="
+    let target ← parseWord [";","}"]
+    body := body.push (line file member [if type then "type" else "method",member.text,target])
+    if (← Surface.peek).text != "}" then Surface.expect ";"
+  return {header := line file name ["impl",name.text,receiver],body}
+
+private def dynamic (file : Option String) (vis : List String) : Parse (Array Source.Declaration) := do
+  let name ← Surface.identifier
+  Surface.expect "="
+  let contract ← parseWord ["{"]
+  Surface.expect "{"
+  let mut cases := #[]
+  while !(← Surface.accept "}") do
+    let tag ← Surface.identifier
+    Surface.expect ":"
+    let ty ← parseWord [",",";","}"]
+    cases := cases.push (line file tag [tag.text,ty])
+    if (← Surface.peek).text != "}" && !(← Surface.accept ",") then Surface.expect ";"
+  let fields := cases.toList.map fun c => [c.words[0]!,"value:" ++ c.words[1]!]
+  return #[{header := line file name (vis ++ ["variant",name.text,"="] ++ List.intercalate ["|"] fields)},
+           {header := line file name ["dynamic",contract,name.text],body := cases}]
+
+def parse (file : Option String) (isPrivate : Bool) : Parse (Array Source.Declaration) := do
+  let t ← Surface.take
+  let vis := if isPrivate then ["private"] else []
+  match t.text with
+  | "interface" => protocol file vis
+  | "impl" => return #[← implementation file]
+  | "dynamic" => dynamic file vis
+  | _ => Surface.syntaxError t "expected an interface declaration"
+
+def starts (s : Substring) :=
+  let row := (s.dropPrefix? "private ".toSubstring).getD s
+  keywords.any fun k => (row.dropPrefix? (k ++ " ").toSubstring).isSome
+
+/-- Line modules share the braced declaration grammar. Indentation supplies
+    the opening delimiter and line ends separate members. -/
+def indented (file : Option String) (source : String) (first : Nat) :
+    Except String (Array Source.Declaration) := do
+  let path := file.getD "<source>"
+  let ts ← lexFrame path source first
+  let mut tokens := #[]
+  for t in ts.pop do
+    if let some prior := tokens.back? then
+      if prior.line != t.line then
+        tokens := tokens.push (prior.toSite.token (if prior.line == first then "{" else ";"))
+    tokens := tokens.push t
+  if tokens.back?.any (·.line == first) then tokens := tokens.push (ts.back!.toSite.token "{")
+  tokens := (tokens.push (ts.back!.toSite.token "}")).push ts.back!
+  let run := do parse file (← Surface.accept "private") <* Surface.expect "<eof>"
+  return (← Pass.finish run {path,tokens}).1
+
+structure Contract where
+  associated : List String
+  methods : List (String × Callable)
+
+private def contract (calls : Callables) (site : Source.Line) (name : String) : Except String Contract := do
+  let find := fun member => calls.find? (name ++ "_" ++ member)
+  let some first := calls.toList.findSome? (fun (_,c) => do
+    let (member,_) ← c.frame.member
+    let candidate ← find member
+    guard (candidate.frame.member.any (·.1 == member))
+    return candidate) | site.problem s!"unknown interface '{name}'"
+  let members := first.frame.member.get!.2
+  let methods ← members.mapM fun member => do
+    let some c := find member | site.problem s!"missing interface method '{name}.{member}'"
+    unless c.frame.member == some (member,members) && c.modulePath == first.modulePath do
+      site.problem s!"ambiguous interface '{name}'"
+    return (member,c)
+  return ⟨first.typeParams.tail!,methods⟩
+
+private def binding (site : Source.Line) (method : String) (types : List String) (target : String) :
+    Source.Declaration :=
+  {header := {site with content := ["bind",applied method types,target]}}
+
+private def bindImpl (calls : Callables) (d : Source.Declaration) (name receiver : String) :
+    Except String (Array Source.Declaration) := do
+  let c ← contract calls d.header name
+  let mut entries : Std.HashMap String Source.Line := {}
+  for l in d.body do
+    let [kind,n,_] := l.words | l.problem "expected an interface member"
+    if entries.contains n then l.problem s!"duplicate implementation member '{n}'"
+    unless (if kind == "type" then c.associated.contains n else (c.methods.lookup n).isSome) do
+      l.problem s!"unknown {kind} '{name}.{n}'"
+    entries := entries.insert n l
+  let lookup := fun n => do
+    let some l := entries[n]? | d.header.problem s!"missing implementation of '{name}.{n}'"
+    return (l,l.words[2]!)
+  let args ← c.associated.mapM fun n => Prod.snd <$> lookup n
+  let mut ds := #[]
+  for (n,_) in c.methods do
+    let (site,target) ← lookup n
+    ds := ds.push (binding site (name ++ "_" ++ n) (receiver :: args) target)
+  return ds
+
+/-- Match a borrowed receiver by projection. For an owned receiver, move its
+    selected payload into the call and rebuild the variant exactly on those
+    exits that retain the receiver. All edges go through Core admission. -/
+private def dispatch (d : Source.Declaration) (name receiver member : String)
+    (args : List String) (c : Callable) : Except String (Array Source.Declaration) := do
+  let signature := (← c.specialize (receiver :: args)).frame
+  let formals := signature.formals
+  let self := c.inputs.head!
+  let borrowed := self.type == some "ref<Self>"
+  let retains := fun (e : Source.Exit) => e.inheritEntry || e.fields.contains self.name
+  let method := name ++ "_" ++ member
+  let worker := "_dispatch_" ++ Identifier.component receiver ++ "_" ++ member
+  let mut locals := #[]
+  let mut arms := #[]
+  let mut body := #[]
+  for (l,i) in d.body.toList.zipIdx do
+    let [tag,ty] := l.words | l.problem "expected an alternative and a receiver type"
+    let mut slot := s!"_value{i}"
+    while formals.any (·.name == slot) do slot := slot ++ "_"
+    locals := locals.push (slot ++ ":" ++ (if borrowed then applied "ref" [ty] else ty))
+    let label := s!"arm{i}"
+    arms := arms.push [tag,slot,"->",label]
+    let actuals := formals.map fun f => if f.name == self.name then slot else f.name
+    let target := applied method (ty :: args)
+    let emit := fun (ws : List String) => {l with content := .text ws}
+    body := body.push (emit [label ++ ":"])
+    body := body.push (emit (["call",target] ++ actuals ++ ["->",label ++ "ok",label ++ "err"]))
+    for (outcome,exit_) in [("ok",signature.ok),("err",signature.err)] do
+      body := body.push (emit [label ++ outcome ++ ":"])
+      if !borrowed && retains exit_ then body := body.push (emit ["inject",self.name,tag,slot])
+      body := body.push (emit ["return",outcome])
+  let start := #[{d.header with content := .text ("locals" :: locals.toList)},
+                 {d.header with content := .text (["match",self.name] ++ List.intercalate ["|"] arms.toList)}]
+  let proc := Source.Declaration.worker d.header worker {signature with member := none} (start ++ body)
+  return #[proc, binding d.header method (receiver :: args) worker]
+
+def elaborate (calls : Callables) (d : Source.Declaration) : Except String (Array Source.Declaration) := do
+  match d.words with
+  | ["impl",name,receiver] => bindImpl calls d name receiver
+  | ["dynamic",spec,receiver] =>
+    let (name,args) ← Core.typeApplication spec
+    let c ← contract calls d.header name
+    unless c.associated.length == args.length do
+      d.header.problem s!"expected associated types {String.intercalate ", " c.associated} for '{name}'"
+    let mut result := #[]
+    for (member,call) in c.methods do
+      result := result ++ (← dispatch d name receiver member args call)
+    return result
+  | _ => return #[d]
+
+end Vive.Surface.Frame.Interface

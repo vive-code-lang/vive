@@ -215,6 +215,13 @@ def hasCall (name : String) : Compile Bool := do
     module. Preserve explicit type arguments and already qualified targets. -/
 def callTarget (name : String) : Compile String := do
   let st ← get
+  if name.contains '.' then
+    let stem := (name.splitOn "<").head!
+    let parts := stem.splitOn "."
+    let member := parts.getLast!
+    let flat := String.intercalate "." parts.dropLast ++ "_" ++ member
+    if (st.calls.find? flat).any (fun c => c.frame.member.any (·.1 == member)) then
+      return flat ++ name.drop stem.length
   let some scope := st.logical | return name
   if scope.qualifier.isEmpty then return name
   let stem := (name.splitOn "<").head!

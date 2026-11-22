@@ -338,6 +338,23 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
   emit site ["jump",fallback]
   emit site [done_ ++ ":"]
 
+/-- Resolve statement and expression calls under the same qualification rules.
+    Inspect only the name here. The argument parser handles markers and edges. -/
+private def procedureStatement? (head : Token) : Compile Bool := do
+  let mut target := head.text
+  let mut i := 1
+  while (← peekAt i).text == "." do
+    target := target ++ "." ++ (← peekAt (i+1)).text
+    i := i+2
+  unless ["(","<"].contains (← peekAt i).text do return false
+  target ← callTarget target
+  unless ← hasCall target do return false
+  if ← physicalArguments ((← get).calls.get! target) then operation
+  else
+    discard <| expressionValue (← syntaxP Surface.expression)
+    expect ";"
+  return true
+
 mutual
   private partial def statement : Compile Unit := do
     let t ← peek
@@ -477,11 +494,7 @@ mutual
         contents
         if !consume && (← fallsThrough) then emit t.toSite record.pack
         modify fun s => {s with opened := st.opened, projections := st.projections}
-    else if logical.isSome && ["(","<"].contains next && (← hasCall (← callTarget t.text)) then
-      if ← physicalArguments ((← get).calls.get! (← callTarget t.text)) then operation
-      else
-        discard <| expressionValue (← syntaxP Surface.expression)
-        expect ";"
+    else if logical.isSome && ["(","<","."].contains next && (← procedureStatement? t) then pure ()
     else if t.text == "{" then block
     else if !(← structured? block) then
       if let some l := logical then

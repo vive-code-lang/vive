@@ -42,7 +42,7 @@ private def familyHead (s : Substring) :=
   ["static for ","family ","fragment ","instantiate "].any (fun k => (s.dropPrefix? k.toSubstring).isSome) ||
     (s.front.isWhitespace && (s.trimLeft.dropPrefix? "expand ".toSubstring).isSome)
 private def needsFrameImports (s : String) (includeValues := false) : Bool := hasHeader s fun row =>
-  logicalHead row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
+  logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.dropPrefix? "signature ".toSubstring).isSome || ((row.trimLeft.dropPrefix? "surface ".toSubstring).isSome &&
     (includeValues || lineTokens row == ["surface","frame","{"]))
 
 private def expand (file : Option String) (source : String) (families : Surface.Frame.DeclarationFamilies := {}) : Except String (Option Surface.Frame.Expansion) :=
@@ -73,6 +73,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut shapes := {}
   let mut tables := {}
   for d in m.declarations do
+    calls := calls.withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
@@ -88,7 +89,9 @@ private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : Fr
     let some body := p.bodies[(d.header.number,d.header.column)]? | return d
     Surface.Frame.lower path p.unit.file d body.tokens body.logical (shapes := env.shapes)
       (calls := env.calls) (tables := env.tables)
-  return {p.unit with declarations}
+  let mut expanded := #[]
+  for d in declarations do expanded := expanded ++ (← Surface.Frame.Interface.elaborate env.calls d)
+  return {p.unit with declarations := expanded}
 
 private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
     (overlays : Std.HashMap Nat Surface.Frame.PlaceTypes) (line : Nat) : Surface.Frame.PlaceTypes :=
@@ -101,6 +104,7 @@ private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
 structure FrameSource where
   expansion : Option Surface.Frame.Expansion := none
   headers : Std.HashMap Nat Surface.Frame.Logical.Header := {}
+  interfaces : Std.HashMap Nat (Nat × String.Pos × Array Declaration) := {}
   scope : FrameInterface := {}
   privateTables : Surface.Frame.Tables := {}
   deriving Inhabited
@@ -108,6 +112,7 @@ structure FrameSource where
 private def frameHeaders (source : String) (file : Option String) (exportedOnly := false) : Except String FrameSource := do
   let mut privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}
   let mut headers := {}
+  let mut interfaces := {}
   let mut privateTables := {}
   let mut shapes := {}
   let mut tables := {}
@@ -126,6 +131,23 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     if (slice.dropPrefix? "import proc ".toSubstring).isSome then
       let ["import","proc",name] := lineTokens slice | throw "expected import proc NAME"
       calls := {calls with bindings := calls.bindings.insert name}
+      continue
+    if Surface.Frame.Interface.starts slice then
+      let first := line
+      while !source.atEnd pos do
+        let stop : String.Pos := ⟨lineEnd source pos.byteIdx⟩
+        let row : Substring := ⟨source,pos,stop⟩
+        if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
+        pos := ⟨stop.byteIdx+1⟩
+        line := line+1
+      let ds ← Surface.Frame.Interface.indented file (source.extract slice.startPos pos) first
+      interfaces := interfaces.insert first (line,pos,ds)
+      for d in ds do
+        calls := calls.withImplementation d
+        if let some p := d.procedure then
+          let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
+          calls := calls.declare name c exportedOnly
+        if !d.isPrivate then shapes := shapes.add d.words
       continue
     if isNamespace slice then
       qualifier ← namespacePrefix (file.getD "<source>") line slice
@@ -187,7 +209,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let proc ← Declaration.parseProcedure {header}
       let (name, callable) ← Surface.Frame.Callable.ofProcedure header proc
       calls := calls.declare name callable exportedOnly
-  return {headers, scope := {calls, shapes, tables}, privateTables}
+  return {headers,interfaces,scope := {calls,shapes,tables},privateTables}
 
 /-- Offset zero begins the first row. Each endpoint counts elements of the
     declared width, including every decoded byte of a u8 string. -/
@@ -287,6 +309,14 @@ private def parseCoreBody (source : String) (file : Option String) (imports : Fr
       defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
       continue
     if current.isNone && (slice.dropPrefix? "signature ".toSubstring).isSome then
+      continue
+    if let some (last,after,ds) := prepared.interfaces[number]? then
+      for d in ds do
+        shapes := shapes.add d.words
+        let expanded ← Surface.Frame.Interface.elaborate interface.calls d
+        result := {result with declarations := result.declarations ++ expanded}
+      number := last
+      pos := after
       continue
     if current.isNone && logicalHead slice then
       let header := prepared.headers[number]!
@@ -437,7 +467,7 @@ def isSurface (text : String) := Id.run do
     still belongs to the scalar parser for source-local diagnostics. -/
 def isPhysicalSource (text : String) : Bool :=
   Surface.Frame.isModule text || (!isSurface text && hasHeader text fun row =>
-    logicalHead row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
+    logicalHead row || Surface.Frame.Interface.starts row || familyHead row || (row.trimRight.toString.endsWith ".vive") ||
     ["layouts ","bytefields ","record ","private record ","host ","type ","variant ","resource ",
      "proc ","private proc ","policy proc ","foreign ","private foreign ","table ","private table ",
      "frame ","method ","private method ","places:","import proc "].any

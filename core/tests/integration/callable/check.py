@@ -1,0 +1,70 @@
+"""Run a generic library with concrete and runtime-selected implementations."""
+import ctypes as c
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+BIN = CORE / ".lake/build/bin"
+SOURCE = HERE / "reduce.vive"
+WORD = c.c_uint64
+
+
+def export(work, source, entry, types):
+    unit = work / f"{entry}.c"
+    library = unit.with_suffix(".so")
+    with unit.open("wb") as f:
+        subprocess.run([BIN / "nativeC", "export", source, entry, "vive_probe"], stdout=f, check=True)
+    subprocess.run([os.getenv("CC", "cc"), "-O2", "-shared", "-fPIC", "-I",
+                    CORE / "runtime", unit, "-o", library], check=True)
+    fn = c.CDLL(str(library)).vive_probe
+    fn.argtypes, fn.restype = [*types, c.POINTER(WORD)], c.c_bool
+    return fn
+
+
+def compare(work, source, entry, cases):
+    fn = export(work, source, entry, [WORD] * len(cases[0][0]))
+    for args, expected in cases:
+        ref = subprocess.check_output([BIN / "vive", "run", source, entry, *map(str, args)])
+        assert json.loads(ref)["result"] == expected, (args, ref)
+        out = WORD(91)
+        assert fn(*args, c.byref(out)) == (expected is not None)
+        assert out.value == (91 if expected is None else expected), (args, out.value)
+
+
+def reject(work, source, reason):
+    path = work / "bad.vive"
+    path.write_text(source)
+    proc = subprocess.run([BIN / "vive", "check", path], text=True, capture_output=True)
+    assert proc.returncode == 1 and reason in proc.stderr, proc.stderr
+
+
+def main(work):
+    high = 2**64 - 1
+    compare(work, SOURCE, "static_fold", [((17, 25), 42), ((high, 1), None)])
+    compare(work, SOURCE, "dynamic_fold", [
+        ((0, 17, 25), 42), ((1, 17, 25), 25), ((0, high, 1), None), ((1, high, 1), high),
+    ])
+    fn = export(work, SOURCE, "sum_bytes", [c.c_char_p, c.c_size_t])
+    for data in [b"", bytes(range(256))]:
+        result = WORD()
+        assert fn(data, len(data), c.byref(result)) and result.value == sum(data)
+
+    (work / "accumulate.vive").write_text((CORE / "std/accumulate.vive").read_text())
+    source = SOURCE.read_text().replace("../../../std/accumulate.vive", "accumulate.vive")
+    reject(work, source.replace("  current = get_total", ""), "missing implementation")
+    reject(work, source.replace("type Item = word", "type Item = bool", 1), "does not match")
+    reject(work, source.replace("item:word)", "edit item:word)", 1), "stronger access")
+    reject(work, source.replace("  ref.word(result,current)", "  drop(state)\n  ref.word(result,current)", 1),
+           "live read span or reference")
+    reject(work, source[:source.index("impl Accumulate for Largest")] + source[source.index("private dynamic"):],
+           "no implementation")
+    print("Static and dynamic reductions, borrowed results, refusal and implementation checks passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory() as tmp:
+        main(Path(tmp))

@@ -47,12 +47,25 @@ def Declaration.procedure? (d : Declaration) : Except String (Option Procedure) 
 /-- Procedure modifiers precede the proc keyword. Renaming a foreign
     procedure changes its Vive name and preserves its provider symbol. -/
 def Declaration.renameProcedure (d : Declaration) (name : String) : Declaration :=
-  let words := d.header.words.set (d.header.words.idxOf "proc" + 1) name
+  let kind := if d.words.head? == some "method" then "method" else "proc"
+  let words := d.header.words.set (d.header.words.idxOf kind + 1) name
   {d with header := {d.header with content := .text words}, procedure := d.procedure.map fun p => {p with name}}
 
 def Declaration.frameWords (d : Declaration) : List String :=
   match d.header.words.drop (d.header.words.idxOf "proc" + 2) with
   | "c" :: _ :: frame => frame
   | frame => frame
+
+/-- Reconstruct the physical contract for a generated logical worker. The
+    structured signature keeps logical modes and ordered results as well. -/
+def Declaration.worker (site : Line) (name : String) (sig : Signature) (body : Array Line) : Declaration :=
+  let clause := fun (xs : List String) => if xs.isEmpty then ["-"] else xs
+  let inputs := sig.entry.flatMap fun
+    | .slot f => (if f.byValue then ["val"] else []) ++
+      [f.name ++ (if f.live then "" else "?") ++ (f.type.map (":" ++ ·)).getD ""]
+    | f => [f.entryToken]
+  let exit := fun (e : Exit) => clause ((if e.inheritEntry then ["="] else []) ++ e.fields)
+  let words := ["private","proc",name,"in"] ++ clause inputs ++ ["ok"] ++ exit sig.ok ++ ["err"] ++ exit sig.err
+  {header := {site with content := .text words}, body, procedure := some ⟨name,sig,false⟩}
 
 end Vive.Source

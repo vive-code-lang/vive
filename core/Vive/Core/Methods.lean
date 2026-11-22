@@ -71,6 +71,12 @@ def link (p : Program) (scope : ProcedureScope) (imported : MethodTable := []) :
       unless sameFrame m bindings dest do
         throw s!"'{b.target}' does not match the types, occupancy or returned loans of '{b.method}'"
       let current := (table.lookup m.name).getD { hasDefault := !m.isMethod }
+      if m.interfaceMember then
+        if b.openArity != 0 then throw "an interface implementation must fix its associated types"
+        if current.targets.any (fun x => x.1.head? == b.types.head?) then
+          throw s!"duplicate implementation of '{b.method}' for '{b.types.head!.spelling}'"
+        unless m.requiredReadOnly.all dest.requiredReadOnly.contains do
+          throw s!"'{b.target}' requires stronger access than '{b.method}'"
       if let some policy := receiver? then
         if (current.receivers.lookup policy).isSome then throw s!"duplicate receiver binding for '{b.method}<{policy.spelling},...>'"
         return (m.name, {current with receivers := (policy, dest.name) :: current.receivers})

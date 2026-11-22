@@ -20,7 +20,7 @@ SUITES = {
     'core-byte-integration': (['nativeC', 'declarations'], ['fixed_byte_reads.py', 'named_byte_fields.py']),
     'core-source-forms': (['vive', 'nativeC'], [
         'source_forms/check.py', 'source_forms/frame_places.py', 'source_forms/logical_calls.py',
-        'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
+        'callable/check.py', 'source_forms/hex.py', 'source_forms/propagate.py', 'source_forms/word_or.py',
     ]),
     'core-host-integration': (['nativeC', '+unit.HostTransport'], [
         'host_views.py', 'host_storage/check.py',

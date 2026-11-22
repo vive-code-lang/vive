@@ -126,7 +126,7 @@ private def inferOutputStorage (c : Callable) (formals : List Source.Formal)
   for (f,n) in args do
     if let some ty := (← placeType n) <|> (← get).placeTypes.named[n]? then
       evidence := evidence.push (f,ty)
-  liftM (c.inferStorage evidence)
+  liftM (c.inferStorage evidence (← get).calls.associated)
 
 private def singleOperation (worker := false) : Compile (Site × List String) := do
   let start ← peek

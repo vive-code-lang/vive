@@ -70,7 +70,7 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
     let some n := actual | return .discard
     let (i,w) ← callActual frame n pos
     return .place n i w
-  let types ← callTypes callee frame spelled (operands.map Operand.actual?)
+  let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods
   let mut names := #[]
   let mut actuals := #[]
   let mut drops : Array Line := #[]
