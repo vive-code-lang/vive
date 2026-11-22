@@ -36,8 +36,13 @@ def environment(args):
     cpu = output("sysctl", "-n", "machdep.cpu.brand_string") if sys.platform == "darwin" else next(
         (line.split(":", 1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
          if line.startswith("model name")), platform.processor())
-    git = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True)
-    return dict(system=platform.platform(), cpu=cpu, revision=git.stdout.strip() or None,
+    if (ROOT / "revision").is_file():
+        revision = (ROOT / "revision").read_text().strip()
+    elif (ROOT / ".git").exists():
+        revision = output("git", "rev-parse", "HEAD")
+    else:
+        revision = None
+    return dict(system=platform.platform(), cpu=cpu, revision=revision,
                 data_filesystem=output("df", "-P", args.data_dir), config=vars(args),
                 deployment=os.getenv("MACOSX_DEPLOYMENT_TARGET"), compiler=os.getenv("VIVE_PACKAGE_CORE"))
 
