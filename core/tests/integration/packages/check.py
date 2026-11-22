@@ -438,6 +438,30 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def loop_helpers(work):
+    src = work/"repeated"
+    src.mkdir()
+    (src/"vive.toml").write_text('[package]\nname="repeated"\nversion="1"\n[exports]\ntotal="vive_total"\n')
+    (src/"lib.vive").write_text("""import delta.vive
+places: word
+fn total n -> result
+  sum = 0
+  for i in 0..n
+    sum += delta(i)?
+  return sum
+""")
+    for step in (1, 3):
+        (src/"delta.vive").write_text(f"places: word\nfn delta n -> value = n +% {step}\n")
+        lib = work/f"total-{step}.so"
+        stats = invoke(src, work/"total-cache", "build", "-o", lib)
+        assert any(stats["imported_bodies"].values())
+        total = ctypes.CDLL(str(lib)).vive_total
+        word = ctypes.c_uint64
+        total.argtypes, total.restype = [word, ctypes.POINTER(word)], ctypes.c_bool
+        out = word()
+        assert total(5, ctypes.byref(out)) and out.value == 10 + 5*step
+
+
 def helper_objects(work):
     src, cache = work/"helpers", work/"helper-cache"
     shutil.copytree(HERE/"helpers", src)
@@ -701,6 +725,7 @@ if __name__ == "__main__":
         split_frames(Path(directory))
         host_grants(Path(directory))
         propagated_effect(Path(directory))
+        loop_helpers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))
         held_callback(Path(directory))

@@ -74,6 +74,8 @@ On macOS a shared library carries the install name `@rpath/<output filename>`. W
 
 The Core executable also accepts `vive package`. A build reports which procedures it checked, which frame proofs it reused, which native units it optimized and compiled, and which bodies it imported. `--emit-dir` writes generated C, a symbol index and byte-access remarks in `bounds.json`. Each remark identifies the original source location and whether the ordinary worker proved the access. `--profile dev` skips body imports and the more expensive Core passes and uses Clang at `-O0`. The release profile uses `-O3`. `--thinlto` lets Clang optimize across object boundaries. Build products default to `.vive-build/` beside the manifest. Shared libraries export the requested C entries. `--kind static` produces a native archive. Admission, planning and emission reuse compiler processes; independent operations may run concurrently. Cache hits start no Core process.
 
+A release build can place a checked loop helper and its dependencies in the caller's native object. Clang can then specialize the calls without crossing the object ABI on each iteration. These copies share a growth budget based on the original loop callers' instruction count. The worker remains independently linkable. A missing body, a cyclic or opaque dependency, or an exhausted budget leaves the ordinary call in place. `imported_bodies` lists the included definitions. An edit that changes generated code also rebuilds the object using the copy. The [motion study](../../benchmarks/studies/core/compiler_exports/README.md#independent-packages) compares this tradeoff with whole-source and ThinLTO compilation.
+
 ## Declare dependencies and exports
 
 ### Mix Surface and Core procedures

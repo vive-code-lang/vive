@@ -4,6 +4,7 @@ import Vive.Compiler.Package.Admission
 import Vive.Compiler.Package.Refinements
 import Vive.Core.Native
 import Vive.Core.Optimize.ImportBody
+import Vive.Compiler.Package.LoopBodies
 
 namespace Vive.Compiler.Package
 open Core Lean
@@ -147,6 +148,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let boundaries := Std.HashSet.ofList entries
   let mut recipes := []
   for member in entries do
+    let copies := if optimize then loopBodies effects dependencies boundaries member else {}
     let mut seen := ({} : Std.HashSet String)
     let mut pending := [member]
     let mut body := #[]
@@ -158,12 +160,13 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
       if seen.contains n then continue
       seen := seen.insert n
       let q := byName[n]!
-      if n != member && boundaries.contains n then
+      let shared := n != member && boundaries.contains n
+      if shared && !copies.contains n then
         body := body.push (opaqueBody q (abi n))
         facts := (n,effects.summary n q.decl.args.length) :: facts
       else
-        -- A C compiler can record an inline call chain only while the
-        -- caller and callee still have distinct definitions.
+        if shared then used := n :: used
+        -- Keep a distinct definition for Clang to record the inline call chain.
         let (localBody,imported) := if optimize && debugDirs?.isNone then Optimizer.ImportBody.atCalls g q else (q,[])
         used := imported ++ used
         body := body.push localBody
