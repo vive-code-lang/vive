@@ -237,3 +237,10 @@ area = "surface"
 purpose = "Time the same 36 stable decisions through accessor, direct-field and captured host bindings."
 cwd = "."
 argv = ["python3", "benchmarks/studies/surface/ordering_clock/run.py"]
+
+[[study]]
+area = "runtime"
+id = "durable-kv"
+purpose = "Compare native TCP key-value services on journal recovery, serialized durable commits, build cost and request latency."
+cwd = "."
+argv = ["python3", "benchmarks/studies/durable_kv/run.py"]

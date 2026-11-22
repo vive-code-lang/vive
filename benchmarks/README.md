@@ -36,13 +36,15 @@ Both Vive arms receive the same workload and inputs, with each revision's runtim
 
 ## Scoped studies
 
-The maintained selection also exposes 13 studies with compiler, allocation, application or functional boundaries. List them and inspect each entry's own options:
+The maintained selection also exposes studies with compiler, allocation, application or functional boundaries. List them and inspect each entry's own options:
 
 ```sh
 ./benchmarks/bench study
 ./benchmarks/bench study --area defradb
 ./benchmarks/bench study STUDY -- --help
 ```
+
+The [durable KV study](studies/durable_kv/README.md) compares a native Vive service with Clang C++ and Rust on the same wire and journal formats.
 
 Study preparation may build pinned SDKs, native libraries or complete servers. The [DefraDB study guide](studies/defradb/README.md), [range planner](studies/core/range_planning/README.md), [slice-copy study](studies/stdlib/scalar_slice_copy/README.md) and [Sobel graph](studies/ffmpeg/sobel_graphs/README.md) describe their distinct boundaries. Historical study selectors may require their original direct driver or frozen checkout; search with `coverage QUERY --details`.
 
