@@ -36,7 +36,7 @@ private def bindTerminal (env : TypeEnv) (catalog : Provider.Catalog) (d : Decl)
     (fn : FunctionDecl) (sig : FunctionType) (duties : Duties) : Except String Duties := do
   let .result ok err := sig.result | throw "a pending terminal needs a private named Result prototype"
   unless !d.isPublic && (fn.body matches .signature) do throw "a pending terminal needs a private named Result prototype"
-  let s ← project catalog d.name.text
+  let s ← project catalog ((d.name.text.splitOn ".").getLastD d.name.text)
   let p ← catalog.findProcedure s.target
   let some root := p.formals.find? (·.name == s.root) | throw "missing retained root"
   let [duty] := p.formals.filter (·.loanFrom.isSome) | throw "a terminal needs one dependent duty"
@@ -75,32 +75,32 @@ def prepareDuties (catalog : Option Provider.Catalog) (sources : Array (String �
     (env : TypeEnv) : Except String Duties := do
   unless env.resources.toList.any (fun (_,f) => f.isNone) do return {}
   let (path,m) := sources[0]!
-  if sources.size != 1 || !m.imports.isEmpty then failAt path m.name.toSite "S_OPERATION" "pending duties require a single private source module"
   let some catalog := catalog | failAt path m.name.toSite "S_LIBRARY" "a pending duty requires a checked Core terminal"
   let mut duties : Duties := {}
-  for d in m.declarations do
-    if d.isPublic && (d.value matches .resource none) then
-      failAt path d.name.toSite "S_OPERATION" "view and duty declarations must be private"
-    let .function f := d.value | continue
-    unless f.body matches .signature | .provider .. do continue
-    let some sig := env.signatures[d.name.text]? | continue
-    unless sig.params.any (fun (_,t) => (rawType env t).isSome) do continue
-    match bindTerminal env catalog d f sig duties with
-    | .error why => failAt path d.name.toSite "S_OPERATION" why
-    | .ok next => duties := next
-  for (k,f) in env.resources do
-    if f.isNone && !duties.carriers.contains k then
-      failAt path m.name.toSite "S_OPERATION" s!"{k}: every duty or view needs an exact checked terminal binding"
-  for d in m.declarations do
-    let .function f := d.value | continue
-    unless f.body matches .statements .. do continue
-    let some sig := env.signatures[d.name.text]? | continue
-    unless sig.params.any (fun (_,t) => (rawType env t).isSome) do continue
-    let some input := dutyInputs env sig | failAt path d.name.toSite "S_OPERATION" "a private typed unit requires one explicit view and its take duty"
-    let params := Std.HashMap.ofList sig.params.toList
-    unless !d.isPublic && (duties.roots[(params.get! input.duty).spelling]? == some (params.get! input.root).spelling) do
-      failAt path d.name.toSite "S_OPERATION" "the duty requires its original private view"
-    duties := {duties with units := duties.units.insert d.name.text input}
+  for (path,m) in sources do
+    for d in m.declarations do
+      if d.isPublic && (d.value matches .resource none) then
+        failAt path d.name.toSite "S_OPERATION" "view and duty declarations must be private"
+      let .function f := d.value | continue
+      unless f.body matches .signature | .provider .. do continue
+      let some sig := env.signatures[d.name.text]? | continue
+      unless sig.params.any (fun (_,t) => (rawType env t).isSome) do continue
+      match bindTerminal env catalog d f sig duties with
+      | .error why => failAt path d.name.toSite "S_OPERATION" why
+      | .ok next => duties := next
+  for (path,m) in sources do
+    for d in m.declarations do
+      if env.resources[d.name.text]? == some none && !duties.carriers.contains d.name.text then
+        failAt path d.name.toSite "S_OPERATION" s!"{d.name.text}: every duty or view needs an exact checked terminal binding"
+      let .function f := d.value | continue
+      unless f.body matches .statements .. do continue
+      let some sig := env.signatures[d.name.text]? | continue
+      unless sig.params.any (fun (_,t) => (rawType env t).isSome) do continue
+      let some input := dutyInputs env sig | failAt path d.name.toSite "S_OPERATION" "a private typed unit requires one explicit view and its take duty"
+      let params := Std.HashMap.ofList sig.params.toList
+      unless !d.isPublic && (duties.roots[(params.get! input.duty).spelling]? == some (params.get! input.root).spelling) do
+        failAt path d.name.toSite "S_OPERATION" "the duty requires its original private view"
+      duties := {duties with units := duties.units.insert d.name.text input}
   return duties
 
 end Vive.Surface.Operations

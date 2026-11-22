@@ -113,11 +113,7 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
 def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Unit := do
   match d.value with
   | .resource none =>
-    -- Match the actual authored declaration, before names were qualified.
-    -- This only defers a candidate to the checked provider/ownership pipeline.
-    let original := s.unit.parsed.declarations.find? (fun raw => raw.name.toSite.key == d.name.toSite.key)
-    unless !d.isPublic && original.any (Resident.candidateRole s.unit.parsed.declarations) do
-      s.problem d.name "S_OPERATION" "pending duties require a single private source module"
+    if d.isPublic then s.problem d.name "S_OPERATION" "view and duty declarations must be private"
   | .resource (some fin) =>
     let provided := ds[fin.text]?.any fun a => a.decl.value matches .function {body := .provider .., ..}
     if d.isPublic && !provided then s.problem fin "S_RESOURCE" "public resource requires an explicit checked finalizer"

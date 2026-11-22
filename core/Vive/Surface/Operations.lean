@@ -16,13 +16,6 @@ def selected (m : ParsedModule) : Bool := m.declarations.any fun decl =>
     | _ => false
   | _ => false
 
-/-- A defining module alone may associate finalizerless types with their exact terminal.
-    Run after whole-graph profile checks and before resolving ordinary imports. -/
-def checkDutyImport (path : String) (m : ParsedModule) : Except String PUnit := do
-  if let some d := m.declarations.find? (fun d => (d.value matches .resource none) &&
-      !Resident.candidateRole m.declarations d) then
-    failAt path d.name.toSite "S_OPERATION" "private incoming view and duty units cannot be imported"
-
 def checkImport (path : String) (m : ParsedModule) : Except String PUnit := do
   unless selected m do return ⟨⟩
   for d in m.declarations do

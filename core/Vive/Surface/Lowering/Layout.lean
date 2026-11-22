@@ -21,10 +21,15 @@ def defaultLayout (types : TypeEnv) (fn : CheckedFunction) (symbol : String) (is
   let mut fields : Array Field := #[]
   let mut retained := #[]
   let modes := (types.signatures[fn.decl.name.text]?).map (·.modes) |>.getD #[]
+  -- A checked private duty unit takes a duty linked to its precise view.
+  -- Use the same anchored frame in ordinary linking and explicit unit emission.
+  let root := fn.params.findSome? (fun (_,ty) => types.pendingRoots[ty.spelling]?)
   for ((_,ty),i) in fn.params.zipIdx do
-    let arg := slotsFor types ty "v" next
+    let duty := types.pendingRoots.contains ty.spelling
+    let arg := if duty then #["duty"] else if root == some ty.spelling then #["root"]
+      else slotsFor types ty "v" next
     let mode := modes[i]?.getD .value
-    let carrier := Lowering.coreKind types ty
+    let carrier := Lowering.coreKind types ty ++ (if duty then "@root" else "")
     for n in arg do
       let byValue := (mode == .value && carrier == "word") || (ty matches .host _)
       fields := fields.push (.slot {name := n, type := some carrier, live := true, byValue})

@@ -132,7 +132,7 @@ class ResidentWordModules(unittest.TestCase):
         self.refused(foreign, 'S_VISIBILITY', 'only std.vector may bind Core operations')
         for label, before, after, code in [
             ('public-role', 'resource Cell;', 'pub resource Cell;', 'S_OPERATION'),
-            ('public-producer', 'at(view vec:', 'pub at(view vec:', 'S_OPERATION'),
+            ('public-producer', 'at(view vec:', 'pub at(view vec:', 'S_VISIBILITY'),
             ('wrong-real-producer', '= vector_get[word];', '= vector_read_word;', 'S_LIBRARY'),
         ]:
             candidate = dict(files)
@@ -141,7 +141,7 @@ class ResidentWordModules(unittest.TestCase):
             with self.subTest(fence=label): self.refused(candidate, code)
         pending = dict(files)
         pending['std/vector.vive'] += '\nresource Pending;\n'
-        self.refused(pending, 'S_OPERATION', 'private incoming view and duty units cannot be imported')
+        self.refused(pending, 'S_OPERATION', 'exact checked terminal binding')
 
     def test_modular_loans_and_loop_clients_preserve_role_checks(self):
         files = self.files()
@@ -149,7 +149,7 @@ class ResidentWordModules(unittest.TestCase):
         self.check_files(files)
         pending = dict(files)
         pending['std/vector.vive'] += '\nresource Pending;\n'
-        self.refused(pending, 'S_OPERATION', 'private incoming view and duty units cannot be imported')
+        self.refused(pending, 'S_OPERATION', 'exact checked terminal binding')
         files = self.files()
         library = files['std/vector.vive']
         before = '  if saved!=repeated { return Err(0); }'

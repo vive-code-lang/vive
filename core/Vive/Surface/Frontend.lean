@@ -45,8 +45,6 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
     Profiles.Mode.control ((options.providerOptions.getObjValAs? Bool "experimentalByteViews").toOption.getD false)
     else .normal
   lexical.admit mode
-  for dep in graph.modules.extract 1 graph.modules.size do
-    Operations.checkDutyImport dep.label dep.parsed
   let expanded ← graph.modules.mapM fun unit => do
     return {unit with parsed := ← Operations.expandProjections unit.label unit.parsed provider operationOptions}
   let linked ← linkGraph {graph with modules := expanded} provider.isSome

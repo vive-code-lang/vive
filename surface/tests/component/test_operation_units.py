@@ -159,15 +159,24 @@ class OperationUnits(unittest.TestCase):
             'Slot': {'trap_finalizer': None, 'role': 'retained view'}})
         self.assertEqual(set(packet['functions']), {'retire', 'close_ready'})
 
-    def test_imports_and_unknown_unit_entries_fail_structurally(self):
+    def test_import_does_not_expose_a_private_duty_unit(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root/'retire.vive').write_text(SOURCE)
-            (root/'probe.vive').write_text('module probe; import retire; domain N=0..0; pub main()->N{return 0;}')
+            (root/'retire.vive').write_text(SOURCE + '\npub ping()->Bool{return true;}')
+            path = root/'probe.vive'
+            source = 'module probe; import retire; pub main()->Bool{return retire.ping();}'
+            path.write_text(source)
+            library = Provider(PROVIDER, interface())
+            client = load(path, library)
+            export(client, 'main')
             with self.assertRaises(Diagnostic) as caught:
-                load(root/'probe.vive', Provider(PROVIDER, interface()))
+                emit_unit(client, 'retire.retire')
             self.assertEqual(caught.exception.code, 'S_OPERATION')
+            with self.assertRaises(Diagnostic) as caught:
+                load(path, library, source=source.replace('retire.ping()', 'retire.retire()'))
+            self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
+    def test_unknown_unit_entries_fail_structurally(self):
         for entry in ('missing', 'close_ready', None):
             with self.subTest(entry=entry), self.assertRaises(Diagnostic) as caught:
                 emit_unit(check(), entry)
