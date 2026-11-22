@@ -51,10 +51,16 @@ class OwnedRecords(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'buffer'):
                     declared(model)
 
-    def test_public_records_cannot_expose_private_resources(self):
-        with self.assertRaises(Diagnostic) as caught:
-            checked(SOURCE + 'pub record Bundle { data:Numbers; }')
-        self.assertEqual(caught.exception.code, 'S_VISIBILITY')
+    def test_public_aggregates_cannot_expose_private_resources(self):
+        for declaration in (
+            'pub record Bundle { data:Numbers; }',
+            'sum Inner { Have(Numbers) } pub sum Outer { Present(Inner), Empty }',
+            'sum Inner { Have(Numbers), Empty } pub outer()->Result[Inner,Done] { return Ok(Empty()); }',
+        ):
+            with self.subTest(declaration=declaration):
+                with self.assertRaises(Diagnostic) as caught:
+                    checked(SOURCE + declaration)
+                self.assertEqual(caught.exception.code, 'S_VISIBILITY')
 
 if __name__ == '__main__':
     unittest.main()

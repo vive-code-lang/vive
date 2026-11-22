@@ -133,13 +133,13 @@ private def layoutValues (types : TypeEnv) (info : Declarations) : Except String
 private def validateOutcome (env : TypeEnv) (info : Declarations)
     (source : String) (exposed : Bool) (ty : Ty) : Except String Unit := do
   let cases := env.alternatives ty
-  let withRecord := env.hasRecord ty
-  if withRecord && exposed then
+  let publicLayout := exposed && (env.hasRecord ty || env.ownerCount ty > 0)
+  if publicLayout then
     if let .named n := ty then
       unless visible info (.named n) do diagnostic info source "S_VISIBILITY" "public signatures require a public outcome contract"
   for (_,fields) in cases do
     for f in fields.flatMap leaves do
-      if withRecord && exposed && !visible info f then
+      if publicLayout && !visible info f then
         diagnostic info source "S_VISIBILITY" "public outcome payloads require public type contracts"
       unless env.isScalar f || env.isRecord f || env.isOutcome f || env.isResource f do
         if f matches .view .. then diagnostic info source "S_TYPE" "a borrowed view cannot be stored in an alternative"
