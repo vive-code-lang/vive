@@ -133,26 +133,19 @@ theorem pending_guard {ctx : Context} {u : Use} (goal : u.goal = .disposeOnFault
 theorem prepared_inputs (ok : prepare p choose q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
     ∃ extra, p.workers.elim (pure []) (fun _ => Parallel.requirements p.program q) = .ok extra ∧
-      (∀ use ∈ declared q.decl ++ extra ++ sites.flatMap (Site.uses q p.program),
+      (∀ use ∈ initialUses p q ++ extra ++ sites.flatMap (Site.uses q p.program),
         ∃ fs, reduce p q.decl.name use = .ok fs ∧ ∀ f ∈ fs, f ∈ b.roots) ∧
-      (∀ s ∈ sites, ∀ edge, s.call q = some edge → edge ∈ b.calls) := by
+      b.calls = callbackCalls p q ++ sites.filterMap (Site.call q) := by
   unfold prepare at ok
   rw [scanned] at ok
   simp only [pure_bind, Except.bind, Bind.bind] at ok
   obtain ⟨extra,workersOk,rest⟩ := Result.bind_ok ok
   obtain ⟨rows,normalized,returned⟩ := Result.bind_ok rest
   obtain rfl := Except.ok.inj returned
-  refine ⟨extra,workersOk,?_,?_⟩
-  · intro use used
-    obtain ⟨fs,part,checked⟩ := mapM_member normalized (by
-      simp only [List.mem_append] at used ⊢
-      rcases used with (a | b) | c
-      · exact Or.inl (Or.inl a)
-      · exact Or.inl (Or.inr (Or.inr b))
-      · exact Or.inr c)
-    exact ⟨fs,checked,fun f hf => List.mem_flatten.mpr ⟨fs,part,hf⟩⟩
-  · intro s hs edge atSite
-    exact List.mem_filterMap.mpr ⟨s,hs,atSite⟩
+  refine ⟨extra,workersOk,?_,rfl⟩
+  intro use used
+  obtain ⟨fs,part,checked⟩ := mapM_member normalized used
+  exact ⟨fs,checked,fun f hf => List.mem_flatten.mpr ⟨fs,part,hf⟩⟩
 
 theorem prepared_uses (ok : prepare p choose q = .ok b)
     (scanned : q.filterMapReachable choose = .ok sites) :
@@ -160,7 +153,10 @@ theorem prepared_uses (ok : prepare p choose q = .ok b)
       ∃ fs, reduce p q.decl.name use = .ok fs ∧ ∀ f ∈ fs, f ∈ b.roots) ∧
     (∀ s ∈ sites, ∀ edge, s.call q = some edge → edge ∈ b.calls) := by
   obtain ⟨_,_,seeds,edges⟩ := prepared_inputs ok scanned
-  exact ⟨fun s hs u hu => seeds u (List.mem_append_right _ (List.mem_flatMap.mpr ⟨s,hs,hu⟩)),edges⟩
+  refine ⟨fun s hs u hu => seeds u (List.mem_append_right _ (List.mem_flatMap.mpr ⟨s,hs,hu⟩)),?_⟩
+  intro s hs edge atSite
+  rw [edges]
+  exact List.mem_append_right _ (List.mem_filterMap.mpr ⟨s,hs,atSite⟩)
 
 /-- A retained slot at a recorded conditional call contributes the reduced
     guarded facts to the actual closed solution. -/

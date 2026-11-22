@@ -17,23 +17,31 @@ def checkInstances (p : Checked) (instances : List ProcInstance) : Result Unit :
     (checkArguments p.records d (d.params.zip inst.types)).mapError fun e =>
       s!"{d.location}: declared bound for '{inst.name}': {e}"
 
-def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
-    (q : CheckedProc) : Result Body := do
-  let p := ctx.program
-  let sites ← q.filterMapReachable choose
-  let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements p q
+/-- Uses implicit in a declaration and in the cleanup plan, before CFG traversal. -/
+def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
   let forgets := q.implicitForgets.map fun (pc,ty) =>
     ⟨.property .forget ty, q.decl.body[pc]!.location, .direct "discarded value", none⟩
-  let mut uses := declared q.decl ++ (forgets ++ parallel) ++ sites.flatMap (Site.uses q p)
-  let mut calls := sites.filterMap (Site.call q)
-  if let some (name,types) := q.decl.callback then
-    if (p.methods.lookup name).any (!·.hasDefault) then
-      uses := ⟨.binding name types,q.decl.location,.call name,none⟩ :: uses
-    unless types.isEmpty do
-      let bindings := ctx.procs[name]!.decl.params.zip types
-      calls := (name,⟨q.decl.name,q.decl.location,bindings⟩) :: calls
+  let uses := declared q.decl ++ forgets
+  match q.decl.callback with
+  | some (name,types) =>
+    if (ctx.program.methods.lookup name).any (!·.hasDefault) then
+      ⟨.binding name types,q.decl.location,.call name,none⟩ :: uses
+    else uses
+  | none => uses
+
+def callbackCalls (ctx : Context) (q : CheckedProc) : List (String × Call) :=
+  match q.decl.callback with
+  | none | some (_,[]) => []
+  | some (name,types) =>
+    [(name,⟨q.decl.name,q.decl.location,ctx.procs[name]!.decl.params.zip types⟩)]
+
+def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
+    (q : CheckedProc) : Result Body := do
+  let sites ← q.filterMapReachable choose
+  let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements ctx.program q
+  let uses := initialUses ctx q ++ parallel ++ sites.flatMap (Site.uses q ctx.program)
   let facts ← uses.mapM (reduce ctx q.decl.name)
-  return ⟨facts.flatten,calls⟩
+  return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 
 private def hasWorkers (p : Checked) := p.procs.any fun q => Parallel.hasGate q || q.decl.foreignMode == .transport
 
