@@ -102,7 +102,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
              else s!"disjoint source and append windows for {slot src.view} and {slot dst}"]
           | .append dst, .fill _ => [s!"{slot dst} has capacity for the fitted prefix"]
           | .view _, _ => []
-        ((fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
+        let width := if v.arithmetic.tests.isEmpty then [] else
+          let suffix := if v.arithmetic.bounded then s!" for at most {v.arithmetic.maxLaps} laps" else ""
+          [s!"{v.arithmetic.tests.size} word overflow checks proved{suffix}"]
+        (width ++ (fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
           (v.fit.windows.toList.map fun c => s!"extent({slot c.view}) covers {c.fixed} + {c.rate} * {arg v.trip.limit}") ++
           v.spans.toList.map extent ++ storage).map fun g => s!"variant {i}: {g}"
       let label := match variants.toList with

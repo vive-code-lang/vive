@@ -154,11 +154,12 @@ private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : Strin
   return if w.fixed == 0 then limit else s!"({fits} && {limit})"
 
 private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) (needsCount := true) : String :=
-  let count := if needsCount || minimum > 1 || !c.fit.separate.isEmpty then
+  let count := if needsCount || minimum > 1 || c.arithmetic.bounded || !c.fit.separate.isEmpty then
       [countGuard e c.trip,s!"laps >= {word (max 1 minimum)}"] else []
-  String.intercalate " && " <| (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
-    count ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
+  let conditions := (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
+    count ++ (if c.arithmetic.bounded then [s!"laps <= {word c.arithmetic.maxLaps}"] else []) ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
     (c.fit.separate.toList.map (spanGuard e)).eraseDups
+  if conditions.isEmpty then "true" else String.intercalate " && " conditions
 
 def spanFlag (pc : Nat) := s!"span_fit_{pc}"
 
@@ -174,17 +175,19 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
   let stem := s!"{label region.header}_ordered_{version}_"
   let block := fun pc : Nat => stem ++ toString pc
   let cached := fun i : Nat => stem ++ "word_" ++ toString i
-  if c.motion.items.isEmpty && !c.spans.isEmpty then
+  if c.motion.items.isEmpty then
     let names := region.members.foldl (init := ({} : Std.HashMap String String)) fun m pc =>
       m.insert (label pc) (block pc)
     let bounded := Std.HashSet.ofList (c.spans.toList.map (·.pc))
     let body ← region.members.mapM fun pc => do
       let stmt ← match e.proc.code[pc]! with
         | .jump dst => pure (go dst)
-        | .step op yes no => emitOp e cleanup pc op yes no mode (prechecked := bounded.contains pc)
+        | .step op yes no =>
+          if c.arithmetic.tests.contains pc then pure (go yes)
+          else emitOp e cleanup pc op yes no mode (prechecked := bounded.contains pc)
         | _ => throw "terminal instruction in a counted loop"
       return Statement.mark (block pc) ++ " " ++ stmt.mapJumps (fun name => names.getD name name)
-    let decl := if minimum > 1 || !c.fit.separate.isEmpty then "{ uint64_t laps;" else "{"
+    let decl := if minimum > 1 || c.arithmetic.bounded || !c.fit.separate.isEmpty then "{ uint64_t laps;" else "{"
     return Statement.join "\n" ([Statement.text decl, "if (" ++ countedGuard e c minimum false ++ ") {",
       Statement.jump (block region.header)] ++ body.toList ++ (["}", "}"] : List Statement))
   let next := stem ++ "next"
@@ -221,7 +224,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
     else match e.proc.code[pc]! with
       | .jump dst => pure (Statement.jump (rename (label dst)))
       | .step op yes no => do
-        let original ← if let some (i,item) := c.motion.at? pc then
+        let original ← if c.arithmetic.tests.contains pc then pure (go yes) else if let some (i,item) := c.motion.at? pc then
           pure (Statement.text s!"{e.place item.dst} = {cached i}; " ++ go yes)
         else emitOp e cleanup pc op yes no mode (fittedCursor := sites[pc]?)
         pure (original.mapJumps rename)

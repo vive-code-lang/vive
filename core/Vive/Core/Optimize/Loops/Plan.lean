@@ -33,6 +33,24 @@ private def knownLaps (f : Facts p) : Option Nat := do
 private def preflightWork (c : Ordered.Counted) : Work :=
   {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
+private def guardSavings (v : Ordered.Counted) := v.spans.size + v.arithmetic.tests.size
+private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounded.toNat
+
+private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
+    (regionWork : Thunk Work) (size : Nat) : Cost := Id.run do
+  let mut best : Cost := {scalar := {}, trips}
+  let mut setup : Work := {}
+  for v in variants do
+    let bulk := v.bulk.isSome
+    let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
+      (if v.trip.step.natAbs == 1 then 0 else 1)}
+    let c : Cost := {scalar := if bulk then regionWork.get else scalar
+                     grouped := if bulk then {loads := 1, stores := 1} else {}
+                     lanes := if bulk then 8 else 1, trips}
+    if c.quote.score > best.quote.score then best := c
+    setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
+  return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := size * variants.size}
+
 private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (index : Nat) (trips : Option Nat)
     (regionWork : Thunk Work) : Offer p stored := Id.run do
   let r := plan.region
@@ -52,19 +70,7 @@ private def orderedOffer {stored : StoredWord.Plan p} (plan : Ordered.Plan p) (i
        tailWork := if m.identity && m.input == m.output && group > 1 then
          some {loads := 2, stores := 2, branches := group.log2 + 1} else none
        addedInstructions := r.size}
-    | .counted _ variants => Id.run do
-      let mut best : Cost := {scalar := {}, trips}
-      let mut setup : Work := {}
-      for v in variants do
-        let bulk := v.bulk.isSome
-        let scalar : Work := {branches := v.spans.size, arithmetic := v.motion.items.size +
-          (if v.trip.step.natAbs == 1 then 0 else 1)}
-        let c : Cost := {scalar := if bulk then regionWork.get else scalar
-                         grouped := if bulk then {loads := 1, stores := 1} else {}
-                         lanes := if bulk then 8 else 1, trips}
-        if c.quote.score > best.quote.score then best := c
-        setup := setup + {arithmetic := v.fit.size * 2, branches := v.fit.size}
-      return {best with entry := setup, dispatch := {branches := variants.size}, addedInstructions := r.size * variants.size}
+    | .counted _ variants => countedCost variants trips regionWork r.size
     | .motion _ m =>
       let work : Work := {arithmetic := m.items.size}
       {scalar := work, entry := work, trips, addedInstructions := m.items.size}

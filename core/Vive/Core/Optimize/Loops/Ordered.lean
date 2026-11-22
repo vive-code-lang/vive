@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.Optimize.Loops.Arithmetic
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.Optimize.Loops.Bulk
@@ -80,6 +80,7 @@ structure Counted where
   guards : List (Nat × UInt64) := []
   bulk : Option Bulk := none
   motion : Motion.Plan := {}
+  arithmetic : Arithmetic.Plan := {}
   deriving Inhabited
 
 inductive Plan (p : CheckedProc) where
@@ -97,7 +98,7 @@ def Plan.region : Plan p → Region
     helper on fitted and short inputs. All external entries refresh the fit. -/
 def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
   let .counted r #[c] := plan | none
-  guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty)
+  guard (c.trip.step.natAbs == 1 && c.bulk.isNone && c.motion.items.isEmpty && c.arithmetic.tests.isEmpty)
   guard (r.entries.all (·.target == r.header) &&
     r.members.any fun pc => p.code[pc]! matches .step (.call ..) ..)
   guard (!c.spans.isEmpty && c.spans.all fun s =>
@@ -119,10 +120,11 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   guard (occupied trip.counter && available trip.limit && f.guards.all fun g => occupied g.1)
   -- Every indexed access names a counted descriptor. A reference to an
   -- owner keeps its descriptor in the referent, outside these slot facts.
-  let spans := f.accesses.filter fun s =>
+  let eligible := fun (s : Span) =>
     !(slots[s.view]!.ty matches .ref _) && occupied s.view && available s.base &&
     f.effects.get.stableExtent s.view &&
     s.scale.natAbs < UInt64.size && s.step.natAbs < UInt64.size && s.offset.natAbs < UInt64.size
+  let spans := f.accesses.filter eligible
   let bulk := bulk? p r f trip spans
   -- A scalar version executes the original sites in order. Only unresolved,
   -- changing addresses need a whole-loop capacity test. An invariant address
@@ -130,8 +132,19 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   -- Bulk operations need their complete footprint before the first write.
   let spans := if bulk.isSome then spans else spans.filter fun s => s.step != 0 && !proved s.pc
   let motion := Motion.select defs r f
-  guard (!spans.isEmpty || !motion.items.isEmpty)
-  return {trip,spans,fit := preflight defs r trip spans,guards := f.guards,bulk,motion}
+  let mut streams := spans
+  let mut arithmetic : Arithmetic.Plan := {}
+  if bulk.isNone && trip.distance?.isSome && r.entries.all (·.target == r.header) then
+    let extra := Arithmetic.translated p r f trip
+    let existing := Std.HashSet.ofList (spans.toList.map (·.pc))
+    let mut sums := {}
+    for (s,v) in extra do
+      if eligible s && !proved s.pc && !existing.contains s.pc then
+        streams := streams.push s
+        sums := sums.insert v
+    arithmetic := Arithmetic.select defs r sums
+  guard (!streams.isEmpty || !motion.items.isEmpty || !arithmetic.tests.isEmpty)
+  return {trip,spans := streams,fit := preflight defs r trip streams,guards := f.guards,bulk,motion,arithmetic}
 
 private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
   r.children.isEmpty && r.members.all fun pc => match p.code[pc]! with
@@ -146,7 +159,7 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
   if let some c := counted? p r f defs proved then
     -- Hoisting total word operations needs no estimated trip count or
     -- duplicated scalar fallback when no fit or specialization test is due.
-    if c.guards.isEmpty && c.spans.isEmpty && c.trip.step.natAbs == 1 then
+    if c.guards.isEmpty && c.spans.isEmpty && c.arithmetic.tests.isEmpty && c.trip.step.natAbs == 1 then
       return .motion r c.motion
     return .counted r #[c]
   let mut variants := #[]

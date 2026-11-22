@@ -40,6 +40,8 @@ private def binKnown (op : Bin) (a b : Known) : Known :=
   | .add => if a.high ≤ all - b.high then interval (a.low+b.low) (a.high+b.high) else {}
   | .sub => if b.high ≤ a.low then interval (a.low-b.high) (a.high-b.low) else {}
   | .mul => if a.high.toNat*b.high.toNat < UInt64.size then interval (a.low*b.low) (a.high*b.high) else {}
+  | .mulHi => interval (IR.Bin.eval .mulHi a.low b.low) (IR.Bin.eval .mulHi a.high b.high)
+  | .shl => if b.high < 64 && a.high ≤ all >>> b.high then interval (a.low <<< b.low) (a.high <<< b.high) else {}
   | .shr => if b.high < 64 then interval (a.low >>> b.high) (a.high >>> b.low) else {}
   | _ => {}
 
@@ -106,10 +108,18 @@ private partial def known (c : Context) (v : SSA.Value) : StateM Cache Known := 
           | .from pc _ => onEdge c.p edge src (atSite c pc src r)
         found := some (found.elim r (·.join r))
       return found.getD {}
-    | .result pc _ true =>
+    | .result pc dst true =>
       let .step op .. := c.p.graph.sites[pc]!.instruction | return {}
       match op with
       | .set _ x => read x
+      | .scalar _ (.wordOfOctet _) => return interval 0 255
+      | .divmod q _ x y =>
+        let a ← read x
+        let b ← read y
+        -- A successful division has a nonzero divisor.
+        if b.high == 0 then return {}
+        if dst == q.home then return interval (a.low / b.high) (a.high / max b.low 1)
+        return interval 0 (min a.high (b.high - 1))
       | .bin f _ x y => return binKnown f (← read x) (← read y)
       | .select f _ a b x y =>
         match compare? f (← read a) (← read b) with
@@ -125,11 +135,45 @@ private partial def known (c : Context) (v : SSA.Value) : StateM Cache Known := 
 def wordFacts (c : Context) : SSA.Word → StateM Cache Known
   | .literal n => pure (literal n) | .use v => known c v | .load _ => pure {}
 
+/-- The checked word forms are ordinary comparisons. Keep their algebra
+    here so static analysis and guarded versions ask the same question. -/
+structure Fits where
+  op : Bin
+  left : Word
+  right : Word
+  result : Value
+
+private def same : Word → Word → Bool
+  | .use x, .use y => x == y
+  | .literal x, .literal y => x == y
+  | _,_ => false -- a place may have changed since the definition
+
+def noWrap? (p : CheckedProc) (cmp : Cmp) (a b : Word) : Option Fits := do
+  let (dst, product) ← match cmp,a,b with
+    | .eq,.use dst,.literal 0 | .eq,.literal 0,.use dst => some (dst,true)
+    | .le,_,.use dst => some (dst,false)
+    | _,_,_ => none
+  let .result pc _ true := dst | none
+  match p.graph.sites[pc]!.instruction with
+  | .step (.bin .mulHi _ x y) .. =>
+    guard product
+    return ⟨.mul,x,y,dst⟩
+  | .step (.bin .add _ x y) .. =>
+    guard (!product && (same a x || same a y))
+    return ⟨.add,x,y,dst⟩
+  | _ => none
+
 def comparisonAt (c : Context) (pc : Nat) (cmp : Cmp) (a b : SSA.Word) : StateM Cache (Option Bool) := do
   let read := fun w => do
     let bounds ← wordFacts c w
     return match w with | .use v => atSite c pc v bounds | _ => bounds
-  return compare? cmp (← read a) (← read b)
+  if let some answer := compare? cmp (← read a) (← read b) then return some answer
+  if let some fit := noWrap? c.p cmp a b then
+    if fit.op matches .add then
+      let x ← wordFacts c fit.left
+      let y ← wordFacts c fit.right
+      if x.high ≤ all - y.high then return some true
+  return none
 
 /-- Facts for the value in a physical formal at this checked program point. -/
 def slotAt (c : Context) (pc slot : Nat) : StateM Cache Known := do

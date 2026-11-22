@@ -17,7 +17,7 @@ MASK = (1 << 64) - 1
 def load(work, bin_dir):
     products = []
     for name in ("copy_forward", "copy_backward", "copy_words", "fill", "pretested", "posttested",
-                 "strided_f32", "observe_spans", "append_window"):
+                 "strided_f32", "observe_spans", "append_window", "decimal_window"):
         c = work / (name + ".c")
         with c.open("w") as stream:
             subprocess.run([bin_dir / "nativeC", "export", SOURCE, name, "vive_test_" + name],
@@ -57,6 +57,22 @@ def check_copy(image, name, step, width=1):
                     ok, last if ok else MASK, b"\xae" + expected + b"\xfa"), (name, src, dst, n)
                 count += 1
     return count
+
+
+def check_decimal(image):
+    read = image.vive_test_decimal_window
+    read.argtypes = [ct.c_void_p, ct.c_size_t, U64, U64, ct.POINTER(U64)]
+    read.restype = ct.c_bool
+    cases = [(b"", MASK, 0, 0), (b"abc", 2, 2, None), (b"abc", MASK, 2, None)]
+    for value in (12345, MASK, MASK + 1, 10**20):
+        for zeros in (0, 31):
+            digits = bytes(zeros) + bytes(map(int, str(value)))
+            cases.append((b"_" + digits, 1, len(digits), value if value <= MASK else None))
+    for src, start, count, expected in cases:
+        result = U64(79)
+        ok = read(src, len(src), start, count, ct.byref(result))
+        assert (ok, result.value) == (expected is not None, 79 if expected is None else expected)
+    return len(cases)
 
 
 def check_fill(image):
@@ -211,6 +227,7 @@ if __name__ == "__main__":
         image = load(Path(tmp), args.bin_dir)
         cases = check_copy(image, "copy_forward", 1) + check_copy(image, "copy_backward", -1)
         cases += check_copy(image, "copy_words", 4, width=4)
+        cases += check_decimal(image)
         cases += check_fill(image) + check_counted(image, False) + check_counted(image, True)
         cases += check_strided_f32(image) + check_shared_spans(image)
         cases += check_append(image, Path(tmp), args.lake)

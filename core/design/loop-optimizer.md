@@ -32,6 +32,12 @@ checked procedures after scalar, access and call specialization
 
 [Loop regions](../Vive/Core/Optimize/Loops/Info.lean) · [Recurrences and spans](../Vive/Core/Optimize/Loops/Facts.lean) · [Original-path entry bounds](../Vive/Core/Optimize/Loops/EntrySpan.lean) · [Call access summaries](../Vive/Core/Optimize/Loops/AccessSummary.lean) · [Typed recipes](../Vive/Core/Optimize/Loops/Implementation.lean) · [Plans](../Vive/Core/Optimize/Loops/Plan.lean) · [Selection](../Vive/Core/Optimize/Loops/Select.lean) · [Worker planning](../Vive/Core/Optimize/Workers.lean)
 
+## Proving word arithmetic safe
+
+A checked sum compares the result with an operand. A checked product tests the high half for zero. [Word facts](../Vive/Core/SSA/WordFacts.lean) recover both questions from the SSA definitions. In a counted loop, a fitted address of the form `base + i` also proves the addition when `i` starts at zero and advances by one.
+
+For a loop-carried word, the [arithmetic planner](../Vive/Core/Optimize/Loops/Arithmetic.lean) bounds each demanded expression by `a·x + b` over nonnegative mathematical integers. It takes the largest initial value and bounds every backedge, then computes how many visits can satisfy each overflow test. For example, folding an octet into `r*x + byte` needs a bound of `r*x + 255`, even if most input bytes are much smaller. An ordered version can skip the proved tests if the trip fits. Longer inputs take the original checked loop, where leading zeros can keep the result small. The loop report shows the number of proved tests and any trip limit.
+
 ## What a region can change
 
 A descriptor holds the address and length of a view. A payload write can change the bytes at that address while preserving the length. To move a bounds check to the loop entry, the planner asks which edges can change the descriptor **and continue in the loop**. For example, a helper might shrink the buffer only on refusal. If refusal exits the loop, the original length still covers every store reached after a successful call. If refusal rejoins the loop, the next store needs its own proof. Scheduling also accounts for observations made before any exit, including a callback followed by a fault. One traversal of the loop forest computes both footprints. The native ABI determines whether a host field access reads storage directly or calls a provider. [Region effects](../Vive/Core/Optimize/Loops/Effects.lean) · [Call summaries](../Vive/Core/Optimize/EffectSummary.lean) · [Host projections](../Vive/HostView/ABI.lean)

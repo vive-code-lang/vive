@@ -201,3 +201,10 @@ failed:
   drop data
   return err
 end
+
+# A decimal fold may have leading zeros. Length alone must never reject it.
+fn decimal_window(data:bytes, start:word, n:word) -> result:word
+  acc = 0
+  for i in 0..n
+    acc = acc * 10 + data[start+i]?
+  return acc

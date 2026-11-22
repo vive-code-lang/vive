@@ -1,0 +1,172 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Core.Optimize.Loops.Facts
+import Vive.Core.SSA.WordFacts
+
+namespace Vive.Core.Loops.Arithmetic
+
+private def top := UInt64.size - 1
+
+/-- A mathematical upper bound `scale * parameter + bias`. A wrapping
+    unsigned sum or product is at most its mathematical value. Coefficients
+    never wrap, and we stop composing when they outgrow the word domain. -/
+private structure Upper where
+  parameter : Option SSA.Value := none
+  scale : Nat := 0
+  bias : Nat := 0
+  deriving Inhabited
+
+private def Upper.combine (op : Bin) (a b : Upper) : Option Upper := do
+  let parameter := a.parameter <|> b.parameter
+  if a.parameter.isSome && b.parameter.isSome then
+    guard (a.parameter == b.parameter)
+  let (scale,bias) ← match op with
+    | .add | .bor | .xor => some (a.scale+b.scale,a.bias+b.bias)
+    | .mul => do
+      guard (a.scale == 0 || b.scale == 0)
+      some (a.scale*b.bias + b.scale*a.bias,a.bias*b.bias)
+    | _ => none
+  guard (scale ≤ top && bias ≤ top)
+  return ⟨parameter,scale,bias⟩
+
+private abbrev Memo := Std.HashMap SSA.Value (Option Upper)
+
+private partial def project (p : CheckedProc) (r : Region) (w : SSA.Word) :
+    StateM Memo (Option Upper) := do
+  let v ← match w with
+    | .literal n => return some {bias := n.toNat}
+    | .load _ => return none
+    | .use v => pure v
+  if let some x := (← get)[v]? then return x
+  modify (·.insert v none)
+  let run : StateM Memo (Option Upper) := do
+    match v with
+    | .literal n => return some {bias := n.toNat}
+    | .param pc _ =>
+      return if pc == r.header then some ⟨some v,1,0⟩ else none
+    | .result pc _ true =>
+      unless r.contains pc do return none
+      let read := project p r
+      match p.graph.sites[pc]!.instruction with
+      | .step (.byteLoad _ _ _ l) .. | .step (.octetLoad _ _ _ l) .. =>
+        return some {bias := l.maxValue.toNat}
+      | .step (.scalar _ (.wordOfOctet _)) .. => return some {bias := 255}
+      | .step (.set _ a) .. => read a
+      | .step (.bin .band _ _ (.literal n)) .. | .step (.bin .band _ (.literal n) _) .. =>
+        return some {bias := n.toNat}
+      | .step (.bin .shr _ _ (.literal n)) .. =>
+        return some {bias := top >>> (n.toNat % 64)}
+      | .step (.bin .shl _ a (.literal n)) .. =>
+        let some x ← read a | return none
+        return x.combine .mul {bias := 1 <<< (n.toNat % 64)}
+      | .step (.bin op _ a b) .. =>
+        let some x ← read a | return none
+        let some y ← read b | return none
+        return x.combine op y
+      | _ => return none
+    | _ => return none
+  let result ← run
+  modify (·.insert v result)
+  return result
+
+private structure Growth where
+  seed : Nat := 0
+  scale : Nat := 0
+  bias : Nat := 0
+
+/-- Every external entry supplies a seed. Join all backedges by taking
+    the componentwise maximum of their nonnegative transfer functions. -/
+private def growth (defs : Definitions p) (r : Region) (v : SSA.Value) :
+    StateM Memo (Option Growth) := do
+  let some param := defs.joins[v]? | return none
+  let mut g : Growth := {}
+  for (edge,src) in param.incoming do
+    if let .from pc _ := edge then
+      if r.contains pc then
+        let some u ← project p r (.use src) | return none
+        if u.parameter.any (· != v) then return none
+        g := {g with scale := max g.scale u.scale, bias := max g.bias u.bias}
+        continue
+    let .literal seed := src | return none
+    g := {g with seed := max g.seed seed.toNat}
+  return some g
+
+/-- How many visits have input at most `bound`? Solve additive growth
+    directly. A growing multiplicative recurrence doubles after its first
+    nonzero value, so it takes at most a word's worth of iterations. -/
+private def Growth.visits (g : Growth) (bound : Nat) : Nat := Id.run do
+  if g.seed > bound then return 0
+  if g.scale == 0 then return if g.bias ≤ bound then top else 1
+  if g.scale*g.seed + g.bias ≤ g.seed then return top
+  if g.scale == 1 then return (bound-g.seed)/g.bias+1
+  let mut x := g.seed
+  let mut visits := 0
+  while x ≤ bound do
+    visits := visits + 1
+    x := x*g.scale + g.bias
+  return visits
+
+structure Plan where
+  tests : Std.HashSet Nat := {}
+  maxLaps : Nat := UInt64.size-1
+  deriving Inhabited
+
+def Plan.bounded (a : Plan) : Bool := a.maxLaps < top
+
+/-- A sum that is itself fitted as an address cannot wrap. Other sums
+    and high-product tests ask the same question of the recurrence bound. -/
+def select (defs : Definitions p) (r : Region) (sums : Std.HashSet SSA.Value) :
+    Plan := Id.run do
+  let mut out : Plan := {}
+  let mut memo : Memo := {}
+  let mut growths : Std.HashMap SSA.Value (Option Growth) := {}
+  for pc in r.members do
+    if pc == r.header || defs.decisions.contains pc then continue
+    let .step (.cmp cmp a b) .. := p.graph.sites[pc]!.instruction | continue
+    let some test := SSA.WordFacts.noWrap? p cmp a b | continue
+    if sums.contains test.result then
+      out := {out with tests := out.tests.insert pc}
+      continue
+    let (x,m) := (project p r test.left).run memo
+    let (y,m) := (project p r test.right).run m
+    memo := m
+    let some x := x | continue
+    let some y := y | continue
+    let some u := x.combine test.op y | continue
+    let some v := u.parameter | continue
+    if !growths.contains v then
+      let (g,m) := (growth defs r v).run memo
+      growths := growths.insert v g
+      memo := m
+    let some g := growths[v]?.join | continue
+    let laps := if u.scale == 0 then top else g.visits ((top-u.bias)/u.scale)
+    if laps > 1 then
+      out := {tests := out.tests.insert pc, maxLaps := min out.maxLaps laps}
+  return out
+
+/-- Project an invariant plus a zero-based induction into one stream.
+    Unlike a modular expression, its fitted endpoint proves both the
+    address and the addition that produced it. -/
+def translated (p : CheckedProc) (r : Region) (f : Facts p) (t : Trip) :
+    Array (Span × SSA.Value) := Id.run do
+  unless !t.postTest && t.phase == 0 && t.step == 1 && t.relation == .less do return #[]
+  let some recu := f.recurrences.find? (·.home == t.counter) | return #[]
+  unless recu.initial.all (·.2 == .literal 0) do return #[]
+  let base? : SSA.Word → SSA.Word → Option Arg := fun i b => do
+    let .use index := i | none
+    guard (index == recu.value)
+    let .use base := b | none
+    match base with
+    | .param pc _ | .result pc .. => guard (!r.contains pc)
+    | .input _ => pure ()
+    | _ => none
+    headerArg? p r base
+  let mut out := #[]
+  for pc in r.members do
+    let some a := Optimizer.Access.atInstr p.code[pc]! | continue
+    let .reg slot := a.index | continue
+    let some v@(.result defPC _ true) := p.graph.valueAt? pc slot | continue
+    let .step (.bin .add _ x y) .. := p.graph.sites[defPC]!.instruction | continue
+    let some base := base? x y <|> base? y x | continue
+    out := out.push (⟨pc,a.owner,a.width,base,1,0,1⟩, v)
+  return out
+end Vive.Core.Loops.Arithmetic
