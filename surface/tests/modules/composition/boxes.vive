@@ -8,10 +8,17 @@ pub open(value:Value)->Result[Box,Done] = create_box;
 pub close(take box:Box)->Result[Done,Done] = release_box;
 read(view data:Bytes, view left:Box, edit right:Box)->Result[Value,Done] = load_box;
 
+sum Sample { Unknown, Exact(Value) }
+sample(view data:Bytes, view left:Box)->Sample = sample_box;
+
 pub add(view data:Bytes, view left:Box, edit right:Box, count:Count)->Result[Value,Done] {
   subtotal:Value := 0;
   for i in 0..count {
     using keep temp := open(-1);
+    match sample(data[i..i+1],left) {
+      Exact(n) => { if n != -1 { return Err(0); } }
+      Unknown => { return Err(0); }
+    }
     subtotal = subtotal + read(data[i..i+1],left,right)?;
     done := close(temp)?;
   }

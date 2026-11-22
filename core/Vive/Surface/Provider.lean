@@ -94,9 +94,8 @@ def bindCall (catalog : Catalog) (target : String) (typeArgs : Array Core.Ty)
   let mut plan : CallPlan := {callee,formals,inputs}
   match shape with
   | .variant arms =>
-    for i in inputs do
-      let some f := formals[i]? | throw "invalid Core formal index"
-      unless f.ty == .word && retained f && !hasLoan f do throw s!"{callee}: variant input '{f.name}' must be a retained word"
+    memoryOrHostInputs callee (formals.filter (·.entry))
+    unless formals.all (fun f => !f.entry || retained f) do throw s!"{callee}: variant inputs must be retained"
     return {plan with stored := some (← storedVariant catalog proc arms)}
   | .single _ _ | .words _ _ =>
     memoryOrHostInputs callee formals

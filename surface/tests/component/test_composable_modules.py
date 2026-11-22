@@ -42,7 +42,8 @@ class ComposableModules(unittest.TestCase):
         # Each iteration adds its byte minus three. A failed window precedes
         # the call. A bad signed payload refuses while the inner Box is live.
         cases = [(b'\x01\x09', 2, [0, 4], 2), (b'\x00\xc8', 2, None, 2),
-                 (b'\x07', 3, None, 0), (b'', 0, [0, 0], 0), (b'\xff', 1, [1, 0], 1)]
+                 (b'\x07', 3, None, 0), (b'', 0, [0, 0], 0),
+                 (b'\xfe', 1, None, 1), (b'\xff', 1, [1, 0], 1)]
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve()
             unit, rows = folder / 'compute.vive', folder / 'rows.json'

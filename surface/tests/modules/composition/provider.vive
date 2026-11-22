@@ -23,3 +23,17 @@ proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
   pack right b
   return ok
 end
+
+sealed variant Sample = Exact n:word | Unknown
+proc sample_box in data:bytes left:ref<Box> sample?:Sample ok = sample err =
+  locals v:word item:ref<word>
+  bytes.load v data 0 ?
+  eq v 254 -> refused accept
+refused:
+  return err
+accept:
+  ref.field item left value
+  ref.word v item
+  drop item
+  return sample Exact v
+end

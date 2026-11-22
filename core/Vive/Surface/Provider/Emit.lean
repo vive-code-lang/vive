@@ -114,6 +114,28 @@ private def logicalTag (s : Site) (arms : Array (String × Array Ty)) (name : St
 private def guardFields (s : Site) (types : Array Ty) (values : Array String) : Emit Unit := do
   for (ty,w) in types.zip values do guardScalar s ty w
 
+/-- Once borrowed arguments close, a provider variant is either a single
+    checked owning place or a tag followed by its guarded scalar payload. -/
+def storedResult (s : Site) (stored : Provider.StoredVariant) (place : String) (result : Ty) : Emit Value := do
+  let env := (← read).types
+  let finish ← fresh
+  if env.ownerTypes.contains result.spelling then return {operand := place,kind := .place}
+  let arms := env.alternatives result
+  let logical ← (Array.range (env.width result)).mapM fun _ => slot
+  let labels ← arms.mapM fun _ => fresh
+  let fields ← stored.arms.mapM fun (_,types) => types.mapM fun t => localSlot ("?:" ++ t.spelling)
+  let patterns := (stored.arms.zipIdx.toList.map fun ((tag,_),i) =>
+    [tag] ++ fields[i]!.toList ++ ["->",labels[i]!]).intersperse ["|"]
+  emit s (["match",place] ++ patterns.flatten)
+  for ((_,types),i) in arms.zipIdx do
+    mark s labels[i]!
+    writeWords s logical (#[toString i] ++ fields[i]!)
+    for w in fields[i]! do emit s ["drop",w]
+    guardFields s types (logical.extract 1 logical.size)
+    jump s finish
+  mark s finish
+  return Value.ofOperands logical
+
 private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
     (plan : Provider.CallPlan) (result : Ty) : Emit Value := do
   let env := (← read).types
@@ -133,23 +155,9 @@ private def emitCall (eval : Expr → Emit Value) (s : Site) (args : Array Expr)
   let yes ← fresh; let no ← fresh; let finish ← fresh
   emitInvocation s plan.callee homes.toList (.branch yes no)
   if let some stored := plan.stored then
-    mark s no; jump s (← refusal); mark s yes
-    if env.ownerTypes.contains result.spelling then return {operand := homes[stored.slot]!,kind := .place}
-    let arms := env.alternatives result
-    let logical ← (Array.range (env.width result)).mapM fun _ => slot
-    let labels ← arms.mapM fun _ => fresh
-    let fields ← stored.arms.mapM fun (_,types) => types.mapM fun t => localSlot ("?:" ++ t.spelling)
-    let patterns := (stored.arms.zipIdx.toList.map fun ((tag,_),i) =>
-      [tag] ++ fields[i]!.toList ++ ["->",labels[i]!]).intersperse ["|"]
-    emit s (["match",homes[stored.slot]!] ++ patterns.flatten)
-    for ((_,types),i) in arms.zipIdx do
-      mark s labels[i]!
-      writeWords s logical (#[toString i] ++ fields[i]!)
-      for w in fields[i]! do emit s ["drop",w]
-      guardFields s types (logical.extract 1 logical.size)
-      jump s finish
-    mark s finish
-    return Value.ofOperands logical
+    mark s no; closeWindows s windows; jump s (← refusal)
+    mark s yes; closeWindows s windows
+    return ← storedResult s stored homes[stored.slot]! result
   let arms := env.alternatives result
   let logical ← (Array.range (env.width result)).mapM fun _ => slot
   for (success,tag) in [(true,"Ok"),(false,"Err")] do

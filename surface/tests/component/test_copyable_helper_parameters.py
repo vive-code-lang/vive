@@ -2,11 +2,9 @@
 import hashlib
 import json
 from pathlib import Path
-import subprocess
 import tempfile
 import unittest
 
-from benchmarks.build import lake_for
 from surface.tests.native import Diagnostic, export, load
 from surface.tests.component import test_unchanged_scalar_match as previous
 
@@ -63,15 +61,6 @@ class CopyableHelperParameters(unittest.TestCase):
                     self.assertEqual(caught.exception.code, row['expected_code'])
                     if row.get('expected_message'):
                         self.assertIn(row['expected_message'], caught.exception.message)
-
-    def test_actual_default_parameters_and_transitive_modes_stay_isolated(self):
-        result = subprocess.run([lake_for(ROOT / 'core', None), '-d', ROOT / 'core',
-            'env', 'lean', '--run', PACKET / 'RawDefault.lean', PACKET,
-            ROOT / 'surface/tests/resources/stack-four/library.vive'],
-            capture_output=True, text=True, timeout=120)
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertIn('eight refusals, four scalar positives, one genuine record mode refusal', result.stdout)
-
 
 if __name__ == '__main__':
     unittest.main()

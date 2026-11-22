@@ -82,7 +82,8 @@ private def exitsOf (env : TypeEnv) (t : Ty) : Except String (Array Ty × Array 
     immutable reference. Edit retains the place and take accounts for any
     surviving input in the selected output projection. -/
 private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
-    (owners : Owners) (sig : FunctionType) (explicit : Bool) : Except String CallPlan := do
+    (owners : Owners) (sig : FunctionType) (explicit : Bool)
+    (stored : Option StoredVariant := none) : Except String CallPlan := do
   let fs := p.formals.toArray
   unless fs.all (!hasLoan ·) do throw s!"{callee}: ordinary owners cannot carry a loan dependency"
   let mut ownerViews := #[]
@@ -110,6 +111,11 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
   let indices ← matchInputs callee fs args
   unless explicit || fs.all (fun f => !f.entry || f.ty != .word || (f.ok && f.err)) do
     throw s!"{callee}: scalar owner-operation inputs must be retained"
+  if let some result := stored then
+    for f in fs do
+      if f.entry && f.ty != .word && !retained.contains f.name && (f.ok || f.err) then
+        throw s!"{callee}: variant input '{f.name}' must be consumed on both exits"
+    return {callee, formals := fs, inputs := indices, ownerViews, stored := some result}
   let (okTs,errTs) ← exitsOf env sig.result
   let oneEdge := fun (success : Bool) (ts : Array Ty) => do
     let on := fun (f : Formal) => if success then f.ok else f.err
@@ -164,20 +170,8 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
     if let .named nominal _ := result.ty then
       if (c.nominals[nominal]?).any (!·.alternatives.isEmpty) then
         let actualArms ← arms.mapM fun (k,ts) => do pure (k,← ts.mapM (physical env owners))
-        if let some (_,owner) := sig.params.find? (env.isResource ·.2) then
-          unless arms.any (fun (_,ts) => ts.any env.isResource) do throw "consumed case inputs require an owner-bearing variant result"
-          let carrier ← physical env owners owner
-          let [f] := p.formals.filter fun f => f.entry && f.ty == carrier | throw "expected one consumed variant owner"
-          let mut mapped := #[]
-          for ((n,ty),i) in args.zipIdx do
-            if ty == carrier then
-              unless sig.modes[i]? == some .take && !f.ok && !f.err && !hasLoan f do throw "variant input must be consumed on both exits"
-              mapped := mapped.push (f.name,ty)
-            else mapped := mapped.push (n,ty)
-          let indices ← matchInputs callee p.formals.toArray mapped
-          unless p.formals.all (fun f => !f.entry || f.ty == carrier || (f.ty == .word && f.ok && f.err && !hasLoan f)) do
-            throw "variant provider must retain scalar inputs"
-          return {callee,formals := p.formals.toArray,inputs := indices,stored := some (← storedVariant c p actualArms)}
+        if sig.params.any (env.isResource ·.2) then
+          return ← bindOwned callee p env owners sig false (some (← storedVariant c p actualArms))
         return ← bindCall c name types args (.variant actualArms)
   if sig.params.any (env.isResource ·.2) || arms.any (fun (_,ts) => ts.any env.isResource) then
     return ← bindOwned callee p env owners sig (fn.body matches .provider ..)
@@ -341,7 +335,11 @@ def prepare (c : Catalog) (sources : Array (String × ParsedModule)) (env : Type
   for (name,p) in plans do
     if let some v := p.stored then
       if v.arms.any (fun (_,fields) => fields.any (!·.isScalar)) then
-        if let some sig := env.signatures[name]? then carriers := carriers.insert sig.result.spelling v.ty.spelling
+        if let some sig := env.signatures[name]? then
+          if let some existing := carriers[sig.result.spelling]? then
+            unless existing == v.ty.spelling do
+              throw s!"S_LIBRARY: incompatible stored variants for '{sig.result.spelling}'"
+          carriers := carriers.insert sig.result.spelling v.ty.spelling
   let env := Ownership.reserveCarriers {env with ownerTypes := carriers} (Std.HashSet.ofList (c.nominals.keys ++ c.procedures.keys))
   return (env,plans)
 

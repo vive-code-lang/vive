@@ -50,7 +50,8 @@ private def formals (w : Work) : Solve Signature := do
         else if env.isOutcome t then
           if nativeProvider || p.mode != .value then
             atSite p.name.toSite "S_UNSUPPORTED" "copyable outcome inputs require a Surface body and value access"
-        if env.isRecord t && nativeProvider then atSite p.name.toSite "S_UNSUPPORTED" "record inputs require a Surface value helper"
+        if env.isRecord t && (nativeProvider || ((Ownership.coreType? env t).isNone && p.mode != .value)) then
+          atSite p.name.toSite "S_UNSUPPORTED" "copyable record inputs require a Surface body and value access"
         if env.isResource t && p.mode == .value then atSite p.name.toSite "S_RESOURCE" "opaque owner parameters require explicit access modes"
         if env.isScalar t && p.mode != .value then atSite p.name.toSite "S_RESOURCE" "access modes require an opaque owner input"
     else

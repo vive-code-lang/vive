@@ -200,19 +200,21 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
     if p.resident.isSome then problem s "S_RESOURCE" "a resident producer requires its certified lexical match"
     let yes <- fresh; let no <- fresh
     let homes ← callFrame s p args yes no
+    let resume := fun (label : String) => do
+      mark s label
+      for index in p.ownerViews.reverse do emit s ["drop",homes[index]!]
+      closeWindows s windows
     if let some st := p.stored then
-      let outer ← refusal
-      mark s no; jump s outer; mark s yes
-      return ← operand homes[st.slot]! ty
+      resume no; jump s (← refusal)
+      resume yes
+      return ← storedResult s st homes[st.slot]! ty
     let alts := c.types.alternatives ty
     let linear := (coreType? c.types ty).isSome
     let outputs ← if linear then (carriers c.types ty).mapM vacant else (carriers c.types ty).mapM fun _ => slot
     let done_ ← fresh
     for (ok,tag,label) in [(true,"Ok",yes),(false,"Err",no)] do
       let idx := (alts.findIdx? (·.1 == tag)).get!
-      mark s label
-      closeWindows s windows
-      for index in p.ownerViews.reverse do emit s ["drop",homes[index]!]
+      resume label
       let (tag,expected) := alts[idx]!
       let actual := physicalEdge p homes ok c.types expected
       if linear then
@@ -324,7 +326,8 @@ private def openMatch (eval : Expr → Emit Value) (site : Site) (expr : Expr) (
   let c ← read
   if let .call name args := expr then
     if let some p := c.providers[name.text]? then
-      if p.stored.isNone && p.ownerViews.isEmpty && !p.formals.any (·.ty.isMemoryView) then
+      if p.stored.isNone && p.ownerViews.isEmpty && !p.formals.any (·.ty.isMemoryView) &&
+          !c.ownerOperands.contains name.toSite.key then
         let values ← args.mapM eval
         transferArgs name.text values
         let yes ← fresh; let no ← fresh
