@@ -2,7 +2,7 @@
 
 Vive has one paired language reference: [Surface S0](../../surface/spec/SPEC.md) and [Core C0](../../core/spec/SPEC.md). Each has a committed, generated `SPEC.html` beside its Markdown source. Shared contract IDs, a compatibility manifest, a reviewed Git revision and executable fixtures keep the references aligned.
 
-The pair is a living draft. Surface S0 specifies a concrete source candidate and its bounded scalar-0 development implementation; Core C0 describes implemented profiles and explicitly separate models/APIs. Scalar source now lowers automatically through ordinary Core admission and native C. Matching editions or passing document checks must never be reported as general compiler compatibility.
+The pair is a living draft. The [CPU profiles and compatibility policy](CPU.md) describe source, native ABI and project support on Linux and macOS. Both value functions and logical place procedures lower through Core. The formal models and traversal API have separate boundaries. Matching editions establish editorial consistency.
 
 ## Choose the change path
 
@@ -35,6 +35,7 @@ From the repository root:
 
 ```sh
 make specs spec-check spec-conformance PYTHON=.venv/bin/python
+.venv/bin/python scripts/specs.py --cpu-conformance /tmp/vive-cpu.json
 ./dev build
 ./dev check surface
 python3 surface/tests/cross_layer/integration.py --report /tmp/vive-surface-tests.json
@@ -49,6 +50,8 @@ The local browser routes are `/surface/spec/SPEC.html` and `/core/spec/SPEC.html
 `--check` rejects stale generated Markdown blocks/HTML, mismatched editions or rule sets, missing evidence/feature/resource mappings, grammar defects and broken local links. Git records source identity; the review record identifies the inspected revision and paths without computing source hashes. Review interface changes and preserve the SSH worked example when updating that record. Document checks do not establish source equivalence or claim that a Surface program has been semantically checked.
 
 `--conformance` runs the selected executable fixtures through the public Core tools. The maintained case catalog and commands live in [`scripts/specs.py`](../../scripts/specs.py); individual studies retain their own receipts, including the [storage boundary replay](../../core/spec/storage/README.md). Use the JSON report to identify the profiles actually exercised. A missing tool is a failure, not a skipped pass. Conformance is finite functional evidence; it does not establish timing, general native refinement or a broader Surface connector. The separate Linux foreign-provider run is [`core/bench/foreign/check.py`](../../core/bench/foreign/check.py).
+
+`--cpu-conformance REPORT` builds the CPU tools and runs the value, storage, provider, task, package and editor clients listed in the manifest. It saves each status and output even if another case fails. The historical scalar-0 receipts remain separate. A run using an exported tree without Git metadata reports no Git base.
 
 The script accepts `--lake PATH` for a standalone Lake installation. Build the required executables from `core/` first, or let the harness build them with the configured Lake. Do not use the independent `proofs/lean/` toolchain as a substitute.
 
@@ -86,7 +89,7 @@ The manifest's edition identifies the paired reference. `contract_revision` incr
 | Surface connector conformance | Real Surface source translated into retained Core; independent behavior and rejection checks | Automatic inheritance of every Core theorem |
 | Formal/native correspondence | A named theorem or independent native validation covering the exact translation/adapter | Unrelated profiles or full database parity |
 
-The current pair has editorial parity, selected Core fixture evidence and separately recorded scalar-0 Surface integration. The Surface harness builds the pinned Core tools and compares actual generated Core/reference/native output with independent expectations at `-O0` and `-O2`, including edit/mutation controls. Broader Surface connectors remain pending. A historical Core fixture report is not a fresh Surface integration result; each report records its Git provenance and exact scope.
+The CPU client inventory covers implemented interfaces at the tested revision. The separate Surface scalar harness compares generated Core, Reference and native observations with independent expectations at `-O0` and `-O2`. Keep the revision, target, toolchain and exact passing or failing cases with each claim.
 
 ## Editorial and visual rules
 

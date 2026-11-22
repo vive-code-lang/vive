@@ -173,7 +173,7 @@ def build():
     for name in ('LICENSE', 'NOTICE'):
         shutil.copy(ROOT / name, SITE / name)
     shutil.copytree(ROOT / 'assets', SITE / 'assets')
-    shutil.copytree(ROOT / 'examples', SITE / 'examples')
+    shutil.copytree(ROOT / 'examples', SITE / 'examples', ignore=shutil.ignore_patterns('.vive-build'))
     shutil.copytree(DOCS / 'data', SITE / 'docs/data')
     shutil.copytree(DOCS / 'results', SITE / 'docs/results')
     shutil.copytree(DOCS / 'research', SITE / 'docs/research',
@@ -221,6 +221,11 @@ def build():
                 ROOT / 'core/bench/scalar-inputs/host-reads/README.md']
     # Module entry points and the manuals they own are available in the offline atlas.
     sources += [ROOT / name for name in (
+        'examples/durable-kv/README.md', 'benchmarks/studies/durable_kv/README.md',
+        'core/design/debugging.md', 'core/tests/integration/integers/README.md',
+        'core/tests/integration/objects/README.md', 'core/tests/integration/object_views/README.md',
+        'core/tests/integration/object_providers/README.md', 'core/tests/integration/allocators/README.md',
+        'core/tests/integration/foreign_callback/README.md', 'core/tests/integration/open_interface/README.md',
         'core/README.md', 'core/tools/optimizer.md', 'core/tools/native.md',
         'core/design/packages.md', 'core/design/checked-declarations.md',
         'core/design/loop-optimizer.md', 'benchmarks/README.md', 'benchmarks/POLICY.md',
@@ -279,7 +284,7 @@ def build():
                         web_path = posixpath.relpath(document_urls[target].as_posix(),
                                                     (Path('docs') / relative.parent).as_posix())
                         return attribute+'="'+urlunsplit(('', '', web_path, parsed.query, parsed.fragment))+'"'
-                    if (target.is_relative_to(ROOT / 'assets') or
+                    if (target.is_relative_to(ROOT / 'assets') or target.is_relative_to(ROOT / 'examples') or
                             target in (ROOT / 'LICENSE', ROOT / 'NOTICE', ROOT / 'docs/project-brief.txt')):
                         web_path = posixpath.relpath(target.relative_to(ROOT).as_posix(),
                                                     (Path('docs') / relative.parent).as_posix())
@@ -353,7 +358,7 @@ def build():
     for layer in ('surface', 'core'):
         destination = SITE / layer / 'spec'
         shutil.copytree(ROOT / layer / 'spec', destination)
-        content = render_spec(layer, atlas=True)
+        content = render_spec(layer, atlas=document_urls)
         (destination / 'SPEC.html').write_text(content)
         plain = re.sub(r'<(script|style)\b[^>]*>[\s\S]*?</\1>', '', content)
         plain = html.unescape(re.sub('<[^>]+>', ' ', plain))

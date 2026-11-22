@@ -150,7 +150,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
+  "reviewed_core_revision": "709b83b311089bd216d7e595a42d4f129d38d25e",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "The hashmap entry procedures landed through the Sol-directed flat-outcome ruling and the wordViews reference adapter (S-LIBRARY-043). Remaining within Surface ownership: nothing unilateral - the search facade stays deferred by decision, and the remaining Core-transport questions (nested named-sum Result payloads, anchored iterators, drain resources) are recorded as Jeff's-team design work. Surface continues with reviews, cross-slice audits and coordination.",
   "milestones": [
@@ -310,16 +310,16 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.339",
-    "contract_revision": 351,
+    "edition": "0.1-draft.340",
+    "contract_revision": 352,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
-    "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "376eccd5a19bb69f4d82ddc63f15bd08164c4142",
-    "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
+    "status": "Scalar values and typed places lower through Core. Typed CPU modules support generic storage, interfaces, joined workers and native programs. See docs/spec/CPU.md.",
+    "reviewed_core_revision": "709b83b311089bd216d7e595a42d4f129d38d25e",
+    "known_core_source_gap": "Structural layouts do not by themselves enforce nominal protocol duties. Host ABIs, scheduler models and the traversal Plan have separate boundaries.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
   },

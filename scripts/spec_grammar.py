@@ -6,7 +6,7 @@ import re
 
 EXTERNAL = {'IDENT', 'INT', 'FLOAT', 'STRING', 'CORE-NAME', 'NEWLINE', 'INDENT', 'DEDENT'}
 META = re.compile(r'\s+|\(\*[\s\S]*?\*\)|"(?:[^"\\]|\\.)*"|[A-Za-z_][A-Za-z_0-9-]*|[=;,|{}\[\]()]')
-SOURCE = re.compile(r'\s+|#[^\n]*|`[^`\n]+`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
+SOURCE = re.compile(r'\s+|#[^\n]*|`[^`\n]+`|@|//[^\n]*|/\*[\s\S]*?\*/|"(?:[^"\\\n]|\\(?:["\\nrt0]|x[0-9A-Fa-f]{2}|u\{[0-9A-Fa-f]+\}))*"|(?:[0-9](?:_?[0-9])*\.[0-9](?:_?[0-9])*(?:[eE][+-]?[0-9](?:_?[0-9])*)?|[0-9](?:_?[0-9])*[eE][+-]?[0-9](?:_?[0-9])*)|0x[0-9A-Fa-f](?:_?[0-9A-Fa-f])*|[0-9](?:_?[0-9])*|[A-Za-z_][A-Za-z_0-9]*|\+%|-%|\*%|:=|->|=>|<<%|>>%|<<|>>|<=|>=|==|!=|&&|\|\||\.\.|[{}()\[\];:,.+*/%!=<>?&^|\-]')
 
 
 def scan(pattern, text, skip):
@@ -50,7 +50,7 @@ class Grammar:
         pending = ['value-program']
         while pending:
             name = pending.pop()
-            if name in value_rules:
+            if name in value_rules or name == "braced-declaration":
                 continue
             value_rules.add(name)
             pending.extend(part for rhs in self.rules[name] for part in rhs
@@ -58,7 +58,7 @@ class Grammar:
         self.keywords = {symbol[1] for name in value_rules for alternatives in [self.rules[name]] for rhs in alternatives for symbol in rhs if isinstance(symbol, tuple) and re.fullmatch('[A-Za-z_]+', symbol[1])}
         # Operation qualifiers/actions are contextual, not newly reserved names
         # in ordinary declarations, imports or scalar bodies.
-        self.keywords -= {'core', 'drop', 'exchange', 'both', 'ok', 'err', 'keep', 'replace', 'host'}
+        self.keywords -= {'core', 'drop', 'exchange', 'both', 'ok', 'err', 'keep', 'replace', 'host', 'view', 'sum'}
         self.nullable = set()
         changed = True
         while changed:
@@ -114,6 +114,10 @@ class Grammar:
         words = scan(SOURCE, source, lambda s: s.isspace() or s.startswith('#') or s.startswith('//') or s.startswith('/*'))
         output = []
         for word in words:
+            if word == '>>':
+                # The same spelling closes nested type arguments or shifts.
+                output.extend([('literal', '>'), ('shift-tail', '>')])
+                continue
             if word.startswith('"'):
                 for value in re.findall(r'\\u\{([0-9A-Fa-f]+)\}', word):
                     scalar = int(value, 16)
@@ -133,7 +137,7 @@ class Grammar:
 
     def accepts(self, source):
         """Earley recognition over EBNF expansion; returns bounded syntax evidence."""
-        if re.search(r'^(?:(?:private |policy )?fn |signature |static for )', source, re.M):
+        if not re.search(r'^\s*(?:frame )?module\s', source, re.M):
             words, levels = [], [0]
             for line in source.splitlines():
                 row = self.lex(line)
@@ -183,6 +187,8 @@ class Grammar:
                         add((lhs, rhs, dot + 1, origin))
                 elif position < len(words):
                     kind, value = words[position]
+                    if symbol == ('literal', '>>') and value == '>' and words[position+1:position+2] == [('shift-tail', '>')]:
+                        charts[position + 2].add((lhs, rhs, dot + 1, origin))
                     if symbol == 'CORE-NAME':
                         matches = value.startswith('`') or re.fullmatch(r'[A-Za-z_][A-Za-z_0-9]*', value)
                     else:

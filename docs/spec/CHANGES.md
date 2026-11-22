@@ -1,5 +1,13 @@
 # Specification changes
 
+## Draft 340 / contract 352 - typed CPU programs
+
+Value functions, braced logical procedures and physical frames share checked calls across module and package boundaries. Recursive calls, nested marked propagation, generic storage, returned loans, typed workers and interface dispatch use the selected procedure's contract. Earlier scalar-only experiments had restrictions on entire graphs, calling patterns and expansion size. Those restrictions no longer govern ordinary composition. S-FRAME-002 and S-MODULE-023 describe the change. Older rule IDs and evidence remain available in the [previous Surface](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md) and [Core](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/core/spec/SPEC.md) editions.
+
+Fixed-width integers, range storage, aligned C products, arrays, object views and packed words extend VC-001, VC-005 and VC-007. VC-003 through VC-013 also cover resource composition, task outcomes, synchronization, concurrent scoped providers, callbacks and borrowed plugin tables. Native programs, debug information, editor integration and the release workflow affect VC-015 through VC-020. VC-014's traversal Plan remains separate. All SF and RP mappings survive.
+
+**Migration.** Keep public contracts explicit and check both success and refusal paths. Remove callers' reliance on former size or topology refusals. A recursive or large inline request can produce shared calls. Regenerate native declarations and package archives when moving to the new compiler. Select OS and synchronization modules and grant their exact origins in the final package. The [compatibility policy](CPU.md) lists targets, upgrade steps and the CPU conformance command.
+
 ## Draft 339 / contract 351 - checked hashmap entry procedures
 
 S-LIBRARY-043 adds `std.hashmap.remove_entry` and `std.hashmap.take_entry`
@@ -6149,3 +6157,7 @@ Interface review at `4065280726577262dfea96208d6af766150d0e2b`: Review checked d
 Interface review at `f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8`: Review provider-backed bytes comparison via the private prototype pattern
 
 Interface review at `376eccd5a19bb69f4d82ddc63f15bd08164c4142`: Review checked hashmap entry procedures via the flat Removal outcome and the wordViews adapter
+
+Interface review at `d161f5d862cdea03be034791f126c42e75336352`: Reviewed typed procedure and value contracts, recursive calls, module identities, object and allocator layouts, loans, provider and plugin ABIs, joined tasks, native projects and checked queries for draft 340. The scheduler projection and traversal models retain their own assumptions.
+
+Interface review at `709b83b311089bd216d7e595a42d4f129d38d25e`: Reviewed typed procedures, value contracts, module identities, object and allocator layouts, interfaces, workers and multiple scoped numeric queries. Only the resident parent anchors the returned loan.

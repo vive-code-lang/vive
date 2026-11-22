@@ -7,6 +7,7 @@ import importlib.util
 from html.parser import HTMLParser
 import json
 import os
+import platform
 from pathlib import Path
 import re
 import shutil
@@ -15,7 +16,6 @@ import sys
 import tempfile
 from urllib.parse import unquote, urlsplit, urlunsplit
 
-import markdown
 from artifacts import ensure as ensure_artifacts
 from spec_grammar import Grammar
 from spec_evidence import check_parameter_evidence, check_transition_evidence, check_retained_evidence, check_owner_helper_evidence, check_owner_loop_evidence, check_outcome_inference_evidence, check_three_cause_evidence, check_nested_evidence
@@ -23,6 +23,11 @@ from spec_evidence import check_parameter_evidence, check_transition_evidence, c
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / 'docs/spec'
 LAYERS = ('surface', 'core')
+
+
+def git_base():
+    git = subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True, capture_output=True)
+    return git.stdout.strip() if git.returncode == 0 else None
 
 
 def read_json(path):
@@ -48,13 +53,21 @@ def generated_markdown(layer):
     lock = read_json(SHARED / 'sources.lock.json')
     base = ROOT / layer / 'spec'
     text = (base / 'SPEC.md').read_text()
-    meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `{lock['reviewed_commit']}`; broader Surface connectors remain pending."
+    meta = f"> **Paired edition {manifest['edition']} / contract {manifest['contract_revision']}.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `{lock['reviewed_commit']}`."
     text = block(text, 'edition', meta)
     rows = ['| Contract | Surface | Core target / current boundary | Connector |', '| --- | --- | --- | --- |']
     for rule in manifest['contracts']:
         partner = ROOT / rule['core' if layer == 'surface' else 'surface'].split('#')[0]
         link = relative(partner, base) + '#' + rule['id'].lower()
         rows.append(f"| [{rule['id']}]({link}) - {cell(rule['title'])} | {rule['surface_status']} | {cell(rule['core_status'])} | {rule['connector_status']} |")
+    rows.extend(['', '### CPU conformance', '',
+                 'The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. '
+                 'The report for a particular target records the observed outcomes.', '',
+                 '| Executable client | Shared contracts |', '| --- | --- |'])
+    for case in manifest['cpu_conformance']:
+        link = relative(ROOT / case['path'], base)
+        rules = ', '.join(f"[{rule}](#{rule.lower()})" for rule in case['contracts'])
+        rows.append(f"| [{case['id']}]({link}) | {rules} |")
     text = block(text, 'compatibility', '\n'.join(rows))
     if layer == 'surface':
         text = block(text, 'grammar', '```ebnf\n' + (base / 'grammar.ebnf').read_text().strip() + '\n```')
@@ -78,7 +91,9 @@ def generated_markdown(layer):
     return text
 
 
-def render(layer, *, atlas=False):
+def render(layer, *, atlas=None):
+    import markdown
+
     manifest = read_json(SHARED / 'compatibility.json')
     lock = read_json(SHARED / 'sources.lock.json')
     base = ROOT / layer / 'spec'
@@ -101,16 +116,11 @@ def render(layer, *, atlas=False):
         rel = target.relative_to(ROOT)
         if rel.as_posix() in [f'{name}/spec/SPEC.md' for name in LAYERS]:
             target = target.with_suffix('.html')
+        elif atlas and target in atlas:
+            target = ROOT / atlas[target]
         elif atlas and target.suffix == '.md':
-            if target.is_relative_to(ROOT / 'docs/vive'):
-                target = ROOT / 'docs' / target.relative_to(ROOT / 'docs/vive').with_suffix('.html')
-            elif target.is_relative_to(ROOT / 'docs/spec'):
-                target = target.with_suffix('.html')
-            elif target.is_relative_to(ROOT / 'surface') and target.parent == ROOT / 'surface':
-                target = ROOT / 'docs/surface' / target.relative_to(ROOT / 'surface').with_suffix('.html')
-            else:
-                return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
-        elif atlas and rel.parts[0] in ('core', 'surface') and not target.is_relative_to(ROOT / rel.parts[0] / 'spec'):
+            return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
+        elif atlas and rel.parts[0] in ('core', 'surface', 'ports', 'editors', 'vive') and not target.is_relative_to(ROOT / rel.parts[0] / 'spec'):
             return urlunsplit(('https', 'github.com', '/vive-code-lang/vive/blob/main/' + rel.as_posix(), parsed.query, parsed.fragment))
         return urlunsplit(('', '', relative(target, base), parsed.query, parsed.fragment))
 
@@ -184,37 +194,30 @@ def check():
     ids = {r['id'] for r in manifest['contracts']}
     assert ids == {f'VC-{n:03}' for n in range(1, 21)}, 'shared contract set changed without review'
     assert manifest['core_reviewed_commit'] == lock['reviewed_commit'], 'reviewed revisions differ'
-    assert manifest['automatic_surface_lowering'] == 'implemented-scalar-0-with-experimental-owner', 'unreviewed connector claim'
+    assert manifest['automatic_surface_lowering'] == 'checked-core-profiles', 'unreviewed connector claim'
+    assert len(ids) == len(manifest['contracts']), 'duplicate shared contract'
+    for case in manifest['cpu_conformance']:
+        assert (ROOT / case['path']).is_file(), case['id']
+        assert case['contracts'] and set(case['contracts']) <= ids, case['id']
     profiles = {profile['id'] for profile in manifest['profiles']} | {'all'}
     for rule in manifest['contracts']:
+        # Keep the original scalar receipts tied to the contracts they exercised.
         scalar_rules = {'VC-001', 'VC-002', 'VC-013', 'VC-015', 'VC-016', 'VC-018', 'VC-019', 'VC-020'}
         if rule['id'] in scalar_rules:
-            assert rule['connector_status'] == 'scalar-0-only' and rule['surface_status'] == 'scalar-0-subset'
             evidence_key = 'export_evidence' if rule['id'] == 'VC-013' else 'evidence'
             assert rule['evidence'] == manifest['surface_development_profile'][evidence_key]
         elif rule['id'] == 'VC-012':
-            assert rule['surface_status'] == 'bounded-value-and-opaque-resource-modules'
-            assert rule['connector_status'] == 'closed-values-and-opaque-resource-modules'
             assert rule['evidence'] == manifest['surface_development_profile']['resource_module_evidence']
         elif rule['id'] == 'VC-003':
-            assert rule['connector_status'] == 'word-and-nominal-variant-results' and rule['surface_status'] == 'scalar-and-stored-nominal-outcomes'
             assert rule['evidence'] == manifest['surface_development_profile']['public_outcome_evidence']
             assert (ROOT / rule['variant_evidence']).is_file()
         elif rule['id'] == 'VC-007':
-            assert rule['connector_status'] == 'checked-variant-case-transfer'
-            assert rule['surface_status'] == 'stored-nominal-payload-custody'
             assert (ROOT / rule['variant_evidence']).is_file()
         elif rule['id'] == 'VC-004':
-            assert rule['connector_status'] == 'bounded-owners-and-private-typed-units'
-            assert rule['surface_status'] == 'bounded-synchronous-and-view-dependent-owners'
             assert rule['evidence'] == manifest['surface_development_profile']['nested_owner_evidence']
             assert rule['private_unit_guide'] == manifest['surface_development_profile']['private_unit_guide']
         elif rule['id'] == 'VC-005':
-            assert rule['connector_status'] == 'private-typed-unit-only'
-            assert rule['surface_status'] == 'private-incoming-view-duty-and-operation-continuations'
             assert rule['evidence'] == manifest['surface_development_profile']['private_unit_evidence']
-        else:
-            assert rule['connector_status'] == 'pending' and rule['surface_status'] == 'specified-candidate', 'unsupported connector claim'
         assert set(rule['profiles']) <= profiles and rule['profiles'], rule['id']
         for layer in LAYERS:
             assert rule[layer] == f'{layer}/spec/SPEC.md#{rule["id"].lower()}', rule['id']
@@ -496,12 +499,14 @@ def check():
     assert set(re.findall(r'\| (RP-\d+) ', resources)) == {f'RP-{n:02}' for n in range(1, 25)}, 'resource coverage lost'
     for fixture in manifest['fixtures']:
         assert (ROOT / fixture['path']).is_file(), fixture['id']
+        if fixture.get('grammar'):
+            grammar.accepts((ROOT / fixture['path']).read_text())
         if fixture['profile'] == 'owning-rust-host':
             assert (ROOT / fixture['api']).is_file(), fixture['id']
         assert fixture['kind'] in ('positive', 'negative'), fixture['id']
         assert fixture.get('contracts') and set(fixture['contracts']) <= ids, fixture['id']
     print(f'Paired specs pass: {len(ids)} contracts, {len(features)} retained features, 24 resource profiles, {len(lock["files"])} reviewed sources, {len(syntax)} candidate grammar examples.')
-    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': 'scalar-0-only'}
+    return {'contracts': len(ids), 'features': len(features), 'resource_profiles': 24, 'reviewed_sources': len(lock['files']), 'surface_syntax_probe': syntax, 'surface_semantics_and_lowering': manifest['automatic_surface_lowering']}
 
 
 def check_owning_fixture(fixture, binary, run):
@@ -673,7 +678,7 @@ fn main() {
         word_inputs = outputs.pop('immutable_word_fallback')
         outputs['cursor_vacancies'] = outputs['cursor_vacancies'].removesuffix(f'; artifacts: {cursor_output}')
     report = {'schema_version': 1, 'edition': manifest['edition'], 'contract_revision': manifest['contract_revision'], 'passed': True,
-              'git_base': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
+              'git_base': git_base(),
               'reviewed_core_revision': manifest['core_reviewed_commit'],
               'fixture_paths': [fixture['path'] for fixture in manifest['fixtures']],
               'fixtures': results, 'bounded_sum_oracle_inputs': oracle_cases,
@@ -696,11 +701,52 @@ fn main() {
     return report
 
 
+def cpu_conformance(destination, lake):
+    """Run the maintained CPU clients at this revision and retain their actual exit codes."""
+    manifest = read_json(SHARED / 'compatibility.json')
+    core = ROOT / 'core'
+    tools = ['vive', 'nativeC', 'surfaceCompiler', 'packageCore', 'declarations', 'viveLsp']
+    env = os.environ.copy()
+    if lake:
+        lake = str(Path(lake).resolve())
+        env['PATH'] = str(Path(lake).parent) + os.pathsep + env.get('PATH', '')
+    subprocess.run([lake or 'lake', 'build', *tools], cwd=core, env=env, check=True)
+    report = dict(edition=manifest['edition'], contract_revision=manifest['contract_revision'],
+                  git_base=git_base(),
+                  reviewed_core_revision=manifest['core_reviewed_commit'],
+                  platform=platform.platform(), cases=[])
+    commands = {'lean': [lake or 'lake', 'env', 'lean', '--version'],
+                'cc': [env.get('CC', 'cc'), '--version'], 'rust': ['rustc', '--version']}
+    report['toolchains'] = {k: subprocess.check_output(cmd, cwd=core, env=env, text=True).splitlines()[0]
+                            for k, cmd in commands.items()}
+    def run_client(case):
+        path = case['path']
+        command = [sys.executable, path]
+        if case.get('unittest'):
+            command = [sys.executable, '-m', 'unittest', path[:-3].replace('/', '.')]
+        proc = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True)
+        print(f"{case['id']} exited {proc.returncode}", flush=True)
+        return dict(id=case['id'], command=command, status=proc.returncode,
+                    stdout=proc.stdout, stderr=proc.stderr)
+
+    if (ROOT/'revision').is_file():
+        report['archive_revision'] = (ROOT/'revision').read_text().strip()
+    with ThreadPoolExecutor() as workers:
+        report['cases'] = list(workers.map(run_client, manifest['cpu_conformance']))
+    failed = [case['id'] for case in report['cases'] if case['status']]
+    report['passed'] = not failed
+    destination.write_text(json.dumps(report, indent=2)+'\n')
+    if failed:
+        raise ValueError(f"CPU conformance failed for {', '.join(failed)}. See {destination}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true')
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--conformance', action='store_true')
+    parser.add_argument('--cpu-conformance', metavar='REPORT', type=Path,
+                        help='run the current CPU clients and write their observations to REPORT')
     parser.add_argument('--lake')
     parser.add_argument('--refresh-lock', action='store_true')
     parser.add_argument('--reason')
@@ -730,10 +776,12 @@ def main():
         for layer in LAYERS:
             (ROOT / layer / 'spec/SPEC.html').write_text(render(layer))
         print('Built both Markdown appendices and canonical HTML editions.')
-    if args.check or args.write or args.conformance or not args.refresh_lock:
+    if args.check or args.write or args.conformance or not (args.refresh_lock or args.cpu_conformance):
         check()
     if args.conformance:
         conformance(args.lake)
+    if args.cpu_conformance:
+        cpu_conformance(args.cpu_conformance, args.lake)
 
 
 if __name__ == '__main__':

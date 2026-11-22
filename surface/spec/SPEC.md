@@ -1,16 +1,16 @@
 # Vive Surface specification
 
-The source language for expressing intent, values and responsibility.
+Value functions and typed procedures in Vive source modules.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.338 / contract 350.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `4065280726577262dfea96208d6af766150d0e2b`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.340 / contract 352.** The [CPU profiles](../../docs/spec/CPU.md) identify the implemented interfaces. The review covers interface source at `709b83b311089bd216d7e595a42d4f129d38d25e`.
 <!-- edition:end -->
 
-Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
+Surface lets a caller describe which values a procedure reads, changes, takes and returns. The frontend resolves the declarations and lowers the body to Core. Core checks the resulting procedure graph before Reference or native execution.
 
 ![Surface, admission and Core execution, with separate native trust boundaries](../../assets/spec/layers.svg)
 
-Start with [reading this specification](#reading-this-specification), the [implemented scalar profile](#implemented-scalar-development-profile) and the [complete source example](#a-complete-source-example). The remaining sections define the broader S0 candidate. Shared `VC-` rules connect it to Core; `S-` rules describe Surface details. The [qualification notes](#qualification-notes) record bounded studies and do not expand the implemented profile.
+Read [typed CPU programs](#typed-cpu-programs) for the implemented module and native interfaces. The [scalar development profile](#implemented-scalar-development-profile) also has a standalone value-function driver. Shared `VC-` rules connect Surface to Core. Layer-specific rules have `S-` identifiers. The [worked example](#a-complete-source-example) and [qualification notes](#qualification-notes) distinguish proposed features from tested profiles.
 
 ## Reading this specification
 
@@ -19,6 +19,41 @@ Start with [reading this specification](#reading-this-specification), the [imple
 Stable `VC-` identifiers are shared with Core. Layer-specific `S-` identifiers name source rules. A reference links to the rule, rather than relying on its section number. Grammar defines well-formed source; typing and admission impose additional conditions. A syntactically valid program can therefore be rejected.
 
 The language reference describes observable behavior and accepted contracts. Optimization techniques, implementation plans, research rationale and performance results live in their own documents. The [maintenance guide](../../docs/spec/README.md) defines how this pair is changed and checked.
+
+## Typed CPU programs
+
+Use a value function to compute a value. Use a logical `fn` to name places that a caller supplies, edits, consumes or receives. Both forms can share a module. A source package can also include physical Core procedures. Each procedure has its own checked entry and two ordinary exits. The [target matrix and release policy](../../docs/spec/CPU.md) identify the supported host interfaces.
+
+<a id="s-frame-002"></a>
+**S-FRAME-002 - Typed modules.** Both `module` and `frame module` admit braced logical procedures. Their signatures use the same types, modes, named results, `!` refusal results and returned origins as [indented procedures](#physical-frame-procedures). End a statement in a braced body with a semicolon. A single expression can follow `=`. In an ordinary module, `pub` exports a declaration. An unexported declaration is local to the defining module. A value expression can call a monomorphic logical procedure with live word, `bytes`, `mutbytes` or `span` inputs and one fresh word result. A physical word maps to a full unsigned Word domain. Narrower domains require explicit conversion. The same contract applies through direct file imports and archived package imports. A place procedure calling a restricted value function must establish its entry bounds.
+
+The following procedure returns a reference to the original field. The caller must retain the row while the result is in use.
+
+```vive
+module rows;
+
+pub record Row<T> { revision:word; payload:T; }
+
+pub fn payload<T>(row:ref<Row<T>>) -> item:ref<T>@row {
+    item = &row.payload;
+}
+```
+
+| When the program needs | Read |
+| --- | --- |
+| Fixed integers, ranges, arrays or native layouts | [Representation](#vc-001) and [aggregate types](#vc-007) |
+| A borrowed result or an in-place write | [Access to backing storage](#vc-005) |
+| A generic algorithm or callable state | [Interfaces and lexical functions](#vc-012) |
+| Joined tasks, shared owners or cancellation | [Worker results](#vc-008) and [synchronization](#vc-009) |
+| Calls into C or callbacks into Vive | [Foreign boundaries](#vc-013) |
+| A program with arguments, files and sockets | [Projects and deployment](#vc-017) |
+
+<a id="s-module-023"></a>
+**S-MODULE-023 - Composition by procedure.** A function can call itself or participate in mutually recursive calls, including across source forms and package implementations. Inference must establish one consistent contract throughout the component. A public function exposes a closed signature. Forwarding derives its types, modes, outcomes and effects from the imported target. Lexical imports must form an acyclic graph. The loader checks the declarations of every unit, including unused ones. Calls can recurse without a termination guarantee.
+
+An unrelated declaration cannot supply or restrict another procedure's inputs, grants, effects, cleanup or eligibility for export. The checker admits the actual values, modes and capabilities at each use. A signed value keeps its interpretation beside a byte or word view, provider, host input or opaque resource. Each projected provider formal must match its selected Core declaration. The selected entry's contract determines the available ABI. Native grants and target requirements include reachable callees.
+
+**How to read earlier profiles.** Scalar-0 denotes the value-function connector, with its word-based external ABI. The typed CPU rules also apply to ordinary logical procedures. In this edition S-MODULE-023 supersedes earlier graph-wide exclusions, caller counts, operation-placement restrictions and source-size limits in S-MODULE, S-ITER, S-OWNER, S-RECORD, S-OUTCOME, S-LIBRARY and S-INFER. A historical fixture can still require an earlier refusal. That describes the tested revision. Local type, custody, loan, validity and provider checks remain in force. The [earlier reference](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md) retains the original profile descriptions, measurements and examples.
 
 ## Physical frame procedures
 
@@ -97,17 +132,7 @@ only absent or exactly `word` formal annotations, including explicit outputs.
 A non-word or owning frame requires the ordinary fully annotated path; this
 permission infers no ownership or resource contract.
 
-The participating component MUST include eligible fully typed private headers
-connected to a hole, in either direction. An explicit intermediate header can
-anchor the whole chain without a physical caller; it MUST NOT hide a conflicting
-caller. Formal identities are per declaration and parameter, never shared by
-spelling alone. The directed component MUST be acyclic and selected names
-unambiguous. Candidate edges are discovered lexically and their actual supported
-statements are parsed by the existing expression parser; discovery itself is
-not resolved-call proof. Adjacency reachability and cycle worklists take
-O(V + E) after discovery for V captured declarations and E candidate call
-occurrences. No independent hard graph cap or measured compile-speed gain is
-introduced.
+A selected private component uses eligible typed headers as ground constraints. A typed intermediate header must preserve conflicts from other callers. Formal identities are local to a declaration and parameter. Selected names must be unambiguous. For recursive components, every missing contract must resolve consistently before lowering.
 
 The same solved per-line overlay MUST feed both cached header passes, retaining
 original source bytes and sites. Modes, readonly obligations, result types and
@@ -188,7 +213,7 @@ A storage place exposes its element count as `.len`. Growable buffers and sparse
 
 A module can declare common parameter and result types with `places src:bytes, at count:word`. A later signature can use `src`, `at`, or `count` with its declared type. An explicit annotation in the signature takes precedence. A place declaration introduces no value and allocates no storage. Modes and refusal outputs belong to each procedure. Generic type names are resolved in the scope of the procedure that uses them. Imported procedures expose their fully resolved signatures.
 
-A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
+A logical module binds a C provider with an ordinary logical signature. The binding is private by default. Prefix it with `pub extern c` to let direct importers call the bound procedure. For example, `extern c parse(job) -> width size ! failure = ff_parse` takes one live word and publishes width and size on success or failure on refusal when the module declares `places: word`. An explicitly positioned vacant argument keeps its ABI position among live inputs. A failure-only result can use a named place type or the module default. The C provider must return normally. The optional `noescape`, `threadsafe`, `threadsafe noescape` and `transfer` contracts select the corresponding Core foreign calling convention. A host grants the declaring module authority to use these symbols. Direct calls and provider aliases use the same argument order and success and refusal places as the Core declaration.
 
 <a id="resolved-frame-calls"></a>
 A logical call uses the signature visible at its call site. The frontend
@@ -253,15 +278,15 @@ Logical procedures use checked word arithmetic by default. A file can select `ar
 
 A frame guard tests a word predicate. `guard i < limit;` takes the procedure’s error exit when the test fails. `guard i < limit else exhausted;` sends failure to a local label. `guard i < limit -> inside, exhausted;` names both successors. In all three forms the operands are evaluated once. Checked assignment publishes its destination after the right-hand side succeeds, including when the destination occurs in the expression.
 
-Ordinary value modules may include a physical `proc` with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a frame module for all other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.
+Ordinary value modules may include a physical `proc` with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a logical `fn` or a frame module for other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.
 
 Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. [VC-001](#vc-001) · [VC-006](#vc-006) · [VC-013](#vc-013)
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, explicit bounded numeric templates and Source-only public numeric schemes under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
+**Scalar-0** is the value-function profile of `./surface/vive`. It has nominal word domains, Bool, records, alternatives, control flow and provider-backed resources. Standalone execution and native export select different interfaces. Standalone scalar execution resolves Core provider imports relative to its generated temporary unit and grants no foreign authority.
 
-Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
+A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
 Package callable discovery uses the admitted source/artifact route in
 [S-TOOL-002](#s-tool-002); it projects logical contracts without native symbols
@@ -271,25 +296,17 @@ or required definition bodies.
 
 For scalar-only signatures, `emit-core-export` emits a typed-storage procedure named `surface_export` by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's `nativeC export` checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable `uint64_t *result`. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no `runtime.c` linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.
 
-S-LIBRARY-003 adds one synchronous incoming read-only `Bytes` root, optional
-checked Core bindings and call-local half-open windows to callable emission.
-The normal Source/API/context/editor routes select the same profile; raw controls
-remain separate. Its finite normal qualification passes the
-[tool, host, runtime and declaration gates](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md). Mutable,
-stored or escaping views, resource mixtures and standalone byte execution are
-outside this bounded connector.
+Callable emission accepts synchronous incoming `Bytes` and `Words` views, optional checked Core bindings and call-local half-open windows. The [selected capability](#s-library-003) determines which reads and edits are allowed. The standalone scalar command binds numeric inputs. For multiple host inputs, use an export or a program with an explicit host interface. [First borrowed-byte qualification](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
 
-S-EXPORT-001 permits an explicit emitted entry name without changing the source API or transport. S-OWNER-007 separately admits `emit-core-unit` for a private incoming view/duty pair. S-OWNER-008 forwards a complete closed operation contract with local literal bindings. S-OWNER-009 adds bounded private continuations, S-OWNER-010 nested calls, and S-OWNER-011 checked additional incoming roles with terminal handler forwarding. None grants native owning transport.
+S-EXPORT-001 permits an explicit emitted entry name. S-OWNER-007 through S-OWNER-011 describe private units that forward views and duties through complete contracts, continuations and nested calls. They do not grant native owning transport.
 
-`emit-core-export --calls shared` optionally emits each reachable function once through typed Core calls. Arguments are copied left to right into distinct slots. Helper failure propagates without publishing a result; the callable contract is unchanged. This mode bounds reachability to 128 procedures, each to 256 generated slots, and the whole program to 8,192 emitted lines. Source/expression/call-depth limits still apply. Other commands reject this option. Native compilers may inline these procedures; see the [experiment and evidence](../CALL_SHARING.md).
+`emit-core-export --calls shared` emits a reachable function once. The inline and automatic strategies can select sharing without changing its contract. [Call planning](#s-build-006)
 
-The bounded Result extension admits `Result[A,B]` results when both payloads are scalar contracts. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with `return helper(args);` for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpora](../tests/results/README.md) exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.
+For a scalar `Result[A,B]` each payload is a scalar contract. See [compound outcomes](#s-outcome-008) for aggregate payloads. `check`, `api` and `emit-core-export` support it; standalone `emit-core`, `run` and `build` reject Result entries, but scalar entries may match a Result helper. Both call strategies support scalar helpers inside payloads, direct forwarding with `return helper(args);` for identical Result contracts, exhaustive matching under S-RESULT-003, copyable Result locals under S-RESULT-004, and exact-error postfix propagation under S-RESULT-005. The callable signature has two distinct, valid, aligned, writable result pointers, in **tag, payload** order: true publishes `0,value` for `Ok(value)` or `1,error` for `Err(error)`. Both are ordinary returns. False transports a trap and leaves both caller outputs untouched. Single-scalar exports keep their existing ABI. The [independent corpora](../tests/results/README.md) exercise the actual Surface-to-Core-to-native route; this representation remains a development choice.
 
-The named-outcome extension implements closed nominal `sum` declarations whose alternatives carry zero to three scalar payloads. It supports contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
+Value functions admit closed nominal `sum` declarations whose alternatives carry ordered payloads. They support contextual construction, exact-contract forwarding, independent local copies, whole-value assignment and exhaustive matching under S-OUTCOME-001 through S-OUTCOME-004. Both callable strategies publish a declaration-order tag followed by enough words for the largest alternative; inactive words are zero. Scalar standalone clients may consume an outcome helper, while standalone entries with outcome inputs or results remain unsupported. Explicit public copyable inputs follow S-OUTCOME-006. Private copyable outcome parameters follow S-OUTCOME-005, with exact inference under S-INFER-002. A helper MUST NOT share an alternative name of its own outcome return type, including `Ok` or `Err` for a Result; rename such a helper. Existing scalar helper names and domain conversions keep their contextual meaning.
 
-Signed/wider domains, general generics, inferred or unit results, recursion, general resource/concurrency constructs, general host views, traversal, Wasm and general module linking are unsupported in this profile. S-MODULE-001 and S-MODULE-002 admit bounded domain/scalar/copyable-outcome imports; S-MODULE-003 adds private resource bindings through one explicit checked Core provider, with public resource interfaces separately admitted by S-MODULE-005; imported owner transitions remain excluded. S-LIBRARY-001 separately admits an experimental explicit Core word-library binding for callable emission. S-OWNER-001 extends that path with one opaque synchronous owner, explicit ordinary finalization and generated modeled-trap cleanup. S-OWNER-002 adds immediately matched private calls that consume an owner and return one on both exits; S-OWNER-003 additionally supports a retained input on refusal. S-OWNER-004 permits one explicit retained or consumed owner in private Surface helper bodies; S-OWNER-005 permits loops whose continuing edges retain entry custody. S-OWNER-012 permits bounded failure bindings with explicit error precedence in private resource modules. S-LIBRARY-002
-adds explicit private word instances with finalizer-derived buffer or opaque
-nominal storage; general Surface generics remain unsupported. A checked scalar subset does not claim all S0 contracts. Bounds are implementation limits, not new source types: 64 KiB source, 8,192 lexical tokens, 32 nested blocks, 48 recursive expression-parser levels, 64 semantic expression levels, 64 private-outcome discovery passes, 12 call levels, 128 inline expansions, 256 generated slots and 8,192 generated body lines. Oversized literals also reject. The Core reference step budget and external process timeouts remain separate limits.
+Value functions use a word-based numeric transport. Typed logical procedures also support explicitly laid-out numbers, aggregates and returned loans. No global file count, import depth, syntax size or generated-frame limit is part of this language profile. Execution fuel, host memory and native toolchain limits still apply.
 
 `api FILE` reports public contracts and declared named sums. `api FILE --entry NAME` selects one public function, the numeric domains needed by its parameter/result payloads and, when applicable, each named input/result's ordered `sums` definition. Both retain the profile, module and canonical contract fingerprint. A private or unknown selection rejects. Selected fingerprints ignore unrelated declarations and function bodies; changing a named result's alternative order changes its tag assignment and fingerprint. Scalar/Result metadata is unchanged when the response contains no named sum. Checking still validates the complete source. This is bounded contract retrieval, not body-level incremental compilation.
 
@@ -353,10 +370,10 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 
 <!-- grammar:start -->
 ```ebnf
-(* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
+(* Surface S0. See the profile rules for admission and operation semantics. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = "import", "proc", CORE-NAME, NEWLINE
+logical-declaration = logical-type-decl | "import", ( "proc", CORE-NAME | frame-word ), NEWLINE
                     | "namespace", [ CORE-NAME ], NEWLINE
                     | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
                       INDENT, logical-line, { logical-line }, DEDENT
@@ -380,8 +397,8 @@ value-program = "module", path, ";", { import-decl }, { declaration } ;
 package-definition = "implements", IDENT, "(", [ IDENT, { ",", IDENT } ], ")", block ;
 package-signature = [ "pub" ], IDENT, "(", [ arguments ], ")", "->", result-type, [ effects ], [ "exits", package-exit, ",", package-exit ], ";" ;
 package-exit = ( "ok" | "err" ), [ "(", [ IDENT, { ",", IDENT } ], ")" ], "=", IDENT, [ "(", [ IDENT, { ",", IDENT } ], ")" ] ;
-import-decl = "import", path, [ "as", IDENT ], ";" ;
-declaration = projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
+import-decl = "import", ( path | STRING ), [ "as", IDENT ], ";" ;
+declaration = braced-declaration | projection-group | [ "pub" ], ( domain-decl | alias-decl | record-decl | sum-decl | resource-decl | function | forwarding-decl | operation-body-decl | lexical-operation-decl | constant | interface-decl | implementation ) ;
 projection-group = "core", "{", IDENT, { ",", IDENT }, "}", "->", type, ";" ;
 domain-decl = "domain", IDENT, "=", signed-integer, "..", signed-integer, ";" ;
 alias-decl = "type", IDENT, [ parameters ], "=", type, ";" ;
@@ -467,29 +484,29 @@ path = IDENT, { ".", IDENT } ;
    Core interprets the assembled operands, including type arguments, windows,
    frame groups and grants, according to the receiving declaration or opcode. *)
 frame-module = "frame", "module", path, ";", { frame-declaration } ;
-frame-declaration = [ "private" | "policy" ], ( frame-procedure | frame-import | frame-directive ) ;
+frame-declaration = braced-declaration | [ "private" | "policy" ], ( frame-procedure | frame-import | frame-directive ) ;
 frame-import = "import", ( STRING | frame-word ), [ "as", CORE-NAME ], ";" ;
 frame-procedure = "proc", frame-word, [ "cold" ], "(", [ frame-formal, { ",", frame-formal } ], ")",
                   "ok", frame-arguments, "err", frame-arguments, frame-block ;
 frame-formal = [ "val" ], frame-word ;
 frame-directive = frame-word, frame-arguments, ( ";" | "{", { frame-word, frame-arguments, ";" }, "}" ) ;
 frame-arguments = "(", [ frame-argument, { ",", frame-argument } ], ")" ;
-frame-argument = frame-word | ".." | "group", frame-arguments ;
+frame-argument = [ "edit" | "move" | "take" | "&" ], frame-word | expression | ".." | "group", frame-arguments ;
 frame-word = frame-part, { frame-part } ;
 frame-part = CORE-NAME | INT | STRING | FLOAT | ":" | "." | "?" | "=" | "@" | "%" | "|" | "-"
-           | "->" | "+" | "*" | "/" | ".."
+           | "->" | "+" | "*" | "/" | ".." | "&"
            | "<", frame-word, { ",", frame-word }, ">"
            | "[", frame-word, { ",", frame-word }, "]" ;
 frame-block = "{", { frame-statement }, "}" ;
-frame-statement = frame-local | frame-exit | frame-conditional | frame-guard | "while", expression, frame-block
+frame-statement = logical-statement | frame-local | frame-exit | frame-conditional | frame-guard | "while", expression, frame-block
                 | "goto", CORE-NAME, ";" | CORE-NAME, ":" | frame-block | assignment
                 | CORE-NAME, ":=", expression, ";" | frame-operation ;
 frame-guard = "guard", expression-list, [ "else", CORE-NAME | "->", CORE-NAME, ",", CORE-NAME ], ";" ;
 logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
                     ( logical-signature | logical-frame-states | ":", CORE-NAME ),
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
-logical-provider = "extern", "c", [ "noescape" | "threadsafe" | "transfer" ], frame-word,
-                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, NEWLINE ;
+logical-provider = [ "pub" ], "extern", "c", [ provider-mode ], frame-word,
+                   ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, [ "via", frame-word ], NEWLINE ;
 logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
                     | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
@@ -504,8 +521,8 @@ expression-list = expression, { ",", expression } ;
 logical-value = expression ;
 logical-field-offset = "edit", CORE-NAME | expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
-logical-condition = expression | "try", [ "invoke" ], frame-word, frame-arguments ;
-logical-line = ( [ "invoke" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
+logical-condition = expression | "try", ( [ "invoke" ], frame-word, frame-arguments | parallel-call ) ;
+logical-line = ( "let", logical-group, { ",", logical-group } | parallel-call, [ frame-successors | "either" ] | [ "invoke" ], frame-word, frame-word, { frame-word }, [ frame-successors ]
                  | "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
                  | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
@@ -515,10 +532,10 @@ logical-line = ( [ "invoke" ], frame-word, frame-word, { frame-word }, [ frame-s
                  | "guard", expression-list, [ frame-successors ]
                  | "if", logical-condition, ( "return" | "fail" ), [ expression-list ]
                  | "return", [ expression-list ] | "fail", [ expression-list ]
-                 | "on", "fail", ( "return", [ expression-list ] | "goto", CORE-NAME )
+                 | "on", "fail", ( "return", [ expression-list ] | "goto", CORE-NAME | frame-word, frame-arguments, [ "either" ] )
                  | ( "drop" | "clear" ), CORE-NAME, { ",", CORE-NAME }
                  | "until", logical-condition | "goto", CORE-NAME | CORE-NAME, ":" | logical-value ), NEWLINE ;
-logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
+logical-control = ( "on", "fail" | "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-field-bindings ]
                     | "retry" | "repeat", [ expression ] | "if", logical-condition | "else" | "while", logical-condition
                     | "for", CORE-NAME, "in", expression
                     | "static", "for", family-parameters, "in", family-rows
@@ -529,11 +546,65 @@ logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-
 logical-arm = ( INT, { "|", INT } | STRING, { "|", STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
-frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
+frame-conditional = "if", logical-condition, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;
 frame-exit = "return", ( "ok" | "err" ), [ "(", [ frame-output, { ",", frame-output } ], ")" ], ";" ;
 frame-output = [ CORE-NAME, "=" ], ( expression | "move", "(", CORE-NAME, ")" ) ;
-frame-operation = [ "invoke" ], frame-word, frame-arguments, [ frame-successors ], ";" ;
+frame-operation = [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ], ";" ;
 frame-successors = "?" | "else", CORE-NAME | "->", CORE-NAME, { ",", CORE-NAME } ;
+
+(* S-FRAME-002. Logical places, signatures and exits are shared by both
+   module styles. A declaration may also name a Core operation directly. *)
+integer-type = "i8" | "u8" | "i16" | "u16" | "i32" | "u32" | "i64" | "u64" ;
+range-type = "range", "<", signed-integer, ",", signed-integer, [ ",", integer-type ], ">" ;
+array-type = "array", "<", place-type, ",", INT, ">" ;
+object-view = ( "view" | "mutview" ), "<", place-type, ">" ;
+place-type = integer-type | range-type | array-type | object-view
+           | place-path, [ "<", place-type, { ",", place-type }, ">" ] ;
+place-path = CORE-NAME, { ".", CORE-NAME } ;
+place-parameters = "<", place-parameter, { ",", place-parameter }, ">" ;
+place-parameter = CORE-NAME, [ ":", CORE-NAME ] ;
+place-name = CORE-NAME, [ place-parameters ] ;
+record-layout = [ "repr", "C" ], [ "align", INT ], [ "allocator", "c", CORE-NAME, CORE-NAME ] ;
+anchor = "anchored", place-type, [ "via", CORE-NAME ] ;
+permissions = "derive", CORE-NAME, { CORE-NAME } ;
+place-field = CORE-NAME, ":", place-type ;
+place-case = CORE-NAME, [ "(", place-field, { ",", place-field }, ")" ] ;
+logical-type-decl = indented-interface | indented-impl | indented-variant | [ "private" ], [ "mobile" ], ( "record" | "resource" ), place-name,
+                    record-layout, [ anchor ], { place-field }, [ permissions ], NEWLINE
+                  | "type", place-name, "=", place-type, NEWLINE ;
+braced-declaration = [ "pub" ], ( braced-function | braced-type | braced-provider | braced-interface )
+                   | braced-impl ;
+braced-function = "fn", place-name, logical-signature, ( frame-block | "=", expression, ";" ) ;
+braced-type = [ "mobile" ], ( "record" | "resource" ), place-name,
+              record-layout, [ anchor ], [ permissions ], "{", { place-field, ";" }, "}"
+            | [ "mobile" ], "variant", place-name, [ anchor ], [ permissions ],
+              "{", place-case, { ",", place-case }, [ "," ], "}"
+            | "type", place-name, "=", place-type, ";"
+            | "dynamic", CORE-NAME, "=", place-type, ( ";" | "{", place-field, { ",", place-field }, [ "," ], "}" ) ;
+braced-interface = "interface", CORE-NAME, "{", { interface-member }, "}" ;
+interface-member = "type", CORE-NAME, ";" | "fn", CORE-NAME, logical-signature, ";" ;
+braced-impl = "impl", [ place-parameters ], place-path, "for", place-type, "{", { impl-member }, "}" ;
+impl-member = "type", CORE-NAME, "=", place-type, ";" | CORE-NAME, "=", frame-word, ";" ;
+provider-mode = "noescape" | "threadsafe", [ "noescape" ] | "transfer" ;
+braced-provider = "extern", "c", [ provider-mode ], place-name, logical-signature, "=", CORE-NAME, [ "via", frame-word ], ";" ;
+parallel-call = "parallel", frame-word, frame-arguments, "|", frame-word, frame-arguments ;
+lexical-function = "let", CORE-NAME, [ ":", place-type ], "=", [ "move" ], "fn",
+                   [ logical-signature ], frame-block, ";" ;
+logical-statement = "match", expression, "{", place-arm, { place-arm }, "}" | lexical-function | parallel-call, [ frame-successors | "either" ], ";"
+                  | ( "return" | "fail" ), [ expression-list ], ";"
+                  | ( "break" | "continue" ), ";"
+                  | "on", "fail", ( frame-block | frame-statement )
+                  | "with", ( "move" | "edit" ), place-path, [ "as", logical-field-bindings ], frame-block
+                  | "retry", frame-block | "for", CORE-NAME, "in", expression, frame-block
+                  | place, { ",", place }, "=", expression-list, ";" ;
+
+place-arm = CORE-NAME, [ "(", CORE-NAME, { ",", CORE-NAME }, ")" ], "=>", frame-block ;
+indented-interface = "interface", CORE-NAME, NEWLINE, INDENT,
+                     { ( "type", CORE-NAME | "fn", CORE-NAME, logical-signature ), NEWLINE }, DEDENT ;
+indented-impl = "impl", [ place-parameters ], place-path, "for", place-type, NEWLINE, INDENT,
+                { ( "type", CORE-NAME, "=", place-type | CORE-NAME, "=", frame-word ), NEWLINE }, DEDENT ;
+indented-variant = [ "private" ], "variant", place-name, [ anchor ], "=",
+                   CORE-NAME, { place-field }, { "|", CORE-NAME, { place-field } }, NEWLINE ;
 ```
 <!-- grammar:end -->
 
@@ -550,6 +621,14 @@ The prelude supplies `Unit` (one value, `()`), `Bool` (`true`/`false`), `Text` (
 
 <a id="vc-001"></a>
 ### VC-001 - Meaning and representation
+
+**Fixed integers.** The types `i8`, `i16`, `i32` and `i64` are signed. Their unsigned counterparts use `u`, including the octet `u8`. `word` remains distinct. `range<low,high>` selects the narrowest containing integer, signed when low is negative. `range<low,high,i32>` selects a particular containing representation. Endpoints are inclusive decimal integers. Empty and unrepresentable intervals refuse admission. Type identity includes the interval and representation. A full interval denotes its fixed integer.
+
+A typed literal must fit. Checked arithmetic, shifts and casts preserve the destination on refusal. A zero divisor, unrepresentable result or invalid shift count refuses. Signed quotient truncates toward zero. Right shift of a signed value extends its sign. Comparisons and ordering respect signedness. Wrapping arithmetic, masked shifts and bitwise operations require a full integer domain. A native scalar export uses the declared width and signedness and checks restricted arguments. [Integer operations and examples](../../core/tests/integration/integers/README.md)
+
+**Packed words.** Each unsigned field occupies 8, 16 or 32 bits, from the low end upward. Arithmetic wraps per field unless the operation saturates. Means use exact addition and round down for `avg` and up for `avg_up`. Logical shifts reduce a scalar count modulo the field width. Widening and packing name the narrower width. Reductions include all product bits and wrap at 64 bits. These total word operations have no memory effects. [Operation table](../../core/std/packed-words.md)
+
+Write `lane.OP(a,b,k)` or `lane.OP(a,k)` with static width `k`. In a value function the operands and result use one unsigned full-word domain. An imported module named `lane` keeps its ordinary name resolution. In logical word expressions `<<%` and `>>%` mask the shift count modulo 64. Ordinary shifts remain checked.
 
 A domain spanning the entire unsigned 64-bit word admits `+%`, `-%` and `*%`. Each returns the mathematical result modulo 2⁶⁴. These operators have the precedence of their checked counterparts. Other numeric domains retain their own overflow and range rules.
 
@@ -640,7 +719,7 @@ pub domain Balance = -1000..1000;
 pub adjust(value:Balance, delta:Balance)->Balance { return value + delta; }
 ```
 
-This bounded connector admits pure scalar Source procedures, Bool, acyclic calls,
+Signed scalar values support Bool comparisons, recursive calls,
 ordinary control flow, unary negation, checked addition/subtraction, comparison
 and explicit conversion. Every operation checks its mathematical intermediate
 against its resolved domain; later cancellation never rescues an earlier failure.
@@ -659,11 +738,7 @@ before publication. Conversions evaluate the source first, reject negative-to-
 unsigned and unsigned-at-least2^63-to-signed conversion, then check the target
 interval. Representation equality alone never authorizes reinterpretation.
 
-If any negative-bearing domain is declared, the initial whole graph MUST remain
-pure copyable values under S-NUMERIC-010/011: resources,
-providers/prototypes, host/view inputs
-and count iteration outside S-NUMERIC-012 refuse S_UNSUPPORTED, even for unused
-signed declarations.
+The signed domain determines only values of that domain. Host inputs, views, resources, providers and count loops retain their independent contracts.
 S-NUMERIC-006 separately adds checked signed multiplication. S-NUMERIC-007/008 separately add checked signed division/remainder and bitwise
 operations; S-NUMERIC-009 separately adds checked signed shifts. Unsigned-only graphs keep their existing capabilities and
 emitted bytes; the presence of a signed domain does not reinterpret an unsigned
@@ -682,7 +757,7 @@ runner/supervisor0,161 compiled import identities unchanged. Prebuilt Core build
 provenance remains unknown; [receipt](../tests/numeric/signed/QUALIFICATION.json).
 
 <a id="s-numeric-006"></a>
-**S-NUMERIC-006 - Checked signed products.** Within S-NUMERIC-005's existing pure
+**S-NUMERIC-006 - Checked signed products.** Within S-NUMERIC-005's
 scalar profile, `a * b` MUST compute the mathematical signed product, check signed
 carrier fit and then check the resolved nominal domain. Evaluate both operands
 once in order. Every intermediate remains checked: a later multiplication by zero,
@@ -720,7 +795,7 @@ The earlier multiplication refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/product/ADOPTION.json), preserving original bytes.
 
 <a id="s-numeric-007"></a>
-**S-NUMERIC-007 - Checked signed division and remainder.** The pure scalar signed
+**S-NUMERIC-007 - Checked signed division and remainder.** The signed value
 profile admits `/` and `%`. Compute quotient q by truncating mathematical a/b
 toward zero; remainder r=a-q*b has the dividend's sign or is zero. Evaluate left
 then right once and retain every operand/intermediate guard. Zero divisor traps
@@ -763,7 +838,7 @@ The earlier deferred-division refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/divmod/ADOPTION.json), retaining original bytes.
 
 <a id="s-numeric-008"></a>
-**S-NUMERIC-008 - Signed numeric bitwise operations.** The existing pure signed
+**S-NUMERIC-008 - Signed numeric bitwise operations.** The signed
 scalar profile admits `&`, `|` and `^` with mathematical infinite-sign-extension
 integer semantics. Operands remain within the signed carrier; Core's corresponding
 word operation encodes the same signed result. For these admitted operands, upper
@@ -789,7 +864,7 @@ separate.106 expected statuses,runner/supervisor0,161 compiled imports unchanged
 Prebuilt Core provenance unknown; [receipt](../tests/numeric/signed/bits/QUALIFICATION.json).
 
 <a id="s-numeric-009"></a>
-**S-NUMERIC-009 - Checked signed shifts.** The pure scalar signed profile admits
+**S-NUMERIC-009 - Checked signed shifts.** The signed value profile admits
 `<<` and `>>`. Signed right shift computes floor(a/2^count), with sign extension;
 this differs from signed `/` truncation toward zero. Signed left shift computes
 the mathematical product a*2^count, checking carrier and nominal intermediate
@@ -827,143 +902,14 @@ The prior deferred-shift refusal has an explicit Source-only
 [adoption](../tests/numeric/signed/shifts/ADOPTION.json), retaining original bytes.
 
 <a id="s-numeric-010"></a>
-**S-NUMERIC-010 - Signed leaves in copyable records.** The bounded signed Source
-profile MAY contain the existing plain copyable scalar-leaf and nested records.
-Each leaf retains its nominal numeric domain or Bool contract. Negative-bearing
-leaves use S-NUMERIC-005 through 009; their unsigned siblings retain the full
-unsigned range. Record identity remains nominal even when leaf layouts match.
-
-Construction, input admission, helper arguments, arithmetic intermediates and
-result publication MUST retain every leaf's domain guard. Copies and whole-value
-assignment preserve independent snapshots. Nested leaves follow recursive field
-declaration order, with no record tag. Private monomorphic inference may determine
-an exact record argument as in existing S-RECORD-001; no structural conversion or
-polymorphism is introduced.
-
-Callable plain-record entries use S-RECORD-006's existing factored word-leaf plan.
-Negative leaves travel modulo 2^64 through uint64 formals. The API retains exact
-signed endpoints and each logical field type; physical words do not replace that
-contract. This adds no C application-record struct or signed C ABI. Failed pointer
-calls publish no result words; generated value-root failure fields are zero.
-Standalone record JSON, resources, providers and host/view roots remain
-excluded from this signed composition. S-NUMERIC-013 separately admits
-copyable record/outcome count loops. S-NUMERIC-011 separately admits
-copyable outcomes; S-NUMERIC-012 separately admits scalar count loops. Opt-in auto
-planning for these already admitted graphs requires S-BUILD-007.
-
-[Twelve independent histories](../tests/numeric/signed/records/CASES.json) and
-[contract](../tests/numeric/signed/records/CONTRACT.md) were frozen at `beab91a89`
-before admission. Four [boundary forecasts](../tests/numeric/signed/records/NEGATIVES.json)
-were independently written during implementation, before target refusal execution.
-The [adoption record](../tests/numeric/signed/records/ADOPTION.json) preserves an
-earlier resource-provider refusal diagnosis and the historical Source-only record
-promotion. Focused Source checks and 16 actual Core admissions pass; full native
-qualification passes at `f8602f72f`: 24 Reference/48 pointer/48 value observations
-over the original 12 histories. Four refusals and the admitted nested-route fault
-remain separate. All 107 expected statuses match; runner/supervisor exit 0, 165
-compiled imports unchanged after the standard declaration pre-refresh.
-[Receipt](../tests/numeric/signed/records/QUALIFICATION.json). Existing Core
-operations, ABI, source lock and trust boundary remain unchanged; no native
-theorem or cost improvement is asserted.
-
 <a id="s-numeric-011"></a>
-**S-NUMERIC-011 - Signed copyable outcomes.** Existing copyable `Result` and named
-outcomes MAY contain signed numeric leaves in the pure signed Source graph.
-Keep exact nominal payload contracts, declaration-order tags, snapshots, private
-monomorphic inference, exhaustive matching and exact-error propagation. An ordinary
-`Err(0)` remains a successful language outcome; its tag distinguishes it from
-`Ok(0)`. Neither is a modeled trap or native transport refusal.
-
-Guard each active payload against its own domain before publication and at a
-native input boundary. Require all inactive payload words to be zero, without
-checking them against an inactive alternative's domain. For example, a nullary
-alternative's zero padding remains valid even when another alternative contains
-only negative values. Copying or matching never reinterprets signed words as
-unsigned mathematical values. Existing arithmetic intermediate guards remain.
-
-Use the existing tag/payload word transport and generated native value headers.
-A private record-bearing outcome may flow through Source helpers and a scalar
-wrapper. S-RECORD-007 admits pure scalar-input public producers; S-RECORD-008 adds pure
-copyable input/composition boundaries. Mixed-authority boundaries retain S_ENTRY.
-Signed resource/provider/host/view profiles remain excluded. S-NUMERIC-013
-separately admits copyable outcome/count mixtures. S-BUILD-007 separately admits
-opt-in auto for existing outcome graphs. No standalone outcome JSON protocol, application C layout,
-new ABI/default or general linearity policy is introduced.
-
-[Ten independent output/wrapper histories](../tests/numeric/signed/outcomes/CASES.json)
-were frozen at `95857cf9b`; [four separate native-input histories](../tests/numeric/signed/outcomes/inputs/CASES.json)
-at `aa322e766` exercise active signed bounds and inactive padding. Both precede
-production. [Four static controls](../tests/numeric/signed/outcomes/NEGATIVES.json)
-retain nominal identity, record-bearing native refusal, count exclusion and the
-earlier resource-provider prerequisite. The [contract](../tests/numeric/signed/outcomes/CONTRACT.md)
-and [Source-only historical adoption](../tests/numeric/signed/outcomes/ADOPTION.json)
-keep these cohorts distinct.58 focused methods pass normally and under optimized
-Python; 12 actual Core admissions pass. Fixed `815b66bf4` runtime qualification
-passes original20 Reference/40 pointer/40 value and separate input8/16/16
-observations. Four static actors (five commands) and admitted payload-sign fault
-remain separate;132expected statuses,runner/supervisor0,161imports unchanged.
-[Receipt](../tests/numeric/signed/outcomes/QUALIFICATION.json).
-Existing Core source, ABI, review lock and native trust boundary remain unchanged.
-
 <a id="s-numeric-012"></a>
-**S-NUMERIC-012 - Signed scalar data in count loops.** A pure signed scalar graph
-MAY use existing `for index in 0..endpoint` loops. Keep S-ITER-001's captured
-endpoint, immutable nominal index, serial body order and dedicated continue latch.
-All signed data, accumulator, helper and arithmetic-intermediate guards remain.
-A later operation cannot repair an earlier failed iteration or intermediate.
-
-The endpoint/index domain MUST retain lower bound zero and upper bound within
-0..18446744073709551615. This is the existing full-word endpoint contract, not a
-new u32 ceiling. A negative-bearing endpoint domain is ineligible even when one
-runtime value is positive; explicit checked conversion to a zero-based domain may
-supply the endpoint. Index arithmetic in a distinct signed data domain likewise
-requires ordinary nominal conversion, with its existing bounds.
-
-The initial signed/count slice contains only scalar numeric/Bool values;
-S-NUMERIC-013 extends it to existing copyable record/outcome values.
-Without that extension, records, named outcomes and RecordType/OutcomeType
-signatures remain excluded, including unused declarations. Other signed resource,
-provider, host/view and private-operation exclusions remain. Unsigned-only graphs
-keep their existing broader count profiles. Opt-in auto for these already checked
-graphs requires S-BUILD-007; explicit inline/shared routes remain available.
-
-[Eight independent finite histories](../tests/numeric/signed/counts/CASES.json)
-and [three static controls](../tests/numeric/signed/counts/NEGATIVES.json) were
-frozen at `0d4b9c7df` before admission. The [contract](../tests/numeric/signed/counts/CONTRACT.md)
-preserves the earlier signed-sum/count refusal and distinguishes inherited
-full-word endpoint evidence from this new Count0..4 cohort.35 focused methods
-pass normal/-O and 12 actual Core admissions pass. Full runtime qualification
-passes at `8c8fa6fc1`:8CLI/16Reference/32pointer/32value observations. Three
-Source controls and admitted accumulator-sign fault stay separate;96expected
-statuses,runner/supervisor0,161imports unchanged.
-[Receipt](../tests/numeric/signed/counts/QUALIFICATION.json). Core operations,
-source, ABI, review lock and native trust remain unchanged. No huge-loop execution,
-native loop theorem or cost gain is asserted.
-
 <a id="s-numeric-013"></a>
-**S-NUMERIC-013 - Copyable state in signed count loops.** Existing plain records,
-copyable Result and named outcomes MAY occur in signed count graphs. Preserve
-all ordinary construction, assignment, snapshot, matching, helper and propagation
-contracts. Stored copies remain independent across loop iterations and complete
-value reassignment; matching a saved outcome observes the saved alternative.
-Each active signed leaf retains its guard, and every inactive outcome word must
-be zero. Ordinary Err0 is a Source outcome, not a native refusal or trap.
+**S-NUMERIC-010 through S-NUMERIC-013 - Signed leaves in compound values and loops.** A scalar domain with a negative lower bound keeps its signed interpretation through a copyable field, active outcome payload, call or loop body. A sibling domain can still use the full unsigned range. Equal ranges preserve distinct declared identities. Native value functions transport signed values modulo 2⁶⁴ in word leaves and apply the signed guard at every required boundary. An inactive zero payload is padding and is never checked against the inactive case's domain.
 
-All count endpoint, index, capture, continue and intermediate-failure rules remain.
-A later lap cannot repair an earlier failed arithmetic intermediate or constructor.
-Record/scalar-outcome native entries use their existing word layouts. Record-bearing
-outcome producers require S-RECORD-007; pure copyable input/composition boundaries
-use S-RECORD-008. Other native profiles stay Source-only; scalar wrappers may project them. This adds no standalone compound JSON protocol, resource/provider/host/view
-permission, Core operation, ABI, numeric default or cleanup authority.
+A signed computation can use a count index after an explicit domain conversion. The count endpoint itself must have lower bound zero. Adding a host input, byte or word view, resource or provider leaves these rules unchanged. [Signed arithmetic with borrowed bytes](../../core/tests/integration/packages/mixed_check.py)
 
-[Eight independent histories](../tests/numeric/signed/copyable-counts/CASES.json)
-and [three static controls](../tests/numeric/signed/copyable-counts/NEGATIVES.json)
-were frozen at `3ff1552e8` before admission. The [contract](../tests/numeric/signed/copyable-counts/CONTRACT.md)
-and [Source-only adoptions](../tests/numeric/signed/copyable-counts/ADOPTION.json)
-preserve original scalar-only refusal receipts without rewriting them.28 focused
-methods pass normal/-O and eight actual Core admissions pass. Full native
-qualification remains pending. Existing auto planning also reuses exact inline
-Core/maps for these roots; no performance or whole-agent gain follows.
+[Earlier numeric rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-numeric-010)
 
 <a id="s-tool-001"></a>
 **S-TOOL-001 - Exact integer data in public Surface tool JSON.** Encode JSON
@@ -1062,8 +1008,7 @@ Smaller artifacts are a goal, not a guarantee for every input or toolchain.
 --output DIR` builds a Linux shared library for a closed Source-defined public
 entry admitted by normal export groups. Inputs are supplied at runtime;
 nonempty `--inputs` specialization rejects. Scalar/Bool and copyable outcome
-contracts and normal readonly Bytes/Words retain their existing checks. Explicit Core providers require S-BUILD-003; opaque owners, host roots, mutable
-views remain excluded. Pure native record signatures require S-RECORD-006. Existing standalone `build`, `run` and callable emissions keep
+contracts and normal readonly Bytes/Words retain their existing checks. Explicit Core providers require S-BUILD-003; the selected export ABI determines which host values and borrowed views can cross this library boundary. Pure native record signatures require S-RECORD-006. Existing standalone `build`, `run` and callable emissions keep
 their meanings and default transports.
 
 The command MUST use Core's existing checked `export-many --value-root` path and
@@ -1207,9 +1152,7 @@ MUST cover final manifest publication, including changes to imported Source.
 The existing group manifest, generated per-entry headers and APIs remain;
 provider provenance additionally identifies the captured provider revision and
 closure scope. An A→B→A edit to an original provider cannot enter any selected
-root's emitted code. Continuing staleness refuses completed publication. The same
-ordinary word/scalar-outcome and exact retained readonly Bytes/Words boundary
-applies to the entire graph, including unselected declarations. No owner, host,
+root's emitted code. Continuing staleness refuses completed publication. The selected entry must meet the native ABI of the requested build. No owner, host,
 mutable, private-operation, stored-Core-variant, native-record or foreign/assembly
 trust grant is added. Unsupported imports still refuse; public Source export
 groups remain Source-only. Single-entry and provider-free paths remain compatible.
@@ -1221,97 +1164,12 @@ provider-group refusal. Earlier frozen negative receipts remain historical.
 No code-sharing, native theorem, speed, deployment-size or whole-agent gain follows.
 
 <a id="s-build-006"></a>
-**S-BUILD-006 - Opt-in bounded call planning.** Callable exports and pure single/
-group native-library builds MAY select `--calls auto`. The default remains
-`inline`; explicit `inline`/`shared` behavior, emitted bytes and existing profile
-capabilities MUST remain unchanged. Auto initially requires a closed whole-program
-scalar Source graph: numeric/Bool signatures, no records, outcomes, resources,
-providers/foreign calls, host/view roots, private operation profiles or count syntax.
-S-BUILD-007 extends this initial eligibility to already checked copyable graphs.
-Unused excluded declarations still exclude the graph. Normal checking and
-inference MUST finish before selection; unsupported auto profiles refuse explicitly.
-
-For each reachable procedure f, count authored call occurrences using
-`E(f)=1+sum(E(callee))`. Memoize the acyclic graph and saturate each count at129;
-do not construct an expanded call tree or unbounded integers. Above128, choose
-existing shared emission directly. Otherwise attempt inline emission. Only a
-Diagnostic S_LIMIT raised inside that emission with the existing slot, instruction
-or call-expansion budget cause may retry fresh shared emission. Never retry normal
-checking/inference/admission failures, unrelated limits, Core refusal, IO/link
-failure or runtime traps. Keep all original budgets. Discard partial inline text
-and mappings; if both emitters refuse for budget reasons, retain both causes.
-
-Selection is per root; unused deep helpers do not force a shallow root to share.
-The planner changes no public language API/fingerprint, native ABI, domain guards,
-argument snapshots or evaluation contract. It is a bounded strategy, not a runtime
-or binary-size optimum. The shared lowering retains its separate checked/trusted
-boundaries. Current scalar-0 standalone run/build are not auto commands.
-
-Only auto adds `call_selection` metadata: selected mode (`inline`/`shared`), reason
-(`within-budget`, `expansion-limit`, `inline-limit`) and `expansions_capped` (at129).
-An emit-core-export source-map file carries it at top level; export/native group
-manifests carry it per entry; a single native-library manifest carries it at top
-level. Explicit modes omit it. The Core text is exactly the selected emitter's
-output; source-map line positions MUST remain accurate. Existing no-overwrite,
-complete-graph freshness and manifest-last publication remain unchanged.
-
-[Six independent histories](../tests/build/call-planning/CASES.json) precede
-implementation: repeated helpers, two deep DAGs, intermediate failure before zero,
-argument positions/snapshots and private Bool inference. Pure values do not prove
-temporal callback order or actual call counts.52 focused normal/-O methods and12
-Core admissions pass; a development deep8 library/generated-header consumer passes.
-Fixed `3255c1246` qualification passes12 Reference/24 grouped native observations,
-one reused single call, four no-output inline refusals and an unchanged-oracle
-argument-swap fault.82 expected statuses, runner/supervisor0; six actual internal
-CC commands exit0. First harness filename-collision failure is retained separately.
-Libraries match shared controls (15,408 O2/15,648 Os bytes); recorded auto bundles
-are789 metadata bytes larger. This is not a deployment or binary-size win.
-[Receipt](../tests/build/call-planning/QUALIFICATION.json).
-The [contract](../tests/build/call-planning/CONTRACT.md) distinguishes Jeff's pinned
-compiler-scaling audit from separate development probes. Emitted line counts
-establish neither native speed/size nor token/whole-agent savings.
-
-
 <a id="s-build-007"></a>
-**S-BUILD-007 - Automatic planning for pure copyable graphs.** S-BUILD-006's opt-in
-planner MAY accept already checked scalar, plain-record and copyable-outcome
-signatures and ordinary count syntax. Complete normal checking, inference,
-visibility and profile admission first. Resources, Core libraries/providers,
-foreign prototypes, host/view roots and private operation profiles remain excluded
-throughout the graph, including unused declarations. The planner grants no native
-entry authority: record-bearing outcome boundaries require S-RECORD-007 or
-S-RECORD-008. Existing profile/custody/count
-restrictions remain authoritative.
+**S-BUILD-006 through S-BUILD-007 - Planning calls.** `--calls shared` emits shared procedures. The default `inline` strategy switches to shared calls on reachable recursion or large expansion. `auto` may also fold eligible single-use leaves of a large acyclic graph. Inlining preserves the order of actual evaluation, ordinary refusal, duties and result staging.
 
-The occurrence algorithm, saturation threshold, budget-only fallback, source-map
-rules and metadata locations are unchanged. Count procedure calls in constructors'
-arguments normally, but do not count record/outcome constructors, casts or matches
-as procedure callees. A call authored once inside a loop contributes once to the
-static occurrence count, independently of runtime trips. Unreachable deep helpers
-must not change a shallow root's selection. Keep default/explicit modes and every
-selected API, generated header, guard, snapshot and outcome-publication rule.
+For planning, count one expansion for a procedure plus the expansions at its call sites. Counts saturate at 129. More than 128 expansions, 256 logical slots or 8,192 body lines selects sharing. These thresholds impose no limit on the source graph or size of an emitted shared frame. Automatic planning and inline fallback report the chosen strategy and reason. Source maps retain authored call locations. [Planning cases](../tests/component/test_call_planning.py)
 
-[Six selected control rows](../tests/build/auto-copyable/CASES.json),
-[independent occurrence plans](../tests/build/auto-copyable/SOURCES.json) and
-[contract](../tests/build/auto-copyable/CONTRACT.md) were frozen at `99b04e109`
-before admission. Two new record Source variants reuse the frozen418 numerical
-oracle; four unchanged outcome-input/output and count rows reuse their original
-histories. There are no new numerical oracles. Expected capped counts are
-2/129/3/1/2/1: shallow inline, deep shared before expansion, the others inline.
-24 focused methods pass normal/-O; six selected Core/map outputs exactly match
-existing chosen emitters and twelve actual Core admissions pass. The planned
-compact runtime matrix uses auto/strong-shared controls and existing generated
-value headers; it does not replay all prior pointer/O0/Os/history qualifications.
-[Adoption](../tests/build/auto-copyable/ADOPTION.json) preserves the original414
-exclusions. Compact qualification passes at `8f7cc2d0f`:12Reference/12nativevalue
-observations across8O2bundles,106expected statuses,runner/supervisor0,actual8CC0
-and161compiled imports unchanged. Exact selected Core/maps/default controls,
-headers/APIs and two deep inline refusals pass.
-[Receipt](../tests/build/auto-copyable/QUALIFICATION.json).
-
-No emitter, Core source, ABI, default or automatic budget is changed. Preserve the
-prior414 result that auto bundles added789 metadata bytes despite equal library
-sizes. This extension asserts no optimal strategy, speed/size or whole-agent gain.
+[Earlier build rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-build-006)
 
 <a id="s-numeric-004"></a>
 **S-NUMERIC-004 - Checked nonnegative shifts.** Scalar-0 admits `<<` and `>>`.
@@ -1354,7 +1212,6 @@ The separate [provider-free client](../tests/algorithms/crc32/direct/README.md)
 uses S-LIBRARY-019 with the same public APIs and sixteen reused lawful/window
 answers. Historical provider refusals remain with the original client; no new
 rule, edition or performance/whole-agent guarantee is introduced.
-
 
 <a id="s-numeric-003"></a>
 **S-NUMERIC-003 - Eager nonnegative bitwise operations.** Scalar-0 admits binary
@@ -1421,12 +1278,12 @@ source/ABI/review lock stay unchanged. Native pointer and by-value carrier
 observations remain separate; no native theorem, broad resource guarantee,
 performance/deployment win or whole-agent minimum2x result follows.
 
-
-
 ## Bindings, expressions and control flow
 
 <a id="vc-002"></a>
 ### VC-002 - Evaluation and control
+
+Recursive components undergo ordinary admission after linking. An inference hole needs consistent ground constraints. In a private positional component a cycle propagates equalities without choosing a default type. A recursive call preserves the same obligations as any other call, including both exit masks, required read-only access, loans and inherited effects. A successful check does not imply termination.
 
 `name := expression;` introduces a binding after evaluating its initializer. An optional `: Type` supplies missing context. The same scope cannot declare that name twice. Assignment requires an existing writable place and preserves its type, ownership and dependency obligations. A nested scope may shadow a name; resolution is lexical, and diagnostics SHOULD identify both declarations when this causes a conflict.
 
@@ -1447,362 +1304,29 @@ Value duplication depends on its copy contract. Binding, assignment, calls and r
 
 `return` exits the nearest function or spawned body. Returning through an ordinary nested block or task scope still performs its required cleanup/join policy. A child cannot use `break` or `continue` to escape into its parent's loop.
 
-**S-ITER-001 - Checked serial count iteration.** The development statement
-`for i in 0..endpoint { body }` uses exactly the decimal start token `0` and a
-half-open interval. It has no trailing semicolon. The endpoint MUST be evaluated
-once in the environment preceding the index binding, with its ordinary guards,
-and copied into fresh hidden storage before testing the first iteration. Body
-assignments to the original endpoint variable MUST NOT change the captured count.
-
-Endpoint and index share one exact nominal numeric domain. Ordinary body, call,
-return and delayed-conversion constraints resolve that domain before emission;
-it MUST have lower bound zero and upper bound at most `18446744073709551615`,
-the existing unsigned-word numeric transport maximum. No anonymous
-literal domain or machine-integer default is inferred. Unresolved contracts
-reject with `S_INFERENCE`; Bool, outcomes, host roots and nonzero-based domains
-reject with `S_TYPE`. Equal bounds do not equate distinct nominal domains. The
-singleton domain `0..0` is valid.
-
-For example, the [bounded sum](examples/count-iteration.vive) adds the indices
-strictly before `n`; `sum_before(4)` returns six. Its explicit conversion keeps
-the Count and Total contracts distinct.
-
-The index occupies the body's lexical frame and is immutable by binding
-identity. Redeclaring it in that frame rejects; a nested scope may introduce a
-distinct mutable binding of the same name. Assigning through a lookup that
-still resolves the index rejects with `S_CONTROL`. Its name is unavailable
-after the loop. Ordinary scalar copies, helper arguments and returns remain
-permitted; immutability is not a borrowed-value lifetime.
-
-Execution visits zero through captured endpoint minus one in order.
-Fallthrough and `continue` advance exactly once through a dedicated latch;
-`break` and return bypass the latch. Nested control addresses the innermost
-loop. The internal increment uses a Core word literal, rather than requiring
-the Source domain to contain one. On a reached latch, `i < bound <= max`
-implies `i + 1 <= bound <= max < 2^64`. The development emitter omits only
-that unit latch's post-increment domain guard. It MUST retain the captured-bound
-guard, fresh distinct homes, isolated scalar call arguments, the strict header
-and dedicated latch route, and pre-loop trap restoration. Every other entry,
-endpoint, expression, conversion and selected provider/finalizer guard remains.
-This rule does not apply to copied or shadowed values, arbitrary arithmetic or
-while loops. The [arithmetic lemmas](../tests/count-iteration/latch/Bounds.lean)
-check the numeric implication; the frontend construction and native translation
-remain separate trusted obligations. Full-word count domains use this same
-quantified latch bound; they introduce no wider numeric transport or default.
-
-The [full-word count extension](../tests/count-iteration/full-word/CONTRACT.md)
-separately qualifies high-bound finite early exits and actual endpoint/body
-failures. Its seven Core last-word arithmetic probes are not Source iterations;
-no execution of 2^64 iterations or termination guarantee is claimed. Legacy raw,
-provider, allocation and capacity domains retain their separate limits. Existing
-32-bit entry domains still reject larger runtime arguments at their own guards.
-
-The [independent latch corpus](../tests/count-iteration/latch/CONTRACT.md) freezes
-24 scalar and one real Core writeback history plus four Source refusals before
-this optimization. Its guarded baseline passes 50 Reference and 150 native
-observations. Candidate execution and exact artifact-restriction checks are
-recorded separately; baseline success does not qualify changed output. Removing
-an instruction can change fixed Reference-fuel exhaustion; bounded value/effect
-checks do not establish identical fuel outcomes for arbitrary large loops.
-
-The entire body MUST typecheck even for a constant zero endpoint. Existing
-recursion, source, call, slot and instruction limits apply. The compiler MUST
-NOT unroll proportional to the endpoint. Return analysis conservatively treats
-every count loop as nonterminal, including a known positive endpoint.
-
-The normal scalar and existing read-only-host Source profiles admit this
-statement; S-ITER-002 separately composes it with bounded synchronous custody.
-The complete source graph, including unused imports/functions, is checked before
-special-profile dispatch or projection expansion. Failure scopes require the
-bounded standalone resource composition in S-ITER-002 and S-OWNER-012; a graph
-without a declared resource family rejects with `S_SCOPE`. Builtin Words
-compose only under S-ITER-003. Builtin Bytes MAY compose with this statement
-only in one standalone, completely parsed, owner-free Source module under
-S-LIBRARY-003. Its complete public/import/projection authority MUST be present;
-Source imports, resources, host roots and projection groups reject. Every
-function, sum and typed local is checked, including unused declarations. Bytes
-MUST occur only as a bare incoming parameter annotation, with the ordinary
-one-root/view restrictions; returned, nested or stored carriers reject. This
-intersection does not select the owner/count resource profile. Legacy groups
-with missing parsed authority MUST NOT grant it. Nominal
-declarations named Bytes or Words retain their lexical identity. Raw CONTROL
-admission rejects with `S_UNSUPPORTED`. No element view, parallelism or iterator
-protocol is added. In particular, `i < bound` establishes no host-storage bound,
-stability or purity fact; accessor refusal and selected payload guards remain.
-The [independent contract packet](../tests/count-iteration/CONTRACT.md) and
-[explicit fixture correction](../tests/count-iteration/CORRECTION.md) precede
-implementation. The [finite full-flow qualification](../tests/count-iteration/README.md)
-records 60 distinct histories, 240 Reference and 480 native observations, and
-37 refusals at Source `9c49a7393` / actual Core build `0e10d74fa`. Rust compilation
-uses the explicitly recorded 16 MiB compiler-thread stack setting; default-stack
-compilation remains unqualified. Earlier receipts and failures retain their own
-pins. That historical receipt does not qualify the later owner/count extension.
-No token, speed, deployment-size or native-theorem claim follows.
-
-<a id="s-iter-005"></a>
-**S-ITER-005 - Count owner caps belong to counted functions.** Global lexical
-count admission remains unchanged. After that admission, a restrictive count
-owner cap C applies only to a function whose own actual statement body contains
-count syntax, including nested bodies. Its effective ordinary limit MUST be
-min(G,C), where G is the explicit global ordinary limit; a non-count function
-retains G. With no restrictive C, the existing G applies. A call to a counted
-helper does not itself make the caller counted. Original declarations and checked
-closed numeric instances MUST derive this fact from their actual bodies; names,
-reachability guesses or cached count flags cannot waive the cap.
-
-The normal Frontend uses its existing ordinary base G=4 and separately carries
-the old admitted profile limit as restrictive C when applicable. The existing
-single-count-owner failure-scope route deliberately keeps global G=1. Raw explicit
-Pipeline/Ownership limits remain maxima: optional C can only narrow G, including
-when C>G. There is no new CLI/provider override. Existing additional restrictive
-function limits remain in force. The count cap is profile-relative, not always
-one: the standalone implicit four-owner count profile keeps its existing budget;
-opaque/imported counted helpers retain their one-owner cap.
-
-A non-count two-owner caller may therefore call a valid readonly counted helper
-without inheriting that helper's one-owner cap. A counted function cannot gain a
-second live owner where its C=1, even before the loop or on zero-trip paths.
-Canonical families, complete module/unused-body admission, explicit finalizers,
-pending/mode/scope/acquisition rules, stored sums, loop custody and compiler budgets
-are unchanged. This does not solve function-local or reachable lexical profile
-selection; it localizes only the existing owner-budget projection.
-
-The [independent cap qualification](../../surface/tests/iteration/function-count-owner-limit/QUALIFIED.md) separates real counted-function
-and raw-global-cap refusal fixtures from ten exact reused retained-forwarder
-runtime histories (zero new runtime contexts). Source count syntax, immutable
-cursor/bound, provider retention, readonly/resident rules, lowering and Core/native
-ABI remain unchanged. No wider counted-owner, native theorem, performance/size/
-token or full-range claim follows.
-
-<a id="s-iter-004"></a>
-**S-ITER-004 - Bounded count helpers retain readonly resource formals.** The
-opaque-module count composition of S-ITER-002 MAY use one ordinary explicit view
-resource formal instead of edit. The helper MUST have an actual Source body and
-retain the same incoming duty on every ordinary return and continuing loop edge.
-Canonical resource family/module authority, explicit checked finalizer, exact
-signatures, complete parsed/linked partitions, scope exclusions, one-live-owner
-limit and existing source/compiler budgets remain mandatory. The edit route is
-unchanged. This exception adds no acquisition, take, stored-owning-sum/transition,
-pending/operation, failure-scope, extra-owner or task permission.
-
-S-ITER-001 still evaluates/snapshots the endpoint once and gives the immutable
-index its exact endpoint nominal, with a zero-based unsigned-word domain and the
-existing dedicated latch. A std.vector.Count endpoint therefore gives get its
-exact index type without conversion; equal ranges never merge other nominals.
-No endpoint-to-collection-length relationship is inferred. A reached out-of-live-
-range get yields its ordinary Err and may produce ReadRefused in a prefix search;
-an earlier return can avoid that later read even with a MAX endpoint. Finite
-prefix/early-return cases do not execute a MAX extent or prove termination.
-
-Original-formal readonly checks still forbid edit/take forwarding. Query-local
-references end before Source continuation; active-loop acquisition, inherited
-scope/custody and ordinary cleanup guards remain unchanged. The checked
-std.vector.find MAY use this count spelling with its existing Search semantics;
-its earlier while cohort and frozen bytes retain separate history. The
-[readonly-count qualification](../../surface/tests/iteration/readonly-count-helpers/QUALIFIED.md) records ten independent matched
-histories, including genuine checked get refusal. No Core, grammar, lowerer, ABI,
-provider or borrowing representation changes, global purity, native refinement,
-performance/size/token or whole-agent claim follows.
-
-<a id="s-iter-003"></a>
-**S-ITER-003 - Counted readonly word spans.** The normal Source profile MAY
-combine S-ITER-001 with one explicit readonly builtin Words root per function,
-in a standalone module or the complete all-Source graph of S-MODULE-011.
-Every function MUST have an actual Source body. Original parsed authority and
-reconstructed Linked partitions MUST cover every declaration, including unused
-functions and type-only dependencies. Missing authority or cached approval flags
-MUST NOT grant admission. Forwarding, Core prototypes/targets, operation units,
-records, resources, host roots, Bytes mixtures and projection groups remain
-outside this intersection. Words MAY occur only as a bare incoming readonly
-parameter; returned, nested or stored carriers remain excluded.
-
-Count endpoints retain their exact zero-based nominal domain, captured value,
-immutable induction binding and dedicated latch. The body is checked even at
-zero. Reads retain explicit numeric conversion and checked index guards; no
-relationship between endpoint and span length is inferred. A too-large endpoint
-can trap on a reached read, while an earlier return or break can exit safely.
-Source helper windows retain checked half-open geometry, relative indices and
-parent restoration. No mutation, rollback, provider grant, automatic vectorization
-or endpoint-proportional unrolling is introduced.
-
-The [independent contract](../tests/count-iteration/words/CONTRACT.md) freezes
-literal success/failure histories before implementation. Its finite execution
-and earlier count/word-window qualifications remain distinct. Existing Core
-span operations, frame checks and word ABI suffice; the companion requires no
-Core source or reviewed-lock change. No full-range execution, termination,
-native-correctness theorem or whole-agent token gain follows.
-
+<a id="s-iter-001"></a>
 <a id="s-iter-002"></a>
-**S-ITER-002 - Count loops preserve synchronous owner custody.** The first
-composition profile permits one standalone module with at most one ordinary
-private Source resource family and a checked consuming terminal. Implicit binding
-uses an opaque nongeneric unanchored Core nominal. The R3 development extension
-also admits S-LIBRARY-002's closed explicit word-buffer or ordinary nominal
-instances; it does not add general Source generics or new owner transport.
-Among actual counted functions, up to four Source owners may be live only in
-the standalone implicit ordinary one-family profile. Explicit-instance and opaque-module counted functions
-retain their one-live-owner cap; S-ITER-005 projects that restrictive cap to actual
-counted bodies while preserving explicit global/failure limits. All acquisitions remain outside active
-loops; count/failure-scope composition follows S-OWNER-012: its all-marked count
-exception admits two to four markers; other scope graphs keep narrower limits. Private `edit` helpers retain their exact
-input on either ordinary outcome. The standalone profile keeps public boundaries
-scalar/copyable; the following opaque-module composition is a separate exception.
+<a id="s-iter-003"></a>
+<a id="s-iter-004"></a>
+<a id="s-iter-005"></a>
+**S-ITER-001 through S-ITER-005 - Serial count iteration.** `for i in 0..endpoint { body }` evaluates the endpoint once, before introducing the index. Both share an exact numeric domain whose lower bound is zero and whose upper bound fits an unsigned word. The singleton domain `0..0` is valid. The index is immutable by binding identity and local to the body. Changing the endpoint variable does not change the captured count.
 
-The [counted four-file packet](../tests/resources/count-four/CONTRACT.md) freezes
-12 independent histories before the admission change:empty/full prefixes,
-continue/break, modeled traps, error zero and exact finalization events. It uses
-existing explicit matches and scalar error joins; no implicit policy or provider
-ABI changes. Seven misuse neighbors preserve loop custody, LIFO and the explicit
-instance cap. Two historical ordinary cap-one refusal actors have explicit
-Source-only adoptions; their original packets and runtime receipts remain.
-The separate receiver at `330b8ab8a` passes 24 Reference/48 native observations
-over both emitters and C optimization levels, 159 expected statuses and actual
-runner/supervisor exit0. The separate admitted read-route mutation retains sum 55
-and custody but fails exact events. No native theorem or whole-agent gain follows.
-A derived budget is included in checked
-metadata snapshots; it is not an optimizer hint or authority from a cached flag.
+The loop visits zero through the captured endpoint minus one in order. Fallthrough and `continue` advance exactly once. `break` and return bypass the increment. Nested loop transfers address the innermost loop. A reached increment fits the domain because the index is strictly smaller than the captured bound. All other domain guards apply. [Count example](examples/count-iteration.vive)
 
-The bounded opaque-module composition additionally permits canonical public
-resource families under S-MODULE-005 and one checked provider. Every count-bearing
-function MUST be an ordinary retained-`edit` helper with exactly one explicit
-owner input of one family, or satisfy S-ITER-004's separate retained-view exception. It MAY belong to the defining module or an importer;
-an importer may call only operations visible through the ordinary module rules.
-Public acquisition and consuming terminal declarations retain their existing module rules; resource-bearing
-helpers remain `surface_only`, never native owning entries. Aliases of the same
-module do not create a second resource family. Distinct canonical families MAY
-be used sequentially. Under S-ITER-005 the one-owner cap remains mandatory inside
-actual counted functions; non-count callers retain their ordinary global budget
-under the unchanged lexical family/module checks. A counted helper must settle
-its previous owner before another acquisition where that cap applies. Equal Core
-layout MUST NOT unify Source nominals or grant another module's operations.
+Signed computations, nested calls, retained views and acquisitions can occur in the body. Each back edge preserves the required live duties. Every break, return and refusal must also account for acquired values. The former owner counts on callers and helpers are retired. [Iteration and resource cases](../tests/component/test_iteration_local_transitions.py)
 
-Complete original and linked module declaration partitions MUST be revalidated;
-a cached approval flag, missing group or omitted unused body cannot grant this
-profile. Defining-module-only bindings, closed nominal identity and ordinary
-whole-graph checking remain mandatory. This exception does not admit failure
-scopes, private operation units, host/span/projection mixtures, owning sums or
-transitions or count-bearing functions without that explicit retained-edit
-contract or S-ITER-004's ordinary retained-view contract. The existing module/source budgets still bound declaration graphs.
+**Candidate sequence traversal.** The general traversal contract for independently indexed, editable or consuming sequence elements is separate from this count form. See [VC-014](#vc-014).
 
-Continuing endpoint evaluation, fallthrough, backedges, break and continue MUST
-preserve the exact ordered tuple of entry Binding identities. Function returns
-obey their function custody contract: an owning caller may consume then return,
-while an edit helper (or S-ITER-004 view helper) MUST retain its input. A terminal body path MUST NOT erase
-the separate zero-trip path's custody or modeled-trap cleanup. Count capture,
-nominal inference, immutable indices and latch behavior remain S-ITER-001.
-
-Source-visible acquisition, including transitive acquiring helpers, is excluded
-inside an active R1 loop even when no owner is currently live or a body already
-consumed its earlier owner. A while condition is active repeated loop context.
-A count endpoint runs once in its inherited enclosing context, before its own
-loop; a balanced acquiring helper may therefore run in an owner-free top-level
-preheader, but not inside an outer loop. This analysis neither establishes
-provider purity nor constrains all provider-internal allocation.
-
-Complete parsed authority MUST establish the profile before specialized dispatch.
-Pending/no-terminal duties, view duties outside S-ITER-004's ordinary retained-
-formal exception, and actual private operation units reject with `S_OPERATION`; owner/host, builtin span and currently
-host-only projection-group mixtures reject with `S_VIEW`. Imported/public-owner count shapes outside the bounded opaque-helper exception,
-resource declarations outside that exception and owning stored sums/transitions
-reject with `S_RESOURCE`. A family with explicit owner targets MUST satisfy the
-unchanged S-LIBRARY-002 binding rules: its terminal determines the exact closed
-Core owner type, every bodyless owner operation selects a matching public target,
-and both-exit occupancy and scalar snapshots remain checked. Private `edit`
-bodies are not missing-target prototypes. Unused declarations undergo the same
-validation; a resource declaration need not acquire an owner to be eligible.
-A raw failure-scope marker combined with an explicit owner family rejects with
-`S_SCOPE` before expansion, including through the internal normal-profile probe.
-Ordinary private acquisition Result prototypes and scalar-only explicit
-CoreTargets retain their existing roles, including the existing R2 scope profile.
-An imported scalar forwarder, including an alias named `core`, is not a
-provider-operation declaration after linking.
-
-The [R3 contract](../tests/collections/counted/CONTRACT.md), frozen at `07353f6a4`,
-preserves the original 32 vector allocator/value/trap histories and adds seven
-separate behavior cases and nine refusals. Its separate migration map adopts the
-original X1/X3/X4 representation witnesses without changing their historical R1
-answers; X2 remains checked. The [finite qualification](../../docs/research/results/surface-count-instances/summary.json)
-passes in normal and optimized Python: 142 Reference / 426 native observations
-per mode, covering the 32 original histories on the separate while and counted
-clients, and seven additive histories, plus eight admitted wrong-Core controls. Real-provider admission passes
-22 actors, normal tools pass 62, and an exact edited client separately passes
-two Reference / six native observations on one existing literal. The original
-failed receiver inventory and its correction remain retained. Standard release
-restore verifies every byte/mode; the offline reader catches 14 corruptions per
-mode. These are finite tests, not a native theorem or new cost result. Existing
-direct/opaque collection qualifications and source-cost losses remain separate.
-
-The existing selected finalizer handles modeled Surface traps. A consuming call
-removes custody on both ordinary exits before guarding its payloads; a malformed
-selected payload MUST NOT finalize again. Modeled trap cleanup keeps its existing
-payload-discard policy. Ordinary error zero remains data. These rules add no
-cleanup after Core Fault, OS faults, process termination or foreign unwind.
-
-The [independent packet](../tests/resources/count-iteration/README.md) precedes
-implementation: 75 intended runtime histories and 45 refusals, plus a separate
-representation admission control. Existing while/provider/API prerequisites
-pass. The [committed finite replay](../../docs/research/results/surface-count-resource/runtime-summary.json)
-passes at Source `df1622d50` / actual Core `a60355743`: 300 client Reference
-observations, three adapter controls, 900 real-file native observations at both
-call styles and O0/O2/fatal sanitizers, 108 builds/retirements and 45 refusals.
-Reference uses reversible import-only projections of 36 fresh Source emissions;
-its scripted words do not establish native file identity. Independent audits
-agree in normal/optimized Python and reject 23 receipt corruptions per mode.
-
-Separately informed [high-bit and immediate-guard checks](../../docs/research/results/surface-count-resource/supplement-summary.json),
-[admitted wrong-program controls](../../docs/research/results/surface-count-resource/counterfeit-summary.json)
-and [normal editor/context/freshness checks](../../docs/research/results/surface-count-resource/normal-tools-summary.json)
-pass at their own recorded pins. They preserve the original 75/45 corpus. The
-normal-tool replay includes the intentionally edited Ok7 helper, exact stale/
-unsafe refusals and restored Source/provider workspace. These are finite checks,
-not a proof of arbitrary lowering, physical lifecycle or concurrent publication.
-The bounded R2 development extension also composes these count graphs with
-existing `keep`/`replace` failure scopes. It requires one standalone ordinary
-private resource family, at most one live Source owner, and a loop-bearing
-marked function's single acquisition outside every loop. Retained workers may
-contain count loops without acquiring settlement authority over their inputs.
-This marked-scope extension admits no acquisition or marker inside an active
-loop, including zero-trip and unused bodies. S-OWNER-013 separately admits only
-its bounded ordinary full-match body acquisition. No unexpanded marker may survive planning. Complete ordinary
-rechecking follows expansion. Count-tail sharing is not required or implemented
-by this extension. No-count scopes retain their previous profile selection.
-
-The [R2 semantic packet](../tests/resources/count-iteration/scopes/README.md)
-freezes 31 Reader and three conditional Lease histories, with five separate
-additions. The closed baseline passes 226 admission/API/emission actors at
-Source `26c395be6` / actual Core build `b9856e35b`; typed Result transport and
-raw-leaf controls have separate prerequisites. The
-[candidate admission](../../docs/research/results/surface-count-scopes/admission-summary.json)
-passes 322 actors at Source `b6e01ce1d`. The separate
-[runtime gate](../../docs/research/results/surface-count-scopes/runtime-summary.json)
-passes 1,358 actors at Source `43280c3cd`, including 156 Reference and 468 native
-observations over the 39 histories, with exact physical identity, publication
-and declaring-provider grants. Its saved audit and 13 corruption groups pass
-normally and under optimized Python. The
-[source-tool gate](../../docs/research/results/surface-count-scopes/tools-summary.json)
-passes 90 actors at Source `8d9a7d886`; the separate informed Ok7 edit passes
-44 actors at `da740f611`, including two Reference and six native observations.
-All these qualification runs retain actual Core build `b9856e35b`; they are not
-relabelled as runs on a later backend. The
-[explicit adoption record](../tests/resources/count-iteration/scopes/adoption.json)
-preserves three original refusal offers and their historical answers while
-preregistering the new admission/binding outcomes. These fixtures are not new
-blind members of the earlier R1 corpus.
-
-Broader resource families, SSH, imported scopes, pending operations,
-async/concurrency and native refinement retain their separate contracts.
-
-**Candidate sequence iteration.** `for item in values` visits a sequence in
-order. `view` requests read access; `edit` requests exclusive element access;
-`take` consumes elements under the sequence's contract. An optional second
-binding is the original logical index. Mutation cannot invalidate a live
-iteration witness unless its contract admits it. This broader sequence form
-remains outside the count-iteration development subset.
+[Earlier iter rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-iter-002)
 
 ## Functions, outcomes and failure
 
 <a id="vc-003"></a>
 ### VC-003 - Every outcome has a contract
+
+In a value function, each actual is evaluated in source order. Taking arguments must identify distinct live duties by lexical binding and still be available when every actual is ready. A nested call that produces an owning argument gives the caller temporary custody until transfer. A failing argument or window check before transfer leaves cleanup with the caller. After entry the callee owns the transferred duties, including during input range checks. A retained loan never becomes an implicit cleanup target.
+
+An owning result can carry an opaque resource or a named alternative. A stored provider result must be vacant on entry and live only on success. Every tag and substituted payload must match. Providers for the same linear source type must agree on its stored Core nominal. Taking an input into a stored variant consumes it on both exits. Retained views and immutable resource references survive. A source constructor cannot mint a provider-defined opaque variant.
 
 A package module can declare a procedure once and define it with `implements` in either language. Surface calls keep their nominal parameter and result types, declared effects, evaluation order and value snapshots. By default a returned outcome, including `Err`, is a successful Core return. A shared declaration may instead map each of the two Core exits to a distinct constructor and its live payload slots. Such a Surface implementation must establish that no additional checked failure can escape. An ordinary Core fault retains its unwind behavior. [Mixed package guide](../../core/design/packages.md#mix-surface-and-core-procedures)
 
@@ -1816,13 +1340,8 @@ Before the call, argument evaluation/narrowing retains the input's cleanup duty.
 On Core refusal, the provider has already settled the input: Source follows the
 outer modeled-trap continuation without settling it twice or manufacturing Err0.
 On success, selected-arm guards use the returned owner and its exact finalizer.
-S-MODULE-012 separately admits private module-local consuming variants behind
-a closed value API. S-MODULE-013 admits bounded public Source-only contracts
-with same-module public owner payloads and explicit provider targets.
-S-MODULE-015 separately admits private consumers of an exact stored named owning
-sum; S-MODULE-016 publishes that bounded policy through a closed Source-only
-contract. S-MODULE-017 separately extends these consumers to optional-owner arms.
-All use the existing selected-arm ownership machinery.
+Private module-local consumers can sit behind a copying API. Public source contracts expose the nominal identities of their owner payloads. The provider remains scoped to the defining module of each owner. A stored owning sum must use the selected tag, live payload and exact checked Core nominal.
+
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
@@ -1850,2179 +1369,93 @@ matching Core value on its declared outcome. [Core call rule](../../core/spec/SP
 Function declarations omit an introductory `fn` keyword in S0. Ordinary public parameters and results MUST be closed; S-INFER-003 separately admits explicit Source-only public numeric schemes whose dependent contracts close per demanded instance. Private signatures MAY be inferred within a bounded, deterministic inference region. An omitted result denotes unit and is not a request for unrestricted whole-program inference. Bodyless functions are permitted only as interface requirements, declared host bindings or explicit checked-library bindings under S-LIBRARY-001, never as missing implementations.
 
 <a id="s-record-001"></a>
-**S-RECORD-001 - Closed private scalar products.** The scalar-0 development
-slice admits private monomorphic declarations such as
-`record Pair { left:Count; ready:Bool; }`. Each field MUST name a numeric domain,
-Bool or another closed private record in the same module; field names are unique
-and declaration order is fixed. Record dependencies MUST be acyclic, including
-unused declarations. Direct or mutual cycles reject S_TYPE before layout
-expansion. Acyclic forward declarations have the same meaning as ordered ones. Records are
-nominal: equal fields/layout do not make distinct declarations interchangeable.
-The development constructor `Pair(n,true)` supplies exactly one argument per
-field in declaration order. This positional convention is not a production
-syntax freeze. Empty, outcome-valued, generic, owner, loan and host fields are excluded
-from this copyable profile; S-RECORD-012 separately classifies bounded owned products.
-Existing source/node/slot budgets apply, without a permanent three-field or
-two-level nesting ceiling. Layout expansion MUST remain bounded; a product wider
-than the current 256-slot producer budget rejects S_LIMIT before materialization.
-
-Constructor expressions evaluate once, left to right, with field guards before
-later evaluation. A replacement evaluates/guards all new values before replacing
-any field. Locals, whole assignment, explicit private helper parameters and
-returns are independent copyable snapshots, recursively through nested fields.
-`pair.left` reads a scalar or child-record snapshot; projections compose, as in
-`bundle.item.ready`. Reassigning the original leaf or enclosing value MUST NOT
-change a previously projected child. Field assignment, record arithmetic and
-implicit structural/scalar conversion are unsupported. Private record results MUST be explicit. Inputs MAY omit an
-annotation only under S-INFER-002's exact private constraints.
-
-Private records MAY belong to imported libraries behind closed public scalar
-wrappers. Record identity and field-domain names are qualified by the defining
-module; identical local spellings in different modules MUST remain distinct.
-An importer MUST NOT name a private record type or constructor, or call its
-private helpers. Public record declarations and record-valued public signatures
-remain rejected. Public entries retain the scalar word ABI. Context retrieval
-MUST include each selected nominal record, its ordered fields, transitive child
-records and domain dependencies. Complete linked declaration partitions and whole-module source
-revisions MUST retain private records even when selected context omits them. Private products lower to
-word slots/private calls with no sum tag or implicit heap allocation; this does
-not select a public native record representation or permit owner/loan transport.
-
-The [independent record corpus](../tests/records/README.md) exercises local and
-helper snapshots, assignment, projection, guards, nominal/arity/refusal controls
-and four-field transport in Core/Reference/native output. Native failure and
-unchanged sentinels do not independently establish the first failing guard site;
-that trace qualification remains separate from these finite behavior checks.
-The [module corpus](../tests/records/modules/README.md) separately checks private
-library composition, qualified nominal collisions, privacy and unused-declaration
-freshness behind unchanged public scalar interfaces. The
-[nested corpus](../tests/records/nested/README.md) checks recursive snapshots,
-forward declarations, cycles and transitive context. Its four-level and bounded
-layout controls are separate informed additions.
-
 <a id="s-record-002"></a>
-**S-RECORD-002 - Public copyable Source contracts.** `pub record` exposes a
-closed nominal product contract. Every field MUST name Bool, a public numeric
-domain or a public acyclic record declared in the same module. Imported public
-numeric domains retain their canonical identities; foreign record-valued fields
-remain excluded. Private domain/child exposure MUST reject S_VISIBILITY, even
-for unused public declarations. Private records, constructors and helpers retain
-their module boundary. Equal public layouts MUST NOT equate nominal types.
+<a id="s-record-003"></a>
+<a id="s-record-004"></a>
+<a id="s-record-005"></a>
+**S-RECORD-001 through S-RECORD-005 - Copyable products.** A record has a nominal identity and ordered named fields. Construct a value by supplying all fields in declaration order. A value can contain an acyclic nested product. Equal layouts do not make two declarations interchangeable. Each copy has its own logical field values. Public contracts require public field types, including transitive fields. Private records are usable within their defining module and behind copying wrappers.
 
-A Source importer MAY name and construct a public record, project its fields,
-and pass snapshots through explicitly typed public helper parameters/results.
-Direct projections of imported helper results and grouped record expressions
-have the same read-only semantics, for example `sh.copy(value).left`,
-`sh.wrap(value).item.left` and `(value).left`. No method call, host access or
-mutable field authority is implied. Nonrecord projections still reject; previously
-invalid call/group projections may now reach S_TYPE instead of a syntax refusal.
+`(left,ready) := expression;` evaluates the operand once and binds fields in order. A single field needs a trailing comma. A pattern must have the exact arity. Distinct names bind independent values. An underscore discards a copyable field. A copyable product can be used beside retained views, hosts and resources. Its metadata contains the defining types and field order. [Declarations and records](../tests/records/README.md)
 
-Pure callable plain-record signatures MAY use S-RECORD-006's explicit word-leaf
-entry carrier. S-RECORD-007 separately admits scalar-input record-bearing outcome
-producers; S-RECORD-008 adds pure copyable outcome inputs/composition. Other
-record-bearing signatures remain Source-only and expose
-`surface_only: true`; selecting those as native entries rejects S_ENTRY.
-The existing scalar wrapper ABI remains unchanged. No Core-record prototype or
-C application-record representation is selected.
-Results and public inputs remain explicit; private input inference does not
-supply public signature facts.
-
-Selected Source record APIs MUST serialize nominal type strings plus an ordered
-`records` field table and transitive public record/domain dependencies. Default
-module APIs retain exported record contracts; a selected scalar API MUST NOT
-acquire record dependencies merely from private body use. Standalone public-record
-modules use the same canonical module identities as imported ones. Context and
-whole-source revision rules retain complete declarations and selected dependencies.
-
-The [public record corpus](../tests/records/public/README.md) retains the
-independent privacy/nominality/API cases and reused scalar wrapper histories.
-The earlier private-Pair public signature remains refused; its historical
-S_UNSUPPORTED profile diagnostic is explicitly adopted as S_VISIBILITY under
-this visibility contract. S-RECORD-009 separately admits bounded copyable field
-replacement. Owner/outcome/loan/host/generic fields,
-foreign nested record fields and native record ABI remain outside the slice.
+[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-001)
 
 <a id="s-record-006"></a>
-**S-RECORD-006 - Native plain-record word entries.** In a pure Source graph,
-a public callable boundary MAY contain ordinary scalar and public closed
-copyable record parameters and a scalar or plain-record result. At least one
-boundary position MUST be a record for this profile. Recursively flatten fields
-in declaration order, depth first; parameters retain declaration order. Every
-numeric or Bool leaf occupies one uint64 word, including singleton domains.
-There is no logical record tag or native application-record C struct.
-
-All record input leaves MUST be guarded before the body, including unused fields.
-Bool accepts only0/1. Domain conversion/arithmetic and output guards retain their
-existing semantics. Parameter reassignment/copying preserves snapshots. Equal
-physical leaf layouts MUST NOT unify nominal types or expose private contracts.
-Record-bearing outcomes require the separate S-RECORD-007 producer profile.
-Providers/externals, resources, host/view/mutable roots and private operation
-units remain outside this native boundary. Source helpers
-retain their separately admitted capabilities. Standalone `emit-core`, `run` and
-`build` MUST refuse record boundaries as S_UNSUPPORTED; this rule defines neither
-nested record JSON inputs nor a standalone record observation decoder.
-
-For admitted record entries, selected APIs replace the old `surface_only` flag
-with `native_words`: carrier `word-leaves-v1`, logical parameter name/start/width
-triples, result word count and physical input/output Core formal names. The
-shared `record_words` table maps each canonical record's declared field to its
-relative offset/width. Combine those offsets with the existing ordered logical
-`records` schemas to recover any leaf path/type/word position. Factor shared
-schemas rather than repeat every expanded path. Both emitters MUST agree with
-this one layout plan. Scalar-only selected API bytes and emission remain unchanged;
-stored plain-record API fingerprints must be refreshed for this new capability.
-
-`build-lib` and its provider-free groups use existing Core-generated value-root
-headers. The generated C result carrier contains a Core success flag plus words;
-that flag is not a Source record tag. On false, value-root payload words are zero.
-Bare pointer-root exports may have no generated header: their test-only reviewed
-caller declarations MUST be force-checked against emitted C and must not be
-labelled generated product headers. On false, pointer result places retain their
-initial values; null/overlapping places retain Core's existing host checks.
-
-The [independent packet](../tests/records/native/CONTRACT.md) freezes17 histories,
-eight entry layouts and caller intent before implementation. Separately informed
-nonalphabetic/nonzero-minimum controls and a mixed scalar/record group remain
-labelled apart. Historical public plain-record S_ENTRY/API and build-lib refusals
-have explicit adoptions, preserving their original Source and receipts. Source,
-both Core paths and generated-header C consumers pass. Full fixed-revision
-qualification at `948344a7d` passes34 Reference/68 pointer/68 value observations
-for the original17 histories; informed4 give8/16/16. Misuse/reuse/mutation remain
-separate. [Raw retention](../../docs/research/results/native-record-linux.json)
-verifies299 members and exact restore. Core rendering/C/platform ABI stay trusted;
-no native theorem, optimal storage, performance or whole-agent gain follows.
-
 <a id="s-record-007"></a>
-**S-RECORD-007 - Native record-bearing outcome producers.** A pure Source public
-function with only explicit scalar/Bool parameters MAY return a closed copyable
-record-bearing `Result` or named outcome through callable exports. Both Result
-success and error arms may contain records. Preserve public dependency closure,
-nominal identity, snapshot semantics and existing logical/flattened layout bounds.
-This producer profile excludes record or outcome parameters; S-RECORD-008
-separately admits pure copyable input/composition boundaries. Providers/externals,
-resources, host/view/mutable roots and private operation units remain excluded.
-
-Use the existing fixed-width word transport: tag first (Result Ok0/Err1; named
-alternatives in declaration order), then active payloads in logical field order,
-recursively flattening records in declaration order. Width is one plus the maximum
-flattened arm width. Every inactive word MUST be zero; an inactive zero MUST NOT
-be checked against another arm's domain. Preserve all active leaf guards and
-ordinary Err0 separately from a Source trap or outer native false.
-
-Both emitters MUST use S-RECORD-006's single `native_words` plan with scalar input
-widths and the normalized outcome result width. `record_words` MUST close through
-records in every result arm, including an error arm. Eligible selected APIs lose
-`surface_only` and gain those bounded layout fields; refresh their fingerprints
-and cached declarations. Existing scalar-only outcome and plain-record APIs and
-emitted Core remain unchanged. There is no application C record/union layout.
-
-Core-generated value-root headers and existing pointer publication rules apply.
-Check outer status even for all-zero successful payloads. Standalone compound
-JSON/run/build remain excluded. The [independent producer packet](../tests/records/native-outcomes/CONTRACT.md)
-freezes eight raw tag/leaf/padding histories plus static/fault actors at
-`3980264dd`; 75 focused Source methods pass normal/-O. The [finite native gate](../tests/records/native-outcomes/QUALIFIED.json)
-at `c471d2e11` passes16 Reference/32pointer/32value observations, with refusal and
-same-API field-route fault actors separate; old4API/8Core controls remain exact.
-Core word
-semantics/ABI/source lock are unchanged. No native theorem, new storage default,
-performance, deployment-size or whole-agent claim follows from this admission.
-
 <a id="s-record-008"></a>
-**S-RECORD-008 - Pure copyable native input composition.** A public Source
-callable signature containing at least one plain record or record-bearing outcome
-MAY compose scalar/Bool, closed plain records and copyable Result/named outcomes
-as inputs and result. Preserve public dependency closure, canonical nominal
-identity, normal copy/assignment snapshots and existing layout/admission budgets.
-Nested outcomes in records, owners/resources/providers/foreign bindings, host/view/
-mutable roots and private operation units remain excluded. This grants no
-standalone compound JSON/run/build protocol or application-record C layout.
+**S-RECORD-006 through S-RECORD-008 - Record transport.** At a value-function native boundary, copyable records flatten in recursive field order. The scalar leaf domains and bool checks apply individually. An outcome uses a declaration-order tag and storage for its widest alternative. Unused words are zero. The native wrapper validates a supplied tag, active scalar values and inactive padding before entry. A trap publishes no fresh output. Both lowering strategies use the same layout and nominal identities.
 
-Each logical parameter occupies its full normalized word width. The shared
-`native_words` plan records declaration-ordered parameter start/width triples,
-the result width and exact input/output Core formals. Close factored `record_words`
-through every arm of every incoming and outgoing outcome and nested plain record.
-For example, widths4/1/3 start at0/4/5 and occupy eight input words; they are not
-three unit-width parameters. Both emitters MUST use this one plan. Existing scalar,
-scalar-only outcome, plain-record and producer-only selected API/Core bytes remain
-unchanged where their capability is unchanged. Newly admitted selected APIs lose
-`surface_only`, gain the layout metadata and require fingerprint/cache refresh.
+For this ABI, `native_words` identifies `word-leaves-v1`, logical parameter names and their offsets and widths, result width and physical formal names. `record_words` describes relative field positions once per record. The C object convention for a logical `repr C` product is separate. Copyable record parameters of value functions are value copies and take no `view`, `edit` or `take` qualifier. The chosen entry determines the ABI, even if another argument borrows bytes or another procedure owns resources. [Record calling convention](../tests/records/native/CONTRACT.md)
 
-Validate every complete incoming contract before body work, including unused
-arguments. A Result tag is0/1; a named tag selects a declared alternative. Guard
-only that arm's active recursively flattened scalar leaves, with exact Bool0/1
-and signed/unsigned domain meaning. Require every inactive padding word to be0
-without checking it against an inactive nominal domain. Invalid tag, active leaf
-or padding MUST take the existing checked failure path with unpublished pointer
-outputs or zero value-root payloads. Ordinary Err0 and all-zero Empty remain
-successful values with outer native true. Scalar and plain-record input checks
-also remain mandatory. This rule adds no foreign purity or call-order assumption.
-
-The [independent input packet](../tests/records/native-outcome-inputs/CONTRACT.md)
-freezes twelve literal valid/malformed histories, three static actors and a separate
-snapshot-route fault at `84caea52e`. Initial Source checking/API retrieval passed;
-all ten native exports rejected under the older producer-only profile. Implementation
-and finite native qualification are in progress. Existing Core word/entry guards,
-ABI and historical source lock remain unchanged; no native theorem, storage
-optimum, performance, deployment or whole-agent guarantee follows.
+[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-006)
 
 <a id="s-record-009"></a>
-**S-RECORD-009 - Copyable field replacement.** In a pure copyable Source graph
-(or an ordinary resource graph admitted by S-RECORD-010),
-`value.field = expression;` MAY replace one declared field of an ordinary local
-or parameter record. The root MUST already have an exact nominal record contract;
-the assignment MUST NOT infer its type from a field name or replacement. The
-selected field MAY be a numeric/Bool leaf or an entire nested copyable record.
-The replacement MUST have that exact field type. Unknown fields and nonrecord
-roots reject S_TYPE; an unresolved root rejects S_INFERENCE. Deeper target paths
-such as `value.inner.left = x;` remain unsupported. Nested projection reads remain
-ordinary copied values.
-
-Evaluate the complete RHS under ordinary eager intermediate guards before
-publishing any destination leaf. A record replacement MUST snapshot all its
-words and check their declared leaf domains before copying its contiguous field
-interval. Preserve all other fields, independent saved values and caller values;
-a parameter update changes its callee-local copy. Existing branches, matches,
-count loops and ordinary trap/Err0 behavior remain. A failed native observation
-retains unpublished pointer outputs or zero value-root payloads under existing
-entry rules; it does not expose a partially updated record.
-
-The pure connector excludes Core providers and resource/owner bindings;
-S-RECORD-010 separately admits ordinary checked resource composition. Host
-schemas, incoming views/mutable roots and private operation profiles still reject
-S_UNSUPPORTED. It adds no field reference, heap alias, custody/context fact,
-implicit whole-object write-back or standalone compound JSON authority. Existing
-public API schemas, nominal identities, budgets and Core word ABI are unchanged.
-The graph capability check is invocation-local; no cross-compilation cache grants
-authority. [Independent ten-history packet](../tests/records/field-replacement/CONTRACT.md)
-precedes implementation; later static/fault forecasts have separate chronology.
-Affected89Source methods pass normal/-O; the finite native gate at`62ba2527f`
-passes20Reference/40pointer/40generated-value observations and four static refusals.
-One admitted wrong-field fault is caught by the unchanged oracle in both emitters.
-[Qualification](../tests/records/field-replacement/QUALIFIED.json).
-
 <a id="s-record-010"></a>
-**S-RECORD-010 - Ordinary resource composition.** A copyable field RHS MAY call
-an ordinary checked Core-word provider or Source helper that explicitly retains
-or consumes a resource under the existing owner rules. The field remains an exact
-copyable value; it MUST NOT acquire ownership, a loan or a dependency on the owner.
-Check the entire RHS with ordinary custody traversal exactly once. A consumed
-owner is unavailable afterward, including inside another field RHS; retained
-owners preserve their exact identity and existing access obligations.
-
-Evaluate ordinary RHS effects and domain guards in order. Complete copied field
-publication still follows S-RECORD-009; existing active-owner trap cleanup remains
-required on failures before or after a provider effect. Existing ordinary owner
-limits/finalizers, provider admission and callable scalar boundaries remain.
-This adds no native record/resource ABI or automatic lifecycle guarantee for an
-unchecked driver. Pending/provider-variant and private-operation profiles,
-host/views/mutable roots and owning record fields remain excluded.
-
-S-RECORD-011 separately admits copied field updates under existing normal
-`using` cleanup scopes. The earlier blanket S_SCOPE refusal remains historical.
-Other scope/profile restrictions and the absence of public custody/context facts
-remain; an enclosing non-Result function still rejects S_SCOPE before expansion.
-
-[Six independently frozen composition histories](../tests/records/field-resources/CONTRACT.md)
-cover effects, snapshots, traps and explicit take-on-RHS, with separate static
-custody/scope refusals and an admitted duplicate-effect fault. Real provider Source
-and four emitted Core admissions pass. The finite gate at`e0890caff` passes
-12Reference/24pointer/24value observations, both static refusals and two products
-of one admitted duplicate-effect fault. All64 expected statuses and runner/
-supervisor0; twelve Reference observations retain no held elements.
-[Qualification](../tests/records/field-resources/QUALIFIED.json).
-Reference heap-empty and native result/trap observations remain distinct from
-allocation counts, native free instrumentation and universal cleanup proofs.
-
 <a id="s-record-011"></a>
-**S-RECORD-011 - Field propagation through cleanup scopes.** Existing normal
-`using keep` and `using replace` MAY contain one-hop copied field updates under
-S-RECORD-009/010. A complete field RHS MAY be postfix `?`. Its enclosing function
-MUST have the exact applicable Result error contract, including finalizer errors.
-Nested-expression propagation remains unsupported and rejects S_SCOPE. Existing
-scope policy, marker/loop/module limits and pending/operation/host/view exclusions
-remain; this grants no owning field, field loan or public authored/custody facts.
+**S-RECORD-009 through S-RECORD-011 - Field updates.** A copied field can be replaced with an expression of its exact declared type. Evaluate the right side and all its calls, guards and propagation before replacing that field. Other fields retain their values. Effects of calls that already completed remain visible. A field update in a marked scope uses the same duty state and cleanup policy as an assignment. [Field cases](../tests/component/test_record_field_scopes.py)
 
-Evaluate the propagated call exactly once. Err follows the existing reversed-owner
-cleanup and Result-return policy; ordinary Err0 MUST remain distinct from native
-failure. Only the selected Ok continuation MAY replace the field and execute the
-lexical suffix. Preserve the original target root and field tokens; a fresh Ok
-payload name MUST NOT become the assignment target. Recheck its exact field type,
-interval, snapshots and ordinary custody after expansion. Restore checked record
-constructors to raw call syntax before this final check; do not preserve private
-Binding, Type or field-layout metadata as an admission shortcut.
-
-A successful record RHS still stages all words and guards all leaves before field
-publication. Existing domain traps remain separate from Result cleanup handling.
-Keep preserves the original error, including0; replace overwrites it only on a
-finalizer Err. The six-history vector fixture does not exercise finalizer errors
-and therefore does not establish new keep/replace-precedence or native-free claims.
-[Independent packet](../tests/records/field-scopes/CONTRACT.md). Source134methods
-pass normal/-O and four real Core admissions pass. The gate at`3f82b0fd6`
-passes12Reference/24pointer/24value observations, three static refusals and one
-duplicate-pop fault across both emitters;65expectedstatusesrunner/supervisor0.
-[Qualification](../tests/records/field-scopes/QUALIFIED.json).
+[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-009)
 
 <a id="s-record-012"></a>
-**S-RECORD-012 - Local private one-owner products.** A private monomorphic
-`record Bundle { data:Numbers; stamp:Meta; ready:Bool; }` MAY name one existing
-ordinary synchronous resource as its first field, followed by zero to four
-numeric-domain/Bool fields, or the bounded copyable-record metadata in S-RECORD-023.
-It is a distinct owned product, not a copyable
-`RecordType` or a word-leaf ABI. The child MUST have an admitted explicit checked
-word-buffer instance terminal consuming that owner on both exits. Preserve its
-Source nominal and terminal identity independently of physical Core storage.
-Only same-module private declarations and local construction/unpack are admitted.
-
-`bundle := Bundle(owner,Meta(n),flag);` MUST evaluate and guard metadata once in
-order before committing the named innermost owner's transfer. A metadata trap
-MUST retain the original child's cleanup obligation. Successful construction
-replaces that exact live duty with the wrapper duty. Ordinary wrapper assignment,
-copying, field projection, implicit discard and use of the former owner reject.
-
-`(child,stamp,ready) := bundle;` destructively consumes the innermost wrapper and
-binds its child duty plus independent metadata snapshots. The child MUST be bound;
-metadata MAY use `_`. Unpack twice and stale wrapper use reject. Install child
-cleanup before checking extracted metadata. Traps while the wrapper is live MUST
-open it and delegate to the child's declared terminal; generic wrapper drop is
-not its lifecycle policy. Ordinary returns still require explicit settlement.
-
-Construction/unpack in loops, nested owned fields, wrapper results/parameters beyond S-RECORD-013/014, public declarations/signatures, owning sums/generics, imported wrapper graphs,
-using-scope synthesis, stored loans, host-owned and pending/operation profiles
-remain excluded. Existing copyable record snapshots and scalar/outcome host ABI
-are unchanged. No implicit instance/request association follows from this type.
-
-The [independent Source candidate](../tests/records/owned-wrappers/source-candidate/README.md)
-freezes four behavior and six misuse forecasts at `41527984b` before connector
-implementation. Fixed-revision qualification at `f4d13eec2` passes eight Reference,
-sixteen pointer-native and sixteen value-native observations through both normal
-CLI emitters at O0/O2. Six static actors reject; two admitted same-API metadata
-fault products fail unchanged oracles while preserving the unaffected zero case.
-Reference heap-empty, pointer sentinels and value-root zeros remain distinct.
-The fresh full Source suite passes 2,082 methods, exit 0; the earlier 2,081-method
-failure and optional-registry compatibility fix remain separately recorded.
-[Qualification](../tests/records/owned-wrappers/source-candidate/QUALIFIED.json).
-The separate [Source terminal-error gate](../tests/records/owned-wrappers/source-terminal-errors/STATUS.md)
-at `79dbedc84` reuses the checked conditional terminal: explicit consumed Err0
-publishes Source Err0 with outer success; caller-wrapper and callee-child traps
-remain outer failure through either terminal outcome. Six contexts pass twelve
-Reference and twenty-four observations per native form. This evidence adds no
-admission rule or native terminal-call count.
-Internal representation/terminal cohorts keep their own histories. No native
-theorem, allocation/free count, minimum token gain or general resource support
-is implied.
-
 <a id="s-record-013"></a>
-**S-RECORD-013 - Private consuming product inputs.** A private Source body MAY
-accept exactly one S-RECORD-012 product through an explicitly typed `take` input,
-for example `consume(take bundle:Bundle,flow:Flow)->Result[Wide,Code]`. Remaining
-inputs MUST resolve to scalar domains or Bool; existing monomorphic inference
-MAY determine those scalar inputs. The wrapper nominal and access mode MUST NOT
-be inferred. Results MUST be scalar/Bool, a scalar-payload Result, or the direct
-private product selected by S-RECORD-014. Other wrapper results, edit/view/public
-wrapper inputs, multiple owners and compound extra
-inputs remain excluded.
-
-An actual wrapper argument MUST name the exact available innermost binding.
-Evaluate and guard other arguments before transferring its duty. Pre-entry
-failure retains caller cleanup; once entered, the callee MUST settle the wrapper
-on every ordinary return. Before unpack, modeled traps delegate wrapper cleanup;
-after unpack, they settle the extracted child. A later call cannot reuse the
-consumed caller binding, including after ordinary Err0. Err0 MUST remain outer
-native success with Source words `[1,0]`, distinct from modeled trap failure.
-
-Both emitters MUST use typed owner slots and consuming Core formals, without
-word-copying the wrapper. A shared procedure's terminal failure label MUST remain
-separate from its current lexical cleanup label; destructive unpack can change
-that cleanup target. Existing copyable scalar/record calls and public host ABI
-retain their behavior. This adds no scope/host/pending or wrapper-result grant.
-
-The [qualification](../tests/records/owned-wrappers/take-helpers/QUALIFIED.json)
-at `ea8771b75` covers normal CLI admission, both emitters, twelve Reference and
-twenty-four observations for each native return carrier. Four static actors and
-two informed fault products remain separate. Frozen cases, first failures, reused
-controls and limits are retained with that record; no native theorem follows.
-
 <a id="s-record-014"></a>
-**S-RECORD-014 - Direct private product returns.** A private helper with one
-explicit `take bundle:Bundle` input MAY declare the same exact product as its
-direct result. Existing scalar-extra inference remains available. A wrapper
-factory without that input is selected separately by S-RECORD-015. A different
-wrapper return nominal requires S-RECORD-016; public results and wrappers inside
-Result/sum remain excluded. Equal physical fields do not erase nominal
-identity.
-
-`return named;` MUST transfer the available innermost wrapper into the function's
-result and leave every other required duty settled. Named wrapper return is selected here; direct private call returns are selected
-separately by S-RECORD-017. Direct constructor returns remain excluded. The
-returned binding becomes unavailable in the callee. A caller MUST bind a returned
-wrapper call into a fresh local; `next := forward(bundle,flow);` consumes the old
-input and installs exactly one duty for `next` after success. Ordinary name
-assignment/copying still does not imply a wrapper move.
-
-The internal Core result slot MUST be typed and vacant on entry and failure,
-becoming occupied only on success. No word initialization, copying or generic
-drop may substitute for ownership transfer. Argument traps retain caller custody;
-callee failure settles its current wrapper or extracted child and publishes no
-result duty. Forwarding through multiple private helpers MUST preserve metadata
-snapshots and the declared child terminal. Public scalar/Result ABI is unchanged.
-
-The [qualification](../tests/records/owned-wrappers/returns/QUALIFIED.json) at
-`5617725a0` covers six return-composition clients, both normal CLI emitters,
-twelve Reference and twenty-four observations per native return carrier. Four
-static actors and two informed fault products remain separate; earlier take
-clients replay as compatibility evidence. Provider/numeric reasoning and the
-carried constructor guard are reused. No native theorem or production freeze
-follows from these finite results.
-
 <a id="s-record-015"></a>
-**S-RECORD-015 - Private child-owner factories.** A private helper MAY take one
-explicit ordinary raw resource and return a direct owned product whose first
-field has that exact resource nominal. For example,
-`wrap(take child:Numbers,stamp:Wide)->Bundle` may construct a fresh local product
-and explicitly return its name. The product descriptor MUST retain the child's
-declared terminal. Scalar/Bool extras retain monomorphic inference; the child
-nominal and `take` mode MUST be explicit.
-
-Argument evaluation precedes transfer into the factory. Inside it, the raw child
-remains the cleanup duty during metadata evaluation and guards. Successful
-construction replaces that duty with the product; named return then transfers
-the product through the existing typed, initially vacant result slot. A caller
-binds the returned product into a fresh local only on success. Failure before or
-after construction MUST settle the current child or product and leave the result
-vacant. A changed scalar input cannot alter a copied metadata snapshot.
-
-This selection excludes pure-acquisition factories, a different child nominal,
-wrapper-to-different-wrapper conversion (selected separately by S-RECORD-016),
-owning Result/sum results, public owner
-ABI, edit/view inputs and multiple owners. It adds no implicit copy or assignment
-move. The [six frozen factory contexts](../tests/records/owned-wrappers/factories/README.md)
-reuse earlier provider/numeric semantics. The [qualification](../tests/records/owned-wrappers/factories/QUALIFIED.json)
-at `0aa1286f3` passes both normal CLI emitters, twelve Reference and twenty-four
-observations for each native carrier at O0/O2, with four separate static actors
-and two informed metadata-swap products. All 109 affected Source methods pass
-normally and under optimized Python. Reference heap observations are not native allocation/free counts.
-
 <a id="s-record-016"></a>
-**S-RECORD-016 - Exact-child private product conversion.** A private helper with
-one explicit `take` product input MAY return a different private product when
-both products contain the exact same Source child resource nominal. Metadata
-field counts and types need not match, but each product MUST independently
-satisfy S-RECORD-012. Equal physical representation or a shared terminal procedure
-MUST NOT substitute for exact child nominal identity.
-
-Conversion MUST explicitly unpack the input and construct a fresh output product;
-returning the old name as the new nominal rejects. Unpacking consumes the input
-product and transfers its duty to the child. Construction evaluates and guards
-metadata before replacing that child duty with the output product. A trap at
-each stage MUST settle the current input product, child or output product.
-Named result transfer and fresh caller binding follow S-RECORD-014. No implicit
-cast, copy, destructor or resource reacquisition is introduced. Scalar-extra
-inference remains available; edit/view, multiple owner inputs, owning outcomes,
-public owner ABI and general nested products remain excluded.
-
-The [frozen conversion packet](../tests/records/owned-wrappers/rewrap/README.md)
-contains six contexts, five static refusals and a same-API wrong-route control.
-The [qualification](../tests/records/owned-wrappers/rewrap/QUALIFIED.json) at
-`4da4a0ed0` passes both CLI emitters, twelve Reference and twenty-four observations
-per native carrier at O0/O2. All 116 affected Source methods pass normal/-O.
-The admitted routing fault preserves public Source/Core APIs and produces the
-frozen eleven instead of twelve, failing the unchanged independent oracle. Its reused provider/numeric semantics do not
-establish new resource families, performance gains or a native theorem.
-
 <a id="s-record-017"></a>
-**S-RECORD-017 - Direct private product call returns.** A helper with a direct
-private product result MAY return a complete checked private Source-body call
-whose declared result is that exact product nominal:
-`return convert_bundle(raw,tag,flow,gate);`. Shared child identity alone does not
-permit a different returned product nominal. Existing explicit take signatures,
-scalar-extra inference and ordinary call admission remain required. Constructor
-returns and owner-producing expressions nested in arguments remain excluded.
-
-Call arguments MUST evaluate once, in the existing left-to-right order, before
-transfer into the callee. An argument trap retains caller custody. After entry,
-callee failure MUST settle its current input/product duty and publish no result.
-On success, the callee writes directly into the returning helper's distinct,
-typed vacant output; no hidden Source binding or copy is introduced. Remaining
-local duties MUST match the ordinary exit contract. Only the complete return
-operand gains this form; ordinary assignment or general expressions gain no move.
-
-The caller continues to bind the result freshly. The function output cannot
-alias an authored input slot. Inline expansion and shared-procedure budgets
-remain unchanged. This construct grants no public authored-origin facts; context
-profiles which do not understand its checked statement MUST remain unavailable.
-The [frozen packet](../tests/records/owned-wrappers/call-returns/README.md) retains
-six reused composition backgrounds plus a seventh argument-timing context, five
-static forecasts and an inherited wrong-route fault. The
-[qualification](../tests/records/owned-wrappers/call-returns/QUALIFIED.json) at
-`4b6e8a81a` passes both CLI emitters, fourteen Reference and twenty-eight native
-observations per carrier at O0/O2. All124 affected Source methods pass normal/-O.
-No performance gain or native theorem is established by these finite results.
-
 <a id="s-record-018"></a>
-**S-RECORD-018 - Immediately matched private owning results.** A private
-Source-body factory MAY declare `Result[Product,E]` for an admitted private
-one-owner product and a scalar domain or Bool error. Factory parameters MUST
-have explicit scalar value contracts. Owner/view/edit inputs, public signatures,
-general owning sums and owning-result parameters remain excluded.
-
-`return Ok(named);` MUST transfer the exact available innermost product and leave
-every other local duty settled. Only a named product payload is selected.
-`return Err(expression);` evaluates and guards a scalar error, then MUST leave no
-unsettled local duty. Error zero does not imply success or failure of Core
-transport. A modeled trap settles the current raw child or constructed product
-through its declared terminal and publishes no outcome.
-
-A caller MUST immediately match a direct factory call with exhaustive `Ok` and
-`Err` arms, each with one payload position. `Ok` requires a fresh named product
-binding and introduces its one duty; `Err` introduces no owner and MAY discard
-its scalar payload. Each arm MUST settle or transfer its introduced owner before
-continuing or returning. Stored owning results are selected separately by S-RECORD-019. Postfix
-propagation and matches inside active loops remain outside this first profile. No implicit copy or cleanup
-on ordinary error is added.
-
-The internal result MUST be a private typed Core variant, with the exact product
-in `Ok` and a word in `Err`. Both Source outcomes return Core success; Core failure
-is reserved for the modeled trap and leaves the typed result vacant. No product
-payload may enter copied-word outcome storage. Public scalar Result transport,
-compiler budgets and authored-facts restrictions remain unchanged.
-
-The [seven frozen contexts](../tests/records/owned-wrappers/result-candidate/README.md)
-reuse existing numeric/provider reasoning and distinguish pre-acquisition Source
-refusal from an empty successful product whose consumer returns an error. The
-actual acquisition-refusal branch remains uninjected and unqualified. The [Source qualification](../tests/records/owned-wrappers/result-candidate/QUALIFIED.json)
-at `b826f28cc` passes both CLI emitters, fourteen Reference and twenty-eight
-observations per native carrier at O0/O2. All136 affected Source methods and a
-separate60-method existing outcome/inference cohort pass normal/-O. Five static
-actors and two informed post-implementation route faults remain separate. The [Core representation witness](../tests/records/owned-wrappers/result-candidate/core/QUALIFIED.json)
-is a separate prerequisite, not Source admission or a native theorem.
-
 <a id="s-record-019"></a>
-**S-RECORD-019 - Stored private owning results.** A direct factory call selected
-by S-RECORD-018 MAY bind its result into one fresh local:
-`pending := make(n,flag,policy,flow);`. This binding holds a typed, noncopyable
-carrier whose active Ok arm owns the product and whose Err arm owns no resource.
-The carrier itself MUST be consumed by an exhaustive destructive match before
-ordinary return or scope exit. No alias binding, whole assignment, owning-result
-parameter, postfix propagation or public owner ABI is selected.
-
-A trap before successful factory publication MUST NOT install carrier cleanup.
-After publication, a trap MUST consume the carrier exactly once. Selecting Ok
-for cleanup invokes the exact product terminal on either terminal outcome;
-selecting Err discards only its scalar word and invokes no resource terminal.
-Generic product/variant drop MUST NOT replace this declared settlement.
-
-`match pending` consumes its available innermost carrier before entering either
-arm. The old name becomes unavailable. Ok introduces one fresh product duty;
-Err introduces none. Arm guards and later traps MUST use the saved outer failure
-continuation, never the cleanup of the already-consumed carrier. The existing
-per-arm settlement/exhaustiveness and loop restrictions remain in force.
-
-Both emitters MUST allocate the carrier as its private Core variant before any
-copied-word OutcomeType path. Generated cleanup restores the common word-slot
-shape: eager error scratch is live-zero on both branches; lazy scratch ends
-vacant on both. The selected product scratch is vacant on Err and consumed on
-both terminal exits of Ok. These are compiler obligations, not new Core rules.
-
-The [frozen packet](../tests/records/owned-wrappers/result-stored/README.md)
-retains seven reused backgrounds and two additive pre-match trap contexts.
-The [qualification](../tests/records/owned-wrappers/result-stored/QUALIFIED.json)
-at `883cf08c7` passes both normal CLI emitters, eighteen Reference and thirty-six
-observations per native carrier at O0/O2. All143 affected Source methods pass
-normal/-O. Four additional eager/lazy working-tree Core products remain separate
-from these normal CLI cohorts. Five Source refusals, two wrong-arm Core refusals
-and two admitted informed route faults are separately recorded. Heap-empty
-alone does not establish native terminal-call counts; checked-Core Err-branch
-structure and wrong-active-arm refusal are separate controls.
-
 <a id="s-record-020"></a>
-**S-RECORD-020 - Private consuming owning-result inputs.** A private Source
-helper MAY declare exactly one explicit
-`take pending:Result[Product,E]` input, with scalar extras and scalar or ordinary
-scalar-Result output, or the exact named return selected by S-RECORD-021. The exact product and error contracts MUST match; equal
-physical layouts are insufficient. Scalar extras MAY use existing monomorphic
-private inference, but the carrier annotation and `take` mode MUST be explicit.
-Public helpers, other carrier outputs, edit/view and multiple-owner inputs remain
-outside this slice.
-
-A call MUST supply an available named carrier and evaluate all scalar actuals
-and guards before transferring it. A pre-entry trap leaves its conditional
-cleanup with the caller. After entry, the callee consumes the carrier on both
-ordinary Core exits. Its entry trap cleanup selects Ok for the exact product
-terminal or Err for scalar settlement only. Destructive matching replaces this
-conditional duty with the selected product duty or no owner. No implicit carrier
-copy, word-tuple snapshot or retained input is permitted.
-
-Both emitters MUST pass one exact typed Core place and reuse it as the callee
-parameter, without generic outcome guards or word initialization. Entry cleanup
-uses the saved outer failure root. The existing whole-result storage, arm guards
-and terminal policies remain in force. S-RECORD-021 separately admits exact
-named carrier returns. Propagation and host/public carrier ABI remain excluded.
-
-The [ten frozen contexts](../tests/records/owned-wrappers/result-consumers/README.md)
-reuse earlier arithmetic and publication expectations across new helper custody
-boundaries. The [qualification](../tests/records/owned-wrappers/result-consumers/QUALIFIED.json)
-at `3523a9d2c` passes both normal CLI emitters, twenty Reference and forty
-observations per native carrier at O0/O2. All150 affected Source methods pass
-normal/-O. Four development eager/lazy Core products remain separate.
-Structural Err-no-terminal checks and wrong-active-arm Core refusals remain
-separate from admitted Source route faults and native terminal-count claims.
-
 <a id="s-record-021"></a>
-**S-RECORD-021 - Exact named private carrier returns.** A private Source helper
-with one explicit taken `Result[Product,E]` MAY return that same exact complete
-contract. Other inputs MUST resolve to scalar domains or Bool; their existing
-private inference remains available. Product identity and error-domain identity
-MUST both agree, independently of physical layout.
-
-`return pending;` MUST name an available innermost carrier and transfer its whole
-selected arm into a distinct, initially vacant result place. Every other duty
-MUST already be settled. The return removes the source cleanup; successful
-caller binding installs one fresh conditional duty. A trap before return settles
-the input's active arm and leaves the output vacant. A trap after successful
-caller binding settles the returned carrier. Neither match/reconstruction nor a
-copied tag/payload tuple is required for this transfer.
-
-Return calls/constructors in this helper profile, carrier assignment/copy,
-multiple taken owners, different result contracts, public/native carrier ABI,
-propagation, owning generic variants and new scope/loop grants remain excluded.
-The [six frozen contexts](../tests/records/owned-wrappers/result-forwarders/README.md)
-reuse provider arithmetic while selecting new transfer and cleanup boundaries.
-Fixed qualification at `9026e600a` passes12Reference/24pointer/24value observations
-through both normal CLI call modes and O0/O2 native forms. Six static actors
-refuse; all38 expected statuses and runner/supervisor0. The94 affected Source
-methods pass normal/-O; focused26-method checks overlap and are not additive.
-No admitted runtime-fault cohort or native terminal count is claimed here.
-Core's existing typed move, call frame and variant rules remain unchanged.
-
 <a id="s-record-022"></a>
-**S-RECORD-022 - Fresh owning-result propagation.** A complete fresh binding
-`bundle := make(args...)?;` MAY select a direct private scalar-input factory's
-`Result[Product,E]` into its owned product. The enclosing function MUST return
-an ordinary scalar-payload `Result[T,E]` with the exact same error contract.
-The factory call and argument evaluation occur once. The typed carrier MUST NOT
-be flattened into copied words.
-
-On Ok, destructive selection initializes the fresh product binding and installs
-its declared cleanup before any following operation. On Err, the scalar error
-is checked and returned immediately; following statements are skipped. Every
-other duty MUST match the enclosing error exit before propagation, so early Err
-cannot abandon a live owner. A factory trap publishes no binding. A later trap
-settles the successfully propagated product. Represented Err0 remains outer
-success, separate from trap failure.
-
-Stored-carrier, nested-expression, assignment, loop and failure-scope propagation,
-carrier-input factories, owning enclosing results and public owner ABI remain
-excluded. Existing scalar propagation is unchanged. The [six frozen cases](../tests/records/owned-wrappers/result-propagation/README.md)
-reuse provider arithmetic and select new early-exit/cleanup boundaries. Source
-qualification at `d5d0c0ba7` passes12Reference/24pointer/24value observations,
-six static refusals and all38 expected statuses with runner/supervisor0.98affected
-Source methods pass normal/-O. The first three-method Source run preserves one
-forecast diagnostic mismatch; its informed adoption does not change original
-behavior expectations. A separate Source control rejects early Err with an
-unrelated taken duty. No admitted runtime-fault cohort is claimed for this packet.
-
 <a id="s-record-023"></a>
-**S-RECORD-023 - Copyable-record owner metadata.** A private one-owner product
-MAY use exact same-module copyable scalar-leaf records as metadata, including
-their already-admitted nested records. Exactly one ordinary resource remains
-first. All metadata together MUST contain at most four flattened word leaves;
-logical field count and storage width are distinct. Each leaf retains its exact
-numeric-domain or Bool contract. Outcomes, owners, views and host fields cannot
-be hidden inside metadata; owning nesting and public owning ABI remain excluded.
+**S-RECORD-012 through S-RECORD-023 - Ownership and nested products.** A by-value record stores scalar fields, finalized resources, records, named alternatives and Results in declaration order. It owns its fields when any field owns a resource. One generated owning record occupies one Core place. A public record requires publicly accessible field types. Generated alternatives and Results can themselves own records.
 
-Construction MUST evaluate metadata fields once, left-to-right, and snapshot
-and check every leaf before transferring the child. Later mutations of source
-records cannot alter the product snapshot. Destructive unpack MUST preserve each
-logical record's exact nominal type and flattened interval. Install the child
-cleanup before validating extracted leaves, including discarded metadata, then
-publish the copyable record bindings only after all checks succeed. Copyable
-records carry snapshots, not extra resource duties.
+A constructor transfers its owning fields. A bound record allows reads of copyable metadata. Unpacking moves every field into a distinct lexical binding. Copying, discarding or overwriting an owned field is invalid. A consuming parameter uses `take`. Construction, an exact nominal argument, a propagated result or a nested call may transfer the product. A helper may also return a product it received. Every value must still be live at the point of transfer.
 
-The [eight frozen contexts](../tests/records/owned-wrappers/record-metadata/README.md)
-exercise nested three-word metadata plus a separate tail, post-pack source
-mutations, helper/return transfer and pre/post-transfer traps. Fixed qualification
-at `45fbe5010` passes16Reference/32pointer/32value, six static actors and a
-separate admitted same-type routing fault (16Reference/16pointer at O2). All56
-expected statuses and runner/supervisor0.105affected Source methods pass normal/-O.
-The separate durable full Source checkpoint passes2160tests with actual exit0;
-the earlier interrupted supervisor receipt remains separately preserved.
-The existing generated four-word Core workers are reused; scalar-only product
-layouts and worker text remain unchanged.
+Cleanup opens the active owning fields and settles them in reverse declaration order. This includes ownership acquired while evaluating earlier arguments if a later argument fails. Public visibility supplies no generic native owning-record ABI. The optional worker report for a single-buffer product belongs to that physical adapter. [Composition fixture](../tests/modules/composition/entry.vive)
 
-<a id="s-record-003"></a>
-**S-RECORD-003 - Irrefutable copyable record bindings.**
-`(left,ready) := expression;` opens an exact closed copyable record in declaration
-field order. A one-field record uses `(only,)`; a multi-field pattern MAY have a
-trailing comma. Empty patterns, grouped-single `(only)`, bare/nominal/nested/typed
-patterns and `else` are outside this development grammar and reject S_SYNTAX.
-Ordinary `name := expression;` still binds the whole record.
+[Earlier record rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-record-012)
 
-The RHS MUST evaluate once, completely, in the old lexical scope before any new
-binding is published. Guards and ordinary call custody/trap effects remain in
-force even when all fields are discarded. A pattern cannot select a nominal
-record from its arity or names: unresolved RHS rejects S_INFERENCE and a nonrecord
-RHS rejects S_TYPE. Field arity MUST match exactly or reject S_ARITY.
-
-Each bound scalar or child record is an independent snapshot with the field's
-exact canonical nominal type. Later whole-value assignment cannot change it.
-`_` discards a copyable field, counts toward arity and MAY repeat without declaring
-a name. Other names follow ordinary same-scope duplicate and lexical lifetime
-rules. Nested child records may be opened in a later binding statement; no implicit
-nominal conversion or recursive binding pattern is introduced.
-
-The [independent corpus](../tests/records/bindings/README.md) reuses the earlier
-scalar/nested/public values and trap observations. Pure outputs and emitted text
-do not independently establish runtime RHS call counts. The separate vector
-actor qualifies one observable history after its ordinary-syntax baseline:
-one evaluation returns8, while the deliberately duplicated policy returns9.
-This is finite effect discrimination, not a general native call-count theorem. Existing
-source/slot/inference budgets and resource-field exclusions remain unchanged.
-
-<a id="s-record-004"></a>
-**S-RECORD-004 - Standalone record values over byte roots.** A normal standalone
-Source module MAY combine its existing bounded copyable scalar/Bool-leaf records
-with explicit incoming Bytes view/edit formals. Every function MUST have an actual
-Source body, with no Core target/prototype, forwarding or operation unit. Existing
-record field/type closure, nominal identity, cycle/layout budgets and complete
-original/Linked inventories remain mandatory. Resources, host/Words mixtures and
-borrowed view fields remain excluded. Source-only byte module graphs require S-RECORD-005; the separate byte/word
-provider and forwarding profiles remain unchanged.
-
-A header captured from bytes is a copyable value snapshot. Later backing writes,
-whole-value record assignment or assignment to a callee's record parameter MUST
-NOT retroactively change earlier caller values. Existing nested records, Bool,
-record-bearing Source-only outcomes and checked count/control flow compose with
-the existing byte roots and relative helper windows. Incoming readonly roots
-never gain edit authority; no descriptor is stored in a record, returned field
-or escaping result. Existing Source-only record/native-entry S_ENTRY applies;
-scalar wrappers retain their current physical ABI.
-
-Ordinary Err(0) remains distinct from trap. Later traps preserve earlier byte
-writes and publish no result; no transaction rollback or finalizer is added.
-Constructor guards, snapshots and evaluation order retain their prior contracts;
-the finite [record/byte corpus](../tests/records/byte-roots/CONTRACT.md) does not
-establish constructor first-failure order or a native theorem. It freezes
-twenty-four value/effect histories and keeps Source/Linked refusals separate.
-The historical standalone unused-record refusal is explicitly adopted as valid;
-the older import-only actor was already admitted under S-MODULE-010 and is not
-an additional permission from this rule. Native record ABI, resources, modules,
-performance/deployment and whole-agent cost gates remain separate.
-
-<a id="s-record-005"></a>
-**S-RECORD-005 - Source record values in byte module graphs.** The S-RECORD-004
-value/byte bridge MAY compose through a complete entry-rooted all-Source DAG
-under the existing S-MODULE-010 graph/source/call/slot budgets. Defining-record,
-domain-only and value-only helper modules need no artificial byte API. The root
-MUST expose an actual public explicit Bytes view/edit function. Every function
-has an actual Source body, no Core target/prototype, forwarding or operation unit.
-Original and reconstructed Linked partitions MUST account for all declarations,
-record tables, public closure and canonical aliases; cycles, missing inventories,
-unknown targets and cached approval flags grant no admission.
-
-Public Source-only record arguments/results retain defining-module nominal
-identity and complete public field/type closure. Equal shapes do not implicitly
-convert; private types and fields remain inaccessible. Nested record fields keep
-their existing same-defining-module layout restriction. Valid unused private
-scalar-leaf records are admitted but remain outside selected API closure; unused
-invalid fields, cycles and oversized layouts still reject. This deliberately
-adopts the earlier standalone-import and unused-copyable-record refusals without
-rewriting their frozen packets.
-
-Snapshots, record-valued ordinary outcomes, readonly reborrows, relative windows,
-byte effects and trap-output rules remain. A value-only helper retains no byte
-capability. Public record signatures remain native S_ENTRY; scalar native wrappers
-keep their ABI. Resources, host/Words mixtures, view/owner fields, provider and
-forwarding record graphs receive no new grant. There is no implicit package
-search, native record ABI or general lifetime extension. The
-[frozen module contract](../tests/records/byte-modules/CONTRACT.md) reuses twenty-four
-standalone value/effect answers through shared defining types and exact std.le;
-these are module-route comparisons, not new numerical holdouts. It establishes
-no constructor-order/native theorem, source-cost or performance/deployment result.
-
-**S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation. These rules use the existing finite source/checking budgets and add no runtime metadata.
+**S-INFER-001 - Private scalar parameters.** In scalar-0, a private parameter may omit `: Type`; ordinary public function declarations still require explicit parameter and result contracts. S-MODULE-004 separately derives a complete signature from an explicitly selected imported public contract, without body inference. The compiler solves one contract per private parameter across the module's bodies and calls. Different nominal domains or Bool/numeric uses conflict; this is monomorphic inference, not automatic generic specialization. An unconstrained parameter rejects even when its function is unused. Conversion contexts are resolved after call/body constraints, so declaration order cannot choose an operand's domain. Multiple incompatible contexts for an otherwise unresolved conversion operand require an annotation.
 S-INFER-008 separately admits a bounded private explicitly view-mode resource type
 hole; it does not infer modes or broaden the scalar/copyable rules above.
 
 <a id="s-outcome-008"></a>
-**S-OUTCOME-008 - Private record-bearing copyable outcomes.** A private
-`Result[Pair,Code]` MAY carry one closed scalar-leaf record on success and one
-scalar error. A private named sum MAY have an arm with one sole record payload;
-other arms retain their zero-to-three scalar or nullary payloads. Records may
-contain acyclic child records, but MUST NOT contain outcomes, owners, loans,
-host values or generic fields in this slice. S-OUTCOME-012 separately admits record-valued Result errors. Nested outcomes
-reject S_UNSUPPORTED. S-OUTCOME-010 admits private mixed fields;
-S-OUTCOME-011 extends them through closed public Source contracts.
-
-Construction, stored values, local copy/whole assignment, exhaustive matching,
-private helper arguments/results and direct forwarding preserve independent
-snapshots and exact nominal types. Matching binds a record payload as a fresh
-whole-record snapshot; later reassignment cannot change its source. Existing
-exact private input inference MAY learn an anchored whole outcome contract under
-S-INFER-002. Results remain explicit. Context signatures retain their existing
-strings and MUST close outcome, record and numeric dependencies.
-
-For `?`, the success value is the complete record snapshot. The caller's error
-contract MUST match exactly; an error with payload zero remains an ordinary
-error. The compiler MUST NOT evaluate success-only record guards on an error
-path. Checked construction and calls preserve the existing declaration-order
-tag, active payload guards and zero inactive words in the private word carrier.
-Logical payload arity remains one even when a record spans several words.
-
-Derived placement is rebuilt from current checked record declarations after
-inference, before body checking or transport. Placement summaries MUST NOT choose
-source type identity or serve as cached admission authority. Existing finite
-source/slot budgets apply, including the bounded tag-plus-payload layout.
-
-S-OUTCOME-009 separately admits closed public Source contracts. Core prototypes
-for record-bearing outcomes remain excluded with S_UNSUPPORTED. New private
-compound sums are omitted from default
-exported scalar sum tables; selected scalar APIs and legacy scalar-outcome ABI
-remain unchanged. S-OUTCOME-013 separately admits copyable record-payload pattern bindings.
-Internal scoped-origin tracing declines record profiles
-until separately qualified; this adds no public custody facts or native ABI.
-
-The [independent corpus](../tests/records/outcomes/README.md) separates the
-original value/trap histories, informed nested/status-sensitive controls and the
-typed-local layout regression. Scalar observations do not directly inspect
-private inactive padding or establish native refinement. Native record-bearing
-transport, broader payload products and resource fields require separate gates.
-
 <a id="s-outcome-009"></a>
-**S-OUTCOME-009 - Public Source record-outcome contracts.** Public Result and
-named-sum contracts MAY carry S-OUTCOME-008's copyable record payloads when all
-referenced records, sums and numeric domains are public. This closure is checked
-transitively, including unused exported declarations; private exposure rejects
-S_VISIBILITY. Imported record/sum/error domains retain their exact canonical
-identity even when layouts or numeric bounds coincide.
-
-Public helper inputs/results MUST be explicit. A record-bearing outcome anywhere
-in the signature makes the helper Source-only: API metadata marks `surface_only`,
-and native entry selection rejects S_ENTRY. This applies to both direct Result
-and named-sum contracts. It selects no host decoder or native record ABI.
-Ordinary scalar wrappers and scalar Result/named-outcome entries keep the existing
-native word carrier; their use in record-bearing programs is newly admitted
-composition, not a new ABI.
-
-Source importers MAY construct under an exact contextual contract, store/copy/
-assign, match, forward and propagate these values. Active records remain snapshots;
-`?` propagates the exact scalar error, including zero, without evaluating skipped
-success guards. Private types/constructors/helpers remain inaccessible. Core
-prototypes, nested outcomes and owning/host/generic payloads retain their
-exclusions. S-OUTCOME-011 admits public mixed fields; S-OUTCOME-012 admits record errors.
-
-Selected compound APIs MUST include ordered sum alternatives, record fields and
-transitive public domain dependencies, using existing structured Result API
-syntax. Context retains its separate string signature convention. Default module
-APIs include exported compound declarations; private compounds retain their
-omission policy. Selected scalar APIs MUST NOT include body-only compound schemas.
-
-The [public module corpus](../tests/records/outcomes/public/README.md) separates
-status-sensitive replays, privacy/nominal/native refusals and informed scalar
-Result entry coverage. The earlier private-only N03/N04 exclusions are deliberately
-adopted as Source admission with native S_ENTRY; their original CASES remain
-historical. Scalar observations establish no raw private-padding or native theorem.
-
 <a id="s-outcome-010"></a>
-**S-OUTCOME-010 - Private mixed copyable payloads.** A private named sum MAY
-combine zero-to-three logical scalar, Bool or closed copyable record fields in
-an alternative. Each record counts as one constructor/match field. Its complete
-scalar-leaf width determines storage offsets; logical arity MUST NOT be used as
-a physical word offset. Alternatives such as `Produced(Mark,Pair,Bool)` and
-`Compared(Pair,Pair)` preserve the exact nominal identity of every field.
-
-Constructor arguments evaluate once, left to right, and complete their guards
-before the outcome is published. Stored values, whole assignments, helper
-arguments/results and extracted match records are snapshots. Reassigning an
-outcome or extracted record MUST NOT alter another snapshot. Only the selected
-alternative supplies active fields; skipped alternatives do not run their guards.
-Nullary alternatives and scalar error zero remain distinct.
-
-The compiler MUST validate every payload field and check cumulative leaf width
-plus the tag against the existing generated-slot budget before extending storage.
-A three-field alternative does not imply a three-word carrier. Derived placement
-is rebuilt after inference and remains outside logical type equality. Existing
-inactive-padding rules are unchanged; scalar observations do not inspect every
-private padding word.
-
-This gate admits private named sums. S-OUTCOME-011 separately admits closed public
-mixed declarations/signatures; S-OUTCOME-009's sole-record contracts stay admitted.
-Scalar native wrappers retain their existing ABI. Core compound prototypes,
-nested outcomes and
-owning/loan/host/generic payloads remain excluded. No native record ABI is added.
-Private mixed sums remain omitted from default exported sum tables; context
-retains ordered logical fields and transitive record/domain definitions.
-
-The [mixed payload corpus](../tests/records/outcomes/mixed/README.md) retains
-independent values, exact refusals and the separately informed aggregate-width
-control. Earlier private N08 becomes an explicit admission adoption with its old
-CASES preserved; public N07 is separately adopted by S-OUTCOME-011. These finite checks imply no native
-refinement, timing/size result or minimum whole-agent token gain.
-
 <a id="s-outcome-011"></a>
-**S-OUTCOME-011 - Public mixed Source outcome contracts.** S-OUTCOME-010's
-zero-to-three logical copyable fields MAY appear in public named alternatives
-under S-OUTCOME-009's complete public dependency closure. Every referenced record
-and numeric domain MUST be public, including dependencies of unused exported
-alternatives. Visibility checks apply to linked graphs and direct checked units.
-Same-shaped records retain distinct canonical nominal identities across modules.
-
-Public helper signatures remain explicit. S-RECORD-007 admits bounded pure
-scalar-input producers and S-RECORD-008 adds pure copyable input/composition
-boundaries. Other profiles retain Source-only S_ENTRY. API and
-context retain ordered logical payload names and transitive record/domain schemas.
-Selected scalar APIs omit body-only compound dependencies. Scalar and scalar
-Result native carriers are unchanged. Qualified record constructors and existing
-contextual named constructors suffice; no qualified named-arm lookup is added.
-Snapshots, cumulative leaf offsets, guards and layout budgets remain S-OUTCOME-010's.
-S-OUTCOME-012 separately admits record errors. Core prototypes, nested outcomes,
-owners/loans/host/generic fields and native record transport stay excluded.
-
-The [public mixed corpus](../tests/records/outcomes/mixed/public/README.md) replays
-previous status histories with distinct same-shaped Left/Right contracts. Earlier
-public N07 exclusions are deliberately adopted as closed Source positives with
-original CASES preserved; compound native entries remain rejected. Reused scalar
-observations establish no private-padding/native theorem or efficiency claim.
-
 <a id="s-outcome-012"></a>
-**S-OUTCOME-012 - Copyable record-valued Result errors.** `Result[S,Fault]` MAY
-use a closed scalar-leaf record as its error type in private and closed public
-Source helpers. S retains the admitted scalar/record choices. Fault is ordinary
-copyable data, with no new exception mechanism or owning obligation. Constructor,
-copy, whole assignment, helper transport and exhaustive match preserve complete
-fault snapshots. An all-zero fault remains Err, distinct from Ok and trap.
-
-For `?`, the exact canonical error nominal MUST match the enclosing Result's
-error contract. Same-shaped foreign faults are incompatible. On Err, copy every
-active fault leaf unchanged and initialize any remaining destination padding.
-The source or destination maximum carrier width MUST NOT substitute for the
-active fault width. The caller MAY have a different success type/width; both
-narrowing and widening carriers preserve the same fault. On Ok, only the admitted
-success snapshot continues. Selected error constructors complete their guards;
-a failing error-field conversion is a trap with unpublished caller outputs.
-Skipped error arms do not evaluate those guards.
-
-Existing bounded layout, exact private input inference and post-inference
-placement rules apply to both arms. Public fault records and their dependencies
-MUST close publicly, including unused helper contracts and direct checked units.
-Pure scalar-input producers may use S-RECORD-007 on either result arm; pure
-copyable input/composition boundaries require S-RECORD-008. Other record-bearing
-input profiles retain Source-only/native S_ENTRY. API Result descriptors close
-their record/domain tables; context keeps
-its separate string signatures. Selected scalar APIs omit body-only fault schemas.
-Scalar-error Result transport and Err0 are unchanged. Core prototypes, nested
-outcomes, outcome-in-record and owning/loan/host/
-generic payloads remain excluded; no native compound carrier is introduced.
-
-The [record-error corpus](../tests/records/outcomes/errors/README.md) separates
-manual fault histories, old exclusion adoptions, a deliberately incomplete
-transport control and legacy scalar controls. It observes fault data through
-scalar wrappers, without directly certifying every inactive padding word or
-native refinement. No whole-agent token or performance claim follows.
-
 <a id="s-outcome-013"></a>
-**S-OUTCOME-013 - Refutable copyable record payload bindings.** Existing
-`Ok(row) := expression else { ... }`, `Err(fault)` and contextual named patterns
-MAY capture closed copyable records alongside admitted scalar fields. Arity is
-logical, independent of leaf width. Each bound field has its exact canonical
-nominal type; inference MUST resolve record names to that contract rather than
-a scalar string approximation. No new grammar, nested pattern, qualified pattern
-lookup or implicit record-field destructuring is introduced.
-
-Evaluate the complete RHS once before publishing bindings. The selected tag
-supplies fresh scalar/record snapshots; reassignment cannot mutate another copy.
-Repeated `_` discards copyable fields without skipping producer/payload guards.
-All-zero record errors remain selected Err values. A producer guard trap does not
-run the fallback or publish caller output. Existing terminal fallback and scope
-rules remain: every path returns or leaves an enclosing loop; RHS/fallback see
-only prior names, and new names are visible only on success in the same block.
-Duplicate/current-scope bindings and escaped names remain errors.
-
-Owning/VariantCall/host/generic payloads remain excluded. In a function mixing
-patterns with `using`, an actual record-bearing pattern Result rejects S_SCOPE;
-an unrelated record declaration MUST NOT change existing scalar admission.
-Separate-function composition rules and public compound native S_ENTRY are
-unchanged. Internal traced-origin profiles continue to exclude record programs.
-
-The [record-pattern corpus](../tests/records/patterns/README.md) separates
-ordinary-match controls, binding histories, loop/discard Source-only controls,
-exact input-inference controls and captured-provider scope checks. Historical
-record-pattern exclusions are deliberately adopted with original CASES retained.
-The separate [vector effect actor](../tests/records/patterns/actor/README.md)
-discriminates match/pattern8 from an admitted duplicate9 through6 Reference/12
-native observations under existing resource admission. Its fallback settlement
-is Source-only coverage. This finite discriminator establishes no general runtime
-call-count or native refinement theorem; whole-agent gains remain separate.
-
 <a id="s-outcome-014"></a>
-**S-OUTCOME-014 - Explicit returning match arms.** After `=>`, an arm MAY use
-an ordinary block or one explicit `return` statement. Both forms MAY occur in
-the same match. The return statement MUST end with `;`; `return;` selects the
-function's existing ordinary refusal exit and publishes no return value. An
-expression after `return` has the same result contract, evaluation and cleanup
-requirements as the corresponding return inside an arm block.
-
-```vive
-match work {
-  Ok(value) => return value;
-  Err(code) => { return; }
-}
-```
-
-The unbraced form MUST retain the same logical arm scope and nesting depth as
-`{ return ...; }`, including nested spawn blocks. It MUST retain the authored
-return token's statement-head/source site and MUST NOT bypass the block-depth
-budget. Scrutinee evaluation, selected-arm execution, checking of every arm,
-payload binding scope, ownership transfer and selected cleanup are unchanged.
-Ordinary block arms retain their existing fallthrough and statement rules.
-
-This rule does not introduce a match expression, implicit return, bare expression
-arm, arbitrary unbraced statement, comma terminator or additional unbraced
-statements. S-OUTCOME-015 separately shares an explicit outer return marker; an
-ordinary match still requires a block or explicit return after its arrow.
-Core/physical-frame grammar is unchanged. The
-[frozen packet](../tests/match-return-arms/CONTRACT.md) separates ordinary block
-controls, scalar expectations and reuse of owning-resource contexts. Parsing is
-implemented and qualifies at `0999ace92` / tools `e6ffd9486`: 37 focused methods,
-36 Reference / 72 native scalar observations over nine contexts, and a separate
-52 Reference / 104 native owner-transfer composition replay over 13 reused
-contexts. Both call modes and O0/O2 pass. Full-task costs, native refinement and
-performance remain open; matched source pairs save six tokens only.
-
 <a id="s-outcome-015"></a>
-**S-OUTCOME-015 - Explicit returned match statement.** A Source return MAY share
-its explicit marker across an exhaustive match:
+**S-OUTCOME-008 through S-OUTCOME-015 - Compound payloads and returned matches.** A copyable alternative may carry interleaved scalars, booleans, records and other copyable alternatives. Each field binds as its declared type. Public contracts require the public closure of every referenced field. A Result's error can itself be a copyable record. Active leaves occupy consecutive positions in declaration order. Copying or matching never changes the nominal contract. A failed field guard cannot publish a partial fresh result.
 
-```vive
-return match work {
-  Ok(value) => Out(value);
-  Err(code) => Out(code);
-};
-```
+A match arm may use a block or a single explicit return. `return match work { Ok(x) => x; Err(e) => e; };` shares the return across its arms. The scrutinee is evaluated once. Only the selected arm computes its result. Ordinary exhaustiveness, payload binding and return-type checks apply.
 
-Each arm MUST contain exactly one ordinary expression followed by `;`. The
-closing match brace MUST also be followed by `;`. This is a statement form,
-normalized to the existing match statement with one return in each arm; it is
-not a value-producing match expression. This rule alone grants no match value
-in a binding, argument, parenthesized expression or arithmetic operand.
-S-OUTCOME-016 separately admits known-context scalar match values. Block arms,
-empty expressions, per-arm return statements and comma separators remain outside
-this compact statement form. Ordinary S-OUTCOME-014 matches remain
-available for explicit returning or multi-statement arms, including `return;`.
-
-The normalized arms MUST retain the same logical scope and nesting depth as
-ordinary arm blocks, including depth used by nested spawn bodies. Each derived
-return MUST have its own authored arm-arrow site so per-statement custody facts
-cannot collide between arms. The outer return marker, match token, actual arrows,
-payload names and expression sites MUST retain their provenance; normalization
-MUST NOT invent an authored per-arm return keyword. Existing parser depth budgets
-apply.
-
-The scrutinee is evaluated once and only the selected expression executes.
-Every arm remains subject to the function's ordinary exact return contract,
-exhaustiveness/payload rules, effects, custody, guards, cleanup and publication.
-A selected expression trap retains existing refusal behavior. No new type join,
-owner-return profile, native entry authority, Core instruction or ABI follows.
-The [complete example](examples/returned-match.vive) uses this form in an ordinary
-Source function. The [frozen packet](../tests/returned-match/CONTRACT.md) compares the existing
-explicit-return-arm control with this form over six literal scalar histories.
-At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md). No temporal side-effect observer, new owning-profile qualification,
-performance or whole-agent gain is implied by those scalar expectations.
+[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-008)
 
 <a id="s-outcome-016"></a>
-**S-OUTCOME-016 - Known-context scalar match values.** An ordinary Source
-expression MAY select one scalar value from an exhaustive match when its exact
-result contract is already determined by the enclosing context:
-
-```vive
-picked:Positive := match probe(n) {
-  Ok(value) => value;
-  Err(error) => Positive(2/(1-mode));
-};
-return Out(picked)+Out(mode);
-```
-
-The result contract MUST be one declared numeric domain or Bool. The compiler
-MUST NOT choose a nominal result from literal arm values, matching bounds or
-payload spellings. In this original known-context cohort, an unresolved result
-context rejects S_INFERENCE; S-OUTCOME-022 separately derives an exact context
-from existing ground arm evidence. Numeric-literal-only ambiguity still rejects.
-A record, resource or outcome result is outside this original scalar profile. The scrutinee MUST have an
-already determined, nonempty Result or named-outcome contract whose payload
-fields are all copyable scalar domains or Bool. Each arm names one declared
-alternative, binds exactly its payload arity and contains one expression followed
-by `;`. Tags MUST be unique and exhaustive. `_` MAY discard a copyable payload;
-it is not a catch-all alternative. Block/return arms and comma separators are
-not match-value syntax. A binding's ordinary terminating semicolon remains.
-
-Every arm MUST check against the same exact result contract in its own payload
-scope, including arms not dynamically selected. Static constant validity,
-nominal identity, call/effect discovery, expression/block budgets and authored
-match/arrow/payload/expression sites remain checked; payload names MUST NOT
-escape their arm. Existing limits of 48 parser-expression levels, 64 semantic
-expression levels and 32 logical block levels apply. Numeric schemes MAY use
-this expression under the narrower pure scalar/Result computation conditions
-of S-INFER-003; that extension grants no general outcome generic signature.
-
-The scrutinee executes once, then only the selected expression executes. Lowering
-MUST reserve a vacant scalar result place, write it after that arm's ordinary
-result guard succeeds, and continue through the join. It MUST NOT fabricate a
-zero or default value; Positive2..9 excludes zero in the example. A selected
-trap takes ordinary refusal before a joined value is read or published.
-Incoming bound facts MUST be restored before each arm; post-join facts MUST be
-conservative rather than inherited from the last emitted arm.
-
-The original profile excludes graphs containing resources, owned products or
-private owner carriers; S-OUTCOME-017 preserves the duty-free scalar helper
-cohort, S-OUTCOME-018 preserves the certified zero/one-duty site cohort, and
-S-OUTCOME-019 admits already-authorized ordinary duty lists at those pure sites;
-S-OUTCOME-020 separately composes existing keep/replace failure scopes. Host schemas, host/view/text
-signatures, task contexts and spawn effects remain excluded. Logical/physical
-frame expressions, numeric
-templates beyond the S-INFER-003 pure scalar/Result slice and owning/pending
-joins remain excluded. Copyable outcome results receive no permission from
-this original scalar rule; S-OUTCOME-023 separately admits their bounded shape. S-OUTCOME-021 separately admits checked
-copyable record results and record payloads only in ordinary resource-free
-graphs; it does not widen the scalar resource-site certificates. A scalar
-result is not evidence of unchanged resource duties. S-OUTCOME-018 supplies exact
-expression-site proof, and S-OUTCOME-019 applies its unchanged-state check to an
-already-admitted ordinary duty list. Other resource-bearing joins require a
-separate checked contract and qualification.
-
-S-OUTCOME-014 ordinary matches still require block or explicit-return arms.
-S-OUTCOME-015 remains the terminal returned-match statement; a parenthesized
-scalar match uses this separate expression rule when its result context is
-known. The frozen prior refusals retain their historical scope; active adoption
-is recorded additively. No Core instruction, frame syntax, ABI, provider grant
-or theorem is added. The [complete example](examples/scalar-match-value.vive)
-and [frozen packet](../tests/scalar-match-value/SEAMS.md) separate the numeric
-runtime proposal from Bool Source/API coverage. At implementation/tools `e3bd3309b`, the all-five build and 72 focused methods pass. Numeric runtime at `569221f64` passes 76 commands, 24 Reference and 48 native observations over six histories. Separate scalar-effect runtime at `c6dbc3a2d` meets all 71 expected statuses (70 success, one missing-grant refusal), with 16 Reference publications and 32 native trace observations over four histories. Both call modes and O0/O2 pass; all 16 owned executables are retired. The scalar-match qualification guide records exact pins and limits.
-The numeric histories do not establish temporal effect counts or Bool runtime;
-the separate effect actor provides only its finite trace observations, not
-resource custody, general native refinement, performance or whole-agent gains.
-
 <a id="s-outcome-017"></a>
-**S-OUTCOME-017 - Duty-free scalar helpers in resource graphs.** This preserved
-cohort consists of ordinary Source helpers with a complete pure scalar/Result
-callable closure containing an S-OUTCOME-016 expression match. They MAY coexist
-with an otherwise admitted resource graph. Current admission uses the unified
-expression-site certificate in S-OUTCOME-018; the original whole-helper property
-describes this cohort rather than a separate authorization flag:
-
-```vive
-scalar_join(gate:Gate)->Tiny {
-  picked:Tiny := match scalar_probe(gate) {
-    Ok(value) => value;
-    Err(error) => Tiny(gate);
-  };
-  return picked;
-}
-```
-
-The selected helper MUST have scalar value parameters and a scalar result. Its
-ordinary checked Source body and every reachable callee MUST satisfy the pure
-scalar/Result computation predicate used by S-INFER-003: intermediate expression
-types and helper results are scalar or Result of two scalar payload contracts;
-helper parameters remain scalar. All arms and calls, including dynamically
-unselected ones, contribute. Explicit or inferred effects, external providers,
-framed bodies, owners, borrowed-owner parameters, named sums, records, nested or
-owning Result payloads and host/view/task authority receive no permission inside
-this original helper cohort. Empty custody alone MUST NOT substitute for a
-checked purity certificate. S-OUTCOME-018 supersedes the function-wide
-eligibility mechanism with exact expression-site certification; it preserves
-these helper programs and their original evidence while separately admitting
-pure sites in an otherwise resource-producing caller. No separate function-only
-authorization flag is required by the successor mechanism. S030 separately
-extends resource-site helper result/intermediate values; this original cohort
-and the default S-INFER-003 purity profile retain their scalar/Result scope.
-
-The current S-OUTCOME-018 certification MUST be derived internally from actual
-checked functions and expression sites at mandatory resource admission, never
-a caller-supplied permit. For this preserved empty-duty helper cohort, the
-ownership walk MUST require checked result/scrutinee/payload metadata,
-an empty incoming duty list and an empty post-scrutinee list. It MUST inspect
-every arm from that same state, bind exact scalar payload types and authored
-tokens in a fresh arm-local scope, and require an empty resulting flow per arm.
-A payload shadows a same-spelled outer binding, including a consumed owner;
-reusing outer locals unchanged is invalid. Missing checked metadata MUST reject.
-Certified generated closed instances MUST also receive the ownership walk;
-authored module declarations alone are not the full checked function set.
-
-Global representation maps neither prove nor disprove this independence.
-Ordinary resources may appear in owner-type maps; ordinary acquisition Result
-types may require private carriers. Each actual producer, finalizer and physical
-input/output mapping retains its checked authority. Shared carriers MUST NOT
-identify distinct Source nominals or turn a taken Source duty into a retained
-one. Mapping-only environments without mandatory resource validation MUST reject.
-Existing host/view/text, spawn/task and frame exclusions remain.
-
-An owning caller MAY invoke the certified scalar helper through its ordinary
-already admitted call boundary. A helper trap follows the caller's existing
-refusal/cleanup continuation. Within the helper, S-OUTCOME-016 still evaluates
-one scrutinee, executes only the selected dynamic arm, writes its vacant scalar
-place after successful guards and joins conservative bounds. No owning state is
-joined in the expression emitter. This original helper rule alone grants no
-direct expression match in an owning caller; S-OUTCOME-018 separately admits
-its bounded pure sites before or after settlement, or with one unchanged
-ordinary duty. Owning results/arguments and new pending-duty or cleanup policies
-receive no permission.
-
-The [complete example](examples/independent-scalar-match.vive) requires the
-unchanged checked provider identified in the
-[frozen packet](../tests/resources/independent-scalar-match/ARCHITECTURE.md).
-The [qualification guide](../../surface/tests/resources/independent-scalar-match/QUALIFIED.md) preserves exact pins, the
-combined historical graph-refusal adoption and both invalid provider-control
-attempts before the admitted correction.
-
-At implementation/tools `8f85ea5ea`, the all-five build exits 0 in 78.670562 seconds and the explicit unchecked/mapping-only Lean check exits 0 in 0.969260 seconds. Two original 63-method focused attempts fail at provider control admission: first the input formal, then a missing refusal word. The exact additive correction at `a212f2181` uses the actual `x` formal and `Result[Tiny,Tiny]` singleton refusal contract; corrected 63 methods exit 0 (2.350 unittest / 2.473971 supervised seconds). At runtime source `a1211442e` with these tools and frozen packet `444a77a2c`, all 47 commands exit 0, with 8 Reference and 16 native observations over two independent success/trap histories, both call modes and O0/O2. Eight owned executables retire 125536 logical / 131072 allocated bytes. Separate Source/API and actual Core composition at `4f604408c` with the same tools passes one method (exit 0 / 0.232 unittest seconds): a scalar_join[T] closes one exact Tiny instance from the result context inside the owning caller, and both emitted Core call modes admit. This is no additional Reference/native generic-runtime qualification. The completed 2946-test full regression remains at earlier source `5b8a7974d` / tools `e0d146031`; it is not a fresh full-suite pass after this resource-composition change.
-The pure provider and host observe publication, sentinel/canary integrity and
-modeled held0 only. They have no C lifecycle event observer: output behavior is
-not a measured finalizer count or order. No Core instruction, owner-return ABI,
-provider grant, new emitter duty join, native theorem, performance or whole-agent
-efficiency claim follows.
-
 <a id="s-outcome-018"></a>
-**S-OUTCOME-018 - Site-pure scalar matches with unchanged ordinary duties.**
-A scalar match MAY appear directly in a resource-producing ordinary Source
-caller when its exact checked expression site is pure and every ordinary
-continuation preserves zero or one eligible local resource duty. This original
-cohort and its evidence remain preserved; S-OUTCOME-019 separately extends the
-same per-duty and exact-flow mechanism to already-admitted ordinary lists. No
-helper wrapper is required solely because the surrounding function manages resources.
-
-With one eligible `held:R` already live, the value may be selected directly:
-
-```vive
-checked:Tiny := match scalar_probe(gate) {
-  Ok(value) => value;
-  Err(error) => Tiny(gate);
-};
-```
-
-After the existing explicit finalizer has consumed R, an empty-duty site may
-select a value used by a later guard:
-
-```vive
-selected:Gate := match flag_probe(gate) {
-  Ok(value) => value;
-  Err(error) => error;
-};
-checked:Tiny := Tiny(selected);
-```
-
-The caller MUST have value-only parameters and a result whose exact contracts
-are scalar or Result of scalar payloads; no owning or borrowed-owner input or
-owning result is admitted. Certification MUST use the actual typed AST and its
-checked metadata, keyed by both function identity and exact expression site.
-Every subtree node, arm, nested match and sequential match MUST be checked.
-All subtree types MUST be scalar or Result of scalar payloads. Calls MUST use
-their actual checked resolution: numeric conversions and Result constructors
-are distinct from `CallTarget.procedure` callees. The union of actual procedure
-callees MUST satisfy the existing complete pure ordinary Source scalar/Result
-closure check. Dynamically unselected calls also count.
-
-The selected subtree MUST NOT reference an owner or contain propagation,
-providers, views, host paths, tasks, records or named sums. Reachable callees
-receive no resource/provider/effect authority from a scalar final result.
-The surrounding caller's unrelated acquisitions, settlements and provider calls
-are not expression-purity roots; they remain subject to their existing checks.
-Source operators, exact nominals, constants, result context and all original
-parser, semantic, call and emission budgets remain.
-
-For this original zero/one cohort, the live-duty list MUST be empty or contain
-exactly one ordinary locally acquired finalizable resource. S-OUTCOME-019 is the
-separate successor permission for longer already-admitted ordinary lists. A nonempty duty MUST be non-retained,
-unscoped by failure policy, non-pending, and not an operand temporary, product or
-owning envelope. The checker MUST evaluate the scrutinee for flow analysis,
-require ordered exact state equality with the input, inspect every arm from
-that identical state and require the same exact state after each arm. Equality
-includes Duty identity, exact nominal type, retained status and failure policy;
-operand identity is part of Duty identity. Matching counts, type bounds,
-carrier layouts or finalizer spellings alone MUST NOT authorize equality.
-Payloads use fresh arm-local bindings with their exact checked types/tokens,
-including when they shadow an outer owner name.
-
-The shared scalar emitter MUST snapshot and compare `ownerFailure`,
-`ownerParent` and `ownerScopes` around the scrutinee, every arm and the join.
-Each arm starts with the same compatible cleanup state and common bound facts;
-the final join restores that caller state and conservative bounds. Generated
-instructions, fresh slots/labels, helpers and refusal-use information MUST
-survive; restoring an entire emitter state is invalid. Normal selected-arm traps
-use the unchanged caller refusal/cleanup continuation. A trap after settlement
-MUST NOT reuse a stale cleanup edge or consume the settled owner again.
-
-This expression-site certificate is the unified successor authority for both
-the preserved S-OUTCOME-017 empty helpers and these broader caller contexts.
-Typed closed instances also receive the ownership walk. Raw unchecked metadata,
-resource-empty mapping-only environments, nonempty pending/scoped/retained/
-temporary duties, owner mutation/transfer and owner-return ABI extensions remain
-excluded. Multiple duties receive no permission from this original zero/one
-scope alone; S-OUTCOME-019 admits only longer lists satisfying every unchanged
-per-duty restriction and the surrounding profile limits. S-OUTCOME-020 separately
-extends eligibility to existing failure-policy duties; these historical scoped
-refusals receive no permission from S018/S019 alone. Actual producer input/exit/output mappings and
-Source nominal/finalizer origins remain authoritative; a common carrier grants
-no nominal equivalence.
-
-The [live-duty example](examples/unchanged-scalar-match.vive) and
-[after-settlement example](examples/scalar-match-after-settlement.vive) use the
-same checked provider. The [frozen packet](../tests/resources/unchanged-scalar-match/DESIGN.md)
-and [qualification guide](../../surface/tests/resources/unchanged-scalar-match/QUALIFIED.md) preserve both contexts and
-the exact two historical S-OUTCOME-017 refusal adoptions.
-
-The first build at `c28579b95` exits 1 in 20.925957 seconds on Lean record-update layout; that original receipt remains. The formatting-only correction/tools `1c4b5de7b` builds all five tools with exit 0 in 84.188957 seconds. At source `5d6f0ef61` with these tools, 84 focused methods exit 0 (9.317 unittest / 9.496155 supervised seconds); the explicit unchecked/mapping-only Lean check exits 0 in 0.919890 seconds. At runtime source `ced3c9b11` with the same tools and frozen packet `79c769a22`, all 91 commands exit 0, with 16 Reference observations (8 true / 8 false), 32 native observations (16 true / 16 false), 8 treatment/context/call-mode cells and 16 owned executables retired and absent (250880 logical / 262144 allocated bytes). The same two literal input recipes are exercised in two Source cleanup contexts: four contextual cases, not four unrelated input discoveries. Both call modes and O0/O2 are covered. The earlier completed 2946-test full regression remains at source `5b8a7974d` / tools `e0d146031`; it is not a fresh full pass after this change or the later Core integration.
-Reference observes modeled publication/held0; the native scalar host observes
-publication, raw sentinels and canaries. The pure provider supplies no physical
-C finalizer event trace. These results establish no measured finalizer count or
-order, generic native proof, broader resource join, binary/compile/runtime
-performance or whole-agent gain. Core instructions, native owner ABI, provider
-grants and formal theorem boundaries are unchanged.
-
 <a id="s-outcome-019"></a>
-**S-OUTCOME-019 - Pure scalar sites preserve ordinary duty lists.** A checked
-S-OUTCOME-018 pure scalar expression site MAY preserve the complete ordered list
-of already-admitted ordinary local resource duties. There is no additional
-match-specific zero/one count cap. This does not authorize new acquisitions or
-raise a surrounding profile's owner limit: ordinary admission remains capped at
-four simultaneous owners, with its actual existing profile-specific limits and
-already-qualified adoptions unchanged. In particular, the earlier count-four
-adoption is not reverted by an old count-two refusal label.
-
-Every duty in the list MUST independently be a locally acquired finalizable
-ordinary resource with exact checked nominal identity. A duty MUST NOT be
-retained, scoped by a failure policy, pending, an operand temporary, an owned
-product or an owning envelope. This original ordinary-list scope and its pins
-remain preserved; S-OUTCOME-020 separately permits existing checked failure-policy
-duties without relaxing the other restrictions. Empty lists remain eligible. All S-OUTCOME-018
-caller, checked-metadata and expression-purity restrictions remain: value-only
-scalar/Result caller boundaries, all typed subtree nodes and arms, actual pure
-Source callee closure, no owner references or resource/provider/view/task/
-propagation operations inside the subtree. The caller's unrelated resource
-operations remain separately checked and do not become purity roots.
-
-The checker MUST compare the whole ordered duty list before the scrutinee,
-after it, and after each separately scoped arm from that same entry state.
-It MUST retain exact duty identities, nominal types, retention and policy facts;
-list length, carrier similarity or shared finalizer spelling is insufficient.
-No owner state is synthesized or merged. Existing fresh exact scalar payload
-bindings, generated-instance walking, raw/unchecked refusal and mapping-only
-fail-closed behavior are unchanged.
-
-The shared scalar emitter retains S-OUTCOME-018's complete cleanup-state
-compatibility checks and snapshot/restoration of ownerFailure, ownerParent and
-ownerScopes, with common arm bounds and conservative joined bounds. This
-successor requires no emitter change. Normal traps use the current LIFO cleanup
-chain; a previously settled resource MUST NOT be finalized again. Actual
-producer input/output masks and Source nominal/finalizer origins retain their
-authority. No Core instruction, owner ABI, foreign grant or proof changes.
-
-The [complete two/three-duty example](examples/ordinary-duty-matches.vive),
-[frozen design](../tests/resources/ordinary-duty-matches/DESIGN.md) and
-[qualification guide](../../surface/tests/resources/ordinary-duty-matches/QUALIFIED.md) distinguish eight contextual histories:
-success, all-live trap, innermost-settled trap and fully settled trap at each of
-two and three owners. Both treatments retain identical acquisition, settlement,
-explicit refusal paths and provider boundaries. The existing stack-four file
-callbacks and pure model remain exact; compile-time host symbol rebinding only
-selects the new scalar exports. The pure model observes values/custody, while
-only actual native callbacks can establish physical event/count observations.
-
-The eight-file packet at `11702a171` passes its 16-status old-tools baseline. Implementation/tools `7cc997c4c` passes the all-five build and explicit unchecked/mapping-only rejection. The corrected 94-method focused run at `20445bb86` exits 0 after recognizing the earlier count-four adoption; its original failed expectation remains preserved. At source `e51c7eb42` / tools `7cc997c4c`, the runtime exits 0 with 132 commands: 131 admissions/executions and one required missing-foreign-grant refusal. Across the same eight contextual histories, both treatments and call modes produce 32 Reference and 64 native observations at O0/O2. Complete frozen values, trap raw sentinels, ordered close events, finalization counts and live arrays agree. All eight owned ELFs are retired and absent. Two earlier receiver failures remain separate: a module-wide API query against a selected-entry literal, then duplicate private generated variants when importing independently emitted modules together. Receiver-only fixes query each exact entry and export each independently admitted module without rewriting generated code or output oracles. The earlier 2964-method full pass at source `f456bc5b3` / tools `99d3ae6a1` predates this feature, lazy header collection and the later Core integration; it is not a fresh full pass for ordinary duty-list matches.
-The original S-OUTCOME-018 provider had no physical lifecycle observer; its
-publication/held0 evidence and pins remain historical and are not retroactively
-upgraded by this separate observer. Only the exact historical two-live row is
-adopted here; the separately preserved count-two correction follows the prior
-count-four adoption. Broader resource protocols, owner mutation/transfer,
-concurrency, native theorem, size/speed/token and whole-agent gains remain
-outside this rule.
-
 <a id="s-outcome-020"></a>
-**S-OUTCOME-020 - Pure scalar sites preserve checked failure scopes.** A
-S-OUTCOME-018 certified scalar expression site MAY preserve local finalizable
-duties carrying an already-admitted `keep` or `replace` failure policy. This
-extends S-OUTCOME-019 only by removing the additional requirement that each
-duty have no policy. It does not infer, introduce, change or join policies.
-Every other per-duty, caller and subtree condition remains mandatory.
-
-The enclosing ordinary failure-scope profile MUST first admit the complete
-Source graph. Its existing private-resource, uniform-policy-per-function,
-exact terminal/enclosing-error, incoming-owner, propagation and actual marker,
-loop, count and pattern restrictions retain their authority. Policies may differ
-between independently admitted functions; this does not permit mixed policies
-inside one function. No new acquisition, owner limit or scope profile is added.
-Pending, retained, operand-temporary, product/envelope and owning caller
-input/output duties remain outside this successor.
-
-The checker MUST retain the complete ordered policy-bearing duty state before
-and after the scrutinee and after each arm from the same entry. Equality includes
-exact duty identity, nominal type, retention and policy. The typed purity
-certificate MUST cover every subtree node, arm and actual pure Source callee.
-No owner reference, acquisition, resource/provider operation, propagation,
-policy operation, view/host/task authority or custody transfer is permitted
-inside that subtree. Existing payload scopes and raw/mapping-only refusal
-requirements remain unchanged.
-
-The emitter MUST preserve and compare the complete `ownerScopes`, `ownerParent`
-and `ownerFailure` snapshots around scrutinee, every arm and join. Arm bounds
-start from the common entry and joined bounds remain conservative. Existing
-S018 lowering already supplies those checks; this successor changes no emitter,
-Core instruction, owner ABI, foreign grant or formal theorem.
-
-Ordinary `Err` settlement and a modeled guard trap MUST stay distinct. An
-ordinary enclosing return `Err` or admitted whole-statement propagation walks
-current failure scopes in reverse acquisition order. Every terminal Result
-payload is checked before `keep` may discard a cleanup error or `replace` may
-select it. `keep` preserves the primary error, including zero. Each failing
-`replace` terminal replaces the carried error, so the last failing terminal in
-that cleanup order wins. A finalizer consumes its owner on both exits before
-any returned-payload guard; a malformed payload may trap but cannot restore
-the consumed owner.
-
-A scalar guard trap instead takes the existing raw trap cleanup chain. It
-attempts the remaining finalizers and preserves the trap with unpublished
-caller outputs. It MUST NOT become an ordinary `Err`, execute policy-sensitive
-error replacement, or re-guard ignored raw cleanup payloads after the trap has
-already been selected. A trap after explicit settlement MUST NOT reuse stale
-scope or cleanup state or finalize an owner again. These rules concern the
-existing synchronous modeled paths, not process death, OS failure or cancellation.
-
-The [complete example](examples/scoped-duty-matches.vive),
-[frozen design](../tests/resources/scoped-duty-matches/DESIGN.md) and
-[qualification](../../surface/tests/resources/scoped-duty-matches/QUALIFIED.md) preserve twelve contextual histories:
-six each for `keep` and `replace`. They distinguish success, ordinary `Err(0)`
-before and after the pure site, a selected trap with malformed raw cleanup
-payloads, malformed ordinary cleanup and a post-settlement trap. `B` failing
-with 4 followed by `A` failing with 3 preserves 0 under `keep` and selects 3
-under `replace`. Malformed `Err(64)` is guarded during ordinary cleanup but is
-ignored by already-trapped raw cleanup while remaining finalizers are attempted.
-The unchanged physical file observer can distinguish close order, counts,
-liveness, publication and raw sentinels; the pure model supplies values/custody
-only. Repetitions across treatments, call modes and optimizations are not new
-independent histories.
-
-The frozen packet at `40490188b` passes all 16 expected pre-change statuses. Compiler/tools `fd1922a73` passes the all-five build; 129 focused/profile tests and unchecked controls exit 0 at `ddf03372e`. Runtime source `4adfe177f` / tools `fd1922a73` exits 0 with 242 expected commands: 241 successes and one required missing-grant refusal. Across twelve frozen contexts, both treatments and call modes yield 48 Reference / 96 native observations at O0/O2, with 40 checked source maps. Complete values, raw trap sentinels, actual file-finalization order/counts and live flags match. All eight owned ELFs are retired and absent. Receiver preparation/source-map corrections remain separate from compiler behavior; frozen expectations and provider bytes are unchanged. See the qualification guide for exact pins and original receipts.
-
-The earlier 2,964-method full at source `f456bc5b3` / tools `99d3ae6a1` predates this successor and retains its original scope. No fresh full pass is claimed here.
-
-Only the exact historical `scoped-live-policy` refusal is adopted by this
-successor. The earlier ordinary two-live adoption, count-four adoption, S018
-publication-only cohort and S019 physical-event cohort retain their original
-bytes, pins, failures and limits. Native finalizer evidence must come from the
-new actual run; it cannot be inferred from model output or observer reuse.
-Broader phases, mixed policies, asynchronous cleanup, native ownership proofs,
-speed/size/token and whole-agent gains remain separate.
-
 <a id="s-outcome-021"></a>
-**S-OUTCOME-021 - Closed record match values.** In an ordinary resource-free
-Source graph, a match expression MAY return an already-known exact copyable
-record type. The matched outcome MAY carry scalar or closed copyable record
-payloads, including previously admitted nested records. A scalar result MAY
-also select a record payload under this same shape restriction. Outcome-valued
-expression results receive no permission from S021 alone; S-OUTCOME-023 is their
-separate resource-free copyable successor, preserving this record cohort.
-
-A participating record MUST have a checked positive width no greater than
-256 words in the existing record-layout table and no `Ownership.coreType?`
-physical carrier. The graph MUST have no Source resources, owner mappings or
-private owner carriers. A record spelling, equal width or shared layout alone
-does not establish copyability. Existing validation of field types, cycles,
-canonical nominal identities, visibility and layout budgets remains mandatory.
-Host/view/text authority, task/spawn contexts and broader numeric-template
-contracts receive no new permission.
-
-In the original S021 cohort the result context MUST be known before checking
-the match. S-OUTCOME-022 separately derives the same exact context from ground
-arm evidence before full arm checking; it does not widen record copyability.
-Exact nominal unification, exhaustive distinct alternatives, logical payload arity, fresh
-arm-local bindings, expression budgets and static checking of every arm are
-unchanged. Payload record lanes are snapshots; arm-local names cannot escape.
-The scrutinee executes once, then only the selected arm executes. Constructor
-fields execute once in their existing order; an unselected dynamic trap or
-callback MUST NOT run. Statically invalid expressions still refuse in an
-unselected arm.
-
-Lowering MUST reserve the full checked-width vector of fresh result word
-places without fabricating a default record. Every successful arm MUST produce
-exactly that width. Its entire selected record is recursively guarded before
-all lanes are assigned to the common vector. The numeric-only `guardResult`
-operation is insufficient for a composite: existing `Aggregate.guardValue`
-checks the record's exact scalar leaves recursively. The resulting Value
-retains every operand/tail lane and the checked composite kind. Truncating a
-zip or assigning only the first lane cannot establish initialization.
-
-The common scalar path preserves its existing bounds optimization. Scrutinee
-and arm widths are checked explicitly, each arm starts from the common bounds,
-and joined bounds remain conservative. Existing payload snapshots, simultaneous
-word assignment and complete cleanup-state checks/restoration are reused.
-A selected trap takes the ordinary refusal path before any joined value is
-read or caller outputs are published. No zero-filled mutable result workaround
-is required; the Positive2..9 example has no legal zero field initializer.
-
-This is a local word-layout extension, not a physical Core variant or owner
-join. The original S018/S019/S020 cohorts remain scalar-only; S024 separately
-admits a checked record result beside at most one ordinary local owner. Owning
-products/results, retained/pending/temporary duties, resource-provider authority,
-record policies and custody transfer gain no permission. Core uses its existing
-checked word places, dispatch, guards, moves, labels and joins; no parser form,
-Core instruction, new ABI, grant or formal theorem is added.
-
-Existing native admission is preserved. Provider-free flat record exports that
-already satisfy the declared native record ABI remain admitted. Provider-bound
-or other unsupported compound layouts retain their actual existing `S_ENTRY`
-gates. Neither the frozen packet's erroneous blanket Source-only claim nor an
-internal record join can add or remove native record transport. The
-[adoption correction](../tests/record-match-value/ADOPTION-CORRECTION.json)
-records that distinction without rewriting the original frozen expectation.
-
-The [complete example](examples/record-match-value.vive),
-[design](../tests/record-match-value/DESIGN.md) and
-[qualification guide](../../surface/tests/record-match-value/QUALIFIED.md) preserve twelve contextual histories:
-asymmetric two-word snapshots, nested three-word payloads and selected-field
-callback order, each with success/unselected-trap/selected-trap controls.
-Reference values and native event/canary/sentinel observations remain distinct.
-Actual Core, 132 focused tests, full regression and 48 Reference / 96 native observations qualify the selected closed-record profile at their recorded pins. Exact effect traces, trap sentinel, snapshots and 24 maps match; existing ABI gates remain.
-No native proof, compiler/runtime speed, binary-size, token or whole-agent
-improvement follows from this finite connector.
-
 <a id="s-outcome-022"></a>
-**S-OUTCOME-022 - Exact match results from ground arms.** When a match result
-cell is ungrounded, the compiler MAY derive its exact type from independently
-available ground types at arm roots. A result context already known from a
-binding, assignment or enclosing expression retains the existing checking path
-and diagnostic order. This successor does not choose a nominal domain from
-numeric literal values, bounds, layouts or later statements.
-
-The scrutinee MUST be checked once to obtain an exact admitted outcome and its
-payload contracts. One bounded arm scan MAY obtain a ground type only from:
-
-- A direct local name whose existing solver cell is ground, or an exact payload
-  name in that arm. Payload bindings structurally shadow same-spelled outer names.
-- An explicit declared record constructor or numeric-domain conversion.
-- A direct non-template helper with an existing ground result signature. Under
-  S-INFER-004, prior signature discovery may establish it; this scan does not
-  infer or revisit the helper body.
-- An intrinsic boolean literal, whose type is already the unique builtin Bool.
-- A direct S-INFER-007 predicate whose checked header fixes intrinsic Bool. This
-  reads only result metadata, without requesting or inferring an instance.
-
-The scan MUST NOT recursively typecheck an arm, request a generic/template
-instance, infer a helper body/signature, evaluate a call or search arbitrary
-arithmetic, projections or nested matches for an anchor. Helper result lookup
-confers no new effect, purity, visibility, custody or host authority.
-
-All discovered types MUST be the same exact nominal identity. A conflict,
-including builtin Bool versus a numeric domain with bounds0..1, refuses S_TYPE
-at an original conflicting arm. No anchor refuses S_INFERENCE. Bare numeric
-literal arms, even when every value fits some declared domain, do not establish
-one. The existing exact solver cell is specified with the selected ground type,
-or a fresh ground cell is supplied when no context cell exists.
-
-Every arm is then checked once against that exact context using the ordinary
-checker. Exhaustiveness, tags, arity, names, scopes, static constants, exact
-nominality, expression budgets and existing result/payload/profile gates remain
-mandatory. Ground payload evidence comes from its real arm scope; names cannot
-escape. An invalid expression in an unselected arm still refuses. A nested
-literal match may receive the already-selected outer context, independent of
-outer arm order. If no outer arm supplies ground evidence, nested literals do
-not manufacture one. A later assignment or call cannot retroactively anchor an
-ambiguous earlier match binding.
-
-This is annotation inference only. Existing S016 scalar and S021 copyable-record
-joins, S018/S019/S020 resource-site certificates, complete cleanup state, actual
-provider effects and native ABI restrictions remain authoritative. Outcome-valued
-results gain no permission from inference alone; S-OUTCOME-023 separately admits
-their copyable shape. Owning results and unsupported host/view/task shapes gain
-no permission. Bare alternative names still do not provide a ground anchor.
-No syntax, lowering operation, Core instruction, calling convention, grant or
-formal theorem is added. The known-context fast path remains unchanged; inferred
-checking adds one arm-root scan, one scrutinee check and one ordinary arm pass
-under existing source/depth/layout budgets, without a global fixed point.
-
-The [complete example](examples/match-result-inference.vive),
-[frozen design](../tests/match-result-inference/DESIGN.md) and
-[qualification](../../surface/tests/match-result-inference/QUALIFIED.md) distinguish twelve byte-reused record
-histories from fourteen new scalar probe inputs across seven explicit/inferred
-pairs. The old numeric `unanchored-literals` refusal remains; only the exact old
-record `missing-result-context` row receives the named adoption. The corrected baseline, all-five build, 136 focused methods and unchecked controls pass at their exact pins. The runtime passes 514 expected commands, 104 Reference / 208 native observations and 52 maps over 26 contextual histories; all 80 owned ELFs are retired.
-No compiler/runtime speed, deployment size, token ratio or whole-agent gain is
-established by removing these annotations.
-
 <a id="s-outcome-023"></a>
-**S-OUTCOME-023 - Closed copyable outcome match values.** In a Source graph
-without resources, owner mappings or private owner carriers, a match expression
-MAY select an exact closed copyable Result or named-outcome value. Its result
-contract must be known from the ordinary context or derived through the existing
-S022 exact-ground-arm rule. This successor does not infer a result type from
-bare alternative names. The original scalar and closed-record paths remain.
-
-A result outcome MUST have a nonempty declared alternative set, no physical
-`Ownership.coreType?` carrier and a total checked width from 1 through 256 words.
-Every alternative field MUST independently satisfy the existing match-field
-predicate: a scalar domain/Bool, or a validated closed copyable record with
-positive width at most 256, no physical carrier and the same resource-free
-restriction. Validate every field before computing the outcome width. Outcome
-payloads cannot themselves contain another outcome; existing declaration/layout
-validation, nominal identity, visibility and depth/node/slot budgets still apply.
-The matched scrutinee's payload profile is unchanged.
-
-`Ownership.copyableMatchField` defines the unchanged scalar/record field gate;
-`copyableMatchResult` adds only the closed tagged result. Elaboration, aggregate
-lowering and the complete-result guard MUST use the same result predicate.
-A compatible tag count or word width alone cannot establish nominal equality,
-copyability or custody authority. The original S023 profile adds no resource-site
-outcome result. S024 separately admits its bounded record result; S025 adds only
-its internally certified one-owner policy-free outcome site. None grants owning,
-pending, retained, temporary, host/view/task or provider permission. S027
-separately permits only the already-admitted standalone failure-scope route.
-
-The scrutinee executes once and only the selected arm executes, with all arms
-statically checked against the exact result type. Distinct exhaustive tags,
-payload arity, lexical scope, payload snapshots, constructor field order and
-conservative bounds remain. Lowering reserves the entire fresh word vector,
-checks raw and guarded arities, recursively validates the selected complete
-value and assigns every lane before continuation. It MUST NOT initialize the
-join with a fabricated zero/default outcome or use a truncated assignment.
-
-The tag is its zero-based declaration index. Each selected alternative's active
-fields occupy their existing logical/recursive record order after the tag;
-remaining lanes are zero padding to the maximum payload width. The recursive
-guard MUST check the tag, only that alternative's active field contracts, and
-zero inactive padding separately. Inactive zero words are not values of other
-alternatives' positive or negative domains. A selected trap leaves caller output
-unpublished; it is not ordinary Result Err data. Complete cleanup-state snapshots
-and the existing scalar range path are unchanged.
-
-This is a Source join over existing checked word places, tagged constructors,
-guards, assignments and dispatch. No parser form, Core instruction, owner ABI,
-foreign grant or formal theorem is added. Existing native admission remains:
-provider-free record-bearing producers satisfying the current flat word ABI may
-already expose every tag/payload/padding word. Attaching a provider or choosing
-an otherwise unsupported boundary retains its actual existing gate; Source
-copyability does not grant host transport.
-
-The [complete named example](examples/outcome-match-value.vive),
-[Result example](../tests/outcome-match-value/result-candidate.vive) and
-[qualification](../../surface/tests/outcome-match-value/QUALIFIED.md) preserve eight manual tuples across two
-statement/helper controls and matched expression candidates. They distinguish
-asymmetric snapshot words, Empty padding, ordinary Err0 and selected/unselected
-field traps. Scalar wrappers alone cannot validate inactive padding; full-word
-producer observations are required for that claim. The corrected baseline, all-five build, 164 focused methods and corrected raw checks pass at their exact pins. The 92-command runtime passes 32 Reference / 64 native pointer observations, 16 maps and all 16 owned ELF retirements over eight manual histories. Full regression passes 2,981 methods with zero failures, errors or skips. Generated value-root behavior remains unrun.
-The named prior copyable-Result-result refusals are adopted additively, with
-frozen JSON and first API failure retained. No performance, binary-size, token
-ratio or whole-agent gain follows from these finite cases.
-
 <a id="s-outcome-024"></a>
-**S-OUTCOME-024 - Record values beside an ordinary resource.** An internally
-certified pure match site in a resource graph MAY return a validated copyable
-record while at most one ordinary local finalizable owner remains live.
-S026 separately extends only the eligible ordered-duty count. Every live duty
-MUST have no failure policy outside S027's admitted standalone failure-scope
-route. The global owner limit and existing
-scalar sites, including S020 keep/replace support, are unchanged. The caller
-retains value-only scalar/scalar-Result contracts. Scrutinee payloads remain
-scalar except for S033's validated copyable record fields.
-
-Structural shape and permission are distinct. `copyableRecordShape` requires an
-exact declared record, checked width1..256 and no physical owning carrier;
-existing layout validation excludes owning children. This alone is not site
-authority. Mandatory checked ownership metadata must derive the exact eligible
-site from every typed subtree node. Record constructors must resolve as checked
-record calls; field projection must recursively validate its base, so a scalar
-field of an owning product cannot borrow record authority. Actual Source helper
-roots retain scalar parameters except S031 and the original scalar/scalar-Result
-closure except S030's permitted closed result/intermediate values. The default numeric-
-template `checkPure` profile is not widened.
-
-The complete ordered duty state MUST be identical across scrutinee and each
-arm, preserving exact Source identity, nominal/finalizer origins and actual
-producer masks. Raw analysis or mapping-only environments cannot supply a
-certificate. Retained, pending, operand, product, incoming-owner, scoped-policy
-outside S027,
-multi-owner record joins beyond S026 and broader resource-graph outcome-result
-profiles remain excluded; S025 adds a checked copyable outcome result and S026
-separately permits only the already-admitted ordered policy-free duties.
-Existing full vacant record vectors, exact arities, recursive field guards,
-payload snapshots, complete cleanup maps and conservative bounds are reused.
-Selected traps use current cleanup and publish no caller result; settled owners
-cannot be finalized again.
-
-The [example](examples/resource-record-site.vive) and
-[qualification](../../surface/tests/resources/record-match-sites/QUALIFIED.md) preserve four contexts with one real file:
-asymmetric record snapshots, an unselected field trap, Err0 fallback and a
-selected second-field trap. Only actual file callbacks establish close count
-and liveness; Reference supplies modeled values/custody. The old-gate baseline, all-five build, corrected 15-method targeted run and all 72 integration commands pass at their exact pins. The four frozen contexts have 16 Reference / 32 native observations and eight maps; actual cleanup and all eight ELF retirements pass. Original fixture/environment setup failures remain preserved. Full/archive refresh is deferred.
-No parser/Core instruction, public owner/record ABI, provider grant or theorem
-is added. No new full, performance, deployment-size, token or whole-agent claim
-follows from this bounded connector.
-
 <a id="s-outcome-025"></a>
-**S-OUTCOME-025 - Copyable outcome values beside an ordinary resource.** An
-internally certified pure match site MAY return an exact closed copyable Result
-or named outcome while at most one ordinary local finalizable owner remains
-live, with no failure policy outside S027. S026 separately extends only the eligible
-ordered-duty count. This extends only S024's result shape. Existing
-global owner bounds and scalar multi-owner/keep/replace profiles are unchanged.
-The caller retains its value-only scalar/scalar-payload Result contract;
-scrutinee payloads remain scalar except S033; S031 separately extends helper
-value parameters.
-S030 separately admits
-closed aggregate helper results/intermediates; the default template purity
-checker is not widened.
-
-The result MUST have a nonempty declared alternative set, no physical owner or
-private carrier, and total checked tagged width from 1 through 256 words. Every
-field MUST independently be scalar or an already validated closed scalar-leaf
-copyable record with no physical owning carrier and checked positive width at
-most 256. Nested outcome fields and owning children receive no permission.
-Nominal identity is determined by the actual Source declaration, not layout,
-shared carriers or equal tag counts. This structural shape alone is not site
-authority: mandatory internally derived metadata MUST validate every typed node,
-constructor and projected base under the existing S024 certificate.
-
-The complete ordered duty state MUST equal the same entry state after the
-scrutinee and each arm, preserving exact owner identity, Source nominal/finalizer
-origins, actual producer masks and complete cleanup maps. Raw analysis or mapping-
-only environments cannot supply this certificate. Scoped policies outside S027,
-retained or
-pending duties, operand temporaries, owner products, incoming owner boundaries
-and multiple live owners beyond S026 remain outside this compound-result
-extension. The old
-S023 resource-graph refusal uses a keep scope and is not adopted by this ordinary
-policy-free profile. S027 separately adopts only that exact named scope actor,
-with its original bytes and refusal history preserved.
-
-Existing full vacant word-vector joins, exact arities, all-lane assignment,
-constructor order, active-field recursive guards and independent zero inactive
-padding remain mandatory. All arms are checked statically, the scrutinee executes
-once, and only the selected arm executes. Copies retain independent snapshots.
-An ordinary Err0 is data; a selected raw trap publishes no caller result and
-uses existing cleanup. A settled owner cannot be finalized a second time.
-
-The [frozen packet](../../surface/tests/resources/outcome-match-sites/README.md),
-[eight manual histories](../../surface/tests/resources/outcome-match-sites/CASES.json),
-[unchanged adapter](../../surface/tests/resources/outcome-match-sites/OBSERVER.json) and
-[qualification](../../surface/tests/resources/outcome-match-sites/QUALIFIED.md) separate modeled values from actual A-file
-close count and liveness. Scalar wrappers do not observe the internal three-word
-outcome vectors or independently establish padding; those vectors remain manual
-expectations unless separately observed. This adds no grammar, Core instruction,
-provider/effect grant, native compound ABI, ownership profile or theorem beyond
-the exact site permission above, and no performance or whole-agent claim.
-
 <a id="s-outcome-026"></a>
-**S-OUTCOME-026 - Compound sites preserve existing ordered duties.** An S024
-record or S025 copyable-outcome match site MAY preserve the current ordered list
-of already-admitted ordinary local finalizable owners. It MUST NOT reject solely
-because that list contains more than one live duty. The actual enclosing caller's
-owner limit remains mandatory; this rule introduces no global count, new owner
-profile or acquisition permission.
-
-Every duty MUST retain ordinary eligibility: its exact Source resource has its
-declared finalizer, it is local rather than retained/incoming, has no operand-
-temporary custody and carries no failure policy outside S027. The full ordered state MUST
-remain exactly equal after the scrutinee and every arm from the same entry.
-Actual Source nominal/finalizer origins and checked producer masks remain
-binding. Existing mandatory typed-site/every-node/projected-base metadata,
-the scrutinee profile (extended only by S033), caller/helper pure closure,
-structural result shapes
-and finite budgets do not change. Raw/mapping-only metadata, policies outside
-S027, pending
-or retained duties, products, incoming-owner and other excluded profiles gain
-no authority.
-
-Consumption/finalization retains newest-first duty order. An innermost owner
-explicitly settled before the match is absent from the live state at that site;
-normal continuation or selected-trap cleanup MUST NOT settle it again. Existing
-complete cleanup maps, fresh full vectors, exact arities, recursive guards,
-active/inactive outcome rules, snapshots and no-output-on-trap behavior remain.
-No Model, IR, lowerer, grammar, native ABI or provider/effect changes are required
-by this ordered-duty exception.
-
-The [independent packet](../../surface/tests/resources/ordered-compound-sites/README.md),
-[adoption](../../surface/tests/resources/ordered-compound-sites/ADOPTION.json) and
-[qualification](../../surface/tests/resources/ordered-compound-sites/QUALIFIED.md) distinguish record/two-owner,
-Result/three-owner and named-outcome/four-owner actors across twelve full-live or
-innermost-already-settled normal/trap histories. This is not a full shape/depth
-crossproduct. Observable scalar scores plus checked Source/maps establish the
-join route. Final LIFO close traces alone do not distinguish when the join ran.
-Actual callback counts/liveness remain separate from modeled custody; scalar
-wrappers still do not expose complete internal outcome vectors or padding.
-
-Only the exact S024 `two-live-ordinary-record-site` fence and S025
-`TWO-OWNER.json` refusal are adopted additively. Their original bytes, expected
-refusals and receipts remain historical; S027 separately adopts its two exact
-keep-scope actors. Other negative actors remain refused.
-No new theorem, performance, size, token or whole-agent claim follows.
-
 <a id="s-outcome-027"></a>
-**S-OUTCOME-027 - Compound joins in admitted failure scopes.** Existing certified
-record/Result/named-outcome match sites MAY preserve keep/replace duties only
-through the successfully admitted standalone marked FailureScopes profile whose
-module-scope, count and loop-scope flags are false. S028 separately extends
-only the module-scope flag while retaining count/loop denial. S029 separately
-permits only its exact standalone outer count-body context. The compiler MUST carry the
-profile returned for that same original lexical graph from Frontend through
-Pipeline to Ownership. Every other entry route defaults to no permission;
-direct/package checks MUST retain the compound-policy fence without that route.
-This does not widen their pre-existing scalar-scope behavior.
-
-The profile is trusted internal compiler provenance, not an unforgeable token,
-independently validated certificate or formal proof. Internal callers can
-construct its data and MUST NOT attach unrelated metadata to arbitrary units;
-public Source/CLI/provider/package schemas cannot supply it. Actual site authority
-still requires complete checked function/site/types, subtree purity, ordinary
-local finalizable duties, exact nominal errors/finalizer origins/producer masks,
-actual caller owner limit and full ordered sameState after the scrutinee and
-each arm. Complete failure/parent/scope maps MUST be restored between arms and
-checked at the join. No Model, lowerer, Core instruction, ABI or schema changes
-are introduced.
-
-Existing lexical admission remains mandatory: uniform policy within a function,
-private resource declarations, an enclosing exact Result error contract and the
-current no-incoming-owner/complete-propagation rules. Mixed policies, public
-resource graphs, excluded operation units, modular profiles beyond S028 and
-count/loop profiles outside S029 gain no permission. Existing
-retained/pending/operand/product/owning/nested-outcome
-restrictions, scalar scrutinee/caller/helper pure closure, shape/budget checks
-and every-node/projected-base certificate remain unchanged. S030 separately
-admits permitted aggregate helper results/intermediates, and S031 separately
-admits closed copyable value parameters. Non-value aggregate parameters and
-aggregate-result/parameter callers with their own expression match outside S032
-gain no authority.
-
-Ordinary Source error and whole-statement `?` preserve current guarded terminal
-calls in reverse scope order: keep retains the original error; replace updates
-it on each terminal Err, so the last failing outer terminal wins. A malformed
-terminal payload traps before keep may discard it. A duty is consumed before
-its terminal call and MUST NOT be finalized twice. An already-selected raw trap
-uses existing cleanup, attempts remaining finalizers and stays a trap; ignored
-cleanup payloads on that route are not newly guarded. Successful exits still
-require explicit lawful LIFO settlement. Existing complete fresh vectors,
-recursive active-field guards, inactive padding, snapshots and no-publication-on-
-trap behavior remain.
-
-The [frozen design](../../surface/tests/resources/compound-failure-scopes/DESIGN.md),
-[manual cases](../../surface/tests/resources/compound-failure-scopes/CASES.json),
-[adoption](../../surface/tests/resources/compound-failure-scopes/ADOPTION.json) and
-[qualification](../../surface/tests/resources/compound-failure-scopes/QUALIFIED.md) distinguish sixteen record/named histories,
-ordinary errors, terminal `?`, raw selected traps and malformed terminal payloads.
-Only the exact old record `resource-graph-compound-join` and outcome
-`resource-graph-outcome-result` keep actors are adopted; original source/golden
-bytes and refusal receipts stay unchanged. Their unused picked bindings qualify
-admission only; the new actors supply observable aggregate computations.
-Actual finalizer/liveness observations remain distinct from modeled custody,
-and scalar totals do not independently observe full tagged padding. No native
-correctness theorem, performance, token or whole-agent claim follows.
-
 <a id="s-outcome-028"></a>
-**S-OUTCOME-028 - Compound joins in admitted modular failure scopes.** The S027
-route MAY retain its already-admitted marked profile when the original Source
-graph is modular. Only the additional module-scope exclusion is removed; count
-and loop-scope flags MUST still be false for this modular route. S029 grants no
-modular count composition. The same successfully admitted original
-lexical Profile MUST travel through Frontend, Pipeline and Ownership. Direct or
-package routes without it continue to default deny. This trusted internal route
-fact is not an unforgeable token or independently validated certificate.
-
-All existing function/site/type/purity, ordinary finalizable-duty, exact nominal
-error/finalizer/producer-mask, actual caller limit and full ordered sameState
-checks remain mandatory. Whole-graph lexical validation still covers every
-loaded declaration, privacy, uniform policy per function, incoming-owner and
-operation exclusions, complete propagation and current budgets. This grants no
-public owning boundary, imported private-helper access, package artifact route,
-count/loop compound permission or new pending/retained/product/helper profile.
-
-Linked worker resource/finalizer identities MUST remain canonical to their
-actual defining module. A same-spelled root helper or a shared physical carrier
-MUST NOT retarget finalization or imply nominal equivalence. Selected public
-wrapper APIs expose only their closed scalar contracts; private Lease, finalizer,
-record and outcome declarations receive no public authority. Actual source maps
-MUST retain worker origins for its compound sites and private finalizers.
-
-An import boundary creates no second cleanup stack. Existing linked checked
-functions use complete failure/parent/ordered-scope snapshots, guarded ordinary
-Err/terminal `?`, keep/replace precedence and already-trapped raw cleanup.
-Settled duties cannot be finalized again. Frontend graph freshness and whole-
-unit expansion charging remain unchanged. The permission change itself is
-Check-only. A separate lowerer repair MUST recognize a resolved ordinary Err
-constructor by its constructor identity, including a qualified worker.Err, so
-already-admitted modular error returns take their intended cleanup path. This
-restores control behavior rather than granting new scope permission. Model,
-Core instructions, Source grammar, native ABI and provider dependencies do not
-change.
-
-The [proposal](../../surface/tests/resources/modular-compound-scopes/PROPOSAL.md),
-[selected API literals](../../surface/tests/resources/modular-compound-scopes/API-SELECTION.json),
-[route controls](../../surface/tests/resources/modular-compound-scopes/ROUTE-NOTES.md) and
-[qualification](../../surface/tests/resources/modular-compound-scopes/QUALIFIED.md) keep eight inherited manual expectations
-separate from new modular observations. Source-based default/count/loop controls
-must admit their own ordinary controls before candidate refusal is credited;
-they do not supply forged Profiles or qualify loop execution. The root Bool
-`finish` decoy must remain distinct from worker Lease cleanup. Scalar scores
-observe compound use but do not independently expose every inactive padding
-word. Standalone S027 receipts retain their original scope. No theorem,
-performance, size, token or whole-agent result follows.
-
 <a id="s-outcome-029"></a>
-**S-OUTCOME-029 - Compound scopes in an exact outer count body.** A previously
-admitted standalone marked count profile MAY preserve policy-bearing compound
-match sites only inside the actual body of an outermost count statement. The
-same original Profile MUST be marked, use count and loop scope, and not be
-modular. That trusted graph provenance is necessary but insufficient: a separate
-local checking fact MUST start false and become true only for a `.count` body
-entered with no enclosing loop context. These are trusted internal checking
-facts, not unforgeable tokens or formal theorems. No public option creates them;
-direct/package checks without admitted provenance default deny.
-
-This local fact MUST remain independent of the existing iteration-body fact
-that controls acquisition. It is cleared in every count/while header, nested
-count body, count inside while and while inside count. Unrelated while functions,
-sites outside/after the outermost count and nested count endpoints receive no
-permission from graph-wide usesCount. After a nested loop finishes checking, a
-later sibling statement still lexically inside the outermost count body uses
-that enclosing body context and remains eligible. This is an immutable structural
-checking context, not a runtime flag that remains cleared after an inner loop.
-Branches and ordinary statement-match arms inside the eligible body may retain
-its local fact. The S027/S028 non-loop route stays unchanged; this
-rule introduces no general loop capability or modular count composition.
-
-Every existing typed function/site/subtree proof, ordinary local finalizable
-duty check, exact nominal/error/finalizer/producer mask, caller owner limit and
-ordered sameState remains mandatory. Loop headers, backedges, break/continue and
-returns retain their current custody checks and scope budgets. No acquisition,
-owner phase, retained/pending/operand/product/carrier, aggregate-helper or nested-
-outcome permission is added. Pure helpers and caller/scrutinee/result profiles
-remain unchanged. Count endpoints keep their existing once-only evaluation and
-zero-based domain contract; explicit numeric conversion does not authorize a
-compound expression inside an otherwise excluded header.
-
-Existing complete vector snapshots/guards, cleanup maps, selected-arm execution,
-ordinary guarded Err/terminal `?`, keep/replace order and raw-trap cleanup remain.
-Zero iterations, repeated assignment, break/continue and a selected later-lap
-trap MUST preserve the same duties and no double finalization. The local body
-rule changes only checking context: no Model, lowerer, Core instruction, grammar,
-ABI, provider grant or new Profile field is added. Existing terminal-tail
-planning is not a new counted-compound rewrite requirement or proof.
-
-The [proposal](../../surface/tests/resources/count-compound-scopes/PROPOSAL.md),
-[manual cases](../../surface/tests/resources/count-compound-scopes/CASES.json),
-[route notes](../../surface/tests/resources/count-compound-scopes/ROUTE-NOTES.md) and
-[qualification](../../surface/tests/resources/count-compound-scopes/QUALIFIED.md) distinguish sixteen record/named histories
-from static route exclusions. The old modular empty-count/post-outermost-count candidate
-remains negative unchanged; its earlier contrary forecast is corrected additively,
-not adopted. Two endpoint-control Count conversions are fixture repairs, not new
-header permission or runtime-oracle calibration. Scalar scores observe aggregate
-use across iterations, not every internal padding word. Actual callback/liveness
-remains separate from modeled custody. No native theorem, performance, token,
-size or whole-agent result follows.
-
 <a id="s-outcome-030"></a>
-**S-OUTCOME-030 - Pure aggregate-result helpers at resource matches.** An existing
-certified resource expression site MAY call visible pure ordinary Source helpers
-whose exact result or intermediate values are a previously admitted copyable
-record or closed copyable Result/named outcome. Scalars and scalar-payload Result
-remain admitted. Every helper parameter MUST remain scalar with value access
-unless S031's separate closed-value parameter opt-in applies.
-Existing validated scalar-leaf record/outcome shapes, finite widths, nominal
-identity and owner/private-carrier exclusions remain; equal layouts grant no
-type equivalence.
-
-Only the result/intermediate-value predicate of the existing transitive purity
-check is extended for this resource-site call. Ordinary statement bodies, empty
-inferred effects, absence of nonempty effect annotations and transitive rejection
-of external/provider callees remain mandatory. Every checked expression type
-in every reached helper MUST satisfy the supplied closed-value predicate;
-dynamically unselected code cannot hide an effect, external call or wrong value
-contract. This adds neither another purity checker nor a visibility/capability
-shortcut.
-
-The shared purity checker's default MUST remain scalar/scalar-payload Result.
-Numeric template instances and public numeric-scheme preflight keep that default;
-they do not acquire aggregate helpers from this caller-specific extension.
-Generic error wording may describe permitted closed values without changing
-those default semantics or the S_UNSUPPORTED diagnostic class. The resource
-checker supplies the same scalar/record/outcome value-shape union used by its
-actual subtree checks. S031 separately extends only explicitly opted-in value
-parameters; other purity gates and all default parameter rules remain.
-
-The separate enclosing-function fence is unchanged by this rule. Outside S032,
-a function containing its OWN expression match still requires the existing
-scalar/scalar-payload Result caller result and value parameter profile. S032
-separately admits only its private closed whole-body-pure caller headers. Aggregate helpers
-may use existing ordinary constructors, branches and relay returns instead.
-Public/host entry admission and existing aggregate ABI gates remain separate;
-a copyable helper result alone grants no new public/native entry.
-
-Existing site/graph authority, duty policies/counts, exact owner/finalizer/producer
-maps, full ordered sameState and every-node/projected-base checks remain. Complete
-fresh return lanes, selected vector guards, snapshots, cleanup restoration and
-trap publication use existing lowering in both call modes. No Model, lowerer,
-Core instruction, grammar, schema, ABI, provider grant or new owner/phase profile
-is introduced.
-
-The [packet](../../surface/tests/resources/pure-aggregate-helpers/PROPOSAL.md),
-[manual histories](../../surface/tests/resources/pure-aggregate-helpers/CASES.json),
-[effect control correction](../../surface/tests/resources/pure-aggregate-helpers/FENCE-ADOPTION.json),
-[true-default receiver](../../surface/tests/resources/pure-aggregate-helpers/RawDefault.lean) and
-[qualification](../../surface/tests/resources/pure-aggregate-helpers/QUALIFIED.md) distinguish helper-return semantics from
-scalar projection, default checker retention and stronger lexical fences. The
-effectful candidate remains unchanged and refuses at the resource/task lexical
-gate; it does not newly exercise callee-effect traversal. Original failed controls,
-packet bytes and expectations remain preserved. Scalar projections do not prove
-all tagged padding, and no performance, size, token or theorem claim follows.
-
 <a id="s-outcome-031"></a>
-**S-OUTCOME-031 - Closed copyable value parameters in pure helpers.** An existing
-certified resource expression site MAY pass an exact admitted scalar/Result,
-copyable record or closed copyable outcome value to its pure ordinary Source
-helper closure. Parameter shapes use the same existing closed-value predicate as
-S030 results/intermediates. Every actual parsed FunctionDecl parameter MUST have
-value access when this parameter extension is selected. Copyability or physical
-word placement MUST NOT imply view/edit/take or alias authority.
-
-The parameter permission MUST be independent of the result/intermediate
-permission. With no parameter opt-in, the shared purity checker retains exactly
-its scalar parameter predicate, not scalar-payload Result and not the optional
-value predicate. Supplying only S030's admitted result/local-value predicate MUST
-still reject aggregate parameters. Fully omitted numeric-template/public-scheme
-defaults, their diagnostics and existing effects/body/annotation/transitive
-external-provider checks remain unchanged. Only the resource caller supplies
-both independent existing closed-type predicates; no second checker, new type
-shape, generic parameter profile or Ownership-to-Templates dependency is added.
-
-The explicit value-mode guard MUST inspect admitted declaration modes at every
-reached helper. It cannot rely on earlier elaboration: record non-value modes
-may pass that ordinary boundary and still MUST refuse this purity opt-in. Named
-outcome non-value modes may already fail their existing higher elaboration gate;
-that refusal is not new callee-purity coverage. Exact nominal checks and existing
-record/outcome field/width/owner-carrier restrictions remain mandatory.
-
-Composite actuals retain existing value snapshots. Repeating one actual in
-several argument positions or calls MUST NOT alias later whole-value parameter
-reassignment or saved caller locals. A callee may use existing whole-value
-assignment without changing the caller's independent value. No field mutation,
-borrow, move/owner transfer, provider effect or native calling convention is
-introduced. Existing return lanes/guards, selected execution, full cleanup state,
-site/duty/policy/count authority and trap publication remain unchanged.
-
-A function with its OWN expression match retains the existing scalar/
-scalar-payload Result caller fence outside S032. Aggregate-parameter helpers
-in this original profile use ordinary statements, arithmetic, constructors or
-statement matches; S032 separately admits its private closed pure callers. Public/native
-entry and existing aggregate ABI gates remain separate. No Model, lowerer, Core
-instruction, grammar, schema, ABI, provider grant or new owner phase changes.
-
-The [proposal](../../surface/tests/resources/copyable-helper-parameters/PROPOSAL.md),
-[manual histories](../../surface/tests/resources/copyable-helper-parameters/CASES.json),
-[fences](../../surface/tests/resources/copyable-helper-parameters/FENCES.json),
-[conditional adoption](../../surface/tests/resources/copyable-helper-parameters/ADOPTION-PROPOSAL.json) and
-[qualification](../../surface/tests/resources/copyable-helper-parameters/QUALIFIED.md) distinguish snapshot/repeated-actual semantics,
-parameter defaults and value modes. Only S030's exact
-`record-argument-helper-remains-refused` row is eligible for additive adoption
-after its literal pair qualifies; original bytes/refusal history remain. The
-older S030 true-default receiver remains unchanged. Scalar snapshots do not prove
-full outcome padding, and no speed, size, token or theorem claim follows.
-
 <a id="s-outcome-032"></a>
-**S-OUTCOME-032 - Private closed callers with expression matches.** Under the
-existing resource-graph match checker, a private ordinary Source function MAY
-contain its own expression match with closed copyable parameter/result headers.
-The header set is scalar, scalar-payload Result, validated closed record or
-validated closed NAMED outcome. Result with record payload remains outside this
-caller-header extension, even though existing local/return transport can carry
-it elsewhere. Every actual declaration parameter MUST have value access, and
-exact shape/nominal/visibility rules remain mandatory.
-
-Preserve the old scalar header path exactly: scalar/scalar-payload Result result
-and parameters, with its existing value modes. Only a newly admitted non-scalar
-header MUST seed that function itself into the existing whole-body pure closure
-before its expression sites are checked. Its entire body, all intermediate
-types, effects/annotations, parameters/modes and transitive calls must pass the
-same S030/S031 closed-value purity check, even if the helper is unused. An owner
-or provider operation outside the matched subtree cannot hide behind an unused
-private aggregate caller. Do not self-seed or narrow old scalar/Result callers;
-they may still own resources outside their separately certified pure subtree.
-
-Private status MUST come from actual admitted declaration authority. Normal
-linking preserves Source visibility and canonical origins; package linking uses
-the logical member's declared public flag. Omitted pub in implementation text,
-a private generated worker name or internal remapping MUST NOT turn a public
-logical contract into this private permission. This is trusted checked compiler
-state, not an unforgeable internal metadata claim.
-
-Existing site certification and ownership walk still check exact typed nodes,
-constructors/projected bases, the expression-scrutinee profile (extended only
-by S033), ordered
-duties, policies, caller limits, producer/finalizer origins and budgets. This
-rule itself adds no record-payload scrutinee; S033 separately extends that field
-profile. It adds no owning header, public aggregate expression-
-match entry, generic/default, scope/count/loop or provider permission. Numeric
-and public-scheme purity defaults remain unchanged. Bare return-match controls
-already normalize to statement-match returns; no syntax is introduced for them.
-
-The expression join may now feed later ordinary local work in an eligible
-private caller. Saving its complete selected value, overwriting that local and
-returning the saved value MUST preserve independent snapshots. Existing fresh
-vectors, complete return lanes, recursive guards, cleanup state and private call
-transport provide this behavior; no Model, lowerer, Core instruction, grammar,
-ABI or schema change is added.
-
-The [proposal](../../surface/tests/resources/private-match-callers/PROPOSAL.md),
-[manual histories](../../surface/tests/resources/private-match-callers/CASES.json),
-[refusals](../../surface/tests/resources/private-match-callers/FENCES.json),
-[conditional adoptions](../../surface/tests/resources/private-match-callers/ADOPTION-PROPOSAL.json) and
-[qualification](../../surface/tests/resources/private-match-callers/QUALIFIED.md) distinguish true post-join local snapshot
-work from already-normalized return matches. Only the exact old S030 aggregate-
-result caller and S031 aggregate-parameter caller rows are eligible for additive
-adoption after literal-pair qualification; original bytes/codes/receipts remain.
-Public/mode/provider/owner/Result-record and scrutinee exclusions are not adopted.
-Sixteen literal observations do not establish full padding, a native theorem,
-performance, size, token or whole-agent gains.
-
 <a id="s-outcome-033"></a>
-**S-OUTCOME-033 - Closed record payload consumers under live owners.** An existing
-certified resource match expression MAY consume a pure Source-produced Result
-or named outcome whose alternative fields are scalar or validated closed scalar-
-leaf copyable records. A record remains one logical payload, even when it spans
-several words. Every alternative retains exact tag/arity/nominal checks, and
-record payload bindings retain independent whole-value snapshots in their actual
-arm scope. Owning, pending, physical/private-carrier and nested-outcome fields
-gain no permission.
+**S-OUTCOME-016 through S-OUTCOME-033 - Expression matches.** An exhaustive `match` may supply a scalar, record or copyable alternative value. The expected type or a ground arm fixes the common result contract. Arms must agree on the nominal type. Constructor payloads have that arm's lexical scope and are evaluated only after its tag is selected. An expression join preserves the entering duties. A copied result neither transfers an owner nor extends the lifetime of an unrelated loan.
 
-Elaboration, aggregate emission and ownership checks MUST use the same existing
-match-field predicate. It admits scalar fields or a positive checked record
-width at most 256 with no physical owning carrier, in a real resource graph or
-the original map-free resource-free context. An environment containing only
-owner/private-carrier mappings but no actual resources MUST NOT create this
-record permission. Structural eligibility alone is not authority: existing
-internally derived function/site/type/purity and ordered-duty certificates remain
-mandatory, including recursively checked projected bases and exact actual
-producer/finalizer origins and mappings.
+A match may appear beside live resources, in a marked scope, inside an iteration or on an argument path. Helpers may use providers and resource operations if their own contracts and the duty state at the join admit the call. Private callers, public functions and imported helpers use the same rule. Before resuming, a call closes temporary windows and references. Ordinary return arms, traps and Result propagation retain their own cleanup paths. [Expression and record cases](../tests/component/test_record_field_scopes.py)
 
-The complete scrutinee keeps its existing closed outcome shape/width checks and
-canonical tag, active-field and inactive-padding guards. It executes once; only
-the selected arm executes after all arms are statically checked. A selected
-record payload may be projected or passed to an already admitted S031 value
-helper, preserving every lane and caller-independent snapshots. Ordinary Err0
-remains data and selected raw traps retain existing cleanup/no-publication
-behavior. Source/map/scalar observations do not independently reveal every
-inactive padding word or exact helper-call count.
-
-Pure library chains may already return record-bearing Result or named values
-through ordinary statement bodies. This changes only the consumer payload gate,
-not S032 caller headers: a private function with its own expression match still
-cannot use a Result-record header. No record-payload provider ABI, public owner
-entry, numeric/public default, effect/helper closure, policy/count/scope, type
-shape, Model result permission, lowerer, Core instruction, grammar or schema is
-introduced. Shared result admission remains the same; the earlier resource-record
-result path already accepted the same validated record shape.
-
-The [proposal](../../surface/tests/resources/record-payload-consumers/PROPOSAL.md),
-[manual histories](../../surface/tests/resources/record-payload-consumers/CASES.json),
-[refusals](../../surface/tests/resources/record-payload-consumers/FENCES.json) and
-[qualification](../../surface/tests/resources/record-payload-consumers/QUALIFIED.md) separate ordinary statement consumers from
-expression consumers under two ordinary or admitted keep duties. These are new
-actors, not historical refusal adoptions. Effectful candidates retain the stronger
-existing lexical resource/task gate; that is not new callee-effect traversal
-coverage. Actual callbacks/liveness remain distinct from modeled custody. No
-native theorem, performance, size, token or whole-agent result follows.
+[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-016)
 
 <a id="s-infer-007"></a>
 **S-INFER-007 - Numeric predicates with intrinsic Bool results.** An explicit
@@ -4041,9 +1474,7 @@ expected Bool result MUST NOT select a numeric domain, unify T with Bool or
 supply a default. Bare numeric actuals without an exact numeric anchor refuse
 S_INFERENCE. This distinction MUST hold in both ordinary expression checking
 and watched private-signature discovery. Fixed Bool auxiliaries keep their own
-closed cells. Defining declaration plus exact nominal T remains the instance
-key, regardless of returned Bool or auxiliary values, with all existing finite
-request/instance/cloned-node budgets and conflict checks.
+closed cells. The instance key is the defining declaration and exact nominal T. A result or auxiliary value does not affect specialization.
 
 A S-OUTCOME-022 arm-root scan MAY read a predicate's already checked fixed Bool
 result metadata without requesting an instance, checking its body or inferring
@@ -4100,9 +1531,7 @@ context cases remain unchanged; no numeric nominal default is introduced.
 The existing checked closed-auxiliary rules apply unchanged to transported
 definitions. A Bool actual cannot satisfy a numeric binder, a numeric actual
 cannot satisfy intrinsic Bool, and equal bounds cannot merge distinct nominal
-contracts. Bool arguments remain ordinary evaluated values. They MUST NOT create
-new value-based specialization keys: the existing defining-declaration/exact-T
-identity and finite request/instance/node budgets remain authoritative.
+contracts. Bool arguments remain ordinary evaluated values. Values do not modify the specialization key.
 
 Normal parsing/preflight, required authored definition bytes, canonical origin,
 consumer-local instance routing and logical dependency/cache freshness remain
@@ -4130,9 +1559,7 @@ numeric binder, every parameter a value exactly that binder, and a result
 exactly the binder. S-INFER-006 separately extends these inputs with intrinsic
 Bool; S-INFER-007 separately permits a fixed intrinsic Bool predicate result. Zero-parameter definitions retain ordinary exact caller/result
 context inference and do not introduce a nominal default. Each required row MUST contain precisely that
-one definition and its canonical declaring package/module origin. Separate
-ordinary types/members and multiple scheme rows MAY coexist in the interface;
-existing finite budgets apply without a special scheme-count cap.
+one definition and its canonical declaring package/module origin. Several schemes and ordinary members may share an interface.
 
 The authored definition is semantic interface content, not optional optimization
 summary or concrete body publication. Packing without summaries or selected
@@ -4184,7 +1611,7 @@ formal cell MUST still be determined and validated before body inference/default
 The finalizer's own closed result MUST still be scalar Result; the helper result
 extension does not broaden finalization policy. Private nongeneric Source body,
 one explicit view hole, no authored effects, other scalar value inputs, original
-public-name exclusion and readonly/custody/scope/budget checks remain S008's.
+public-name exclusion and read-only, custody and scope checks remain S008's.
 
 The result annotation is required: no mode, public contract or result inference
 is introduced. No AST filling or count-profile authority follows from the resolved
@@ -4221,8 +1648,7 @@ and arbitrary unresolved locals gain no owner inference.
 The original explicit view mode, formal token and omitted-type AST remain intact;
 no annotation is inserted to manufacture parsed-profile authority. In particular,
 S-ITER-004's lexical resource-count gate still requires its explicit resource type.
-Exact Source nominal/finalizer/live-duty identities, ordinary one-owner/signature
-limits, module/scope/budget checks, no alias/reassignment and readonly edit/take
+Exact Source nominal/finalizer/live-duty identities, ordinary owner, signature, module and scope checks, no alias/reassignment and readonly edit/take
 forwarding guards remain. Existing typed calls, reference lifetime/drop and Core
 admission verify the resolved body; inference grants no new resource operation.
 
@@ -4244,7 +1670,7 @@ explicit. Existing inheritance from an explicit interface is unchanged.
 All calls and returns share one monomorphic result identity during the existing
 watched signature discovery. Typed callers, typed operands, independent explicit
 constructors or intrinsic Bool MAY establish the identity, including through
-acyclic private relay calls. Declaration order and branch/call occurrence order
+private relay calls. Declaration order and branch/call occurrence order
 MUST NOT choose a different contract. Ordinary checking MUST validate every use
 and branch against the resolved exact contract; conflicting nominals refuse
 S_TYPE. An unresolved result refuses S_INFERENCE, even for an unused helper.
@@ -4255,8 +1681,7 @@ This discovery precedes the normal checked body pass; it does not add speculativ
 body checking, generic requests or runtime inference. A helper result already
 ground at that point MAY supply S-OUTCOME-022 arm-root evidence. That lexical scan
 still does not infer helper bodies, and a later local use cannot rescue a local
-unanchored literal-only match binding. Existing acyclicity, finite budgets,
-guards, effects, custody, API closure and native entry rules remain unchanged.
+unanchored literal-only match binding. Guards, effects, custody, API closure and native entry rules apply.
 An edit to a private body MUST invalidate its inferred signature and dependent
 checked output even when the public header/API is unchanged.
 
@@ -4294,8 +1719,7 @@ pass(work) -> Result[Value,Error] { return work; }
 ```
 
 The return contract determines `work` above, so a caller can supply a contextual
-constructor. Discovery reaches a fixed point under a hard 64-pass budget; the
-ordinary checker then validates every use, payload, return and custody obligation.
+constructor. Discovery reaches a fixed point. The checker then validates every use, payload, return and custody obligation.
 It adds no runtime metadata and changes no tag/payload transport. The
 [independent inference corpus](../tests/inference/outcomes/README.md) retains the
 explicitly annotated control, source-order cases and historical refusal promotion.
@@ -4306,545 +1730,47 @@ be established before body assignments; replacing an otherwise unknown input
 with a record cannot invent its entry contract. This changes neither public
 scalar ABI nor private word transport and adds no runtime inference metadata.
 
-
 For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper `narrow(n) -> Tiny { return Tiny(n); }` can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.
 
 <a id="s-infer-003"></a>
-**S-INFER-003 — Bounded numeric templates and public Source schemes.** A Source
-function MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
-parameter MUST have an explicit value contract: the binder, Bool or a closed
-declared numeric domain. Its result MUST be exactly the binder except for the
-S-INFER-007 fixed intrinsic Bool predicate profile. The body MUST
-be ordinary pure Source code within the scalar/Result computation profile below.
-Templates MAY be private or canonically public Source definitions. They MUST
-NOT be provider, framed or forwarding declarations and MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
-boundaries receive no permission. Existing signed-domain/profile restrictions
-remain. An unmarked private helper retains S-INFER-001/S-INFER-002 monomorphic
-inference; two incompatible calls do not silently turn it into a template.
+**S-INFER-003 - Numeric value schemes.** A bracketed value-function scheme specializes at requested nominal numeric domains. Keep public scheme declarations separate from concrete functions. A request with the same bounds and a different nominal identity is a different instance. An unused declaration is still checked for visibility, lexical bindings and the scheme's admissible form. Each requested tuple undergoes ordinary type, effect, domain and body checks.
 
-```vive
-max[T](a:T,b:T)->T {
-  if a<b { return b; }
-  return a;
-}
-```
+An instance retains its declaration, substitutions and requesting source site. Its generated name cannot be authored. A public scheme is a source contract. Use a concrete wrapper as a native entry. Signature identity alone cannot authorize reuse after a body edit. A required body in a package archive must match its published contract. Typed `fn` generics use angle brackets under [S-FRAME-002](#s-frame-002).
 
-The binder is lexical, even beside an unrelated domain named `T`; free names
-retain normal module resolution and visibility. Each call MUST allocate its own
-fresh numeric T inference variable, shared only by that occurrence's binder-
-typed argument positions and result context. Closed auxiliary positions MUST
-retain cells anchored to their own exact declared Bool/domain contracts and MUST
-NOT share the T cell. Private input discovery MUST preserve the same distinction.
-Only a closed declared NumericDomain satisfies T; a closed Bool slot does not
-make Bool a NumericDomain. Later ordinary context MAY determine the result.
-Unresolved calls refuse
-S_INFERENCE; incompatible nominals refuse S_TYPE even when bounds are equal.
-There is no implicit conversion, type choice from a body literal or first-call
-specialization. Closed names use ordinary module resolution and visibility:
-unknown closed contracts refuse S_TYPE; known non-scalar auxiliary contracts
-refuse S_UNSUPPORTED. Closed actuals retain exact nominal checks, even when
-bounds coincide. No binder-typed input is required for the original binder-result profile:
-existing zero-argument and result-only schemes remain valid when T is determined.
-A S-INFER-007 Bool result supplies no numeric T context by itself. Actual arguments retain
-ordinary eager source-order evaluation.
+[Earlier infer rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-infer-003)
 
-After caller constraints settle, intern each exact defining-declaration/closed-
-nominal key and check every demanded instance as an ordinary closed body before
-publication. Closed auxiliary contracts are fixed by the declaration and do not
-add per-call instance-key choices. One valid instance MUST NOT mask another invalid body. Repeated
-same-key requests reuse a checked instance but remain separate authored calls.
-This is finite closed instantiation, not a proof for every possible future
-domain. An unused private template refuses because it has no checked closed
-instance. An unused public Source scheme MAY remain explicitly deferred after
-the preflight below; dependent body typing is not universally established.
-Direct ordinary callees MUST have explicit parameter contracts; instantiation
-MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
-callees MUST be checked pure ordinary Source bodies with scalar parameters.
-Intermediate expression types and ordinary helper results MAY additionally be
-`Result[A,B]` when both exact payload contracts are scalar numeric domains or
-Bool. Named sums, records, nested or owning Result payloads and outcome helper
-parameters remain outside this template computation profile. Template parameters and binder/fixed-Bool results remain scalar;
-S-INFER-007 adds no outcome generic signature.
-Reachable bodies MUST have no external provider, framed, host, ownership or task
-effect authority. Empty inferred effects alone MUST NOT excuse an explicit
-nonempty effect annotation. Inspect the complete transitive callee closure,
-including calls in every dynamically unselected match arm.
-
-Public scheme authority MUST come from the canonical public declaration in the
-resolved Source graph, including imported declarations whose local visibility
-flag is hidden. Before admitting an unused public scheme, validate lexical
-formals/locals, assignment targets, duplicate names, branch/loop scopes and
-separate match-arm payload scopes;
-resolve free calls and closed annotations in the defining module; require public
-closure of fixed auxiliary contracts; and check supported scalar/Result shape, purity
-and the original acyclic/depth-limited call graph. An unused definition MUST NOT
-bypass unknown-name/type, visibility, provider or effect checks. This preflight
-MUST NOT invent a representative domain or claim universal dependent typing.
-Every demanded exact instance still undergoes ordinary body, literal/domain,
-effect and call admission. Caller-private numeric domains MAY instantiate a
-public scheme behind a closed concrete wrapper; equal bounds MUST NOT merge
-nominal identities or export the caller-private type as a library contract.
-
-The original resolved callable/template graph MUST be acyclic before expansion
-and satisfy existing depth 12. At most 16 instances per template and 64 across the
-checked graph, 16384 cumulative cloned syntax nodes and 4096 call requests are
-admitted. Charge every match scrutinee, arm expression, arm and payload binding
-toward cloned syntax, including dynamically unselected arms; discover their
-calls and check their lexical scopes as well. Charge each request before
-allocating its cell/evaluating nested actuals, and each instance before
-cloning/checking. Existing emission expansion,
-slot and instruction budgets remain. These are bounded safety policies, not
-measured optima or compile-time guarantees.
-
-Generated names MUST be unspellable as authored identifiers and MUST retain the
-original declaration, binder substitution and requesting function/logical-source-label/sites.
-Inspect adds `template_instance` only for generated closed functions. Structured
-context retains one authored template body under `templates[name]`, with separate
-closed signatures and request provenance; omitted-body selection remains.
-Ordinary non-scheme syntax/inspect JSON keeps its existing shape. Public API
-MUST describe schemes separately from concrete functions: one NumericDomain
-binder, exact parameter/result relationships, fixed closed auxiliaries,
-per-closed-instance checking and Source-only status. Inspect MUST retain checked
-instance origins; public scheme context MAY select its one authored body even
-with zero instances. Private original-template rich-context entry remains closed.
-Original schemes and generated workers MUST NOT become native entries (S_ENTRY).
-Header fingerprints describe headers; complete defining Source/dependency body
-revisions MUST authorize instance reuse and edits. Equal API headers MUST NOT
-authorize stale instance reuse. Concrete wrapper native authority stays unchanged;
-generated code is not authored source. Normal authored-body editing and the bounded private package
-route follow the separate qualifications below; generated clones gain neither
-authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
-provider grant, semantic cross-nominal code sharing or proof is introduced.
-
-The typed local below supplies its already known closed T context after ordinary
-specialization. Its scrutinee has a closed scalar-payload Result contract;
-matching does not infer T from an arm or identify equal-range domains:
-
-```vive
-pick[T](a:T,b:T,flag:Flag)->T {
-  picked:T := match decide(flag) {
-    Ok(value) => a;
-    Err(error) => b;
-  };
-  return picked;
-}
-```
-
-All arms MUST retain exact nominal, tag, arity, constant and scope checking in
-each demanded closed instance. Existing S-OUTCOME-016 selected-arm execution,
-vacant result place and conservative join apply. An unused public scheme still
-has deferred dependent body typing after its lexical/call/purity preflight;
-preflight neither chooses a representative T nor proves every future instance.
-The [complete example](examples/numeric-template-matches.vive),
-[frozen packet](../tests/inference/numeric-template-matches/RECOMMENDATION.md)
-and [qualification guide](../../surface/tests/inference/numeric-template-matches/QUALIFIED.md) retain the bounded extension
-separately from the original template and match-value studies.
-
-At implementation/tools `e0d146031`, the all-five build exits 0 in 48.872473 seconds and 56 focused methods exit 0 (4.158 unittest seconds). At runtime source `5b8a7974d` with the same tools and frozen packet `4fb0b92e7`, all 108 commands exit 0, with 28 Reference and 56 native observations across seven independent histories, both call modes and O0/O2. Sixteen owned executables are retired. Four histories select values; three invalid-input histories qualify existing export guards, not selected-body arithmetic traps. Public zero-instance admission and negative preflight cases are Source checks, not runtime generic proof. A separate fresh full at `5b8a7974d` with compiled `e0d146031` passes 2,946 methods with zero failures/errors/skips: actual test and supervisor exits 0, 368.463 unittest seconds / 371.337999 supervisor seconds. Its per-test ledger is retained. This does not establish the cause of the historical incomplete run under #459, whose original receipt remains unchanged.
-No new Core instruction, generic runtime representation, native entry, ABI,
-provider grant, owning-duty join, native theorem or performance claim follows.
-
-The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
-and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
-without qualifying public compiled-package/interface/archive scheme transport.
-S-INFER-005 separately adopts the self-contained all-T artifact profile, with
-the S-INFER-006 intrinsic Bool input and S-INFER-007 fixed-Bool result
-extensions; other public package scheme closures remain excluded.
-The original private public-boundary refusal and all earlier receipts remain
-historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
-records the additive admission. Qualification remains separate in the
-[reviewed guide](../../surface/tests/inference/public-numeric-schemes/QUALIFIED.md). No qualification counts are supplied by this edition
-preparation; private all-T, auxiliary, arithmetic and effectful-actual evidence
-keeps its original pins and does not automatically qualify public reuse.
-
-The [closed scalar auxiliary packet](../tests/inference/private-numeric-generics/auxiliary/CONTRACT.md)
-adds explicit Bool/numeric-domain value positions without changing the binder,
-result, monomorphic helpers, purity, graph or budgets. Its independent expectations
-were frozen before implementation. Qualification is recorded separately in the
-[auxiliary guide](../../surface/tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md). Existing all-T, arithmetic and effectful-actual
-results retain their original revisions and do not automatically qualify this
-extension. No Core IR, ABI, grant or native-proof change follows.
-
-The [independent packet](../tests/inference/private-numeric-generics/CONTRACT.md)
-and [selected decisions](../tests/inference/private-numeric-generics/DECISIONS.md)
-retain the original forecast. Count/Byte/Twin request three distinct nominal
-instances through six authored calls, four for Byte; this is provenance, not
-machine-call counting. Original Core scalar-provider control refuses S_LIBRARY
-because it lacks the required Result protocol. The [additive control correction](../tests/inference/private-numeric-generics/CORE-CONTROL-CORRECTION.json)
-retains all original files/oracles and adds explicit Result bindings/wrappers;
-no checker is weakened. PhaseA `dc74ca7`/`8ab10` build0/seven focused methods0
-qualify only parsing and deliberate execution refusal. That refusal is separately
-superseded by the complete instance mechanism, preserving its original history.
-
-The first all-five-tool build at `2ccfa9f4b` passes with exit 0 in 285.035348 seconds.
-First focused 17 fails on test-fixture punctuation/logical-source-label
-assumptions; corrected 60 at `fb4066f17` passes with exit 0 in 1.093 unittest seconds.
-Corrected tools `b4275df545fc8ec3cd4b06fa0b1bd64959610aba` build with exit 0 in 69.056237
-seconds. Two request-boundary methods at `1a3a76d22` pass with exit 0 in 0.145 seconds; four
-instance/clone-budget methods at `9d626d663` pass with exit 0 in 0.118 seconds. These finite
-API checks distinguish 16/17 instances per template, 64/65 per graph,
-16384/16416 cloned nodes and4096/4097 requests without emission-budget claims.
-
-The first runtime receiver records five successful child commands, then exits1
-before Reference/native because the corrected Core control's whole-module API
-includes its auxiliary private Code domain. That receipt is preserved. Full
-module APIs differ; the corrected receiver independently checks fifteen actual
-selected-entry contracts equal across the three treatments rather than hiding
-the protocol's extra Source/cost. At `9d626d663ecf0c79ea48c7e43152b4c418f16c2d`
-with tools `b4275df54`, the [qualified evidence](../../docs/research/results/private-numeric-templates-linux-20261117.json)
-passes all 297 commands, 48 Reference/96 native observations. Eight literal
-histories are repeated through three treatments, both call modes and O0/O2;
-these are not 48 new histories. Thirty native cells/sixty executable ELFs are
-retired and absent (941688 logical/983040 allocated bytes). The first new full
-regression passes 2906 methods at that same source revision (503.850 unittest/
-507.850423043 supervised seconds, process exit 0).
-
-Original-template context selection refuses E_ENTRY and callable API selection
-refuses S_ENTRY. The [normal authored-body editor](../tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md)
-separately passes two Source-only methods at `628909f46` with tools `a6741efa`
-(0.118 seconds). Invalid255 fails validation without publication; a valid min
-body updates only authored Source, rejects an old revision, and restores exact
-original bytes/revision. Every demanded instance is revalidated. Generated names
-refuse inspect/apply E_ENTRY and remain non-public API entries. The original
-private template MAY be selected by normal edit.inspect/apply; rich context
-still selects a concrete public function and shows one authored template body.
-No edited-min Reference/native behavior is credited to this editor run.
-
-A scalar package implementation unit MAY contain the same private templates;
-bodyless interface template declarations remain excluded. Public artifact
-definitions require the separate S-INFER-005 profile; broader public template
-signatures remain excluded from this private route. Its
-binder MUST remain lexical through headers, local annotations and conversion
-calls, including beside a global domain of the same spelling. Free names retain
-existing package resolution/privacy. The shared ordinary Pipeline checks each
-closed instance. Private physical workers use an injective Core-safe encoding
-of internal instance identities; this grants no authored identifier or generic
-ABI. Existing concrete public wrappers remain the only exported contracts.
-
-The [private package qualification](../tests/inference/private-numeric-generics/package/QUALIFIED.md)
-uses the additive packet `b513117bdc419025a4e7856d51776fb0524e2e19`.
-First code `dcab1931c` builds all five tools with exit 0 in 77.488262 seconds;
-first focused 19 fails on two invalid `$` physical-worker identifiers. Corrected
-`d07cf02f6065753a176f1b3c3cc90e6023780eca` builds with exit 0 in 10.147651 seconds,
-and corrected 19 passes in 1.179 seconds. Core's identifier policy is retained.
-At `e278385b2e2ddcb9c0ca6f17f56f6728e1724a4f` with tools `d07cf02f6`, the
-[package evidence](../../docs/research/results/private-template-packages-linux-20261117.json)
-passes all 22 commands and 10 Reference observations: cold/warm admission;
-max result 2/min result 0/body restore 2; caller Byte result 255; restored Count input 255 gives ordinary
-`err`/null, followed by valid result 2; global-T shadow gives Count 2/Byte 255; final
-restore result 2. One candidate cache is reused across these edits. Cache statistics
-and interfaces are observational, not a frozen hit-count/schema oracle. Source
-is exactly restored; two owned caches are retired and absent (1690664 logical/
-1695744 allocated bytes).
-
-This package slice qualifies Source/Core/Reference and bounded cache invalidation,
-not native packages, archives or corruption resistance. The standalone full 2906
-remains pinned to `9d626d663`, before these additions and later Core integration;
-there is no fresh full-suite claim. No argument-order/entry-timing observer,
-native overflow matrix, fresh SDK provenance, native refinement, binary-size/
-performance or complete agent-task token ratio is established.
-
-`view` grants read access without custody; `edit` grants exclusive mutation without an implicit ownership transfer; `take` transfers custody. An omitted mode is legal for copy values. A non-copy parameter requires a boundary mode. Ordinary call sites infer the declared mode and MUST NOT repeat a capture or state machine merely to restate a known signature.
-
-In a checked Core library procedure, `val name:word` lets the procedure change its own copy while the caller retains the original word on success or refusal. Surface calls continue to use the declared parameter modes and evaluate their arguments in source order. [Core word inputs](../../core/spec/SPEC.md#vc-007)
-
-Results may name a closed sum or spell a closed row of tagged alternatives:
-
-```vive
-submit(take request: Request)
-    -> Applied(Receipt) | Refused(Request) | Unknown(Pending);
-```
-
-This bodyless sketch denotes an interface requirement. `Refused` returns the original request's custody. `Unknown` returns a recovery obligation. Tags of an anonymous result row are unique, and row compatibility requires the same tags and payload contracts. A named sum remains nominal; identical layouts do not merge its identity with another sum.
-
-`Result[T,E]` is a library sum with `Ok(T)` and `Err(E)`. Postfix `?` unwraps `Ok`; on `Err` it returns the error through a compatible enclosing `Result`, after required scope cleanup. It does not catch traps, discard owners or guess an error conversion. Other outcome rows require exhaustive `match` or a declared library adapter. A wildcard may ignore only payloads that can legally be discarded.
-
-**S-RESULT-001 - Returned scalar alternatives.** The implemented subset accepts `Result[A,B]` return contracts, with each of `A` and `B` either `Bool` or a declared numeric domain. A return MUST construct `Ok(payload)` or `Err(payload)` with exactly one payload matching its arm's nominal contract, forward a call under S-RESULT-002, or return a same-contract local under S-RESULT-004. A constructed payload is evaluated and checked before publishing either output; nonselected branches are not evaluated. A constant contract violation rejects the source; a dynamic violation traps. All ordinary paths MUST return. Constructor spelling is contextual when a complete Result contract is expected by a return, annotated binding, Result assignment or explicitly typed private outcome parameter; existing scalar functions named `Ok` or `Err` keep their ordinary call meaning elsewhere, including inside a payload. The API result is `{"Result":["A","B"]}` and selected API retrieval includes both arm contracts. Changing a body alone does not change that interface fingerprint.
-
-**S-RESULT-002 - Forwarding a scalar Result.** `return helper(args);` MUST call a known function with the identical `Result[A,B]` contract: both arm types match nominally, without widening, renaming or error conversion. Arguments follow ordinary arity and left-to-right evaluation rules. Private helpers may additionally receive copyable outcomes under S-OUTCOME-005 and S-INFER-002; scalar inference is unchanged. The helper's ordinary tag and payload become the caller's return unchanged; an argument or helper trap publishes neither caller output. Forwarding is terminal and participates in the same acyclic call graph and compiler budgets as scalar calls. Public input guards run even when the helper's selected branch does not use that input. Inline and shared lowering have the same observable contract.
-
-```vive
-module example;
-domain Count = 0..10;
-domain Error = 20..21;
-choose(n:Count) -> Result[Count,Error] {
-    if n == 0 { return Err(20); }
-    return Ok(n);
-}
-pub route(n:Count) -> Result[Count,Error] { return choose(n); }
-pub recover(n:Count) -> Count {
-    match choose(n) {
-        Ok(value) => { return value; }
-        Err(_) => { return 0; }
-    }
-}
-```
-
-**S-RESULT-003 - Exhaustive scalar Result matching.** `match helper(args) { Ok(value) => { ... } Err(error) => { ... } }` evaluates a known scalar-Result helper call once and executes only its selected arm. The scrutinee MAY instead name a Result local; it reads that local's current value once. There MUST be exactly one `Ok` and one `Err` arm, in either order. Each pattern has one scalar payload binding, whose nominal type comes from that arm of the Result contract. The arm receives a scalar snapshot: reassigning the matched local inside the arm does not change its bound payload. The binding exists only inside its arm and may shadow an outer name. `_` discards that scalar payload without binding a name; a catch-all arm is outside this subset. All arms are statically checked even when a particular input selects only one.
-
-The match is a statement. An arm may assign an outer scalar or Result binding, return, continue, break or fall through under the ordinary scope and loop rules. A function still requires a return on every ordinary path. Argument evaluation and helper execution retain their trap behavior: a trap does not enter the `Err` arm. The match may appear in scalar-returning or Result-returning functions and obeys the existing call-depth, expansion and source budgets. It introduces no resource cleanup, error conversion or public ABI change.
-
-**S-RESULT-004 - Copyable Result locals.** A local MAY store `Result[A,B]` when both alternatives carry scalar contracts. A helper call or another Result local supplies the complete inferred contract: `saved := helper(n); copy := saved;`. A constructor requires an explicit expected contract, as in `saved:Result[Count,Error] := Err(0);`. The checker MUST NOT invent the unselected payload type from a constructor without context. An ordinary scalar function named `Ok` or `Err` remains a function outside Result constructor context.
-
-Assignment replaces both tag and payload and requires exactly the same nominal alternative contracts. `saved = Ok(n);` uses the existing binding's contract; `saved = saved;` preserves the value. Copying creates an independent value, never an alias to the source binding. A Result local MAY be returned under an identical Result contract or matched repeatedly. A binding is initialized before entering scope; a shadowing initializer sees the outer binding. Existing lexical, return-coverage and loop rules apply. Results cannot be silently lifted from scalars or used as scalar operands/arguments.
-
-```vive
-pub remember(n:Count) -> Result[Count,Error] {
-    result := choose(n);
-    saved := result;
-    result = Err(20);
-    return saved;
-}
-```
-
-The compiler represents these locals with internal tag/payload slots and ordinary Core control flow. Calls and constructors can write directly to destination slots; copying requires no heap allocation, hidden runtime object or new Core instruction. Both zero-valued alternatives remain ordinary values, distinct from traps. This rule applies only to copyable scalar payloads and grants no permission to copy resources.
-
-Core-library outcome-valued parameters, nested payloads and general pattern matching remain unsupported by the development compiler. Explicit public copyable inputs follow S-OUTCOME-006. Resource payloads are restricted to the immediately matched S-OWNER-001/002/003 profiles. Outcome expressions are admitted as complete bindings, assignments, returns, match scrutinees or copyable arguments under S-OUTCOME-005/006; scalar Results may be operands of S-RESULT-005. Scalar helper calls in a payload are supported. Bounded matching does not conflate a returned error with a trap.
-
+<a id="s-result-001"></a>
+<a id="s-result-002"></a>
+<a id="s-result-003"></a>
+<a id="s-result-004"></a>
 <a id="s-result-005"></a>
-**S-RESULT-005 - Exact-error scalar propagation.** For an operand with the complete contract `Result[A,E]`, postfix `?` evaluates that operand once. `Ok(value)` yields a scalar snapshot of `A`. `Err(error)` immediately returns the same error from the containing function, which MUST return `Result[B,E]` with the identical nominal error contract; `A` and `B` may differ. Error zero is an ordinary error. An inlined callee returns to its own continuation, not its caller's enclosing return. A trap bypasses both alternatives and publishes no caller output.
+**S-RESULT-001 through S-RESULT-005 - Results and propagation.** A value function can return `Result[A,E]`. `Ok(value)` and `Err(error)` both complete normally. Each carries the exact declared payload type. A caller may forward an identical Result, match both constructors or bind and copy a copyable result. A trap has its own failure path. A scalar Result uses a tag and payload word. Neither zero nor a false Boolean is an error sentinel.
 
-Postfix propagation binds more tightly than unary `!` and binary operators. Existing left-to-right evaluation and Boolean short circuiting apply; a skipped operand is not evaluated. Calls and typed Result locals provide complete operand contracts. A bare `Ok(...)` or `Err(...)` still needs an explicit matching contract and cannot infer its other payload from `?`. Named sums do not acquire Result behavior from similarly named alternatives. Scalar operands, another `?` on the unwrapped scalar and implicit error conversion reject. This bounded rule adds no resource scope or cleanup. The [independent corpus](../tests/propagation/README.md) and [reference/native evidence](../../docs/spec/results/surface-propagation.json) retain their actual freeze, fixture-correction and replay revisions.
+Postfix `?` evaluates a Result operand once. Success yields the value in the enclosing expression. An error propagates only when its type is identical to the enclosing error type. Marked owners run their individual cleanup policies. An unmarked obligation cannot be discarded. [Result cases](../tests/results/README.md)
+
+[Earlier result rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-result-005)
 
 <a id="s-outcome-001"></a>
-**S-OUTCOME-001 - Closed nominal scalar outcomes.** The implemented subset admits a nonempty declaration such as `sum Outcome { Ok(Data), Read(Data), Cleanup(Data), Both(Data,Data) }`. Alternative names MUST be unique; each carries zero to three payloads, each either Bool or a declared numeric domain. `_` is reserved for discarding individual pattern payloads. Different sum names remain different contracts even when their alternatives and layouts coincide. Generic sums, records, nested outcomes and recursive layouts are outside this profile. Resource payloads have the separate S-OWNER-002/003 direct-match restrictions and are never copyable scalar outcomes. Private copyable outcome parameters are implemented under S-OUTCOME-005; S-INFER-002 allows exact missing input contracts to be inferred.
-
-A helper MUST NOT have the same name as an alternative of its own outcome return type. Such a declaration rejects with `S_DUPLICATE`; the helper must be renamed. This rule also applies to `Ok`/`Err` helpers returning Result and corrects previously accepted source whose meaning could change after adding a binding annotation. Ordinary scalar helpers and domain conversions retain their contextual call meaning.
-
 <a id="s-outcome-002"></a>
-The three-field copyable extension can retain an operation error and two
-independent ordinary finalization errors without encoding absence as an error
-value. Zero remains a valid error payload. The tag distinguishes alternatives;
-all inactive words MUST be zero. Constructors, copies, inferred private inputs,
-assignment and matches preserve the complete resolved field order and nominal
-contracts. A trap in any payload, including the third, publishes no output.
-
-Three is the bounded development support envelope, not a production arity
-commitment. S-OWNER-002/003 still admit only one owner plus at most one scalar per
-alternative: wider owned outcomes MUST reject. The Core-library output bridge
-still binds scalar `Result` payloads. This adds neither simultaneous owners nor
-automatic ordinary finalization, and leaves the existing modeled-trap/Core Fault
-boundary unchanged. The [three-cause corpus](../tests/structured/three-causes/README.md)
-retains all eight ordinary outcome combinations, zero causes, copying, inactive
-words and third-field traps, with [separate replay evidence](../../docs/spec/results/surface-three-causes.json).
-
-**S-OUTCOME-002 - Construction, forwarding and local values.** A constructor requires the expected return contract, an annotated/assigned binding contract or an explicitly typed private parameter contract under S-OUTCOME-005. Its payload count and nominal scalar types MUST match exactly; a nullary alternative is constructed as `Ready()`. An unannotated constructor does not infer its contract from a later use. A helper call or local copy supplies a complete contract. Returning, copying or assigning between distinct sum names rejects without implicit conversion. Copies are independent scalar values, and assignment replaces the complete alternative. Payload expressions evaluate left to right and retain their ordinary constant rejection and dynamic trap behavior. Existing acyclic call, source, expansion and slot budgets apply.
-
 <a id="s-outcome-003"></a>
-**S-OUTCOME-003 - Exhaustive named-outcome matching.** A match evaluates one outcome local or helper call once and handles every declared alternative exactly once, in any arm order. A nullary pattern is `Ready`; a payload pattern such as `Failed(first,last)` MUST contain exactly the declared number of bindings. `_` may discard one scalar payload; no catch-all arm is admitted. Duplicate names within a pattern reject. Each bound payload is an arm-local scalar snapshot and may shadow an outer binding. Mutating the matched value does not change those snapshots or select another arm. Every arm is checked, and ordinary return, scope and loop obligations remain. A trap bypasses the arms.
-
 <a id="s-outcome-004"></a>
-**S-OUTCOME-004 - Callable outcome transport.** A named outcome uses one tag word followed by as many scalar words as its largest alternative. Tags are zero-based declaration indices, and every construction resets inactive payload words to zero. A wholly nullary sum therefore publishes only its tag. Every alternative takes Core's ordinary success exit. A private failure transports a Surface trap without publishing any caller output, including when evaluation of a second payload traps. All output pointers retain Core's distinct, aligned and writable requirements. Outcome-valued standalone entries remain unsupported, while scalar standalone clients may consume an outcome helper.
-
-This is a development callable contract, not a production layout freeze. Named sums add no Core instruction, heap object, Rust wrapper or resource cleanup. Foreign outcome inputs remain unsupported, so valid tags are an internal construction invariant. The [frozen corpus and focused contract](../tests/structured/README.md#focused-paired-spec-input) and [retained replay summary](../../docs/spec/results/surface-structured.json) distinguish the original 624-case oracle, later holdouts, merged-Core replay and declaration-only fix. Their Git bases are not relabeled as this edition's Core pin. The pure `combine` fixture establishes value composition; resource finalization and event order retain their separate policy and tests.
-
 <a id="s-outcome-005"></a>
-**S-OUTCOME-005 - Private copyable outcome parameters.** A private Surface
-function with a body MAY declare an input such as `work:Result[Value,Error]` or
-`report:Report`, where the named outcome has only the scalar payloads admitted
-by S-OUTCOME-001. Its complete exact nominal contract MUST be supplied by an
-annotation or determined under S-INFER-002. Outcome parameters are copy values
-and accept no `view`, `edit` or `take` mode. Explicit public inputs follow
-S-OUTCOME-006. Bodyless Core-library outcome prototypes and nested or resource
-payloads remain outside this profile.
-
-A call evaluates its arguments once, left to right. Before evaluating the next
-argument, it snapshots the complete current tag and payload words of each
-outcome. The helper receives an independent local value: replacing a parameter
-MUST NOT mutate its caller or another parameter, even when the same value is
-passed twice. Constructors receive the corresponding parameter's closed
-contract; arguments are not implicitly lifted or converted. Scalar arguments
-retain their existing inference and guard rules.
-
-```vive
-choose(work:Result[Value,Error], fallback:Result[Value,Error]) -> Result[Value,Error] {
-    match work {
-        Ok(_) => { return work; }
-        Err(_) => { return fallback; }
-    }
-}
-```
-
-Parameter locals support the same exact-contract assignment, matching, return
-and scalar Result propagation as other copyable values. A helper's `?` returns
-from that helper only. A trap retains the containing caller's trap continuation;
-when S-OWNER-001 has a live owner, its selected modeled-trap finalizer still runs
-exactly once. Passing an outcome grants no custody or cleanup authority, and
-ordinary finalization/error combination stays explicit.
-
-Inlining copies the value into private slots; shared lowering flattens each
-value into its tag and payload word inputs in argument order. Both forms use
-existing Core instructions and admission. Public input transport, selected API
-fingerprints and source/slot/expansion budgets are unchanged. The
-[independent corpus and later holdouts](../tests/parameters/README.md) and
-[recorded full-flow evidence](../../docs/spec/results/surface-parameters.json)
-cover both strategies, helper isolation and the unchanged owner-policy oracle.
-They establish neither general native correctness nor the token-efficiency gate.
-
 <a id="s-outcome-006"></a>
-**S-OUTCOME-006 - Public copyable outcome inputs.** An ordinary public Surface
-function MAY take explicitly annotated scalar-payload Results or closed named
-sums. S-MODULE-002 requires public payload domains and public sum declarations
-at module boundaries. Equal payload ranges or layouts MUST NOT erase nominal
-identity. Value copies, parameter replacement, left-to-right argument snapshots
-and exact contracts follow S-OUTCOME-005. No owner, nested outcome, access mode,
-public input inference or Core-library outcome parameter is admitted by this rule.
-
-A callable export flattens inputs in parameter declaration order. Scalars occupy
-one word; an outcome occupies its declaration-order tag followed by enough words
-for its largest alternative. Result uses tag 0 for Ok and 1 for Err, with one
-payload word. A wholly nullary sum occupies one tag word. Each input MUST validate
-before the function body executes, even when the body ignores it: the tag is in
-range, each active payload satisfies its exact numeric domain or Bool 0/1, and
-every inactive padding word is zero. Invalid input is a trap, not an ordinary
-Err; no caller output is published. Error zero remains an error. Existing output
-ordering, zero inactive output words and scalar-only signatures are unchanged.
-
-`check`, `api` and both `emit-core-export` call strategies admit these contracts.
-Standalone `emit-core`, `run` and `build` MUST reject an outcome-bearing input or
-result with S_UNSUPPORTED. They do not implicitly flatten a JSON value. Public
-API parameter types use the existing vocabulary: scalar/named types by name,
-Result as its structured pair of payload contracts. Complete and selected APIs
-MUST include input-only sum definitions and required payload domains, excluding
-unrelated private/imported definitions. Alternative order affects the fingerprint
-and transport; body edits may preserve the API while changing source revisions.
-S-MODULE-004 forwarding can leave these outcome arguments unbound.
-
-The [independent contract and corpus](../tests/public-outcomes/README.md) retain
-79 cases frozen before implementation, four specific historical promotions and
-two later valid promotion holdouts. At `8e9c8718`, with Core tools from `06a1e940`,
-Clang/GCC each pass 182 Reference and 546 native observations, eleven source
-refusals, three standalone refusals and six admitted mutation controls. All 56
-sanitizer execution batch logs are empty. Initial failed attempts and the
-independently justified promotion correction remain distinct in the
-[retained evidence](../../docs/spec/results/surface-public-outcomes.json).
-This is finite word-boundary evidence, not public resource custody, a compiler
-proof, a native proof or a token-efficiency result.
-
 <a id="s-outcome-007"></a>
-**S-OUTCOME-007 - Refutable scalar local bindings.** The development profile
-admits `Ok(n) := helper() else { return Err(0); }`. The selected alternative
-MUST belong to the RHS's independently closed Result or named-sum contract,
-with at least two alternatives. All payloads of every alternative MUST be
-numeric domains or Bool. Flat unqualified patterns bind exact-arity names or
-`_`; a nullary pattern uses its bare tag. There is no semicolon after the block.
-Without `else`, `name := expression;` retains its ordinary binding meaning.
+**S-OUTCOME-001 through S-OUTCOME-007 - Closed alternatives and refutable patterns.** A nominal `sum` has an ordered nonempty set of distinct cases. Each case has an ordered payload that can be empty. The expected type determines the constructor. A helper must not share the name of an alternative of its own outcome result. Qualified calls still select their declared target. Construction evaluates payloads in source order. A trap while evaluating any payload publishes no result.
 
-Evaluate the RHS once using existing snapshots, traps and produced-alternative
-payload guards. Validate discarded and mismatching produced payloads too; do
-not inspect other alternatives' vacant fields. A mismatch executes the explicit
-else policy. This adds no implicit error conversion and does not broaden `?`.
-RHS and else see the prebinding environment. Successful names enter the same
-enclosing lexical block afterward, with ordinary duplicate, shadowing, assignment
-and lifetime rules. They are unavailable in their own RHS/else unless an outer
-binding already supplies that name. Discards create no binding.
+A copied outcome preserves the selected tag and payload independently of later assignment. An ordinary match inspects its operand once and handles each alternative exactly once, in any order. The pattern binds the exact number of fields. Each binding is local to its arm. A refutable local such as `Ok(n) := helper() else { return Err(0); }` binds only the successful pattern. The other path must leave the continuation by returning or transferring control to an enclosing loop. An underscore can ignore a copyable field.
 
-Every else path MUST structurally return or use valid enclosing-loop break or
-continue. Exhaustive if/match paths may establish this; fallthrough and an
-apparently infinite loop do not. Otherwise reject with S_CONTROL. Normalize
-checked bindings to existing matches with one continuing selected arm; fresh raw
-fallback clones use a cumulative 8192 syntax-node budget before allocation.
-Nested expansion does not reset that budget. Oversize/deep expressions reject
-with S_LIMIT rather than escaping as an implementation recursion error.
+At a value-function export, a tag is its zero-based declaration index. The tag is followed by enough words for the widest payload. An all-nullary sum needs only a tag. The caller must supply valid active leaves and zero inactive padding. Output staging and the same nominal field layout apply on the way out. Public inputs use explicit contracts. A private input can use exact monomorphic inference. [Alternative examples](../tests/structured/README.md)
 
-Owner payloads (S_RESOURCE), VariantCall-backed outcomes (S_UNSUPPORTED),
-and one-alternative sums (S_MATCH) remain excluded. Separate unmarked scalar
-pattern helpers MAY coexist with resource-scope functions. Preserve their
-qualified raw syntax before private scope preparation; then recheck the entire
-program with fresh ordinary binding/type state. Retained-owner and ambient
-custody duties still apply.
-
-A root-defined function MAY combine one scalar Result pattern with one private
-`using` acquisition:
-
-```vive
-using keep h := open_reader();
-Ok(v) := read_reader(h) else { return Err(0); }
-done := close_reader(h)?;
-return Ok(v);
-```
-
-The calls retain their declared acquisition, read and consuming-finalizer
-contracts. The fallback explicitly maps the read error to0; keep/replace still
-controls a subsequent cleanup refusal. Both statements MUST occur directly in the function's
-authored block, with the pattern after the marker. Scalar and fallible prefixes,
-retained Result locals, either Result tag, discarded payloads and successful
-fallback recovery after explicitly consuming the owner are admitted. A typed
-explicit consuming operation in the prefix rejects with S_SCOPE at that call,
-including a conditional consume followed by return. A typed taking/transition
-pattern RHS also remains outside the retained-call slice. Newly mixed functions admit
-at most one simultaneously live Source owner; this is not a total-acquisition
-limit or a restriction on existing nonmixed functions. Calls to typed
-owner-producing helpers while an owner is live are outside this slice. Ordinary
-type and custody failures retain precedence over new profile restrictions.
-
-Newly mixed functions exclude named sums, loops, imported mixed bodies and
-explicit Core targets/instances. Existing view/host/pending-resource exclusions
-remain. Before-marker and nested-block patterns reject at their pattern tags;
-a second pattern rejects at its tag. These are initial admission limits, not
-permanent S0 restrictions. No ordinary error may be converted into successful
-admission by the private planning phase.
-
-Capture pattern identity within the actual parsed program. After ordinary
-private checking, rebuild the actual immediate list's remaining continuation
-exactly once inside the selected ordinary match arm. Preserve original name,
-duplicate and constructor rules before moving that tail. Final admission MUST
-reconstruct fresh ordinary syntax and re-run full custody without the planner's
-prospective failure callback. Do not retain private Binding/Type state.
-
-Count raw syntax of every pattern-bearing function cumulatively before any
-helper snapshot allocation: more than 8192 nodes rejects with S_LIMIT. Snapshot
-only unmarked helpers. The final shared 8192-node scope budget charges their
-privately normalized nodes and all reconstructed mixed continuations/cleanup;
-restoring smaller raw syntax MUST NOT bypass it. The independent pattern budget
-above remains. Exact admitted8192/refused8193 controls and preserved older
-cumulative controls are in the [same-function packet](../tests/pattern-in-scope/README.md).
-This adds no Core instruction, carrier, cleanup policy, ABI or native theorem.
-
-Source-only component coverage uses retained controlled provider declarations.
-Real provider admission, Reference/native histories, normal CLI/editor behavior
-and complete-agent efficiency remain separate gates. Owning-variant/transition
-closure tests are explicitly typed-metadata controls, not matched native proof.
-
-The [frozen trial](../tests/pattern-bindings/CONTRACT.md) and its separate setup
-correction retain original failures and exact expectations. The [finite replay](../../docs/research/results/surface-pattern-bindings/summary.json)
-passes 43 literal histories through candidate/control and inline/shared: 172
-Reference/344 native observations, eight builds. All 28 Source refusals and four
-admission controls pass; a separate four-provider replay closes the original
-fixture-guard gap without relabeling the original run. Final Python regressions
-pass 1459 tests. Produced-provider, observable call-count, complete tool/edit and
-fair-cost gates remain open. The [small example](examples/pattern-bindings.vive)
-is source-checked; it is not an additional runtime cohort.
-No production syntax freeze, runtime-overhead or token-efficiency win follows.
-
-The separate [composition contract](../tests/pattern-scope-composition/CONTRACT.md)
-was frozen at `bae5e3e6d` before implementation. Its explicit migration adopts the
-old unrelated-function example; the original rejection packet and receipts stay
-unchanged. Source-only regressions pass, including ordinary custody, imported
-constructor identity and both shared budget boundaries. The separate normal
-[composition replay](../tests/pattern-scope-composition/results/summary.json) at
-`7c1d1be3e` passes 809 actors, 102 Reference and 204 native observations; all 52
-binaries are retired. Its independent saved reader passes both Python modes and
-nine corruption groups per mode. All 2287 runtime evidence members standard-restore
-with exact bytes/modes. These are informed finite checks, including actual Reader
-and explicitly selected WordGroup providers. The separate
-[followup gates](../tests/pattern-scope-composition/results/followups-summary.json)
-at `28c6c4f13` pass 157 optimized-product commands and 58 normal CLI/edit commands
-per Python mode. Complete Core/maps, snapshots and C permit historical runtime
-reuse; those comparisons add no new native observations. A separate run at
-`ce8f67934` adds ten Reference/14 native module/actual-edited-file observations
-and retires six outputs. Normal Source execution, saved-reader optimization,
-optimized products and these new finite runtime observations remain distinct.
-The earlier scalar replay is not relabeled as evidence for this combination.
-
-Core accepts a final standalone `?` on a fallible instruction. It returns the declared `err` slot context without synthesizing cleanup; that context must already meet the procedure's return obligations. This Core shorthand does not implement Surface's `Result` operation or its scope cleanup. Surface postfix `?` is separately implemented by S-RESULT-005; resource cleanup and the broader outcome connector remain pending.
-
-A frontend that emits a direct Core call can rely on Core omitting an unreachable ordinary refusal edge when the resolved nonempty local body contains no `return err`. Byte-window preflight can still refuse before entry, and a modeled fault still unwinds. Surface Result tags and declared outcome contexts keep their existing meaning. [Core outcome rule](../../core/spec/SPEC.md#vc-003)
+[Earlier outcome rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-outcome-001)
 
 ## Ownership and finalization
 
 <a id="vc-004"></a>
 ### VC-004 - Custody survives every path
+
+A continuing path must agree with its peers about the live duties. A loop can acquire and finish fresh duties in its body. A loop back edge or expression-match join preserves the entering duties. Postfix Result propagation requires the enclosing Result's exact error type. Its error edge runs marked keep/replace cleanup from the innermost duty outward, using the state **after** the operand returns. It releases active residents before cleanup and cannot abandon an unmarked duty. A trap, including an out-of-range provider value, is distinct from a returned error. [Composition cases](../../surface/tests/modules/composition/entry.vive)
 
 Each live non-copy obligation has one accountable owner. A move changes that owner without changing the resource's identity. A supported return must finalize through an admitted transition, transfer responsibility or return an owned retry/pending value. The checker MUST reject an abandoned obligation; losing a variable or reclaiming memory is not evidence that an external operation completed.
 
@@ -4854,250 +1780,20 @@ Cleanup follows dependencies. Reverse acquisition order is the ordinary nested c
 below requires an explicit `keep` or `replace` policy and omits the acquisition
 `?`; the general spelling in this paragraph remains a candidate.
 
-
-<a id="s-loan-007"></a>
-**S-LOAN-007 - Copied numeric query references at resident calls.** A private
-registered resident producer MAY adapt at most one additional explicit numeric
-Source value parameter to an actual retained readonly Core ref<word> input.
-Its exact formal name and physical index MUST agree with normal checked input
-mapping. Intrinsic Bool, inferred, record, host, resource and non-value inputs do not
-qualify. The genuine closed-word frame MUST retain every input on both ordinary
-exits without input loans; other inputs remain the one exact parent reference
-and previously admitted scalar words. The fresh success-only ref<word> result
-MUST borrow solely from that original parent, never the query snapshot, an
-alternative origin or a paired origin. All existing role, module/finalizer,
-producer, call/binder, parent-duty and live-arm certificates remain mandatory.
-
-After ordinary Source argument evaluation and guards, lowering MUST copy the
-numeric value into an independent temporary word home and open ref.local over
-that home. It MUST NOT borrow the caller's scalar binding directly. On BOTH
-ordinary Core exits it MUST drop the temporary query reference and then its
-word home BEFORE entering either Source arm or running its guards. The result
-remains live only because its checked origin is the owner. Existing resident-
-then-owner-adapter closure/cleanup follows unchanged. Complete emitted Core
-admission remains mandatory; dropping a word home while its query reference is
-live MUST refuse. No query reference or home is exposed as a Source value.
-
-CallPlan.wordViews records only this checked physical input index and defaults
-to empty; inquiry omits it when empty, preserving existing plan output. This is
-not Source address syntax, a general reference conversion, mutable/escaping
-borrow, resource/helper/purity/loop permission, or a Core/native ABI change.
-Arbitrary provider-internal hard faults remain at the existing checked Core and
-trusted native boundary; ordinary-edge cleanup is not a general fault-unwinding
-theorem.
-
-The ordinary std.hashmap module MAY use this adapter privately for map_get[word,
-word] behind public get(view map:Map,key:Key)->Result[Value,Empty]. Empty is an
-exact singleton domain; returned Value is copied through existing certified
-resident-return rules. The [qualification](../../surface/tests/resources/scalar-reference-residents/QUALIFIED.md) reuses five exact old
-hash-map case/input/output objects with zero new histories. Additional empty,
-present, missing/MAX, duplicate-value and scalar-snapshot assertions are new
-observations within those histories, not a new independent output corpus.
-The earlier five-operation library and failed/malformed controls retain their
-original pins. No arbitrary key-family or native lifetime proof follows.
-
-<a id="s-loan-006"></a>
-**S-LOAN-006 - Copied scalar-leaf record returns.** S005's certified retained-view
-return result MAY also be a validated closed Source record, including nested
-records with scalar/Bool leaves, nonzero flattened width at most 256 and no physical
-Core carrier. The existing copyableRecordShape predicate supplies this shape;
-exact nominal/site/parent/custody certificates and the complete word snapshot,
-Aggregate.guardValue, resident/adapter closure and publication ordering stay S005's.
-This is a Model result-predicate extension, not new lowering or an output ABI.
-Result/outcome record payloads, nested outcomes, owning/borrowed/host/view leaves
-and all other S005 parent/control/escape restrictions remain excluded.
-
-The [record qualification](../../surface/tests/resources/resident-record-returns/QUALIFIED.md) has five NEW record-output behaviors:
-three numeric input tuples overlap earlier scalar guards, two nested-mode tuples
-are new, and zero old case/output objects are reused. Every returned field is
-observed after parent replacement/get. Only the earlier S005 direct record-result
-negative is adopted; other fences and frozen vendors retain their original scope.
-No Core/ABI, general loan, performance or native lifetime theorem follows.
-
-<a id="s-loan-005"></a>
-**S-LOAN-005 - Certified copied returns from retained resident arms.** A value
-return inside a lexical resident Ok arm MAY terminate its function only with a
-checked certificate for that exact return statement, active producer/role/binder,
-parent DutyId and result type. The sole live parent MUST be ordinary, finalized,
-policy-free, non-temporary and retained from the original explicitly typed view
-formal; its custody MUST equal the expected function return state. The complete
-return expression MUST have the checked function result type. Scalar domains,
-Bool and nonempty flat scalar-payload Result/named sums qualify. S-LOAN-006
-separately admits validated scalar-leaf records; record payloads inside outcomes,
-nested outcomes, owners/residents, host/view or borrowed results stay excluded.
-
-The return evaluator MUST NOT forward caller publication destinations into the
-expression. It MUST evaluate the selected expression, snapshot the complete word
-vector into independent homes and apply all ordinary tag/payload/domain/padding
-guards while the resident and adapter are still live. Only after those operations
-succeed may it drop resident, drop adapter, restore outer cleanup state and
-publish the copied value. A selected guard/arithmetic trap still closes resident
-then adapter before existing owning-caller cleanup. An unselected return branch
-executes none of its expressions or guards. No reference carrier is returned.
-
-A conditional return closes only its returning path. A sibling fallthrough path
-MUST retain its live resident cleanup context and close references at ordinary
-arm completion. The match falls through exactly when its Ok or Err arm falls
-through; a terminated arm must not manufacture fallthrough or duplicate drops.
-Producer Err still drops only the adapter before its ordinary arm. Other
-restrictions remain: no bare return, break/continue, propagation, loop inside the
-live arm, using, resource calls, acquisition/tasks or nested loans. Existing outer
-while/count permissions are not broadened. Local-owned/edit/pending parents,
-inferred view annotations, resident copy/store/pass/escape and public/native loan
-ABI remain excluded even if a return value is scalar.
-
-The [copied-return qualification](../../surface/tests/resources/resident-copied-returns/QUALIFIED.md) separates eight exact reused
-production-find inputs (zero new main histories) from three NEW guard boundaries:
-selected valid 7, unselected invalid 8 and selected invalid 8 trap. Public find/
-Search/get and provider mappings remain unchanged. Only the prior conditional
-retained-view return refusals in while/count cohorts are intentionally adopted;
-the local-owned-parent return refusal and frozen predecessor vendors remain.
-No result/mode/public inference, generic borrowing, Core language/ABI, performance/
-size/token or native lifetime theorem is introduced.
-
-<a id="s-loan-004"></a>
-**S-LOAN-004 - Resident reads in an outer readonly count body.** The direct
-registered match admitted by S003 MAY also occur in the BODY of an outermost
-`for index in 0..limit` loop over the same exact original explicitly typed view
-formal. The parent MUST remain the sole ordinary, policy-free, non-temporary
-retained duty, with current custody equal to the loop's checked entry state.
-Existing catalog/producer, Source family/finalizer/module, call/binder and parent
-DutyId checks remain mandatory. This intentionally adopts the earlier count-body
-refusal; the original while cohort and refused receipt keep their own history.
-
-S-ITER-001's immutable cursor, exact endpoint/index nominal, once-only endpoint
-snapshot, half-open visit order and dedicated latch remain unchanged. The bound
-is not inferred to equal collection length. A reached producer refusal closes
-its adapter before ordinary scalar prefix return; a selected range guard remains
-selected per iteration. No future element is prechecked because count is used.
-Source call snapshots still protect the immutable cursor from Core scalar slots.
-
-Only the outer count BODY gains this direct-site route. Headers, nested bodies,
-edit/local-owned parents, inferred annotations, extra owners and broader count
-resource profiles remain excluded. The original live Ok arm falls through; S-LOAN-005 separately permits a
-certified copied-value return. Loops, other control transfers, propagation,
-using, resource calls, acquisition/tasks and nested loan remain excluded. Resident then adapter MUST end before later scalar work or backedge.
-No resident becomes a loop-carried value; trap cleanup retains S001/S003 order.
-
-The [count qualification](../../surface/tests/resources/resident-word-count/QUALIFIED.md) reuses all eight exact S003 case objects
-and byte-identical root callers: eight reused, zero new independent histories.
-Only scan's local index/while/manual increment changes to count syntax. The old
-copied-control literal failure and its separate all-word snapshot correction
-remain historical; neither is relabeled as this admission change. No Core,
-lowerer, ABI, iterator/escaping/generic/public loan, termination, performance/
-size/token or native-lifetime theorem is introduced.
-
-<a id="s-loan-003"></a>
-**S-LOAN-003 - Repeated residents in an outer readonly while body.** S001/S002's
-direct registered resident match MAY occur in the BODY of an outermost while
-loop when its sole live parent is an ordinary, policy-free, non-temporary retained
-duty belonging to the exact original explicitly typed Source view formal. Other
-inputs retain the existing scalar restrictions. The current duty state MUST match
-the loop's checked entry state. Actual catalog/producer, Source family/finalizer,
-module, call/binder and parent DutyId checks remain unchanged.
-
-This original while profile grants no direct resident-site permission in a
-loop header, nested loop body, count body, edit-formal or locally owned-parent
-loop. S-LOAN-004 separately admits the same retained parent in an outer count BODY. It does not infer an
-annotation or broaden count-profile authority. The immutable outer body context
-resumes after a nested scalar loop ends: a later outer-body match is distinct
-from a match inside that nested body.
-
-Each original resident Ok arm MUST fall through except for S-LOAN-005's
-certified copied-value return. Loops, bare return, break/continue, propagation,
-using, resource call, acquisition/task and nested loan remain excluded. Numeric copies/guards and scalar branches remain S001's. Normal resident
-and adapter drops MUST precede subsequent loop work and every backedge. Producer
-Err closes only the adapter before its ordinary arm; a scan may then return a
-scalar prefix outside any live resident. Inside-arm trap settlement still closes
-resident/adapter before propagating to the owning caller's existing cleanup.
-No resident or borrowed descriptor is loop-carried, copied, stored, passed or
-returned. Complete emitted Core must check vacancy and parent lifetime per edge.
-
-The [scan qualification](../../surface/tests/resources/resident-word-loops/QUALIFIED.md) has eight NEW independent contexts;
-it does not relabel the earlier snapshot/module cases. The view helper returns
-Result[Value,Value] for sum/prefix, and the caller may mutate only after it returns.
-Third-iteration guard failure occurs after two completed loan lifetimes, not an
-upfront check of all elements. No new Core/lowerer/ABI, iterator/escaping/generic
-loan, broad loop grant, termination, performance/size/token or native lifetime
-proof follows.
-
-<a id="s-loan-002"></a>
-**S-LOAN-002 - Module-private residents behind public copying wrappers.** A Source
-library MAY keep S001's raw Cell role and explicit vector_get[word] producer
-private while exposing an ordinary public copying helper over its exact opaque
-Vector contract. A wrapper may accept a retained view Vector and scalar inputs,
-copy resident.value through explicit numeric conversions inside the direct
-Ok arm, then return its scalar Result after closure. S-LOAN-005 separately permits
-certified copied returns from a retained-view arm, closing references first. The
-caller retains its owner and may mutate it only after the helper returns. No
-Cell, producer or borrowed descriptor becomes part of the public contract.
-
-Syntax-qualified private resident declarations MAY be provisionally deferred past
-Resolve contract/duty-import checks and separated from ordinary/pending module
-resource facts. This is not admission: actual catalog-backed producer registration,
-exact Source family/finalizer/module authority, call/binder certificate and parent
-DutyId MUST still validate before execution/lowering. A private raw resource with
-no valid resident registration remains subject to the ordinary pending rules.
-Missing authority, unrelated declaration shapes or seeded/cache flags MUST NOT
-supply that validation. Public Cell or public borrowed-result interfaces remain
-excluded; an importing caller cannot bind another module's private producer.
-
-All S001 live-arm, readonly, escape and ordered-drop restrictions remain. Normal
-helper closure drops resident then adapter before return; a trap inside the
-helper closes its resident/adapter before propagating to the owning caller's
-existing parent cleanup. Producer Err closes only its adapter before the
-ordinary Err arm. The existing retained incoming-duty classifier and concrete
-Core graph perform this work without new ownership, lowerer or Core operations.
-
-The [module qualification](../../surface/tests/resources/resident-word-modules/QUALIFIED.md) reuses the exact eight original
-lifetime case objects: zero new independent contexts. Module/retained-helper
-observations and cross-call inside-guard traps keep their own pins; S001's local
-controls remain unchanged. S-LOAN-003 separately admits repeated direct matches in an outer retained-view
-while BODY, with no resident live across a backedge. This module extension adds
-no package/nested/public-loan/native Cell ABI, owner/pending authority, general
-borrowing, performance/size/token or native lifetime theorem.
-
 <a id="s-loan-001"></a>
-**S-LOAN-001 - Lexical resident word loans.** The original standalone local
-finalized Vector profile MAY declare a private raw Cell and a private explicit vector_get[word]
-producer selecting it. The checker MUST register a separate resident role and
-checked producer plan; Cell does not become an ordinary owner, pending operation
-or public borrowed-value type. Registration MUST preserve the defining module,
-exact Source resource/finalizer identities and actual checked reference origins.
-No ordinary ownerType, pending, resolver or module-authority rule is relaxed by
-this standalone profile. S-LOAN-002 separately provides narrow syntax deferral
-followed by mandatory catalog registration for a module-private resident role.
+<a id="s-loan-002"></a>
+<a id="s-loan-003"></a>
+<a id="s-loan-004"></a>
+<a id="s-loan-005"></a>
+<a id="s-loan-006"></a>
+<a id="s-loan-007"></a>
+**S-LOAN-001 through S-LOAN-007 - Lexical resident loans.** A registered producer in a direct match lends a resident through the exact retained parent reference named by the provider result origin. The success binder refers to that lexical parent binding, even under shadowing. A numeric query can be supplied through its own call-scoped snapshot. A resident word such as `cell.value` is copied through an explicit checked domain conversion. The resident handle itself cannot be copied, stored or returned. A public copying wrapper may hide the private resident type and its provider.
 
-Only a direct immediately matched registered producer call qualifies. Its
-Ok(cell) binder MUST have the exact call/binder certificate and parent DutyId.
-The original selected Ok arm MUST fall through; S-LOAN-005 adds only its certified
-retained-view copied-return exception. It MAY use branches/scalar work and the
-intrinsic cell.value projection through an immediate explicit numeric-domain
-conversion, including repeated independent scalar copies and selected guards.
-Loops, bare return, uncertified return, break/continue, propagation, using,
-tasks, acquisition, nested loans and resource calls remain excluded while the
-resident is live. The cell cannot be
-copied, stored, returned, passed, exposed publicly or transported through native
-entry ABI. A borrowed projection is not a general Source record/host field.
+Other parents and existing owners can coexist. The borrowed parent cannot be edited or taken. While a resident is live, a pre-existing duty cannot be transferred and a new marked-ownership or task scope cannot begin. An arm may nest matches and loops. A break or continue ends the loans opened since entry to the target loop. Loans enclosing that loop remain live.
 
-On successful arm completion, lowering MUST drop the resident reference, then its
-parent adapter, before allowing parent mutation or finalization. A trap inside
-the arm MUST perform resident drop, adapter drop and only then the original
-parent trap cleanup. On producer Err no resident exists: drop only the adapter
-before the ordinary Err arm resumes. Scalar copies retain their snapshots after
-closure and are independent of later parent replacement. Complete emitted Core
-MUST admit the actual reference/parent graph; the certificate routes this bounded
-Source permission and is not an end-to-end native lifetime proof.
+On ordinary arm completion release the resident before the parent adapter. On producer refusal there is no resident to release. A return snapshots and guards its complete copyable result, closes active resident and adapter pairs in reverse order and publishes only that snapshot. Result propagation first closes residents, then applies the marked-owner policies. Unmarked duties cannot be abandoned. A trap unwinds the loans before enclosing cleanup. [Resident calls and nested exits](../tests/modules/composition/resident.vive)
 
-The [eight-history qualification](../../surface/tests/resources/resident-word-loans/QUALIFIED.md) separates copied-word controls,
-resident candidates, actual Core lifetime refusals and native observations. The
-old terminal-resource candidate refusal retains its original receipt. Ordinary
-control/runtime stages must complete before the separate sanitizer stage; a
-missing/failing sanitizer is not a skipped success. No generic/owning element, loop/nested/escaping loan, public/imported loan-value
-contract or public/native Cell ABI is added. S-LOAN-002 separately permits a
-private module implementation behind a copying wrapper; S-LOAN-003 separately
-permits repeated reads in an outer retained-view while BODY. No full-suite,
-performance/size/token or native-refinement claim follows.
+[Earlier loan rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-loan-001)
 
 <a id="s-owner-001"></a>
 **S-OWNER-001 - Experimental opaque synchronous owners.** The callable
@@ -5110,21 +1806,14 @@ selects `finish` explicitly; neither the nominal resource flag nor matching exit
 masks select a finalizer automatically.
 
 A private bodyless acquisition declaration returns `Result[Handle,Error]` and
-binds one vacant Core owner that is live only on success. Acquisition is allowed
-as the direct scrutinee of an exhaustive match, or through the separately checked
-failure binding in S-OWNER-012. `Ok(handle)` MUST bind its
-owner; discarding, storing, copying, propagating or returning that acquisition
-Result rejects. The error payload retains its ordinary scalar domain guard.
+binds one vacant Core owner that is live only on success. An acquisition can supply a match, a marked binding, a returned value or an owning argument under S-MODULE-023. Opening `Ok(handle)` transfers custody of its owner. Copying or discarding it is invalid. The error payload retains its ordinary scalar domain guard.
 An acquisition refusal creates no owner. An unused scalar success word from an
 acquisition carries no owner and is not an application payload.
 
 Private Core prototypes use `edit handle:Handle` to retain that exact owner on
 both ordinary exits, or `take handle:Handle` to consume it on both.
 S-LIBRARY-024 separately admits one call-scoped immutable view over an ordinary
-word-buffer owner; its temporary reference is dropped on both ordinary exits. Each call
-admits exactly one owner except for S-LIBRARY-021's private checked retained
-word-buffer pair and S-LIBRARY-022's strict certified forwarders. Other ordinary
-Source-body helpers retain their one-owner cap. Exact
+word-buffer owner; its temporary reference is dropped on both ordinary exits. Check each supplied owner independently by nominal identity and mode. Exact
 nominal identity is preserved. In the original one-owner path, its Surface
 parameter name may differ: that sole checked nominal/mode identifies the Core
 owner formal unambiguously. Scalar inputs still use the existing exact-name
@@ -5159,7 +1848,7 @@ S-OWNER-004 separately permits private retained/consuming owner helpers. A consu
 precede such a return. Short-circuit paths cannot disagree about consumption.
 S-OWNER-005 permits loops that retain entry custody. Direct acquisition inside a
 loop and helper calls hiding an acquisition while a caller owner is live remain
-unsupported. S-OWNER-006 admits four ordinary simultaneous opaque acquisitions with nested consumption.
+unsupported. S-OWNER-006 admits simultaneous opaque acquisitions with nested consumption.
 A new owner may also be acquired after the preceding owner has been consumed.
 
 While an owner is live, modeled Surface arithmetic/domain traps and the error
@@ -5208,283 +1897,25 @@ The [direct-owner replay](../../docs/spec/results/surface-owner-direct.json)
 additionally checks wrapper-free binding and mixed scalar/owner order.
 
 <a id="s-owner-002"></a>
-**S-OWNER-002 - Immediately matched owner transitions.** A private Core-call
-prototype may consume one opaque owner and return a named outcome with exactly
-`Ok` and `Err`. Both alternatives MUST carry the same single opaque owner type;
-each may additionally carry one Bool or domain payload. Declaration order and
-owner/scalar payload order do not determine which Core exit selects an arm.
-
-```vive
-sum Closed { Ok(HeldCursor), Err(HeldCursor,Code) }
-close_cursor(take live:LiveCursor,outcome:Mode) -> Closed;
-```
-
-Both owner types follow S-OWNER-001's ordinary, nongeneric, opaque and unanchored
-requirements. Checked Core metadata MUST identify one live input consumed on
-both exits and one previously vacant output live on both exits. The returned
-output is the same physical formal and nominal type on both paths. Its type may
-differ from the consumed input's type. Retained-input refusal, different output
-owners on different exits, multiple returned owners and borrowed/anchored dependencies
-remain unsupported. Metadata establishes occupancy, not a provider's physical
-identity, effect or fault-freedom promise.
-
-The call MUST be the direct scrutinee of an exhaustive match. Each arm MUST bind
-its returned owner and consume it before leaving that arm. The consumed input
-binding is unavailable on both paths. An owning outcome cannot be constructed,
-stored, copied, assigned, passed to a helper, propagated, returned from a Surface
-body or exported publicly. Core's actual ordinary exit chooses `Ok` or `Err`;
-an error payload of zero remains an error. Scalar words MUST have explicit
-payloads; omitted scalar words require the existing singleton reconstruction
-contract when a scalar payload is declared.
-
-Argument evaluation occurs while the input owner is still live. Once the call
-returns, the returned owner and its selected terminal handler MUST be installed
-before guarding any returned scalar or executing user code. A subsequent modeled
-Surface trap invokes that returned owner's handler once, on either close outcome,
-then continues the enclosing trap with caller outputs unpublished. It MUST NOT
-invoke the consumed input's handler again. The handler itself MUST consume the
-returned owner on both ordinary outcomes. Ordinary finalization and error
-combination remain explicit source code. Core Fault, native faults, asynchronous
-cancellation and process death remain outside this synchronous guarantee.
-
-The [frozen transition corpus](../tests/transitions/outcomes/README.md) uses an
-ordinary checked wrapper around Core's live/held cursor example. Its terminal
-handler releases the held cursor, then aborts the returned transaction on both
-release outcomes. Closing and releasing remain distinct operations. The
-[recorded evidence](../../docs/spec/results/surface-owner-outcomes.json) separates
-the twenty original cases from later layout checks and rebuilt-Core replay.
-This adds no Core instruction, host authority or public ownership ABI.
-
 <a id="s-owner-003"></a>
-**S-OWNER-003 - Retained-input refusal.** The immediate-match profile also admits
-one input owner consumed on success but retained on refusal, with one previously
-vacant output owner produced only on success. The selected source outcome MUST
-name the exact live nominal on each Core exit. For example:
+**S-OWNER-002 through S-OWNER-003 - Owner transitions.** A provider prototype maps each alternative onto the exact live places on its corresponding exit. A taking operation can return the original owner on refusal, a replacement owner on success or different owner types on the two exits. Arbitrary word carriers do not authorize a transition. Validate retained inputs, active payload types, finalizers and protocol duties before using a projected result.
 
-```vive
-sum Opened { Ok(LiveCursor), Err(Transaction) }
-open_cursor(take txn:Transaction) -> Opened;
-```
+A match takes custody of active owning fields before checking guarded scalar values. A borrowed field stays tied to its declared backing. Ordinary provider refusal, a returned error and a trap have different effects on publication and cleanup. [Checked provider transitions](../tests/modules/composition/provider.vive)
 
-`take` ends the old **Surface binding** on both paths. Success binds the new output
-slot; refusal binds a fresh arm name to the retained input slot. There is no
-resource copy and no additional owner created by the transition. The old name
-MUST NOT remain usable on
-either path. Each arm has exactly one owner and at most one scalar payload;
-both nominals retain S-OWNER-001's opacity, nongeneric and unanchored conditions.
-The selected owner MUST be consumed before leaving the arm. This profile does
-not yet admit an ownerless success, a second returned owner or a returned loan.
-
-Core's actual ordinary exit selects the arm, independently of any scalar value.
-A signature without a scalar error output does not invent one. If a scalar
-payload is declared, its domain guard follows installation of the selected
-owner's terminal handler, even when the source pattern discards that payload.
-A modeled trap on refusal handles the retained input once. A trap on success
-handles the new owner; it MUST NOT additionally handle the consumed input.
-Arguments are evaluated before the transfer, while the input's handler applies.
-Both terminal-handler outcomes continue a trap without publishing caller outputs.
-
-Ordinary refusal does not imply retry, abort or unchanged resource contents.
-The source explicitly chooses its next admitted operation. The first corpus
-aborts the returned transaction and preserves abort refusal separately; its
-instrumented provider checks original handle identity and ordered effects.
-Query metadata itself establishes only nominal types and slot occupancy.
-Core Fault, native faults, cancellation and remote completion remain excluded.
-See the [retained-input corpus](../tests/transitions/retained/README.md) and
-[finite reference/native evidence](../../docs/spec/results/surface-retained-owner.json).
-The earlier twenty-case control and four new preimplementation cases are distinct
-from later returned-payload guard holdouts. No Core instruction or public ABI changes.
-
-A later [combined retained-input replay](../../docs/spec/results/surface-retained-core-43d8.json) used the exact `8c8a9d89` Surface/Core source composition with the existing qualified `43d8fa02` Core tools. GCC 13 passed 60 reference and 180 native observations across the base and returned-payload guard corpora, both emission strategies and O0/O2/sanitizers, with source/authority refusals and edit controls retained. This postimplementation check supplements the original source-pinned evidence; it adds no compiler build, general native proof or timing claim.
-
-The bounded [buffered-writer profile](../tests/resources/buffered-writer/README.md)
-uses these existing transitions for Clean→Dirty queueing and Dirty→Clean flush.
-Its selected refusal occurs before writing and retains the same identity and
-pending bytes. Dirty discard explicitly consumes without flushing; terminal error
-zero still consumes. At `c56e4e0ab`, eight histories pass 16 scripted Reference /
-32 pointer-native observations (inline/shared, O0/O2), five Source custody/type
-refusals and two missing-authority refusals. Two same-score semantic faults are
-detected by independent native data/events. Reference does not observe files or
-queue contents. This adds no admission rule: partial/uncertain writes, durability,
-general RP-01 coverage remain outside the original gate. A separately frozen
-four-case acquisition/queue addition now passes eight Reference / sixteen native
-observations at `c3f0afac4`, replaying the original eight separately in the same
-run. Failed acquisition creates no owner or file; queue refusal retains Clean
-until one explicit consuming close. [Additive qualification](../tests/resources/buffered-writer/acquisition/README.md).
-A separate [known-prefix control](../tests/resources/buffered-writer/prefix/README.md)
-now reuses the same Source program: a deliberately requested actual count1
-advances Dirty to its remaining suffix, then existing Source chooses retry or
-discard. Four new histories pass eight public Reference / sixteen native
-observations, plus separate private symbolic state probes on reused contexts.
-Duplicate full replay and a wrong symbolic head keep public scores unchanged
-but fail their independent data/state observations. This is an adapter stop
-signal after an explicit prefix, not an OS errno or arbitrary short-write result.
-No Source projection, ABI, permission or general uncertainty/durability guarantee
-is added; retained ownership already permitted contents to change.
+[Earlier owner rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-002)
 
 <a id="s-owner-004"></a>
-**S-OWNER-004 - Private helpers declare explicit owner custody.** A private Surface
-body may declare exactly one opaque owner parameter with `edit` or `take`. Its nominal
-MUST satisfy the existing ordinary, nongeneric, opaque and unanchored conditions.
-For `edit`, the source binding MUST remain available on every ordinary return. The helper
-may invoke admitted retained Core operations and other private `edit` helpers,
-but MUST NOT consume, copy, assign, replace or return the owner, nor acquire a
-second simultaneous owner. S-MODULE-005 separately admits public module-only retained-owner helpers.
-Inferred owner parameters, owner-valued returns and general loans remain
-unsupported. Inference MUST NOT introduce an owner input
-after these explicit access and helper-arity checks.
-Loops with a retained owner follow S-OWNER-005.
-
-An ordinary `take` body MUST settle its one input on every ordinary exit,
-including `Err(0)`. All argument expressions, snapshots and contract guards run
-before transfer; an argument trap leaves responsibility with the caller. After
-transfer the helper owns modeled-trap cleanup. A trap before explicit settlement
-invokes that input's selected finalizer once; a trap after settlement MUST NOT
-invoke it again. The caller MUST NOT reuse the transferred binding on either
-ordinary outcome. Only the innermost live owner may be transferred; older caller
-custody remains with the caller. Existing acquiring-helper restrictions remain.
-
-This extension admits only ordinary synchronous unanchored resource inputs and
-copyable nonowner inputs/results. It grants no pending/view-duty contract, owning
-return or native owner transport. S-MODULE-005 separately admits public module-only
-consuming bodies under closed public contracts. Complete lexical
-visibility MUST remain available after linking; erasing public flags cannot grant
-host-facing admission. Existing bodyless public provider operations remain valid.
-Shared lowering consumes the take-owner formal on both ordinary and private-trap
-exits while retaining scalar inputs. Its selected finalizer stays authoritative;
-no Core operation or public word ABI changes. The [take-helper corpus](../tests/resources/take-helpers/README.md)
-records finite Source/Reference/native evidence and its observation limits.
-
-```vive
-relay(edit h:ExitResource) -> Result[Value,Code] {
-  return inspect(h);
-}
-```
-
-Scalar and copyable-outcome parameters retain left-to-right
-evaluation and independent snapshots. The owner actual MUST name an available
-owner binding; it is not copied into a word slot. Its position may differ from
-the scalar and outcome parameters. Existing acyclic-call and compiler budgets
-apply. Ordinary errors, including `Err(0)`, remain outcome data. Exact-error `?`
-inside an `edit` helper may return its ordinary error while retaining the input owner;
-it does not grant propagation past an owning caller's unfinished responsibility.
-
-For `edit`, shared lowering uses a typed Core formal live on both normal and private trap
-exits. A modeled Surface trap propagates with custody retained; the owning
-caller invokes its selected terminal handler once and publishes no public
-outputs. The helper MUST NOT finalize that input on its trap edge. Inline
-lowering aliases the same owner slot and reaches the equivalent caller cleanup.
-An argument trap occurs before entering the callee. A returned ordinary outcome
-leaves finalization and error combination to the caller's explicit source.
-
-For `edit`, the source ban on consuming or replacing an input is stronger than a signature
-merely reporting a live nominal on both exits. Query occupancy alone does not
-prove physical identity or unchanged contents inside a provider operation.
-The [helper corpus](../tests/resources/helpers/README.md) reuses the thirteen
-independent owner cases; [recorded evidence](../../docs/spec/results/surface-owner-helpers.json)
-separates later mixed-parameter/propagation and generated-Core mutation controls.
-Dropping the retained owner rejects admission. Swallowing a helper trap can still
-admit and settle custody, so behavior tests must also check the actual outcome.
-Core Fault, native faults, cancellation and general native refinement remain
-outside this synchronous modeled-trap guarantee. Public word ABI and Core
-instruction semantics are unchanged.
-
 <a id="s-owner-005"></a>
-**S-OWNER-005 - Loop continuations preserve entry custody.** A `while` loop may
-execute with the profile's available owners. Evaluating its condition, reaching
-its back edge, taking `break` and taking `continue` MUST preserve the same ordered
-owner bindings that were available at loop entry. Short-circuit alternatives must also
-agree. Consuming, replacing or abandoning that owner on a continuing edge MUST
-be rejected; an empty or zero-iteration loop is permitted. Direct acquisition or
-an owner transition within the loop body remains unsupported.
-
-A function return follows its function custody contract instead of the loop's
-continuation contract. A private `edit` helper MUST retain its input, including
-when ordinary Result propagation leaves the loop. An owning caller may consume
-its owner and return from the body. That terminal path MUST NOT remove the
-cleanup responsibility from the separate zero-iteration or condition-false exit.
-After the loop, the entry owner and its selected modeled-trap handler remain
-available. Break and continue target the nearest enclosing loop.
-
-S-ITER-002 adds count loops with a derived budget: four for standalone implicit
-ordinary one-family graphs, one for explicit-instance or imported opaque graphs. Its
-active-loop acquisition restriction also covers transitive helpers and repeated
-while conditions in that profile; it does not narrow older non-count profiles.
-
-Modeled condition and body traps use the active owner handler, or propagate from
-an `edit` helper to its owning caller. Ordinary errors and EOF/error zero remain
-data; they do not imply disposal. The existing finalizer policy, foreign authority
-and no-public-owner-ABI rules remain unchanged. No numeric loop invariant,
-termination proof, provider identity guarantee, cancellation cleanup or general
-native refinement follows from custody preservation.
-
-The [loop corpus](../tests/resources/loops/README.md) freezes twenty real-file
-histories and six source refusals before implementation. Its
-[evidence](../../docs/spec/results/surface-owner-loops.json) checks both emitters
-and C compilers, including a deliberately wrong result with correct cleanup.
-The unchanged historical `owner-loop` unsupported fixture (`while false {}` before
-explicit close) is now admitted; its original refusal reports remain historical.
-All other original owner refusals are preserved.
-
 <a id="s-owner-006"></a>
-**S-OWNER-006 - Bounded nested synchronous owners.** Up to four directly
-acquired opaque, unanchored owners may be live together in the ordinary profile.
-S-ITER-002 separately admits four in standalone implicit ordinary one-family
-count graphs; explicit-instance/imported count graphs and separately single-owner
-functions remain at one. Stored duties and variants retain separate admission and accounting. The source checker tracks their bindings in
-acquisition order. A consuming `take` call or immediate owner transition MUST
-select the innermost live owner. Retained `edit` calls may select any live owner,
-including through a private S-OWNER-004 helper. A transition replaces its selected
-obligation; it does not permit outer-first consumption or two returned owners.
+**S-OWNER-004 through S-OWNER-006 - Retained and taking inputs.** A resource argument identifies an exact live binding. A read-only view cannot be upgraded to edit or take. An edit retains the owner on both exits. A taking group transfers the innermost live duties together, in source order. Owners with the same physical representation can still be distinguished by name and defining module. A taking call may carry other scalar, host or view inputs. Its declared exits determine which owners return.
 
-Continuing branches, short-circuit alternatives and loop edges MUST agree on
-ordered custody. A fifth ordinary acquisition, owner transition inside a loop,
-or a helper that acquires while its caller retains an owner remains unsupported.
-Acquisition inside a loop requires the separate S-OWNER-013 profile; the retained
-loop rules alone do not grant it. Private
-retained helpers still take at most one owner. An owner cannot escape its
-acquisition/transition arm. A terminal path that consumes owners does not change
-another path's live obligations.
+A loop back edge must agree with the entering custody state. Other exits must account for their live duties. Nested calls and lexical acquisitions have no independent owner-count limit. A pending duty without a permitted terminal action still requires an explicit transfer or settlement. [Owner composition](../tests/modules/composition/boxes.vive)
 
-Ordinary finalization remains explicit, inner before outer. A refused second
-acquisition creates no second owner and leaves the first responsibility live.
-Source code chooses how to preserve operation, acquisition and finalization
-causes; zero is not absence. S-OUTCOME-001 can retain three independent scalar
-causes without conflating that value representation with resource custody.
-
-A modeled Surface trap invokes the selected handlers for the remaining live
-owners, inner before outer, once each. Both ordinary handler outcomes continue
-the trap; discarded cleanup payloads are not guarded again. Consumption takes
-effect before returned-payload guards, so already-consumed owners are not
-finalized twice. After a branch join, cleanup follows the continuing live state,
-not the lexical nesting that existed before consumption. All public output
-words remain unpublished on a trap.
-
-This rule adds neither an implicit ordinary cleanup policy nor a runtime owner
-registry. It does not infer independence of borrowed/paired dependencies, handle
-cancellation, promise continuation after an arbitrary Core/native/provider fault,
-or establish remote completion. Same-nominal handles still have distinct
-identities; type and finalization count alone are insufficient behavior oracles.
-The later [four-file packet](../tests/resources/stack-four/CONTRACT.md) preserves
-29 manual histories, two separately labelled entry guards and explicit adoption
-of the old third-owner refusal. It uses the existing `keep` policy: public cause
-selection and the complete observer event log are separate. This rule adds no
-implicit packing of an operation plus four finalizer causes into a three-field
-outcome. The full receiver at `3bb5b8990` passes62 Reference/124 native
-observations across both call strategies and two C optimization levels; the
-separate admitted read-order mutation preserves words but fails exact events.
-Runner and supervisor exit0; the earlier mixed-Lean-cache failure remains
-retained. These finite observations establish no native refinement. The original two-file
-model/observer and their frozen error/identity controls remain unchanged.
-
-The [frozen two-file corpus and later join holdouts](../tests/resources/nested/README.md)
-check exact outcomes, identity, events and custody through Core/reference/native
-execution. [Retained evidence](../../docs/spec/results/surface-nested-owners.json)
-keeps failed harness attempts and successful rebuilt-Core runs distinct.
+[Earlier owner rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-004)
 
 <a id="s-owner-007"></a>
 **S-OWNER-007 - Private view-dependent duties.** The experimental
-`emit-core-unit` profile admits a single private source module with exactly one
+`emit-core-unit` profile selects a private procedure with one
 explicit `view root:Root` and one `take duty:Duty` parameter per selected body.
 The two resource types are declared privately without `using`. They MUST be
 associated by a private, explicitly typed Core terminal prototype: one retained
@@ -5492,7 +1923,7 @@ associated by a private, explicitly typed Core terminal prototype: one retained
 anchored directly to that exact view. The public checked declaration MUST
 consume the duty on both ordinary exits, retain the view on both and contain no
 other formal roles. Generic or constrained procedures, alternate/paired roots,
-projected fields, public pending types and imported pending modules reject.
+projected fields and public pending types reject. Ordinary public procedures and lexically imported modules can coexist with private duties and terminals. Only the defining module can select its own unit for emission. Each duty needs its matching terminal. [Private units](../tests/component/test_operation_units.py)
 Closed nominal arguments, physical types, formal order and anchor identity come
 from that checked declaration; equal layouts or equal-range views cannot supply
 an alternate dependency.
@@ -5627,9 +2058,7 @@ a live word or word buffer; the root and opaque duties acquire no disposer.
 An observed word may contain all 64 bits. This profile provides no arithmetic,
 comparison, annotation, domain conversion or stored
 outcome for that word. In particular, no narrowing guard may introduce a trap
-that abandons a live duty. The complete emitted frame, including hidden provider
-operands and branch locals, MUST fit 256 slots; branch plans admit at most 256
-actions including generated identity returns. Existing source/token budgets apply.
+that abandons a live duty. Check the full frame, including hidden operands and branch locals.
 
 The compiler derives all private roles, types, exact anchors and ordinary exits.
 Formal order is incoming provider order, surviving body-local outputs by first
@@ -5704,11 +2133,8 @@ until checked calls explicitly discharge or transfer their obligations.
 The existing raw-word locals, bounded literals, exchange refusal and disposal
 rules remain. Hidden initial literal operands are initialized before the first
 call and disposed on both ordinary exits. They are unavailable to authored
-bodies and count toward the complete frame limit. A local slot has one fixed
-type and cannot be redeclared while occupied. Nested checking permits at most
-256 authored actions, 256 expanded actions including generated returns and
-transfers, 256 total frame slots, and call depth 32. The depth bound is not a
-total-call-count bound. Existing source/token budgets also apply.
+bodies. A local slot has one fixed
+type and cannot be redeclared while occupied. Every expanded action and transfer must satisfy its continuation.
 
 Normal `check`, private context and `emit-core-unit` identify this profile as
 `private-nested-operation-continuation`. Context preserves source, ordered roles,
@@ -5770,9 +2196,7 @@ Both outer outcomes must be defined. A terminal handler expands into an ordinary
 call and two complete returns, not a closure or captured continuation.
 
 This profile permits one private declaration, one provider and one root, with no
-imports, local type declarations or neighboring functions. The limits remain
-64 KiB source, 8,192 tokens, depth 32, 256 authored and expanded actions, and 256
-frame slots including hidden operands. It adds no raw arithmetic, stored linear
+imports, local type declarations or neighboring functions. It adds no raw arithmetic, stored linear
 sum, implicit cancellation/wait/finalizer, scheduler or physical I/O guarantee.
 
 Normal `check`, context and `emit-core-unit` identify
@@ -5793,410 +2217,30 @@ or evidence of the whole-agent token-efficiency target.
 ## Access, dependencies and validity
 
 <a id="s-owner-012"></a>
-**S-OWNER-012 - Bounded failure bindings.** A private synchronous resource may
-be acquired with an explicit failure policy in the root module or an imported
-module. A `keep` binding has this form.
-
-```vive
-using keep handle := acquire(args);
-```
-
-`replace` is the other admitted policy. The operand MUST be a direct acquisition
-call returning `Result[Owner,Error]`, without postfix `?`. The ordinary refusal
-MUST carry no owner. Successful acquisition binds the owner for the remaining
-lexical block; its refusal propagates the error after settling previously live
-marked owners. `keep` and `replace` remain ordinary identifiers elsewhere.
-
-A marked function MUST return a scalar `Result` and select one policy for all
-its markers. At most four ordinary acquired owners may be live, under S-OWNER-006. The newly mixed pattern profile
-under S-OUTCOME-007 narrows this to one simultaneous owner. It MUST have no
-incoming owner. Marked loops use the standalone exception below. Every resource declaration in a graph with a marked
-body MUST be private. The loader resolves each type, call and finalizer in its
-defining module before expansion. A public wrapper exposes a closed copyable
-signature. All loaded bodies are checked, including unused imported helpers.
-A caller with a live owner cannot call a helper that acquires another owner,
-including through an import alias. Pending duties and private operation units
-remain outside this profile.
-
-On a supported ordinary failure, remaining marked owners are finalized once in
-reverse acquisition order. A consuming call removes its owner on both ordinary
-exits before subsequent cleanup or payload checks. The selected finalizer MUST
-take that owner and leave it absent on both ordinary exits; retained-owner
-refusal rejects. Other owners keep their own custody obligations. The finalizer
-and enclosing error contracts MUST match exactly. Provider results are checked
-against their declared **Surface** payload domains before either policy may use
-or discard them; an invalid payload traps. A Core word alone does not establish
-that domain. `Err(0)` remains an ordinary error, distinct from success and trap.
-
-`keep` preserves the primary error through cleanup refusals. `replace` replaces
-it at each cleanup refusal; the last failing finalizer in that reverse order
-supplies the returned error. Successful cleanup leaves the current error intact.
-An explicit `return Err(value);` and postfix propagation occupying a complete
-binding or assignment operand select these failure paths. A dynamic Result
-return with live owners, expression-nested propagation, mixed policies or an
-unmarked live owner that would need implicit settlement rejects. Success still
-requires explicit consumption or transfer; the marker is not success cleanup.
-
-Expansion produces ordinary calls, matches and returns, then repeats full type
-and custody checking. Both callable strategies still require Core admission and
-retain the existing scalar Result export ABI. Modeled traps retain S-OWNER-001's
-separate cleanup behavior. This rule covers synchronous ordinary exits.
-Context retrieval retains authored bodies and their source revisions. A
-provider-bound edit selects one root body and binds the full Surface import
-graph and the loaded provider sources. A changed private helper or provider
-invalidates the old edit revision.
-
-**Standalone marked loops.** A standalone module with private synchronous
-resources MAY contain loops in a marked function. That function MUST have
-exactly one marked acquisition, outside every loop, and no incoming owner,
-except for the all-marked count composition below.
-Its scalar Result and selected finalizer MUST have the same error contract.
-Conditions, backedges, `continue` and `break` MUST preserve the same loop-entry
-owner binding under S-OWNER-005. Zero trips create no extra duty. Failed
-acquisition creates none; a consuming finalizer removes the owner on both
-ordinary exits, including `Err(0)`. Ordinary refusal and explicit error return
-settle only the still-live marked owner under the selected policy. Success
-still requires explicit consumption. Acquisition or owner transition inside a
-loop, imported marked loops, public resources, pending duties and private
-operation units remain outside this exception.
-
-Count/scope graphs retain the standalone implicit private one-family boundary.
-The all-marked extension MAY contain two to four markers in a function that
-actually contains a `for` count loop. Every Source acquisition call in the whole
-graph, including unused helper bodies, MUST be a marker operand; an unmarked
-acquisition retains the old one-owner/one-marker profile. The per-function marker
-budget is lexical, including sequential acquisitions. Only count-bearing
-functions get this larger marker budget; another count function MUST NOT promote
-a while-only marked function. Same-policy checking, active-loop exclusion and
-both complete typed/custody rechecks remain mandatory. Explicit instances,
-imported opaque count scopes, mixed policies and helper/provider-owner arities
-receive no grant. Without this selection, the old count/scope limits remain.
-
-The [compact packet](../tests/resources/count-four/scopes/DELTA.md) freezes twelve
-unchanged #409 histories plus one independent Count3→51 holdout and three refusal
-neighbors. An informed second client uses complete assignment `?` operands inside
-the loop; its text and provenance remain separate from the initial candidate.
-Complete Source measures 695, 422 and 346 authored lexical units for explicit,
-compact and informed forms (no synthetic EOF). These are not model-token, loaded
-context or whole-agent measurements. The historical sequential two-marker N12
-keep/replace refusals have a separately informed Source-only adoption; original
-templates and receipts remain unchanged. Both forms admit Source/Core and keep
-the explicit client's selected API. At `573e169d9`, each client separately passes
-26 Reference/52 native observations,169 expected statuses and runner/supervisor0.
-Twelve reused histories and one new holdout are not multiplied into new cases.
-Each also detects a separate admitted routing mutation by exact events despite
-unchanged sums and custody. These finite results establish no native theorem.
-
-The normal Source profile is forwarded only after the
-complete parsed graph selects that composition; it does not widen no-count
-byte/word/view or imported-scope admission. A private retained worker's return
-is still a function return. A dynamic Result return with a live owner remains
-unsupported settlement and fails ordinary custody checking. The initial R2
-development implementation passes the separate finite admission, execution and
-normal-tool gates recorded in S-ITER-002. These results do not admit broader
-resource profiles or establish native refinement, performance or whole-agent cost.
-
-An implementation MAY share a typed terminal tail only when owner/binding
-identity, the complete returned expression, guard order, provider effects and
-exact keep/replace errors are preserved. A nested loop's return cannot become
-an outer loop's `break`; a shadowed binding is not interchangeable merely
-because its source name matches. Lowering retains both original and shared
-origins in its metadata; emitted maps still locate authored source.
-Complete ordinary type/custody checking follows expansion. This
-permission changes no Core instruction, callable ABI, provider grant or budget,
-and establishes neither termination nor native-fault cleanup.
-
-[Standalone qualification](../tests/resources/failure-scope/ADMISSION.md) ·
-[Private-module execution results](../../docs/research/results/module-failure-scopes/normal-qualification.json) ·
-[Standalone loop qualification](../tests/resources/failure-scope/loops/admission/README.md)
-
 <a id="s-owner-013"></a>
-**S-OWNER-013 - Iteration-local ordinary acquisition.** A standalone Source
-module with no Source imports and exactly one private ordinary finalized resource
-family MAY directly match a checked acquisition Result in an outermost loop body.
-The enclosing function MUST have scalar value inputs, no incoming owner, and a
-scalar or `Result` of scalar contracts as its output. A named copyable report is
-not a scalar Result for this baseline; the separate S-OWNER-014 profile admits
-only named all-scalar outcomes. Both the loop-entry and current duty tuples
-MUST be empty at acquisition; no new owner is carried between iterations.
-
-The full-match scrutinee MUST be one direct checked provider/prototype call
-returning exactly `Result[Owner,Code]`, with Owner equal to that private family,
-Code scalar and only scalar value inputs. The direct acquisition seed does not
-include authored/transitive acquiring helpers, framed functions or operation
-bodies. Checked producer resolution, exact types and finalizer authority remain
-mandatory. The exception belongs only to that match's exact call site, producer
-and ordinary owner. It MUST NOT pass into call arguments or matched arm bodies.
-A nested loop body does not inherit this acquisition permission, even when its
-entry duties are empty. Existing loop and resource budgets remain unchanged.
-
-Every normal continuing/back edge, `break`, `continue` and ordinary return MUST
-explicitly settle or transfer the selected duty under the existing custody joins.
-An owner MUST NOT survive the acquisition arm or reappear under its consumed name.
-Acquisition refusal creates no owner. A consuming terminal removes the duty on
-both ordinary exits, including a represented error. No normal-exit finalization
-is implicit. Existing modeled-trap cleanup applies only to the still-live selected
-owner; a consuming cleanup Err7 MUST NOT turn a primary trap into successful
-publication or cause retry/double cleanup. A trap after explicit close MUST NOT
-reuse the old terminal duty.
-
-This permission does not admit acquisition in while conditions, active nested
-count endpoints or acquiring helpers. Existing once-only top-level count
-preheader behavior is unchanged. Using-bound/pattern/stored-result acquisitions,
-unpack, nested owning operand temporaries, incoming or loop-carried owners,
-public/imported families, pending/async/loan/task mixtures and additional-owner
-profiles remain outside this extension. S-OWNER-012's marker restrictions remain
-separate; no implicit `keep`/`replace` policy is selected. Zero trips do not skip
-static body checking. No grammar, Core representation, ABI, grant or proof change
-is introduced.
-
-The [nine-context packet](../tests/resources/iteration-local-owners/CONTRACT.md)
-was frozen at `112518708ac64f2e81d1721285791b66cdfad5ce`. Its explicit count/while
-bodies and finite no-loop control are independent of compiler outputs. The separate
-[additive nested-body refusal](../tests/resources/iteration-local-owners/ADDITIONS.json)
-was frozen at `6b035`; it is not a runtime observation or a rewritten original
-negative. The old named-Report `acquire-without-entry-owner-in-loop` refusal
-forecast and receipts remain unchanged; S-OWNER-014 supplies separate additive
-admission for that exact Source. Corrected tools at `c04400e97` build successfully; 76 focused methods
-pass at `76c9108d3`. Actual cyclic Core admission precedes the independent runtime
-at `41100bd28`: 308 expected statuses (302 success/six missing-trust refusals1),
-54 Reference and 108 native observations across count/while/no-loop controls,
-both call modes and native O0/O2. These repeat nine finite contexts, not 54 or
-108 independent histories. Exact native handle/event/count JSON, both Result
-words/sentinels and output canaries match; Reference observes publication/held0.
-Twelve executables were retired (270336 allocated bytes).
-[Verified evidence](../../docs/research/results/iteration-local-owners-linux-20261117.json)
-retains the interrupted compiler-growth attempt, bounded probes, corrected build
-and first test-category failure separately. No fresh full suite, real-file/OS/
-allocator guarantee, termination, task-cost or general native theorem follows.
-
 <a id="s-owner-014"></a>
-**S-OWNER-014 - Scalar named outcomes around iteration-local owners.** An
-S-OWNER-013 function MAY additionally return an already declared named outcome
-whose every alternative contains only scalar fields. The resolved nominal MUST
-identify an actual entry in the checked sum environment. A missing lookup MUST
-refuse; an empty fallback or general copyability test cannot select this profile.
-Each field MUST independently satisfy the existing scalar predicate. The
-original scalar and scalar-Result enclosing outputs remain supported unchanged.
-
-This is only an enclosing publication-boundary extension. Records, including
-scalar-only records, Result-of-record, nested named outcomes, hosts/views and
-owning payloads do not gain admission. No flattening or `not linear` shortcut
-is permitted. All original family, direct-match, body-position, empty-duty,
-input-mode, effect and explicit-settlement requirements remain unchanged. In
-particular, public/imported families, nested-body and acquiring helper/header
-permissions are not widened. Ordinary represented errors may be distinct scalar
-report alternatives; a primary trap still publishes no value and preserves
-all output sentinels, even when cleanup consumes with Err7.
-
-```vive
-pub sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
-```
-
-The existing named-outcome word transport carries that declaration's tag and
-selected scalar payload, with its established inactive-word padding. This
-extension introduces no Core representation, calling convention, grant, native
-owning ABI, normal-exit finalization, resource phase transition or proof change.
-S-OWNER-013 remains the separately qualified scalar-output baseline.
-
-The [independent packet](../tests/resources/iteration-local-outcomes/CONTRACT.md)
-was frozen at `60c8cdd4414224be45f11816b62b74755ee983fc`. It retains five existing
-actor contexts and one new simultaneous read error 6 / consuming close error 7 context; expected
-Report words and the new actor are literal contracts. The old exact Report
-`acquire-without-entry-owner-in-loop` refusal and initial S013 forecast stay
-frozen; a separate active admission test adopts that unchanged Source. No raw
-receipt or oracle value is rewritten.
-
-Tools `bd085` build successfully in 34.283 seconds. All positive Source/API and
-emitted Core checks pass in the first focused run, but that 79-method run exits with code 1:
-two frozen negative recipes omit a required record-field semicolon. The additive
-[test-only correction](../tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json)
-records original diagnostics and exact fixes at `d1252c2f0`, preserving the old
-Source recipes. It changes no compiler, positive Source, oracle or runtime packet.
-The corrected 79-method run at `d1252c2f0` passes in 4.575 unittest seconds.
-At `ee5bd8167d978c1ecba2879c34334d83fcdf4464`, tools
-`bd085b1ca40c81b4933780f2207b4f03aa29bcd9` pass 24 Reference / 48 native
-observations over count/no-loop controls: all 148 statuses are expected
-(144 zero, four missing-trust refusals1). The six contexts comprise five reused
-actors and one new Both 6/7 actor, repeated through four cells; while retains
-Source/API/Core coverage only. Full Report words, trap sentinels, output guards
-and complete finite actor observations match. Eight executable ELFs were retired
-(148640 logical / 180224 allocated bytes).
-
-The first full run at that same pin executes 2,874 methods and exits with code 1
-only on the stale R3 `R01-constructor-inside-owner-free-zero-loop` Report refusal.
-The separate [R3 adoption](../tests/collections/counted/cases.json) preserves
-its frozen JSON and checks the exact old Source/API and both Core modes at
-`d127a8aee36d48590ab9e5060bdab8a24575cddb`. Its corrected eight-method gate
-passes after two retained test-only failures involving provider output-directory
-setup; no compiler or oracle change is involved. That adoption has no separate
-native-runtime credit. Corrected full2874 passes at `d127a8aee` with tools `bd085` in 462.163 unittest seconds; HEAD remains stable.
-General native correctness, physical resource behavior, performance and
-whole-task cost are not claimed.
-
-
 <a id="s-owner-015"></a>
-**S-OWNER-015 — Direct stored transitions inside an iteration.** Within the
-S-OWNER-013 outermost body, a full match MAY consume the one currently live
-ordinary owner through a checked stored-result provider. The enclosing function
-MUST have only scalar value inputs and an S-OWNER-014-compatible return type.
-Its loop-entry custody MUST be empty. The current duty MUST be one nonretained
-named owner of the standalone private finalized resource, without a pending
-policy, operand temporary or another live owner.
-
-The call MUST resolve to one private provider/signature declaration whose
-prepared provider plan actually has a stored result. The Pipeline supplies that
-checked identity; source spelling, preliminary count shapes and the existence
-of some other mapped provider cannot grant this authority. The first formal
-MUST take the exact resource, with an actual naming the original live binding.
-Other formals MUST be scalar value inputs. The checked expression and signature
-MUST have the same result and exact arity. The named result MUST be a private
-actual mapped sum. Every arm MUST contain that same resource FIRST, followed by
-at most one scalar. Empty, other-family, scalar-first, record and nested-owning
-arms remain outside this profile.
-
-```vive
-sum Step { Data(Reader,Byte), End(Reader), Fault(Reader,Code) }
-step_reader(take reader:Reader,kind:Kind)->Step = iteration_step;
-```
-
-Argument evaluation precedes transfer. A guard trap during scalar arguments
-settles the original duty. After transfer, the old name is unavailable. The
-stored carrier remains opaque until selected destructuring; its owner field is
-tracked before any following scalar refinement. A selected invalid scalar
-settles that returned duty. Every ordinary branch MUST explicitly consume its
-selected owner before leaving the match arm or taking a loop back, break,
-continue or return edge. A consuming terminal error does not restore the owner.
-Represented operation errors remain distinct from a physical provider refusal
-without a result. This profile adds no implicit normal-exit finalization.
-
-Count preflight recognizes only private same-family owner-first scalar-tail sum
-shapes; this is declaration eligibility, not permission to call a provider. The
-exact historical unused `Carried` declaration therefore gains separate admission,
-while its frozen R1 refusal forecast remains intact. Within S-OWNER-015, a Source relay, ordinary
-split provider, stored binding, constructor, nested operand, unpack, using scope,
-header, nested-loop body, public/imported family, incoming or loop-carried owner
-receives no new permission. Core's existing stored variant, call, selected match
-and vacancy checks are unchanged; no IR, ABI, native owning entry, grant or proof
-is introduced.
-
-The [independent packet](../tests/resources/iteration-local-transitions/CONTRACT.md)
-was frozen at `5aea28fa3`. Old tools `6bcb48a289` actually admit the unrolled form
-and refuse count/while before implementation. Tools `46f96b69b` build successfully
-in 58.792 seconds. First focused87 fails only on the old unused-sum assertion;
-the separate [adoption](../tests/resources/iteration-local-transitions/ADOPTION.json)
-preserves frozen source/JSON and checks exact Source/API/both-Core admission.
-Corrected88 passes at `cfee87803` in 8.915 unittest seconds. Its runtime passes
-197 expected statuses (193 zero/four missing-trust refusals1), 32 Reference and
-64 native observations over count/unrolled, both call modes and O0/O2. Six initial
-contexts and two additive malformed callback contexts retain literal full result,
-sentinel, canary and actor expectations. The actor actually emits and logs
-success256/refusal64; pure Reference observes publication/held0 only. Eight native
-executables were retired (149544 logical/180224 allocated bytes). An earlier
-receiver invocation failed exact-pin preflight before any target; it is not a
-semantic runtime failure or a passed history.
-
-The separate [split-provider discriminator](../tests/resources/iteration-local-transitions/SPLIT-DISCRIMINATOR.json)
-at `0833dc8d7` passes with the 89-method gate (9.293 unittest seconds). Its
-unrolled positive checks the actual ordinary split plan has no stored slot and
-no mapped Step carrier, then checks Core in both call modes. Count and while
-refuse at the loop match. This is Source/Core authority evidence, not another
-native cohort.
-
-A second [producer discriminator](../tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json)
-at `cb9ef9315` passes the 90-method gate in 9.404 unittest seconds. Another
-unused provider supplies an actual stored mapping for the same Step type, while
-the active split provider has no stored slot. Its unrolled form and both Core
-modes admit; count and while still refuse. Type-wide mapping therefore supplies
-no permission to the different active producer. Neither discriminator adds a
-native runtime history.
-
-While has Source/API/Core admission only. The last full2874 predates this slice;
-there is no new full-suite, physical I/O, general native-correctness, termination,
-performance or complete task-cost claim.
-
 <a id="s-owner-016"></a>
-**S-OWNER-016 — Checked private ordinary phase transfers.** This separate
-extension permits direct full matches of checked split or stored providers in
-an S-OWNER-013 outermost iteration body. The standalone module MUST have no
-Source imports. The enclosing function retains scalar value inputs and the
-S-OWNER-014 output boundary. Loop-entry custody MUST be empty; the current duty
-MUST be exactly one original nonretained named ordinary owner. Every ordinary
-edge MUST explicitly settle its selected duty. S-OWNER-015 remains the separate
-same-family stored-provider profile and fallback.
+**S-OWNER-012 through S-OWNER-016 - Marked failure and iteration-local ownership.** `using keep handle := acquire(args);` or `using replace handle := acquire(args);` binds a successful `Result[Owner,Error]` for the enclosing lexical block. Acquisition refusal propagates the error after cleanup of earlier marked owners. A marker's finalizer must take the owner on both exits and return the enclosing error type. Success still requires explicit consumption or transfer.
 
-Each participating resource MUST be private and explicitly bound to a private
-provider terminal taking exactly that Source nominal. The terminal MUST return
-scalar `Result` fields, consume its physical input on both exits, and leave no
-live nonscalar output on either exit, including boxed outputs. Every resource
-declaration in the candidate module MUST satisfy these conditions; an invalid
-or unused member cannot be filtered out to construct a partial permission.
-At least one actual checked transfer fact MUST exist.
+Each remaining marked owner is finalized once in reverse acquisition order. `keep` preserves the current error on finalizer failure. `replace` substitutes that finalizer's error. A successful finalizer leaves the error intact. A consuming call removes transferred duties before post-call cleanup. Provider payloads undergo domain checks even when their value would be discarded. An invalid payload traps. `Err(0)` remains an ordinary error.
 
-The active call MUST resolve to its own private provider/signature declaration
-and prepared plan. Its first parameter MUST take the exact current Source
-nominal through its original live binding; remaining parameters MUST be scalar
-values. Its private named result MUST have one eligible ordinary owner FIRST
-and at most one scalar in every arm. Returned arms MAY name different private
-resources, each retaining its exact Source nominal, physical mapping and
-finalizer origin. Equality of physical carriers never supplies nominal phase
-equivalence, a conversion, or permission from another producer.
+Explicit error returns and exact-error postfix propagation follow the duties live after the operand returns. An assignment, field update, argument or return can contain propagation. Each binding has its own policy. Propagation releases active resident loans before cleanup and cannot abandon an unmarked duty. A caller failing before transfer still owns its pending arguments. A callee owns transferred arguments during entry guards.
 
-For a stored result, the old input MUST be absent on both exits, the carrier
-MUST be vacant on entry and live only on success, and actual tags/fields MUST
-match the checked Source arms and their exact physical types. For a split
-result, the two `Ok`/`Err` edges MUST each expose exactly one live nonscalar
-owner first, with the matching scalar tail. If that owner reuses an entry
-formal, it MUST be the original taken formal. Stored vacancy and split
-retention are distinct checked transport facts. Counts may preliminarily admit
-multiple private owner-first result shapes only when an owning outcome exists;
-this lexical eligibility grants no provider or finalizer authority.
+Within a loop, a fresh owner may pass through an alternative, a stored provider transition or another helper. All continuations must settle it or return it to an admissible frame. An incoming retained view grants no terminal authority. [Iteration cases](../tests/component/test_iteration_local_transitions.py) · [Marked propagation and finalizer order](../tests/component/test_composable_modules.py)
 
-Arguments execute before transfer. A scalar-argument trap settles the old duty;
-transfer invalidates its name. Selected destructuring tracks the returned owner
-before scalar refinement. Opaque Code64 transport therefore traps at its
-selected match guard, not at provider completion. Existing terminal errors
-consume; a cleanup error does not replace a primary guard trap. There is no
-implicit normal-exit finalization. Public/imported families or generic Source declarations, incoming
-or loop-carried owners, helpers, stored bindings, nested operands or loops,
-loans, pending policies, headers, using/unpack scopes and broader output types
-receive no new permission. Core representation, ABI, grants and modeled proof
-boundaries are unchanged.
-
-The [phase packet](../tests/resources/iteration-local-phases/CONTRACT.md) freezes
-eight new literal contexts with two separately observed instances, not eight
-replays of an earlier singleton actor. The [adoption sidecar](../tests/resources/iteration-local-phases/ADOPTION.json)
-preserves the `0833dc8d7` split and `cb9ef9315` other-producer refusal forecasts;
-their exact loop recipes deliberately gain separate Source/API/both-Core
-admission from the active split plan. No old raw receipt or runtime oracle is
-rewritten. The bad-terminal baseline admits its unrolled Source/API and emission
-but fails Core's owned join; it is not a Core-positive control. The new profile
-refuses it and the unused bad-member neighbor early.
-
-Tools `05056478e` first build successfully in 63.530 seconds. First focused93
-fails only on old diagnostic priority. First runtime stops at Reference case1
-before any native observation: `Byte(17+i)`/`Byte(33+i)` evaluate inner arithmetic
-under Count's bound before conversion. Nine isolated diagnostic commands pass;
-the [additive operand recipe](../tests/resources/iteration-local-phases/SOURCE-CORRECTIONS.json)
-uses `Byte(17)+Byte(i)`/`Byte(33)+Byte(i)`, preserving all five original packet
-blobs, literal expectations, provider and actor. This is an authored correction,
-not a numeric-rule change or evidence the original recipe passed. Direct module
-checks first fail on syntax, then missing `Inhabited`, before passing separately.
-
-Corrected tools `3555c8cd607d0821991dcd46264e910bf81bec75` build successfully in
-62.400 seconds; focused93 passes (12.745 unittest/12.889354857 supervised seconds).
-The corrected [runtime evidence](../../docs/research/results/iteration-local-phases-linux-20261117.json)
-passes 197 expected statuses (193 zero/four missing-trust refusals1), 32 Reference
-and 64 native observations over eight new contexts, count/unrolled, both call
-modes and O0/O2. Eight executables were retired (181968 logical/196608 allocated
-bytes). While has Source/API/Core admission only. The first new full regression passes
-2883 methods at the same corrected `3555c8cd6` revision (521.924 unittest/
-526.092580527009 supervised seconds), with actual process exit0. Finite per-instance actor observations and Reference held0 do not
-establish physical I/O, universal lifecycle correctness, termination, native
-proof, performance or whole-task token gains.
+[Earlier owner rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-owner-012)
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing
+
+**Owned octets.** A live `buffer<u8>`, `ref<buffer<u8>>` or `slice<u8>` can lend its initialized extent as `bytes` for a call. Only the direct exclusive buffer can lend `mutbytes`. The actual can be the whole place or a window `data[first,count]`. Bounds and separation are checked before transfer. Shared loans can overlap. A writer needs exclusive access to its range, including against other live views. Last use releases local views when their dependents have ended. The caller recovers the same storage after either ordinary exit. Completed writes remain visible even if the callee refuses. [Checked octet loans](../../core/std/tests/byte_buffer/main.vive)
+
+The generic map's `Iter<K,V>` anchors its cursor to a shared map view. Each step lends the original key and value. A `Drain<K,V>` takes the map and yields owned entries. Finishing an empty drain returns the backing. Refusal retains the drain. Closing can also dispose of remaining entries.
+
+An index or capacity supplied to a storage operation stays read-only unless that place also serves as a destination. Reserving a buffer changes its storage. Moving a resident between sparse slots can change both stores. Neither operation edits its numeric selectors.
+
+**Fields and anchors.** A shared reference names the actual projected place. Mutating a disjoint sibling through a helper preserves the loan. Overlapping edits, transfers and disposal must wait until last use. A single-anchor record or variant may contain shared `ref<T>` and `slice<T>` fields. Every possible origin of a stored loan must derive from the exact shared view named by the aggregate's slot. An extracted field can outlive the aggregate while retaining its backing. The anchor occupies no storage. This grants no right to store an unanchored loan or use a borrowed generic argument in a heap collection. [Borrowed map fields](../../core/std/map.md)
 
 A loan identifies its root, footprint, access mode and lifetime. Compatible reads may coexist. An exclusive edit cannot overlap another active read or edit of the same backing. Distinct pointer values, mapping addresses, descriptors or close tokens do not establish disjoint backing. Foreign adapters must declare the real alias and dependency relationships they rely on.
 
@@ -6221,23 +2265,9 @@ A Core provider can contract an exclusively owned initialized buffer with `buffe
 
 A child can hold a scoped exclusive or disjoint mutable loan only while the parent remains live and its conflicting authority is suspended. Join returns authority after supported completion. Loans cannot escape into a longer-lived result, container, callback, task or foreign retention without an admitted dependency contract.
 
-The separate Core typed-storage profile implements a synchronous read reborrow from `mutbytes` to one or more `bytes` parameters. The caller retains its original access after either normal return; whole-view writable arguments still require exclusive use; the projected call-window exception is described below. This is a Core admission rule consistent with shared reads, not an implemented Surface lowering or a general subtype conversion.
+A mutable byte view can supply one or more shared byte inputs to a synchronous call. The caller retains its original authority. A window bounds the temporary extent. A reference or slice returned by a logical procedure records its possible input origins. Every possible backing must remain live until last use of the result. [Returned loans and byte windows](../../core/spec/SPEC.md#vc-005)
 
-The same Core target supports temporary byte windows at synchronous calls. It checks all bounds before transfer and restores the caller's complete view on a normal return. Several byte arguments may borrow one mutable parent. When any argument writes, Core requires a structurally disjoint range: literal half-open intervals or a prefix and suffix using the same resolved cut. Independent dynamic positions are not inferred disjoint. Parent bounds must still hold before any callee effect. Surface S-LIBRARY-003 lowers the narrower one-root read-only call case and distinguishes preflight refusal from provider outcomes. Multiple or mutable roots, stored slices and general returned loans retain separate pending connectors. See [Core's byte-view rules](../../core/spec/SPEC.md#vc-005).
-
-Core's ordinary libraries provide borrowed `PackedBytes` lookups whose results remain tied to the collection, and checked sparse-storage gap growth. They add no Surface syntax; Surface lowering for these slices and collections remains pending. See [Core's storage library rules](../../core/spec/SPEC.md#vc-007).
-
-Core can declare several possible input origins for a returned shared reference or typed slice. Every named input remains protected while the result is live, including after a local read-loan join. Separate output slots on distinct exits can retain only the selected input. A future Surface connector must preserve those dependencies and still respect Core's exact-view scoped dependencies and single-receiver owning-host limit. This adds no Surface syntax, borrowed-result lowering or new owner profile. [Core returned-loan rules](../../core/spec/SPEC.md#vc-005)
-
-Core also supports opening a compaction cursor at a checked initialized-prefix position, retaining the original backing and earlier residents. An invalid start retains the original buffer. The Core removal helper uses this cursor and explicit finishing. Core code can read the count of unread elements through an owned cursor or a shared reference to it. Surface collection and traversal lowering remain pending. The zero-based and positioned model/native boundaries are described in [Core VC-007](../../core/spec/SPEC.md#vc-007).
-
-Core's private anchored records own their fields while depending on one exact live shared view. A direct `anchored slice<T>` position requires the particular incoming or local slice descriptor named by its slot. Empty slices and equal-range siblings remain distinct. A library can return overlapping windows over the original elements. Its caller keeps each window's backing live through the ordinary loan rules. Construction, movement, calls and both ordinary exits preserve that view association; another view of the same type cannot substitute. A returned resident reference may retain the collection independently of its iterator. Surface's bounded S-OWNER-007 preserves one incoming direct view/duty association through a consuming terminal. S-OWNER-008 additionally forwards a complete closed operation with one retained exact word-slice root and separate flat owning exit roles. Collection, borrowed-iterator, scoped-wrapper and general anchored-result lowering remain outside these bounded connectors. A broader connector must preserve the actual view dependency and disposal duties rather than treating the position as a freestanding owner. [Core VC-005](../../core/spec/SPEC.md#vc-005)
-
-A Core provider can return a private position tied to its exact incoming immutable byte descriptor on either ordinary exit. A frontend targeting such a provider must pass the named descriptor itself wherever a position enters or leaves a call. Passing a projected window is valid when the helper keeps its position local and returns ordinary scalar values. Surface S0 currently emits no immutable-byte position declarations or host exports. [Core byte positions](../../core/spec/SPEC.md#positions-in-immutable-bytes)
-
-Core also admits a private wrapper with one nested scoped position, using `anchored Root via field`. Packing and unpacking require that exact field projected directly from the exact outer view. A same-typed sibling or a join that forgot the field cannot justify the transfer. The declaration query exposes the outer anchor; only an origin allowed to pack or unpack sees `anchorField`. This adds no Surface anchored-record lowering or permission for S-OWNER-001/002/003 to carry anchored values. [Core projected-field rules](../../core/spec/SPEC.md#vc-005)
-
-Core also admits a private ordinary `paired left right` record whose two named fields each own a single-view scoped position. A `Pair@a&b` slot retains the exact ordered views through construction, movement, calls and both ordinary exits. Role names determine the roots independently of field order; two distinct views of one backing owner are allowed. Paired records remain excluded from stored fields, containers, type arguments and freestanding owning-host export. An item `ref<T>@a|b` retains its possible origins independently and may outlive the position while those origins remain live. The pair and origin-union annotations are not interchangeable. This adds no Surface pair, iterator or borrowed-result lowering. [Core paired-position rules](../../core/spec/SPEC.md#vc-005)
+**Anchored positions.** A position depends on the exact view specified by its slot. Two descriptors with the same extent and contents cannot substitute for each other, even when empty. An `anchored Root via field` wrapper requires a position derived from that field of that root. A paired position such as `Pair@a&b` retains both views in order. A result `ref<T>@a|b` can depend on either view and can outlive the position if its possible origins remain live. A paired position cannot escape into a heap collection or cross a freestanding owning-host boundary. [Positions in bytes](../../core/spec/SPEC.md#positions-in-immutable-bytes) · [Two-input iterators](../../core/std/borrowed-iteration.md)
 
 Core storage can lend one owned buffer to two synchronous, disjoint mutable children. A frontend targeting this operation emits one `split.call` with the root, the cut and the ordinary operands. It preserves the two child roles through forwarding and resumes with the original owner on both ordinary exits. A bad cut refuses before callback entry. The Core callback can open a shared read view of either child and pass it to a synchronous helper. The view borrows the backing buffer. The callback ends its view and derived references before writing through either child. A provider can swap two residents using indices relative to one child. An invalid index refuses before either value moves. An exchange or swap committed before a later refusal remains visible. Surface S0 has no admitted source connector for this operation in this edition. [Core spelling and exit rules](../../core/spec/SPEC.md#two-mutable-children-of-one-buffer) · [Authored forwarded client](../../core/bench/typed-slice-loans/lexical/forward_pair.vive). A Core callback may split one of its own live children again. Its cut is relative to that child, and both descendant loans stay inside the callback. The scalar-0 Surface profile continues to use its existing scalar grammar. [Core nested split](../../core/spec/examples/storage-nested-split.vive)
 
@@ -6257,10 +2287,29 @@ Generation-checked keys include the issuing identity and generation required by 
 <a id="vc-007"></a>
 ### VC-007 - Values compose their duties
 
+**Typed storage.** `array<T,N>` holds a positive constant number of initialized elements inline. Pack and unpack transfer the elements in order. An array can lend one element or a bounded slice, exchange a resident with another live place, or fill every position by copying one value. Indexing an array, buffer or slice reads a copy. Assignment through exclusive access requires permission to forget the displaced resident. Copying, forgetting, disposing and transferring an array to a worker each require the corresponding permission on its elements.
+
+`repr C` on a public product fixes C object layout in declaration order. Optional `align N` requests a power-of-two minimum alignment. Public C products contain fixed scalars, inline arrays and other C products. Generated C checks size, alignment and field offsets. A buffer or sparse store retains resident alignment through growth. A [Box](../../core/std/box.vive) keeps one disposable value at a stable address across descriptor moves. [Objects and alignment](../../core/tests/integration/objects/README.md)
+
+**Allocation policy.** A product may name `allocator c pool_alloc pool_free` after its representation and alignment. The two distinct symbols must be valid C identifiers. Each instance selects this pair when it is the direct resident of a buffer, sparse store or compactor, including the cell in a box. Inline containment propagates alignment independently of allocation policy. Erased descriptors, compiled workers and a C state retained across calls carry the resident's allocation and release policy.
+
+The provider supplies `void *pool_alloc(size_t bytes, size_t alignment)` and `void pool_free(void *data)`. Allocation returns fresh aligned memory or null. The requested size can include sparse membership bytes and need not be a multiple of the alignment. After relocation or disposal of initialized residents, release receives the original non-null pointer. Failed resize preserves occupancy, values and capacity. The provider must preserve the floating environment, return without unwinding and support concurrent use by workers. The declaring module's grant follows reachable storage across package boundaries. Reference uses its own logical allocator. [Allocation examples](../../core/tests/integration/allocators/README.md)
+
+A generic type parameter in an object field, typed view or scoped callback argument must satisfy `cObject`. Substitution carries the requirement through fields and calls. An unused type parameter and the opaque callback context impose no object requirement. A closed instance cannot use a private product, owner or borrowed descriptor as an object resident.
+
+**Object views.** `view<T>` and `mutview<T>` borrow a region with T's object layout. Opening checks a byte offset, an element count and, on a nonempty view, alignment of the resulting address. A mutable view suspends parent access. Reading checks the index and the validity of restricted integers and booleans, including in nested fields. Writing preserves padding. Native accesses copy object bytes through typed temporaries and use native byte order. Reference models aligned bases and little-endian storage. [Object views and native callers](../../core/tests/integration/object_views/README.md)
+
+The by-value type graph must be acyclic. A record or named sum can contain scalars, records, named sums, Results and finalized resources. A copyable alternative uses its tag, active payload and zeros up to the largest alternative, recursively. `Result[A,E]` names two types. A directly nested `Result[Result[...],...]` spelling is outside this value grammar. Each opaque owner retains its defining module's authority, including in a generated aggregate in another module.
+
+A value record with any owning field owns the entire product. Records and alternatives can nest and can mix copyable and owning fields. Every public result and owning product must expose only public types throughout its fields and alternatives, including in a standalone file. Destructuring transfers the active fields, and cleanup settles owning fields in reverse declaration order. Its public visibility does not imply native owner transport.
+
+Write `pub record Row<T> { revision:word; payload:T; }` or `pub variant Change<T> { Set(item:Row<T>), Delete }`. Calls infer generic arguments from actual places when possible. An explicit application supplies the complete tuple. A field inherits its type's duties. `derive copy forget` requests the named permissions. `mobile` requests worker transfer.
+
+A match such as `match result { Found(row) => { ... } Missing => { ... } }` must cover each variant case exactly once. Matching a value transfers its active fields. Matching a shared reference lends them. An anchored field inherits the variant's view. Only the declaring module constructs an anchored alternative. Public alternatives can be opened by a caller. An anchored record keeps its representation private. A field assignment like `block.samples[index] = value;` uses the same exclusive place as an array edit. [Typed module example](../../core/tests/integration/typed_modules/store.vive)
+
 A named alternative received from Core carries the duties of its active payload. A private provider can expose matching while retaining constructor authority. Source stores this value in a typed Core place and uses Core's checked case transfer when it is matched. Copyable stored values may be read repeatedly. Matching an owning stored value consumes it. Ordinary public Source exports continue to expose their checked scalar contracts.
 
 The Core declaration interface supplies inferred key, ordering, disposal, worker and static-call requirements on generic procedures. The scalar-0 connector continues to submit concrete calls to Core. Existing annotations and concrete calling conventions remain compatible. Surface generic requirement syntax is a separate language decision. [Core value duties](../../core/spec/SPEC.md#vc-007)
-
 
 A checked Core provider can use a nominal policy to select a procedure at compile time. Its generic helpers call that procedure with ordinary argument inference. A provider can bind a generic implementation for a concrete nominal receiver and override individual type tuples. Core checks the selected implementation’s requirements and resource settlement, including across prebuilt packages. A provider may use the library’s checked Ordering internally and expose an ordinary scalar result through its existing provider interface. Surface has no syntax for declaring or binding these Core methods. [Core static procedure bindings](../../core/spec/SPEC.md#static-procedure-bindings)
 
@@ -6282,84 +2331,28 @@ A Core provider can copy overlapping elements within one exclusive `word`, `f32`
 
 Core typed storage admits same-precision binary32 and binary64 square root. Surface scalar-0 has no floating square-root expression or automatic lowering for it. [Core arithmetic](../../core/spec/SPEC.md#vc-007)
 
-Core can export checked storage procedures with word inputs, shared bytes or word spans, and word results directly to Rust. Surface lowering for borrowed views remains pending. [Core storage profile](../../core/spec/SPEC.md#vc-007)
+**Generic contracts.** A product owns its live fields together. A sum owns only the selected arm. The wrapper inherits the dependencies, mobility and cleanup duties of those fields. Partial initialization also accounts for any staged temporary. Only the defining module may construct a private representation. Supply each field once in its declared position. An alias preserves the identity and permissions of its target. Typed procedures can pass an explicit tuple with `<...>`. The separate value-function scheme uses `[...]`. An unresolved or inconsistent application cannot select an implementation.
 
-Records are nominal products with private fields by default. A product owns its live fields together; a sum owns only its selected arm. A generic wrapper preserves the dependencies, mobility and terminal policies of its arguments. Partially initialized aggregates own exactly their initialized fields/elements and any staged temporary.
+**Library calls.** Apply the checked per-exit contracts of the selected operations to storage growth, movement, compaction and disposal. A successful resize preserves existing residents. A refused resize leaves the old storage available. A live resident loan prevents relocation. For behavior of individual operations and physical storage, see [VC-007 in Core](../../core/spec/SPEC.md#vc-007).
 
-Record construction uses its type name with named field arguments. All fields must be supplied exactly once. Destructuring or moving a field must leave a state that the surrounding type's contract admits; arbitrary partial moves from custom protocols are not implicit. `match` is exhaustive over closed alternatives and cannot inspect inaccessible private representation.
-
-`type Alias[T] = Existing[T];` is a transparent alias, not a new nominal type or permission to bypass a private field. A sum constructor is resolved from its qualified type (`Selected.Found(value)`) or an unambiguous expected sum. Matching an owned non-copy sum moves the selected payload; matching a view retains its declared loans. Payload bindings must still satisfy their terminal policies. An unqualified ambiguous constructor is rejected.
-
-Rank-1 type parameters have explicit interface bounds. Calls infer their arguments from input and result context; S0 has no separate explicit type-argument expression syntax. An unresolved or inconsistent instance requires an annotation. A generic body is checked against its bounds, not against the accidental properties of one instantiation. Recursive instantiation growth and inference work have finite budgets.
-
-The separate Core typed-storage target can grow an initialized word owner or sparse storage while preserving existing values. Added owner words are zero; added sparse slots are vacant. Refusal preserves the old storage, and active read loans prevent growth admission. These target operations do not add Surface container syntax or implement a resource/container connector. See [Core's storage rules](../../core/spec/SPEC.md#vc-007).
-
-Core also accepts word literals at read-only call inputs and repeated live `word`, `f32` or `f64` inputs when every receiving position preserves the slot on both outcomes. The current scalar-0 shared-call emitter still creates distinct argument slots. A future Surface lowering may use the shorthand when its call satisfies the Core rule. [Core VC-007](../../core/spec/SPEC.md#vc-007)
-
-A typed Core provider can read a visible word field from a record or a shared reference. It can pass `sample.key` to a read-only parameter or use `sample.key => dst` for a result on success. A Core provider must disambiguate an extent whose receiver names both a local record and a byte layout. Surface scalar-0 continues to emit its existing argument snapshots. [Core field reads](../../core/spec/SPEC.md#vc-007)
-
-A lowered call can use Core's certificate for a scalar preserved across shared field or word reads, borrowed comparisons, or a supported primitive whose operands and destinations exclude that slot. It must satisfy the complete checked forwarding closure and both ordinary-exit rules. This widens Core admission without adding Surface syntax, a resource/reference connector, an implicit sharing policy or host authority.
-
-Core's ordinary libraries also provide borrowed vector/deque/hash iterators, B-tree bounds/ranges/directional readers and checked packed-byte writing. Their exact-view, endpoint, scratch-allocation, refusal and visible-write rules remain those of [Core VC-007](../../core/spec/SPEC.md#vc-007). An explicitly copied map reader retains its exact map view, and a copied set-algebra cursor retains its ordered pair of views. Each copy advances independently of the original. Exhausted or empty readers can retain scratch until close, and the B-tree reader promises no diagnosis or repair of corrupted internal state. These APIs add no Surface loop, collection, resource or codec connector.
-
-A Core provider can store same-type children in owned slots or buffers, including through a generic library record. Removing an occupied child transfers it to the caller. An unsuccessful take preserves the parent. A Core provider can dispose of the remaining descendants with bounded native stack use. Surface scalar-0 can call providers through its existing word bindings. Lowering a Surface recursive value itself still requires a collection connector. [Core recursive records](../../core/spec/SPEC.md#vc-007)
-
-An imported Core collection can move an occupied run inside an exclusive sparse backing. The Core provider checks both ranges and refuses a move across a live resident loan. Surface gains no new expression for moving sparse storage. [Core VC-007](../../core/spec/SPEC.md#vc-007)
-
-A Core provider can inspect a stored alternative through a shared reference. Any payload reference returned to another Core procedure retains the declared input root. Surface's scalar Result and provider connectors continue to use their existing outputs. Passing a borrowed variant payload through Surface requires a connector that carries its owner. [Core variant cases](../../core/spec/SPEC.md#vc-003)
-
-A Core provider can replace an initialized buffer interval from a shared slice of the same element type when that type permits copying and forgetting. Appending into vacant space needs only copying. The interval must be in bounds and have the same length as the slice. A source borrowed from the destination prevents the required exclusive access. Refusal leaves the destination intact. [Core slice copy](../../core/spec/SPEC.md#scalar-buffer-copy-from)
-
-A Core provider may compare two shared word slices, including overlapping views. Both remain tied to their original owners. This operation uses Core typed storage. The Surface scalar connector has no spelling for passing these views. [Core word-slice equality](../../core/spec/SPEC.md#shared-word-slice-equality)
-
-Core ordered map and set iterators borrow one tree across reads from either end and across a checked clone. A Surface provider that exposes these iterators must retain the tree with every yielded key or pair, even after the iterator closes. [Core bounded set clone](../../core/spec/examples/ordered-iterator-clone.vive)
-
-Core can split and trim a string using Unicode whitespace. A provider that exposes one of the resulting words or trimmed ranges must retain the original string, including when the byte range is empty. [Core Unicode example](../../core/spec/examples/unicode-whitespace.vive)
-
-A Core provider can wrap an existing scoped position on the same immutable view without changing its owner. The wrapper retains that exact view, and packing or unpacking against another view is rejected. Ordered map key and value iterators use this rule. A returned reference keeps the map alive after either cursor closes. [Core adapter](../../core/spec/examples/same-owner-adapter.vive) · [Borrowed map value](../../core/spec/examples/projected-owned-value.vive)
-
-A Core line iterator can be cloned and read from either end. Each yielded line retains the original string independently of both iterators. A Surface provider exposing a line must preserve that owner. [Core line example](../../core/spec/examples/utf8-lines.vive)
-
-Core binary heap iterators retain the original heap independently of their positions. A provider exposing a yielded item must retain that same heap after the iterator closes. [Core heap item](../../core/spec/examples/shared-heap-resident.vive)
-
-Core ASCII whitespace iterators and trims return views tied to the original string. A Surface provider that exposes either operation must carry that owner through every returned substring. [Checked Core traversal](../../core/spec/examples/utf8-ascii-whitespace.vive)
-
-Core providers can own contiguous octets and borrow a typed slice from that owner. Converting a word into an octet can refuse; widening an octet preserves its value. Ordinary hash and ordered maps accept octet keys. The Surface scalar spelling and general Surface lowering remain open. [Core octet example](../../core/spec/examples/owned-octet-cell.vive)
-
-Core can search the original octets of a borrowed string range without creating another byte buffer. Both scan directions keep positions relative to the selected range. The Core checker requires a typed octet needle. [Core subrange example](../../core/spec/examples/utf8-octet-search.vive)
-
-Core’s owning UTF-8 string exposes a shared octet slice of the whole string or a validated subrange. Each slice keeps its original owner borrowed until its last use. [Checked Core example](../../core/spec/examples/utf8-owned-octets.vive)
-
-Core literal match iterators retain both ordered inputs, while each yielded string view retains only its haystack. A Surface provider for this operation must preserve the two iterator loans and the separate result lifetime. [Core result lifetime](../../core/spec/examples/utf8-match-outlives-pattern.vive)
-
-Core literal split iterators also retain both input views. A yielded segment requires only the haystack. A future Surface provider must preserve these lifetimes for omitted segments, empty patterns and bounded split counts. [Core split example](../../core/spec/examples/utf8-split-outlives-pattern.vive)
-
-A library caller can also lend a logical byte range from initialized words. The projected bytes retain their source slice, and their byte order is most significant first within each word. A Surface provider would have to preserve these origins and bounds to pass such a view. [Core packed byte windows](../../core/spec/SPEC.md#packed-word-byte-windows)
-
-A provider can also append an original scalar range into that buffer’s reserved tail. The Core operation requires exclusive access and checks the source bounds and spare capacity before extending the initialized prefix. Surface reaches it through a checked provider. [Core scalar buffer append](../../core/spec/SPEC.md#scalar-buffer-extend)
-
-A Core provider can retain a pair of immutable typed slice descriptors during a generic join. The caller must keep those particular descriptor slots live in order. Surface's current external-binding transport accepts words. Passing a Surface slice or container to this provider requires a connector that preserves its roots. [Core VC-005](../../core/spec/SPEC.md#vc-005)
-
-Core can query list and hash-table emptiness through a shared reference. Clearing a list requires disposable elements and preserves the list for later pushes. [Core ownership history](../../core/bench/linked-list/clear.vive)
-
-Core's B-tree ordering operations admit `K:ord` projections while preserving payload duties. Duplicate `try_insert` calls return the incoming key, but occupied `btree_entry` disposes of it and requires a separate implicit disposer. On a hit, `btree_entry_recover_key` returns the incoming key and resident value while the occupied ticket keeps the resident key. On a miss the vacant ticket owns the incoming key. The hit can return three owners in Core. The experimental Surface binding still permits at most one owner result from a selected call. Ordering does not grant hashing or disposal. These are Core library contracts, not an implemented Surface collection connector. [Core VC-007](../../core/spec/SPEC.md#vc-007)
-
-Core's `slots.mask dst cells start` reads up to 64 occupancy flags into a word, with bit zero at `start` and zero bits beyond capacity. It preserves storage and lends no resident; obtaining an element still requires a checked borrow. Core's typed hash-map iterator uses these groups, and B-tree sets now have shared double-ended bounded ranges. These are Core target operations and libraries; the current Surface collection and traversal lowering remains pending. [Core storage rules](../../core/spec/SPEC.md#vc-007)
-
-A Core provider may declare named byte fields for an explicit binary encoding. Its declaration query exposes the extent and each field’s offset, width and byte order. Surface keeps nominal value domains, provider custody and host ABI declarations separate from this metadata. The source spelling and checked access rules belong to [Core VC-005](../../core/spec/SPEC.md#vc-005).
-
-Core also provides an anchored shared LinkedList iterator and an owning front/back iterator with exact remaining length, original-arena recovery and empty-only release. Its `slots.find` instruction returns the first occupied index in a bounded range, or the caller's original limit without moving a resident; the map reader uses it while the set keeps its existing scan. The ordinary `bits_count_ones` library uses existing word operations. These are separate Core capabilities. Surface collection lowering remains pending, and the Surface owner profile retains its bounded opaque, unanchored scope. [Core storage rules](../../core/spec/SPEC.md#vc-007)
-
-Core also supplies consuming ordered-map and ordered-set iterators as opaque resources. Front/back steps transfer original entries and their duties to the caller; named disposal requires ordinary disposers. Empty-only release requires that the iterator hold no entries, while already-transferred values may be settled or passed onward separately. These Core library APIs add no Surface iterator syntax, collection lowering or broader resource connector. [Core storage rules](../../core/spec/SPEC.md#vc-007)
+An iterator that lends residents keeps its collection borrowed. A yielded reference retains its declared backing independently of the cursor. A consuming iterator transfers ownership of each extracted entry and remains responsible for the rest. [Borrowed iteration](../../core/std/borrowed-iteration.md) · [Owning collections](../../core/std/owned-collections.md) · [Generic maps](../../core/std/map.md) · [Linked lists](../../core/std/linked-list.md) · [B-trees](../../core/std/btree.md)
 
 `interface` declares callable contracts; `impl` supplies one coherent implementation for an interface/type pair. There is no implicit global instance search, user-defined operator overloading, higher-kinded inference or polymorphic recursion in S0. A backend may share compatible bodies or specialize within a budget; it must preserve all ownership and semantic contracts.
 
-Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies; general first-class closure values, user macros, generators and reflective evaluation are not part of this candidate grammar. They require explicit extensions rather than undocumented syntax.
+Interface calls use a qualified interface member and infer the coherent implementation from the closed argument/type context. Implementations preserve parameter modes, effects and outcomes. S0 has named functions and structured spawned bodies. The closure forms in VC-012 are supported. User macros, generators and reflective evaluation are outside this candidate grammar. They require explicit extensions rather than undocumented syntax.
 
 ## Tasks, observations and results
 
 <a id="vc-008"></a>
 ### VC-008 - Scopes own child work
+
+**Joined work.** A binary launch has five continuations in order of both workers succeeding, left only, right only, neither and failure to start. Unstarted work retains both incoming frames. Each started worker can publish distinct owners on success and refusal. Grouping continuations requires valid custody on every incoming path. Workers may recurse. Writes before launch happen before a worker runs, and worker writes happen before the parent resumes after join.
+
+A generic launch requires that its selected worker cannot fault or reach a foreign provider without a concurrent-call contract. A declaration query can expose `workerSafe` and the procedure's type arguments, or an opaque `selectedCall` for a private selection. Each concrete instance discharges the duty. An unrelated method implementation cannot disqualify a safe selection. Shared reference and slice elements require `sharedElement`. Core scalars include booleans, octets, words, fixed or refined integers, `f32` and `f64`. Captured places undergo the same checks as explicit worker arguments. A closure environment can move to a worker when each capture is mobile.
+
+The [task library](../../core/std/sync.md) consumes two jobs on launch and returns their independently typed `TaskResult<Value,Error>` outcomes after join. A worker returning an error requests cooperative cancellation. Its sibling can already have completed. Launch refusal retains both jobs.
+
+In logical bodies write `parallel f(args) | g(args) -> both, leftOnly, rightOnly, neither, unstarted`. A binary continuation, `if try`, `?`, `else` or `either` can group valid exits. Arguments follow physical frame order. Scalar reads and by-value inputs are independently captured. A lexical function can be a worker. The scalar value-function scope in S-TASK-001 retains its own syntax and admission rules.
 
 <a id="s-task-002"></a>
 **S-TASK-002 - Disjoint mutable byte-window tasks.** S-TASK-001's terminal
@@ -6382,8 +2375,7 @@ explicit edit Bytes formal plus value-mode closed-copyable inputs and the
 existing copyable result boundary. Bodies do not create windows/descriptors or
 mix readonly and mutable roots. Parent setup may read the original root length
 and otherwise compute closed copyables; the joined tail may access the original
-edit root only after await. Existing explicit spawn authority, scalar/singleton-
-zero parent Result, source order, snapshots and compiler budgets remain.
+edit root only after await. Explicit spawn authority, the parent result, source order and independent captures remain required.
 
 Every reachable writable worker operation MUST use only its admitted child
 through the checked Source call graph; a signature alone cannot establish that
@@ -6437,14 +2429,12 @@ scalar or bare named known copyable record/outcome inputs, optionally one
 exact incoming `view input:Bytes` or `view input:Words` root, and scalar,
 direct scalar-leaf record or Source-defined copyable outcome outputs. Every
 payload field MUST be a numeric domain, Bool or known Source copyable record
-whose flattened leaves are scalar. This includes Result success/error payloads
-and mixed named alternatives under existing logical-arity/leaf-width budgets.
+whose flattened leaves are scalar. This includes copyable Result payloads and named alternatives.
 Records retain exact nominal identity, recursive snapshots and declaration-order
 leaves inside their active alternative. Replacing the original record or local
 outcome after a saved copy MUST NOT alter the saved payload. Owning alternatives
 and Core-backed variant mappings remain excluded. A direct record result MUST be the known Source record schema
-with a nonempty flattened scalar-leaf layout. Nested records retain exact nominal
-identity and independent snapshots under the existing record budgets. Ordinary
+with a nonempty flattened scalar-leaf layout. Nested records retain nominal identity and independent snapshots. Ordinary
 copyable construction, field projection/replacement and destructuring MAY compose
 inside workers and the post-join tail. Mutation of an earlier point/frame MUST NOT
 change a saved snapshot. No owning or Core-backed variant task actual is admitted. In S-TASK-001's original profile, the only view actuals admitted are the
@@ -6526,8 +2516,7 @@ left-only, right-only, neither and unstarted outcomes. Only both-success exposes
 worker result cells as Source values; normalized unavailable words are never
 interpreted as results. Unstarted returns represented Launch0; worker or frame
 refusal propagates the enclosing trap. Frame failure restores the common word
-shape before that trap. Existing 128 generated task-helper, 256 slot and 8192 line
-budgets include both new helpers and elaborated temporary/literal slots. Host
+shape before that trap. Host
 backing MUST remain valid and unmodified until join. No new Core operation,
 span-mobility exception, public task ABI or native theorem is implied.
 
@@ -6540,15 +2529,13 @@ Source-known Result and named sum inputs may carry the already admitted scalar
 and scalar-leaf record payloads; Core-backed or owning variants remain excluded.
 Workers may replace their local outcomes or update local record copies under
 ordinary value rules; earlier saved copies, the other arm's input and the parent's
-original values MUST remain independent. Existing exact nominal
-identity, leaf-type/layout budgets and Source purity checks remain mandatory.
+original values MUST remain independent. Exact nominal identity, legal layouts and the selected worker purity checks apply.
 The readonly Bytes
 argument instead forwards the same incoming typed immutable descriptor without a
 word copy. Existing Core admission permits this particular overlapping read;
 it does not waive scalar snapshot or exclusive-custody rules. Both call modes emit
 real worker procedures with initially vacant result words. A scalar result has
-one cell; an outcome has a tag and its bounded payload cells. A scalar Result
-has two cells; a named outcome with up to three scalar payloads has up to four.
+one cell; an outcome has a tag and its bounded payload cells. A scalar Result occupies two cells. A named outcome needs one tag and the maximum payload width.
 Each normal worker
 exit initializes its complete result, and Core refusal leaves every result cell
 vacant. Direct records have only their declaration-order flattened leaf cells, without
@@ -6585,8 +2572,6 @@ passes its eight original application-error/trap histories through both call mod
 and native interfaces. Its native refusal remains separate from Reference; the
 prior full2773 regression predates this extension.
 
-
-
 `scope group { ... }` owns every child created by `spawn group { ... }`. The body determines capture requirements from known uses and callable contracts. Capture inference cannot invent shared mutation or transfer a non-mobile value. Spawn returns `Result[Observation[T], SpawnError]`: success registers the job with its scope and transfers the declared captures; refusal registers no job and retains the captures with the caller. A failed spawn cannot lose custody. A successful observation refers to the job; the scope retains responsibility for the actual work.
 
 Observations may be stored in ordinary collections whose dependencies keep their scope live. A helper's stack does not own the job merely because the helper created an observation. Dropping an observation does not cancel its scope's duty. `await observation` observes completion under the result policy.
@@ -6611,12 +2596,16 @@ pub pair() -> Result[(Flag, Flag), tasks.SpawnError] !{spawn, alloc} {
 
 If the second spawn is refused, the first child remains scope-owned and its admitted join/result policy applies before the function returns `Err`. General spawn does not silently run a potentially blocking child inline; traversal's independently justified serial fallback is a separate contract.
 
-**Core target available in this edition.** Typed storage can dispatch two named procedures. Custody transfers and joined view descriptors occupy distinct actual slots. Repeated Source scalar values and literals require distinct physical capture slots for every occurrence. Readonly certification does not waive Core parallel capture disjointness. Until the join, workers may borrow compatible live view parameters of the enclosing procedure: word spans, byte views, and shared references or slices of `word`, `f32`, or `f64`. A helper can read a slice and an element reference from the same vector. Its caller retains the backing. A generic Core helper infers the element requirement through its calls. Each required element binding at that join must provide `word`, `f32`, or `f64`. Overlapping readers are allowed, and a writable byte range must be disjoint from the other arm’s access. The caller selects a continuation from both ordinary worker outcomes or recovers its unchanged state on launch refusal. A Surface lowering to this target must establish the capture, custody and completion rules above. Surface S0 still has no public authoring or automatic lowering for that general worker form. D54’s bounded private operation bodies retain their existing admission. [Core worker rule](../../core/spec/SPEC.md#vc-008) · [Core library and real resource transfers](../../core/bench/concurrency/mobile-buffer/README.md)
+**Core target available in this edition.** Typed storage can dispatch two named procedures. Custody transfers and joined view descriptors occupy distinct actual slots. Repeated Source scalar values and literals require distinct physical capture slots for every occurrence. Readonly certification does not waive Core parallel capture disjointness. Until the join, workers may borrow compatible live view parameters of the enclosing procedure: word spans, byte views, and shared references or slices of Core scalars. A helper can read a slice and an element reference from the same vector. Its caller retains the backing. A generic Core helper infers the element requirement through its calls. Each such element must be a Core scalar, including a boolean, octet or refined integer. Overlapping readers are allowed, and a writable byte range must be disjoint from the other arm’s access. The caller selects a continuation from both ordinary worker outcomes or recovers its unchanged state on launch refusal. Use a logical procedure for this worker form. The value-function scope has the separate capture and completion rules above. [Core worker rule](../../core/spec/SPEC.md#vc-008) · [Core library and real resource transfers](../../core/bench/concurrency/mobile-buffer/README.md)
 
 ## Cancellation and quiescence
 
 <a id="vc-009"></a>
 ### VC-009 - Cancellation is a protocol
+
+**Cooperative cancellation and sharing.** Clones of a mandatory `Cancellation` token share a monotonic request. A check can take the ordinary failure path and its cleanup. A request alone neither interrupts blocked I/O nor proves completion.
+
+`SharedRoot<T>` owns recovery of a mobile value. A `Shared<T>` handle exchanges for a nonmobile mandatory guard and the exclusive payload until unlock. Close refuses with the root intact while a handle or guard remains live. Unlock synchronizes with the next lock on the same cell. `shared_with` restores the handle on both ordinary callback exits, preserving earlier edits. `AtomicWord` loads, stores, exchange, strong compare-and-exchange and fetch operations use sequential consistency, as do cancellation requests and checks. Word arithmetic wraps modulo 2⁶⁴. The [C11 and pthread provider](../../core/std/sync.md) is trusted and has no Reference implementation.
 
 Cancellation request, cancellation acknowledgement, target completion and target quiescence are distinct events when the driver model distinguishes them. A timeout does not permit freeing backing that a kernel, device, callback or peer still accesses. Correlation tags remain reserved until the event identity can safely be retired.
 
@@ -6685,6 +2674,28 @@ pub copy_file(view input: files.Path, view output: files.Path)
 <a id="vc-012"></a>
 ### VC-012 - Public contracts are closed
 
+Header inference unfolds local and imported aliases with the same substitution rules as final type checking. A generic result can therefore name a public alias such as `Index<T>` for a map of records. Inference preserves the underlying nominal identities and origins. The caller of a lookup can release a temporary text query while the returned field still borrows the collection.
+
+Local type declarations and explicit specializations in physical procedures use the same defining identities as logical procedures, including across imports. In a value-compatible frame with input `x` and fresh word output `y`, the exits `ok(x,y) err(x)` retain `x` just as `ok(=,y) err(=)` does.
+
+**Interfaces.** An interface declares methods and associated types. The first input is `Self` or `ref<Self>`. An implementation supplies each member exactly once. The receiver's defining module owns its implementation. For a primitive receiver the interface's module owns it. A receiver fixes one tuple of associated types in declaration order. Target and method agree on substituted types, by-value copying, both exit masks and loan origins. The target cannot upgrade read access to edit. Specialization discharges the selected static requirements. A concrete receiver determines associated output types even when no input carries them.
+
+A generic implementation such as `impl<T> Read for Cell<T>` applies its receiver constructor to all implementation parameters in order. Associated types may depend on those parameters. Targets correspond by parameter position. Generic and concrete implementations cannot overlap. Sibling methods must agree on the receiver and associated-type domain after alias resolution. An interface query reports ordered members and method families.
+
+A dynamic declaration that lists implementations is a nominal variant with a closed set of alternatives. Each satisfies the same associated-type tuple. Dispatch is an exhaustive checked match. A shared receiver lends the selected payload. A consuming receiver restores its case on the exits that retain it. Module aliases and compiled packages preserve defining identities, static bindings and required generic bodies. [Interface and dispatch examples](../../core/std/accumulate.md)
+
+An open declaration such as `pub dynamic Decoder = Decode<word>;` fixes the associated types and omits the alternatives. Each method has a shared `ref<Self>` receiver. A `ref<Decoder>` borrows a descriptor that pairs an opaque state pointer with a pointer to a table of typed function pointers. The declaration order fixes the table slots, exposed as `openMethods` by the declaration query. Vive cannot own or construct this descriptor. Other inputs follow the scoped C ABI. Methods cannot consume or replace value inputs or return loans. A mutable byte input grants edits to the borrowed bytes.
+
+`nativeC export-vtable FILE VIEW RECEIVER SYMBOL OUT_DIR` specializes the implementation and emits a C header and constant table. It requires C-representable state and fresh results only on success. Refusal or fault returns false without publishing results. Reachable indirect dispatch requires the declaring module's foreign grant. The host supplies matching state and table, keeps the library and memory live and honors the synchronous, non-escaping, non-unwinding contract. Reference cannot call a host table. [Plugin and host](../../core/tests/integration/open_interface/README.md)
+
+**Lexical functions.** A local function binds free places at its lexical declaration. Read and edit captures refer to their original places, even under shadowing. Consuming use transfers a capture at declaration and consumes it on invocation. A moving function transfers every capture at declaration. The compiler lifts the body to a private worker with ordinary call and loan checks.
+
+A closure annotated with a single-method interface constructs a private nominal environment. Associated types and captured fields can use the enclosing type parameters. A concrete specialization supplies their actual types. A read capture duplicates its value. Edit and take captures move into the environment. A moving closure also transfers read captures. Editing a capture requires a writable receiver. Consuming one requires a taking receiver. The environment and its uses undergo ordinary ownership and mobility checks. [Lexical and stored closures](../../core/tests/integration/callable/closure.vive)
+
+For example, `pub interface Accumulate { type Item; fn push(edit self:Self, item:Item); }` declares a method. `impl Accumulate for Total { type Item = word; push = add; }` binds its target. Call `Accumulate.push(edit total,n)?;`. A dynamic declaration can select several implementations with `dynamic Op = Accumulate<word> { Sum:Total, Max:Largest }`. In an indented module, indent the members under the declaration.
+
+`let f = fn(x:word) -> result:word { return x +% count; };` captures an original place. `let f:Transform<word> = fn { ... };` stores an implementation and inherits the method signature without the receiver. An explicit procedure signature is also allowed. Use `move fn` to transfer all captures.
+
 Core's checked nominal metadata identifies actual borrowed host declarations
 with optional `hostView: true`. Surface query and selection tools MUST preserve
 that fact and the complete reachable schema without inferring it from record
@@ -6698,78 +2709,19 @@ A module has one declared path. Imports precede declarations; aliases are explic
 `import std.files;` binds the qualifier `files`; `import std.files as f;` explicitly changes it to `f`. Imported members are qualified, while prelude and local-module names are unqualified. An import does not open every public member into the local scope. Duplicate qualifiers and ambiguous names are errors.
 
 <a id="s-module-001"></a>
-**S-MODULE-001 - Bounded pure modules.** The development compiler admits imports
-of nominal domains and pure scalar/Result functions. The entry file's resolved
-parent directory is the project root for this invocation. `import units;` loads
-`units.vive`; `import math.units as u;` loads `math/units.vive` beneath that root
-and binds `u`. An imported file MUST declare exactly the requested module path.
-The entry's own filename need not equal its declared path. Nested imports use
-this same root, not their containing directory. There is no network lookup,
-automatic installation, implicit prelude or runtime module loader.
+<a id="s-module-002"></a>
+<a id="s-module-003"></a>
+<a id="s-module-004"></a>
+<a id="s-module-005"></a>
+**S-MODULE-001 through S-MODULE-005 - Qualified modules and forwarding.** In the standalone value driver the resolved parent directory of the entry is the project root. `import units;` loads `units.vive`. `import math.units as u;` loads `math/units.vive` beneath that root and binds `u`. Nested named imports use the same root. Each imported file must declare the requested module. The entry filename can differ from its module path. Source imports do not fetch code or grant native authority.
 
-Imports MUST precede declarations. A qualifier is unique within its module;
-`qualifier.member` may name a public domain, a public named outcome or a direct
-public function.
-Private declarations remain module-local even when another module has the same
-spelling. Ordinary public function declarations MUST have explicit scalar, Bool or
-S-OUTCOME-006 copyable or S-LIBRARY-005 explicit host input contracts and an explicit scalar, scalar-payload
-Result or S-MODULE-002 named output. S-MODULE-004 forwarding declarations derive these closed contracts from
-one imported public target. Every
-nominal type in that public signature MUST itself be public. Private helpers retain bounded exact
-monomorphic inference, including supported copyable Result parameters. All loaded
-bodies are checked, including unused private functions and unused imports.
+Imports precede declarations. Qualifiers are unique within the importing module. A qualified name selects a public member. A private declaration remains local even if another module exports the same spelling. Public value signatures are closed. A forwarding declaration such as `pub limited = u.check(limit:10);` binds the named scalar formals to typed literals and inherits the remaining inputs, result and effects from the target. A repeated, unknown or out-of-range literal binding refuses admission. All loaded declarations are checked.
 
-In a determined Result context, bare `Ok(x)` or `Err(x)` denotes the
-corresponding constructor. Names in its scalar payload resolve in the defining
-module, including functions or domains named `Ok` or `Err`. Explicitly qualified
-calls retain their named target. An absent local scalar target MUST NOT capture
-a same-named entry-module declaration. The [lexical regression corpus](../../docs/spec/results/surface-module-lexical.json)
-checks these distinctions, including nested `Ok(Ok(n))`, with and without
-unrelated entry helpers.
+A nominal identity consists of the declaring module and member. Aliases, diamonds and relocation preserve identity. Equal numeric bounds do not unify different domains. Each canonical file is read once. The loader checks every incoming module name, tracks open and completed paths and retains the source spellings for edit freshness. A lexical cycle, conflicting identity, missing file, mismatched declaration or symlink escape refuses. A qualifier named `core` is an ordinary module binding when it selects an imported declaration.
 
-A domain's identity is its declared module path plus its name. Aliases, diamond
-imports and moving the project directory MUST NOT change that identity. Equal
-ranges in different modules remain distinct; crossing them requires the existing
-explicit checked conversion. Each canonical file is loaded once. Conflicting
-module identities, cycles, missing files, mismatched declarations and paths
-escaping the root through symlinks MUST be rejected. The development limits are
-32 files including the entry, a longest dependency path of 16 edges and 256 KiB
-aggregate UTF-8 source. Each file retains the 64 KiB and existing lexical limits.
-A previously loaded dependency still contributes its depth to each importer.
+`pub resource Name using finish;` exposes the nominal type while keeping provider mapping and finalizer authority with its defining module. The importing source can use its public contracts. Nominal identity survives identical physical owner layouts. A provider cannot bind a resource from another module. A private resource can appear behind a public copying wrapper. [Module tests](../tests/component/test_modules.py)
 
-For example, `units.vive` can contain:
-
-```vive
-module units;
-pub domain Count = 0..7;
-step(n) -> Count { return n + 1; }
-pub next(n:Count) -> Count { return step(n); }
-```
-
-An entry in the same project can use its closed public contract:
-
-```vive
-module client;
-import units as u;
-pub run(n:u.Count) -> u.Count { return u.next(n); }
-```
-
-Calling `u.step` is private-access misuse. Calling `u.next` with seven traps at
-the imported addition; the trap retains its originating file and publishes no
-callable result. Generated Core source maps and Surface diagnostics identify
-relative originating files rather than concatenated synthetic line numbers.
-
-The linked graph lowers through the existing scalar/Result Core paths and both
-call strategies. Public API queries expose root exports and their closed
-canonical domain contracts. They omit imported private implementation domains;
-selected fingerprints ignore private body edits. Every query still checks the
-whole graph. This is source composition, not separate compilation or a cache.
-
-A source edit therefore MUST NOT use an API fingerprint as its freshness token.
-The experimental [editor and context query](../EDITING.md) bind every loaded
-source file, including private bodies, to a complete graph revision. Only the
-entry file is atomically replaced; external writers can still race after the
-last check. The source-only revision leaves compiler versions and external libraries unbound.
+[Earlier module rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-001)
 
 <a id="provider-bound-editor"></a>
 The experimental `./surface/vive edit inspect|apply` command accepts an explicit `--core-library FILE`, an optional `--lake PATH` and `--core-query interpreted|compiled`. With a provider, the freshness token binds the complete Surface source graph and Core’s ordered canonical provider paths and exact loaded texts, including private bodies and unused imports. Ordinary source-only edits retain their existing revision. `apply` replaces one root brace-delimited body after a complete Surface check and final source rechecks. It reports `core_admission: not-run`. Provider operations, native execution and foreign grants are outside this command. The cooperative lock and fsync cover the single-file replacement. External writers can still race after the final checks. Compiler identity, foreign implementations, tests and intent are outside the revision. Full checked queries use the interpreter by default. Compiled queries require explicit selection. Source and edit refusals exit 2. Refresh, I/O and envelope failures exit 3 without using stale results. A response-write failure can follow a successful replacement. Inspect the current source before retrying.
@@ -6797,1071 +2749,36 @@ The [independent module corpus](../tests/modules/README.md) records actual Core,
 reference and native observations; it establishes neither general native
 correctness nor token savings.
 
-<a id="s-module-002"></a>
-**S-MODULE-002 - Named outcomes across pure modules.** The development compiler
-also admits public named sums with zero to three copyable scalar payloads per
-alternative. The declared module path and sum name define nominal identity;
-aliases, relocation and diamond imports preserve it. Equal alternatives or word
-layouts in two modules MUST NOT erase that distinction.
-
-Every public sum MUST expose only public numeric payload domains or Bool, even
-if no function uses it. A public function accepting or returning a sum MUST name a public sum
-with that closed payload contract. Public Result payload domains MUST also be
-public. Private sums and helpers remain private. Explicit copyable outcome
-inputs follow S-OUTCOME-006; nested outcome payloads, records and generic imports
-remain unsupported. Private resources and Core bindings have the separate
-S-MODULE-003 contract. Private copyable outcome inputs
-retain the existing explicit or monomorphically inferred contracts.
-
-Bare tags are interpreted under a determined outcome contract. Scalar expressions
-inside their payloads resolve in the defining module; `Value(Value(n))` can pair
-a constructor with a same-spelled scalar helper. An explicitly qualified call
-retains its public function target. A helper whose name matches an alternative
-of its own outcome return MUST be rejected before module qualification. In a
-definite expression context, a known function supplies its declared return
-contract for input inference, including a different named outcome. These contexts
-include unannotated local initializers, assignment right-hand sides, scalar
-operands, match inputs and postfix propagation operands. A replacement does not
-establish an unannotated input's entry outcome contract. A determined expected outcome still takes constructor
-priority. Unknown constructor-argument contexts MUST NOT invent an outcome
-contract from a same-spelled function. An untyped bare constructor without a
-determined outcome remains an inference error.
-
-For example, an imported module can publish:
-
-```vive
-module reports;
-pub domain Code = 0..7;
-pub sum Report { Value(Code), Failed(Code), Both(Code,Code), Empty }
-pub ready(n:Code) -> Report { return Value(n); }
-```
-
-A client can return `r.Report` from `r.ready(n)`, bind/copy that complete value,
-and exhaustively match its alternatives after `import reports as r;`. Constructors
-reset inactive payload words. Existing declaration-order tags and maximum-payload
-word transport are unchanged; a trap publishes no caller output.
-
-Whole-module APIs expose root-public sums and sums required by root-public
-results, with their ordered alternatives and required scalar domains. Selected
-APIs expose only the selected closed contract. Imported unused/private sums and
-implementation-only domains MUST NOT leak into these responses. Private body
-edits preserve fingerprints; alternative reordering changes the tag contract and
-fingerprint. Source freshness still uses the complete graph revision separately.
-
-The [independent corpus](../tests/modules/outcomes/README.md) and
-[follow-up evidence](../../docs/spec/results/surface-module-outcomes.json) retain
-both lowering strategies, Reference and native output, refused visibility/type
-cases and an admitted payload-order mutation. This is finite evidence for pure
-module composition, not a general native-correctness proof or resource connector.
-
-<a id="s-module-004"></a>
-**S-MODULE-004 - Static imported forwarding.** A module may declare a
-private or public forwarding function by selecting one directly imported public
-function and binding zero or more named scalar formals to literals. The separate
-private provider form is specified by [S-OWNER-008](#s-owner-008); it does not
-extend this imported value profile:
-
-```vive
-module client;
-import policy;
-pub run = policy.combine(success:0);
-```
-
-The target MUST have closed scalar, Bool or S-OUTCOME-006 copyable outcome inputs
-and a supported scalar, Result or copyable named-outcome result. The bounded
-byte extension below additionally admits an incoming read-only Bytes view. A
-value-only target may itself be an imported forwarding
-declaration. Target lookup preserves qualified visibility and canonical nominal
-identity; private, missing, unqualified and non-function targets reject. This
-profile also admits private resource implementations under S-MODULE-003 when
-one explicit checked Core provider is supplied. Public inputs and results remain
-values; private provider prototypes and finalizers cannot be forwarding targets.
-Every loaded binding/body remains checked, including unused declarations. Calls
-through forwarding declarations retain transitive acquisition restrictions: an
-acquiring target cannot run while its caller holds an owner. No new owner, loan,
-cleanup policy or host authority follows from the shorter declaration.
-
-Each binding names exactly one existing target formal. Duplicate or unknown
-names reject. Values MUST be integer or Bool literals, optionally parenthesized;
-arithmetic expressions, names, calls and captures reject. The literal MUST match
-the formal's scalar kind and domain. Bool and numeric literals are not
-interchangeable. A forwarding name matching an alternative of its own result
-contract rejects under the same rule as an ordinary function.
-
-The derived parameters are exactly the unbound target formals, retaining their
-names, order and nominal contracts. The result contract is unchanged. Bindings
-may appear in any source order; the synthesized call MUST pass every actual in
-the target's declaration order. Binding all formals creates a zero-argument
-function. An unused unbound input still receives its complete public boundary guard,
-including outcome tag, active domains and inactive padding. An outcome parameter
-MUST remain unbound; scalar literals cannot supply its complete contract.
-An ordinary trap publishes no output, including when a bound Bool selects a
-permanently refused ordinary Result.
-
-Within the normal S-MODULE-006 Bytes/count graph, an imported public defined
-byte function MAY be forwarded with the same syntax. Its builtin Bytes input
-MUST remain unbound with its existing view access. S-MODULE-007 additionally
-admits forwarding in the exact mutable two-module graph, including without count
-loops. There, derive the actual target's view or edit mode only for its builtin
-Bytes formal. A type's spelling alone MUST NOT grant a capability. Scalar literal
-bindings, canonical nominal contracts, formal order and result checks remain.
-A literal cannot supply a root; owner/take/host access is not inferred.
-Words access requires the separate bounded S-MODULE-008 contract.
-
-The original preflight MUST derive eligibility from the actual public defined
-target in complete current module/alias/public facts, without inventing a
-placeholder signature or cached approval. Reconstruct and recheck complete
-Linked partitions after elaboration. Only the qualified client may forward;
-private/missing/prototype targets, operation units, root bindings and unsupported
-graphs reject. In a mutable graph, a scalar-only target cannot gain this byte
-forwarding exception. The library remains import-free. Existing pure-readonly
-forwarding rules are unchanged; this adds no arbitrary chain or module graph.
-The [mutable forwarding study](../tests/libraries/mutable-byte-forwarding/README.md)
-keeps explicit controls, reused effects, local source counts and complete costs
-separate. Static declarations retain no block-editor authority.
-
-Elaboration creates an ordinary checked forwarding body, without a callable
-value, closure allocation or new Core operation. The total work budget is 8,192
-synthetic positions: each declaration contributes its full target argument
-count plus its unbound parameter count. The compiler MUST reject before
-constructing a body that would exceed that total, including unused declarations.
-Existing module, source, acyclic-call and backend budgets remain in force.
-
-The public API MUST equal the equivalent explicit wrapper's closed API. A target
-formal change updates or invalidates that derived API; the compiler MUST NOT
-retain an old copied signature. A target body edit may preserve the API but
-changes the complete source-graph revision. Source maps identify both the
-declaration and target body. Context retrieval shows the actual declaration and
-resolved contract, and includes reached target bodies when requested. A body
-editor MUST refuse the declaration without modifying any source because it has
-no authored block.
-
-The [independent forwarding corpus](../tests/modules/forwarders/README.md)
-preserves the initial 33 cases and adds eleven later asymmetric peer holdouts.
-The unchanged 192-case policy workload exercises both import spellings. At
-`0454add4`, both native compilers pass 944 Reference and 2,832 native observations
-each, both call strategies, located refusals and admitted literal/position
-mutations. This is finite execution evidence; source-size counts and whole-agent
-cost remain separate. No existing explicit wrapper requires migration.
-
-The [private-resource extension](../tests/modules/resource-forwarders/README.md)
-retains the original 42 physical-owner cases and a literal-binding holdout. At
-`e7eda420`, Clang/GCC each pass 608 Reference and 1,824 native observations, seven
-located refusals, absent-provider rejection, 40 host-grant refusals and four
-admitted mutations. Actual public APIs and emitted Core/C equal the explicit
-controls. This adds no new Core operation or native-refinement theorem.
-
-<a id="s-module-003"></a>
-**S-MODULE-003 - Encapsulated resource modules.** A bounded module graph may
-contain private resource declarations and private scalar, acquisition, edit and
-consuming-finalizer bindings to one explicitly supplied `--core-library FILE`.
-That provider MUST pass the existing public Core query and binding checks.
-Omitting it rejects the graph. All loaded declarations and bodies are checked,
-including unused bindings. A public module function still accepts only scalar
-or Bool inputs and returns a closed scalar, Result or copyable named outcome.
-Resource types, owner parameters, owner results and provider prototypes MUST NOT
-cross this closed-value boundary. S-MODULE-005 defines a separate bounded
-resource-module interface; it does not widen host entries.
-
-A resource's Surface identity is its declared module path plus its name.
-`worker.Lease` and `mirror.Lease` remain distinct even when both use Core's
-`Lease` representation. Import aliases MUST NOT alter either identity. The
-original private prototype and resource spellings select the exact public Core
-declarations for implicit bindings. S-LIBRARY-002 instead selects an explicit
-physical target; it does not change the module-qualified Surface identity.
-Both target forms remain separate from Surface qualification. The finalizer resolves in its defining Surface module before
-qualification. Generated cleanup MUST call the validated provider procedure,
-never an importer helper with the same spelling. Surface qualifiers confer
-neither private Core access nor foreign authority. Native export still requires
-the explicit grant for the provider's canonical declaring module.
-
-For example, the [qualified resource fixture](../tests/modules/resources/README.md)
-keeps `Lease`, its acquisitions and `finish` private inside `worker.vive`.
-Its client needs only the public value contracts:
-
-```vive
-module application;
-import worker as w;
-pub run(flow:w.Flow,value:w.Value)->w.Report {
-  return w.run(flow,value);
-}
-```
-
-Linking preserves all existing custody rules: at most four directly acquired
-live owners with strict LIFO consumption, at most one retained owner parameter
-in a private helper, and refusal of a transitive acquiring helper while any
-caller owner is live. Ordinary outcomes retain their explicit finalization
-policy; modeled Surface traps run the selected cleanup continuations. Imported
-owner-transition sums outside S-MODULE-012/013, unsupported public custody, borrowed or anchored owners, generic
-providers and multiple Core providers remain unsupported. Arbitrary provider
-faults and cancellation acquire no new guarantee.
-
-Public APIs expose closed value contracts without private owner/provider
-declarations. Read-only context may include private dependency source when
-given an explicit checked provider. The source revision covers the complete
-Surface graph, not the provider identity or its execution authority. The
-root-only edit writer has no provider argument and MUST fail validation rather
-than certify or apply edits to such a graph.
-
-The [retained execution record](../../docs/spec/results/surface-resource-modules.json)
-compares 42 unchanged literal cases across both roots, entries and call strategies:
-336 Reference and 1,008 native observations per compiler, with Clang/GCC
-O0/O2/ASan+UBSan. It retains located refusals, missing/wrong foreign grants and an
-admitted wrong-physical-owner control. Existing Core operations, result transport
-and review pins are unchanged. This is finite connector evidence, not native
-refinement, general resource coverage or a measured token reduction.
-
 <a id="s-module-012"></a>
-**S-MODULE-012 - Private owning alternatives behind a value API.** An ordinary
-resource module MAY keep a private named owning outcome and its private checked
-provider bindings behind S-MODULE-003's closed scalar/copyable interface. Each
-resource payload MUST name a private ordinary resource defined in that same
-module, with its checked consuming finalizer. Each owning arm contains at most
-one owner and one numeric-domain or Bool scalar. Other arms contain only the
-existing bounded scalar payloads. Nested Result/sum payloads, record metadata,
-pending duties and imported resource payloads remain refused. Public owning sums
-require the separate S-MODULE-013 profile below.
-
-A consuming stored-variant prototype MUST itself be private, with its named
-result and every resource carrier private to that defining module. Linking
-preserves qualified Source identities, exact Core carrier selection, per-exit
-consumption, selected-arm guards and lexical finalizers. An equal physical
-representation MUST NOT authorize another module's nominal policy. Unused
-declarations and complete dependency/provider authority are still checked.
-
-The public client API exposes only closed value contracts. It grants no native
-owning entry, implicit settlement, new capability, foreign trust or inferred
-error policy. Core refusal still bypasses cleanup of the consumed original;
-pre-call narrowing and selected-result narrowing keep their distinct duties.
-Both explicit call strategies use existing Core calls, variant storage and
-cleanup. Automatic resource planning remains excluded.
-
-[Independent module controls](../tests/modules/private-owning-variants/CONTRACT.md)
-adapt the retained writer policy. This is informed reuse, not a new independent
-resource-history cohort. Its [finite qualification](../tests/modules/private-owning-variants/QUALIFIED.json)
-separates original/cleanup native file effects from the later scripted CloseErr7
-score holdout. S-MODULE-013 separately admits public Source contracts; provider-
-mutation coverage and complete agent costs remain separate gates.
-
 <a id="s-module-013"></a>
-**S-MODULE-013 - Public Source-only owning contracts.** A resource module MAY
-publish a bounded named owning outcome and explicit checked provider operations.
-Each owner payload MUST name a public ordinary resource declared in that same
-module, with an explicit checked consuming finalizer. Each owning arm has at
-most one owner and one numeric-domain or Bool scalar; other arms contain only
-bounded scalar payloads. Every exposed payload type MUST satisfy public closure.
-Private finalizers remain private to their defining module and MAY be selected
-there for generated cleanup. A client cannot call them directly.
-
-Binding authority MUST include resource payloads reached through a named result,
-including a result whose provider takes no owner input. An importing module MUST
-NOT bind another module's owner policy, even when its Core representation is
-equal. Public provider targets remain explicit. The existing binder checks exact
-Core types, input/exit masks and stored alternatives; no second authority is
-inferred from public visibility or physical equality.
-
-Clients MAY match these operation results, move stored outcomes once and settle
-the selected owner through the published operations. Retry, discard, resolution
-and error precedence remain authored policy. Incoming owning-sum parameters
-require the separate private S-MODULE-015 or public S-MODULE-016 profile below. Explicit direct
-Source-body returns and eligible zero-binding aliases require S-MODULE-014.
-Inferred carrier results and broader forwarding aliases remain outside these
-bounded profiles. Nested
-Result/sum/record payloads, borrowed owners and pending duties remain excluded.
-Direct-owner Source helpers retain their separately admitted access contracts.
-
-Public owning operation APIs MUST expose their closed qualified resource/outcome
-schemas and `surface_only` classification. Native owning entries remain refused;
-clients with existing scalar entries use the unchanged Core calls, variants,
-cleanup and host transport. Public Source visibility grants no native layout,
-foreign execution authority, edit authority or automatic settlement.
-
-The [independent contract controls](../tests/modules/public-owning-contracts/CONTRACT.md)
-cover exact binding plans, closure, defining-module finalizers and authority
-refusals. The [finite qualification](../tests/modules/public-owning-contracts/QUALIFIED.json)
-separates informed runtime reuse, one independently specified client policy over
-a retained stimulus, original/staged provider freshness and actual root-body
-edit/native observations. Complete task costs remain open; admission alone
-establishes no runtime or freshness guarantee. S-MODULE-012's private/private
-contracts remain compatible. The former public-sum/private-owner refusal is
-now a public-closure `S_VISIBILITY` diagnostic.
-
 <a id="s-module-014"></a>
-**S-MODULE-014 - Direct returned stored owning outcomes.** An explicitly typed
-Source helper MAY return a checked public provider's existing stored named
-owning outcome. The helper MUST have exactly one ordinary `take` resource
-parameter; additional parameters MUST be scalar value contracts. Its declared
-result MUST be the exact nominal provider result with an existing checked Core
-carrier mapping. Equal layouts or arm spellings do not establish identity.
-
-The final statement MUST directly return that public explicit provider call.
-The actual in its consuming position MUST originate at the helper's resource
-formal. Before this return, ordinary bindings and assignments MAY compute
-copyable values. Existing elaboration checks types and the ownership checker
-checks availability, prior consumption, transfer and cleanup; syntax eligibility
-does not grant those facts. No new carrier representation is synthesized.
-
-Caller arguments evaluate before transfer into the helper. A caller argument
-trap leaves its original cleanup duty with the caller. After helper entry, a
-pre-return trap selects the helper's exact input finalizer. The provider receives
-the input only after its actuals evaluate. Ordinary Core refusal supplies no
-carrier and MUST NOT cause a second cleanup of its consumed input. Successful
-return transfers the selected owner and validates its payload before the outcome
-escapes. An invalid payload selects that returned owner's finalizer, never the
-old input's finalizer. Retry, discard and application-error policy remain authored.
-
-Public helpers MUST satisfy the existing closed Source-only API rules; native
-owning entry export remains `S_ENTRY`. Incoming owning-sum parameters use
-the separate private S-MODULE-015 or public S-MODULE-016 profile. Inferred carrier results, bound/helper-chain
-forwarding aliases, stored-name/constructor/nested owning
-returns, multiple ordinary inputs, record/view extras and unmapped split-exit
-carriers remain outside this profile. Private finalizers retain defining-module
-origin and explicit provider binding authority is unchanged.
-
-A zero-binding forwarding declaration, `relay = provider();`, MAY abbreviate
-this exact helper when its immediate target is a public explicit provider.
-Resolution MUST copy all parameter names, types and modes and the exact result,
-then apply the same resolved S-MODULE-014 admission and cleanup checks. An empty
-binding list forwards all formals; it does not invoke a zero-argument operation.
-Bound arguments, authored-helper targets and alias chains remain excluded for
-owning results. This abbreviation grants no provider or finalizer authority.
-
-The [frozen return packet](../tests/modules/public-owning-returns/CONTRACT.md)
-retains the earlier standalone refusal and independent transfer duties. Its
-existing-package baseline separately observes Reference/native behavior and a
-host counter that distinguishes helper entry from caller argument traps. That
-baseline does not substitute for the new standalone emitter qualification.
-
 <a id="s-module-015"></a>
-**S-MODULE-015 - Private consumers of stored owning sums.** A private authored
-Source helper MAY consume one already checked stored named owning sum. The
-carrier parameter MUST have an explicit exact nominal type and `take` access.
-Every alternative MUST contain exactly one ordinary resource with a checked
-finalizer and at most one numeric-domain or Bool scalar. The carrier MUST already
-have a checked provider mapping to a stored Core nominal. A generated lookalike,
-physical layout equality or split-exit projection alone does not select this
-convention. Existing public closure and defining-module authority still apply.
-This all-owning-arm profile is retained; S-MODULE-017 separately extends the arm
-shape to empty/scalar-only alternatives without relaxing the other conditions.
-
-There MUST be exactly one such carrier input and no additional owning input.
-Additional parameters MUST have explicit scalar value contracts. The declared
-result MUST be scalar or `Result` with scalar success and error contracts. The
-helper in S-MODULE-015 MUST have a private Source statement body. Public
-consumers require the separate S-MODULE-016 profile; provider bindings,
-incoming-carrier inference and native owning entries remain excluded.
-Nested owning outcomes/products and borrowed/pending payloads remain excluded.
-Exact private formal returns require the separate S-MODULE-018 profile. Existing product/Result consumers retain their
-separate contract; this rule does not alter that profile.
-
-```vive
-finish(take report:w.WriteState)->Result[w.DoneValue,w.Code] {
-  match report {
-    Cleaned(clean) => { return w.close_clean(clean); }
-    DirtyLeft(dirty,cause) => { return w.discard_dirty(dirty); }
-    NoReceipt(unknown,cause) => { return w.release_unknown(unknown); }
-  }
-}
-```
-
-Arguments evaluate before transfer. A caller argument trap leaves the carrier
-in caller custody. On helper entry the carrier's selected owner becomes the
-helper's cleanup duty, including before scalar input/body guards. Destructive
-matching consumes the envelope and opens only the selected payload duty. Every
-normal arm MUST explicitly settle or transfer that duty. A trap selects the exact
-active owner's declared finalizer once; it MUST NOT finalize both the envelope
-and a payload already moved out. A terminal error still consumes its owner;
-application-error precedence remains authored policy. A stored carrier MAY move
-to one new binding; the old name cannot be reused, and no second consumption is
-permitted. Equal Core carriers do not convert distinct Source nominals.
-
-Private finalizers retain their defining-module origin and cannot be invoked by
-an importing client. This profile grants neither provider rebinding authority nor
-a native owning ABI; helper export remains `S_ENTRY`. Storing an opaque mapped
-carrier does not destructure or refine its scalar payload. Selected scalar fields
-are checked when destructuring binds them, before that match arm's body. An exact
-formal-return helper can relay the envelope without exposing those fields.
-The retained Code64 row therefore does not establish caller-before-helper
-validation; see the [causal correction](../../docs/research/stored-payload-guard-correction.md).
-Finite cleanup effects alone do not identify helper entry or guard timing.
-
-The [frozen packet](../tests/modules/incoming-owning-sums/CONTRACT.md) separates
-pre-implementation control/refusal receipts from implemented admission. The
-finite gate at `c1db61819` (tools `7e9e230ad`) passes 52 Reference and 104 native
-observations over 13 frozen contexts, both call strategies and native O0/O2.
-All 288 commands have their expected statuses, including four missing-grant
-refusals. The 65-test focused ownership/contract suite passes separately. These
-are reused/additive contexts, not 156 independent histories; broader edit/task
-costs, resource families and native refinement remain open.
-
 <a id="s-module-016"></a>
-**S-MODULE-016 - Public Source-only stored-sum policies.** A module MAY publish
-an authored Source consumer of an already checked stored named owning sum.
-This is the public counterpart of S-MODULE-015: it replaces only that profile's
-private-visibility condition. Its exact stored provider mapping, one explicit
-`take` carrier, one finalized ordinary owner per alternative, at most one
-numeric-domain or Bool companion, explicit scalar value extras and scalar or
-scalar-Result output requirements MUST still hold. S-MODULE-017 separately
-extends the all-owning arm shape to optional ownership; all other conditions
-remain. No new carrier is synthesized.
-
-Every public parameter/result and exposed dependency MUST satisfy public closure.
-An imported call MUST resolve to the original qualified policy and exact nominal
-parameter contract. Equal layouts or scalar ranges do not establish conversion;
-clients use existing explicit domain conversions when their contracts differ.
-The same published policy MAY be called by separate scalar clients without
-copying its settlement body. Evaluation, transfer, destructive match, linear move,
-normal settlement and trap cleanup retain the S-MODULE-015 rules.
-
-```vive
-pub finish(take report:w.WriteState)->Result[w.DoneValue,w.Code] {
-  match report {
-    Cleaned(clean) => { return w.close_clean(clean); }
-    DirtyLeft(dirty,cause) => { return w.discard_dirty(dirty); }
-    NoReceipt(unknown,cause) => { return w.release_unknown(unknown); }
-  }
-}
-```
-
-The public API MUST expose the closed qualified resource/sum/domain schemas,
-`take` access and `surface_only` classification. An owning policy entry remains
-refused with `S_ENTRY`; scalar callers use their ordinary separate export path.
-Private finalizers retain defining-module origin and remain unavailable to
-importing source calls. Publishing an authored consumer grants no provider
-rebinding, private-finalizer, forwarding-alias or native owning-ABI authority.
-Incoming-carrier inference, extra owners, nested/borrowed/pending payloads and
-carrier outputs remain outside this profile.
-
-The [shared-policy packet](../tests/modules/public-owning-consumers/README.md)
-retains equally factored take-Dirty and take-WriteState controls, two scalar
-clients and the original writer effects. The 71-method focused admission/API
-suite passes, including exact closure and ten authority/type/mode neighbors.
-The separate public gate at `c4e3e97f0` / tools `876cc78d8` passes 590 expected
-command statuses, 104 Reference / 208 full native observations over 13 reused
-contexts, two clients, both call modes and O0/O2. Eight exact APIs, four checked
-provider-bound contexts and distinct native-entry/grant refusals pass. These are
-finite public-boundary results; private-profile receipts remain separate. A separate normal editor gate passes 39 expected statuses and replays four
-actual saved candidate phases through 40 Reference / 80 native observations at
-`35f39076e`, including stale refusal, A-only editing and restoration. A fresh
-narrowed control has a distinct pre-flush argument-failure history. These finite
-transactions do not establish general editor correctness or captured facts-basis
-authority. No complete agent-cost, performance or native-refinement claim follows
-from sharing the policy.
-
 <a id="s-module-017"></a>
-**S-MODULE-017 - Stored sums with optional ownership.** Private S-MODULE-015 and
-closed public S-MODULE-016 consumers MAY additionally accept empty or scalar-only
-alternatives. The named sum MUST have at least one alternative containing an
-ordinary resource with a checked finalizer. Every alternative MUST contain at
-most two direct fields and at most one such owner; all other fields MUST be
-supported numeric-domain or Bool scalars. Entirely scalar sums retain their
-copyable value convention and MUST NOT acquire an owning input convention.
-
-The exact checked stored provider mapping, one explicit `take` input, explicit
-scalar value extras, scalar/scalar-Result output and authored Source body remain
-mandatory. The whole potentially owning envelope is linear even when its runtime
-arm is empty: it moves or is destructively matched once, never implicitly copied.
-A no-owner arm introduces no resource duty. Normal settlement and trap cleanup
-MUST select only the active resources; an empty or scalar-only arm MUST NOT cause
-an invented finalizer call. An owning arm retains its existing exact finalizer
-and normal settlement obligations before or after destructive matching.
-
-```vive
-finish(take held:Delivery,number:Value)->Result[Value,Code] {
-  match held {
-    Empty => { return Ok(number); }
-    Granted(ticket) => { return settle(ticket); }
-    Denied(reason) => { return Ok(reason); }
-  }
-}
-```
-
-Selected scalar payloads still require their declared guards. A scalar-only
-payload refinement trap publishes no result and has no selected resource to
-finalize. Nominal identity, original finalizer origin, public closure and provider
-binding authority are unchanged. This extension grants no nested/product/loan/
-pending payload, extra owning input, carrier inference or constructor permission.
-Unmapped lookalikes remain excluded; public owning entries still refuse `S_ENTRY`.
-Exact private formal returns require separate S-MODULE-018; public carrier
-returns are not granted. There is no new ABI, default, representation or automatic
-normal-exit policy.
-
-The [optional-owner packet](../tests/modules/optional-owning-consumers/README.md)
-reuses the existing stored `Delivery` provider and matching control. The private
-and explicit public-facade baselines retain their earlier candidate refusals.
-The 20-method focused admission suite passes. The
-[guarded receiver](../tests/modules/optional-owning-consumers/check.py) qualifies
-at `87b71c89c` with tools `67ae26ef9`: 112 Reference and 224 native observations
-across 32 private/public, control/candidate, placement/refinement and call-mode
-cells, with native O0/O2. The 14 contexts repeat retained inputs and additive
-guard/refinement controls; matrix repetitions are not independent histories.
-All 206 commands have their expected statuses, including eight native-entry
-`S_ENTRY` refusals. Reference observes both Result words and held0; native observes
-words, sentinels and canaries. Neither measures exact native finalizer/free counts
-or external OS close behavior. Zero held elements do not remove those limits.
-No native theorem, whole-agent cost or performance gain is established.
-
 <a id="s-module-018"></a>
-**S-MODULE-018 - Exact private stored-envelope returns.** A private authored
-helper MAY return its original explicitly taken stored named envelope. Both the
-helper and result nominal MUST be private. The explicit result MUST be the exact
-input Source nominal with an existing checked provider storage mapping. There
-MUST be exactly one explicit `take` envelope input; extras MUST have explicit
-scalar value contracts. S-MODULE-015/017 arm-shape and linearity rules still apply.
-
-The final statement MUST be `return formal;`, naming that original input binding.
-Preceding statements MAY only bind or assign scalar values under existing type,
-range, effect and custody checks. The resolved return origin MUST be the formal;
-an alias or equal physical carrier cannot substitute for that identity.
-
-```vive
-relay_delivery(take held:Delivery,gate:Guard)->Delivery {
-  checked:Tiny := Tiny(gate);
-  return held;
-}
-```
-
-Successful return moves the complete active envelope into the caller's distinct
-success-only output without destructuring, retagging, copying or finalizing it.
-Caller arguments evaluate before transfer; a helper guard trap selects only its
-active input cleanup and publishes no envelope. After successful return the
-caller owns the returned envelope and its later trap/settlement obligations;
-the old caller input and helper duty MUST NOT be finalized a second time.
-Empty/scalar-only arms remain linear envelopes but introduce no resource duty.
-
-S-MODULE-018 retains private helpers/private nominals; S-MODULE-020 separately
-admits exact formal returns of public nominals. Inferred outputs, returned aliases,
-constructors, additional owners and nested/pending payloads are not granted. Direct returned
-private Source calls require the separate S-MODULE-019 extension. S-MODULE-014 public-provider returns and S-MODULE-016 public consumers
-retain their separate conditions. Provider/finalizer authority and native owning
-entry refusal remain unchanged; there is no new representation or ABI.
-
-The [frozen packet](../tests/modules/private-envelope-returns/CONTRACT.md) retains
-its earlier scalar-output refusal separately. The 23-method focused suite passes.
-The finite gate at `df50ab3a5` / tools `f3ba2aeab` passes 36 Reference and 72 native
-O0/O2 observations across four control/candidate and call-mode cells, repeating
-nine normal/helper-guard/caller-guard contexts. All 26 commands exit0. Both Result
-words, sentinels/canaries and Reference held0 are observed; exact native finalizer
-counts and helper entry are not. No whole-agent cost, performance or native
-refinement theorem follows from these repeated finite observations.
-
 <a id="s-module-019"></a>
-**S-MODULE-019 - Private returned-call composition.** A private stored-envelope
-helper MAY end with `return callee(formal, ...);` instead of S-MODULE-018's direct
-formal return. The explicit result and taken input MUST retain the same exact
-private Source nominal and checked stored provider mapping. One explicit `take`,
-scalar value extras and scalar bind/assign prefix conditions remain unchanged.
-The actual in the callee's consuming position MUST be the original caller formal,
-with its checked binding origin; a copied/aliased or equal-layout value is not
-substitutable.
-
-The target MUST resolve to a checked private authored Source function in the
-same checked Source unit. Checked procedure identity, private name visibility,
-exact signature/modes/result and one same-nominal take with scalar extras remain
-mandatory. Same-unit eligibility alone grants no authority. Public targets,
-provider/signature bindings and forwarding declarations do not qualify.
-
-```vive
-stage_middle(take held:Delivery,leaf_gate:Guard,wrapper_gate:Guard)->Delivery {
-  checked:Tiny := Tiny(wrapper_gate);
-  return stage_leaf(held,leaf_gate);
-}
-```
-
-The callee is checked against its own admitted body/ownership rules; the caller
-MUST NOT require a leaf callee or inspect its ending form. A callee MAY itself
-return another checked Source call. Ordinary call validation continues rejecting
-recursive components and enforces the existing computed call-height limit of 12;
-this rule adds no graph algorithm or separate per-stage budget.
-
-Existing argument evaluation, take transfer, consumed refusal, success-only typed
-output and conditional cleanup rules apply at each call. A failed stage publishes
-no carrier; successful composition transfers the complete selected envelope for
-later caller matching. There is no implicit normal settlement or native owner ABI.
-Public helper/result promotion remains outside S-MODULE-019; the separate
-S-MODULE-022 profile covers bounded public-nominal Source call composition.
-Output inference, returned aliases, constructors, extra owners and nested/pending
-payloads remain excluded. S-MODULE-014 and product/Result returns retain their
-separate boundaries.
-
-The [additive packet](../tests/modules/private-envelope-call-returns/CONTRACT.md)
-retains the earlier S-MODULE-018 returned-call refusal as historical evidence,
-with independent direct and multi-stage controls. The 27-method focused
-admission suite passes. The finite gate at `71188affb` / tools `bd7b613d8` passes
-64 Reference and 128 native O0/O2 observations across eight cells; all 50 commands
-exit0. Eight contexts repeat through two entries, treatments and call modes, not
-192 independent histories. Exact native finalizer counts and helper entry remain
-unobserved. No native theorem, whole-agent cost or performance claim follows.
-
 <a id="s-module-020"></a>
-**S-MODULE-020 - Exact formal returns of public stored nominals.** An authored
-Source helper MAY return its original taken envelope when its explicit input and
-result are the same public named owning sum with an existing checked provider
-storage mapping. The helper MAY be private or public: function visibility controls
-call availability and API publication, not custody authority. There MUST be one
-explicit named `take` input, explicit scalar value extras and only scalar
-bind/assign work before the final `return formal;`. Existing arm-shape, linearity,
-exact Source type and formal-origin checks remain mandatory.
-
-```vive
-pub relay(take report:w.WriteState,gate:Guard)->w.WriteState {
-  checked:Tiny := Tiny(gate);
-  return report;
-}
-```
-
-A scalar client MAY import this public policy, store its returned envelope and
-later match or transfer it under the existing settlement rules. An importing
-client MAY instead keep its own formal-return helper private. Such a helper does
-not become importable. Published helper signatures MUST satisfy public closure;
-selected APIs expose exact qualified sum/resource/domain schemas, `take` access
-and `surface_only`. Private finalizers retain their defining-module origins and
-remain unavailable to imported Source calls. Public owning entries still refuse
-`S_ENTRY`; private entries may encounter visibility refusal first.
-
-Declaration spelling only selects the pre-elaboration formal-return case; the
-resolved exact nominal, provider map, original binding origin, modes and ordinary
-ownership checks remain authority. Success transfers the complete envelope once;
-a trap uses only the current selected cleanup and publishes no envelope. Empty
-arms introduce no resource duty but do not make the carrier copyable.
-
-S-MODULE-018/019 private-nominal profiles remain separate. S-MODULE-020 does not
-itself admit public-nominal direct returned Source calls; those require the
-separate S-MODULE-022 profile. Public helpers returning private nominals,
-returned aliases, constructors, output inference, extra owners and nested/pending
-payloads remain excluded. Existing direct public PROVIDER returns retain S-MODULE-014's distinct
-authority. No provider rebinding, finalizer replacement, native owning ABI,
-representation or new automatic settlement is granted.
-
-The [qualification](../../docs/research/results/public-envelope-returns-linux-20261117.json)
-retains the frozen packet, first failed harness run and corrected 33-method pass
-separately. At `e7be1a941` / tools `9d5c39fa4`, the main two-client gate passes
-104 Reference / 208 native observations; the separate private-client-helper subset
-passes 6 Reference / 12 native observations. All 629 statuses are expected
-(615 zero, ten trust refusals1, four public `S_ENTRY` refusals2). These repeat
-retained contexts, not new independent histories. The writer actor observes finite
-file/event/terminal counts; supplemented host canaries are checked. Independent
-helper-entry timing, allocator counts and general native correctness remain
-unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
-merge has a separate 33-method pass. No whole-agent cost or performance gain follows.
-The [stored-payload causal correction](../../docs/research/stored-payload-guard-correction.md)
-supersedes historical Code64-before-relay descriptions: opaque formal return
-need not refine the scalar payload; the later selected match does. Frozen
-publications, effects, statuses and counts are retained unchanged.
-
-The separate [normal-editor follow-up](../tests/modules/public-envelope-returns/normal-tools/CONTRACT.md)
-passes at `be4925d9a`: 39 expected statuses (37 zero, two `E_STALE` refusals2).
-It narrows the imported policy Guard, preserves both client APIs, rejects old
-revisions without file changes, publishes a fresh A-only body edit and restores
-the original graph. The edit intentionally changes A's runtime guard policy.
-Actual saved-phase replay at `0d0baf562` / tools `9d5c39fa4` passes 32 Reference /
-64 native observations across 16 cells; 258 statuses are expected (242 zero,
-16 trust refusals1). It consumes the four real snapshots, not an old unflushed
-control or newly materialized substitute. All 16 publication values were frozen
-before these targets. Their old-file revision is `7172ddcf0`, distinct from old
-normal producer `9e6d4027c`; the additive
-[provenance clarification](../tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json)
-preserves that distinction. These are finite saved-phase/editor observations,
-not new histories, a fresh full suite, complete task cost or a native theorem.
-Different guard failure locations still do not independently prove helper entry.
-
 <a id="s-module-021"></a>
-**S-MODULE-021 - Nested stored owning call arguments.** An ordinary checked
-Source procedure call MAY supply a direct procedure-call result to an existing
-explicit `take` parameter of the same exact stored named owning sum. The nested
-result MUST have a checked stored provider mapping and the bounded shape admitted
-by S-MODULE-015/016/017. Checked Source nominal identity and resolved producer
-origin are required; equal physical layouts or an unresolved call are insufficient.
-Existing signatures, visibility/public closure and defining-module finalizer
-and provider authority remain binding.
-
-Arguments MUST evaluate exactly once in authored left-to-right order. After a
-nested call successfully returns its physical envelope, that argument acquires
-an internal cleanup duty before any later argument evaluates. An inner refusal
-publishes no result temporary. A later argument trap MUST clean only the current
-selected owner and preserve its ordinary refusal, including when a consuming
-cleanup terminal itself reports an error. Only after every argument completes
-does the outer invocation transfer the temporary once to its `take` formal and
-remove the caller's cleanup duty. The original consumed name cannot be reused.
-Named bindings, matches and direct returns retain their existing custody paths;
-this rule does not introduce a second duty for their results.
-
-Opaque stored-envelope materialization MUST NOT add an eager scalar-payload
-refinement. Selected scalar fields retain their existing checks on destructive
-matching/binding; a relay may return the opaque envelope before those checks.
-The [causal correction](../../docs/research/stored-payload-guard-correction.md)
-also applies to malformed Code64 controls. Independent effect traces are needed
-to establish evaluation order; terminal counts alone do not prove helper entry.
-
-Only direct resolved procedure-call actuals in checked taking positions qualify.
-Raw resources, constructors, split/Result/product results, borrowed or pending
-payloads, additional-owner shapes and inferred ownership contracts remain outside
-this extension. Existing loop restrictions, live-owner/selected-profile budgets,
-callgraph depth/acyclicity and ordinary type/ownership checks still apply. It
-changes neither the separate direct-return profiles nor native owning-entry
-refusal (`S_ENTRY`); no new grammar, Core representation or native ABI is granted.
-
-The [independent packet](../tests/modules/owning-call-arguments/CONTRACT.md)
-freezes explicit-binding controls, writer publications and separate observable
-ordering traces before target admission. Implementation is recorded at
-`69fc44e9b`: all five tools build and 37 focused methods pass. The separate
-receiver at `82150a15f` passes 1,034 expected statuses (1,006 success, 20 missing-trust
-refusals1, eight owning-entry refusals2). Writer and chain cohorts each reuse
-80 Reference / 160 native observations; the separate trace cohort adds
-16 Reference / 32 native observations with exact native tag sequences and trap
-prefixes. These are repetitions of ten reused writer contexts and four controlled
-trace rows, not additional independent histories. Forty executables were retired
-(1,261,568 allocated bytes). No fresh full suite, complete-task token benefit,
-performance gain or general native theorem follows.
-
 <a id="s-module-022"></a>
-**S-MODULE-022 - Public-nominal returned Source calls.** A private or public
-Source helper MAY directly return a checked Source procedure call that transfers
-its original taken envelope. The helper MUST declare one explicit named `take`
-input and the same exact public stored named sum result, with explicit scalar
-value extras. The result MUST retain the existing bounded owner shape and
-checked provider storage mapping. Only a final direct call after checked scalar
-bind/assign work qualifies; arbitrary prefix control flow is not introduced.
-Every prefix value MUST be scalar; this profile does not add copyable record
-or outcome prefix work.
+**S-MODULE-012 through S-MODULE-022 - Owning results across modules.** A function can return a finalized opaque resource, an owning product, a Result or a named alternative. The result can come from an exact formal, a constructor, a stored nominal or another resolved call. Owned arguments require `take`. Nested owner-producing arguments remain caller-owned temporaries until all actuals complete. Each temporary is distinct by call site and operand position.
 
-The callee MUST be either an ordinarily visible public Source function, including
-an imported public function, or a private Source function in the caller's checked
-unit. Original defining-module public visibility remains authoritative when
-linking hides imported function declarations for emission. Path equality alone
-is insufficient. The resolved procedure, full checked signature and modes MUST
-agree; its one taking envelope input and result MUST have the caller's exact
-Source nominal. The actual at that taking position MUST name the original caller
-formal with its checked binding origin. All other callee inputs MUST be scalar
-value contracts. Ordinary typing, prior-take/old-name checks and cleanup remain
-mandatory; physical layout equality cannot supply authority.
+Generated alternatives may have no owner in one case and several in another. Opening a case transfers all active fields. Register the active owners for cleanup before checking scalar payload domains. Declaring-module operations retain authority over opaque resources and provider-mapped variants. A constructor cannot forge a stored provider variant. A public signature cannot reveal a private type. An imported type retains the identity of its defining module.
 
-A callee MAY itself return another checked Source call. Its ending form MUST NOT
-be inspected to impose a leaf requirement. Existing callgraph validation rejects
-cycles and enforces the ordinary call-height limit of 12. Each checked function remains
-responsible for its own body, consumed input, refusal cleanup and success-only
-stored result. Opaque returns do not add scalar payload refinement before the
-existing selected match bindings. Public closure, private import visibility and
-finalizer origins are unchanged. Public selected APIs retain exact qualified
-nominals, explicit take access and `surface_only`.
+A declaration can be public while its physical ownership contract lies outside the word or view export ABI. A public copying wrapper around it can still be exported. The [composition examples](../tests/modules/composition/entry.vive) exercise public and private helpers, returned alternatives, nested arguments and cleanup.
 
-S-MODULE-014's direct explicit-provider return, S-MODULE-019's private-nominal
-composition and S-MODULE-020's original formal return remain separate profiles.
-This rule grants no private-nominal public signature, returned alias, constructor,
-output/ownership inference, additional owner, provider rebinding or private
-finalizer invocation. Native owning entries still refuse `S_ENTRY`; no new ABI,
-representation, grammar or implicit settlement is introduced. This linked Source
-module profile does not qualify mixed-package public-return composition; package
-visibility metadata requires its own admission evidence.
-
-The [new packet](../tests/modules/public-envelope-call-returns/CONTRACT.md)
-retains explicit controls and independent publications. The old S020
-`public-source-call-return` [frozen refusal](../tests/modules/public-envelope-returns/NEGATIVES.json)
-and its private-wrapper mutation are superseded only for admission by this
-separate profile; their original bytes and receipts remain historical. New
-additive tests check them without rewriting the old packet. Implementation and
-tests are recorded at `5e3266e10`; all five tools build successfully in
-34.974328577 seconds and 44 focused methods pass. The
-[finite qualification](../../docs/research/results/public-envelope-call-returns-linux-20261117.json)
-at `cd266a079` / tools `5e3266e10` records 48 Reference / 96 native observations
-for the representative public-caller/imported-target profile only. All 310
-statuses are expected (294 zero, eight trust refusals1, eight `S_ENTRY` refusals2).
-Private/local/chain profiles have focused Source/API/Core coverage, not this
-native-runtime credit. Six reused contexts repeat through two clients,
-treatments, call modes and O0/O2; these are not new independent histories.
-Complete actor/publication/sentinel and guarded-output comparisons pass; all
-16 executable ELFs were retired (472256 logical / 512000 allocated bytes).
-Full 2,867 methods pass at stable `cd266a079` in 386.214 unittest seconds
-(389.211213277 supervised). Later FP integration is a separate checkpoint and
-MUST NOT inherit these earlier receipts. No independent helper-entry timing,
-whole-agent cost, performance gain or general native theorem follows.
+[Earlier module rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-012)
 
 <a id="s-module-006"></a>
-**S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count
-profile admits a two-module client-to-library graph through one supplied checked
-Core provider. The client has exactly one import edge to an import-free library;
-additional/transitive imports remain outside this slice. Both modules MUST
-provide a public defined function with an incoming builtin Bytes view. The
-client MAY instead derive that API through S-MODULE-004 from its actual public
-defined library target; a bare unresolved placeholder is insufficient. Scalar-
-only sides and private prototypes alone do not qualify. Public domain/outcome
-identities remain canonical and nominal. Same-shaped local domains MUST NOT
-silently unify with imported domains. Private helpers, prototypes and domains
-remain inaccessible to clients; private Core bindings remain owned by their
-Source defining module and map through the same provider.
-
-Every byte function has at most one incoming read-only builtin Bytes root under
-the existing S-LIBRARY-003 rules. Helper/window calls retain checked Core frames,
-read-only access, synchronous nonescape and staged outcomes. Bytes cannot be
-introduced in locals, results or other escaping positions. Builtin classification
-MUST respect lexical declarations; a shadowing ordinary domain is not a view.
-The complete graph, including unused declarations, excludes resources, host
-objects, Words views, projection groups and operation units. Raw/internal fences
-and ordinary scalar-only module behavior remain unchanged.
-
-The loader supplies all recursively parsed groups. Both original preflight and
-reconstructed Linked declaration partitions MUST retain required metadata,
-public/alias relationships and graph-wide exclusions. Linked completeness is
-checked against current declaration tables. These structural facts do not
-cryptographically authenticate arbitrary hand-built declaration tables or source
-text omitted from an invented metadata set. No caller boolean substitutes for
-the actual loader/table authorities.
-
-Normal API/context revisions continue to close over imported Source. Source
-admission, runtime conformance, imported edit/stale-revision histories and whole-
-agent cost are separate gates; a passing runtime does not imply those tool gates.
-No new lowerer, Core operation, ABI or numeric default is introduced.
-[Independent module gate](../tests/libraries/borrowed-bytes/modules/README.md)
-
 <a id="s-module-007"></a>
-**S-MODULE-007 - Bounded mutable byte libraries.** A normal graph containing an
-actual lexical builtin edit Bytes formal MAY use the bounded two-module
-profile: one client importing an import-free library. Ordinary Source-only
-graphs MAY instead use S-MODULE-010. Each side MUST expose a public defined
-function accepting one explicit builtin Bytes root. A scalar-only side, shadowing
-ordinary Bytes domain or unresolved placeholder is insufficient. Pure-readonly
-module/forwarding admission under S-MODULE-006 remains unchanged.
-
-Client wrappers MUST have explicit Source bodies or checked S-MODULE-004 static
-forwarding declarations. Bodyless Core prototypes do not become client wrappers.
-The library owns its private provider
-prototypes. Preserve canonical public domains/outcomes, private visibility and
-exact explicit view/edit modes. The canonical private binding map MUST delegate
-mutable prototypes to the existing exact retained mutbytes binder; no cached
-approval flag grants a capability. Readonly calls retain S-LIBRARY-014's actual
-bytes adapters/helper frames, including bare/nullary cases. Readonly provider
-Result prototypes remain unsupported; Source bodies MAY translate outcomes.
-
-Validate every original declaration, including unused members, and reconstruct
-Linked partitions against the complete current tables. This MUST run without
-count loops; missing, stale, overlapping or partial partitions and invalid
-alias/public membership MUST reject. These structural facts do not authenticate
-source omitted from hand-built declaration tables. Each function has at most one root;
-existing descriptor nonescape, resource/record/host/Words/projection/operation
-exclusions and extra/transitive-import fences remain. No new Core instruction,
-ABI, numerical default or public descriptor value is introduced.
-
-The [module study](../tests/libraries/mutable-byte-modules/README.md) explicitly
-reuses the earlier reborrow histories and Core baseline. New client execution,
-Source-only readonly variants, dependency/edit freshness and complete agent costs
-remain separate gates. Neither code reuse nor shorter setup proves a cost win.
-
-<a id="s-module-010"></a>
-**S-MODULE-010 - Source-only byte module graphs.** Normal byte/count composition
-MAY use a rooted acyclic graph of Source-defined byte, scalar/outcome and domain
-modules within the existing loader/source/depth/call/slot budgets. This profile
-requires actual bodies for every function, no static forwarding or Core targets,
-and no resources, host/Words carriers, projections or operation units.
-Record-bearing Source graphs require S-RECORD-005; the original record-free
-profile remains unchanged.
-The root MUST expose a public defined function with an explicit builtin Bytes
-view/edit input. Value/domain-only dependencies need no artificial byte API.
-The existing bound-Core and forwarding profiles retain their own topology/rules.
-
-**Provider-leaf extension (S-LIBRARY-042).** A complete entry-rooted acyclic
-byte graph MAY additionally contain exactly one import-free provider-owning
-library whose external functions are private, explicitly typed, nongeneric
-readonly-byte prototypes; every other function in the graph MUST be an
-ordinary Source statement body. The library and the entry MUST each expose a
-public defined function with an incoming builtin Bytes view/edit root;
-records, resources, host carriers, Words carriers, projections, operations and
-static forwarding stay excluded graph-wide, including unused declarations.
-Module count is not a borrow capability: loader replay, private binding
-locality, exact carrier matching, readonly prototype mapping and both-exit
-descriptor retention remain enforced, and the legacy two-module and
-Source-only diagnostics survive for graphs that do not qualify.
-
-Original parsed groups and reconstructed Linked partitions MUST account for all
-current functions, types, records, visibility and aliases. Module names are
-unique; local aliases are unique and target loaded identities. The graph MUST
-have one root and every module MUST be reachable from it; reject all cycles,
-including a disconnected cycle beside an apparent root. A shared diamond is
-valid. The loader remains entry-rooted, with its existing 32-module/depth-16
-limits; no global path search, implicit fetch or package manager is introduced.
-
-Each function retains its exact single-root capability, checked nominal values,
-visibility and descriptor nonescape. Readonly calls retain their actual checked
-reborrow adapters/frames. All declarations, including unused ones, are checked.
-Ordinary errors and later traps preserve prior writes; no rollback or output
-publication on trap is added. Missing/stale/overlapping partitions or cached
-approval flags grant no authority. Structural checks do not authenticate source
-omitted from hand-built declaration tables.
-
-The [frozen graph contract](../tests/libraries/byte-module-dag/CONTRACT.md)
-separates nineteen sibling/diamond value/effect histories from Source/Linked
-refusals and later tool/edit or real-client gates. This extends Source admission
-without a new Core instruction, operation, grammar or ABI. It establishes no
-native theorem, full-language, token or performance result.
-
-<a id="s-module-011"></a>
-**S-MODULE-011 - Source-only readonly word window graphs.** Ordinary normal
-Source-defined Words helper-window modules MAY compose as a rooted acyclic graph
-under the existing 32-module, depth-16 and source/call/slot budgets. Every function
-MUST have a Source body, with no forwarding, Core target or operation unit. The
-root MUST expose a public defined builtin Words view function; domain/value-only
-dependencies need no artificial view API. Each incoming Words formal is readonly;
-existing single-root, descriptor nonescape, explicit numeric conversion and
-checked half-open call-frame rules remain.
-
-Original parsed groups and reconstructed Linked partitions MUST retain complete
-current declarations, records, visibility and alias identities. One unique root
-reaches every module; shared diamonds are valid, while connected/disconnected
-cycles, duplicate aliases, omitted/overlapping partitions and unknown targets
-reject. A cached approval flag grants no authority. All declarations are checked,
-including unused ones. Public API closure retains canonical defining-module
-identities and private visibility. Structural validation does not authenticate
-source omitted from hand-built declaration tables.
-
-Provider-bound and forwarding window profiles retain their separate topology.
-Count/Words composition requires S-ITER-003. This rule adds no mutable/stored/escaping word views,
-Bytes/host/record/resource mixture or implicit package search. Relative window
-coordinates, argument order, parent restoration, trap cleanup and unchanged
-backing memory use the existing checked Core frames. The
-[frozen diamond contract](../tests/libraries/word-spans/module-dag/CONTRACT.md)
-separates fourteen literal histories from Source/Linked refusals. No new Core
-operation, grammar, ABI, native theorem or performance/whole-agent result follows.
-
 <a id="s-module-008"></a>
-**S-MODULE-008 - Whole-root readonly word aliases.** Existing static syntax MAY
-select one direct public defined Source target with exactly one incoming builtin
-Words/view root, for example `pub at_one = lib.read_helper(index:1);`. The root
-MUST remain unbound. Inherit each remaining formal's name, order and canonical
-contract, including the target's readonly root mode. Check numeric/Bool literal
-bindings against existing scalar contracts; these kinds are not interchangeable.
-Nominal domains named Words retain scalar behavior. An unrelated scalar alias
-with an unused Words helper retains its existing scalar API and admission.
-Prototype, forwarding-chain
-and operation targets supply no authority. Provider-free targets remain eligible.
-
-Require exactly two normal modules with one client alias edge and an import-free
-library. Check complete original module/public/function/import facts before
-linking and reconstruct current Linked partitions even without count or window
-syntax. Missing or self-target alias maps cannot bypass validation by making a
-selector unresolved. Public membership comes from the lexical group, independently
-of post-link fn.public. Retained forwarding metadata MUST still select the current
-public defined target and its exact unbound root. A synthesized body alone is not
-approval: recheck inferred contracts/order, target and every generated argument
-against that declaration. These facts do not authenticate arbitrary invented ASTs
-or source omitted from them; normal graph construction remains trusted.
-
-The original S-MODULE-008 qualification requires a window-free complete graph.
-S-MODULE-009 separately extends admission to window libraries. Extra edges,
-count loops, mixed Bytes/host/resources and stored/escaping views receive no new
-admission. Existing scalar/Bytes forwarding and explicit whole-root wrappers stay
-unchanged. The derived body uses ordinary checked calls and existing word/span
-transport, including a root after scalar inputs; no Core operation or ABI changes.
-The [alias comparison](../tests/libraries/word-spans/forwarding/README.md) keeps
-alias/explicit and requested-emission comparisons of reused projected tapes
-distinct from numerical holdouts or a new Core baseline. No Fault/native theorem,
-performance, deployment-size or whole-agent efficiency result follows.
-
 <a id="s-module-009"></a>
-**S-MODULE-009 - Static aliases for readonly word window libraries.** Existing
-S-MODULE-008 aliases MAY select the direct public ordinarily defined Source
-Words/view targets of S-LIBRARY-017, including targets with provider/helper
-windows and unused window bodies. Before aliases have synthesized signatures,
-derive client eligibility from each actual current target. Require the same
-complete two-module original/current Linked authority, exact canonical contracts,
-formal order, readonly root and scalar literal bindings. The root MUST remain
-unbound. Revalidate each retained declaration against its current target,
-inferred signature and generated call/arguments. A cached signature or body
-alone grants no authority. Public targets remain ordinarily defined; alias chains
-and operation/prototype targets remain excluded.
+<a id="s-module-010"></a>
+<a id="s-module-011"></a>
+**S-MODULE-006 through S-MODULE-011 - Imports over borrowed memory.** Read-only `Bytes` and `Words` inputs, editable bytes, scalar values, records, resources and checked providers can share a graph. A helper can forward a whole input or a checked window under the declared access mode. A window checks its bounds before entry and closes on either return. It cannot escape as an unanchored value. The caller retains the backing. Earlier writes remain visible on refusal.
 
-Existing window lowering preserves geometry before later arguments, child
-creation after them, relative coordinates, parent restoration, encoded outcomes
-and ordinary trap cleanup. Reachable helper windows continue to select actual
-shared frames even for inline requests. No stored/escaping view, count loop,
-extra edge, root binding, mixed Bytes/host/resource graph, grammar, Core operation
-or ABI is added. Scalar/Bytes and whole-root paths retain their contracts. The
-[window alias gate](../tests/libraries/word-spans/window-forwarding/README.md)
-freezes exact prior F13/R10 Sources as separately adopted positives and keeps
-original refusal packets unchanged. Its alias/explicit comparisons explicitly
-reuse earlier numerical histories and Core answers; they add no numerical
-holdout, Core baseline run, Fault/native theorem or whole-agent result.
+Qualified lookup uses the importing module's bindings. A forwarded name retains the defining contract, including type identity, modes and loan origins. A name cannot be made public by granting the wrong module or importing an unrelated declaration. Provider-backed byte comparison still needs its byte-order provider. [S-LIBRARY-042](#s-library-042) · [Borrowed module checks](../tests/component/test_count_resource_views.py)
 
-<a id="s-module-005"></a>
-**S-MODULE-005 - Opaque resource interfaces.** A module MAY publish
-`pub resource Name using finalizer;` when its defining module supplies an
-explicit checked S-LIBRARY-002 terminal binding. That binding MUST consume the
-sole owner on both ordinary exits. A resource name or same-layout Core type
-alone MUST NOT grant construction, editing or disposal authority.
-
-Public operations MAY acquire that resource through a declared Core instance,
-retain it through an `edit` operation, or consume it through a `take` operation.
-Their parameter and result contracts MUST be explicit and public. Only the
-resource's defining module MAY bind a Core operation against it; an importer
-MUST NOT regain a private operation by repeating an explicit or implicit Core
-prototype, whether that prototype is public, private, used or unused. Importers
-MAY write ordinary Surface helpers retaining one explicit `edit` input and call
-the module's public operations. The selected finalizer may itself remain private:
-generated trap cleanup uses the defining module's validated binding, while a
-source call from an importer still requires public visibility.
-
-The type identity remains its declaring module and resource name. Separate
-modules with equal physical representations MUST NOT interchange owners; two
-aliases of the same module MUST identify the same type. Existing constraints
-remain: one owner per operation, at most four nested ordinary acquired owners, explicit
-ordinary finalization, no ownership inferred into private parameters, no
-owner-returning Surface bodies and no acquiring helper with a live caller owner.
-A public retained-owner helper obeys S-OWNER-004's ordinary and trap custody rules.
-Owner transitions, anchors, borrowed values, pending-operation finalizers and
-multiple providers remain outside this module profile.
-
-S-ITER-002 additionally admits count loops in ordinary retained-`edit` helpers
-over canonical resource families, including helpers in importing modules.
-This narrower composition requires one checked provider, at most one live Source
-owner across the whole graph and exactly one explicit owner input per
-count-bearing function. Distinct families may be acquired and consumed in sequence;
-the ordinary module-only four-owner allowance does not extend to count graphs. Importers MAY define those helpers and call the family's public
-operations; naming its type does not grant access to private bindings or cleanup.
-Complete linked declaration partitions and ordinary custody,
-visibility and unused-body checks remain mandatory.
-
-Public module-only `take` bodies MAY factor complete consuming policies using
-S-OWNER-004's transfer/settlement rules. Their resource and all signature types
-MUST be public through ordinary closed-contract checking. An importer may call
-the helper, but gains no private provider binding or finalizer access. Helper
-source visibility MUST NOT grant a native owning entry. The earlier private-only
-body refusal is superseded for this module profile; pending/view-duty, owning
-result and count-bearing take-body exclusions remain unchanged.
-
-The canonical source API lists public resources by qualified name and marks
-resource-bearing operations `surface_only: true`, retaining parameter access
-modes. Private finalizer names and physical Core targets stay outside that API.
-Its fingerprint describes the public shape, not provider behavior or contents.
-Selecting a resource-bearing operation as a standalone or callable native entry
-MUST reject. Existing closed scalar/outcome APIs and their word ABI are unchanged.
-
-The [qualification contract](../tests/collections/opaque/PROTOCOL.md) retains the
-original vector oracle, the provider-scope forgery, private-finalizer trap paths,
-and the independently authored [larger-of-two client](../tests/collections/opaque/peer/README.md).
-The [local receiver record](../../docs/spec/results/surface-opaque-resource-modules.json)
-at `7d5a76c4` contains vector/guarded-client and independent-client Reference,
-native and sanitizer observations. The separate `2361978b` opacity receiver
-executes the old private prototype and checks the corrected source refusal.
-Failures in two initial harness attempts remain recorded separately. These
-finite checks establish no token-efficiency, runtime or deployment improvement.
-
-Public signatures describe value meanings, access, escaping dependencies, result ownership, mobility, effects and representation facts on which callers rely. Routine private slots and cleanup labels are excluded. Changes to a public fact invalidate its semantic dependents even if its machine layout stays unchanged.
-
-Core lets a declaring module mark a private record field `read` for scoped immutable projection by callers. The grant is per field and per projection; it does not expose nested private fields, packing, mutation or returned references. This Core declaration does not add Surface field syntax or implement a resource/reference connector. Core also admits an `order` field marker and a borrowed `T:ord` bound. These select comparison fields while preserving unselected payloads. Surface S0 has no corresponding declaration or connector.
-
-Core's [checked declaration query](../../core/spec/SPEC.md#vc-012) exposes resolved formal types and declaration order, entry and both ordinary-exit occupancies, returned-loan origins and the selected public or lexical visibility view. Its loader uses entry-first, depth-first first-visit module order. A Surface adapter must preserve these facts; querying Core adds no Surface imports, resource lowering or generated cleanup. An exit mask does not settle trapping/cancellation policy, and `resource: false` does not establish disposability. A frontend must select the library's finalizer explicitly and submit the complete lowered client to Core. Query access grants no authority to execute a foreign leaf or establish protocol completion.
-
-The projection also preserves a nominal's nullable declared `anchor`, its required slot type `anchorView` when singly anchored, and each scoped formal's `loanFrom` source name, including resolved aliases and generic type arguments. A returned loan with several declared origins instead reports their source names in `loanFromAny`, with `loanFrom` null; a single origin retains its `loanFrom` string. These describe all possible dependencies, not a runtime origin selection. A matching root type alone does not authorize replacing one live view with another. A paired formal instead reports ordered source names in `pairedFrom`, with `loanFrom` null and `loanFromAny` omitted. The nominal's ordered `pairedRoots` types remain distinct from `pairedFields`, which are visible only where packing/unpacking is allowed. A null `anchor` alone does not rule out a scoped dependency. The query-only wrapper exposes these associations without implementing a Surface borrowed-result or scoped-record connector; the complete generated client must still satisfy Core's dependency and exact-view checks.
-
-Core can certify word literals and repeated live scalar actuals through checked Vive helpers, including recursion, when every reached receiving formal preserves exact value and occupancy on both ordinary exits and stays outside byte-window descriptor positions. Writing a selected scalar rejects this body certification. A checked forwarding path may reach a trusted foreign leaf only through by-value word occurrences retained on both ordinary exits; floating or consumed foreign inputs remain ineligible, and the original lexical grant remains required. Public declaration types and exit masks do not establish it by themselves; the complete lowered client remains subject to Core admission. This adds no Surface syntax or automatic scalar-sharing policy.
-
-Shared reads and borrowed comparisons use their known writes in that body review. For other supported primitives without a write summary, it requires the selected slot to be absent from the explicit operands and destinations. An unchanged public signature cannot replace the review or authorize an otherwise ineligible forwarding path. The foreign leaf supplies its declared word-retention boundary, not a checked provider body or new authority.
-
-The same body review may certify an unchanged scalar across `pack` or `unpack` only when it lies outside the record and every field slot. Actual selected-input writes remain ineligible. Surface's scalar snapshots, parameter modes, lowering policy and public ABI remain unchanged.
-
-A direct trusted C leaf has the separate word-only retention admission in [Core VC-007](../../core/spec/SPEC.md#vc-007): every selected live input must survive both ordinary exits. It supplies no checked Vive body or provider authority.
-
-The query-only Surface tool `./surface/vive core-api FILE [--within] [--lake PATH]` now invokes this checked projection. It preserves Core's JSON fields, nested types and list order; the default is the public view. Tool failure, malformed output or an invalid linked program yields no usable summary. Query inspection may display types that Surface cannot yet lower. The [independent query replay](../../docs/spec/results/surface-query.json) covers visibility, both ordinary exits, loans and later record-wrapper/source-edit controls. It is separate from generated source/resource admission and grants no host execution authority.
-
-Dependency and mobility facts omitted from source must be derived into a finite, closed interface summary from the typed body and admitted library contracts before callers are checked separately. Underconstrained facts are rejected. A bodyless host/interface binding supplies them through its checked adapter contract. A scope-dependent observation can therefore retain its scope identity without pretending to borrow that scope's memory. Absence of a source annotation never grants unrestricted escape or sharing.
+[Earlier module rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-module-006)
 
 <a id="s-effect-001"></a>
 **S-EFFECT-001 - Explicit bounded spawn authority.** An ordinary Source function
@@ -7879,7 +2796,7 @@ still infer; omitted effects stay omitted in API syntax and fingerprints.
 
 A public function MUST declare the spawn authority required by any transitive
 call. Private functions without annotations infer these requirements over the
-checked acyclic call graph; an explicit private annotation is an upper bound.
+checked call graph; an explicit private annotation is an upper bound.
 A declared callee requirement remains caller-visible even if its current body
 uses no spawn. Public omission and explicit `!{}` permit no spawn requirement.
 Module forwarding MUST preserve that contract; changing an unrelated private
@@ -7903,8 +2820,7 @@ word procedures. An unqualified prototype binds the identically named public
 Core procedure. Explicit scalar Result instances follow S-LIBRARY-002; explicit
 instances for named outcomes remain outside this profile. Every prototype,
 including unused ones, MUST have explicit scalar parameter domains and either a scalar `Result[A,E]` or a named sum with
-exactly the alternatives `Ok` and `Err`. Each named alternative contains zero
-to three admitted numeric-domain or Bool fields. Public prototypes, inferred
+exactly the alternatives `Ok` and `Err`. The alternatives carry their declared numeric or Bool fields in order. Public prototypes, inferred
 signatures, scalar-only results, other alternatives and outcome-valued inputs
 reject. The generated entry name `surface_export` is reserved. This is a bounded
 callable bridge; general FFI syntax and a production language freeze remain open.
@@ -7950,8 +2866,7 @@ Bool is guarded to zero or one. Invalid Source inputs or active payloads trap.
 An ignored or zero-input call still executes. Core Fault keeps its whole-program
 unwinding path. Ordinary refusal, Fault and Source traps retain distinct causes;
 a native false return leaves every caller output untouched and exposes no
-Reference diagnostic message. Existing checking, call-depth, lexical and emission
-budgets remain explicit refusals. S-OWNER-001 and owner-transition profiles keep
+Reference diagnostic message. S-OWNER-001 and owner-transition profiles keep
 their separate requirement that scalar inputs survive both ordinary exits.
 
 Named Core exports support inline and shared Surface calls.
@@ -8004,340 +2919,28 @@ retain their private-profile pins; they do not stand in for the later normal
 CLI/context/edit/host qualification. This candidate does not widen Core's rules.
 
 <a id="s-library-003"></a>
-**S-LIBRARY-003 - Synchronous read-only byte inputs.** Normal Source MAY declare
-one explicit `view input:Bytes` parameter per function without selecting a Core
-provider. `Bytes` is builtin only when no domain, sum or resource declaration
-resolves that spelling. Declared identities, qualified member lookup and module
-visibility take precedence. A selected value-only API retains `scalar-0`; an API
-exposing a builtin view uses `scalar-0-readonly-bytes` and records `view` access.
-No default integer representation, new source numeric domain or host authority
-is inferred from that profile. S-LIBRARY-019 separately admits explicit guarded
-scalar reads/counts without making the root a Source value.
-
-```vive
-module byte_bridge;
-pub domain N=0..9;
-pub sum Reply { Err(N), Ok(N) }
-probe(last:N,view input:Bytes,first:N)->Reply;
-pub run(view input:Bytes,first:N,last:N)->Reply {
-  return probe(last,input[first..last],first);
-}
-```
-
-The prototype requires an explicit checked provider with a public `probe`.
-There MUST be exactly one unborrowed Core `bytes` formal, live on entry and
-retained on both ordinary exits; every other formal MUST meet S-LIBRARY-001's
-ordinary-word, arity and accounting rules. Generic, mutable, loan-dependent,
-returned-view or private targets reject. The prototype MUST be private with an
-explicit named `Ok`/`Err` result containing zero to three scalar fields per exit. A Source-defined
-wrapper MAY expose that closed result publicly through a bounded module graph.
-Source parameter order determines evaluation; names determine Core placement.
-
-An incoming root MUST NOT be rebound, copied into a local, returned, stored in an
-outcome, converted, retained or mixed with Source resources in this profile.
-Source helpers receive a whole named root or a call-local half-open
-`input[first..last]` through explicit view signatures. A window MAY be passed
-to a checked Core prototype or an acyclic Source helper. It MUST refer to the
-callee's immediate incoming view, with the parent descriptor restored after
-each nested call on both ordinary outcomes. The development compiler uses
-checked Core procedures for reachable helper-window callers in both requested
-emission routes, including `--calls inline`; that option does not promise body
-substitution. Unrelated entries retain their existing lowering. This adds no
-stored, returned, mutable or additional-root capability.
-A standalone owner-free module MAY combine these incoming byte signatures with
-S-ITER-001 count loops. The count still snapshots its guarded endpoint and uses
-an immutable index and dedicated latch. Neither the count nor index proves a
-window exists: all endpoint arithmetic, parent-extent, provider and selected
-payload checks MUST remain. Normal byte access/root checks also cover unused
-helpers. The [independent composition packet](../tests/count-iteration/bytes/CONTRACT.md)
-and [explicit adoption](../tests/count-iteration/bytes/adoption.json) retain the
-original unused-Bytes-helper refusal separately. Imported Bytes, Words,
-resource/host/projection mixtures and escaping views remain outside this slice.
-This source admission has no new Core operation, call-window rule or ABI.
-In normal Source, a syntactic integer literal at either endpoint denotes an
-exact byte position in `0..18446744073709551615`; parentheses preserve this
-classification. A larger literal MUST reject with `S_CONSTANT` before emission.
-The existing parsing budget still applies. This contextual operand creates no
-Source numeric type or default, and does not constrain the other endpoint’s
-domain. Each nonliteral endpoint requires its own determined numeric domain.
-Its inference, intermediate arithmetic/conversion guards and ordinary scalar-0
-literal budget remain unchanged. An unresolved expression does not acquire a
-domain from a literal endpoint. Raw/internal byte controls retain their earlier
-rules. The former normal `untyped-window-bounds` refusal is explicitly
-[superseded](../tests/libraries/borrowed-bytes/syntax/position-adoption.json);
-historical receipts remain unchanged.
-The former normal `window-to-source-helper` and `helper-window` refusals are
-separately [superseded](../tests/libraries/borrowed-bytes/helpers/adoption.json).
-Their raw/internal refusals and original corpora remain unchanged. The
-helper-window extension is implemented in the development checker. Its
-[bounded qualification](../tests/libraries/borrowed-bytes/helpers/README.md)
-records separate Source, Core, Reference/native and editor checks; it does not
-establish general resource or native correctness.
-Evaluate and snapshot bounds in order, check `first <= last <= input extent`,
-then derive the Core count before evaluating later arguments. Logical range
-failure remains a runtime refusal, including descending representable literals;
-it does not move preceding effects. Constant-invalid domain expressions still
-reject during checking. Empty windows, including at the end, are allowed.
-An unused root imposes no window constraint on unrelated numeric parameters.
-
-The bridge passes a call-scoped view without copying its bytes. Selected payload
-domains, inactive zero padding, independent scalar snapshots and ignored-result
-checks remain mandatory. A payload may describe a size beyond available input;
-the language adds no packet-completion condition. Before-entry window refusal
-MUST NOT invent a provider error payload. The private success-only adapter above
-preserves that distinction. Ordinary provider `Err`, Source traps and Core Fault
-keep their existing paths; native false publishes no result words.
-
-The callable C entry preserves Source parameter order, replacing its view with
-a pointer and byte count. Result words follow the parameters. They MUST be valid, aligned, writable and
-disjoint from one another and from every nonempty input range. Empty views may
-use a null pointer or overlap a result; nonempty null or overflowing ranges
-refuse before entry. Core's existing target admission and exact declaring-module
-foreign grants still apply. Provider effects and trusted foreign lifetime/
-no-unwind promises remain Core/host obligations, not properties of an API hash.
-The host MUST keep the input storage live for the complete synchronous call;
-address-range checks do not establish allocation liveness.
-
-Normal check/API/context, inline/shared emission and body editors share this
-Source selection. Complete dependency revisions and atomic edit obligations are
-unchanged. Standalone byte entries and the current pure export-group tool
-reject. Raw `Checked`/`Parser` controls and the historical internal byte mode
-retain their explicit defaults. The [normal tool and host gates](../tests/libraries/borrowed-bytes/admission/NORMAL-TOOLS.md)
-pass at their recorded normal-profile revisions; the earlier private evidence
-remains finite and separate. No
-Core implementation, ABI, grant or theorem change is required.
-
-
 <a id="s-library-004"></a>
-**S-LIBRARY-004 - Synchronous read-only word carriers.** The normal development
-profile MAY declare an explicit `view input:Words` parameter without selecting
-a Core provider. An unshadowed `Words` denotes an incoming whole-root Core span
-of unsigned 64-bit carrier words, counted in elements. It is not a general
-collection, semantic-domain span, numeric default or alias for `Bytes`.
-Declared domains, sums, resources and qualified imported types resolve before
-builtin recognition; `Words` MUST NOT become a reserved identifier.
+**S-LIBRARY-003 through S-LIBRARY-004 - Read-only byte and word inputs.** In value functions `view input:Bytes` borrows bytes and `view input:Words` borrows unsigned words. The corresponding Core inputs are `bytes` and `span`. They must be live on entry and retained on both ordinary exits. An imported public helper can forward the whole input or a window. An input descriptor cannot be rebound, stored, consumed or returned as an owning value. Its lifetime is the call. A nominal type that shadows a built-in name does not acquire the built-in transport.
 
-```vive
-module word_bridge;
-pub domain Index=0..4294967295;
-pub domain Value=0..255;
-pub sum Reply { Err, Ok(Value) }
-read_at(view words:Words,index:Index)->Reply;
-pub run(view words:Words,index:Index)->Reply{return read_at(words,index);}
-```
+For an explicit provider binding, names determine the checked Core formal positions. Evaluate actuals once in source order. Match each selected output to its active payload position. An ordinary error, including `Err(0)`, is separate from a failed domain or range guard. At a borrowed host boundary the caller supplies initialized storage throughout the synchronous call. The wrapper checks representable extent and required separation before entry. Examples and the original cross-layer controls are in the [borrowed-input tests](../tests/component/test_count_resource_views.py).
 
-Each function MUST have at most one incoming root, an explicit `Words` type and
-`view` access. An acyclic helper MAY forward the same whole root. Storing,
-returning, rebinding, mutating or converting the view to a scalar is forbidden.
-Explicit scalar element/count projections use S-LIBRARY-018; they do not convert
-the view itself or promise a domain for every element.
-Provider windows require S-LIBRARY-015 and Source helper windows S-LIBRARY-016.
-Resource mixtures, inferred view parameters and generic Source admission remain excluded. The first profile rejects
-both builtin Bytes and Words anywhere in the checked Source module graph,
-including imported/unreachable functions and prototypes. Nominal names and
-unselected neighboring Core declarations MUST NOT count as builtin mixtures.
+[Earlier library rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-library-003)
 
-A selected API containing a word carrier uses `scalar-0-readonly-words` and
-records `view` access. An unrelated scalar selection retains `scalar-0` even
-when the complete check includes an unused Words declaration. Existing scalar
-and Bytes API contracts, fingerprints and raw/internal byte gates are unchanged.
-Standalone execution/build targets reject these span entries. Normal readonly
-export groups MAY admit them under S-EXPORT-002; that does not execute Core admission.
-
-Private named-outcome prototypes MUST bind one exact nongeneric Core `span`
-input, retained on entry and both ordinary exits, with no returned loan origin.
-All other inputs are ordinary words; selected vacant outputs match the declared
-zero-to-three scalar fields of each `Ok`/`Err` alternative. Binding MUST preserve
-the physical span kind, formal names and exit occupancies. Byte or scalar
-metadata cannot supply span authority.
-
-Input elements have no narrower application-domain promise. Source numeric-
-domain bounds follow S-NUMERIC-001 separately. Scalar entry guards run before body
-effects; every selected returned payload runs its declared guard after provider
-effects, including ignored success/error fields. For raw `[7,256]`, selecting
-seven under a `0..255` result contract may succeed while selecting 256 traps.
-Inspecting the second word and returning seven is valid. No whole-input scan or
-host domain certification is implied. Internal error fields must be captured
-inside the checked caller before host publication; direct Core host refusal
-publishes no words and is not a Source ordinary error encoding.
-
-The existing callable C boundary passes `const uint64_t *` and a `size_t`
-element count, followed by staged word outputs. Core's count/range, nonempty
-input-alignment and overlap checks apply. The host supplies initialized, live
-readable words and aligned writable outputs; numerical guards do not prove
-liveness, writability or output alignment. The Source adapter additionally
-requires host/provider aliases not to mutate the input during the synchronous
-call. Const/occupancy metadata alone does not establish that temporal duty.
-Empty input may use a null pointer. Native false publishes no result fields;
-Reference Fault diagnostics have no equivalent in that Boolean ABI.
-
-The [bounded qualification](../tests/libraries/word-spans/README.md) separately
-records Source admission, emitted-Core checking, Reference/native outcomes and
-effects, physical host checks, normal editors/freshness and admitted wrong
-translations. Its frozen independent contracts and failed receiver attempts
-retain their own revisions. This finite evidence does not freeze production
-syntax or prove general native correctness, no-copy or efficiency. Core's
-existing span interfaces, ABI and proof boundaries are unchanged.
-
+<a id="s-library-012"></a>
+<a id="s-library-013"></a>
+<a id="s-library-014"></a>
 <a id="s-library-015"></a>
-**S-LIBRARY-015 - Provider readonly word windows.** In one normal standalone
-Source graph, or the bounded module composition in S-LIBRARY-017,
-`input[first..last]` MAY fill an exact retained Core span provider's
-Words formal. Require the explicit incoming readonly builtin Words root, one per
-function. Existing whole-root helper admission and nominal Words identities stay.
-Source helper window actuals require S-LIBRARY-016. Stored/returned/rebound/mutable
-views, extra roots, imports outside S-LIBRARY-017 and Bytes/resource/host mixtures
-remain excluded.
-
-Snapshot first, then last, with existing numeric-domain guards and contextual
-unsigned literals through 2^64-1. Check first <= last <= span.len(parent), in
-elements, before later arguments. Subtract only after geometry succeeds. Invalid
-geometry traps before provider entry or later effects; endpoint errors retain
-exact propagation, including zero. Evaluate remaining arguments before creating
-a child, so their early return or trap leaves no live child.
-
-A private retained outcome adapter MUST use local span.open, an ordinary child
-span call and drop on every ordinary post-open exit before payload guards or
-publication. Core bracket call operands remain byte-only. Require exact provider
-retention on both exits; bytes/scalar/changed-origin metadata cannot grant span
-authority. Open failure takes the adapter's trap edge without a child or invented
-provider error. Preserve the parent extent and existing host liveness/alignment/
-readonly-alias duties. Raw elements stay unsigned64; no element scan is implied.
-
-The provider-only study retained the historical window-on-Words helper refusal;
-S-LIBRARY-016 deliberately adopts that exact source separately. The provider
-derivative remains an informed new case. The [window study](../tests/libraries/word-spans/windows/README.md)
-separates Core-only open refusal, Source histories, reused controls, native NULL-
-empty and normal tools. Ordinary cleanup is distinct from Fault unwinding. No
-Core source/ABI/default change, general lifetime/Fault-finalization/native theorem
-or performance/whole-agent claim follows.
-
 <a id="s-library-016"></a>
-**S-LIBRARY-016 - Checked readonly word helper windows.** In the same single-root
-readonly Words graph, with module boundaries governed by S-LIBRARY-017,
-a window actual MAY fill an explicit view-Words
-formal of an ordinary acyclic Source helper. Preserve S-LIBRARY-015 endpoint
-snapshots, geometry checks and argument order. Each nested window is relative
-to its immediate parent. Source-only helpers need no Core provider when their
-bodies require none. Existing nonescape, nominal and mixed-profile exclusions
-remain; the window is not a storable Source value.
-
-A reachable helper window MUST lower through actual checked shared procedures,
-including when inline emission was requested. After all arguments finish, a
-private frame opens the child, calls the helper with its existing flattened
-copyable inputs and output carriers, then drops the child on both ordinary
-helper exits before propagating the same edge. Private helper outputs remain
-live on success and trap. The frame MUST NOT decode or relabel outcomes: an
-encoded Result.Err is ordinary helper success, while a helper domain failure
-takes its trap edge. An unsuccessful open has no child and traps. Parent reuse
-after a completed call retains the original extent and authority.
-
-Helper frames share provider adapters' name reservations, aggregate adapter,
-slot and line limits, and source mappings. Unaffected entries retain their
-existing emission route. The [helper qualification](../tests/libraries/word-spans/helpers/README.md)
-keeps exact historical adoption, provider-free and reused whole-root controls
-separate from new histories. Core uses existing span.open/call/drop operations;
-no grammar, Core ABI or reviewed interface changes. Ordinary trap cleanup does
-not establish Fault finalization, general lifetimes or native refinement.
-
 <a id="s-library-017"></a>
-**S-LIBRARY-017 - Bounded readonly word libraries.** The bounded two-module
-profile admits Words windows through one client importing an import-free
-library through one alias. Source-only graphs MAY instead use S-MODULE-011.
-Both modules in this two-module profile MUST expose actual public defined
-functions with one explicit builtin Words/view input. Public Words prototypes,
-private-only APIs MUST NOT satisfy this requirement. Shorthand forwarding
-requires the separate actual-target validation of S-MODULE-009.
-Existing imported whole-root calls remain governed by their earlier rules;
-an unused import alone does not grant window composition.
-
-Check original parsed groups before linking or projection expansion, then
-reconstruct current Linked partitions even without count loops. Require complete
-module, declared/public/function, import/alias and projection facts. Module names
-must be distinct; function keys match their names; public names belong to current
-declarations/functions; aliases name the other module and agree exactly with
-imports. Within this two-module profile, projections, extra edges, forwarding
-declarations outside S-MODULE-009,
-operation units and builtin Bytes/host/resource mixtures remain excluded. Count loops receive no new
-permission. Existing one-root, view-only and nonescape checks still apply.
-
-Public imported types preserve canonical module identities; a same-shaped local
-domain is not interchangeable. Nominal types spelled Words remain nominal.
-Private helper/provider/type members stay inaccessible to clients. Public wrappers
-MAY call private helpers and exact span providers through existing bindings.
-Provider/helper window lowering, relative geometry, ordinary outcomes, trap
-cleanup and physical host transport remain unchanged. The [module gate](../tests/libraries/word-spans/modules/README.md)
-labels reused numerical histories/Core baselines separately from new module
-integration observations. No Core operation, ABI, grammar, general lifetime or
-Fault/native-refinement theorem follows from this bounded composition.
-
 <a id="s-library-018"></a>
-**S-LIBRARY-018 - Direct checked word projections.** In the normal development
-profile, an exact incoming builtin Words/view binding MAY supply
-`Value(input[index])` or `Count(input.len)`, where Value and Count are declared
-numeric domains. The explicit conversion MUST guard the actual loaded word or
-element count against that domain. Raw projections are not standalone Source
-values. This introduces no default numeric domain, element scan, semantic-domain
-span, mutable access or permission to store/return a view. Shadowing nominal
-types named Words and other carriers MUST NOT select this rule.
-
-An index MUST be a direct nonnegative word literal or an independently typed
-numeric expression. Literals exceeding unsigned word transport MUST reject;
-literal positions introduce no public numeric default. Evaluate a dynamic index
-once, checking its own domain before the load. A failed bound check or selected
-domain guard is an ordinary modeled Source trap with unpublished outputs, not an
-ordinary Err payload. Unselected elements receive no narrower-domain promise.
-Maximal words MAY be read into an explicitly full-word domain.
-
-Lower to existing `span.load`/`span.len` and scalar guards, preserving ordinary
-operand order and preceding effects. Existing helper-window rules MAY supply
-a helper's incoming root; reads use coordinates relative to that root. Child
-cleanup and parent reuse remain governed by S-LIBRARY-016. Direct window values,
-chained indexing, arbitrary fields, extra roots/imports and escape receive no
-new permission. The [frozen contract](../tests/libraries/word-spans/values/CONTRACT.md)
-and [literal histories](../tests/libraries/word-spans/values/CASES.json) distinguish
-finite executable evidence from performance, whole-agent and native-proof gates.
-Core source, ABI, grammar and reviewed interface remain compatible unchanged.
-
-The [provider-free search policy](../tests/algorithms/word-search/README.md)
-is a separate composition example using this rule, ordinary helpers/while loops
-and named outcomes. Its sorted-input precondition is a workload promise, not an
-additional type guarantee or admission rule.
-
 <a id="s-library-019"></a>
-**S-LIBRARY-019 - Direct checked byte projections.** In the normal Source profile,
-an exact incoming builtin `view input:Bytes` or `edit input:Bytes` binding MAY
-supply `Byte(input[index])` or `Count(input.len)`, with explicit declared numeric
-domains. Check the selected loaded byte or byte count against that domain; do
-not scan other bytes or infer an element-domain promise. Bare projections remain
-non-values. Require a direct nonnegative unsigned-word position literal or an
-independently typed numeric index expression, evaluated once and guarded before
-the load. Out-of-bounds and selected-domain failures take the modeled Source
-trap edge without output publication. Literals introduce no numeric default.
+**S-LIBRARY-012 through S-LIBRARY-019 - Byte and word windows and projections.** `edit input:Bytes` grants exclusive access for a synchronous call. `view` grants shared access only. An edit input can supply a read-only argument, retaining its original access on return. A reader cannot supply an edit argument. A downgrade goes through a checked read-only frame, including on calls to a provider.
 
-Select normal-profile authority and exact builtin byte identity together. The
-older raw/internal byte experiments and general host/read-only carriers MUST NOT
-authorize these projections. Declared nominal Bytes/Words, scalar/record `len`
-fields and existing Words projections retain their separate identities/contracts.
-No arbitrary member, chained index, returned/stored/escaping descriptor, implicit
-readonly loan, extra root/module graph or capability is introduced.
+Value syntax `input[first..last]` selects a half-open range. Evaluate and snapshot endpoints in order. Require `first <= last <= input.len` before entering the callee or evaluating later actuals. Valid empty ranges include the end of empty storage. Use byte positions for Bytes and element positions for Words. A nested window uses its immediate parent's extent. The caller recovers that extent on both ordinary exits. Writes to its backing remain visible if a later step fails. The same obligations apply to an imported or forwarded call.
 
-A direct read of an edit root produces a scalar snapshot. A later read observes
-current bytes, while previous snapshots keep their values. A readonly root MUST
-NOT fill an edit formal. Existing helper/window/reborrow rules retain their own
-exact authority and both-exit cleanup. Lower to existing `bytes.load`/`bytes.len`
-on the original bytes/mutbytes carrier and scalar result guards; no descriptor
-conversion or new Core operation/ABI is needed. Provider ordinary errors remain
-separate from Source traps: a refused store does not write; write-then-Err keeps
-its write, including Err(0); a later trap does not roll back earlier writes.
-Preserve named Change Refused0/Changed1 and builtin Result Ok0/Err1 independently.
+`Value(input[index])` reads an indexed element, and `Count(input.len)` converts the extent. Supply an explicit numeric domain. The index is an admissible literal or independently typed expression and is evaluated once. Check the bounds, then the declared result domain. A failed check traps without publishing a new result. Other elements acquire no domain promise. [Core byte windows](../../core/spec/SPEC.md#vc-005)
 
-The [frozen byte gate](../tests/libraries/byte-values/CONTRACT.md) separates its
-32 manual byte/effect histories, 19 manual APIs and 12 refusal policies from
-normal-tool follow-ups and old Words Core/API compatibility. The latter compares
-exact old emissions, not a fresh Core numerical baseline. Core source, grammar,
-ABI and reviewed lock remain unchanged. No rollback, universal copy-elision,
-general lifetime/native/Fault theorem, performance or whole-agent claim follows.
+[Earlier library rules and evidence](https://github.com/vive-code-lang/vive/blob/8e1fcd9de5158470e83ce91b6c62d95e38eb4140/surface/spec/SPEC.md#s-library-012)
 
 <a id="s-library-043"></a>
 **S-LIBRARY-043 - Checked hashmap entry procedures.** The ordinary hashmap
@@ -8348,15 +2951,7 @@ facade MAY bind `remove_entry(edit map:Map,query:Key)->Removal` and
 second. Mapping MUST retain the exact Map on both ordinary exits and the
 scalar snapshots; the Ok edge publishes the stored key and value as two fresh
 words in formal order; refusal reconstructs the declared `Empty(0)`
-singleton. remove_entry adapts one copied scalar value argument onto one
-loan-free `ref<word>` entry formal that is retained on both exits: the
-binding requires an explicit provider declaration, exactly one edit owner
-plus one copied value scalar, at most one adapted reference, and neither edge
-MAY project the reference; the emitter copies the value into a call-scoped
-home, opens the reference around the invocation, and closes reference and
-home on both edges before any Source arm or guard runs. take_entry binds
-through the plain word-input path without the adapter. Neither procedure
-allocates, and the map is retained on refusal.
+singleton. For `remove_entry` the provider receives a retained, loan-free `ref<word>` to a copy of the query. `take_entry` takes the query word. Neither operation allocates. More generally an explicitly bound retained-owner operation can take several such numeric inputs, including alongside view inputs. Bind the exact formal names. Each reference has its own snapshot. Both exits release every temporary reference and snapshot before resuming the caller.
 
 The insert, upsert, lookup, membership, capacity and clearing contracts
 remain unchanged. No public loan, new provider adapter shape or Core ABI
@@ -8379,7 +2974,7 @@ greater); unequal lengths MUST NOT compare equal even over a shared prefix.
 Both Core procedures are single-exit total queries, so the nullary Err arms
 are unreachable for this checked provider, and neither query allocates.
 Checking any module that imports std.bytes MUST supply the byte-order
-provider, admitted through the S-MODULE-010 provider-leaf extension.
+provider through the ordinary checked import contract.
 
 The fill and reverse contracts remain unchanged. No public loan, new
 provider adapter shape or Core ABI change is introduced. See the
@@ -8803,9 +3398,7 @@ get's vector_read_word mapping remain unchanged. All eight original find inputs
 are reused, with zero new independent contexts; their earlier qualification keeps
 its own pins. This is Source-only use of existing permission, not a new rule.
 Production retains while. At that study's revision, imported count selected a
-global one-owner budget constraining two-owner clients. S-ITER-005 now scopes
-only that restrictive budget to actual counted bodies; global lexical count
-restrictions remain, and full per-function profile selection is future work.
+global one-owner budget constraining two-owner clients. S-MODULE-023 replaces that constraint with per-call custody.
 
 The module additionally provides
 `contains(view vec:Vector,key:Value)->Result[Bool,Refused]` and
@@ -9167,9 +3760,8 @@ refusals and admitted mutation controls under both call strategies and native
 compilers. It is finite connector evidence, not a native-refinement theorem or
 an efficiency guarantee.
 
-
 **S-LIBRARY-005 - Explicit synchronous host roots.** The normal development
-profile admits `view input:host Record` through exactly one checked Core
+profile admits `view input:host Record` against the selected checked Core
 provider. `host` is contextual in a type expression; an ordinary Source domain
 named `Record` and `host Record` remain distinct. Public functions and private
 helpers with authored parameter lists MUST declare every host parameter and its
@@ -9177,17 +3769,9 @@ helpers with authored parameter lists MUST declare every host parameter and its
 signatures derived from selected checked provider declarations.
 Call-site host-input inference, host construction, ordinary local storage, rebinding,
 returns and host payloads in outcomes are unsupported. S-LIBRARY-006 through S-LIBRARY-008 separately
-admit bounded scalar and Bool field reads;S-LIBRARY-010 adds explicit internal
-function captures; other projections/conversions remain
-unsupported.
+admit scalar and Bool field reads. S-LIBRARY-009 covers text comparison. S-LIBRARY-010 and S-LIBRARY-011 cover internal captures.
 
-Each function admits at most two whole incoming host roots. A call MUST name
-the incoming bindings directly and MUST NOT repeat one binding for two host
-formals. Windows and derived views are unsupported. The complete loaded Source
-graph, including unreachable imports and prototypes, MUST exclude builtin
-`Bytes`, builtin `Words` and resource declarations when host roots occur.
-Ordinary declared domains with those names remain ordinary domains. This is a
-bounded-profile restriction, not the general S0 composition rule.
+Each host input has an explicit contract and refers to its incoming binding. A call may also supply byte or word views and resources. The argument modes, aliasing rules and required public schema of the selected host declaration still apply.
 
 Every root and transitive host-record schema MUST carry exact checked JSON
 Boolean `hostView: true`, be nongeneric, and expose its complete available public
@@ -9199,11 +3783,10 @@ Neither `constructible` nor the host marker alone grants Source packing or
 field access; S-LIBRARY-006 requires an actual incoming binding and checked schema. Metadata validation does not authenticate an arbitrary forged reply.
 
 A private exact-name provider prototype may return a named scalar `Ok`/`Err`
-outcome with zero to three payloads on each exit. Host input names and exact
+outcome with an ordered payload on each exit. Host input names and exact
 Core host-record kinds MUST match its checked formals. Each host formal MUST
 have `valueInput: true`, remain present on entry and both ordinary exits, and
-have no loan or paired-origin annotation. Generics, explicit Core instances and
-nominal variant-provider results are outside this first host binding. Other
+have no loan or paired-origin annotation. Other
 inputs and selected outputs remain ordinary words. Payload guards apply after
 the selected output is preserved, even when the Source caller discards it.
 Success code zero is an ordinary value; a retained error word is captured before
@@ -9258,7 +3841,7 @@ Resolution MUST use the actual incoming binding, nominal host identity and fresh
 checked complete public schema. Source spelling or structural resemblance MUST
 NOT grant authority. Bare numeric projections, arithmetic before conversion,
 unknown/nonleaf terminal members, host aliases/storage,
-mutation and resource/byte/word-span mixtures remain unsupported. S-LIBRARY-007 admits nested paths; S-LIBRARY-008 separately adds bounded indexed
+mutation remains unsupported. S-LIBRARY-007 admits nested paths; S-LIBRARY-008 separately adds bounded indexed
 paths. Ordinary
 copyable Source records keep their separate rules.
 
@@ -9315,24 +3898,23 @@ The incoming root remains live; clearing a local handle does not destroy host
 backing. Existing Core admission and Rust call-scoped child-reference signatures
 retain their distinct responsibilities and trust boundaries.
 
-Paths consume the existing semantic expression-depth budget: surrounding depth
-plus field steps MUST NOT exceed 64, with a fused domain conversion charged for
-its child. Count the finite spine before allocating its descriptor or temporary
-slots. Existing token/slot/line budgets still apply. Complete recursive borrowed
+Check each projected field and the selected conversion. Count the finite spine before allocating its descriptor or temporary
+slots. Complete recursive borrowed
 schemas may authorize finite paths; do not impose by-value record acyclicity or
 recursively expand a layout. Missing transitive authority still rejects. The
 recursive-schema controls are Source-only and establish no cyclic native input.
 
 S-LIBRARY-008 separately admits bounded slice lengths and indexed scalar leaves.
-Text values, aliases, escaping children, mutation and resource mixtures remain
-excluded. No Core operation, ABI, general lifetime/native theorem,
+A selection cannot publish an intermediate host value, return an escaping child or grant mutation. No Core operation, ABI, general lifetime/native theorem,
 physical-load or performance/token-efficiency guarantee is added. The
 [independent path corpus](../tests/host-fields/paths/README.md) separates explicitly
 reused one-hop histories, additive asymmetric/deep cases and native-only callback
 traces; both lowering strategies pass actual Core/Reference/native checks.
 
+<a id="s-library-008"></a>
+
 **S-LIBRARY-008 - Checked host slice scalar paths.** An incoming-root path may
-observe the length of a checked host slice or index at most one slice of exact
+observe the length of a checked host slice or index successive slices of exact
 host-record elements before ending at a word, Bool or slice-length leaf:
 
 ```vive
@@ -9347,8 +3929,7 @@ slice of strings without reading its elements. On a host record, `len` remains
 ordinary exact schema lookup. Every record edge and indexed element MUST retain
 its exact public nominal schema authority. Intermediate elements/slices MUST NOT
 become ordinary Source values/locals, results or helper actuals. S-LIBRARY-010
-separately admits leading field-only internal capture bindings. More than one host-record index in a single path, mutation, aliases,
-storage/escape and resource/Bytes/Words-root mixtures remain unsupported.
+separately admits leading field-only internal capture bindings. A single host path may index several host-record slices. The borrowed descriptor cannot escape or grant mutation.
 S-LIBRARY-009 separately admits terminal text reads only within direct equality
 comparisons; ordinary scalar text-element extraction remains unsupported.
 
@@ -9374,8 +3955,7 @@ expression cleanup retains its own obligations before enclosing prefix cleanup.
 Skipped branches perform no path read. Separate occurrences reevaluate complete
 paths; no cached receiver, getter purity or stable backing value is inferred.
 
-The existing total semantic depth 64 includes fused path/index-expression work;
-slot, token and line budgets remain unchanged. Core typed field/get/len/clear
+ Core typed field/get/len/clear
 operations, original-object Rust slice references and the public by-value host
 entry retain their distinct admission and trust boundaries. A failed host entry
 has no Source payload. Provider backing validity and native correspondence are
@@ -9391,9 +3971,9 @@ win or minimum whole-agent token-efficiency claim follows.
 
 **S-LIBRARY-009 - Direct checked host text comparison.** Existing `==` and
 `!=` may compare two direct incoming-root paths ending in checked host text.
-Each operand may contain at most one host-record slice index and one optional
+Each operand may contain several host-record slice indices and an optional
 terminal text-element index. Ordinary scalar paths retain S-LIBRARY-008's
-text-extraction and second-host-index exclusions.
+text-extraction rules.
 
 ```vive
 pub domain N = 0..63;
@@ -9405,8 +3985,7 @@ pub same(view order:host Order,view index:host Index,i:N,j:N)->Bool {
 Every root, field and element MUST retain exact checked public schema authority.
 Both operands MUST be text paths; mixing text with a word or Bool is a type error.
 This admits no public Text type, Source string literal, stored/returned text,
-alias, helper actual, ordered comparison, mutation, escaping view or resource
-mixture. Existing literal-position, numeric-index and depth/slot/line rules apply.
+alias, helper actual, ordered comparison, mutation or escaping view. Existing literal and numeric index rules apply.
 
 Comparison is exact byte equality of valid UTF-8, including empty strings and
 embedded NUL. It performs no normalization, locale or case folding. Unequal text
@@ -9443,8 +4022,7 @@ MUST start from an actual explicit incoming read-only host root and contain one
 or more checked host-record field steps, ending in an exact host record or host
 slice (including slice.str). Parentheses do not change that expression. These
 field operations have no modeled refusal; native callback exceptions remain
-outside this rule. S-LIBRARY-011 separately extends this field-only profile with one checked record
-index and partial-initialization settlement. No annotation, bare-name copy,
+outside this rule. S-LIBRARY-011 separately extends this field-only profile with checked record indices and partial-initialization cleanup. No annotation, bare-name copy,
 call/computed initializer,
 capture-from-capture or scalar/Bool/text capture is admitted in this profile.
 
@@ -9470,7 +4048,7 @@ until this function returns or traps. Clear intermediate initializer handles aft
 the final handle is selected. Capturing does not copy backing data, freeze leaf
 getter results or make future Root callbacks pure: a later uncaptured getter may
 select other valid backing while the capture retains its original selection.
-Existing UTF-8, domain, path index and semantic/slot/token/line budgets still apply.
+UTF-8 validity, domain guards and path bounds still apply.
 
 Captured slots MUST be typed host locals, initially vacant, without numeric
 initialization. Expression cleanup MUST NOT clear its persistent capture root.
@@ -9494,7 +4072,7 @@ instruction/ABI, resource default, native theorem, general lexical/indexed captu
 full ordering parity or minimum whole-agent cost claim.
 
 **S-LIBRARY-011 - Indexed leading capture and partial initialization.** The
-function-leading capture prefix may additionally select one host-record element
+function-leading capture prefix may additionally select successive host-record elements
 in an initializer, with checked field steps before or after that selection:
 
 ```vive
@@ -9503,13 +4081,11 @@ view names := order.conditions[position(n)].fields;
 ```
 
 The borrowed receiver MUST start at an actual explicit incoming HostType. Final
-kind MUST be an exact host record or host slice, including slice.str. A second
-record index, text element/capture, capture-rooted receiver, bare copy, nested or
+kind MUST be an exact host record or host slice, including slice.str. Text element capture, capture-rooted receiver, bare copy, nested or
 interleaved declaration remains unsupported. An ordinary scalar index may read
 an earlier capture through existing scalar paths; this grants no borrowed-root,
 helper-actual or escape authority. Validate each index once after resolving exact
-schema shapes. Existing contextual u64 literal, numeric-domain index, depth,
-slot, line and token budgets continue to apply.
+schema shapes. Literal range and index domain still apply.
 
 Receiver field callbacks run before index evaluation, calls and guards. A failed
 index expression, numeric guard or get traps without an ordinary error payload.
@@ -9538,114 +4114,6 @@ are Source/emission-only. The original indexed-refusal fixture remains frozen:
 its initializer is promoted, while later Row-as-slice misuse now refuses S_TYPE.
 This adds no parser production, Core instruction/ABI, source-review lock, general
 lexical/indexed-from-captured view, native theorem or minimum whole-agent result.
-
-<a id="s-library-012"></a>
-**S-LIBRARY-012 - Whole-root mutable bytes.** Normal Source MAY declare
-`edit input:Bytes` for one incoming writable descriptor. The implementation MUST
-keep a distinct mutable capability; a readonly Bytes value MUST NOT satisfy it.
-The selected API/context spells `Bytes` with `edit` access and reports
-`scalar-0-mutable-bytes`. Existing readonly types, APIs and fingerprints remain
-unchanged. An ordinary declared domain named Bytes remains an ordinary domain.
-
-This bounded profile admits a standalone module or an S-MODULE-007/S-MODULE-010
-library graph, scalar domains/Bool/copyable
-outcomes and acyclic helpers/control flow, including checked count iteration.
-Every byte formal MUST name its explicit root, at most one per function.
-Call-local mutable windows require S-LIBRARY-013; readonly loans require
-S-LIBRARY-014. Imports follow S-MODULE-007/S-MODULE-010 or S-RECORD-005; mutable graph forwarders, multiple
-roots and host/Words/resource mixtures remain unsupported. Standalone Source
-copyable records require S-RECORD-004, with Source-only module graphs under
-S-RECORD-005; other record mixtures remain unsupported.
-Descriptors MUST NOT become locals, values, returned fields or escaping results.
-Both original graph admission and subsequent checking inspect unused declarations.
-Raw/internal controls receive no writable capability. S-LIBRARY-019 separately
-admits explicit guarded scalar snapshots from this exact incoming edit root.
-
-Private Core leaves require one explicit checked provider and a closed Ok/Err
-scalar outcome contract. The actual formal MUST be exactly `mutbytes`, occupied
-and retained on both ordinary exits, with the declared scalar formals/results.
-A compatible-looking readonly carrier or incomplete retention contract MUST NOT
-bind. Ordinary Source bodies may return their existing scalar/copyable outcomes;
-this adds no function values, allocator, Core instruction or mandatory runtime.
-
-Calls preserve left-to-right evaluation, descriptor identity/extent and actual
-byte effects. A checked Core byte store validates index/value before writing;
-a provider that writes and then refuses still leaves that write visible. Later
-Source domain/arithmetic traps preserve earlier writes while publishing no result
-words. Ordinary Err is distinct from trap and retains its exact error, including
-zero. Builtin Result keeps its existing Ok0/Err1 transport; named sums retain
-their declaration-order tags. Neither ordinary refusal nor failed result
-publication implies rollback.
-
-Emission uses Core's existing mutable byte carrier and writable pointer/count
-export. Core's selected range/alias checks apply before effects; an empty extent
-may share storage where the host contract permits it. Native C, providers and the
-host/compiler boundary remain trusted. The [finite mutable-byte gate](../tests/libraries/mutable-bytes/README.md)
-separates original/informed transport, byte behavior, native-only misuse and
-normal tool histories. It establishes no general resource/async/native proof,
-performance/deployment result or whole-agent token gate.
-
-<a id="s-library-013"></a>
-**S-LIBRARY-013 - Call-local mutable windows.** Within S-LIBRARY-012, an
-argument `input[first..last]` MAY supply a checked mutable provider or Source
-helper's edit Bytes formal. The backing MUST be its exact incoming mutable root;
-this grants no stored/returned/captured descriptor, extra root, import or mixed
-resource/host authority. S-LIBRARY-014 separately admits readonly loans. Existing unsigned literal-position and
-numeric endpoint rules apply without a numeric default.
-
-Evaluate endpoints once, left to right, preserving effects and ordinary error
-propagation. Snapshot before checking `first <= last <= parent extent`. Invalid
-geometry traps before provider entry; later operands MUST NOT run after failure.
-Domain/endpoint failures preserve earlier writes. A provider Err remains an
-ordinary exact error, including zero; neither path implies rollback.
-
-A helper receives a checked window frame with child-relative bounds. On either
-ordinary exit the immediate parent descriptor/extent is restored, with writes
-retained in its backing. Nested windows use that immediate parent. Source helper
-window calls MUST use existing Core frames rather than inline descriptor
-substitution; both requested routes MAY share the same admitted graph. Valid
-empty and null-backed zero-length windows follow existing Core host/range rules.
-
-This deliberately extends the earlier whole-root-only gate. The original
-S03-mutable-window refusal stays frozen; its separate
-[adoption record](../tests/libraries/mutable-bytes/windows/ADOPTION.json) selects
-that one positive without relaxing other historical refusals. The
-[finite window study](../tests/libraries/mutable-bytes/windows/README.md) separates
-14 main histories, one loop composition, native-only null extent and normal
-tools. It establishes no general reference/async/native proof or cost advantage.
-
-<a id="s-library-014"></a>
-**S-LIBRARY-014 - One-call readonly byte reborrows.** Within the bounded normal
-standalone byte graph or the S-MODULE-007 library graph, functions MAY declare
-one explicit view or edit Bytes
-root. An edit root MAY supply a readonly provider or Source helper, as a whole
-root or an existing half-open call-local window. Only that actual argument gets
-a fresh readonly type fact; its parent binding MUST retain its distinct mutable
-capability. A view root MUST NOT satisfy an edit formal. Stored, returned,
-captured or escaping descriptors, extra roots and the existing mixed-profile
-exclusions remain unsupported.
-
-Every mutable-to-readonly provider call MUST cross a real bytes-typed adapter,
-including bare roots and nullary Err outcomes. Every Source-helper downgrade
-MUST use a checked readonly Core frame, including whole-root arguments; inline
-descriptor substitution is insufficient. Final Core admission MUST reject an
-adapter calling an actual mutbytes provider even if captured metadata claimed
-bytes. Metadata shape is not execution authority. Existing readonly provider
-binding supports named scalar Ok/Err outcomes; this rule does not add readonly
-Result prototypes. Source helpers MAY translate outcomes explicitly. Builtin
-Result remains Ok0/Err1 and named sums retain declaration-order tags.
-
-Evaluate endpoints and other arguments in existing order before entry. Readonly
-access does not snapshot the backing bytes. On either ordinary exit, restore the
-parent descriptor/extent and edit access. Prior writes survive ordinary Err and
-later traps; exact provider errors are preserved. Invalid windows trap before
-provider entry and publish no result. Existing null/empty host rules apply.
-
-The original S14 and count R04 mixed-declaration refusals are preserved and explicitly adopted
-in the [independent packet](../tests/libraries/byte-reborrows/ADOPTION.json).
-Its [finite study](../tests/libraries/byte-reborrows/README.md) keeps behavior,
-native-only boundaries, Source/provider admission and public-tool gates separate.
-No new Core ABI, general lifetime system, native theorem or cost win follows.
 
 <a id="s-catalog-001"></a>
 **S-CATALOG-001 - Private checked host projection groups.** The bounded normal
@@ -9730,6 +4198,16 @@ universal native theorem.
 <a id="vc-013"></a>
 ### VC-013 - The selected host path must admit the values
 
+Each segment of a host selection uses the exact public schema of its receiver. Nested indexed reads, comparisons and leading captures evaluate each receiver before its index. If a step fails, release acquired intermediate handles in reverse order. An index expression may already have transferred a duty. Unwind only the duties still live at failure. A captured host selection cannot escape. [Nested selection](../tests/host-fields/slices/two-index.vive)
+
+**Foreign inputs.** A granted C provider can receive fixed scalars, inline arrays and public C products by value. Fresh outputs use staging pointers. Each exit publishes only its declared live values. A `noescape` provider can borrow initialized `ref<T>` and `slice<T>` inputs with C object representations as a const pointer or pointer and element count. Byte descriptors retain their pointer and byte count. The provider must respect the layout, refinements, writable extent, lifetime and non-unwinding contract. Concurrent calls additionally require `threadsafe`. A borrowed input remains live on both exits. [Object providers](../../core/tests/integration/object_providers/README.md)
+
+**Synchronous C callbacks.** A `via` clause on a scoped foreign declaration binds a checked target. Its first argument is the receiver, a nominal value or shared reference retained on both ordinary exits. The driver must grant any editing authority the callback needs. The C ABI substitutes a typed boolean callback pointer and opaque context pointer for that first argument. The callback receives the same context first. Other arguments obey the scoped C ABI. Returning borrowed slots or transferring owned buffers through the callback is refused.
+
+The provider can invoke a callback zero or more times synchronously on the calling thread. It must respect exclusive access and borrowed lifetimes and release the callback and context before returning. A fault prevents further calls on that context and propagates through the driver. The callback edge contributes method selections, provider grants and worker effects. There is no asynchronous lifetime or Reference model of the C provider. [Callback clients](../../core/tests/integration/foreign_callback/README.md)
+
+In a logical declaration, `extern c threadsafe noescape` allows a concurrent worker to lend initialized bytes for the duration of the call. Both promises must be present. A callback declaration can take the form `extern c noescape walk<C>(edit state:C, data:bytes) -> sum:word = visit_lines via Visitor.line<C>`.
+
 For Core exports, a relative provider-file argument is anchored to the process
 working directory when the Source program loads. Changing the output directory
 MUST preserve that target in the emitted import. This anchor retains lexical
@@ -9798,8 +4276,7 @@ source graph and emits one to eight distinct public scalar/copyable entries,
 optionally with exact normal builtin Bytes/view or Words/view inputs. It accepts
 the existing inline/shared strategies and already admitted bounded modules.
 Every view parameter in the graph, including unused helpers, MUST have normal
-Source authority, exact builtin identity and explicit view access. Mutable,
-host/captured carriers, Core providers, owners and operation units remain excluded.
+Source authority, exact builtin identity and explicit view access. Each selected entry must satisfy its host ABI.
 Nominal domains named Bytes/Words stay scalar; raw/internal view experiments
 grant no group authority. Existing mixed-family refusals remain in force.
 By default each product uses the existing callable layout and `surface_export` Core entry;
@@ -9876,24 +4353,7 @@ Core borrows word and byte slices for a synchronous native call. The Rust bindin
 
 Foreign boundaries specify scalar/layout transport, invalid representations, ownership, aliasing, retention, callback reentry, thread/suspension restrictions and unwind/trap policy. Wire codecs are separate from memory layout. There is no assumed stable Rust layout ABI and no unchecked conversion of a bit pattern into a valid resource.
 
-Scalar-0 automatically lowers direct exports to the word-only part of Core's typed C entry: one output for a scalar, tag/payload outputs for an admitted scalar Result, or tag and bounded scalar payload words for a named outcome. It preserves Surface domains and traps under the callable conventions above. This connector does not accept resources, outcome-valued inputs or borrowed host views.
-
-Core's ordinary `i64_to_f64` helper interprets a full two's-complement word as signed and rounds to binary64 nearest-even, including `INT64_MIN` and positive zero. Narrower signed values require sign extension; `fp.of_word` remains unsigned. This library helper adds no Surface signed domain, floating literal, numeric default or host type.
-
-Core's certified scalar forwarding expands internal checked-call admission while retaining this host ABI. Direct trusted C leaves separately accept word literals or repeated live words retained on both exits. Neither rule introduces Surface floating literals or host types or authorizes a provider. The experimental word-library bridge retains its named input mapping, value snapshots and both-exit payload guards; its dependency, privacy and foreign-grant limits remain as stated in S-LIBRARY-001.
-
-Core's foreign-output proof concerns which original formal indices its wrapper writes on a declared exit, their order and lack of duplicate indices. Its separate constructed word-return model restores retained caller inputs, including repeated occurrences, for either ordinary status. Ordinary and opaque reference execution continue to reject foreign leaves; this is not a theorem about arbitrary provider execution. It does not prove a provider initializes those values or establish pointer aliasing and lifetime guarantees. Those remain host obligations; this proof adds no Surface foreign connector.
-
-Core's opt-in `nativeC export-local` packages already admitted typed-storage entries into one C translation unit with internal wrappers and distinct private names. Each source group retains its own declaring-module grants; combined emission rejects duplicate wrappers, provider capture and incompatible provider declarations before producing C. Before the first file, a host can repeat `--inline-root C_SYMBOL` to select private Core entry workers by wrapper name. It can place `--host-prototypes` before, between or after those selections. Core rejects an unknown selection before writing C. This is a host-build choice with no Surface syntax. The optional `--host-prototypes` mode requires prior host declarations and checks their function-pointer types during C compilation without granting additional authority. The existing word/view ABI, ordinary outcomes, visible writes and host/provider obligations remain. This packaging option does not change scalar-0 emission or implement a Surface resource, cleanup or foreign connector.
-
-The separate Core package build profile consumes checked Core declarations and native workers. Surface's existing export commands continue to use their documented Core entry points. A Surface package publisher would need to export its declarations and retain their custody and failure contracts. [Core package profile](../../core/design/packages.md)
-
-Core package placement may group a private worker with its sole concrete
-caller while keeping shared/required native definitions linkable. This does
-not change ordinary Surface provider queries, inline marked inputs, shared
-private snapshots, Result word transport or declaring-module grants. Surface
-publishing through that package profile remains a separate connector and
-qualification task; object grouping is not a new source default or permission.
+A direct export uses the ABI appropriate to its selected value or logical contract. It must preserve the incoming types, borrowed backing, outcomes and validity guards. Caller separation and lifetime remain host obligations. Publishing a package does not authorize a private implementation or its foreign declarations. The package compiler can place several workers in one object while keeping public entries and grants unchanged. [Checked packages](../../core/design/packages.md)
 
 Core exposes call-scoped records, slices and strings to Rust through the same checked native worker. Rust accessors define field projections and preserve the lifetime of each borrow. [Core host bindings](../../core/spec/SPEC.md#vc-013)
 
@@ -10015,6 +4475,10 @@ Core's reverse packed-byte maps check complete input elements and full destinati
 <a id="vc-017"></a>
 ### VC-017 - Runtime roots are explicit
 
+**Native projects.** A root `vive.toml` can select programs in `[bin]` and tests in `[test]`. Each entry takes no inputs. Success with no result exits zero. A single result word supplies an exit code from 0 to 255. Refusal and larger values exit 1. The host supplies arguments as bytes. A `std` dependency selects installed modules. Foreign authority still comes from the final host. [Project commands](../../core/design/packages.md) · [Formatting and serialization](../../core/std/serialization.md)
+
+The [OS library](../../core/std/os.md) uses mobile resources for files, TCP streams and child processes. Close consumes a stream on either exit. Wait consumes a child. Refusal outputs carry platform errno. Full transfers can fail after a visible prefix. The provider and OS implement the system calls. The scheduler certificate supplies no guarantee of disk durability or network completion.
+
 Pure kernels require no scheduler, dynamic type registry, garbage collector or networking runtime merely to use Surface syntax. Features with genuine runtime work declare their dependencies and costs. Deployment accounting includes required libraries, metadata, host runtimes and sidecars. A source-level token saving does not establish smaller or faster native artifacts.
 
 Each target advertises supported numeric families, layouts, foreign capabilities and resource/async features. A Wasm numeric control does not imply Wasm support for all Core profiles. Unsupported target features are diagnosed before native emission. Implementation limits are documented, deterministic and distinct from language arithmetic semantics.
@@ -10023,6 +4487,10 @@ Each target advertises supported numeric families, layouts, foreign capabilities
 
 <a id="vc-018"></a>
 ### VC-018 - Errors retain the source cause
+
+Native [debug information](../../core/design/debugging.md) maps selected instructions to their authored file and line through specialization. `--debug` retains worker frames except for explicit tail transfers. `--debug-info` permits inlining. Combined instructions can share a source site, eliminated instructions may have no address, and columns and variable types can refer to generated C. Public export names and ABI remain unchanged.
+
+The [language server](../../editors/vive/README.md) resolves visible symbols through checked declarations. With `--project DIR` it uses the package's modules, features, selected implementations and archived contracts. Unsaved editor contents take precedence over disk. A versioned edit proposal does not write the file or buffer. An archive can supply a signature without a navigable definition.
 
 Diagnostics identify an originating source span, rule/contract ID, relevant prior declaration/transition and a stable error category. Generated Core errors are mapped back to the Surface operation and preserved as diagnostic detail. A suggestion is not an automatic semantic change. Structured edits must preserve comments, names, visibility and the canonical source meaning.
 
@@ -10041,7 +4509,7 @@ mode mismatch identifies the formal and the required argument form.
 <a id="vc-019"></a>
 ### VC-019 - Checking is bounded and reproducible
 
-Inference, generic instantiation, effects, progress analysis and optional proof/optimization search have finite documented budgets. Independent bodies may be checked in parallel, but worker/cache choices must preserve accepted programs, diagnostics and interface hashes. Public invalidation and corrupt-cache rejection are part of conformance.
+Source checking is independent of cache hits and worker scheduling. Sharing decisions limit expansion during planning. They impose no source-size, import-depth or frame-width refusal. Host resources, Reference execution fuel and optional optimizer budgets remain finite.
 
 Surface targets at least 2x token efficiency versus idiomatic direct Core authoring: matched-source and whole-task token ratios at most 0.50 are the minimum gate, with continued improvement beyond it. Both ratios remain unmeasured. [TOKENS.md](../TOKENS.md) requires matched semantics, independent success, setup/API/schema/tool/repair/failure accounting, failure-inclusive cost per accepted task and compiler/runtime guardrails. Character count and expanded generated Core are not substitutes for that study.
 
@@ -10050,6 +4518,8 @@ Surface targets at least 2x token efficiency versus idiomatic direct Core author
 <a id="vc-020"></a>
 ### VC-020 - Both layers evolve under one contract
 
+Follow the [CPU compatibility policy](../../docs/spec/CPU.md) for source upgrades, native headers, archives and persistent data. Source edition, build target and native ABI are separate compatibility choices.
+
 This specification, its Core companion and the shared compatibility manifest form one reviewed edition. A change to meaning, outcomes, access, custody, ABI, admission or supported lowering updates both sides in the same logical change. A change affecting one side only records why the companion contract remains compatible. No implementation may claim an unavailable connector on the strength of matching document versions.
 
 Stable rule IDs are retained or explicitly superseded. Breaking changes require an edition/contract revision, migration notes and updated positive/rejection fixtures. Generated HTML is rebuilt from Markdown; it is not edited independently. Relevant Core interface source changes require review of the source lock. See the [maintenance commands and change policy](../../docs/spec/README.md).
@@ -10057,30 +4527,56 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 <!-- compatibility:start -->
 | Contract | Surface | Core target / current boundary | Connector |
 | --- | --- | --- | --- |
-| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | scalar-0-subset | wrapping Core words; typed explicit-width signed operations and binary32/64 arithmetic; scalar-0 emits integer range guards; full-u64 bitwise OR in checked Core procedures. A private single-parameter float family checks both f32 and f64 at definition and selects a concrete body at each call. Typed storage reads the upper word of unsigned multiplication with mulhi. Explicit unsigned full-word Surface arithmetic and packed byte projections lower to native Core operations. | scalar-0-only |
-| [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | scalar-0-subset | linked checked procedures with named operands, private by-value words, ownership, protocol grants and ordinary success/refusal exits; bounded structured scalar lowering Certified repeated/literal scalar inputs also close through immutable host field/get/text-equality operations; actual non-val writebacks remain excluded. A framed condition can transfer to a loop, label or exit on the same line. | scalar-0-only |
-| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-stored-nominal-outcomes | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. Named alternatives carry the same checked payloads in storage and direct call matches. Borrowed cases retain the variant on both exits and lend payloads on a hit. Local, imported and foreign logical calls retain ordered results on both exits through lowering. | word-and-nominal-variant-results |
-| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload. A framed refusal handler lowers to checked branches through the active lexical handlers. | bounded-owners-and-private-typed-units |
-| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | private-incoming-view-duty-and-operation-continuations | common partitions, typed word/byte views, collection-rooted reference results and checked call-scoped byte windows with disjoint literal or matching-cut prefix/suffix sibling loans; private-field read grants; owning-host synchronous shared bytes and receiver-rooted resident loans; exact-view anchored local records and borrowed collection iterators preserve their declared parent on both ordinary exits; a private one-field scoped wrapper may retain the identical immutable view; a wrapper declared via a field requires a direct projection of that exact field from the exact outer view; joins may forget field identity for ordinary reads; shared-reference and typed-slice results may retain multiple declared input origins; local read-loan joins retain every possible parent, with exact-view scoped records and single-receiver owning-host limits unchanged; private paired positions retain two ordered exact views through packing, movement, calls and returns; alternative-origin items remain independent of the position; typed slices of owned or shared compaction cursors borrow only their unread elements. Single private positions can bind an exact slice descriptor. Equal ranges in distinct slots cannot substitute, and double-ended library windows retain the original backing. A synchronous split lends two distinct mutable child ranges over the initialized buffer and restores the one owner on either ordinary exit. A live resident loan excludes buffer contraction because the backing may relocate. Typed-storage joins use distinct slots for custody transfers and borrowed views. Workers may borrow incoming word spans, compatible byte views, and shared references or slices of word, f32, or f64 until both arms join. Direct local captures and typed views of resources remain excluded. A generic joined reader infers the scalar element requirement and passes it to its callers. A mutable byte parent can share a call with its own literal zero-count window in either argument order. The offset still has to fit the parent. An immutable byte descriptor can anchor a private position. Its exact bare root must cross every call where the position enters or leaves. The rule applies to both roots of a pair. An ordinary typed-storage call can borrow the exact bytes of a quoted argument synchronously. A mutable formal rejects the literal. A private synchronous noescape foreign provider may borrow shared or exclusive byte views. The caller keeps each descriptor on both exits. A writable range must be disjoint from all other active ranges. A private position can retain two ordered immutable typed slice descriptor slots. Each remains live on both ordinary exits. A private position can bind one exact mutable byte descriptor. Calls transfer its exclusive position before changing the bytes. A mutable child may swap two indices inside that child. An active destination loan excludes a disjoint scalar slice copy. Reversing an initialized interval or an exclusive child preserves every resident and requires exclusive access. A shared view of a scoped mutable child borrows its root buffer until the view and derived references end. A nested split checks its cut against the selected parent and lends two disjoint descendants of the original backing. Scoped resident edits check child-relative indices and restore the current element and state on each ordinary exit. A statically bound method may borrow one mutable child or two distinct children. Each keeps its relative bounds and returns to the caller on either ordinary exit. Rotating two adjacent occupied runs requires exclusive sparse storage and checks both bounds and occupancy before any write. Two runtime-selected disjoint ranges lend their exact windows of one buffer or live child in request order. Projected places track partial moves, field conflicts and edge-local loan ends. Checked byte windows retain the backing and declared extent on success. Borrowed variant payloads retain the declared input root through their last use. Indexed byte windows validate complete signed-pitch layouts. An incoming mutable position can lend a byte window rooted in its exact descriptor. Byte planes distinguish logical width from readable padding. Byte and bit cursors anchor two-ended reads and trial commits to one descriptor. | private-typed-unit-only |
-| [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | specified-candidate | retained-reference, arena and generation models; integration scoped | pending |
-| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | stored-nominal-payload-custody | generic typed storage with explicit binary32/64 scalars, checked sparse-gap growth, positioned double-ended cursor compaction, explicit resources, structural keys and borrowed ordering by selected fields, stable key sorting and borrowed PackedBytes lookup; separate from concurrent System programs; certified literal and repeated read-only scalar call inputs through checked recursive Vive helpers; concrete opaque host values with no source representation or key operations; typed clz/ctz word operations and certified fresh literal puts; borrowed vector/deque/hash iteration, B-tree bounds/ranges/directional readers and checked packed-byte writing under explicit library invariants; bounded occupied-slot search, shared/consuming LinkedList iteration and ordinary word population count; direct trusted C word leaves admit literals/repeated inputs only when each selected live word survives both ordinary exits; 64-bit occupancy masks on owned/shared sparse storage and shared double-ended BTreeSet ranges; checked resident borrowing remains separate; unrelated scalars remain certifiable across shared field/word reads, borrowed comparisons and other supported primitives using known writes where available or disjoint explicit operands and destinations otherwise, subject to both-exit forwarding and byte-window exclusions; ordered-map/set consuming resource iterators with named ordinary disposal, explicit settlement and empty-only release; unchanged scalars remain certifiable across disjoint record pack/unpack footprints; B-tree map/set ordering admits projected K:ord keys while retaining payload duties and API-specific disposer requirements; private paired scoped records and lazy ordered-set union, intersection, difference and symmetric difference; independent copies of map readers and set-algebra cursors retain their views, and allocation refusal preserves the original without returning a copy; retained by-value foreign word leaves may close a certified ordinary forwarding path; ordinary i64_to_f64 interprets full signed words with nearest-even binary64 rounding; explicit live-word inputs give checked procedure bodies writable local copies and retain each caller word on both ordinary exits, including exact six-byte unsigned fields in either byte order; owned and shared compaction cursors expose their unread element count as a word; read-only storage leaves can expose words and shared bytes directly to Rust. A slice position can hold an affine file obligation. Its declared refusal can return the position for a retry. Typed storage admits unary same-precision binary32 and binary64 square root with existing arithmetic NaN observations. An ordinary generic call can infer its whole type list from consistent declared slot types, including vacant outputs. An owning buffer may contract to a capacity bounded below by its initialized prefix, including when the elements themselves own storage. Generic concurrent transports accept a common mobile element type. Successive protocol phases can choose different element layouts. An exclusive word, f32 or f64 buffer can copy an overlapping range from its original contents. Invalid extents preserve all residents. A private record may anchor its fields to an immutable bytes descriptor and retain that dependency on either ordinary exit. An exclusive sparse backing can move an occupied run, including overlapping ranges, into vacant newly covered cells without duplicating or releasing a resident. An exclusive word, f32 or f64 buffer can append original elements into its reserved tail without allocating. Invalid bounds or insufficient capacity preserve the buffer. An exclusive word, f32 or f64 buffer can replace an initialized interval from a disjoint shared slice of the same length. A mutable child can exchange two residents without duplicating their duties. A visible word field may supply a scalar snapshot before an ordinary call transfers its inputs. Direct field arguments require a read-only formal on both ordinary exits. In a scalar read, a local record and a byte layout with the same name make the qualified extent ambiguous. A checked buffer reversal validates the complete interval before moving its elements. A record may own descendants through fixed-size storage and generic wrappers when the reachable specializations are finite. A transferred child retains its own duties. Native disposal traverses recursive stores without allocation or stack growth proportional to the live depth. A nominal policy can bind a generic method to one checked concrete procedure per type tuple. Calls infer ordinary type arguments and specialize directly. The slice comparator returns a private nominal Ordering with three library constructors. Scoped mutable children can lend their exact range to ordinary shared-slice helpers. A nested callback restores its parent on both ordinary exits and preserves completed edits and outstanding disposal duties. Ordinary cached-key slice sorting requires only K:ord, projects at most once per resident and finishes disposal or explicit settlement of every acquired key before moving residents. Projection, scratch-allocation and settlement refusal preserve the original child order. A bound child procedure must match the authored child types and both exit dispositions. Declaration queries retain the authored formals and concrete policy tuples. Occupied-run rotation preserves the original residents and changes only their order. A shared view of one checked split child may stay live across a bounded edit, reversal or nested split of its sibling. The checker rejects overlapping and whole-backing mutations. The checked pair restores its parent on both outcomes and preserves earlier visitor edits. Checked generic requirements propagate key, ordering, disposal, worker transfer, shared-element and static-binding obligations through calls. Static copy and forget permissions derive through opted-in records and alternatives. Generic callers inherit only the required permissions. Copying a buffer element into vacant storage requires copy. Replacing a resident also requires forget. | checked-variant-case-transfer |
-| [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | specified-candidate | System binary fork/join and typed storage dispatch of two checked procedures with distinct slots for whole mobile transfers and borrowed views. Certified scalar inputs may use repeated words or literals. Workers may borrow compatible incoming word spans, byte views, and shared references or slices of word, f32, or f64 until the join. Overlapping reads are allowed and writable byte ranges must be disjoint from other accesses. Ordinary and recursive calls propagate scalar-element and custody-transfer requirements separately. Four ordinary outcome combinations and an unchanged launch-refusal state are checked. General observation collections remain open. A synchronous noescape provider cannot be reached from a parallel worker. The same live incoming immutable bytes formal can supply several worker reads within or across arms. Each capture has its own logical slot. | pending |
-| [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | specified-candidate | Transaction and named I/O/reactor models, plus native typed storage dispatch that defers pthread cancellation until workers join and ownership is restored. General device cancellation remains scoped to its model or provider contract. | pending |
-| [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | Linked System resources, the bounded network-progress API and ordinary storage channel libraries. Capacity-one source endpoints transport a whole mobile buffer with exact custody on success or refusal. Liveness depends on peers and the provider. | pending |
-| [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | Unique explicit frame layouts and nominal phases. In ordinary typed storage a source library declares a phase tag, exact element type and tail for each endpoint. Successful use advances the endpoint, refusal preserves its phase, and ordinary finish requires the end phase. A construction library can bind a publisher that returns the unfinished owner on refusal and a disposer that consumes it on either ordinary exit. | pending |
-| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-value-and-opaque-resource-modules | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions. Mobile nominal and concurrent foreign contracts are declared by the owning module. Private source wrappers can expose typed endpoints while retaining their raw provider grants. A checked provider snapshot returns the public interface and its exact ordered source texts. A source-only query returns the same source identity without checking procedure bodies. Actual borrowed host declarations, including unused/empty schemas, report optional hostView:true; ordinary/resource/opaque rows remain unchanged. This checked classification preserves order, field filtering and constructible facts without granting packing or host execution. A framed module may expose a trusted C binding to direct importers with pub extern c. The declaring module owns its grant. Native batch and embedded exports can select public roots by prefix and report transitive sources, worker origins and provider declarations. Batch exports can generate matching ABI headers. | closed-values-and-opaque-resource-modules |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; explicit region arithmetic admits mixed inputs and ordered scalar or memory recurrences in a checked loop with shape-only geometry preflight and original-worker fallback; other policies, scoped compiler settings and reserved math C symbols remain. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority. Native-call expressions may return several floating or normalized predicate results through one private aggregate. Checked floating-to-unsigned-word conversion admits exactly the finite operands with representable integer parts. Framed procedures read nominal host fields and index borrowed slices. C exports map those fields to application members, check their declared borrow ranges and track callback invalidation through checked calls. | scalar-0-only |
-| [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial byte maps with copied word or borrowed read-only byte contexts, forward/reverse forms and finite layout families; Surface connector pending | pending |
-| [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits. The per-step phase-erasure and receive-phase alignment theorems assume admitted payloads and a serialized capacity-one queue. | scalar-0-only |
-| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, word tables with quoted u8 byte sequences and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately. Region planning tracks descriptor stability on continuing edges and effects on every observable prefix. Grouped record stores preserve borrowed windows and writes before refusal. | scalar-0-only |
-| [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | specified-candidate | profile-specific native/runtime/target and interpreter limits. Typed storage launches two joined pthread workers on the supported native path. Queue serialization, wakeup and correct foreign disposal are provider obligations. | pending |
-| [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | scalar-0-subset | source-aware Core diagnostics and scalar source mappings; richer cross-layer mappings pending. The signature query reports visible calls, parameter modes, both result lists and example call forms. | scalar-0-only |
-| [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | scalar-0-subset | bounded inference, generic checks and table evaluation. Declaration queries use the whole-program check and its name scope. Core checks joined worker captures and each exit state. Running the compiler’s own declaration checks in parallel remains a scalability goal. Generic requirement inference computes a least reachable set with checked substitutions. Declaration queries expose residual duties and lexical origins. | scalar-0-only |
-| [VC-020](../../core/spec/SPEC.md#vc-020) - Both layers evolve under one contract | scalar-0-subset | paired specs, reviewed Git source inventory and executable conformance records | scalar-0-only |
-| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | scalar-and-stored-nominal-outcomes | checked outcome contexts; ordinary refusal propagation without implicit cleanup; owning-host no-transfer and separate worker live sets. A joined storage scope distinguishes four ordinary worker outcome combinations and retains its entire incoming state on launch refusal. A direct unwindowed call to a resolved nonempty local body with no ordinary refusal omits its unreachable refusal continuation during custody checking. Fault and byte-window preflight retain their own paths. Typed storage can explicitly discard a vacant scalar returned only on success. Checked storage producers can stage fresh success-only scalar outputs in private slots until successful return. An ordinary call may name one continuation for both outcomes. Each edge contributes its own checked state at the join. A trusted ordinary C provider can stage a fresh record of words on success. A refusal publishes none of its fields. Named alternatives carry the same checked payloads in storage and direct call matches. Borrowed cases retain the variant on both exits and lend payloads on a hit. Local, imported and foreign logical calls retain ordered results on both exits through lowering. | word-and-nominal-variant-results |
-| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | bounded-synchronous-and-view-dependent-owners | System receipts, typed-storage ownership checks and explicit nominal host disposal grants. For a whole word buffer at a foreign leaf, success changes custody and refusal preserves entry occupancy. Checked buffer contraction preserves every initialized element owner on either exit and retains the original backing on refusal. A mobile whole buffer may change worker or enter a capacity-one queue. A refused send retains its original descriptor and payload. A framed refusal handler lowers to checked branches through the active lexical handlers. | bounded-owners-and-private-typed-units |
-| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-value-and-opaque-resource-modules | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions. Mobile nominal and concurrent foreign contracts are declared by the owning module. Private source wrappers can expose typed endpoints while retaining their raw provider grants. A checked provider snapshot returns the public interface and its exact ordered source texts. A source-only query returns the same source identity without checking procedure bodies. Actual borrowed host declarations, including unused/empty schemas, report optional hostView:true; ordinary/resource/opaque rows remain unchanged. This checked classification preserves order, field filtering and constructible facts without granting packing or host execution. A framed module may expose a trusted C binding to direct importers with pub extern c. The declaring module owns its grant. Native batch and embedded exports can select public roots by prefix and report transitive sources, worker origins and provider declarations. Batch exports can generate matching ABI headers. | closed-values-and-opaque-resource-modules |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; explicit region arithmetic admits mixed inputs and ordered scalar or memory recurrences in a checked loop with shape-only geometry preflight and original-worker fallback; other policies, scoped compiler settings and reserved math C symbols remain. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority. Native-call expressions may return several floating or normalized predicate results through one private aggregate. Checked floating-to-unsigned-word conversion admits exactly the finite operands with representable integer parts. Framed procedures read nominal host fields and index borrowed slices. C exports map those fields to application members, check their declared borrow ranges and track callback invalidation through checked calls. | scalar-0-only |
+| [VC-001](../../core/spec/SPEC.md#vc-001) - Meaning and representation | Integers, domains, floats and packed lanes | Typed scalar operations preserve signedness, bounds and the selected overflow policy. | checked procedures |
+| [VC-002](../../core/spec/SPEC.md#vc-002) - Evaluation and control | Branches, loops and recursive calls | Each edge must satisfy its destination frame. Recursion need not terminate. | checked procedures |
+| [VC-003](../../core/spec/SPEC.md#vc-003) - Every outcome has a contract | Products, alternatives and refusal | Calls and matches track the type and live places on each exit. | checked procedures |
+| [VC-004](../../core/spec/SPEC.md#vc-004) - Custody survives every path | Explicit transfers and marked cleanup | Mandatory duties must be returned, transferred or settled on every path. | checked procedures |
+| [VC-005](../../core/spec/SPEC.md#vc-005) - Loans refer to actual backing | Call windows, projected places and anchored loans | Borrowing follows the actual storage. Mutable access requires separation. | checked procedures |
+| [VC-006](../../core/spec/SPEC.md#vc-006) - Liveness is not validity | Typed places and host projections | Live storage can still hold an invalidated host view. Host preservation promises are trusted. | checked procedures |
+| [VC-007](../../core/spec/SPEC.md#vc-007) - Values compose their duties | Generic records, variants, arrays and containers | Fields determine storage, copying, disposal and mobility permissions. | checked procedures |
+| [VC-008](../../core/spec/SPEC.md#vc-008) - Scopes own child work | Joined workers and typed task results | Launch refusal retains the inputs. Every started worker rejoins with a checked outcome. | checked procedures |
+| [VC-009](../../core/spec/SPEC.md#vc-009) - Cancellation is a protocol | Cooperative cancellation and shared owners | A request does not imply completion. The C11 and pthread provider is trusted. | selected native adapters |
+| [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | Channels and synchronization | Ownership and endpoint protocols do not guarantee scheduling progress or freedom from deadlock. | checked procedures |
+| [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | Provider and resource contracts | Nominal operations belong to their declaring module. Protocol grants remain explicit. | checked procedures |
+| [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | Modules, interfaces and closures | Specialization checks the selected implementation. Dynamic dispatch selects a closed alternative or calls through a trusted borrowed table. | checked procedures |
+| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | Native values, layouts and borrowed views | Each selected ABI admits its own layouts, exits and grants. Foreign code and native compilers remain trusted. | selected native adapters |
+| [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | Iteration and library traversal | The formal traversal Plan remains a separate API. Ordinary loops do not inherit its theorem. | separate Plan API |
+| [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | Source mapping and Core admission | A lowered procedure undergoes Core checking. Native agreement is tested for specific inputs. | checked procedures |
+| [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | Call planning and native optimization | Optimizations must preserve the checked behavior. The scheduler certificate covers only its modeled projection. | checked procedures |
+| [VC-017](../../core/spec/SPEC.md#vc-017) - Runtime roots are explicit | Libraries, programs and tests | The final host selects exports, providers and runtime dependencies. | selected native adapters |
+| [VC-018](../../core/spec/SPEC.md#vc-018) - Errors retain the source cause | Checked queries, editor and debug information | An authored location can correspond to several optimized instructions or none. | selected native adapters |
+| [VC-019](../../core/spec/SPEC.md#vc-019) - Checking is bounded and reproducible | Specialization and incremental builds | Sharing thresholds guide code generation. Host resources and Reference fuel remain finite. | checked procedures |
+| [VC-020](../../core/spec/SPEC.md#vc-020) - Both layers evolve under one contract | Paired editions and release review | Stable rule IDs, source review and conformance evidence have separate roles. | review process |
+
+### CPU conformance
+
+The [release checks](../../docs/spec/CPU.md#release-checks) run these clients. The report for a particular target records the observed outcomes.
+
+| Executable client | Shared contracts |
+| --- | --- |
+| [value-composition](../tests/component/test_composable_modules.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-011](#vc-011), [VC-012](#vc-012), [VC-015](#vc-015) |
+| [mixed-packages](../../core/tests/integration/packages/mixed_check.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-003](#vc-003), [VC-012](#vc-012), [VC-015](#vc-015) |
+| [private-duty-units](../tests/component/test_operation_units.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-011](#vc-011), [VC-012](#vc-012) |
+| [owned-records](../tests/component/test_owned_records.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [private-recursive-inputs](../tests/component/test_private_call_graph.py) | [VC-001](#vc-001), [VC-002](#vc-002), [VC-012](#vc-012), [VC-015](#vc-015) |
+| [allocators](../../core/tests/integration/allocators/check.py) | [VC-004](#vc-004), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [integers](../../core/tests/integration/integers/check.py) | [VC-001](#vc-001), [VC-003](#vc-003), [VC-013](#vc-013) |
+| [objects](../../core/tests/integration/objects/check.py) | [VC-001](#vc-001), [VC-005](#vc-005), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [object-views](../../core/tests/integration/object_views/check.py) | [VC-001](#vc-001), [VC-005](#vc-005), [VC-006](#vc-006), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [foreign-callbacks](../../core/tests/integration/foreign_callback/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012), [VC-013](#vc-013) |
+| [differential](../../core/tests/integration/differential/check.py) | [VC-001](#vc-001), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016) |
+| [object-providers](../../core/tests/integration/object_providers/check.py) | [VC-005](#vc-005), [VC-006](#vc-006), [VC-007](#vc-007), [VC-013](#vc-013) |
+| [packed-words](../../core/tests/integration/typed_lanes/check.py) | [VC-001](#vc-001), [VC-015](#vc-015), [VC-016](#vc-016) |
+| [octet-loans](../../core/std/tests/byte_buffer/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-006](#vc-006) |
+| [typed-modules](../../core/tests/integration/typed_modules/check.py) | [VC-004](#vc-004), [VC-005](#vc-005), [VC-007](#vc-007), [VC-012](#vc-012) |
+| [typed-packages](../../core/tests/integration/typed_modules/packages.py) | [VC-003](#vc-003), [VC-005](#vc-005), [VC-012](#vc-012), [VC-015](#vc-015) |
+| [open-interfaces](../../core/tests/integration/open_interface/check.py) | [VC-005](#vc-005), [VC-012](#vc-012), [VC-013](#vc-013) |
+| [callables](../../core/tests/integration/callable/check.py) | [VC-003](#vc-003), [VC-004](#vc-004), [VC-005](#vc-005), [VC-008](#vc-008), [VC-012](#vc-012) |
+| [callable-packages](../../core/tests/integration/callable/packages.py) | [VC-012](#vc-012), [VC-013](#vc-013) |
+| [synchronization](../../core/std/tests/sync/check.py) | [VC-004](#vc-004), [VC-008](#vc-008), [VC-009](#vc-009), [VC-010](#vc-010), [VC-011](#vc-011) |
+| [native-projects](../../core/tests/integration/packages/check.py) | [VC-012](#vc-012), [VC-013](#vc-013), [VC-015](#vc-015), [VC-016](#vc-016), [VC-017](#vc-017), [VC-019](#vc-019) |
+| [editor](../../core/tests/integration/tooling/project_lsp.py) | [VC-012](#vc-012), [VC-018](#vc-018), [VC-019](#vc-019) |
+| [native-debug](../../core/tests/integration/tooling/package_debug.py) | [VC-013](#vc-013), [VC-016](#vc-016), [VC-018](#vc-018) |
 <!-- compatibility:end -->
 
 ## Resource coverage appendix
@@ -10169,13 +4665,13 @@ The following map preserves all 42 entries of the [feature ledger](../FEATURES.m
 
 ## Conformance and open boundaries
 
-S0 source examples have grammar and document checks. The scalar-0 compiler has independent source/rejection tests and full-flow reference/native tests; broader S0 lowering, resource adapters and the held-out agent study remain open. Hand-authored Core fixtures still establish only their separate declared profile evidence. The contract manifest records these boundaries rather than treating paired documentation as general parity evidence.
+The [release checks](../../docs/spec/CPU.md#release-checks) run the current value and typed-procedure clients. The grammar probe checks syntax independently. Reference, generated C, provider cases and application recovery are separate observations. The scalar-0 controls and the [root numeric frontend](../../docs/vive/18-domain-frontend.md) keep their own evidence.
 
-Open experiments include alternative spellings/structured authoring, numeric extensions and representation, the implementation language, inference/generalization budgets, specialization/sharing and wider host/target support. They may evolve this draft. Any change must retain recovered guarantees or record an explicit, reviewed disposition.
-
-For the existing executable control, read [numeric-domain frontend 0.2](../../docs/vive/18-domain-frontend.md). For current fundamental operations and their actual admission paths, read the [Core specification](../../core/spec/SPEC.md). The [research and editorial notes](../../docs/spec/RESEARCH.md) explain the reference-manual practices used here.
+The general traversal Plan, device and external completion models have separate entry points and assumptions. The held-out whole-agent cost comparison remains open. A CPU application run cannot establish a general native correctness theorem or complete database parity.
 
 ## Qualification notes
+
+These observations belong to the revisions and input profiles named with each result. Historical limits and expected refusals describe those runs. Use the [typed CPU profile](#typed-cpu-programs) and the individual VC rules for this edition.
 
 The [captured-root ordering composition](../tests/host-ordering/captured/README.md) additionally replays those
 same36 stable histories using explicit leading captures:180 Reference/360 safe
@@ -10188,9 +4684,6 @@ original stable histories with the existing public Reply API. It changes no
 language rule or contract revision. Repeated callbacks, trap/ordinary-error and
 full-word limits remain distinct; this is not full ordering/native parity or a
 minimum whole-agent cost result.
-
-
-This document defines **Surface S0**, a complete candidate for discussion and conformance work. The **scalar-0** development compiler implements the bounded subset below through checked Core; the broader grammar remains a candidate, not a production syntax freeze. The root numeric frontend remains a separate executable research control. Core's implemented profiles are specified in the [companion Core specification](../../core/spec/SPEC.md).
 
 Fresh matching `d5955dc88` tools/source repeat the unchanged 36 Source histories
 through 72 Reference/144 native observations and qualify the independently
