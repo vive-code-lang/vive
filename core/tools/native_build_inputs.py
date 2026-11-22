@@ -16,11 +16,13 @@ def file_stamps(paths):
     return {str(p): stamp(p) for p in paths}
 
 
-def publish(path, data):
+def publish(path, data, *, executable=False):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as f:
         try:
             f.write(data)
+            if executable:
+                os.fchmod(f.fileno(), 0o700)
             f.close()
             os.replace(f.name, path)
         finally:

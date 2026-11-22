@@ -2,6 +2,59 @@
 
 Use packages to separate checked library interfaces from native build products. Start with the example below, then inspect the published contract and cache behavior before diagnosing a rebuild. Package timing and memory have a separate finite [qualification](../../benchmarks/results/2026-11-14-linear-compiler/README.md#packages-and-rebuilds).
 
+## Build and run an application
+
+A manifest can publish a library, native programs and tests from the same admitted graph. For example, put this in `vive.toml`.
+
+```toml
+[package]
+name = "calculator"
+version = "1"
+
+[dependencies]
+std = { modules = ["ascii"] }
+
+[bin]
+answer = "answer"
+
+[test]
+decimal = "decimal"
+```
+
+Put the following in `lib.vive`, the default source file.
+
+```text
+places: word
+
+fn answer() -> status
+  ascii_decimal "42" 255 status ?
+
+fn decimal()
+  status = answer()?
+  guard status == 42
+```
+
+From the repository root, run these commands with the directory of the example.
+
+```sh
+./vive deps DIR
+./vive lock DIR
+./vive check DIR --locked
+./vive build DIR
+./vive test DIR
+./vive run DIR --bin answer
+```
+
+The test exits zero. Running `answer` exits 42. Each target names a public procedure, optionally qualified by its logical module. It takes no inputs. Normal completion with no result exits zero. A single result word supplies an exit code from 0 through 255. Refusal and larger values exit 1.
+
+- `build` builds the declared programs and library. Choose `--bin NAME` for one program or `--kind static` or `--kind shared` for the library. A program defaults to `.vive-build/NAME`. Use `-o FILE` for a single target.
+- `run` builds the sole program or the one selected with `--bin NAME` and replaces the driver process. Place program arguments after `--`. The program inherits the current directory, environment and standard streams.
+- `test` builds and runs every test in its own process. A nonzero exit makes the command fail. Choose `--test NAME` to run one test. Products go in `.vive-build/tests`.
+- `deps` prints the dependency graph with the same revisions, features and providers recorded by `lock`. The `std` dependency uses installed modules from `core/std`. Dependencies can request different standard modules. Their union is admitted once, including imports. Use the public names directly from Core files in the package.
+- `--debug` selects the development profile with debug information. `--debug-info` keeps the selected optimization level. `--sanitize address,undefined` instruments compiled code and adds debug information. On macOS the driver publishes a matching dSYM for a dynamic library or program.
+
+The directory can be omitted when the current directory contains `vive.toml`. The commands are also available under `vive package`. Passing `--entry MODULE.MEMBER` to `run` selects Core Reference with the existing `--inputs` interface.
+
 ## Build two clients of one library
 
 From the repository root, run the following commands. The example has a byte reader, two independently admitted clients and an application that exports both clients.

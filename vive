@@ -8,16 +8,39 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-if __name__ == "__main__" and sys.argv[1:2] == ["package"]:
-    sys.path.insert(0, str(ROOT / "core/tools/packages"))
-    from build import main as package_main
-    sys.exit(package_main(sys.argv[2:]))
+
+def project_command(argv):
+    if not argv:
+        return False
+    if argv[0] in ("test", "lock", "deps"):
+        return True
+    if argv[0] not in ("check", "build", "run"):
+        return False
+    if len(argv) == 1 or argv[1].startswith("-"):
+        return Path("vive.toml").is_file()
+    path = Path(argv[1])
+    return path.is_dir() or path.suffix in (".toml", ".vpkg")
+
+
+if __name__ == "__main__":
+    argv = sys.argv[1:]
+    if argv[:1] == ["lsp"]:
+        server = ROOT / "core/.lake/build/bin/viveLsp"
+        if not server.is_file():
+            sys.exit("Build the language server with 'cd core && lake build viveLsp'.")
+        os.execv(server, [str(server), *argv[1:]])
+    if argv[:1] == ["package"] or project_command(argv):
+        sys.path.insert(0, str(ROOT / "core/tools/packages"))
+        from build import main as package_main
+        sys.exit(package_main(argv[1:] if argv[0] == "package" else argv))
 sys.path.insert(0, str(ROOT / 'experiments'))
 from compiler import Diagnostic, build, compile_source, run
 
 
 def main():
-    parser = argparse.ArgumentParser(prog='vive', description='Vive research workbench: specification + isolated feasibility tools')
+    parser = argparse.ArgumentParser(prog='vive', description="Use build, run, check, test, deps or lock with a package directory. "
+                                                 "Run 'vive package --help' for project options and 'vive lsp' for the language server. "
+                                                 "A .vive file selects the standalone numeric control.")
     parser.add_argument('--version', action='version', version='vive 0.2.0-research (arithmetic + numeric-domain subsets)')
     sub = parser.add_subparsers(dest='command', required=True)
     for command in ('check', 'api', 'build', 'run'):

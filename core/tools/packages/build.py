@@ -76,8 +76,9 @@ def build(args, packages, store, work, compiler, compiler_id):
                 **({"modules":header["logical"]} if header.get("logical") else {}),
                 "optimization": {m["signature"]["name"]: m["effects"] for m in
                                  images.header(root)["members"] if not m["signature"]["isPrivate"]}}, None
+    entries = {args.program: "vive_program"} if args.program else root.exports
     exports = [{"name": name, "symbol": symbol, "host": True, "entryRanges": []}
-               for name, symbol in sorted(root.exports.items())]
+               for name, symbol in sorted(entries.items())]
     if root.modules:
         for export in exports:
             export["name"] = exported_member(root, images.header(root), export["name"])
@@ -90,6 +91,19 @@ def build(args, packages, store, work, compiler, compiler_id):
         raise ValueError(f"{root.path} needs [exports] mapping Core procedures to public C symbols")
     if len({e["symbol"] for e in exports}) != len(exports):
         raise ValueError("duplicate host export symbol")
+    sources = {name: [] for name in ("os", "sync", "owned_channel")
+               if f"std@1/{name}.vive" in root.trusted}
+    if args.program:
+        name = exports[0]["name"]
+        signature = indices[root.key].get("proc/" + name)
+        if not signature:
+            raise ValueError(f"unknown public program entry {args.program!r}")
+        formals = signature[0]["args"]
+        if (any(slot["live"] or slot["ty"] != "word" for slot in formals)
+                or len(formals) > 1 or len(signature[0]["yes"]) != len(formals)):
+            raise ValueError(f"{args.program}: a program takes no inputs and returns at most one word")
+        sources["program"] = (["-DVV_STATUS"] if formals else []) + (["-DVV_OS"] if "os" in sources else [])
+    runtime = CORE / "runtime"
     cc = shutil.which(args.cc)
     if not cc:
         raise ValueError(f"C compiler {args.cc!r} was not found")
@@ -104,16 +118,18 @@ def build(args, packages, store, work, compiler, compiler_id):
                      file_stamps(sorted((CORE / "runtime").glob("*.h")))]
     index = images.call_index(packages) if args.action == "pack" else None
     archive_workers = index.archive_workers() if index else []
-    plan_base = [compiler_id, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers]
-    output_key = encode([root.key, native_config, args.kind, args.ldflag, [str(p) for p in args.provider_object]])
+    source_dirs = [[p.identity, str(p.path.parent)] for p in packages if not p.binary] if args.debug_info else []
+    plan_base = [compiler_id, args.debug_info, source_dirs, [[k,structure[k]] for k in sorted(structure)], exports, root.trusted, args.profile, archive_workers]
+    output_key = encode([root.key, native_config, args.kind, args.program, args.ldflag, [str(p) for p in args.provider_object]])
     provider_stamps = file_stamps(args.provider_object)
     # Persist the exact reachable definitions from the preceding successful link.
-    plan_key = encode([root.key, args.action == "pack", args.profile])
+    plan_key = encode([root.key, args.action == "pack", args.program, args.profile, args.debug_info])
     prior = store.json("plan-reads", plan_key, {})
     def reads(names):
         return {n: body_versions.get(n) for n in names}
     valid_plan = prior.get("base") == plan_base and prior.get("versions") == reads(prior.get("versions", {}))
-    selection = [plan_base, prior.get("versions"), provider_stamps, stamp(CORE / "runtime/runtime.c")]
+    selection = [plan_base, prior.get("versions"), provider_stamps, file_stamps(
+        runtime / (name + ".c") for name in [*sources, "runtime"])]
     last = store.json("selection", output_key)
     if args.action != "pack" and not args.emit_dir and valid_plan and last == selection:
         stats["cache_hit"] = True
@@ -125,6 +141,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         needed = index.reachable(e["name"] for e in exports)
         req = dict(packages=images.link_inputs(packages, needed), exports=exports,
                    trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
+                   debugInfo=args.debug_info, sourceDirs=source_dirs,
                    objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
         dest = work / "plan.json"
         compiler("plan", write(work / "link-request", req), dest)
@@ -223,18 +240,24 @@ def build(args, packages, store, work, compiler, compiler_id):
         member.write_bytes(payload)
         objects.append(member)
         object_keys.append([name, file_stamps([installed[name][0]])])
+    fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
+    header = b"#pragma once\n" + b"\n".join(fragments)
+    if args.program:
+        (work / "program-entry.h").write_bytes(header)
     if any(r["runtime"] for r in plan) or any(row[2] for row in native_deps.values()):
-        runtime = CORE / "runtime/runtime.c"
-        runtime_key = encode([native_config, stamp(runtime)])
-        runtime_obj = work / "runtime.o"
+        sources["runtime"] = []
+    for name, options in sources.items():
+        source = runtime / (name + ".c")
+        runtime_key = encode([native_config, stamp(source), options, header.decode() if name == "program" else None])
+        obj = work / (name + ".o")
         cached = store.get("runtime", runtime_key)
         if cached is None:
-            execute([cc, *flags, "-pthread", "-c", runtime, "-o", runtime_obj])
-            store.save("runtime", runtime_key, runtime_obj.read_bytes())
+            execute([cc, *flags, "-pthread", "-I", work, *options, "-c", source, "-o", obj])
+            store.save("runtime", runtime_key, obj.read_bytes())
         else:
-            runtime_obj.write_bytes(cached)
-        objects.append(runtime_obj)
-        object_keys.append(["runtime", runtime_key])
+            obj.write_bytes(cached)
+        objects.append(obj)
+        object_keys.append([name, runtime_key])
     inputs = [object_keys, args.kind, args.ldflag, file_stamps(args.provider_object)]
     if store.json("link-inputs", output_key) != inputs:
         dest = work / "library"
@@ -245,7 +268,7 @@ def build(args, packages, store, work, compiler, compiler_id):
             linux = "linux" in args.target if args.target else platform.system() == "Linux"
             if linux and args.thinlto and shutil.which("ld.lld") and not any("-fuse-ld=" in f for f in args.ldflag):
                 linker_flags.append("-fuse-ld=lld")
-            if not args.target or "darwin" in args.target or "linux" in args.target or "apple" in args.target:
+            if args.kind == "shared" and (not args.target or linux or apple_target(args.target)):
                 symbols = work / "exports"
                 if apple_target(args.target):
                     symbols.write_text("".join("_" + e["symbol"] + "\n" for e in exports))
@@ -253,31 +276,123 @@ def build(args, packages, store, work, compiler, compiler_id):
                 elif platform.system() == "Linux" or args.target:
                     symbols.write_text("{ global: " + " ".join(e["symbol"]+";" for e in exports) + " local: *; };\n")
                     linker_flags.append("-Wl,--version-script=" + str(symbols))
-            execute([cc, "-shared", *linker_flags, *objects, *args.provider_object, *args.ldflag, "-o", dest])
-        store.save("library", output_key, dest.read_bytes())
+            if args.kind == "shared":
+                linker_flags.append("-shared")
+            execute([cc, *linker_flags, *objects, *args.provider_object, "-pthread", "-lm", *args.ldflag, "-o", dest])
+            if args.debug_info and apple_target(args.target):
+                dsym = work / "symbols.dSYM"
+                execute(["dsymutil", dest, "-o", dsym])
+                store.save("dwarf", output_key, (dsym / "Contents/Resources/DWARF" / dest.name).read_bytes())
+                store.save("dsym-info", output_key, (dsym / "Contents/Info.plist").read_bytes())
+        store.save("executable" if args.program else "library", output_key, dest.read_bytes())
         store.save("link-inputs", output_key, encode(inputs))
         stats["linked"] = True
-    fragments = (store.get("entry-header", key) for recipe, (key, _) in zip(plan, object_keys) if recipe["host"])
-    header = b"#pragma once\n" + b"\n".join(fragments)
     if header != store.get("public-header", output_key):
         store.save("public-header", output_key, header)
     store.save("selection", output_key, encode(selection))
     return stats, output_key
 
 
+def build_target(args, root, name, entry):
+    destination = root.path.parent / ".vive-build"
+    if entry:
+        if not name or Path(name).name != name or name in (".", ".."):
+            raise ValueError(f"invalid program name {name!r}")
+        if args.action == "test":
+            destination /= "tests"
+        out = args.output or destination / name
+        products = {"executable": out}
+        kind = "executable"
+    else:
+        kind = args.kind or "shared"
+        suffix = ".a" if kind == "static" else (".dylib" if apple_target(args.target) else ".so")
+        out = args.output or destination / ("lib" + root.name + suffix)
+        products = {"library": out}
+        if args.header:
+            if args.header.resolve() == out.resolve():
+                raise ValueError("the C header and library need distinct output paths")
+            products["public-header"] = args.header
+    flags = args.ldflag
+    if kind == "shared" and apple_target(args.target):
+        flags = dylib_flags(out, flags)
+    if kind != "static" and args.debug_info and apple_target(args.target):
+        dsym = out.parent / (out.name + ".dSYM") / "Contents"
+        products.update({"dsym-info": dsym / "Info.plist", "dwarf": dsym / "Resources/DWARF" / out.name})
+    return argparse.Namespace(**{**vars(args), "action": "build", "kind": kind, "program": entry, "ldflag": flags}), products
+
+
+def targets(args, root):
+    if args.action not in ("build", "run", "test") or (args.action == "run" and args.entry):
+        return [(args, {})]
+    programs = root.tests if args.action == "test" else root.binaries
+    selection = args.test or args.bin
+    if selection:
+        if selection not in programs:
+            raise ValueError(f"{root.path}: unknown target {selection!r}")
+        programs = {selection: programs[selection]}
+    if args.action == "run" and len(programs) != 1:
+        raise ValueError("select a [bin] program with --bin NAME, or use --entry for Reference")
+    if args.action == "test" and not programs:
+        raise ValueError(f"{root.path}: no [test] targets")
+    jobs = []
+    if args.action == "build" and not selection and (root.exports or args.kind or args.header or not programs):
+        jobs.append(build_target(args, root, None, None))
+    if args.kind is None and args.header is None:
+        jobs.extend(build_target(args, root, name, entry) for name, entry in programs.items())
+    if len(jobs) > 1 and (args.output or args.emit_dir):
+        raise ValueError("select a single target with --bin, --test or --kind for an explicit output path")
+    return jobs
+
+
+def compile_project(args, packages, binary, compiler, outputs):
+    while True:
+        store = Store(args.cache)
+        try:
+            with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp:
+                result, product = build(args, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
+            expected = {kind: store.expected(kind, product) for kind in outputs}
+            store.commit()
+            if outputs:
+                sizes = store.publish_products(product, expected, outputs)
+                primary = "executable" if args.program else "library"
+                result.update(output=str(outputs[primary]), binary_bytes=sizes[primary])
+                if args.header:
+                    result["header"] = str(args.header)
+            break
+        except CacheRace:
+            continue
+        finally:
+            store.close()
+    if args.action == "pack":
+        root = packages[-1]
+        out = args.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
+        publish(out, product)
+        result.update(output=str(out), binary_bytes=len(product))
+    if args.action not in ("interface", "signature", "run", "inspect"):
+        result["seconds"] = time.perf_counter() - args.started
+    return result
+
+
 def main(args=None):
     p = argparse.ArgumentParser(prog="vive package")
-    p.add_argument("action", choices=("build", "check", "interface", "signature", "lock", "pack", "run", "inspect"))
-    p.add_argument("manifest", type=Path)
+    p.add_argument("action", choices=("build", "check", "interface", "signature", "lock", "pack", "run", "test", "deps", "inspect"))
+    p.add_argument("manifest", type=Path, nargs="?", default=Path("."))
     p.add_argument("--cache", type=Path, default=Path(os.getenv("XDG_CACHE_HOME", Path.home()/".cache"))/"vive"/"packages")
     p.add_argument("--feature", action="append", default=[])
-    p.add_argument("--entry")
+    target = p.add_mutually_exclusive_group()
+    target.add_argument("--entry", help="select a member for Reference execution or inspection")
+    target.add_argument("--bin", help="select a native program by name")
+    target.add_argument("--test", help="select one native test by name")
     p.add_argument("--inputs", nargs="*", default=[])
     p.add_argument("--locked", action="store_true")
     p.add_argument("--profile", choices=("dev", "release"), default="release")
     p.add_argument("--target")
     p.add_argument("--thinlto", action="store_true")
-    p.add_argument("--kind", choices=("static", "shared"), default="shared")
+    p.add_argument("--kind", choices=("static", "shared"), help="build only the selected library")
+    p.add_argument("--debug-info", action="store_true", help="include source locations and named workers")
+    p.add_argument("--debug", action="store_true", help="use --profile dev with --debug-info")
+    p.add_argument("--sanitize", action="append", default=[], metavar="NAMES",
+                   help="pass -fsanitize=NAMES to the compiler and linker and include debug info")
     p.add_argument("--cc", default=os.getenv("CC", "clang"))
     p.add_argument("--cflag", action="append", default=[])
     p.add_argument("--ldflag", action="append", default=[])
@@ -287,7 +402,28 @@ def main(args=None):
     p.add_argument("--body", action="append", default=[], help="also publish this checked procedure body, or *")
     p.add_argument("--no-summaries", action="store_true", help="publish only mandatory admission facts and required bodies")
     p.add_argument("-o", "--output", type=Path)
-    ns = p.parse_args(args)
+    argv = list(sys.argv[1:] if args is None else args)
+    separator = argv.index("--") if "--" in argv else len(argv)
+    ns = p.parse_args(argv[:separator])
+    program_args = argv[separator+1:]
+    if program_args and (ns.action not in ("run", "test") or ns.entry):
+        p.error("arguments after -- require a native run or test")
+    if ns.test and ns.action != "test":
+        p.error("--test requires package test")
+    if ns.bin and ns.action not in ("build", "run"):
+        p.error("--bin requires package build or run")
+    if (ns.kind or ns.header) and (ns.bin or ns.action in ("run", "test")):
+        p.error("--kind and --header select library targets")
+    ns.program = None
+    if ns.debug:
+        ns.profile = "dev"
+    ns.debug_info = ns.debug_info or ns.debug or bool(ns.sanitize)
+    if ns.debug_info:
+        ns.cflag += ["-g", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls"]
+    if ns.sanitize:
+        flags = ["-fsanitize=" + ",".join(ns.sanitize), "-fno-sanitize-recover=all"]
+        ns.cflag += flags
+        ns.ldflag += flags
     if ns.header and ns.action != "build":
         p.error("--header requires package build")
     ns.started = time.perf_counter()
@@ -301,44 +437,27 @@ def main(args=None):
             return 0
         if ns.locked and json.loads(lockfile.read_text()) != lock(packages):
             raise ValueError(f"{lockfile} disagrees with the selected package graph")
+        if ns.action == "deps":
+            print(json.dumps(lock(packages), indent=2))
+            return 0
         binary = Path(os.environ.get("VIVE_PACKAGE_CORE", CORE / ".lake/build/bin/packageCore")).resolve()
         if not binary.is_file():
             raise ValueError(f"build the Core package compiler with 'cd {CORE} && lake build packageCore'")
-        outputs = {}
-        if ns.action == "build":
-            suffix = ".a" if ns.kind == "static" else (".dylib" if apple_target(ns.target) else ".so")
-            out = ns.output or root.path.parent / ".vive-build" / ("lib" + root.name + suffix)
-            if ns.kind == "shared" and apple_target(ns.target):
-                ns.ldflag = dylib_flags(out, ns.ldflag)
-            outputs["library"] = out
-            if ns.header:
-                if ns.header.resolve() == out.resolve():
-                    raise ValueError("the C header and library need distinct output paths")
-                outputs["public-header"] = ns.header
-        while True:
-            store = Store(ns.cache)
-            try:
-                with tempfile.TemporaryDirectory(prefix="vive-package-") as tmp, package_compiler(binary) as compiler:
-                    result, library = build(ns, packages, store, Path(tmp), compiler, [str(binary), stamp(binary)])
-                expected = {kind: store.expected(kind, library) for kind in outputs}
-                store.commit()
-                if outputs:
-                    sizes = store.publish_products(library, expected, outputs)
-                    result.update(output=str(out), binary_bytes=sizes["library"])
-                    if ns.header:
-                        result["header"] = str(ns.header)
-                break
-            except CacheRace:
-                continue
-            finally:
-                store.close()
-        if ns.action == "pack":
-            out = ns.output or root.path.parent / ".vive-build" / (root.name + ".vpkg")
-            publish(out, library)
-            result.update(output=str(out), binary_bytes=len(library))
-        if ns.action not in ("interface", "signature", "run", "inspect"):
-            result["seconds"] = time.perf_counter() - ns.started
-        print(json.dumps(result, indent=2))
+        jobs = targets(ns, root)
+        with package_compiler(binary) as compiler:
+            results = [compile_project(job, packages, binary, compiler, outputs) for job, outputs in jobs]
+        if ns.action == "run" and not ns.entry:
+            program = Path(results[0]["output"]).absolute()
+            os.execv(program, [str(program), *program_args])
+        if ns.action == "test":
+            failures = 0
+            for result in results:
+                program = Path(result["output"]).absolute()
+                code = subprocess.call([program, *program_args])
+                print(f"{program.name}: exit {code}", file=sys.stderr)
+                failures += code != 0
+            return int(failures != 0)
+        print(json.dumps(results[0] if len(results) == 1 else {"targets": results}, indent=2))
         return 0
     except (ValueError, KeyError, OSError, sqlite3.Error) as e:
         print(f"vive package: {e}", file=sys.stderr)

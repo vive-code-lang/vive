@@ -3,10 +3,12 @@ import fcntl
 import json
 from pathlib import Path
 import sqlite3
+import sys
 import threading
 
 from manifest import encode
-from core.tools.native_build_inputs import file_stamps, publish, stamp
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from native_build_inputs import file_stamps, publish, stamp
 
 
 class CacheRace(Exception):
@@ -85,7 +87,7 @@ class Store:
         if saved and path.is_file() and saved == [kind, key, generation, stamp(path)]:
             return path.stat().st_size
         payload, = self.db.execute("SELECT value FROM artifacts WHERE kind=? AND key=?", (kind, key)).fetchone()
-        publish(path, payload)
+        publish(path, payload, executable=kind == "executable")
         self.db.execute("INSERT OR REPLACE INTO artifacts VALUES ('output',?,?,?)",
                         (marker, self.generation("output", marker) + 1, encode([kind, key, generation, stamp(path)])))
         return len(payload)

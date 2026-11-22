@@ -540,8 +540,46 @@ end
     assert "has no implicit disposer" in error, error
 
 
+def programs(work):
+    app = work / "programs"
+    app.mkdir()
+    (app / "vive.toml").write_text("""[package]
+name = "example"
+version = "1"
+[dependencies]
+std = {modules = ["ascii"]}
+[bin]
+answer = "answer"
+[test]
+decimal = "decimal"
+""")
+    src = app / "lib.vive"
+    src.write_text("""places: word
+fn answer() -> status
+  ascii_decimal "42" 255 status ?
+fn decimal()
+  status = answer()?
+  guard status == 42
+""")
+
+    def command(action, expected=0):
+        proc = subprocess.run([ROOT / "vive", action, "--cache", work / "cache"],
+                              cwd=app, capture_output=True, text=True)
+        assert proc.returncode == expected, proc
+        return proc.stdout
+
+    product = Path(json.loads(command("build"))["output"])
+    product.unlink()
+    command("run", 42)
+    command("test")
+    src.write_text(src.read_text().replace('"42"', '"43"'))
+    command("test", 1)
+    command("run", 43)
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(prefix="vive-packages-") as directory:
+        programs(Path(directory))
         worker_recovery(Path(directory))
         published_scalar_expression(Path(directory))
         suite(Path(directory))

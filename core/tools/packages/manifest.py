@@ -7,10 +7,9 @@ import os
 import distribution
 from pathlib import Path
 import subprocess
-import sys
 import tomllib
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+STDLIB = Path(__file__).resolve().parents[2] / "std" / "vive.toml"
 
 
 def encode(value):
@@ -34,6 +33,8 @@ class Package:
     trusted: list
     binary: bool = False
     modules: list = field(default_factory=list)
+    binaries: dict = field(default_factory=dict)
+    tests: dict = field(default_factory=dict)
 
     @property
     def identity(self):
@@ -48,6 +49,7 @@ def resolve(root, requested):
     ordered, by_path, identities = [], {}, {}
 
     active = set()
+    standard_modules = set()
 
     def load(path, features):
         path = manifest_path(path)
@@ -79,7 +81,8 @@ def resolve(root, requested):
             sources.extend(configuration.get("sources", []))
             providers.update(configuration.get("providers", {}))
         pkg = Package(path, decl["name"], decl["version"], choices, sources, providers, [],
-                      data.get("exports", {}), data.get("native", {}).get("trust", []), binary, modules)
+                      data.get("exports", {}), data.get("native", {}).get("trust", []), binary, modules,
+                      data.get("bin", {}), data.get("test", {}))
         active.add(path)
         return pkg, iter(sorted(data.get("dependencies", {}).items()))
 
@@ -91,6 +94,9 @@ def resolve(root, requested):
         if child is not None:
             name, item = child
             item = {"path": item} if isinstance(item, str) else item
+            if name == "std" and "modules" in item:
+                standard_modules.update(item["modules"])
+                item = {**item, "path": STDLIB}
             dep, more = load(pkg.path.parent / (item.get("artifact") or item["path"]), item.get("features", []))
             stack.append((dep, more, (name, item)))
             continue
@@ -110,6 +116,13 @@ def resolve(root, requested):
             if "revision" in item and revision(pkg) != item["revision"]:
                 raise ValueError(f"{pkg.identity} does not match the pinned Git revision {item['revision']}")
             parent.dependencies.append(pkg)
+    if standard_modules:
+        std = by_path[STDLIB]
+        for name in sorted(standard_modules):
+            if not name.isidentifier() or not (STDLIB.parent / (name + ".vive")).is_file():
+                raise ValueError(f"unknown standard module {name!r}")
+            std.sources.append(name + ".vive")
+        std.features = tuple(sorted(standard_modules))
     return ordered
 
 
