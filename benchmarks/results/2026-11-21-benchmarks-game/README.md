@@ -39,9 +39,16 @@ Median process peak RSS in MiB. The medians for the other six programs were unde
 - [Box](../../../core/std/box.vive) owns an initialized `cell<T>`. An empty variant can use the null representation of a guaranteed cell field. Recursive destruction retains bounded stack use. The [layout rules](../../../core/tests/integration/objects/README.md) cover cycles that need extra continuation storage.
 - [HashMap](../../../core/std/owned-collections.md) supports one lookup and a scoped merge of the resident value with a proposal. A checked field exchange preserves the resident key and occupancy. The [k-nucleotide example](../../../examples/benchmarks-game/k-nucleotide.vive) supplies the addition policy. This is the only Game algorithm whose source changed.
 
+We also rebuilt each of the two collection programs with its old storage or update strategy. The middle measurement uses the new compiler, but keeps the old Box module for trees or the two lookups in k-nucleotide. Both programs improved even before adopting the new strategy.
+
+| Smaller input | M5 prior → intermediate → current (s) | Xeon prior → intermediate → current (s) |
+|---|---:|---:|
+| Trees, depth 18 | 2.015 → 1.344 → 1.148 | 5.072 → 2.761 → 1.776 |
+| K-nucleotide, 25 MB | 2.133 → 1.394 → 0.890 | 5.013 → 2.793 → 2.260 |
+
 ## What still costs time
 
-These follow-up runs changed one or two choices at a time. Each variant matched the sample and its peers on the measured input. The experiments used separate processes in rotating order, one round per variant. Timings from different experiments have different machine conditions. Treat small differences as uncertain.
+These follow-up runs changed one or two choices at a time. Each variant matched the sample and its peers on the measured input. Each round ran every variant once in a separate process. We rotated their order and report medians across three to seven rounds per experiment. Timings from different experiments have different machine conditions. Treat small differences as uncertain.
 
 **Hashing and checked key construction.** K-nucleotide accounts for 3.46 of the 6.17 seconds separating Vive and C++ on M5. On Xeon its 11.57-second gap exceeds the net 11.48-second difference because gains elsewhere offset losses. With a 25 MB input, giving C++ Vive’s word hash raised its median from 0.439 to 0.804 s on M5 and from 0.688 to 1.266 s on Xeon. Vive took 0.824 and 1.916 s. The substitution changes both mixing work and bucket placement. Replacing checked multiply-add with wrapping arithmetic in key construction reduced the Xeon time to 1.628 s. It had little effect on M5. A general next step is to propagate the digit range and the maximum number of loop iterations. A separate map hash policy should account for collision resistance and key distribution.
 
