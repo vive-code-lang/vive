@@ -178,6 +178,20 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
     cases known
     intro i outside
     exact Reference.object_frame raw (by simpa using outside)
+  case exchange dst idx item =>
+    cases known
+    intro i outside
+    simp only [List.mem_cons,List.mem_nil_iff,or_false,not_or] at outside
+    suffices fit : Result.Ensures (fun out : Reference.Effect => out.slots[i]? = s[i]?)
+        (runOp policy s m (.exchange dst idx item)) by
+      unfold Result.Ensures at fit
+      exact fit out raw
+    simp only [runOp]
+    repeat' first
+      | intro _
+      | simp (disch := omega) only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
+          Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne]
+      | split
   case clear d =>
     cases raw; cases known; exact set_other d _
   case byteLoad dst src idx layout =>

@@ -462,8 +462,7 @@ mutual
       let dst ← resolve (t.text ++ "." ++ field.text)
       expressionInto dst
       expect ";"
-    else if next == "[" || (next == "." && ((← peekAt 3).text == "[" ||
-        ((← peekAt 3).text == "(" && ["u16","u24","u32","u48","u64"].contains (← peekAt 2).text))) then
+    else if next == "[" || (next == "." && (← indexedStore)) then
       store
     else if logical.isSome && ["fail","return"].contains t.text then
       discard take; logicalExit t logical.get!

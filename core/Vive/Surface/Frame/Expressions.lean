@@ -922,10 +922,27 @@ def fieldSequence : Compile Unit := do
       expect ","
     if ← accept ";" then break
 
+/-- A sequence of field names can end in an indexed place or a
+    dynamic-endian byte selector. -/
+def indexedStore : Compile Bool := do
+  let mut i := 1
+  while (← peekAt i).text == "." do
+    let field ← peekAt (i+1)
+    i := i+2
+    if (← peekAt i).text == "(" then
+      return ["u16","u24","u32","u48","u64"].contains field.text
+  return (← peekAt i).text == "["
+
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
 def store : Compile Unit := do
-  let t ← name
+  let mut t ← name
+  while (← peek).text == "." do
+    let target := t.text ++ "." ++ (← peekAt 1).text
+    if (← placeType target).isNone then break
+    discard take
+    discard take
+    t := {t with text := target}
   let ty := (← placeType t.text).getD "word"
   if let some (kind,elem) := (← get).shapes.indexed? ty then
     let root ← writablePlace t

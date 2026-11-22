@@ -8,14 +8,18 @@ fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
   slice.get packet packets row ?
   return packet.values[index]
 
+private fn center(edit p:Packet, index:word)
+  p.values[index] = 42
+
 fn make(x:i16) -> packet:Packet
   let one two three:i16, samples:Samples
   one = x
   two = x + 1
   three = x + 2
   pack samples one two three
-  samples[1] = 42
-  return Packet(3, move samples, 12345678)
+  p = Packet(3, move samples, 12345678)
+  invoke center p 1 ?
+  return move p
 
 proc read_first<T> in items:ref<array<T,3>> value?:T ok = value err =
   locals view:slice<T> first:ref<T>
