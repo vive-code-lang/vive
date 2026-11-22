@@ -95,7 +95,19 @@ def ScalarOp.arithmetic : ScalarOp S W → Bool
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
+/-- A byte-backed typed view never exposes a typed pointer into its region. -/
+inductive ObjectOp (Slot Word : Type) where
+  | fill (dst elem : Slot) (count : Nat)
+  | view (dst src : Slot) (first count : Word) (layout : ObjectShape.Layout)
+  | read (dst src : Slot) (index : Word) (shape : ObjectShape)
+  | write (dst : Slot) (index : Word) (src : Slot) (shape : ObjectShape)
+  deriving Repr, Inhabited
+
+def ObjectOp.destination : ObjectOp S W → S
+  | .fill dst .. | .view dst .. | .read dst .. | .write dst .. => dst
+
 inductive Operation (Slot Word : Type) where
+  | object (access : ObjectOp Slot Word)
   /-- Dispatch admission for an elaborated pair of checked, disjoint worker calls. -/
   | joinStart
   | boolEq (a b : Slot)
@@ -180,6 +192,7 @@ def Op.readPlace (dst src : Nat) (ty : Ty) (path : PlacePath) : Op :=
 
 /-- Only these operations require the source to name both continuations. -/
 def Operation.mayFail : Op → Bool
+  | .object op => !(op matches .fill ..)
   | .boolEq .. | .caseOf .. | .openWindow .. => true
   | .host op => op.mayFail
   | .compactOpen _ _ (.lit n) => n != 0

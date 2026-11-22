@@ -27,7 +27,7 @@ def select (procs : Std.HashMap String CheckedProc) (faults : CallRestrictions) 
     | _ =>
       let transferred := ins.faultArgs []
       let relevant := match ins with
-        | .step op .. => (op matches .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
+        | .step op .. => (op matches .object (.fill ..) | .drop _ | .clear _ | .scalar _ (.copy _) | .scalar _ (.project ..)) ||
                            keyInstruction op || (bulkUses op).isSome
         | _ => false
       if relevant || transferred.isSome then some ⟨pc, ins, transferred, none, none⟩ else none
@@ -56,6 +56,7 @@ private def Site.operation? (q : CheckedProc) (p : Checked) (s : Site) : Option 
   let property := fun k t why => Use.mk (.property k t) loc (.direct why) none
   match op with
   | .scalar i (.project ..) | .scalar i (.copy _) => return property .duplicate (ty i) "dup"
+  | .object (.fill _ i _) => return property .duplicate (ty i) "array.fill"
   | .clear i => return property .forget (ty i) "clear"
   | .hash _ i => return property .key (ty i) "value.hash"
   | .equal i _ => return property .key (ty i) "value.eq"

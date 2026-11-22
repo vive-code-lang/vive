@@ -21,7 +21,7 @@ partial def Check.validType (record : String → Result Record) (params : List S
   | .span => throw "a borrowed span cannot be stored or used as a type argument"
   | .bytes | .mutbytes => throw "a borrowed byte view cannot be stored or used as a type argument"
   | .ref _ => throw "a borrowed reference cannot be stored or used as a type argument"
-  | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
+  | .view .. | .slice _ => throw "a borrowed slice cannot be stored or used as a type argument"
   | .var n => unless params.contains n do throw s!"unknown type parameter '{n}'"
   | .named n args => do
     let r ← record n

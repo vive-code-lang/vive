@@ -63,7 +63,7 @@ private def borrowState (d : Proc) (s : Live) (dst src : Nat) (field : Option Na
   -- Preserve the *immediate* descriptor while it is live. The declared
   -- root establishes where this result may escape, but lending through
   -- a temporary must also suspend the temporary until its last use.
-  if slot.ty.isByteView then return .fromOrigins src otherSources
+  if slot.ty.isWindow then return .fromOrigins src otherSources
   return .loan origins
 
 /-- A nested position retains the wrapper's exact view or its declared field
@@ -227,6 +227,13 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
         opened := opened.set! i (← borrowState d s i parent)
       else opened := mark opened i true
     return opened
+  | .object (.fill dst elem _) => unchanged do fresh dst; read elem; pure (mark s dst true)
+  | .object (.read dst view idx _) => unchanged do fresh dst; read view; word idx; pure (mark s dst true)
+  | .object (.write view idx src _) => unchanged do need view; word idx; read src; pure s
+  | .object (.view dst src first count _) => unchanged do
+    fresh dst; read src; word first; word count
+    if (slot dst).ty.isExclusiveView then available src
+    pure (s.set! dst (← borrowState d s dst src))
   | .openWindow ⟨dst,src,first,size,series⟩ => unchanged do
     fresh dst; read src; word first; word size
     if let some grid := series then
@@ -391,10 +398,10 @@ private def checkReturnOrigin (d : Proc) (s : Live) (ok : Bool) (i : Nat) (arg :
   if let some named := arg.origins then
     let expected ← declaredLoan d named
     if d.liveOnExit ok arg && s[i]! != .loan expected then
-      if arg.ty.isByteView && CoveredBy.accepts s expected.roots i then
+      if arg.ty.isWindow && CoveredBy.accepts s expected.roots i then
         for j in s[i]!.parents do
           let parent := slotAt d j
-          if parent.ty == .mutbytes && parent.origins.isSome then
+          if parent.ty.isExclusiveView && parent.origins.isSome then
             throw s!"result '{arg.name}' still borrows mutable result '{parent.name}'"
       else
         throw s!"reference result '{arg.name}' must derive from '{String.intercalate "|" named.roots}'"

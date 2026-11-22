@@ -5,6 +5,7 @@ namespace Vive.Core.Disposal
 
 /-- Edges follow owned storage, independently of how the checker walks a recursive type. -/
 inductive OwnedEdge (records : List Record) : Ty → Ty → Prop where
+  | array : OwnedEdge records (.array n t) t
   | buffer : OwnedEdge records (.buf t) t
   | slots : OwnedEdge records (.slots t) t
   | compact : OwnedEdge records (.compact t) t
@@ -30,7 +31,7 @@ private abbrev children (records : List Record) := ParamStep.children (Ty.dropSt
 private theorem OwnedEdge.expands (edge : OwnedEdge rs t child) :
     ∃ cs, children rs t = .ok cs ∧ child ∈ cs := by
   cases edge with
-  | buffer | slots | compact => exact ⟨_, rfl, List.mem_cons_self⟩
+  | array | buffer | slots | compact => exact ⟨_, rfl, List.mem_cons_self⟩
   | field found ordinary visible member =>
     exact ⟨_, by simp [children,ParamStep.children,Ty.dropStep,found,ordinary,visible],
       List.mem_map_of_mem member⟩
@@ -49,7 +50,7 @@ private theorem OwnsResource.scans (owned : OwnsResource rs t) :
   cases owned with
   | here found mandatory => simp [Ty.dropStep,found,mandatory]
   | next edge _ => cases edge with
-    | buffer | slots | compact => rfl
+    | array | buffer | slots | compact => rfl
     | field found ordinary visible _ => simp [Ty.dropStep,found,ordinary,visible]
 
 theorem owned_resource_no_disposer (owned : OwnsResource rs t) : t.dropParams rs = none := by
@@ -122,7 +123,7 @@ theorem owned_parameter_in_summary (path : OwnsParam rs n t)
     have reach := path.reaches (.step start step member)
     have scanned : (Ty.dropStep rs t).any (fun | .done _ => true | _ => false) = false := by
       cases edge with
-      | buffer | slots | compact => rfl
+      | array | buffer | slots | compact => rfl
       | field found ordinary visible _ => simp [Ty.dropStep,found,ordinary,visible]
     unfold Ty.dropParams Ty.collectParams at admitted
     cases h : Ty.dropStep rs t with

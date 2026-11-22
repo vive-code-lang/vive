@@ -1,5 +1,6 @@
 import Vive.Core.Native.Scan
 import Vive.Core.Native.Scalar
+import Vive.Core.Native.ObjectAccess
 import Vive.Core.ValueInputs
 import Vive.NativeViews
 import Vive.Std.Native
@@ -191,6 +192,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   let elementAccess := fun test stmt => (address.test? test).elim (success stmt) (guarded · stmt)
   match op with
   | .boolEq x y => return cond (s!"{r x} == {r y}") yes no
+  | .object access => Object.render e access yes no
   | .host h =>
     match h with
     | .field dst src record member _ =>

@@ -43,6 +43,7 @@ private def Input.cParameters (layout : Layout) : Input → List String
     let element := HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?
     [s!"const {element} *p{i}", s!"size_t n{i}"]
   | .object i (.ref e) => [s!"const {layout.ctype e} *x{i}"]
+  | .object i (.view w e) => [(if w then "" else "const ") ++ s!"{layout.ctype e} *p{i}", s!"size_t n{i}"]
   | .object i (.slice e) => [s!"const {layout.ctype e} *p{i}", s!"size_t n{i}"]
   | .object i ty => [s!"{layout.ctype ty} x{i}"]
   | .span i => [s!"const uint64_t *p{i}", s!"size_t n{i}"]
@@ -75,9 +76,9 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     | .ref elem =>
       sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % _Alignof({layout.ctype elem})")
       footprints := footprints.push (false, s!"{x}, sizeof *{x}")
-    | .slice elem =>
+    | .view _ elem | .slice elem =>
       sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % _Alignof({layout.ctype elem}))")
-      footprints := footprints.push (false, s!"{p}, {n} * sizeof *{p}")
+      footprints := footprints.push (s.ty.isExclusiveView, s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
       let root := x ++ ", sizeof *" ++ x
       let footprint := layout.viewABI.cBinding?.bind (HostView.C.footprint? · layout.hostViews name x)
@@ -266,6 +267,9 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let inputs := exposed.filterMap fun (s,i) => hostInput? s i
   let views := args.filter fun (s,_) => s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty
   let descriptors := args.filterMap fun (s,i) => Id.run do
+    if let .view w _ := s.ty then
+      let ty := if w then "uint8_t" else "const uint8_t"
+      return some ("  " ++ layout.ctype s.ty ++ s!" x{i} = " ++ "{ " ++ s!"({ty} *)p{i}, n{i}" ++ " };")
     unless s.ty.isMemoryView || (s.ty matches .slice _ | .host .text | .host (.slice _)) do return none
     let n := toString i
     return some ("  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };")

@@ -45,7 +45,7 @@ def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (Lis
 /-- Disposing a polymorphic value requires disposal of the parameters it
     contains. A declared resource has no implicit disposer. -/
 def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
-    | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
+    | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
     | .array _ e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do

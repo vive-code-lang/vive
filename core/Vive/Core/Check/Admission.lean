@@ -39,7 +39,7 @@ private partial def nominal (records : List Record) (seen : List String) : Ty �
     let some r := records.find? (·.name == n) | return seen
     return (r.fields.map (·.ty) ++ r.anchor.toList).foldl (nominal records) (n :: seen)
   | .host (.record n) | .host (.slice (.record n)) => nominal records seen (.named n [])
-  | .array _ t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
+  | .view _ t | .array _ t | .buf t | .compact t | .ref t | .slice t | .slots t => nominal records seen t
   | _ => seen
 
 def inputs (p : Program) (callees : Std.HashMap String Proc) (without : Std.HashSet String)

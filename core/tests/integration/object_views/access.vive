@@ -1,0 +1,26 @@
+record Sample repr C align 8 on:bool measurement:range<-1000,1000> history:array<i16,2> derive copy forget
+
+proc project<T> in data:mutbytes first:word count:word out?:mutview<T>@data ok = out err =
+  view.open out data first count ?
+  return ok
+end
+
+fn replace(data:mutbytes, offset:word, count:word, x:i16) -> result:i16
+  let rows:mutview<Sample>, old:Sample, next:Sample, reading:range<-1000,1000>, samples:array<i16,2>
+  invoke project<Sample> data offset count rows ?
+  old = rows[0]
+  int.cast reading x ?
+  array.fill samples x
+  next = Sample(true, reading, move samples)
+  view.write rows 0 next ?
+  return old.history[1]
+
+fn increment(data:mutview<i32>, index:word) -> result:i32
+  value := data[index] + 1
+  data[index] = value
+  return value
+
+fn length(data:bytes, offset:word, count:word) -> n:word
+  let elements:view<u64>
+  view.open elements data offset count ?
+  return elements.len

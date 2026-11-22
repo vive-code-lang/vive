@@ -24,6 +24,7 @@ private def argument : Input → Argument
   | .host i (.slice _) => ⟨s!"p{i}: *const core::ffi::c_void, n{i}: usize",
     [s!"p{i}: *const core::ffi::c_void", s!"n{i}: usize"], [s!"p{i}", s!"n{i}"]⟩
   | .object i (.ref e) => ⟨s!"x{i}: &{Object.rustType e}", [s!"x{i}: *const {Object.rustType e}"], [s!"x{i}"]⟩
+  | .object i (.view w e) => view i (Object.rustType e) w
   | .object i (.slice e) => view i (Object.rustType e) false
   | .object i ty => ⟨s!"x{i}: {Object.rustType ty}", [s!"x{i}: {Object.rustType ty}"], [s!"x{i}"]⟩
   | .span i => view i "u64" false

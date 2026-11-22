@@ -76,7 +76,7 @@ def effects (p : CheckedProc) (inputs : InputPlan) (summary : EffectPlan) (obser
     -- Only exclusive word owners participate in payload forwarding. Opaque
     -- effects and writes through a view cannot certify any cached cell value.
     match op with
-    | .byteStore .. | .copyFromSlice .. | .store .. => return .unknown
+    | .object (.write ..) | .byteStore .. | .copyFromSlice .. | .store .. => return .unknown
     | _ => return frame (writes inputs slots.size op ok)
   return p.code.map fun ins => Instr.edges ins .unchanged effect
 

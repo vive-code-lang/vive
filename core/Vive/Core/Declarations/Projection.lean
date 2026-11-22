@@ -21,6 +21,7 @@ private partial def typeJson (t : Ty) : Value := Id.run do
   | .named "mutslice" [e] => return unary "mutslice" e
   | .named name args => return object [("kind", .string "nominal"), ("name", encode name),
       ("arguments", .array (args.map typeJson))]
+  | .view w e => return unary (if w then "mutview" else "view") e
   | .array n e => return object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
   | .buf e => return unary "buffer" e
   | .slots e => return unary "slots" e

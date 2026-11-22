@@ -34,7 +34,7 @@ private def refElem (d : OperandScope) (i : Nat) : Result Ty := do
     resolution. Named records keep their own fields, including len and capacity. -/
 private def storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → Op) :=
   match field, ty with
-  | "len", .array .. | "len", .ref (.array ..) => some .len
+  | "len", .view .. | "len", .array .. | "len", .ref (.array ..) => some .len
   | "len", .slots _ | "len", .ref (.slots _) => some .slen
   | "capacity", .slots _ | "capacity", .ref (.slots _) => some .scap
   | "capacity", .buf _ | "capacity", .ref (.buf _) => some .capacity
@@ -252,6 +252,30 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
       (words.head? == some "slice.rfind_byte")
   | ["slice.read", a, b, index, layout] =>
     return .octetLoad (← dst a) (← d.typed b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
+  | ["view.open", a, b, offset, count] =>
+    let view ← i a
+    let .view writable elem := (d.slot view).ty | throw "expected a typed view destination"
+    let src ← if writable then d.typed b .mutbytes else byteView b
+    let target ← d.loan a (.view writable elem)
+    let shape ← ObjectShape.ofType p.records elem
+    return .object (.view target src (← w offset) (← w count) shape.layout)
+  | ["view.len", a, b] =>
+    let src ← i b
+    unless (d.slot src).ty matches .view .. do throw "expected a typed view"
+    return .len (← dst a) src
+  | ["view.read", a, b, index] =>
+    let src ← i b
+    let .view _ elem := (d.slot src).ty | throw "expected a typed view"
+    return .object (.read (← d.typed a elem) src (← w index) (← ObjectShape.ofType p.records elem))
+  | ["view.write", a, index, b] =>
+    let target ← i a
+    let .view true elem := (d.slot target).ty | throw "view.write requires a mutable typed view"
+    return .object (.write target (← w index) (← d.typed b elem) (← ObjectShape.ofType p.records elem))
+  | ["array.fill", a, b] =>
+    let dst ← i a
+    let .array n elem := (d.slot dst).ty | throw "expected an array"
+    Requirements.Property.duplicate.check p.records elem
+    return .object (.fill dst (← d.typed b elem) n)
   | ["array.len", a, b] =>
     let src ← i b
     unless (d.slot src).ty.referent matches .array .. do throw "expected an array"

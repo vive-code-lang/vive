@@ -14,7 +14,7 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
+  | .view _ e | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
     if record.isHostOwned then
@@ -111,6 +111,7 @@ def Layout.ctype (l : Layout) : Ty → String
   | .owner => "vv_owner"
   | .span => "vv_span"
   | .slice _ => "vv_slice"
+  | .view w _ => if w then "vv_mutbytes" else "vv_bytes"
   | .bytes => "vv_bytes"
   | .mutbytes => "vv_mutbytes"
   | .buf _ => "vv_buffer"
@@ -190,7 +191,7 @@ def Layout.dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
   if let some host := l.hostBinding t then host.dropSymbol ++ "(&(" ++ place ++ "));" else
   match t with
-  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => l.dropName t ++ "(&(" ++ place ++ "));"
 

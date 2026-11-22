@@ -25,7 +25,7 @@ def requirements (p : Checked) (q : CheckedProc)
       for i in arm.slots do
         let a := q.decl.slots[i]!
         if (i < q.decl.args.length || (a.byteSource matches some (.input _))) && a.live then
-          if a.ty.isMemoryView then continue
+          if a.ty.isMemoryView || a.ty.isTypedView then continue
           let element := match a.ty with | .ref t | .slice t => some t | _ => none
           if let some t := element then
             uses := ⟨.property .sharedElement t, location, .direct s!"parallel slot '{a.name}'", none⟩ :: uses

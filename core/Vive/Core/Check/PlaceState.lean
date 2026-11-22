@@ -65,7 +65,7 @@ private def PlaceLoans.change (loans : PlaceLoans) (places : Option Places) (slo
     (parent : Nat) (add : Bool) : PlaceLoans := Id.run do
   let prior := loans.roots.contains parent
   let roots := adjust loans.roots parent add
-  let mutableRoots := if slot.ty == .mutbytes then adjust loans.mutableRoots parent add else loans.mutableRoots
+  let mutableRoots := if slot.ty.isExclusiveView then adjust loans.mutableRoots parent add else loans.mutableRoots
   let mut loans := {loans with roots,mutableRoots}
   let some ps := places | return loans
   unless prior != roots.contains parent do return loans

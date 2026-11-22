@@ -13,7 +13,7 @@ open Check
 
 private partial def recordDeps : Ty → List String
   | .named n args => n :: args.flatMap recordDeps
-  | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
+  | .view _ e | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
   | _ => []
 
 /-- Stable dependency levels reproduce declaration order within each ready batch. -/
@@ -88,7 +88,7 @@ private partial def fieldInstances (records : Std.HashMap String Record) (caller
     let params := (records[name]?).map Record.params
     let edges := TypeGrowth.add edges caller name (params.getD []) args
     args.foldl (fieldInstances records caller) edges
-  | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
+  | .view _ e | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
   | _ => edges
 
 private def checkHostKind (p : Program) : HostView.Kind → Result Unit
@@ -214,6 +214,9 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       let validate := match s.ty with
         | .host kind => checkHostKind p kind
         | .span | .bytes | .mutbytes => pure ()
+        | .view _ t => do
+          validTy p d.params false t
+          discard <| ObjectShape.ofType p.records t
         | .ref t | .slice t => validTy p d.params false t
         | t => validTy p d.params true t
       atSource (s.location.getD d.location) validate

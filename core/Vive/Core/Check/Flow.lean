@@ -114,8 +114,8 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
   let entryLoans := if loanStates then PlaceLoans.ofState places slots entry else {}
   let mut work := [(0,entry,entryBits,entryBits,entryLoans)]
   let returnedWindows := d.args.zipIdx.filterMap fun (arg,i) =>
-    if arg.ty.isByteView && arg.origins.isSome then some i else none
-  let mutableWindows := slots.any (fun slot => !slot.live && slot.ty == .mutbytes)
+    if arg.ty.isWindow && arg.origins.isSome then some i else none
+  let mutableWindows := slots.any (fun slot => !slot.live && slot.ty.isExclusiveView)
   let vacancies := VacantSuffix.analyze code
   while !work.isEmpty do
     let (pc,incoming,incomingOccupancy,incomingCleanup,incomingLoans) := work.head!
@@ -150,7 +150,7 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
           | _ => xs) (fun xs _ => xs)
         for i in inputs do
           if loans.mutableRoots.contains i then
-            let note := scope.loanNote pc s (fun j st => slots[j]!.ty == .mutbytes && st.retains i)
+            let note := scope.loanNote pc s (fun j st => slots[j]!.ty.isExclusiveView && st.retains i)
             d.atInstruction pc (throw s!"'{slots[i]!.name}' has a live mutable window{note}")
       let held := if loanStates then loans.roots.contains else fun _ => false
       let (onYes, onNo) ← d.atInstruction pc (transfer scope pc held s op)

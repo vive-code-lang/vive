@@ -153,7 +153,7 @@ def CallSummary.unknown (arity : Nat) : CallSummary :=
 /-- Updates to existing payload cells leave the receiver descriptor intact.
     Other operands of an exchange, for example, can receive new descriptors. -/
 def Op.writesPayloadOnly (op : Op) (i : Nat) : Bool := match op with
-  | .store s .. | .byteStore s .. | .exchange s .. | .swap s .. | .copyWithin s ..
+  | .object (.write s ..) | .store s .. | .byteStore s .. | .exchange s .. | .swap s .. | .copyWithin s ..
   | .reverseRange s .. | .copyFromSlice s .. | .smoveWithin s .. | .srotate s ..
   | .bank (.copy s ..) => i == s
   | _ => false

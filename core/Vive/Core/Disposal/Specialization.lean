@@ -15,6 +15,8 @@ private inductive Inst (env : List (String × Ty)) : Ty → Ty → Prop where
   | same : Inst env t t
   | param : env.lookup n = some value → Inst env (.var n) value
   | named : InstArgs env xs ys → Inst env (.named n xs) (.named n ys)
+  | array : Inst env a b → Inst env (.array n a) (.array n b)
+  | view : Inst env a b → Inst env (.view w a) (.view w b)
   | buffer : Inst env a b → Inst env (.buf a) (.buf b)
   | slots : Inst env a b → Inst env (.slots a) (.slots b)
   | compact : Inst env a b → Inst env (.compact a) (.compact b)
@@ -47,6 +49,8 @@ private theorem Inst.subst (left right : List (String × Ty))
     InstArgs env (xs.map (·.subst left)) (xs.map (·.subst right)))
   case var => exact vars _
   case named _ _ ih => simpa only [Ty.subst] using Inst.named ih
+  case array _ _ ih => simpa only [Ty.subst] using Inst.array ih
+  case view _ _ ih => simpa only [Ty.subst] using Inst.view ih
   case buf _ ih => simpa only [Ty.subst] using Inst.buffer ih
   case slots _ ih => simpa only [Ty.subst] using Inst.slots ih
   case compact _ ih => simpa only [Ty.subst] using Inst.compact ih
@@ -97,6 +101,8 @@ private theorem Inst.origin (owned : OwnsResource records result) :
     cases rel with
     | same => exact .inl (.next edge owns)
     | param bind => exact .inr ⟨_,_,.here,bind,.next edge owns⟩
+    | array rest => cases edge; exact Origin.step .array (ih rest)
+    | view rest => cases edge
     | buffer rest => cases edge; exact Origin.step .buffer (ih rest)
     | slots rest => cases edge; exact Origin.step .slots (ih rest)
     | compact rest => cases edge; exact Origin.step .compact (ih rest)

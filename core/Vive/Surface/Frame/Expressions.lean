@@ -598,6 +598,9 @@ mutual
           let place ← resolvePlace (s.token "[") base
           let root ← if place.fields.isEmpty then pure place.root else borrowValue (s.token "[") base none
           let out ← match dest with | some d => pure d | none => freshSlot elem
+          if kind == "view" then
+            emit s ["view.read",out,root,← word idx,"?"]
+            return out
           let cell ← freshSlot ("ref<" ++ elem ++ ">")
           emit s [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,← word idx,"?"]
           emit s ["dup",out,cell]
@@ -944,7 +947,8 @@ def store : Compile Unit := do
     let tmp ← freshSlot elem
     expressionInto tmp
     expect ";"
-    emit t.toSite [kind ++ ".exchange",root,idx,tmp,"?"]
+    let op := if kind == "view" then "view.write" else kind ++ ".exchange"
+    emit t.toSite [op,root,idx,tmp,"?"]
     emit t.toSite ["clear",tmp]
     return
   let (root,carrier) ← viewRoot t

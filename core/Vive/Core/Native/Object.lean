@@ -26,18 +26,19 @@ private def rustDeclaration (p : Checked) (t : Ty) : Result String := do
 
 /-- Host object pointers expose complete, suitably aligned native objects.
     Restricted integer values must be validated before checked code sees them. -/
-partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) : List String :=
+partial def checks (shape : ObjectShape) (x failure : String) (depth : Nat := 0) (raw := false) : List String :=
   match shape with
   | .scalar (.integer d) => (Integer.invalid d x).map fun t => "if (" ++ t ++ ") " ++ failure
+  | .scalar .boolean => if raw then [s!"if (*(const unsigned char *)&({x}) > 1) {failure}"] else []
   | .scalar _ => []
-  | .product _ fs => fs.zipIdx.flatMap fun (f,i) => checks f s!"{x}.f{i}" failure depth
+  | .product _ fs => fs.zipIdx.flatMap fun (f,i) => checks f s!"{x}.f{i}" failure depth raw
   | .array n elem =>
     let i := s!"index{depth}"
-    let body := checks elem s!"{x}.data[{i}]" failure (depth+1)
+    let body := checks elem s!"{x}.data[{i}]" failure (depth+1) raw
     if body.isEmpty then [] else
       [s!"for (size_t {i}=0; {i}<{n}; ++{i}) " ++ "{ " ++ String.intercalate " " body ++ " }"]
 
-def isView (ty : Ty) := ty matches .slice _ | .ref _
+def isView (ty : Ty) := ty matches .view .. | .slice _ | .ref _
 
 def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (List String) := do
   unless s.live do return []
@@ -56,7 +57,7 @@ def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
-    | .slice e | .ref e => some e
+    | .view _ e | .slice e | .ref e => some e
     | .array .. | .named .. => some s.ty
     | _ => none
   if roots.isEmpty then return ([],[])

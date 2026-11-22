@@ -385,6 +385,72 @@ private def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit 
     regions := regions.set! view.region ByteArray.empty
     vacant := vacant.insert view.region
   return (restored,{mem with regions, vacantRegions := vacant})
+/-- Raw object windows share the byte region. Readers decode a fresh value
+    and check every restricted field before publishing it. -/
+private partial def readObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat) : Option Value := do
+  match shape with
+  | .scalar ty =>
+    let mut bits : UInt64 := 0
+    for i in [:shape.layout.size] do
+      bits := bits ||| (data[atByte+i]!.toUInt64 <<< (8*i).toUInt64)
+    match ty with
+    | .fp p => return .fp p (BitVec.ofNat p.width bits.toNat)
+    | .boolean => guard (bits ≤ 1); return .word bits
+    | _ =>
+      let d ← ty.intDomain?
+      let value := d.rep.decode bits
+      guard (d.contains value)
+      return integerValue d (intWord value)
+  | .array n e =>
+    let stride := e.layout.size
+    return .record (← (List.range n).mapM fun i => readObject e data (atByte+i*stride))
+  | .product _ fields =>
+    return .record (← (fields.zip shape.layout.offsets).mapM fun (f,off) => readObject f data (atByte+off))
+
+/-- Store only initialized members. Bytes in native padding remain untouched. -/
+private partial def writeObject (shape : ObjectShape) (data : ByteArray) (atByte : Nat)
+    (value : Value) : ByteArray := Id.run do
+  match shape, value with
+  | .array _ e, .record items =>
+    let stride := e.layout.size
+    return items.zipIdx.foldl (fun bs (v,i) => writeObject e bs (atByte+i*stride) v) data
+  | .product _ fields, .record items =>
+    return ((fields.zip shape.layout.offsets).zip items).foldl
+      (fun bs ((f,off),v) => writeObject f bs (atByte+off) v) data
+  | _, v =>
+    let bits := match v with
+      | .word w => w | .octet x => x.toUInt64 | .fp _ x => x.toNat.toUInt64 | _ => unreachable!
+    let mut bytes := data
+    for i in [:shape.layout.size] do
+      bytes := bytes.set! (atByte+i) (bits >>> (8*i).toUInt64).toUInt8
+    return bytes
+
+private def objectOp (slots : Slots) (mem : Memory) (op : ObjectOp Nat Arg) : Result Effect := do
+  let refused : Effect := ⟨false,slots,mem⟩
+  let publish := fun dst v => Effect.mk true (slots.set! dst (some v)) mem
+  match op with
+  | .fill dst src count =>
+    return publish dst (.record (List.replicate count (← liveAt slots src)))
+  | .view dst src off count layout =>
+    let parent ← readByteView slots src
+    let start := (← readArg slots off).toNat
+    let n := (← readArg slots count).toNat
+    let some child := parent.window start (n * layout.size) | return refused
+    if n != 0 && child.start % layout.alignment != 0 then return refused
+    return publish dst (.byteView {child with length := n})
+  | .read dst src idx shape =>
+    let view ← readByteView slots src
+    let i := (← readArg slots idx).toNat
+    if i ≥ view.length then return refused
+    let some item := readObject shape mem.regions[view.region]! (view.start+i*shape.layout.size)
+      | return refused
+    return publish dst item
+  | .write dst idx src shape =>
+    let view ← readByteView slots dst
+    let i := (← readArg slots idx).toNat
+    if i ≥ view.length then return refused
+    let bytes := writeObject shape mem.regions[view.region]! (view.start+i*shape.layout.size) (← liveAt slots src)
+    return ⟨true,slots,{mem with regions := mem.regions.set! view.region bytes}⟩
 
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
   | .lendOctets dst src => do
@@ -395,6 +461,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, slots.set! src (some value), updated⟩
   | .endLoans loans => return ⟨true, loans.foldl (fun state i => state.set! i none) slots, mem⟩
   | .clear i => return ⟨true, slots.set! i none, mem⟩
+  | .object op => objectOp slots mem op
   | .host h => hostOp slots mem h
   | .boolEq a b => do
     let x ← readArg slots (.reg a)
@@ -923,6 +990,22 @@ private theorem fields_size (xs : List (Nat × Value)) (s : Slots) :
 private theorem size_set (s : Slots) (d : Nat) (v : Option Value) : (s.set! d v).size = s.size := by
   simp [Array.set!_eq_setIfInBounds]
 
+/-- Object access cannot change a neighboring register, on either edge. -/
+theorem Reference.object_frame {op : ObjectOp Nat Arg}
+    (raw : runOp policy s mem (.object op) = .ok out) (away : i ≠ op.destination) :
+    out.slots[i]? = s[i]? := by
+  suffices fit : Result.Ensures (fun out : Effect => out.slots[i]? = s[i]?) (objectOp s mem op) by
+    unfold Result.Ensures at fit
+    exact fit out raw
+  cases op <;> simp only [ObjectOp.destination] at away
+  all_goals simp only [objectOp]
+  all_goals
+    repeat' first
+      | intro _
+      | simp (disch := omega) only [Result.ensures_bind, Result.ensures_pure, Result.ensures_throw,
+          Array.set!_eq_setIfInBounds, Array.getElem?_setIfInBounds_ne]
+      | split
+
 /-- Host accessors inspect immutable input and can replace only their named destination. -/
 theorem Reference.host_frame {h : HostView.Op} (raw : runOp policy s mem (.host h) = .ok out) :
     out.mem = mem ∧ (out.slots = s ∨ ∃ d v, h.destination = some d ∧ out.slots = s.set! d (some v)) := by
@@ -941,6 +1024,7 @@ theorem Reference.run_size (raw : runOp policy s mem op = .ok out) : out.slots.s
     unfold Result.Ensures at fit
     exact fit out raw
   cases op
+  case' object access => cases access <;> simp only [runOp, objectOp]
   case alloc d size =>
     simp only [runOp,Result.ensures_bind]
     intro n _

@@ -15,6 +15,7 @@ namespace Vive.Core
 inductive Ty where
   | integer (domain : IntDomain)
   | array (count : Nat) (elem : Ty)
+  | view (writable : Bool) (elem : Ty)
   | host (kind : HostView.Kind)
   | boolean | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
@@ -32,6 +33,7 @@ mutual
     | .fp x, .fp y => decide (x = y)
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
+    | .view u x, .view v y => u == v && beq x y
     | .array m x, .array n y => m == n && beq x y
     | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
     | _, _ => false
@@ -56,6 +58,7 @@ instance : LawfulBEq Ty where
 /-- Only the outer constructor and immediate names enter a lookup key. Exact
     equality still distinguishes nested type arguments. -/
 def headHash : Ty → UInt64
+  | .view w _ => mixHash 19 (hash w)
   | .array n _ => mixHash 18 (hash n)
   | .integer d => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
   | .host h => mixHash 0 (hash h.spelling)
@@ -67,7 +70,7 @@ def headHash : Ty → UInt64
 instance : Hashable Ty where
   hash t := match t with
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
-    | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
+    | .view _ e | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
     | _ => t.headHash
 
 def intDomain? : Ty → Option IntDomain
@@ -84,6 +87,7 @@ end Ty
 def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .var n => (bindings.lookup n).getD t
   | .named n args => .named n (args.map (fun a => a.subst bindings))
+  | .view w e => .view w (e.subst bindings)
   | .array n e => .array n (e.subst bindings)
   | .buf e => .buf (e.subst bindings)
   | .slots e => .slots (e.subst bindings)
@@ -100,6 +104,7 @@ partial def Ty.spelling : Ty → String
   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
   | .named n [] => n
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
+  | .view w e => (if w then "mutview" else "view") ++ "<" ++ e.spelling ++ ">"
   | .array n e => s!"array<{e.spelling},{n}>"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"
@@ -129,18 +134,24 @@ def Ty.isByteView : Ty → Bool
 /-- Public input views have a fixed-width element representation at the C boundary. -/
 def Ty.isMemoryView (t : Ty) : Bool := t == .span || t.isByteView
 
+def Ty.isTypedView (t : Ty) := t matches .view ..
+
+def Ty.isWindow (t : Ty) := t.isByteView || t.isTypedView
+
+def Ty.isExclusiveView (t : Ty) := t == .mutbytes || (t matches .view true _)
+
 def Ty.isLoan : Ty → Bool
-  | .ref _ | .slice _ | .span | .bytes | .mutbytes => true
+  | .view .. | .ref _ | .slice _ | .span | .bytes | .mutbytes => true
   | _ => false
 
 def Ty.isBorrowed : Ty → Bool
   | .host _ => true
-  | .span | .bytes | .mutbytes | .ref _ | .slice _ => true
+  | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => true
   | _ => false
 
 /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
-  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => false
   | _ => true
 
 structure Field where
@@ -560,7 +571,7 @@ def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) :
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
       (objects && ((a.ty matches .array .. | .named .. | .fp _) ||
-        (a.live && (a.ty matches .ref _ | .slice _)))) ||
+        (a.live && (a.ty matches .view .. | .ref _ | .slice _)))) ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx

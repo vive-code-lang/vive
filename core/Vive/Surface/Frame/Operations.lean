@@ -61,7 +61,7 @@ private def wordResults : String → Nat
   | "divmod" => 2
   | "set" | "shl" | "shr" | "clz" | "ctz" | "sext" | "sar" | "mulhi"
   | "bytes.load" | "bytes.read" | "span.load"
-  | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
+  | "view.len" | "array.len" | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
   | "slots.capacity" | "buffer.capacity" => 1
   | op => if op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 

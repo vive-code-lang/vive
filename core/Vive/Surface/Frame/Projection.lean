@@ -56,6 +56,7 @@ def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String
     | _,_ => some (carrier,args)
   match carrier,args with
   | "array",[elem,_] => some ("array",elem)
+  | "view",[elem] | "mutview",[elem] => some ("view",elem)
   | "slice",[elem] => some ("slice",elem)
   | "buffer",[elem] => some ("buffer",elem)
   | _,_ =>

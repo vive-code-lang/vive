@@ -78,7 +78,7 @@ private def builtinAtom : String → Option Ty
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes
   | n => (IntRep.ofName? n).map fun r => .integer (.full r)
 
-def reservedTypeName (name : String) := (builtinAtom name).isSome || ["array","range", "buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
+def reservedTypeName (name : String) := (builtinAtom name).isSome || ["view","mutview","array","range", "buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
 
 /-- The source name, type parameters and procedure-only bounds from a header. -/
 structure ProcedureName where
@@ -143,6 +143,7 @@ private def sliceType : Ty → Ty
 private partial def instantiate (bindings : List (String × Ty)) : Ty → Ty
   | .var n => (bindings.lookup n).getD (.var n)
   | .named n args => .named n (args.map (instantiate bindings))
+  | .view w e => .view w (instantiate bindings e)
   | .array n e => .array n (instantiate bindings e)
   | .buf e => .buf (instantiate bindings e)
   | .slots e => .slots (instantiate bindings e)
@@ -161,9 +162,10 @@ private def resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : St
   if let some t := builtinAtom n then
     arity n 0 ts.length
     return t
-  if ["buffer","slots","compact","ref","slice","mutslice"].contains n then
+  if ["view","mutview","buffer","slots","compact","ref","slice","mutslice"].contains n then
     let [t] := ts | throw s!"expected {n}<type>"
     return match n with
+      | "view" => .view false t | "mutview" => .view true t
       | "buffer" => .buf t | "slots" => .slots t | "compact" => .compact t
       | "slice" => sliceType t | "mutslice" => .named n [t] | _ => .ref t
   if let some (params,template) := scope.aliases[n]? then
