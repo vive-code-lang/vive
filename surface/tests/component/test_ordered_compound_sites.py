@@ -50,7 +50,7 @@ class OrderedCompoundSites(unittest.TestCase):
                 self.assertEqual(frozen['schema'], spec['schema'])
                 self.assertEqual(frozen['expected_code'], spec['old_expected_code'])
 
-    def test_global_limit_LIFO_copy_and_double_close_refusals_stay(self):
+    def test_five_owners_still_require_ordered_single_settlement(self):
         fences = json.loads((PACKET / 'FENCES.json').read_text())
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)
@@ -64,8 +64,16 @@ class OrderedCompoundSites(unittest.TestCase):
                     row = next(x for x in frozen[spec['row_field']] if x['id'] == spec['row'])
                     self.assertEqual(row, spec['literal_existing_actor'])
                     load(ROOT / spec['control'], library)
+                    source = path.parent / row['source']
+                    if row['id'] == 'five-live-owners':
+                        checked = load(source, library)
+                        for mode in ('inline', 'shared'):
+                            unit = directory / 'five.vive'
+                            unit.write_text(export(checked, 'run4', calls=mode)[0])
+                            self.core_admits(unit)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:
-                        load(path.parent / row['source'], library)
+                        load(source, library)
                     self.assertEqual(caught.exception.code, row['expected_diagnostic'])
 
 

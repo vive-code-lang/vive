@@ -1,5 +1,8 @@
 """Closed nominal outcome source contracts and bounded payload diagnostics."""
+import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
 from surface.tests.native import Diagnostic, check, compile_source, export
@@ -28,15 +31,14 @@ class StructuredContracts(unittest.TestCase):
         self.rejected('Ok(n:N)->Result[N,E]{return Err(20);} pub f()->Result[N,E]{return Ok(0);}', 'S_DUPLICATE')
         self.rejected('Err(n:E)->Result[N,E]{return Ok(0);} pub f()->Result[N,E]{return Err(20);}', 'S_DUPLICATE')
 
-    def test_declarations_and_payload_limits(self):
+    def test_invalid_declarations_and_recursive_storage(self):
         for decl, code in [
             ('sum S {}', 'S_UNSUPPORTED'),
             ('sum S { A, A }', 'S_DUPLICATE'),
             ('sum S { _, A }', 'S_SYNTAX'),
             ('sum S[T] { A(T) }', 'S_UNSUPPORTED'),
             ('sum S { A(Missing) }', 'S_TYPE'),
-            ('sum S { A(S) }', 'S_UNSUPPORTED'),
-            ('sum S { A(Result[N,E]) }', 'S_UNSUPPORTED'),
+            ('sum S { A(S) }', 'S_TYPE'),
             ('sum S { A } sum S { B }', 'S_DUPLICATE'),
         ]:
             with self.subTest(decl=decl):
@@ -57,13 +59,33 @@ class StructuredContracts(unittest.TestCase):
             ('pub f()->S{return Two(true,20);}', 'S_TYPE'),
             ('pub f()->S{return Err(20);}', 'S_TYPE'),
             ('pub f()->S{return 0;}', 'S_RESULT'),
-            ('pub f()->Result[S,E]{return Ok(0);}', 'S_UNSUPPORTED'),
+            ('pub f()->Result[S,E]{return Ok(0);}', 'S_RESULT'),
             ('g()->S{return Ready();} pub f()->N{return g();}', 'S_UNSUPPORTED'),
             ('pub f()->S{r:S:=Ready();r=0;return r;}', 'S_RESULT'),
-            ('pub f()->S{return f();}', 'S_UNSUPPORTED'),
         ]:
             with self.subTest(body=body):
                 self.rejected(SUMS + body, code)
+
+    def test_recursive_return_of_wide_nested_outcome(self):
+        checked = check(PREFIX + """
+sum S { A(N,N,N,Result[N,E]) }
+f(n:N)->S {
+  if n==0 { return A(1,2,3,Ok(4)); }
+  return f(n-1);
+}
+pub score(n:N)->N {
+  match f(n) {
+    A(_,_,third,r)=>{ match r { Ok(v)=>return third+v; Err(_)=>return 0; } }
+  }
+}
+""")
+        native = Path(__file__).resolve().parents[3] / 'core/.lake/build/bin/nativeC'
+        with tempfile.TemporaryDirectory() as directory:
+            unit = Path(directory) / 'nested.vive'
+            for mode in ('inline', 'shared'):
+                unit.write_text(export(checked, 'score', calls=mode)[0])
+                result = subprocess.check_output([native, 'reference', unit, 'surface_export', '3'])
+                self.assertEqual(json.loads(result)['result'], 7)
 
     def test_previous_public_sum_input_refusal_is_promoted(self):
         check(PREFIX + SUMS + 'pub f(s:S)->N{return 0;}')

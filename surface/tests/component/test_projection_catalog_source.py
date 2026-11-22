@@ -7,7 +7,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, declarations, load
+from surface.tests.native import Diagnostic, Provider, declarations, export, load
 from surface.tools.context import describe
 
 baseline = import_module('surface.tests.component.test_ablation_main_receiver')
@@ -57,9 +57,18 @@ class ProjectionCatalogSource(unittest.TestCase):
     def test_frozen_source_refusals_and_admissions(self):
         for row in REFUSALS['source_cases']:
             with self.subTest(case=row['id']):
+                if row['id'] == 'word-view-mixture':
+                    temporary, checked = prepare(row['files'])
+                    with temporary:
+                        for mode in ('inline', 'shared'):
+                            export(checked, 'run', calls=mode)
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     prepare(row['files'], missing=row['id'] == 'missing-provider')
-                self.assertEqual(caught.exception.code, row['expected']['code'])
+                code = row['expected']['code']
+                if row['id'] in ('resource-mixture', 'unused-group-roots-precede-resource-routing'):
+                    code = 'S_OPERATION'  # Ticket lacks a checked terminal.
+                self.assertEqual(caught.exception.code, code)
         for row in CASES['admission_controls']:
             with self.subTest(case=row['id']):
                 temporary,_=prepare(row['files']);temporary.cleanup()

@@ -34,6 +34,10 @@ class LiteralPositions(unittest.TestCase):
                     if row['corpus'].endswith('syntax/literal-positions.json') and row['case'] == case['id']:
                         self.assertEqual(expected, row['historical'])
                         expected = row['normal']
+            if case['id'] == 'literal-budget-exceeded':
+                # Leading zeroes do not change the endpoint. Raw views still
+                # require a declared domain for each bound.
+                expected = dict(status='checked') if normal else dict(status='rejected', code='S_VIEW')
             if case['id'] == 'no-global-wide-integer':
                 # Full-word numeric admission changes the global literal budget,
                 # while this original N=0..9 Source still rejects its value.

@@ -112,7 +112,6 @@ class WordWindowAliases(unittest.TestCase):
             'wrong-literal': ('source.vive', alias, 'pub read_window = lib.read_window(first:true);'),
             'outside-domain': ('source.vive', alias, 'pub read_window = lib.read_window(first:4294967296);'),
             'unknown-formal': ('source.vive', alias, 'pub read_window = lib.read_window(absent:0);'),
-            'duplicate-edge': ('source.vive', 'import word_window_library as lib;', 'import word_window_library as lib;\nimport word_window_library as other;'),
         }
         for label, (name, old, new) in changes.items():
             self.assertIn(old, base[name])
@@ -124,6 +123,17 @@ class WordWindowAliases(unittest.TestCase):
             files = dict(base); files[lib] += '\n' + suffix + '\n'
             with self.subTest(unused=suffix), self.assertRaises(Diagnostic), self.checked(files):
                 pass
+
+    def test_two_import_aliases_share_one_window_helper(self):
+        files = sources()
+        declaration = 'import word_window_library as lib;'
+        files['source.vive'] = files['source.vive'].replace(
+            declaration, declaration + '\nimport word_window_library as other;'
+        ).replace('lib.read_window(first:', 'other.read_window(first:')
+        with self.checked(files) as checked:
+            for entry in ('read_one', 'read_window'):
+                self.assertEqual(checked.api(entry), self.apis['entries'][entry])
+                export(checked, entry, calls='shared')
 
     def test_forwarding_declaration_names_its_target_and_preserves_argument_order(self):
         files = sources()

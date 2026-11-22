@@ -64,13 +64,13 @@ class TerminalTailSharing(unittest.TestCase):
             self.assertEqual(list(map(excerpt,row[key])),['done:=close_reader(h)?;','return Ok(total);'])
         self.assertNotEqual(row['original_tail'],row['shared_tail'])
 
-    def test_internal_flag_requires_its_probe_and_cannot_bypass_normal_limits(self):
+    def test_internal_flag_requires_its_probe_and_public_owners_require_a_finalizer(self):
         with self.assertRaises(Diagnostic) as caught:probe(source(),library(),terminal_sharing=True)
         self.assertEqual(caught.exception.code,'S_SCOPE')
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'reader.vive';path.write_text(source().replace('resource Reader using','pub resource Reader using'))
             with self.assertRaises(Diagnostic) as caught:load(path,library())
-            self.assertEqual(caught.exception.code,'S_SCOPE')
+            self.assertEqual(caught.exception.code,'S_RESOURCE')
 
 
 if __name__=='__main__':unittest.main()

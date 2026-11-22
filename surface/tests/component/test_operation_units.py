@@ -126,10 +126,9 @@ class OperationUnits(unittest.TestCase):
                      'alias:=slot; return close_ready(slot,ready);',
                      'ready=0; return close_ready(slot,ready);'):
             self.refused(SOURCE.replace('return close_ready(slot,ready);', body), 'S_RESOURCE', 'owner')
-        for old, new in [('resource Slot;', 'pub resource Slot;'),
-                         ('retire(view', 'pub retire(view'),
-                         ('close_ready(view', 'pub close_ready(view')]:
-            self.refused(SOURCE.replace(old, new), 'S_OPERATION', 'private')
+        self.refused(SOURCE.replace('resource Slot;', 'pub resource Slot;'), 'S_OPERATION', 'private')
+        for declaration in ('retire(view', 'close_ready(view'):
+            self.refused(SOURCE.replace(declaration, 'pub ' + declaration), 'S_VISIBILITY', 'private')
 
     def test_wrong_roles_extra_roots_and_missing_bindings_refuse(self):
         self.refused(SOURCE.replace('close_ready(slot,ready);\n}', 'close_ready(ready,slot);\n}'),

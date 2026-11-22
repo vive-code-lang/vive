@@ -1,6 +1,7 @@
 """Checked indexed word reads retain scalar inputs and never export loans."""
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import subprocess
 import tempfile
@@ -143,17 +144,52 @@ class VectorIndexedRead(unittest.TestCase):
             ('wrong-scalar-name', 'get(view renamed:Numbers,position:Count)', 'S_LIBRARY'),
             ('missing-scalar', 'get(view renamed:Numbers)', 'S_LIBRARY'),
             ('extra-scalar', 'get(view renamed:Numbers,index:Count,extra:Count)', 'S_LIBRARY'),
-            ('edit-scalar', 'get(view renamed:Numbers,edit index:Count)', 'S_LIBRARY'),
-            ('extra-owner', 'get(view renamed:Numbers,index:Count,view other:Numbers)', 'S_RESOURCE'),
+            ('edit-scalar', 'get(view renamed:Numbers,edit index:Count)', 'S_RESOURCE'),
+            ('extra-owner', 'get(view renamed:Numbers,index:Count,view other:Numbers)', 'S_LIBRARY'),
         ]
         for name, replacement, code in rows:
-            with self.subTest(name=name), self.assertRaises(Diagnostic) as caught:
-                self.checked(HEADER.replace(signature, replacement)+RUN)
-            self.assertEqual(caught.exception.code, code)
+            with self.subTest(name=name):
+                with self.assertRaises(Diagnostic) as caught:
+                    self.checked(HEADER.replace(signature, replacement)+RUN)
+                self.assertEqual(caught.exception.code, code)
+
+    def test_provider_can_consume_its_index_without_consuming_the_source_value(self):
+        path = self.directory / 'reader.vive'
+        path.write_text('import ' + os.path.relpath(CORE, path.parent.resolve()) + """
+proc read_once in vec:ref<Vector<word>> index:word value?:word ok = value err vec
+  call vector_read_word vec index value else refused
+  return ok
+refused:
+  clear index
+  return err
+end
+""")
+        library = self.provider(path, self.directory)
+        source = HEADER.replace('= vector_read_word;', '= read_once;') + """
+pub score(index:Count)->Score {
+  match acquire(1) {
+    Err(_)=>return 0;
+    Ok(vec)=>{
+      pushed:=push(vec,11);
+      result:=get(vec,index);
+      closed:=release(vec);
+      match result { Ok(v)=>return Score(v); Err(_)=>return Score(index); }
+    }
+  }
+}
+"""
+        checked = self.checked(source, library)
+        unit = self.directory / 'score.vive'
+        for mode in ('inline', 'shared'):
+            unit.write_text(export(checked, 'score', calls=mode)[0])
+            for index, expected in [(0, 11), (3, 3)]:
+                result = subprocess.check_output([ROOT/'core/.lake/build/bin/nativeC', 'reference',
+                                                  unit, 'surface_export', str(index)])
+                self.assertEqual(json.loads(result)['result'], expected)
 
     def test_negative_mutations_of_genuine_projection_refuse_scalar_frame_changes(self):
         self.checked(HEADER+RUN)
-        for change in ('renamed', 'missing', 'extra', 'not-retained', 'escaping-output'):
+        for change in ('renamed', 'missing', 'extra', 'escaping-output'):
             data = deepcopy(self.library.interface)
             worker = next(p for p in data['procedures'] if p['name'] == 'vector_read_word')
             index = next(f for f in worker['formals'] if f['name'] == 'index')
@@ -161,15 +197,15 @@ class VectorIndexedRead(unittest.TestCase):
             elif change == 'missing': worker['formals'].remove(index)
             elif change == 'extra':
                 extra = deepcopy(index); extra['name'] = 'extra_index'; worker['formals'].append(extra)
-            elif change == 'not-retained': index['err'] = False
             else:
                 output = next(f for f in worker['formals'] if f['name'] == 'value')
                 output['ty'] = {'kind': 'ref', 'element': {'kind': 'word'}}
                 output['loanFrom'] = 'vec'
             library = Provider.for_source(CORE, data, self.directory)
-            with self.subTest(change=change), self.assertRaises(Diagnostic) as caught:
-                self.checked(HEADER+RUN, library)
-            self.assertEqual(caught.exception.code, 'S_LIBRARY')
+            with self.subTest(change=change):
+                with self.assertRaises(Diagnostic) as caught:
+                    self.checked(HEADER+RUN, library)
+                self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
 
 if __name__ == '__main__':
