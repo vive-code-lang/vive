@@ -99,10 +99,12 @@ class PrivateResourceViewInference(unittest.TestCase):
                          [['x', 'std.vector.Vector'], ['index', 'std.vector.Count']])
         self.assertEqual(checked.functions['peek']['access'], {'x': 'view'})
 
-    def test_count_permission_does_not_follow_from_inferred_type(self):
+    def test_count_looks_up_the_inferred_resource_view(self):
         body = 'for index in 0..v.Count(1) { observed:=v.len(x); } return v.len(x);'
-        self.checked(self.fixture('control-explicit.vive').replace('return v.len(x);', body))
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(self.fixture('candidate-view-hole.vive').replace('return v.len(x);', body))
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
-        self.assertIn('count loops require an ordinary retained edit or view helper', caught.exception.message)
+        source = self.fixture('candidate-view-hole.vive').replace('return v.len(x);', body)
+        checked = self.checked(source)
+        self.assertEqual(checked.functions['peek']['parameters'], [['x','std.vector.Vector']])
+        for mode in ('inline', 'shared'):
+            path = self.directory / (mode + '.vive')
+            path.write_text(export(checked, 'run', calls=mode)[0])
+            self.core_admits(path)

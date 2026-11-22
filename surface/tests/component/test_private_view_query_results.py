@@ -1,10 +1,10 @@
-"""Private readonly resource type holes retain explicit scalar/flat-sum results."""
+"""Inferred readonly owner views carry the declared result payload."""
 from pathlib import Path
 import shutil
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, export, load, request
 from surface.tests.component import test_unchanged_scalar_match as previous
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -60,35 +60,42 @@ class PrivateViewQueryResults(unittest.TestCase):
                         target.write_text(core)
                         self.core_admits(target)
 
-    def test_records_and_record_payloads_do_not_receive_flat_sum_inference(self):
-        template = '''module query_shape;
-import std.vector as v;
-DECLARATIONS
-query(view vec:v.Vector)->OUTPUT {
-  observed:=v.len(vec);
-  return VALUE;
-}
-pub run(cap:v.Count)->v.Count {
-  match v.init(cap) {
-    Err(_) => { return v.Count(0); }
-    Ok(vec) => { result:=query(vec); closed:=v.release(vec); return v.Count(0); }
-  }
-}
-'''
-        rows = [
-            ('record', 'record Summary { length:v.Count; }', 'Summary', 'Summary(0)'),
-            ('record-payload', 'record Summary { length:v.Count; }\nsum Detail { Have(Summary), Missing }',
-             'Detail', 'Have(Summary(0))'),
-        ]
-        for label, declarations, result, value in rows:
-            with self.subTest(shape=label):
-                control = template.replace('DECLARATIONS', declarations).replace('OUTPUT', result).replace('VALUE', value)
-                self.checked(control)
-                with self.assertRaises(Diagnostic) as caught:
-                    self.checked(control.replace('view vec:v.Vector', 'view vec', 1))
-                self.assertEqual(caught.exception.code, 'S_RESOURCE')
+    def test_inferred_view_returns_a_record_directly_or_in_a_sum(self):
+        for wrapped in (False, True):
+            declarations = 'record Summary { capacity:v.Count; }'
+            if wrapped:
+                declarations += ' sum Detail { Have(Summary), Missing }'
+            result = 'Detail' if wrapped else 'Summary'
+            payload = 'Have(Summary(amount))' if wrapped else 'Summary(amount)'
+            read = ('match result { Have(s) => { return s.capacity; } Missing => { return v.Count(0); } }'
+                    if wrapped else 'return result.capacity;')
+            source = f"""module query_shape;
+            import std.vector as v;
+            {declarations}
+            query(view vec)->{result} {{
+              amount:v.Count := 0;
+              for index in 0..v.Count(2) {{
+                match v.capacity(vec) {{
+                  Ok(n) => {{ amount = amount + n; }}
+                  Err(_) => {{}}
+                }}
+              }}
+              return {payload};
+            }}
+            pub run(cap:v.Count)->v.Count {{
+              match v.init(cap) {{
+                Err(_) => {{ return v.Count(0); }}
+                Ok(vec) => {{ result:=query(vec); closed:=v.release(vec); {read} }}
+              }}
+            }}
+            """
+            checked = self.checked(source)
+            for capacity in (0, 3):
+                with self.subTest(wrapped=wrapped, capacity=capacity):
+                    observed = request('run', **checked.fields, entry='run', inputs=[capacity])
+                    self.assertEqual(observed['observation']['value'], 2 * capacity)
 
-    def test_public_and_mode_holes_and_count_source_gate_stay_closed(self):
+    def test_public_and_mode_holes_stay_closed(self):
         base = self.fixture('scalar', 'candidate')
         self.checked(base)
         rows = [
@@ -100,15 +107,6 @@ pub run(cap:v.Count)->v.Count {
             with self.subTest(gate=label), self.assertRaises(Diagnostic) as caught:
                 self.checked(candidate)
             self.assertEqual(caught.exception.code, code)
-        prefix = 'for index in 0..v.Count(1) { observed:=v.len(vec); }'
-        control = self.fixture('scalar', 'control').replace(
-            'size(view vec:v.Vector)->v.Count {', 'size(view vec:v.Vector)->v.Count {\n  '+prefix, 1)
-        candidate = base.replace('size(view vec)->v.Count {', 'size(view vec)->v.Count {\n  '+prefix, 1)
-        self.checked(control)
-        with self.assertRaises(Diagnostic) as caught:
-            self.checked(candidate)
-        self.assertEqual(caught.exception.code, 'S_RESOURCE')
-        self.assertIn('count loops require an ordinary retained edit or view helper', caught.exception.message)
 
     def test_inferred_readonly_formal_cannot_forward_edit_or_take(self):
         for shape in ('scalar', 'bool', 'named'):

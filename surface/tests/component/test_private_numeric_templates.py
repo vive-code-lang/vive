@@ -1,9 +1,8 @@
 """Closed numeric instances preserve nominal identity and ordinary checked calls."""
 from pathlib import Path
-import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, export, load
+from surface.tests.native import Diagnostic, export, load, request
 
 PACKET = Path(__file__).resolve().parents[1]/'inference/private-numeric-generics'
 
@@ -70,9 +69,19 @@ class PrivateNumericTemplates(unittest.TestCase):
         self.assertEqual(program.functions['helper']['parameters'],[['x','N']])
         self.assertEqual(sum('template_instance' in fn for fn in program.functions.values()),2)
 
-    def test_recursion_unused_and_nonscalar_body_refuse(self):
-        self.refuses('module cycle; pub domain N=0..9; f[T](a:T)->T{return g(a);} g[U](a:U)->U{return f(a);} pub run(a:N)->N{return f(a);}',
-                     'S_UNSUPPORTED','recursive')
+    def test_mutually_recursive_templates_share_closed_instances(self):
+        source = """module parity;
+        pub domain N = 0..9;
+        odd[T](n:T)->T { if n==0 { return 0; } return even(n-1); }
+        even[T](n:T)->T { if n==0 { return 1; } return odd(n-1); }
+        pub run(n:N)->N { return odd(n); }
+        """
+        program = self.checked(source)
+        for n in (6, 7):
+            result = request('run', **program.fields, entry='run', inputs=[n])
+            self.assertEqual(result['observation']['value'], n % 2)
+
+    def test_unused_and_nonscalar_body_refuse(self):
         self.refuses('module unused; pub domain N=0..9; f[T](a:T)->T{return a;} pub run(a:N)->N{return a;}',
                      'S_INFERENCE','unused numeric template')
         self.refuses('module nonscalar; pub domain N=0..9; record R { item:N; } f[T](a:T)->T { value:=R(N(0)); return a; } pub run(a:N)->N{return f(a);}',

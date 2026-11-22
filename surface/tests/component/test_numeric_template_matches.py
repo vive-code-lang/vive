@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, export, load
+from surface.tests.native import Diagnostic, Provider, export, load, request
 
 ROOT=Path(__file__).resolve().parents[3]
 PACKET=ROOT/'surface/tests/inference/numeric-template-matches'
@@ -73,7 +73,7 @@ class NumericTemplateMatches(unittest.TestCase):
         self.assertEqual(checked.observation['schemes']['pick']['checked_instances'],[])
         self.assertEqual(checked.api()['schemes']['pick']['checking'],'per-closed-instance')
 
-    def test_every_additive_refusal_has_an_admitted_control(self):
+    def test_additive_match_controls_and_candidates(self):
         with tempfile.TemporaryDirectory() as directory:
             directory=Path(directory)
             for row in FENCES['rows']:
@@ -89,6 +89,11 @@ class NumericTemplateMatches(unittest.TestCase):
                         library=Provider.for_source(provider,json.loads(run.stdout)['interface'],output_directory=directory)
                     path=directory/(row['id']+'.vive')
                     load(path,library,source=row['control'])
+                    if row['id'] == 'unselected-recursive-call':
+                        checked = load(path, source=row['candidate'])
+                        result = request('run', **checked.fields, entry='run', inputs=[2,8,0])
+                        self.assertEqual(result['observation']['value'], 2)
+                        continue
                     with self.assertRaises(Diagnostic) as caught:load(path,library,source=row['candidate'])
                     self.assertEqual(caught.exception.code,row['expected_code'])
                     self.assertNotEqual(caught.exception.code,'S_SYNTAX')
