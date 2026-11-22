@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Optimize.Loops.Arithmetic
+import Vive.Core.Optimize.Loops.FieldRanges
 import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Elements
 import Vive.Core.Optimize.Loops.Bulk
@@ -81,6 +82,7 @@ structure Counted where
   bulk : Option Bulk := none
   motion : Motion.Plan := {}
   arithmetic : Arithmetic.Plan := {}
+  fields : FieldRanges.Plan := {}
   deriving Inhabited
 
 inductive Plan (p : CheckedProc) where
@@ -106,8 +108,8 @@ def Plan.sharedSpan? (plan : Plan p) : Option (Plan p) := do
       (Optimizer.Access.atInstr p.code[s.pc]!).any (·.index == s.base))
   return .shared r {c with fit := {separate := c.spans}}
 
-private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool) :
-    Option Counted := do
+private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Definitions p) (proved : Nat → Bool)
+    (ranges : Thunk SSA.WordFacts.Context) : Option Counted := do
   let trip ← f.trip
   -- A scalar lap starts at the original header. A pre-test with a prologue
   -- must execute that prologue once more before leaving the loop.
@@ -134,6 +136,7 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
   let motion := Motion.select defs r f
   let mut streams := spans
   let mut arithmetic : Arithmetic.Plan := {}
+  let mut fields : FieldRanges.Plan := {}
   if bulk.isNone && trip.distance?.isSome && r.entries.all (·.target == r.header) then
     let extra := Arithmetic.translated p r f trip
     let existing := Std.HashSet.ofList (spans.toList.map (·.pc))
@@ -143,8 +146,12 @@ private def counted? (p : CheckedProc) (r : Region) (f : Facts p) (defs : Defini
         streams := streams.push s
         sums := sums.insert v
     arithmetic := Arithmetic.select defs r sums
+    let covered := fun pc => arithmetic.tests.contains pc || defs.decisions.contains pc
+    if let some (plan,tests) := FieldRanges.select? p r ranges covered then
+      fields := plan
+      arithmetic := {arithmetic with tests := arithmetic.tests.union tests}
   guard (!streams.isEmpty || !motion.items.isEmpty || !arithmetic.tests.isEmpty)
-  return {trip,spans := streams,fit := preflight defs r trip streams,guards := f.guards,bulk,motion,arithmetic}
+  return {trip,spans := streams,fit := preflight defs r trip streams,guards := f.guards,bulk,motion,arithmetic,fields}
 
 private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
   r.children.isEmpty && r.members.all fun pc => match p.code[pc]! with
@@ -153,10 +160,11 @@ private def scalarRegion (p : CheckedProc) (r : Region) : Bool :=
     | _ => false
 
 def select (program : Checked) (p : CheckedProc) (r : Region)
-    (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool) : Option (Plan p) := do
+    (f : Facts p) (defs : Definitions p) (ordinary : Thunk (Facts p)) (proved : Nat → Bool)
+    (ranges : Thunk SSA.WordFacts.Context) : Option (Plan p) := do
   if let some map := elements? program p r.header then return .elements r map
   guard (scalarRegion p r)
-  if let some c := counted? p r f defs proved then
+  if let some c := counted? p r f defs proved ranges then
     -- Hoisting total word operations needs no estimated trip count or
     -- duplicated scalar fallback when no fit or specialization test is due.
     if c.guards.isEmpty && c.spans.isEmpty && c.arithmetic.tests.isEmpty && c.trip.step.natAbs == 1 then
@@ -164,7 +172,7 @@ def select (program : Checked) (p : CheckedProc) (r : Region)
     return .counted r #[c]
   let mut variants := #[]
   for choice in (entryGuards p r).toList.take 4 do
-    if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved then
+    if let some c := counted? p r (defs.facts r (choice :: f.guards)) defs proved ranges then
       variants := variants.push c
   if !variants.isEmpty then return .counted r variants
   let scratch := Motion.select defs r ordinary.get

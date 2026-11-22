@@ -34,7 +34,7 @@ private def preflightWork (c : Ordered.Counted) : Work :=
   {arithmetic := c.fit.size * 2 + c.motion.items.size, branches := c.fit.size + c.guards.length + 1}
 
 private def guardSavings (v : Ordered.Counted) := v.spans.size + v.arithmetic.tests.size
-private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounded.toNat
+private def guardPrice (v : Ordered.Counted) := v.fit.size + v.arithmetic.bounded.toNat + v.fields.inputs.length
 
 private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
     (regionWork : Thunk Work) (size : Nat) : Cost := Id.run do
@@ -45,7 +45,7 @@ private def countedCost (variants : Array Ordered.Counted) (trips : Option Nat)
     let scalar : Work := {branches := guardSavings v, arithmetic := v.motion.items.size +
       (if v.trip.step.natAbs == 1 then 0 else 1)}
     let c : Cost := {scalar := if bulk then regionWork.get else scalar
-                     grouped := if bulk then {loads := 1, stores := 1} else {}
+                     grouped := if bulk then {loads := 1, stores := 1} else {arithmetic := v.fields.cost}
                      lanes := if bulk then 8 else 1, trips}
     if c.quote.score > best.quote.score then best := c
     setup := setup + {arithmetic := v.fit.size * 2, branches := guardPrice v}
@@ -197,6 +197,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   let work := Thunk.mk fun _ => Work.regions p info.directOwners (info.regions.map fun r => (r.header,r.parent))
   let regionWork := fun (r : Region) => Thunk.mk fun _ => work.get[info.directOwners[r.header]!]!
   let inputWords := fun (r : Region) => words.getD r.header []
+  let ranges := Thunk.mk fun _ => SSA.WordFacts.contextOf p #[]
   let mut orderedCount := 0
   let mut spanCount := 0
   let mut laneCount := 0
@@ -205,7 +206,7 @@ def plan (graph : Checked) (p : CheckedProc) {stored : StoredWord.Plan p}
   unless info.regions.isEmpty do
     for r in info.regions, f in facts, source in ordinary do
       let known := knownLaps f
-      if let some candidate := Ordered.select graph p r f defs source proved then
+      if let some candidate := Ordered.select graph p r f defs source proved ranges then
         offers := offers.push (orderedOffer candidate orderedCount known (regionWork r))
         if let some span := candidate.sharedSpan? then
           offers := offers.push (orderedOffer span spanCount known (regionWork r))

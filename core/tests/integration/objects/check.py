@@ -21,8 +21,9 @@ def main():
         storage = HERE / 'storage.vive'
         subprocess.run([NATIVE, 'export-many', storage, root, 'chain', 'vive_chain',
                         'fan', 'vive_fan', 'update', 'vive_update',
-                        'replace_twice', 'vive_replace_twice'], check=True)
+                        'replace_twice', 'vive_replace_twice', 'scale_rows', 'vive_scale_rows'], check=True)
         for proc, args, result in [('chain', [7], 6), ('fan', [], 9), ('replace_twice', [7], 21787),
+                                   ('scale_rows', [117, 3], 239), ('scale_rows', [299, 3], 199),
                                    ('update', [41, 1], 42), ('update', [2**64-1, 1], 2**64-1)]:
             ref = json.loads(subprocess.check_output([VIVE, 'run', storage, proc, *map(str, args)]))
             assert ref['result'] == result, ref

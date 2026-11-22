@@ -103,3 +103,23 @@ fn replace_twice(seed) -> result
   answer = live.tag +% stale.tag *% 10 +% current.tag *% 100 +% current.payload *% 1000
   drop rows
   return answer
+
+# An oversized row on a later lap can still produce a valid checked result.
+fn scale_rows(seed, factor) -> result
+  let rows:buffer<Pair>
+  buffer.init rows 3 ?
+  on fail drop(rows)
+  static for tag in [200,seed,240]
+    pair = Pair(tag,7)
+    buffer.put rows pair ?
+  carry = 0
+  for i in 0..rows.len
+    row = rows[i]
+    total = (factor+1)*row.tag + factor*row.payload + carry
+    next = Pair(total & 255, total & 255)
+    rows[i] = move next
+    carry = total >> 8
+  middle = rows[1]
+  answer = middle.tag + carry
+  drop rows
+  return answer

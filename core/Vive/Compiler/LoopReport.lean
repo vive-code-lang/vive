@@ -105,7 +105,10 @@ private def describe (view : View) (o : Offer view.worker.proc view.worker.store
         let width := if v.arithmetic.tests.isEmpty then [] else
           let suffix := if v.arithmetic.bounded then s!" for at most {v.arithmetic.maxLaps} laps" else ""
           [s!"{v.arithmetic.tests.size} word overflow checks proved{suffix}"]
-        (width ++ (fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
+        let operands := v.fields.inputs.map fun j => s!"{slot j} <= {v.fields.high}"
+        let probes := v.fields.probes.toList.map fun (pc,probe) =>
+          s!"{probe.fields.size} fields of {slot probe.root} <= {probe.high} or resume at ^{pc}"
+        (width ++ operands ++ probes ++ (fixed v.guards) ++ [s!"nonwrapping trip at ^{v.trip.test}"] ++
           (v.fit.windows.toList.map fun c => s!"extent({slot c.view}) covers {c.fixed} + {c.rate} * {arg v.trip.limit}") ++
           v.spans.toList.map extent ++ storage).map fun g => s!"variant {i}: {g}"
       let label := match variants.toList with

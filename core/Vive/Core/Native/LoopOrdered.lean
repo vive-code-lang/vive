@@ -153,10 +153,21 @@ private def windowGuard (e : Emitter) (limit : Arg) (w : Ordered.Window) : Strin
   let limit := s!"{e.arg limit} <= {capacity} / {word w.rate}"
   return if w.fixed == 0 then limit else s!"({fits} && {limit})"
 
+/-- A high bound of the form 2^b-1 lets a single test cover the group. -/
+private def fitsWords (xs : List String) (high : UInt64) :=
+  "(" ++ String.intercalate " | " xs ++ ") <= " ++ word high.toNat
+
+private def fieldProbe (e : Emitter) (c : Counted) (pc : Nat) (body : Statement) : Statement := Id.run do
+  let some probe := c.fields.probes[pc]? | return body
+  let fields := probe.fields.toList.map fun i => e.place probe.root ++ ".f" ++ toString i
+  -- Insert after jump renaming. On a miss resume at the original checked PC.
+  return "if (!(" ++ fitsWords fields probe.high ++ ")) " ++ go pc ++ " " ++ body
+
 private def countedGuard (e : Emitter) (c : Counted) (minimum : Nat) (needsCount := true) : String :=
   let count := if needsCount || minimum > 1 || c.arithmetic.bounded || !c.fit.separate.isEmpty then
       [countGuard e c.trip,s!"laps >= {word (max 1 minimum)}"] else []
-  let conditions := (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
+  let inputs := if c.fields.inputs.isEmpty then [] else [fitsWords (c.fields.inputs.map e.place) c.fields.high]
+  let conditions := inputs ++ (c.guards.map fun (i,n) => s!"{e.place i} == {word n.toNat}") ++
     count ++ (if c.arithmetic.bounded then [s!"laps <= {word c.arithmetic.maxLaps}"] else []) ++ c.fit.windows.toList.map (windowGuard e c.trip.limit) ++
     (c.fit.separate.toList.map (spanGuard e)).eraseDups
   if conditions.isEmpty then "true" else String.intercalate " && " conditions
@@ -186,7 +197,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
           if c.arithmetic.tests.contains pc then pure (go yes)
           else emitOp e cleanup pc op yes no mode (prechecked := bounded.contains pc)
         | _ => throw "terminal instruction in a counted loop"
-      return Statement.mark (block pc) ++ " " ++ stmt.mapJumps (fun name => names.getD name name)
+      return Statement.mark (block pc) ++ " " ++ fieldProbe e c pc (stmt.mapJumps (fun name => names.getD name name))
     let decl := if minimum > 1 || c.arithmetic.bounded || !c.fit.separate.isEmpty then "{ uint64_t laps;" else "{"
     return Statement.join "\n" ([Statement.text decl, "if (" ++ countedGuard e c minimum false ++ ") {",
       Statement.jump (block region.header)] ++ body.toList ++ (["}", "}"] : List Statement))
@@ -229,7 +240,7 @@ private def emitCounted (e : Emitter) (cleanup : List (List Nat)) (mode : Optimi
         else emitOp e cleanup pc op yes no mode (fittedCursor := sites[pc]?)
         pure (original.mapJumps rename)
       | _ => throw "terminal instruction in a counted loop"
-    body := body.push (e.atPC pc (Statement.mark (block pc) ++ " " ++ stmt))
+    body := body.push (e.atPC pc (Statement.mark (block pc) ++ " " ++ fieldProbe e c pc stmt))
   body := body.push (Statement.mark next ++ " ;")
   for (name,s) in cursors do
     if s.step != 0 then

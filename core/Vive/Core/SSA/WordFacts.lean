@@ -24,14 +24,14 @@ structure Known where
   ones : Mask := 0
   deriving Inhabited
 
-private def literal (n : UInt64) : Known := ⟨n,n,~~~n,n⟩
-private def interval (low high : UInt64) : Known := ⟨low,high,~~~(through high),0⟩
+def literal (n : UInt64) : Known := ⟨n,n,~~~n,n⟩
+def interval (low high : UInt64) : Known := ⟨low,high,~~~(through high),0⟩
 private def bitwise (zeros ones : Mask) : Known := ⟨ones,~~~zeros,zeros,ones⟩
 
 private def Known.join (a b : Known) : Known :=
   ⟨min a.low b.low,max a.high b.high,a.zeros &&& b.zeros,a.ones &&& b.ones⟩
 
-private def binKnown (op : Bin) (a b : Known) : Known :=
+def binKnown (op : Bin) (a b : Known) : Known :=
   if a.low == a.high && b.low == b.high then literal (op.eval a.low b.low) else match op with
   | .band => bitwise (a.zeros ||| b.zeros) (a.ones &&& b.ones)
   | .bor => bitwise (a.zeros &&& b.zeros) (a.ones ||| b.ones)
@@ -143,10 +143,13 @@ structure Fits where
   right : Word
   result : Value
 
-private def same : Word → Word → Bool
-  | .use x, .use y => x == y
-  | .literal x, .literal y => x == y
-  | _,_ => false -- a place may have changed since the definition
+private def same (x y : Word) := x.value?.isSome && x.value? == y.value?
+
+def Fits.admits (f : Fits) (x y : Known) : Bool :=
+  match f.op with
+  | .mul => x.high.toNat * y.high.toNat < UInt64.size
+  | .add => x.high ≤ all - y.high
+  | _ => false
 
 def noWrap? (p : CheckedProc) (cmp : Cmp) (a b : Word) : Option Fits := do
   let (dst, product) ← match cmp,a,b with
@@ -172,7 +175,7 @@ def comparisonAt (c : Context) (pc : Nat) (cmp : Cmp) (a b : SSA.Word) : StateM 
     if fit.op matches .add then
       let x ← wordFacts c fit.left
       let y ← wordFacts c fit.right
-      if x.high ≤ all - y.high then return some true
+      if fit.admits x y then return some true
   return none
 
 /-- Facts for the value in a physical formal at this checked program point. -/
