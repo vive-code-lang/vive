@@ -67,6 +67,29 @@ fn map_release_empty<K,V> take map ! map
   with move map as ..
     slots.release_empty cells ?
 
+# Only the table needs a placement hash. Structural hashes remain observable
+# through value.hash and ref.hash, and packed-byte queries use the same fold.
+private fn hm_digest<K>(edit query:ref<K>) -> hash ! hash
+  ref.hash hash query
+
+private fn hm_word_digest(edit query:ref<word>) -> hash ! hash
+  let bits
+  dup bits query
+  hash = bits *% 11400714819323198485
+
+bind hm_digest<word> hm_word_digest
+
+private fn hm_home<K>(mask, edit pos)
+  pos &= mask
+
+# Fibonacci hashing selects the high log2(capacity) bits of the odd
+# product. Low bits alone would cluster aligned addresses and shifted IDs.
+private fn hm_word_home(mask, edit pos)
+  size = mask +% 1
+  mulhi pos pos size
+
+bind hm_home<word> hm_word_home
+
 # Skip occupied buckets with a different hash and report the first vacancy.
 namespace hm
 
@@ -80,7 +103,8 @@ private fn candidate<K,V> edit cells:ref<slots<HmBucket<K,V>>> mask hash edit po
 
 private fn find<K,V> edit cells:ref<slots<HmBucket<K,V>>> mask edit query, hash -> pos, bucket:ref<HmBucket<K,V>>@cells ! pos
   let key:ref<K>, equal
-  pos = hash & mask
+  pos = hash
+  invoke hm_home<K> mask pos either
   probe:
   candidate .. ?
   key = &bucket.key
@@ -94,11 +118,12 @@ private fn probe<K,V> edit cells, mask edit key -> hash pos ! hash pos
   let bucket:ref<HmBucket<K,V>>
   view = &cells
   needle = &key
-  ref.hash hash needle
+  invoke hm_digest<K> needle hash either
   find view mask needle .. ?
 
 private fn gap<K,V> edit cells, mask hash -> pos ! pos
-  pos = hash & mask
+  pos = hash
+  invoke hm_home<K> mask pos either
   while try slots.has(cells, pos)
     pos = pos +% 1 & mask
 
@@ -115,7 +140,8 @@ private fn rehash<K,V> edit cells edit mask, next_cap
     while i < cap
       slots.borrow bucket cells i else advance
       hash = bucket.hash
-      dest = hash & next_mask
+      dest = hash
+      invoke hm_home<K> next_mask dest either
       probe:
       slots.move cells i next dest -> advance, occupied
       occupied:
@@ -233,7 +259,8 @@ private fn hm_close<K,V> edit cells, mask edit hole
   pos = pos +% 1 & mask
   slots.borrow bucket cells pos else done
   hash = bucket.hash
-  home = hash & mask
+  home = hash
+  invoke hm_home<K> mask home either
   guard (hole -% home & mask) < (pos -% home & mask) else next
   slots.move cells pos cells hole else next
   hole = pos
@@ -348,7 +375,7 @@ private fn parts<K,V>(edit map:ref<HashMap<K,V>>) -> cells:ref<slots<HmBucket<K,
 private fn lookup<K,V> edit map:ref<HashMap<K,V>> edit query -> pos, bucket:ref<HmBucket<K,V>>@map
   let cells:ref<slots<HmBucket<K,V>>>, mask hash
   parts .. ?
-  ref.hash hash query
+  invoke hm_digest<K> query hash either
   if try find(..) return
   drop(pos)
   fail
@@ -357,7 +384,8 @@ private fn lookup_bytes<V> edit map:ref<HashMap<PackedBytes,V>> edit query:bytes
   let cells:ref<slots<HmBucket<PackedBytes,V>>>, key:ref<PackedBytes>, mask hash equal
   hash = packed_bytes_hash(query)?
   parts .. ?
-  i = hash & mask
+  i = hash
+  invoke hm_home<PackedBytes> mask i either
   probe:
   candidate .. i bucket ?
   key = &bucket.key
@@ -713,7 +741,7 @@ private fn hm_disjoint_plan<K,V> edit cells:ref<slots<HmBucket<K,V>>> mask edit 
   i = 0
   while i < n
     slice.get query queries i ?
-    ref.hash hash query
+    invoke hm_digest<K> query hash either
     hm_find .. else absent
     drop(hash)
     marker = pos +% 1
