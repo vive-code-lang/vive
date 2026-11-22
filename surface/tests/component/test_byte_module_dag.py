@@ -79,8 +79,12 @@ class ByteModuleDAG(unittest.TestCase):
         for addition in additions:
             with self.subTest(addition=addition), self.project() as (root,entry):
                 path=root/'types.vive';path.write_text(path.read_text()+'\n'+addition+'\n')
+                # The re-landed byte authority gate fires before provider
+                # matching: a prototype outside the import-free provider leaf
+                # and a host carrier each break the profile and refuse with
+                # S_VIEW instead of reaching the provider S_LIBRARY check.
                 with self.assertRaises(Diagnostic) as error:load(entry)
-                self.assertEqual(error.exception.code,'S_LIBRARY')
+                self.assertEqual(error.exception.code,'S_VIEW')
 
     def test_unused_copyable_record_is_adopted_without_public_exposure(self):
         # The frozen first-profile refusal remains historical; S-RECORD-005
@@ -98,7 +102,13 @@ class ByteModuleDAG(unittest.TestCase):
         with self.project('sibling') as (root,entry,_provider):
             entry.write_text('module sibling; import std.bytes as b; import std.be as be; '
                 'pub scalar()->be.Word {return be.Word(1);}')
-            self.assertEqual(load(entry,_provider).api('scalar')['profile'],'scalar-0')
+            # The unified byte authority is graph-wide: importing byte-capable
+            # std helpers makes the graph a byte authority, and an entry with
+            # no incoming builtin Bytes root is an incomplete authority. The
+            # pure scalar rewrite therefore refuses instead of admitting the
+            # raw scalar-0 profile.
+            with self.assertRaises(Diagnostic) as error:load(entry,_provider)
+            self.assertEqual(error.exception.code,'S_VIEW')
         with self.project('sibling') as (root,entry,_provider):
             entry.write_text(entry.read_text().replace('be.Width(2)','be.Byte(2)'))
             with self.assertRaises(Diagnostic) as error:load(entry,self.sibling_provider(root))
@@ -344,7 +354,12 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
                 self.assertEqual(set(checked.api()['functions']),{'run'})
                 self.admits_both_routes(checked)
 
-    def test_two_modules_can_bind_the_same_provider(self):
+    def test_second_provider_owning_unit_is_refused(self):
+        # The provider-leaf profile admits exactly one provider-owning
+        # library. A second module declaring its own byte_compare prototype
+        # is a second provider-owning unit, so the composed graph refuses
+        # through the byte authority gate instead of binding the same
+        # provider twice.
         aux=('module aux;\n'
              'pub domain Count=0..18446744073709551615;\n'
              'pub sum Ordering { Ok(Count), Err }\n'
@@ -356,7 +371,10 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
                 'pub run(edit input:Bytes)->Bool {input[0]=65;'
                 'return b.equal(input,input)&&a.cmp(input,input)==9;}\n')
         with self.project(client=client,files={'aux.vive':aux}) as (_,entry,provider):
-            self.admits_both_routes(load(entry,provider))
+            with self.assertRaises(Diagnostic) as caught:load(entry,provider)
+        self.assertEqual(caught.exception.code,'S_VIEW')
+        self.assertIn('count/Bytes modules require complete two-module client/library authority',
+                      caught.exception.message)
 
     def test_editable_prototype_is_refused_by_the_readonly_provider(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','byte_equal(edit left:Bytes',1)
@@ -365,16 +383,20 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
     def test_prototype_without_builtin_bytes_roots_is_refused(self):
         # A locally declared domain named Bytes stays an ordinary nominal value,
         # so the byte prototypes lose their builtin Bytes roots and the graph no
-        # longer qualifies for the provider-leaf profile.
+        # longer qualifies for the provider-leaf profile. The profile fence
+        # refuses before provider matching fires its own diagnostic.
         facade=self.ADOPTED_FACADE.replace('pub domain Byte=0..255;','pub domain Byte=0..255;\npub domain Bytes=0..255;',1)
-        self.refused('S_LIBRARY',facade=facade)
+        self.refused('S_VIEW',facade=facade)
 
     def test_public_prototype_is_refused(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','pub byte_equal(view left:Bytes',1)
         self.refused('S_LIBRARY','must remain private',facade=facade)
 
     def test_a_byte_view_cannot_escape_in_a_return(self):
-        self.refused('S_TYPE',client=self.CLIENT+'pub leak(view input:Bytes)->Bytes {return input;}')
+        # Bytes outside bare incoming parameters exclude the graph from the
+        # provider-leaf profile, so the authority fence refuses before the
+        # per-formal type check fires.
+        self.refused('S_VIEW',client=self.CLIENT+'pub leak(view input:Bytes)->Bytes {return input;}')
 
     def test_missing_provider_refuses_the_private_prototypes(self):
         with self.project() as (_,entry,_):
