@@ -26,6 +26,19 @@ The AMR speech studies expose a warmed public AVCodec clock and a separate full 
 
 The registered PCM rechunk study measures aligned DAUD, split, append and fractional raw-PCM delivery. Its 80-process default and 1,600-process full profile can also compare before/after Core providers linked into the same FFmpeg objects. [PCM rechunk setup and replay](../../../ports/ffmpeg/bsf/pcm_rechunk/README.md)
 
+## V360 projection and MPEG-4 encoding
+
+Start with stock and registered FFmpeg 8.1.1 builds. The study decodes the FATE `crew_cif.nal` sample once with stock, outside the clocks. Both commands project the same 300 raw frames using V360 linear interpolation and encode MPEG-4 with two B pictures. Qualification compares every output byte within each CPU selection. The native job allows FFmpeg's runtime dispatch. The portable job disables FFmpeg's CPU flags, so the registered comparison and prediction workers run wherever FFmpeg would normally dispatch to assembly. Clang still selects instructions in those workers.
+
+```sh
+python3 benchmarks/studies/ffmpeg/run.py v360-mpeg4 --warmups 1 --rounds 6 \
+  --input crew=/path/to/fate/samples/h264/crew_cif.nal \
+  --arm stock=/path/to/stock/ffmpeg --arm checked=/path/to/registered/ffmpeg \
+  --artifacts /tmp/vive-v360-mpeg4
+```
+
+An optional `--arm before=/path/to/previous/ffmpeg` adds a second registered build. Use `--job native` or `--job portable` to select one path. FFmpeg's `-benchmark` supplies internal wall and CPU time for the transcode at millisecond precision. The report records these as `operation_ns` and `operation_cpu_ns`. They include filter setup, raw input, encoding, output and flush. The separate process clocks include startup and shutdown. Filtering and encoding each use one worker. Compare times and exact outputs separately for each target and CPU selection.
+
 ## Product preparation
 
 By default, the receiver looks under the primary clone’s ignored `.research-cache/ffmpeg` directory. Set `VIVE_FFMPEG_CACHE` or pass `--cache DIR` for another build directory. Each missing executable reports its product name and the corresponding `--arm NAME=PATH` option. Stock and registered arms use the FFmpeg CLI. Standalone checked and independent C applications use their own historical dialect. The G.711 study takes the original commands, implementation names and executable paths from the four `ports/ffmpeg/results/mac-process-*/environment.json` receipts.

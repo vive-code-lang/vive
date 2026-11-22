@@ -73,7 +73,7 @@ def write_pipe(stream, data):
         pass
 
 
-def execute(command, output, stdin=None, sibling=None, *, process_group=False):
+def execute(command, output, stdin=None, sibling=None, *, process_group=False, stderr_timer=None):
     argv = [str(a) for a in command]
 
     def expired(signum, frame):
@@ -112,13 +112,17 @@ def execute(command, output, stdin=None, sibling=None, *, process_group=False):
         if child.returncode:
             err.seek(0)
             raise RuntimeError(f"{argv} exited {child.returncode}\n{err.read().decode(errors='replace')}")
+        timer = {}
+        if stderr_timer:
+            err.seek(0)
+            timer = stderr_timer(err.read())
     user_ns=round(usage.ru_utime*1e9)
     system_ns=round(usage.ru_stime*1e9)
     rss=rss_bytes(usage.ru_maxrss)
     return dict(wall_ns=elapsed,child_cpu_ns=user_ns+system_ns,user_ns=user_ns,system_ns=system_ns,
                 max_rss_bytes=rss,stdout_bytes=output.stat().st_size,
                 voluntary_switches=usage.ru_nvcsw,involuntary_switches=usage.ru_nivcsw,
-                **sibling_ticks.delta(sibling,before,after))
+                **timer, **sibling_ticks.delta(sibling,before,after))
 
 
 def native_peak(launcher, command, output, stdin):
@@ -140,6 +144,9 @@ def summarize(samples, reference, units, operation_units=None):
         if 'operation_ns' in group[0]:
             result[arm]['operation_ns_per_unit']=median(sample['operation_ns']/(operation_units or units) for sample in group)
             result[arm]['paired_operation_ratio']=median(sample['operation_ns']/paired[sample['round']]['operation_ns'] for sample in group)
+        if 'operation_cpu_ns' in group[0]:
+            result[arm]['operation_cpu_ns_per_unit'] = median(
+                sample['operation_cpu_ns']/(operation_units or units) for sample in group)
     return result
 
 
@@ -220,7 +227,8 @@ def main():
                 elif round_id%2:
                     order.reverse()
                 for arm in order:
-                    sample = execute(commands[arm], Path(os.devnull) if job.discard_timed_stdout else output[arm],stdin.get(arm),sibling)
+                    sample = execute(commands[arm], Path(os.devnull) if job.discard_timed_stdout else output[arm],
+                                     stdin.get(arm), sibling, stderr_timer=job.stderr_timer)
                     if job.output_files:
                         sample['output_file_bytes'] = job.output_files[arm].stat().st_size
                     if job.inner_timer:

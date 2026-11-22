@@ -147,7 +147,8 @@ RECIPES = {'g711':g711,'mpeg4-encode':encode,
     **{name:partial(recode,variant=name) for name in ('serial','parallel','hflip','audio')},
     **{name:partial(registered_decode,kind=name) for name in ('h264','h264-lossless','qoi')}}
 
-from registered import bsf, filters, lossless, play, png, qoi_resident
+from registered import bsf, filters, lossless, play, png, qoi_resident, v360_mpeg4
+RECIPES["v360-mpeg4"] = v360_mpeg4
 RECIPES.update({'png':png,'qoi-resident':qoi_resident,'play':play,
     **{name:partial(filters,variant=name) for name in ('transpose','volume','resample')},
     **{name:partial(lossless,codec=name) for name in ('ffv1','flac')},

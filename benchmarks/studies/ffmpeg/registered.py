@@ -278,3 +278,42 @@ def probe_scalar(products,work):
     args=['-v','error','-f','s16le','-sample_rate','44100','-ch_layout','stereo',
           '-show_packets','-show_entries','packet=pos,size,pts,dts,duration','-of','csv=p=0',source]
     return [Job('64k-packet-projection',{name:[exe,*args] for name,exe in exes.items()},raw,65536,'input byte')], 'The original short scalar-call whole-process probe: 64 KiB of stereo raw PCM and the original five-column CSV packet projection. Compare stock with the historical before and after probe source built by one Core exporter.'
+
+
+def ffmpeg_timer(log):
+    """FFmpeg's internal transcode clocks, separate from process startup."""
+    import re
+    user, system, real = map(float, re.search(
+        rb'bench: utime=([\d.]+)s stime=([\d.]+)s rtime=([\d.]+)s', log).groups())
+    return {'operation_ns': round(real*1e9), 'operation_cpu_ns': round((user+system)*1e9)}
+
+
+def v360_mpeg4(products, work):
+    from recipes import STOCK, CHECKED, raw
+    stock = products.exe('stock', STOCK)
+    programs = {'stock': stock, 'checked': products.exe('checked', CHECKED)}
+    if 'before' in products.overrides:
+        programs['before'] = products.exe('before', products.overrides['before'])
+    source = products.inputs.get('crew', products.cache/'fate/samples/h264/crew_cif.nal')
+    yuv = work/'crew.yuv'
+    subprocess.run([stock, '-v', 'fatal', '-threads', '1', '-i', source, '-an',
+                    '-vf', 'scale=352:288', '-pix_fmt', 'yuv420p', '-threads:v', '1',
+                    '-f', 'rawvideo', yuv], check=True)
+    count = yuv.stat().st_size // (352*288*3//2)
+    jobs = []
+    for name, cpu in [('native', []), ('portable', ['-cpuflags', '0'])]:
+        args = ['-nostdin', '-nostats', '-benchmark', *cpu, '-filter_threads', '1',
+                '-threads', '1', '-f', 'rawvideo', '-video_size', '352x288',
+                '-pixel_format', 'yuv420p', '-framerate', '25', '-i', yuv,
+                '-vf', 'v360=e:flat:interp=linear:yaw=11:pitch=-7:w=320:h=240',
+                '-an', '-threads:v', '1', '-c:v', 'mpeg4', '-g', '12', '-bf', '2',
+                '-q:v', '3', '-f', 'm4v', 'pipe:1']
+        arms = {arm: [exe, *args] for arm, exe in programs.items()}
+        jobs.append(Job(name, arms, raw, count, 'frame', stderr_timer=ffmpeg_timer))
+    return jobs, (
+        f'Stock decodes {source.name} to {count} YUV420P frames before timing. '
+        'Compare every MPEG-4 stream byte with stock separately under each CPU selection. '
+        'FFmpeg -benchmark measures the internal transcode including graph setup, raw frame input, '
+        'V360 projection, MPEG-4 encoding with B pictures, output and flush. '
+        'The outer clocks include process startup and exit. Portable disables FFmpeg CPU dispatch.'
+    )

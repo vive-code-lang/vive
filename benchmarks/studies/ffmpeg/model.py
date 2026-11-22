@@ -29,3 +29,4 @@ class Job:
     discard_timed_stdout: bool = False
     stdin_files: Mapping[str, Path] | None = None
     operation_units: int | None = None
+    stderr_timer: Callable[[bytes], dict[str, int]] | None = None

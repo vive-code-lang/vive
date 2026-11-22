@@ -172,6 +172,13 @@ argv = ["python3", "benchmarks/studies/ffmpeg/flac_planner/observe.py"]
 
 [[study]]
 area = "ffmpeg"
+id = "ffmpeg-v360-mpeg4"
+purpose = "Compare complete MPEG-4 streams and time the V360 projection and encode with native and portable CPU dispatch."
+cwd = "."
+argv = ["python3", "benchmarks/studies/ffmpeg/run.py", "v360-mpeg4"]
+
+[[study]]
+area = "ffmpeg"
 id = "ffmpeg-sobel-fma-graph-clock"
 purpose = "Time the same 1080p Sobel filter graph with stock, both Vive compilers, Clang++ and Rust, and check every output pixel."
 cwd = "."
