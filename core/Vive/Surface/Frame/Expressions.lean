@@ -644,7 +644,9 @@ mutual
               let #[offset,source] := args | problem t "write expects an offset and a byte view"
               return ← writeBytes t root (← word offset) (← word source) dest
       let t := {t with text := ← callTarget t.text}
-      if (← get).logical.isSome && ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text && !(← hasCall t.text) then
+      let builtin := ["min","max","clz","ctz","sext","sar","mulhi"].contains t.text ||
+        (Core.IR.LaneOp.parse? t.text).isSome
+      if (← get).logical.isSome && builtin && !(← hasCall t.text) then
         let operands ← args.mapM fun arg => word arg
         let r ← resultPlace dest
         if ["min","max"].contains t.text then

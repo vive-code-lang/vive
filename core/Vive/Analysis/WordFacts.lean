@@ -26,7 +26,7 @@ def foldBin (f : Bin) : Arg → Arg → Option Arg
     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none
     | .band => if n == 0 then some (.lit 0) else none
     | .shl | .shr => if n % 64 == 0 then some (.reg i) else none
-    | .mulHi | .order | .ashr _ => none
+    | .mulHi | .order | .ashr _ | .lanes .. => none
   | .lit n, .reg i => match f with
     | .add | .xor | .bor => if n == 0 then some (.reg i) else none
     | .mul => if n == 0 then some (.lit 0) else if n == 1 then some (.reg i) else none

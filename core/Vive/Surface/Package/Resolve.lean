@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Source.Targets
+import Vive.Core.IR.Lanes
 import Vive.Surface.Package.Interface
 import Vive.Surface.Types
 import Vive.Surface.Resolve.Rewrite
@@ -90,7 +91,9 @@ private def Names.scopedRef (ctx : Names) (parameters : Array Token) (ref : Type
   | _ => ctx.scope.resolveRef ctx.owner ref mode
 
 private def Names.rewrite (ctx : Names) (parameters : Array Token) : NameRewrite := {
-  call := fun t => do return {← ctx.scopedName parameters t with constructorName := some t.text}
+  call := fun t => do
+    if (Core.IR.LaneOp.parse? t.text).isSome && !ctx.owner.imports.contains "lane" then return t
+    return {← ctx.scopedName parameters t with constructorName := some t.text}
   annotation := fun t => do
     if t.text.startsWith "Result[" then
       if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then

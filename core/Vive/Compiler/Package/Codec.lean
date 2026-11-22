@@ -46,6 +46,8 @@ deriving instance ToJson, FromJson for Std.ProtocolOp
 deriving instance ToJson, FromJson for Core.IR.Arg
 deriving instance ToJson, FromJson for Core.IR.Cmp
 deriving instance ToJson, FromJson for Core.IR.WordWidth
+deriving instance ToJson, FromJson for Core.IR.LaneOp
+deriving instance ToJson, FromJson for Core.IR.LaneWidth
 deriving instance ToJson, FromJson for Core.IR.Bin
 deriving instance ToJson, FromJson for Memory.Span
 deriving instance ToJson, FromJson for Memory.Mode

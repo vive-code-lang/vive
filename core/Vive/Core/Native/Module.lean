@@ -17,6 +17,7 @@ structure Module where
   procedureIds : Std.HashMap String Nat
   faulty : List String
   widths : List WordWidth
+  lanes : List (IR.LaneOp × IR.LaneWidth)
   fixedReads : Bool
   fpEnvironment : Bool
   admittedByteLoans : Bool
@@ -71,6 +72,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
     (observe freshBanks admittedByteLoans : Bool) : Result Module := do
   let graph := optimized.graph
   let mut widths := #[]
+  let mut lanes := #[]
   let mut fixedReads := false
   let mut fpEnvironment := false
   for proc in graph.procs do
@@ -78,6 +80,8 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
     let mut hasArithmetic := false
     for ins in proc.code do
       match ins with
+      | .step (.bin (.lanes op width) ..) .. =>
+        unless lanes.contains (op,width) do lanes := lanes.push (op,width)
       | .step (.bin (.ashr width) ..) .. =>
         unless widths.contains width do widths := widths.push width
       | .step (.load _ _ (.lit _)) .. => fixedReads := true
@@ -94,7 +98,7 @@ def Module.lower (optimized : Optimizer.Program) (root : String) (layout : Layou
   let faulty ← graph.faultingProcs
   let runStores ← intervalStores graph root layout
   return {
-    effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, fixedReads, fpEnvironment,
+    effects := optimized.effects, graph, layout := {layout with runStores}, inputs, faulty, widths := widths.toList, lanes := lanes.toList, fixedReads, fpEnvironment,
     admittedByteLoans, procedureIds := graph.procs.zipIdx.foldr (fun (p,i) ids => ids.insert p.decl.name i) {},
     frames := Frames.lower optimized inputs faulty observe freshBanks}
 

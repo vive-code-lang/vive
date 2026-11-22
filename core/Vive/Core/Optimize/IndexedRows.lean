@@ -162,7 +162,7 @@ theorem arithmetic_sound (valid : Valid facts slots row)
         simp [arithmetic] at hit
         subst out
         simpa [IR.Bin.eval,actual,Bound.limit,UInt64.and_comm] using maskWord (slots j) mask
-  | sub | mulHi | xor | shr | bor | order | ashr _ =>
+  | sub | mulHi | xor | shr | bor | order | ashr _ | lanes _ _ =>
     cases x <;> cases y <;> simp [arithmetic] at hit
 
 private def cover (b : Bound) (width : Nat) (cap : Capacity) : Option Need :=

@@ -173,7 +173,7 @@ theorem binary_result (bounds : StoredWord.Plan p)
     rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial]
     have count := LowWord.mod_congr (low_operand mask b y) (show 64 ∣ 2^32 by decide)
     simp only [IR.Bin.eval,IR.WordWidth.signedShift,Id.run,IR.WordWidth.bits,count]
-  | mulHi | order =>
+  | mulHi | order | lanes =>
     have eq : [(a,Need.full),(b,.full)] = uses := by simpa [reads,masked,signed,modular] using found
     subst uses
     rw [exact_operand bounds (need := .full) reach left (ok _ (by simp)) trivial,exact_operand bounds (need := .full) reach right (ok _ (by simp)) trivial]

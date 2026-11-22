@@ -44,6 +44,7 @@ def checkForeignSymbols (l : Lowering) (exported : String) : Result (List (Strin
         throw s!"foreign C symbol '{symbol}' conflicts with the scalar runtime"
       if ["vv_clz64","vv_ctz64","vv_slots_find","vv_slots_mask"].contains symbol ||
           l.widths.any (fun width => C.signedShiftName namePrefix width == symbol) ||
+          l.lanes.any (fun (op,width) => C.laneName namePrefix op width == symbol) ||
           (symbol.startsWith namePrefix && generated.get.any fun (w, base) => usesGeneratedSymbol l.frames w base symbol) then
         throw s!"foreign C symbol '{symbol}' conflicts with a generated procedure symbol"
       let shape ← proc.decl.args.mapM (fun s => Foreign.checkedParam proc.decl s p.records)
@@ -65,7 +66,7 @@ def Lowering.owningUnit (l : Lowering) (symbol wrapper : String) : Result String
   if l.fpEnvironment then throw "owning worker rejects reachable floating arithmetic requiring environment admission"
   discard <| checkForeignSymbols l symbol
   let header := (if l.frames.runtime then ["#include \"vive_frame.h\""] else []) ++ ["#include \"own_layout.h\""]
-  return String.intercalate "\n\n" (header ++ l.widths.map (C.signedHelper l.layout.namePrefix) ++ (← l.definitions) ++ [wrapper])
+  return String.intercalate "\n\n" (header ++ l.wordHelpers ++ (← l.definitions) ++ [wrapper])
 
 end Native
 

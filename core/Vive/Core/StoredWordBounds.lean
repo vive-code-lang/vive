@@ -113,7 +113,7 @@ theorem binaryUpper_sound {x y : UInt64} {fn : Bin} (hx : x.toNat ≤ a) (hy : y
         rw [UInt64.toNat_sub_of_le _ _ (UInt64.le_iff_toNat_le.mpr (Nat.le_trans hy noWrap))]
         exact Nat.le_trans (Nat.sub_le ..) hx
       · exact wide
-  | ashr | mulHi => exact wide
+  | ashr | mulHi | lanes => exact wide
 
 theorem binBound_sound {x y : UInt64} {fn : Bin}
     (hx : x.toNat ≤ argBound facts a) (hy : y.toNat ≤ argBound facts b)

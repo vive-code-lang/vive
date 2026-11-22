@@ -2,6 +2,7 @@
 import Vive.Surface.Elaboration.Solver
 import Vive.Surface.Ownership.Model
 import Vive.Core.ByteLayout
+import Vive.Core.IR.Lanes
 import Vive.Surface.Host
 
 namespace Vive.Surface.Elaboration
@@ -264,6 +265,17 @@ mutual
         | none => pure v
         | some ty => fresh (some ty)
       return <- note t.toSite result (some (.procedure t.text))
+    if let some op := Core.IR.LaneOp.parse? t.text then
+      unless q.signatures.contains t.text do
+        let arity := if op.unary then 2 else 3
+        unless args.size == arity do atSite t.toSite "S_ARITY" s!"{t.text} expects {arity} arguments"
+        let .literal _ bits := args.back! | atSite t.toSite "S_TYPE" "expected a static lane width"
+        unless (Core.IR.LaneWidth.parse? (toString bits)).isSome do
+          atSite t.toSite "S_TYPE" "expected a static lane width of 8, 16 or 32"
+        let v ← fresh
+        require (.wrapping t.toSite v)
+        for a in args do discard <| expression a (some v)
+        return ← note t.toSite v (some .lanes)
     let some f := q.signatures[t.text]? | do
       if q.tags.contains t.tagName then
         if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"

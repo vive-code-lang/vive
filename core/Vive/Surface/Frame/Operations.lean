@@ -63,7 +63,7 @@ private def wordResults : String → Nat
   | "bytes.load" | "bytes.read" | "span.load"
   | "bytes.len" | "span.len" | "slots.len" | "buffer.len" | "slice.len" | "owner.len"
   | "slots.capacity" | "buffer.capacity" => 1
-  | op => if op.startsWith "select." then 1 else 0
+  | op => if op.startsWith "select." || (Core.IR.LaneOp.parse? op).isSome then 1 else 0
 
 /-- A nested physical call can initialize a place assigned later on a
     different edge. Index assignment targets once on the first such call.

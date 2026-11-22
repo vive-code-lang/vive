@@ -97,6 +97,21 @@ pub main(x:Word)->Word { return twice(x); }
     assert refused.returncode and b"y" in refused.stderr
 
 
+def packed_words(work):
+    path = work / 'lanes.vive'
+    source = """module pixels;
+domain Word = 0..18446744073709551615;
+pub main(a:Word,b:Word)->Word { return lane.reduce_add(lane.absdiff(a,b,8),8); }
+"""
+    path.write_text(source)
+    cli = CORE.parent/'surface/vive'
+    obs = json.loads(subprocess.check_output([cli,'run',path,'--inputs','[255,256]']))
+    assert obs == {'status':'ok','value':256}
+    path.write_text(source.replace('a,b,8', 'a,b,b'))
+    refused = subprocess.run([cli,'check',path], capture_output=True)
+    assert refused.returncode and b"width" in refused.stderr
+
+
 def edit_origins(work):
     provider = work / 'counter.vive'
     provider.write_text('fn bump(edit cursor:word) -> next:word\n'
@@ -171,6 +186,7 @@ def main():
         edit_origins(work)
         imported_split(work)
         mixed_calls(work)
+        packed_words(work)
         package_calls(work)
         # Consuming an affine input on both paths invalidates a later release.
         frame.write_text(SOURCE.read_text().replace('ref.local(key, item);',

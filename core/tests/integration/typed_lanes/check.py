@@ -129,17 +129,46 @@ def planar_frames():
         yield Frame("planar_rows", reads, out, (), False, out)
 
 
-def run(source, cases, work, binary, lake, cc):
+def word_frames():
+    """Independent wide arithmetic, including carries, odd averages and a wrapping dot."""
+    import random
+    rng = random.Random(17)
+    full = 2**64 - 1
+    for name, k in (("bytes8", 8), ("halves4", 16), ("ints2", 32)):
+        mask = (1 << k) - 1
+
+        def fields(v):
+            return [(v >> i) & mask for i in range(0, 64, k)]
+
+        def pack(values, step=k):
+            return sum((v & mask) << (i * step) for i, v in enumerate(values))
+
+        for a, b in [(full, full), (0, full), (full, 1),
+                     *((rng.getrandbits(64), rng.getrandbits(64)) for _ in range(12))]:
+            p, q = fields(a), fields(b)
+            pairs = list(zip(p, q))
+            words = [sum(abs(x-y) for x,y in pairs), sum(x*y for x,y in pairs) & full,
+                     pack((x+y)//2 for x,y in pairs), pack((x+y+1)//2 for x,y in pairs),
+                     pack(min(mask,x+y) for x,y in pairs), pack(max(0,x-y) for x,y in pairs),
+                     pack(x+y-x*y for x,y in pairs), pack(min(x,y) << (b % k) for x,y in pairs),
+                     pack(max(x,y) >> (a % k) for x,y in pairs), pack([b]*len(q)),
+                     pack(p[:len(p)//2], 2*k), pack(q[len(q)//2:], 2*k), pack(p[::2]+q[::2])]
+            out = b"".join(n.to_bytes(8, "little") for n in words)
+            yield Frame(name, (), bytes(len(out)), (a,b), True, out)
+        yield Frame(name, (), bytes(37), (a,b), False, out[:32] + bytes(5))
+
+
+def run(source, cases, work, binary, lake, cc, flags=()):
     names = sorted({f.name for f in cases})
     args = [arg for name in names for arg in (name, "vive_test_" + name)]
     subprocess.run([binary / "nativeC", "export-many", source, work, *args], check=True)
     units = [work / ("vive_test_" + name + ".c") for name in names]
     if "sample_map" in names:
         units.append(HERE / "float_state.c")
-    lib = work / (source.stem + ".so")
+    lib = work / (source.stem + ("-portable.so" if flags else ".so"))
     arch = platform.machine().lower()
     target = "-mcpu=native" if arch in ("arm64", "aarch64") else "-march=native"
-    subprocess.run([cc, "-std=c11", "-O3", target, "-shared", "-fPIC", "-pthread", "-I", CORE / "runtime",
+    subprocess.run([cc, "-std=c11", "-O3", target, *flags, "-shared", "-fPIC", "-pthread", "-I", CORE / "runtime",
                     *units, CORE / "runtime/runtime.c", "-lm", "-o", lib], check=True)
     image = ct.CDLL(str(lib))
 
@@ -167,8 +196,9 @@ def run(source, cases, work, binary, lake, cc):
                                  encode(f.words) if f.words else "_", status, encode(f.after))))
     data = work / (source.stem + ".frames")
     data.write_text("\n".join(records) + "\n")
-    subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", source, data],
-                   cwd=CORE, check=True)
+    if not flags:
+        subprocess.run([lake, "env", "lean", "--run", HERE.parent / "ByteFrames.lean", source, data],
+                       cwd=CORE, check=True)
     if "sobel_icl" in names:
         # The public byte-loan adapter rejects overlap before any store.
         call = image.vive_test_sobel_icl
@@ -193,6 +223,8 @@ def main():
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="vive-typed-lanes-") as tmp:
         work = Path(tmp)
+        for flags in ((), ("-DVV_LANES_PORTABLE",)):
+            run(HERE / "words.vive", list(word_frames()), work, args.bin_dir, args.lake, args.cc, flags)
         sobel = write_source(CORE.parent, work)
         # The checked helpers keep their source bodies but get independent names.
         sobel.write_text(sobel.read_text().replace("sobel_clip", "pack_result")

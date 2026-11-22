@@ -118,6 +118,7 @@ partial def TypeEnv.width (e : TypeEnv) (ty : Ty) : Nat := Id.run do
 inductive CallTarget where
   | procedure (name : String)
   | convert (type : Ty)
+  | lanes
   | record (type : Ty)
   | alternative (type : Ty) (ordinal : Nat)
   deriving Inhabited, Repr, BEq

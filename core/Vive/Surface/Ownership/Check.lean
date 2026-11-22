@@ -807,7 +807,7 @@ private partial def pureScalarExpression (types : TypeEnv) (checked : CheckedFun
   | .call _ args =>
     match info.call with
     | some (.procedure name) => modify fun p => {p with roots := p.roots.insert name}
-    | some (.convert _) | some (.alternative ..) => pure ()
+    | some (.convert _) | some .lanes | some (.alternative ..) => pure ()
     | some (.record ty) =>
       unless copyableRecordShape types ty do bad "pure match constructors require a closed copyable record"
     | _ => bad "scalar match calls require an exact checked scalar conversion, Result constructor or pure Source procedure"

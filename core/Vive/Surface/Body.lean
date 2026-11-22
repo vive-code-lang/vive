@@ -150,6 +150,11 @@ mutual
         if let some plan := c.providers[n.text]? then
           if let some v ← providerCall? value n args plan i.type then return v
         match i.call with
+        | some .lanes =>
+          let operands ← args.mapM value
+          let r ← slot
+          emit n.toSite (n.text :: r :: operands.toList.map (·.operand))
+          return {operand := r}
         | some (.record t) => return ← Aggregate.recordValue value t args
         | some (.alternative t tag) => return ← Aggregate.alternativeValue value t tag args
         | _ => pure ()

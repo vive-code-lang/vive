@@ -13,12 +13,16 @@ def compare (op : Vive.Core.IR.Cmp) (x y : String) : String :=
 def signedShiftName (prefixName : String) (width : Vive.Core.IR.WordWidth) :=
   prefixName ++ "ashr" ++ toString width.bits
 
+def laneName (namePrefix : String) (op : Vive.Core.IR.LaneOp) (width : Vive.Core.IR.LaneWidth) :=
+  s!"{namePrefix}lane_{op.name}_{width.bits}"
+
 def binary (op : Vive.Core.IR.Bin) (x y : String) (prefixName := "") : String := match op with
   | .add => s!"{x} + {y}" | .sub => s!"{x} - {y}" | .mul => s!"{x} * {y}"
   | .band => s!"{x} & {y}" | .bor => s!"{x} | {y}" | .xor => s!"{x} ^ {y}"
   | .shl => s!"{x} << ({y} & 63)" | .shr => s!"{x} >> ({y} & 63)"
   | .mulHi => s!"vv_word_product({x}, {y}).hi"
   | .order => s!"({x} >= {y}) + ({x} > {y})"
+  | .lanes fn width => s!"{laneName prefixName fn width}({x}, {y})"
   | .ashr width => s!"(uint64_t){signedShiftName prefixName width}((uint{width.bits}_t)({x}), {y})"
 
 /-- Expose the signed operation at its declared width and extend its result

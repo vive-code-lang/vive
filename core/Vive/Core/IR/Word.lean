@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Std
+import Vive.Core.IR.Lanes
 
 namespace Vive.Core.IR
 
@@ -33,6 +33,7 @@ def WordWidth.signedShift (width : WordWidth) (raw count : UInt64) : UInt64 := I
 inductive Bin where
   | add | sub | mul | band | bor | xor | shl | shr | mulHi | order
   | ashr (width : WordWidth)
+  | lanes (op : LaneOp) (width : LaneWidth)
   deriving Repr, Inhabited
 
 def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
@@ -42,5 +43,6 @@ def Bin.eval (f : Bin) (a b : UInt64) : UInt64 := match f with
   | .mulHi => UInt64.ofNat (a.toNat * b.toNat / 2^64)
   | .order => if a < b then 0 else if a == b then 1 else 2
   | .ashr width => width.signedShift a b
+  | .lanes op width => op.eval width a b
 
 end Vive.Core.IR

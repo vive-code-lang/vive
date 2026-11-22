@@ -99,6 +99,13 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
   let buffer := bufferSlot d
   if let name :: target :: args := words then
     if let some fn := IntFn.parse? name then return ← resolveInteger d fn target args
+    if let some op := IR.LaneOp.parse? name then
+      let (a,b,bits) ← match op.unary,args with
+        | true,[a,bits] => pure (a,"0",bits)
+        | false,[a,b,bits] => pure (a,b,bits)
+        | _,_ => throw s!"wrong operand count for {name}"
+      let some width := IR.LaneWidth.parse? bits | throw "expected a static lane width of 8, 16 or 32"
+      return .bin (.lanes op width) (← dst target) (← w a) (← w b)
     if name.startsWith "fp." then return ← resolveScalar d name target args
   if let name :: _ := words then
     if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then

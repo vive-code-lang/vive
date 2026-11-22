@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.C.TranslationUnit
+import Vive.C.Lanes
 import Vive.Core.Native.ScanKernels
 import Vive.Core.Tabulate
 
@@ -15,10 +16,14 @@ def Lowering.definitions (l : Lowering) (inlineRoot : Option String := none)
     Result (List String) :=
   WorkerBody.render (l.planWorkers (tables.words l.graph) prepared) inlineRoot (Scan.kernelDefinitions l.toModule)
 
+def Lowering.wordHelpers (l : Lowering) : List String :=
+  l.widths.map (C.signedHelper l.layout.namePrefix) ++
+    l.lanes.map fun (op,width) => C.laneHelper l.layout.namePrefix op width
+
 def Lowering.render (l : Lowering) (inlineRoot : Option String := none)
     (tables : PreparedTables := .empty) (prepared : LinearByteFold.PreparedKernels := fun _ => none) :
     Result C.TranslationUnit := do
-  return ⟨[← l.layout.emit l.graph] ++ l.widths.map (C.signedHelper l.layout.namePrefix),
+  return ⟨[← l.layout.emit l.graph] ++ l.wordHelpers,
           ← l.definitions inlineRoot tables prepared⟩
 
 end Vive.Core.Native
