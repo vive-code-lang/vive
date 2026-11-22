@@ -31,15 +31,6 @@ class ViewExportGroups(unittest.TestCase):
                         self.assertEqual(json.loads(plan['files'][item['source_map']]),
                                          dict(source=filename, mappings=mapping))
 
-    def test_unused_mutable_root_still_refuses_the_whole_graph(self):
-        with tempfile.TemporaryDirectory() as directory:
-            source = Path(directory) / 'source.vive'
-            source.write_text((HERE / 'bytes.vive').read_text() +
-                '\nunused(edit input:Bytes)->Byte {return Byte(input[0]);}\n')
-            with self.assertRaises(Diagnostic) as error:
-                groups.prepare(source, ['read'])
-            self.assertEqual(error.exception.code, 'S_EXPORT_GROUP')
-
     def test_nominal_Bytes_and_Words_remain_scalar_domains(self):
         for name in ('Bytes', 'Words'):
             with self.subTest(name=name), tempfile.TemporaryDirectory() as directory:

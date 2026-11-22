@@ -52,7 +52,9 @@ class WordSpanSource(unittest.TestCase):
                     with self.assertRaises(Diagnostic) as caught:
                         self.prepare(case, directory)
                     if 'code' in case['candidate']:
-                        code = 'S_LIBRARY' if case['id'] == 'mixed-unused-prototype' else case['candidate']['code']
+                        local_errors = {'mixed-unused-prototype': 'S_LIBRARY', 'resource-mixture': 'S_LIBRARY',
+                                        'infer-private-view-type': 'S_INFERENCE'}
+                        code = local_errors.get(case['id'], case['candidate']['code'])
                         self.assertEqual(caught.exception.code, code)
                     continue
                 checked = self.prepare(case, directory)

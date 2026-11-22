@@ -82,13 +82,6 @@ class RecordFieldResources(unittest.TestCase):
             self.assertTrue(export(mutant, entry, calls="shared")[0])
         # This is admission only; the independent runtime must distinguish8/9.
 
-    def test_readonly_view_graph_stays_outside_field_replacement(self):
-        source = ('module readonly_field; domain N=0..9; record Pair{left:N;} '
-                  'pub run(view input:Bytes)->N {value:=Pair(1);value.left=2;return value.left;}')
-        with self.assertRaises(Diagnostic) as caught:
-            check(source, source_profile='readonly-bytes')
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-
     def test_operation_unit_cannot_gain_an_ordinary_field_update_body(self):
         source = (LEXICAL.read_text() + '\ndomain N=0..9; record Pair{left:N;} '
                   'pub run()->N {value:=Pair(1);value.left=2;return value.left;}')

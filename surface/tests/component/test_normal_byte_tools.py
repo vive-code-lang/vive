@@ -54,7 +54,7 @@ class NormalByteTools(unittest.TestCase):
         self.assertTrue(source[opening:closing].endswith('}'))
         self.assertIn('input[first..last]', source[opening:closing])
 
-    def test_standalone_refuses_and_normal_export_groups_keep_readonly_authority(self):
+    def test_grouped_views_report_the_declared_access(self):
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / 'source.vive'
             path.write_text(SOURCE)
@@ -65,9 +65,9 @@ class NormalByteTools(unittest.TestCase):
             self.assertEqual(plan['manifest']['entries'][0]['api']['functions']['run']['access'],
                              {'input': 'view'})
             path.write_text(SOURCE.replace('view input', 'edit input'))
-            with self.assertRaises(Diagnostic) as error:
-                export_groups.prepare(path, ['run'])
-            self.assertEqual(error.exception.code, 'S_EXPORT_GROUP')
+            plan = export_groups.prepare(path, ['run'])
+            self.assertEqual(plan['manifest']['entries'][0]['api']['functions']['run']['access'],
+                             {'input': 'edit'})
 
 
 if __name__ == '__main__':

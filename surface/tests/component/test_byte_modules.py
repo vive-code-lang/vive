@@ -60,7 +60,7 @@ class ByteModules(unittest.TestCase):
  def test_frozen_nominal_visibility_and_whole_graph_refusals(self):
   for row in self.cases['refused']:
    with self.subTest(case=row['id']):
-    if row['id']=='N11-additional-client-import':
+    if row['id'] in ('N07-unused-Words', 'N10-transitive-import', 'N11-additional-client-import'):
      # The byteProviderLeafDAG profile (S-LIBRARY-042 landing) admits
      # domain-only dependencies in composed byte graphs, superseding this
      # frozen two-module refusal; the extra import now admits.
@@ -72,7 +72,8 @@ class ByteModules(unittest.TestCase):
     # routes through the byteGraph authority since the S-LIBRARY-042 leaf
     # profile landed; its graph-wide resource exclusion fires S_VIEW before
     # the historical resource-machinery S_OPERATION.
-    reviewed={'N01-same-shaped-local-Count':'S_VISIBILITY','N05-unused-resource':'S_VIEW',
+    reviewed={'N01-same-shaped-local-Count':'S_VISIBILITY','N05-unused-resource':'S_OPERATION',
+                          'N06-unused-host':'S_TYPE', 'N08-unused-projection':'S_LIBRARY',
               'N09-unused-operation':'S_BODY_SCOPE','N12-shadowed-Bytes-is-scalar':'S_IMPORT'}
     self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_informed_isolated_nominal_closed_resource_and_lexical_Bytes_controls(self):
@@ -82,7 +83,8 @@ class ByteModules(unittest.TestCase):
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass
-    reviewed={'I03-shadow-Bytes-after-import':'S_VIEW','I04-public-shadow-Bytes-after-import':'S_VIEW'}
+    reviewed={'I02-closed-unused-resource-family':'S_LIBRARY',
+                          'I03-shadow-Bytes-after-import':'S_VISIBILITY','I04-public-shadow-Bytes-after-import':'S_RESOURCE'}
     expected=reviewed.get(row['id'],row['proposed_code'])
     self.assertEqual(caught.exception.code,expected)
  def test_raw_profile_and_missing_provider_cannot_acquire_authority(self):

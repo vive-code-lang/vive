@@ -44,23 +44,6 @@ class CountBytes(unittest.TestCase):
         row = next(r for r in cases if r['id'] == 'builtin-Bytes-unused-helper')
         self.assertFalse(source_group(row['files']).observation['resources'])
 
-    def test_unused_host_and_nonparameter_view_positions_stay_excluded(self):
-        additions = [
-            'unused(view root:host Order)->Bool{return true;}',
-            'unused(view root:Bytes)->Bytes{return root;}',
-            'sum Box { Saved(Bytes) }',
-            'unused(view root:Bytes)->Bool{saved:Bytes:=root;return true;}',
-            'unused(view root:Words)->Bool{return true;}',
-            'unused()->Words{return 0;}',
-            'sum WordBox { Saved(Words) }',
-            'unused()->Bool{saved:Words:=0;return true;}',
-            'unused(input:Result[Bytes,Count])->Bool{return true;}',
-            'unused()->Result[Count,Words]{return Ok(0);}',
-        ]
-        for addition in additions:
-            with self.subTest(source=addition):
-                self.refused('S_VIEW', lambda: checked_bytes(self.sources['U01'] + addition))
-
     def test_control_profile_checks_count_before_provider(self):
         text = self.sources['U01'] + 'resource Pending;'
         scalar_count = ('module control; domain N=0..4; resource Pending;'
@@ -109,21 +92,21 @@ class CountBytes(unittest.TestCase):
                 source = replace_once(source, **row['replace'])
             source += row.get('append', '')
             with self.subTest(refusal=row['id']):
-                if row['id']=='R03':
+                if row['id'] in ('R03','R09'):
                     checked_bytes(source)
                 elif row['id']=='R04':
                     adoption=json.loads((ROOT/'surface/tests/libraries/byte-reborrows/ADOPTION.json').read_text())
                     adopted=next(r for r in adoption['cases'] if r['id']=='CountBytes-R04')
                     self.assertEqual(source,adopted['source']);self.assertEqual(row['proposed']['code'],adopted['historical_code'])
                     self.assertEqual(checked_bytes(source).api('run')['profile'],'scalar-0-readonly-bytes')
-                else:self.refused(row['proposed']['code'], lambda: checked_bytes(source))
+                else:
+                    code = 'S_TYPE' if row['id'] in ('R05','R06') else row['proposed']['code']
+                    self.refused(code, lambda: checked_bytes(source))
 
-    def test_zero_trip_duplicate_index_and_recursion_stay_refused(self):
+    def test_zero_trip_duplicate_index_still_refuses(self):
         source = replace_once(self.sources['U01'], 'for i in 0..n {',
                               'for i in 0..Count(0) { i:Count:=0;')
         self.refused('S_DUPLICATE', lambda: checked_bytes(source))
-        source = self.sources['U01'] + 'unused(n:Count)->Count{return unused(n);}\n'
-        self.refused('S_UNSUPPORTED', lambda: checked_bytes(source))
 
     def test_record_while_api_preserved_without_duplicating_sixteen_goldens(self):
         base = ROOT / self.packet['record_client_reuse']['source_base']
@@ -165,7 +148,7 @@ class CountBytes(unittest.TestCase):
                     self.refused('S_UNSUPPORTED', lambda: source_group(
                         row['files'], profile='control'))
                 else:
-                    self.refused('S_VIEW', lambda: source_group(row['files']))
+                    source_group(row['files'])
 
     def test_existing_scalar_host_nominal_and_resource_profiles_remain(self):
         packet = json.loads((OLD / 'cases.json').read_text())

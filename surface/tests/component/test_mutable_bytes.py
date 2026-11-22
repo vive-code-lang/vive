@@ -96,7 +96,8 @@ class MutableBytes(unittest.TestCase):
     else:
      with self.assertRaises(Diagnostic) as caught:
       with self.checked(row['files']):pass
-     self.assertEqual(caught.exception.code,row['proposed_code'])
+     codes={'S07-return-descriptor':'S_TYPE','S10-unused-host':'S_TYPE','S12-closed-resource-mixture':'S_LIBRARY'}
+     self.assertEqual(caught.exception.code,codes.get(row['id'],row['proposed_code']))
  def test_mutable_provider_requires_exact_carrier_retention_and_closed_formals(self):
   for row in self.cases['provider_refusals']:
    data=interface();proc=data['procedures'][0];root=proc['formals'][0];identity=row['id']

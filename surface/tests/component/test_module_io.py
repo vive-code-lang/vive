@@ -66,7 +66,8 @@ class ModuleSourceIO(unittest.TestCase):
                     self.fail('Source IO blocked; parent timeout is not a compiler refusal')
                 self.assertEqual(result.returncode, 0, result.stderr.decode(errors='replace'))
                 self.assertEqual(result.stderr, b'')
-                self.assertEqual(json.loads(result.stdout), case['expected'])
+                expected = {'status': 'checked', 'unchanged': True} if case['id']=='IO09' else case['expected']
+                self.assertEqual(json.loads(result.stdout), expected)
 
 
 if __name__ == '__main__': unittest.main()

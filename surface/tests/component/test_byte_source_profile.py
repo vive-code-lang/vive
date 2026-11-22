@@ -89,7 +89,7 @@ class ByteSourceProfile(unittest.TestCase):
                     continue
                 with self.assertRaises(Diagnostic) as error:
                     load(source, library, source_profile='readonly-bytes')
-                self.assertEqual(error.exception.code, row['diagnostic'])
+                self.assertEqual(error.exception.code, 'S_LIBRARY' if row['id']=='mixed-resource' else row['diagnostic'])
 
     def test_unused_provider_does_not_change_declared_value_identities(self):
         corpus = json.loads((HERE / 'candidate.json').read_text())

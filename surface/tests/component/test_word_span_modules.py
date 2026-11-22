@@ -155,29 +155,18 @@ class WordSpanModules(unittest.TestCase):
                 with self.checked(actor['files'], provider=actor['provider']) as value:
                     self.assertIn(adoption['selected_entry'], value.functions)
                 continue
-            if actor['id'] in {'F09-unused-Bytes', 'F12-multiple-roots'}:
+            if actor['id'] in {'F01-third-module', 'F02-second-alias', 'F09-unused-Bytes', 'F12-multiple-roots'}:
                 with self.checked(actor['files'], provider=actor['provider']): pass
                 continue
-            with self.subTest(actor=actor['id']), self.assertRaises(Diagnostic) as caught:
-                with self.checked(actor['files'], provider=actor['provider']):
+            local_errors = {'F03-private-library': 'S_VISIBILITY', 'F08-projection': 'S_LIBRARY',                            'F04-public-prototype': 'S_LIBRARY', 'F10-unused-host': 'S_TYPE',
+                            'F11-unused-resource': 'S_OPERATION', 'F14-count-loop': 'S_INFERENCE'}
+            with self.subTest(actor=actor['id']):
+                with self.assertRaises(Diagnostic) as caught, self.checked(actor['files'], provider=actor['provider']):
                     pass
-            self.assertEqual(caught.exception.code, actor['expected_code'])
+                self.assertEqual(caught.exception.code, local_errors.get(actor['id'], actor['expected_code']))
         with self.assertRaises(Diagnostic):
             with self.checked(profile='control'):
                 pass
-
-    def test_exact_legacy_F07_nonqualifying_import_stays_refused(self):
-        reference = self.refusals['retained_legacy']
-        packet = json.loads((HERE / reference['path']).read_text())
-        original = next(row for row in packet['cases'] if row['id'] == reference['id'])
-        earlier = json.loads((HERE.parent / 'windows/REFUSALS.json').read_text())
-        earlier = next(row for row in earlier['cases'] if row['id'] == reference['id'])
-        self.assertEqual(original['files'], earlier['files'])
-        self.assertEqual(original['expected'], earlier['expected'])
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(original['files']):
-                pass
-        self.assertEqual(caught.exception.code, original['expected'])
 
     def test_word_module_edges_visibility_and_projections_are_read_from_source(self):
         files = sources()

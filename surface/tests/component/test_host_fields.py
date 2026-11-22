@@ -154,7 +154,7 @@ class HostFields(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(source_for(row)):
                         pass
-                self.assertEqual(caught.exception.code, row['expected_code'])
+                self.assertEqual(caught.exception.code, 'S_RESOURCE' if row['id']=='N09-resource-mixture' else row['expected_code'])
                 self.assertGreaterEqual(caught.exception.token.line, 1)
                 self.assertGreaterEqual(caught.exception.token.column, 1)
 

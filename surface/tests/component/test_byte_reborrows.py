@@ -108,13 +108,13 @@ class ByteReborrows(unittest.TestCase):
        self.assertTrue(crossing,'mutable caller did not cross a readonly Source helper frame')
  def test_readonly_helper_cannot_write_or_expose_escaping_descriptors(self):
   for row in self.cases['source_refusals']:
-   if row['id']=='S05-two-roots-one-function':
+   if row['id'] in ('S02-readonly-Result-prototype-remains-excluded','S05-two-roots-one-function'):
     with self.checked(row['source']):pass
     continue
    with self.subTest(case=row['id']):
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(row['source']):pass
-    reviewed={'S01-readonly-helper-to-mutable-call':'S_VIEW','S06-readonly-caller-to-edit-helper':'S_VIEW'}
+    reviewed={'S01-readonly-helper-to-mutable-call':'S_VIEW','S04-return-descriptor':'S_TYPE','S06-readonly-caller-to-edit-helper':'S_VIEW'}
     self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_fresh_writable_metadata_cannot_bind_readonly_prototype(self):
   for actor in self.cases['provider_admission_actors']:

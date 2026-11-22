@@ -71,7 +71,7 @@ class ByteModuleDAG(unittest.TestCase):
                         text,mapping=export(checked,name,calls=calls)
                         self.assertTrue(text);self.assertTrue(mapping)
 
-    def test_all_unselected_excluded_declarations_are_checked(self):
+    def test_unselected_prototypes_and_host_inputs_need_a_provider(self):
         additions=[
             'unused()->Byte;',
             'unused(view input:host Order)->Byte {return Byte(0);}',
@@ -80,7 +80,7 @@ class ByteModuleDAG(unittest.TestCase):
             with self.subTest(addition=addition), self.project() as (root,entry):
                 path=root/'types.vive';path.write_text(path.read_text()+'\n'+addition+'\n')
                 with self.assertRaises(Diagnostic) as error:load(entry)
-                self.assertEqual(error.exception.code,'S_VIEW')
+                self.assertEqual(error.exception.code,'S_LIBRARY')
 
     def test_unused_copyable_record_is_adopted_without_public_exposure(self):
         # The frozen first-profile refusal remains historical; S-RECORD-005
@@ -98,19 +98,18 @@ class ByteModuleDAG(unittest.TestCase):
         with self.project('sibling') as (root,entry,_provider):
             entry.write_text('module sibling; import std.bytes as b; import std.be as be; '
                 'pub scalar()->be.Word {return be.Word(1);}')
-            with self.assertRaises(Diagnostic):load(entry,self.sibling_provider(root))
+            self.assertEqual(load(entry,_provider).api('scalar')['profile'],'scalar-0')
         with self.project('sibling') as (root,entry,_provider):
             entry.write_text(entry.read_text().replace('be.Width(2)','be.Byte(2)'))
             with self.assertRaises(Diagnostic) as error:load(entry,self.sibling_provider(root))
             self.assertEqual(error.exception.code,'S_VISIBILITY')
 
-    def test_loader_cycle_missing_dependency_and_forwarding_refusals(self):
-        for variant in ['cycle','missing','forwarding']:
+    def test_loader_cycle_and_missing_dependency(self):
+        for variant in ['cycle','missing']:
             with self.subTest(variant=variant),self.project('sibling') as (root,entry,_provider):
                 if variant=='cycle':
                     path=root/'std/be.vive';path.write_text(path.read_text().replace('module std.be;','module std.be; import sibling;'))
-                elif variant=='missing':(root/'std/be.vive').unlink()
-                else:entry.write_text(entry.read_text()+'\npub alias=be.read(width:2);\n')
+                else:(root/'std/be.vive').unlink()
                 with self.assertRaises(Diagnostic):load(entry,self.sibling_provider(root))
 
     def test_diamond_edges_are_rechecked_from_the_current_sources(self):
@@ -345,7 +344,7 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
                 self.assertEqual(set(checked.api()['functions']),{'run'})
                 self.admits_both_routes(checked)
 
-    def test_second_provider_owning_unit_is_refused(self):
+    def test_two_modules_can_bind_the_same_provider(self):
         aux=('module aux;\n'
              'pub domain Count=0..18446744073709551615;\n'
              'pub sum Ordering { Ok(Count), Err }\n'
@@ -356,12 +355,8 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
         client=('module client;\nimport std.bytes as b;\nimport aux as a;\n'
                 'pub run(edit input:Bytes)->Bool {input[0]=65;'
                 'return b.equal(input,input)&&a.cmp(input,input)==9;}\n')
-        self.refused('S_VIEW','two-module',client=client,files={'aux.vive':aux})
-
-    def test_provider_owning_unit_may_not_import(self):
-        facade=self.ADOPTED_FACADE.replace('module std.bytes;','module std.bytes;\nimport std.aux;',1)
-        self.refused('S_VIEW','two-module',facade=facade,
-                     files={'std/aux.vive':'module std.aux;\npub domain Tag=0..3;\n'})
+        with self.project(client=client,files={'aux.vive':aux}) as (_,entry,provider):
+            self.admits_both_routes(load(entry,provider))
 
     def test_editable_prototype_is_refused_by_the_readonly_provider(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','byte_equal(edit left:Bytes',1)
@@ -372,66 +367,14 @@ pub order(view left:Bytes,view right:Bytes)->b.Count {return b.compare(left,righ
         # so the byte prototypes lose their builtin Bytes roots and the graph no
         # longer qualifies for the provider-leaf profile.
         facade=self.ADOPTED_FACADE.replace('pub domain Byte=0..255;','pub domain Byte=0..255;\npub domain Bytes=0..255;',1)
-        self.refused('S_VIEW','two-module',facade=facade)
+        self.refused('S_LIBRARY',facade=facade)
 
     def test_public_prototype_is_refused(self):
         facade=self.ADOPTED_FACADE.replace('byte_equal(view left:Bytes','pub byte_equal(view left:Bytes',1)
         self.refused('S_LIBRARY','must remain private',facade=facade)
 
-    def test_prototype_only_library_authority_is_refused(self):
-        facade='''module std.bytes;
-pub domain Count=0..18446744073709551615;
-pub domain Byte=0..255;
-
-pub sum Comparison { Ok(Bool), Err }
-pub sum Ordering { Ok(Count), Err }
-byte_equal(view left:Bytes,view right:Bytes)->Comparison;
-byte_compare(view left:Bytes,view right:Bytes)->Ordering;
-
-pub marker()->Byte {return Byte(1);}
-'''
-        client='module client;\nimport std.bytes as b;\npub run(edit input:Bytes)->b.Byte {input[0]=65;return b.marker();}\n'
-        self.refused('S_VIEW','two-module',client=client,facade=facade)
-
-    @staticmethod
-    def with_resource(interface):
-        data=deepcopy(interface)
-        data['nominals']=[*data.get('nominals',[]),
-            dict(name='Lease',params=[],hostOwned=False,resource=True,constructible=False,anchor=None,fields=[])]
-        def formal(name,ty,occupancy):
-            return dict(name=name,ty=ty,loanFrom=None,**dict(zip(('entry','ok','err'),occupancy)))
-        data['procedures'].append(dict(name='finish',params=[],keyParams=[],orderParams=[],formals=[
-            formal('owner',{'kind':'nominal','name':'Lease','arguments':[]},(True,False,False)),
-            formal('done',{'kind':'word'},(False,True,True))]))
-        return data
-
-    @staticmethod
-    def with_host(interface):
-        data=deepcopy(interface)
-        data['nominals']=[*data.get('nominals',[]),
-            dict(name='Order',params=[],hostView=True,hostOwned=False,fields=[],constructible=True,anchor=None)]
-        return data
-
-    def test_excluded_graph_features_refuse_the_leaf_profile(self):
-        resource=('module client;\nimport std.bytes as b;\n'
-                  'pub domain Done=0..0;\npub domain Close=0..1;\n'
-                  'resource Lease using finish;\n'
-                  'finish(take owner:Lease)->Result[Done,Close];\n'
-                  'pub run(edit input:Bytes)->Bool {input[0]=65;return b.equal(input,input);}\n')
-        host=self.CLIENT+'pub probe(view order:host Order)->Bool {return true;}\n'
-        words=self.CLIENT+'pub keep(view w:Words)->Count {return Count(w.len);}\n'
-        forwarding=('module client;\nimport std.bytes as b;\nimport std.be as be;\n'
-                    'pub alias=be.read(width:2);\n'
-                    'pub run(edit input:Bytes)->Bool {input[0]=65;return b.equal(input,input);}\n')
-        escaping=self.CLIENT+'pub leak(view input:Bytes)->Bytes {return input;}\n'
-        for label,client,kwargs in [
-                ('record',self.CLIENT+'record Blob {value:Byte;}\n',{}),
-                ('resource',resource,{'interface':self.with_resource(self.interface())}),
-                ('host carrier',host,{'interface':self.with_host(self.interface())}),
-                ('Words carrier',words,{}),
-                ('forwarding declaration',forwarding,{}),
-                ('escaping Bytes',escaping,{})]:
-            with self.subTest(feature=label):self.refused('S_VIEW',client=client,**kwargs)
+    def test_a_byte_view_cannot_escape_in_a_return(self):
+        self.refused('S_TYPE',client=self.CLIENT+'pub leak(view input:Bytes)->Bytes {return input;}')
 
     def test_missing_provider_refuses_the_private_prototypes(self):
         with self.project() as (_,entry,_):

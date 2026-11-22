@@ -24,19 +24,13 @@ class RecordByteRoots(unittest.TestCase):
             load(self.path)
         self.assertEqual(caught.exception.code, code)
 
-    def test_scalar_wrappers_emit_both_modes_and_records_stay_Source_only(self):
+    def test_records_and_scalar_wrappers_emit_both_modes(self):
         checked = load(self.path)
-        for entry in ['snapshot','prefix','window','argument','counted','nested','narrow','decode']:
+        for entry in ['snapshot','prefix','window','argument','counted','nested','narrow','decode','leak','inspect']:
             for shared in [False,True]:
                 text,mapping = export(checked, entry, calls='shared' if shared else 'inline')
                 self.assertTrue(text)
                 self.assertTrue(mapping)
-        for entry in ['leak','inspect']:
-            self.assertIn(entry,checked.api()['functions'])
-            for shared in [False,True]:
-                with self.assertRaises(Diagnostic) as caught:
-                    export(checked, entry, calls='shared' if shared else 'inline')
-                self.assertEqual(caught.exception.code,'S_ENTRY')
 
     def test_raw_prototypes_and_mixed_carriers_do_not_gain_permission(self):
         original = self.path.read_text()
@@ -45,10 +39,9 @@ class RecordByteRoots(unittest.TestCase):
                 'pub run(edit input:Bytes)->Byte {return Byte(0);}',source_profile='control')
         self.assertEqual(caught.exception.code,'S_VIEW')
         for addition in ['unused()->Word;',
-                'unused(view input:Words)->Word {return Word(0);}',
                 'unused(view input:host Order)->Word {return Word(0);}']:
             with self.subTest(addition=addition):
-                self.reject(original+'\n'+addition, 'S_VIEW')
+                self.reject(original+'\n'+addition, 'S_LIBRARY')
 
     def test_view_fields_and_cycles_still_refuse(self):
         original=self.path.read_text()
@@ -72,7 +65,7 @@ class RecordByteRoots(unittest.TestCase):
         (self.root/'library.vive').write_text(module+'\nunused()->Word;')
         with self.assertRaises(Diagnostic) as caught:
             load(self.path)
-        self.assertEqual(caught.exception.code,'S_VIEW')
+        self.assertEqual(caught.exception.code,'S_LIBRARY')
 
     def test_record_inventory_tracks_actual_unused_declarations(self):
         original = self.path.read_text()

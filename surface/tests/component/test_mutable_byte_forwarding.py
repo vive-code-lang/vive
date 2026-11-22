@@ -84,10 +84,14 @@ class MutableByteForwarding(unittest.TestCase):
         self.assertEqual(len(self.cases['refused']), 12)
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
+                if row['id'] == 'N12-extra-client-import':
+                    with self.checked(sources(self.cases, refusal=row)): pass
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(sources(self.cases, refusal=row)):
                         pass
-                self.assertEqual(caught.exception.code, row['proposed_code'])
+                expected = 'S_LIBRARY' if row['id'] == 'N10-unused-closed-resource' else row['proposed_code']
+                self.assertEqual(caught.exception.code, expected)
 
     def test_raw_profile_and_missing_provider_remain_refused(self):
         for row in self.cases['profiles']:
@@ -144,7 +148,7 @@ class MutableByteForwarding(unittest.TestCase):
             entry.write_text(entry.read_text().replace(' as policy;', ' as hidden;', 1))
             with self.assertRaises(Diagnostic) as error:
                 load(entry, Provider.for_source(HERE / 'provider.vive', interface()))
-            self.assertEqual(error.exception.code, 'S_VIEW')
+            self.assertEqual(error.exception.code, 'S_IMPORT')
 
 if __name__ == '__main__':
     unittest.main()

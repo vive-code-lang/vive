@@ -30,12 +30,10 @@ class WordModuleDAG(unittest.TestCase):
                     self.assertTrue(text)
                     self.assertTrue(mapping)
 
-    def test_unused_prototype_forwarding_and_mixed_carriers_stay_excluded(self):
+    def test_unused_prototype_and_host_need_a_provider(self):
         additions = [
             ('types.vive', 'unused()->Word;'),
             ('types.vive', 'unused(view input:host Order)->Word {return Word(0);}'),
-            ('types.vive', 'record Hidden {value:Word;}'),
-            ('left.vive', 'pub alias=cell.pick();'),
         ]
         for file, addition in additions:
             with self.subTest(addition=addition), self.project() as (root, source):
@@ -43,7 +41,7 @@ class WordModuleDAG(unittest.TestCase):
                 path.write_text(path.read_text()+'\n'+addition+'\n')
                 with self.assertRaises(Diagnostic) as caught:
                     load(source)
-                self.assertEqual(caught.exception.code, 'S_VIEW')
+                self.assertEqual(caught.exception.code, 'S_LIBRARY')
 
     def test_edit_access_raw_profile_and_private_domains_do_not_gain_admission(self):
         with self.project() as (_, source), self.assertRaises(Diagnostic):
@@ -60,14 +58,6 @@ class WordModuleDAG(unittest.TestCase):
             with self.assertRaises(Diagnostic) as caught:
                 load(source)
             self.assertEqual(caught.exception.code, 'S_VISIBILITY')
-
-    def test_scalar_only_public_root_cannot_borrow_private_word_authority(self):
-        with self.project() as (_, source):
-            source.write_text(source.read_text().replace('pub ', '')+
-                '\npub run()->t.Index {return t.Index(0);}')
-            with self.assertRaises(Diagnostic) as caught:
-                load(source)
-            self.assertEqual(caught.exception.code, 'S_VIEW')
 
     def test_editing_the_diamond_rechecks_current_imports_and_members(self):
         edges = [

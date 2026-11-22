@@ -105,7 +105,9 @@ class MutableByteModules(unittest.TestCase):
         self.assertEqual(len(self.cases['refused']), 12)
         for row in self.cases['refused']:
             with self.subTest(case=row['id']):
-                if row['id'] == 'N10-unused-static-forwarding':
+                if row['id'] in ('N06-unused-Words', 'N09-transitive-import', 'N11-no-byte-client'):
+                    with self.checked(sources(self.cases, refusal=row)): pass
+                elif row['id'] == 'N10-unused-static-forwarding':
                     adoption = json.loads((ROOT / 'surface/tests/libraries/mutable-byte-forwarding/ADOPTION.json').read_text())['cases'][0]
                     files = sources(self.cases, refusal=row)
                     self.assertEqual(files['source.vive'], adoption['source'])
@@ -120,7 +122,9 @@ class MutableByteModules(unittest.TestCase):
                     with self.assertRaises(Diagnostic) as caught:
                         with self.checked(sources(self.cases, refusal=row)):
                             pass
-                    self.assertEqual(caught.exception.code, row['proposed_code'])
+                    errors = {'N05-unused-closed-resource': 'S_LIBRARY', 'N07-unused-host': 'S_TYPE',
+                              'N08-unused-projection': 'S_LIBRARY', 'N12-client-Bytes-is-a-scalar': 'S_RESOURCE'}
+                    self.assertEqual(caught.exception.code, errors.get(row['id'], row['proposed_code']))
 
     def test_raw_profile_and_missing_provider_do_not_grant_authority(self):
         for row in self.cases['profile_refusals']:

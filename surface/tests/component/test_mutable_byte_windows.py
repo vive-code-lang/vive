@@ -131,7 +131,7 @@ class MutableByteWindows(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(row['source']):
                         pass
-                self.assertEqual(caught.exception.code, row['proposed_code'])
+                self.assertEqual(caught.exception.code, 'S_TYPE' if row['id']=='R02-returned-window' else row['proposed_code'])
 
     def test_context_keeps_mutable_roles_and_closed_helper_dependencies(self):
         with self.checked() as checked:

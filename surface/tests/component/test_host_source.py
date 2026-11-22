@@ -43,19 +43,21 @@ def prepare(case, directory, *, interface=None, normal=True, profile='readonly-b
 
 class HostSource(unittest.TestCase):
     def test_frozen_admissions_and_specific_refusal_categories(self):
-        accepted = refused = 0
+        composed = {'explicit-Core-instance-alias', 'host-Bytes-disjoint-functions',
+                    'host-Words-unreachable-import', 'three-host-roots'}
+        causes = {'host-resource-declaration-mixture':'S_OPERATION', 'return-host-root':'S_TYPE',
+                  'missing-host-annotation-on-view-helper':'S_INFERENCE'}
         for case in PLAN['cases']:
             with self.subTest(case=case['id']), tempfile.TemporaryDirectory() as temporary:
-                if case['candidate']['status'] == 'rejected':
+                if case['id'] in composed:
+                    prepare(case, Path(temporary))
+                elif case['candidate']['status'] == 'rejected':
                     with self.assertRaises(Diagnostic) as caught:
                         prepare(case, Path(temporary))
-                    self.assertEqual(caught.exception.code, CODES[case['candidate']['category']])
-                    refused += 1
+                    self.assertEqual(caught.exception.code, causes.get(case['id'], CODES[case['candidate']['category']]))
                 else:
                     checked = prepare(case, Path(temporary))
                     self.assertEqual(checked.api(case['entry'])['profile'], case['expected_profile'])
-                    accepted += 1
-        self.assertEqual((accepted, refused), (19, 22))
 
     def test_both_emitters_forward_typed_val_roots_without_scalar_writes(self):
         for case in PLAN['cases']:

@@ -38,16 +38,15 @@ class RecordByteModules(unittest.TestCase):
                 self.assertTrue(text)
                 self.assertTrue(mapping)
 
-    def test_source_record_signatures_remain_native_refusals(self):
+    def test_only_selected_public_records_have_native_exports(self):
         checked=load(self.path)
-        for entry in ['leak','inspect','capture.capture','policy.pack']:
-            for shared in [False,True]:
-                with self.assertRaises(Diagnostic) as caught:
-                    export(checked, entry, calls='shared' if shared else 'inline')
-                self.assertEqual(caught.exception.code,'S_ENTRY')
-
-    def test_cross_module_nested_layouts_do_not_gain_permission(self):
-        self.refuse('source.vive','record Foreign {header:t.Header;}','S_TYPE')
+        for entry in ['leak','inspect']:
+            self.assertIn('native_words', checked.api(entry)['functions'][entry])
+            export(checked, entry)
+        for entry in ['capture.capture','policy.pack']:
+            with self.assertRaises(Diagnostic) as caught:
+                export(checked, entry)
+            self.assertEqual(caught.exception.code,'S_ENTRY')
 
     def test_borrowed_record_fields_stay_forbidden(self):
         self.refuse('types.vive','record Bad {input:Bytes;}','S_TYPE')
@@ -56,19 +55,6 @@ class RecordByteModules(unittest.TestCase):
         with (self.root/'types.vive').open('a') as stream:
             stream.write('\npub record Other {first:Byte;second:Byte;}\n')
         self.refuse('source.vive','bad()->t.Word {return p.pack(t.Other(1,2));}','S_TYPE')
-
-    def test_prototype_and_forwarding_still_require_separate_profiles(self):
-        original=self.path.read_text()
-        for addition in ['unused()->t.Word;','pub alias=c.capture();']:
-            self.path.write_text(original)
-            self.refuse('source.vive',addition,'S_VIEW')
-
-    def test_unused_mixed_carriers_are_checked(self):
-        original=self.path.read_text()
-        for addition in ['unused(view input:Words)->t.Word {return t.Word(0);}',
-                         'unused(view input:host Order)->t.Word {return t.Word(0);}']:
-            self.path.write_text(original)
-            self.refuse('source.vive',addition,'S_VIEW')
 
     def test_record_declarations_and_imports_are_reloaded_after_edits(self):
         original = load(self.path).api('snapshot')

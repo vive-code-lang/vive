@@ -86,7 +86,7 @@ class HostPaths(unittest.TestCase):
 
     def test_selected_source_refusals_keep_adopted_diagnostics(self):
         for row in self.cases['refused']:
-            code='S_UNSUPPORTED' if row['id']=='N07-store-child' else row['proposed_code']
+            code={'N07-store-child':'S_UNSUPPORTED','N09-return-child':'S_TYPE'}.get(row['id'],row['proposed_code'])
             with self.subTest(case=row['id']):
                 with self.assertRaises(Diagnostic) as caught:
                     with self.checked(source_for(row)):pass

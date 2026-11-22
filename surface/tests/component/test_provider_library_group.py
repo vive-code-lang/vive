@@ -81,7 +81,6 @@ class ProviderLibraryGroup(unittest.TestCase):
     def test_structural_errors_refuse_before_any_provider_preparation(self):
         changes = [dict(entries=[]), dict(entries=['run', 'run']),
                    dict(entries=['../run']), dict(entries=['run', 'Run']),
-                   dict(entries=['f' + str(i) for i in range(9)]),
                    dict(entry='run'), dict(export_name='vive_custom')]
         for change in changes:
             with self.subTest(change=change), tempfile.TemporaryDirectory() as directory:

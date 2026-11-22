@@ -37,9 +37,8 @@ class CountWords(unittest.TestCase):
                 export(checked, entry)
                 export(checked, entry, calls='shared')
 
-    def test_unused_mixed_carriers_records_and_prototypes_remain_excluded(self):
+    def test_word_view_modes_and_storage_are_checked_with_counts(self):
         additions = [
-            'record Box { value:N; }',
             'unused(view input:Words)->Words{return input;}',
             'sum Box { Saved(Words) }',
             'unused(view input:Words)->Bool{saved:Words:=input;return true;}',
@@ -52,8 +51,7 @@ class CountWords(unittest.TestCase):
         with self.project() as (root, source):
             leaf = root / 'types.vive'
             leaf.write_text(leaf.read_text()+'record Box { value:Count; }')
-            with self.assertRaises(Diagnostic):
-                load(source)
+            load(source)
 
     def test_unused_count_and_word_functions_share_the_gate(self):
         text = '''module separate;pub domain N=0..7;

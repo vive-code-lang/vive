@@ -59,7 +59,9 @@ class ByteForwarding(unittest.TestCase):
  def test_frozen_binding_visibility_mode_and_graph_refusals(self):
   for row in self.cases['refused']:
    with self.subTest(case=row['id']):
-    if row['id']=='N12-edit-target':
+    if row['id'] in ('N14-extra-import', 'N16-unused-Words'):
+     with self.checked(files_for(self.cases,row)):pass
+    elif row['id']=='N12-edit-target':
      adoption=json.loads((ROOT/'surface/tests/libraries/mutable-byte-forwarding/ADOPTION.json').read_text())
      adopted=next(item for item in adoption['cases'] if item['id']=='readonly-forwarding-N12-edit-target')
      files=files_for(self.cases,row)
@@ -68,7 +70,7 @@ class ByteForwarding(unittest.TestCase):
     else:
      with self.assertRaises(Diagnostic) as caught:
       with self.checked(files_for(self.cases,row)):pass
-     reviewed={'N13-take-target':'S_VIEW'}
+     reviewed={'N13-take-target':'S_VIEW', 'N15-closed-unused-resource':'S_LIBRARY'}
      self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_raw_profile_and_missing_provider_remain_refused(self):
   for row in self.cases['profiles']:
@@ -95,19 +97,15 @@ class ByteForwarding(unittest.TestCase):
     with self.assertRaises(edit.EditError) as caught:action()
     self.assertEqual(caught.exception.code,'E_ENTRY')
    self.assertEqual({name:(root/name).read_bytes() for name in initial},initial)
- def test_no_count_forwarding_remains_outside_this_slice(self):
-  # Informed boundary control: a legal explicit byte wrapper need not contain
-  # count syntax; the new static profile deliberately still requires it.
+ def test_no_count_forwarding_has_the_explicit_signature(self):
   files={'source.vive': 'module client; import crc32_bytes as crc; pub sized = crc.sized();',
    'crc32_bytes.vive': ('module crc32_bytes; pub domain Count=0..4294967295; '
     'pub sum Size {Err,Ok(Count)} read_size(view input:Bytes)->Size; '
     'pub sized(view input:Bytes)->Size {return read_size(input);}')}
   explicit=dict(files,**{'source.vive': 'module client; import crc32_bytes as crc; '
    'pub sized(view input:Bytes)->crc.Size {return crc.sized(input);}'})
-  with self.checked(explicit):pass
-  with self.assertRaises(Diagnostic) as caught:
-   with self.checked(files):pass
-  self.assertEqual(caught.exception.code,'S_VIEW')
+  with self.checked(explicit) as direct, self.checked(files) as alias:
+   self.assertEqual(alias.api('sized'),direct.api('sized'))
  def test_forwarding_rechecks_visibility_imports_and_bound_formals(self):
   edits=[
    ('private target','crc32_bytes.vive','pub window(','window(','S_VISIBILITY'),

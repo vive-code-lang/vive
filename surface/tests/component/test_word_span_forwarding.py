@@ -134,7 +134,7 @@ class WordSpanForwarding(unittest.TestCase):
                 self.assertEqual(parsed[entry]['body']['kind'], 'statements')
                 self.assertTrue(value.functions[entry]['calls'])
 
-    def test_all_fifteen_source_policies_keep_preexecution_diagnostic_forecasts(self):
+    def test_forwarding_actors_follow_lexical_and_parameter_contracts(self):
         policy = {row['id'].split('-', 1)[0] for row in self.refusals['source']}
         self.assertEqual(len(policy), 15)
         self.assertEqual({row['policy_id'] for row in self.actors}, policy)
@@ -144,7 +144,7 @@ class WordSpanForwarding(unittest.TestCase):
                 with self.assertRaises(Diagnostic) as caught, self.checked(files=actor['files'], provider=actor['provider']): pass
                 self.assertEqual(caught.exception.code, 'S_ARITY')
                 continue
-            if actor['id'] == 'R12-unused-Bytes':
+            if actor['id'] in {'R11-third-module', 'R11-extra-alias', 'R12-unused-Bytes'}:
                 with self.checked(files=actor['files'], provider=actor['provider']): pass
                 continue
             if actor['id'] == 'R10-unused-window':
@@ -154,9 +154,11 @@ class WordSpanForwarding(unittest.TestCase):
                 with self.checked(files=actor['files'], provider=actor['provider']):
                     pass
                 continue
+            local_errors = {'R02-prototype-target': 'S_LIBRARY', 'R12-unused-host': 'S_TYPE',
+                            'R12-unused-resource': 'S_OPERATION', 'R14-count-loop': 'S_INFERENCE'}
             with self.subTest(actor=actor['id']):
                 self.rejected(actor['id'], lambda actor=actor: self.check_rejection(
-                    files=actor['files'], provider=actor['provider']), actor['expected_code'])
+                    files=actor['files'], provider=actor['provider']), local_errors.get(actor['id'], actor['expected_code']))
         self.rejected('raw-profile', lambda: self.check_rejection(profile='control'))
 
     def test_existing_Bytes_aliases_and_exact_window_forwarding_adoption(self):
@@ -193,7 +195,7 @@ class WordSpanForwarding(unittest.TestCase):
             (client, imported, 'import word_forward_library as old;', None),
             (library, 'module word_forward_library;', 'module word_forward_library; import word_forward_library;', 'S_IMPORT'),
             (library, 'pub read_helper(', 'read_helper(', 'S_VISIBILITY'),
-            (library, '{ return read_at(words,index); }', ';', 'S_FORWARD'),
+            (library, '{ return read_at(words,index); }', ';', 'S_LIBRARY'),
             (library, 'pub read_helper(view words:Words,index:Index)->Read { return read_at(words,index); }',
                       'pub read_helper = read_order();', None),
             (library, 'read_helper(view words:Words', 'read_helper(edit words:Words', 'S_VIEW'),

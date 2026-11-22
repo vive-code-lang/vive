@@ -97,7 +97,7 @@ pub run(value:host.N)->host.Reply { return host.choose(value); }
     def test_imported_host_nodes_require_provider_and_forbid_stored_types(self):
         forms = [
             ('pub run(view input:host Order)->Bool { return true; }', 'S_LIBRARY'),
-            ('pub run()->host Order { return true; }', 'S_UNSUPPORTED'),
+            ('pub run()->host Order { return true; }', 'S_TYPE'),
             ('sum Held { Empty, Borrowed(host Order) } pub run()->Bool { return true; }', 'S_UNSUPPORTED'),
         ]
         with tempfile.TemporaryDirectory() as temporary:
