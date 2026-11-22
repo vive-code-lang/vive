@@ -68,7 +68,11 @@ class ByteModules(unittest.TestCase):
      continue
     with self.assertRaises(Diagnostic) as caught:
      with self.checked(files_for(self.cases,row)):pass
-    reviewed={'N01-same-shaped-local-Count':'S_VISIBILITY','N05-unused-resource':'S_OPERATION',
+    # N05's vendored crc32_bytes carries private prototypes, so the graph
+    # routes through the byteGraph authority since the S-LIBRARY-042 leaf
+    # profile landed; its graph-wide resource exclusion fires S_VIEW before
+    # the historical resource-machinery S_OPERATION.
+    reviewed={'N01-same-shaped-local-Count':'S_VISIBILITY','N05-unused-resource':'S_VIEW',
               'N09-unused-operation':'S_BODY_SCOPE','N12-shadowed-Bytes-is-scalar':'S_IMPORT'}
     self.assertEqual(caught.exception.code,reviewed.get(row['id'],row['proposed_code']))
  def test_informed_isolated_nominal_closed_resource_and_lexical_Bytes_controls(self):

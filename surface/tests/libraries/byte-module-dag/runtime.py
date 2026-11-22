@@ -102,9 +102,10 @@ try:
         if family=='sibling':
             (project/'std').mkdir()
             for name in ['bytes','be']:
-                if name in superseded:
+                pinned = [key for key in superseded if key.endswith('/'+name+'.vive')]
+                if pinned:
                     (project/'std'/(name+'.vive')).write_text(
-                        subprocess.check_output(['git','show',superseded[name]+':surface/std/'+name+'.vive'],cwd=ROOT))
+                        subprocess.check_output(['git','show',superseded[pinned[0]]+':surface/std/'+name+'.vive'],cwd=ROOT,text=True))
                 else:
                     shutil.copy2(captured/'surface/std'/(name+'.vive'),project/'std'/(name+'.vive'))
             source=project/'sibling.vive';shutil.copy2(fixture/'sibling.vive',source)

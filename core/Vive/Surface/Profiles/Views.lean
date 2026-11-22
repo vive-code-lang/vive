@@ -186,9 +186,17 @@ def viewGraph (g : Graph) : Except String Unit := do
       else if site.1.projections || !site.1.source.imports.isEmpty then
         site.1.fail site.2 "S_VIEW" "Words windows require complete standalone module authority"
   for u in g.units do
+    -- Both readonly and editable byte graphs route through the byte graph
+    -- authority; a readonly-only composition previously bypassed it. Readonly
+    -- graphs take only the authority gate: the mutable-byte exclusions keep
+    -- their historical downstream diagnostics.
     if let some s := u.functions.findSome? (fun f => (u.roots "Bytes" f).findSome?
-        fun p => if p.mode == .edit then some p.name.toSite else none) then
-      checkMutable g (u,s)
+        fun _p => some f.decl.name.toSite) then
+      let editable := g.units.any fun v => v.functions.any fun f =>
+        (v.roots "Bytes" f).any (·.mode == .edit)
+      let providerPrototypes := g.units.any fun v => v.functions.any fun f => f.external
+      if editable then checkMutable g (u,s)
+      else if providerPrototypes then byteGraph g (u,s)
       break
 
 /-- Validate signatures after feature composition, so a graph that carries
