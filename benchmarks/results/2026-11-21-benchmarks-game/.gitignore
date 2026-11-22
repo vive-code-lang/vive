@@ -1,0 +1,21 @@
+# evidence-2026-11-05/benchmarks-game-20261121.tar.gz
+/m5/attribution.csv
+/m5/drop.csv
+/m5/experiments.csv
+/m5/observations.csv
+/m5/orbits.csv
+/variants/cpp-copy.diff
+/variants/cpp-hash.diff
+/variants/cpp-wide.diff
+/variants/fixed-array.diff
+/variants/limb-math.diff
+/variants/matrix-index.diff
+/variants/packed-key.diff
+/variants/static-rows.diff
+/variants/two-lookups.diff
+/xeon/attribution.csv
+/xeon/drop.csv
+/xeon/experiments.csv
+/xeon/observations.csv
+/xeon/orbits.csv
+# end

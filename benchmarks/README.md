@@ -44,7 +44,7 @@ The maintained selection also exposes studies with compiler, allocation, applica
 ./benchmarks/bench study STUDY -- --help
 ```
 
-The [Benchmarks Game examples](../examples/benchmarks-game/README.md) cover ten native Vive programs. Run `./benchmarks/bench study benchmarks-game` for small offline checks. Add `-- --compare --official --full` to check published samples and measure Vive alongside Clang C++ and Rust at the full input sizes.
+The [Benchmarks Game examples](../examples/benchmarks-game/README.md) cover ten native Vive programs. Run `./benchmarks/bench study benchmarks-game` for small offline checks. Add `-- --compare --official --full` to check published samples and measure Vive alongside Clang C++ and Rust at the full input sizes. See the [M5 and Xeon results](results/2026-11-21-benchmarks-game/README.md).
 
 The [durable KV study](studies/durable_kv/README.md) compares a native Vive service with Clang C++ and Rust on the same wire and journal formats. See the [M5 and Xeon results](results/2026-11-22-cpu/README.md) for server latency, build time, memory and FFmpeg throughput.
 

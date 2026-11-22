@@ -4270,5 +4270,14 @@
       "bytes": 4805481,
       "source_revision": "9de19a16cd7eaa270c5c686d121444636a43d8c3"
     }
+  ],
+  "benchmarks-game-20261121": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "benchmarks-game-20261121.tar.gz",
+      "directory": "benchmarks/results/2026-11-21-benchmarks-game",
+      "bytes": 43365,
+      "source_revision": "0301ce5e0b94323555785568e10065b6b0ae7911"
+    }
   ]
 }
