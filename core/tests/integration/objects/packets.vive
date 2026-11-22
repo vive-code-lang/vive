@@ -1,0 +1,61 @@
+import ../../../std/box.vive
+type Samples = array<i16,3>
+record Packet repr C align 32 tag:range<0,5> values:Samples serial:u32 derive copy forget
+
+fn sample(p:ref<Packet>, index:word) -> value:i16 = p.values[index]
+fn lookup(packets:slice<Packet>, row:word, index:word) -> result:i16
+  let packet:ref<Packet>
+  slice.get packet packets row ?
+  return packet.values[index]
+
+fn make(x:i16) -> packet:Packet
+  let one two three:i16, samples:Samples
+  one = x
+  two = x + 1
+  three = x + 2
+  pack samples one two three
+  samples[1] = 42
+  return Packet(3, move samples, 12345678)
+
+proc read_first<T> in items:ref<array<T,3>> value?:T ok = value err =
+  locals view:slice<T> first:ref<T>
+  slice.open view items 0 3 ?
+  slice.get first view 0 ?
+  dup value first
+  return ok
+end
+
+proc roundtrip in x:i16 result?:i16 ok = result err =
+  locals p:Packet boxed:Box<Packet> other:Box<Packet> root:ref<Box<Packet>> view:ref<Packet> fields:ref<Samples>
+  call make x p ?
+  call box_new p boxed else failed
+  move boxed other
+  ref.local root other
+  call box_ref root view else close
+  ref.field fields view values
+  call read_first fields result else close
+  drop other
+  return ok
+close:
+  drop other
+  return err
+failed:
+  drop p
+  return err
+end
+
+proc reserve in x:i16 count:word result?:i16 ok = result err =
+  locals s:slots<Packet> p:Packet q:ref<Packet>
+  call make x p ?
+  slots.init s 1 ?
+  slots.put s 0 p else failed
+  slots.reserve s count else inspect
+inspect:
+  slots.borrow q s 0 else failed
+  call sample q 0 result else failed
+  drop s
+  return ok
+failed:
+  drop s
+  return err
+end

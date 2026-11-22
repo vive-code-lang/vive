@@ -338,12 +338,12 @@ private def constructorType? (shapes : RecordShapes) (types : TypeNames) (name :
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
       if let some shape := shapes[record]? then
         if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias && types.resolve name == record then
+        if shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias && shape.indexed.isNone && types.resolve name == record then
           return (ty,none)
   let name := types.resolve name
   let .ok (record,_) := Core.typeApplication name | none
   let shape ← shapes[record]?
-  guard (shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias)
+  guard (shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias && shape.indexed.isNone)
   return (name,none)
 
 /-- Resolve the source of a transfer. Moving a sole field consumes its
@@ -381,6 +381,9 @@ partial def bindingType (e : Expr) : Compile String := do
   | .field .. =>
     if let some ty ← fieldType? e then
       if ← isFixedInteger ty then return ty
+  | .index base .. =>
+    if let some ty ← fieldType? base then
+      if let some (_,elem) := (← get).shapes.indexed? ty then return elem
   | .binary op x y =>
     if (comparison? op.text).isNone then
       let ty ← bindingType x
@@ -590,6 +593,17 @@ mutual
         emit field.toSite ["drop",view]
       return r
     | .index base s idx =>
+      if let some ty ← fieldType? base then
+        if let some (kind,elem) := (← get).shapes.indexed? ty then
+          let place ← resolvePlace (s.token "[") base
+          let root ← if place.fields.isEmpty then pure place.root else borrowValue (s.token "[") base none
+          let out ← match dest with | some d => pure d | none => freshSlot elem
+          let cell ← freshSlot ("ref<" ++ elem ++ ">")
+          emit s [if kind == "buffer" then "buffer.borrow" else kind ++ ".get",cell,root,← word idx,"?"]
+          emit s ["dup",out,cell]
+          emit s ["drop",cell]
+          if root != place.root then emit s ["drop",root]
+          return out
       let r ← resultPlace dest
       match base with
       | .name t =>
@@ -921,6 +935,18 @@ def fieldSequence : Compile Unit := do
     mutability and carrier checking for the selected byte layout. -/
 def store : Compile Unit := do
   let t ← name
+  let ty := (← placeType t.text).getD "word"
+  if let some (kind,elem) := (← get).shapes.indexed? ty then
+    let root ← writablePlace t
+    expect "["
+    let idx ← operand
+    expect "]"; discard <| accept "?"; expect "="
+    let tmp ← freshSlot elem
+    expressionInto tmp
+    expect ";"
+    emit t.toSite [kind ++ ".exchange",root,idx,tmp,"?"]
+    emit t.toSite ["clear",tmp]
+    return
   let (root,carrier) ← viewRoot t
   let layout ← if ← accept "." then some <$> name else pure none
   let endian ← if layout.isSome && (← accept "(") then do

@@ -119,6 +119,7 @@ def readLength (slots : Slots) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
   | .owner _ cells | .reference (.owner _ cells) => return cells.size
   | .span cells => return cells.size
+  | .record xs | .reference (.record xs) => return xs.length
   | .slice _ start stop => return stop - start
   | .byteView view => return view.length
   | .buffer _ cells | .reference (.buffer _ cells) => return cells.size
@@ -507,6 +508,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     return ⟨true, slots.set! dst (.some (.span view)), mem⟩
   | .openSlice dst source start count => do
     let cells ← match ← liveAt slots source with
+      | .record fields | .reference (.record fields) => pure fields.toArray.toSubarray
       | .buffer _ values | .reference (.buffer _ values) => pure values.toSubarray
       | .compact _ cursor | .reference (.compact _ cursor) => pure cursor.pending.toArray.toSubarray
       | .slice values lo hi => pure (values.toSubarray lo hi)
@@ -548,6 +550,7 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with
+      | .record fields | .reference (.record fields) => pure fields[i]?
       | .buffer _ cells | .reference (.buffer _ cells) => pure cells[i]?
       | .slice cells lo hi => pure (cells.toSubarray lo hi)[i]?
       | .indexed _ cells | .reference (.indexed _ cells) => pure (cells[i]?.join)
@@ -591,6 +594,11 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let some v := live.back? | return ⟨false, slots, mem⟩
     return ⟨true, (slots.set! buf (.some (.buffer cap live.pop))).set! elem v, mem⟩
   | .exchange buf index elem => do
+    if let .record fields ← liveAt slots buf then
+      let i := (← readArg slots index).toNat
+      let some old := fields[i]? | return ⟨false,slots,mem⟩
+      let updated := fields.set i (← liveAt slots elem)
+      return ⟨true, (slots.set! buf (.some (.record updated))).set! elem old, mem⟩
     let (cap, live) ← readBuffer slots buf
     let i := (← readArg slots index).toNat
     let some (updated, old) := IndexedBuffer.exchange live i (← liveAt slots elem) | return ⟨false, slots, mem⟩

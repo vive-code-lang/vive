@@ -64,6 +64,8 @@ structure Nominal where
   uses : List String := []
   /-- Borrowed host-view declaration; distinct from opaque host ownership. -/
   hostView : Bool := false
+  reprC : Bool := false
+  alignment : Option Nat := none
   deriving Repr
 
 structure Interface where

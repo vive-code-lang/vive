@@ -4,6 +4,7 @@ import Vive.SourceSlots
 namespace Vive.Core
 
 inductive TypeExpr where
+  | array (count : Nat) (elem : TypeExpr)
   | integer (d : IntDomain)
   | app (name : String) (args : List TypeExpr)
   deriving Inhabited
@@ -48,12 +49,18 @@ private def parseExpr : Nat → String → Result TypeExpr
   | 0, _ => throw "invalid type expression"
   | fuel + 1, source => do
     let (name, args) ← typeApplication source
+    if name == "array" then
+      let [elem,size] := args | throw "expected array<type,count>"
+      let some n := size.toNat? | throw "array length must be a positive integer"
+      if n == 0 then throw "array length must be a positive integer"
+      return .array n (← parseExpr fuel elem)
     if name == "range" && !args.isEmpty then return .integer (← IntDomain.parseRange args)
     return .app name (← args.mapM (parseExpr fuel))
 
 private def expr (s : String) := parseExpr (s.length + 1) s
 
 private partial def TypeExpr.render : TypeExpr → String
+  | .array n elem => s!"array<{elem.render},{n}>"
   | .integer d => d.spelling
   | .app n [] => n
   | .app n args => n ++ "<" ++ String.intercalate "," (args.map TypeExpr.render) ++ ">"
@@ -71,7 +78,7 @@ private def builtinAtom : String → Option Ty
   | "bytes" => some .bytes | "mutbytes" => some .mutbytes
   | n => (IntRep.ofName? n).map fun r => .integer (.full r)
 
-def reservedTypeName (name : String) := (builtinAtom name).isSome || ["range", "buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
+def reservedTypeName (name : String) := (builtinAtom name).isSome || ["array","range", "buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
 
 /-- The source name, type parameters and procedure-only bounds from a header. -/
 structure ProcedureName where
@@ -136,6 +143,7 @@ private def sliceType : Ty → Ty
 private partial def instantiate (bindings : List (String × Ty)) : Ty → Ty
   | .var n => (bindings.lookup n).getD (.var n)
   | .named n args => .named n (args.map (instantiate bindings))
+  | .array n e => .array n (instantiate bindings e)
   | .buf e => .buf (instantiate bindings e)
   | .slots e => .slots (instantiate bindings e)
   | .compact e => .compact (instantiate bindings e)
@@ -168,6 +176,7 @@ private def resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : St
   return .named n ts
 
 private partial def TypeScope.resolveExpr (scope : TypeScope) (bound : List (String × Ty)) : TypeExpr → Result Ty
+  | .array n elem => return .array n (← scope.resolveExpr bound elem)
   | .integer d => pure (.ofIntDomain d)
   | .app n args => do resolveApp scope bound n (← args.mapM (scope.resolveExpr bound))
 
@@ -200,6 +209,9 @@ where
     return {scope with aliases := scope.aliases.insert a.name (a.params,body)}
   bodyAt (decls : Std.HashMap String Alias) (active : Std.HashSet String) (bound : List (String × Ty))
       (node : TypeExpr) (scope : TypeScope) : Result (Ty × TypeScope) := do
+    if let .array n elem := node then
+      let (t,scope) ← bodyAt decls active bound elem scope
+      return (.array n t, scope)
     if let .integer d := node then return (.ofIntDomain d,scope)
     let .app n args := node | throw "expected type application"
     let mut scope := scope

@@ -14,7 +14,7 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
+  | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
     if record.isHostOwned then
@@ -50,6 +50,9 @@ structure Layout where
   types : List Ty
   hosts : List (Ty × HostOwnedBinding) := []
   hostViews : List Record := []
+  /-- Explicit C products and elements whose storage needs aligned allocation. -/
+  products : Std.HashSet String := {}
+  aligned : Std.HashSet Ty := {}
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
   runStores : List Ty := []
@@ -71,19 +74,32 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
     -- Store descriptors have a fixed C type. A record's inline fields and
     -- a typed reference's C typedef still have to precede their user.
     let (declarations,inlineCycle) ← typeOrder types fun t => match t with
-      | .named .. | .ref _ => typeDependencies p t
+      | .array .. | .named .. | .ref _ => typeDependencies p t
       | _ => pure []
     if inlineCycle then throw "recursive inline native layout"
     types := declarations
   let hosts := types.filterMap fun t => (t.hostOwnedBinding p.records).map fun binding => (t, binding)
   let hostViews := HostView.schema p.records types
-  return { types, hosts, hostViews, recursiveDrops := cyclic }
+  let products := Std.HashSet.ofList ((p.records.filter (·.reprC)).map (·.name))
+  let mut aligned : Std.HashSet Ty := {}
+  for t in types do
+    match t with
+    | .array _ elem => if aligned.contains elem then aligned := aligned.insert t
+    | .named name args =>
+      if let some r := p.records.find? (·.name == name) then
+        if r.alignment.isSome || (r.fieldsAt args).any (fun f => aligned.contains f.ty) then
+          aligned := aligned.insert t
+    | _ => pure ()
+  return { types, hosts, hostViews, products, aligned, recursiveDrops := cyclic }
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
 
 private def Layout.typeId (l : Layout) (t : Ty) :=
   if l.separate then Vive.Identifier.component t.spelling else toString (l.types.idxOf t)
+
+def objectName (t : Ty) : String :=
+  "vv_obj_" ++ if Identifier.valid t.spelling then t.spelling else Identifier.component t.spelling
 
 def Layout.ctype (l : Layout) : Ty → String
   | .boolean => "bool"
@@ -100,6 +116,9 @@ def Layout.ctype (l : Layout) : Ty → String
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
+  | t@(.array ..) => objectName t
+  | t@(.named name _) =>
+    if l.products.contains name then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
   | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t
   | t => l.namePrefix ++ "type_" ++ l.typeId t
 
@@ -114,19 +133,24 @@ def Layout.transfer (l : Layout) (t : Ty) (dst src : String) : String :=
     "memcpy(&(" ++ dst ++ "), &(" ++ src ++ "), sizeof(" ++ l.ctype t ++ "));"
   else dst ++ " = " ++ src ++ ";"
 
+def Layout.layoutAllocator (l : Layout) (elem : Ty) :=
+  (l.hostBinding elem).isSome || l.aligned.contains elem
+
 def Layout.storeArgs (l : Layout) (elem : Ty) : String :=
+  let symbols := if (l.hostBinding elem).isSome then "vive_host_" else "vv_object_"
+  let allocator := "(vv_storage_allocator){" ++ symbols ++ "allocate, " ++ symbols ++ "deallocate}"
   ", sizeof(" ++ l.ctype elem ++ ")" ++
-    (if (l.hostBinding elem).isSome then ", _Alignof(" ++ l.ctype elem ++ ")" else "")
+    (if l.layoutAllocator elem then ", _Alignof(" ++ l.ctype elem ++ "), " ++ allocator else "")
 
 def Layout.slotFunction (l : Layout) (elem : Ty) (operation : String) : String :=
   "vv_slots_" ++ operation ++ (if l.runStores.contains elem then "_runs" else "")
 
 def Layout.storeFunction (l : Layout) (elem : Ty) (operation : String) : String :=
-  (if (l.hostBinding elem).isSome then "vv_host_" else "vv_") ++ operation
+  (if l.layoutAllocator elem then "vv_host_" else "vv_") ++ operation
 
 def Layout.storeFree (l : Layout) (elem : Ty) (indexed : Bool) (place : String) : String :=
   l.storeFunction elem (if indexed then "slots_free" else "buffer_free") ++ "(" ++ place ++
-    (if (l.hostBinding elem).isSome then l.storeArgs elem else "") ++ ");"
+    (if l.layoutAllocator elem then l.storeArgs elem else "") ++ ");"
 
 /-- Exchange record fields individually so a large temporary aggregate does not
     force a memory round trip. This lowers one checked transfer, not a loop. -/

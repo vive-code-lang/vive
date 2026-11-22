@@ -25,31 +25,35 @@ private def store : Ty → Option (Kind × Ty)
 private def children (p : Checked) (t : Ty) : List Ty :=
   if let some (_,e) := store t then [e] else
   match t with
+  | .array _ elem => [elem]
   | .named n args =>
     ((p.records.find? (·.name == n)).toList.filter (!·.isHostOwned)).flatMap fun r =>
       (r.fieldsAt args).map Field.ty
   | _ => []
 
 private inductive Part where
-  | arm (path : List Nat) (tag : Nat)
+  | arm (path : List String) (tag : Nat)
   | endArm
-  | ordinary (ty : Ty) (path : List Nat)
-  | descend (target : Nat) (path : List Nat)
+  | ordinary (ty : Ty) (path : List String)
+  | descend (target : Nat) (path : List String)
 
 /-- Flatten only inline record fields. At each owning indirection we either
     suspend this traversal or call a destructor outside the ownership cycle. -/
 private partial def parts (p : Checked) (l : Layout) (stores : List Ty)
-    (t : Ty) (path : List Nat) : Result (List Part) := do
+    (t : Ty) (path : List String) : Result (List Part) := do
   if let some id := stores.idxOf? t then return [.descend id path]
+  if let .array n elem := t then
+    if (l.drop elem "value").isEmpty then return []
+    return ← (List.range n).reverse.flatMapM fun i => parts p l stores elem (path ++ [s!"data[{i}]"])
   if let .named name args := t then
     if (l.hostBinding t).isNone then
       if let some r := (p.records.find? (·.name == name)).filter (!·.cases.isEmpty) then
         let arms ← r.cases.zipIdx.mapM fun (_,tag) => do
-          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [i])
+          let actions ← (r.caseFields args tag).reverse.flatMapM fun (f,i) => parts p l stores f.ty (path ++ [s!"f{i}"])
           return if actions.isEmpty then [] else [.arm path tag] ++ actions ++ [.endArm]
         return arms.flatten
       let fields := (← concreteFields p t).zipIdx.reverse
-      return (← fields.mapM fun (f,i) => parts p l stores f.ty (path ++ [i])).flatten
+      return (← fields.mapM fun (f,i) => parts p l stores f.ty (path ++ [s!"f{i}"])).flatten
   return if (l.drop t "value").isEmpty then [] else [.ordinary t path]
 
 structure Plan where
@@ -78,10 +82,10 @@ def plans (p : Checked) (l : Layout) (dropTypes : List Ty) : Result (List Plan) 
     tag := tag + actions.length
   return result.reverse
 
-private def fieldName (path : List Nat) : String :=
-  String.intercalate "." (path.map fun i => "f" ++ toString i)
+private def fieldName (path : List String) : String :=
+  String.intercalate "." path
 
-private def elementPlace (l : Layout) (elem : Ty) (path : List Nat) : String :=
+private def elementPlace (l : Layout) (elem : Ty) (path : List String) : String :=
   let item := "((" ++ l.ctype elem ++ " *)base)[index]"
   if path.isEmpty then item else item ++ "." ++ fieldName path
 
@@ -97,7 +101,7 @@ private def name (s : Plan) (suffix : String) := "s" ++ toString s.id ++ "_" ++ 
 /-- The cursor still points to the active element when a child returns. Its
     actual descriptor address is inside that element in the still-live parent
     backing. Recover the original base before resuming later fields. -/
-private def restore (l : Layout) (s : Plan) (path : List Nat) : List String :=
+private def restore (l : Layout) (s : Plan) (path : List String) : List String :=
   let index := match s.kind with
     | .buffer => member l s "len"
     | .slots => member l s "cap"

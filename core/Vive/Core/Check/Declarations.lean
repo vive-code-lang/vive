@@ -13,7 +13,7 @@ open Check
 
 private partial def recordDeps : Ty → List String
   | .named n args => n :: args.flatMap recordDeps
-  | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
+  | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => recordDeps e
   | _ => []
 
 /-- Stable dependency levels reproduce declaration order within each ready batch. -/
@@ -51,7 +51,7 @@ private partial def inlineParams (known : Std.HashMap String (List Bool)) : Ty �
   | .named name args => do
     let some needed := known[name]? | throw name
     return (← (needed.zip args).mapM fun (uses,arg) => if uses then inlineParams known arg else pure []).flatten
-  | .ref e | .slice e => inlineParams known e
+  | .array _ e | .ref e | .slice e => inlineParams known e
   | _ => pure []
 
 /-- A layout suspends on its first unresolved inline prerequisite. Providers
@@ -88,7 +88,7 @@ private partial def fieldInstances (records : Std.HashMap String Record) (caller
     let params := (records[name]?).map Record.params
     let edges := TypeGrowth.add edges caller name (params.getD []) args
     args.foldl (fieldInstances records caller) edges
-  | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
+  | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => fieldInstances records caller edges e
   | _ => edges
 
 private def checkHostKind (p : Program) : HostView.Kind → Result Unit
@@ -200,6 +200,10 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
 def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := none) (concreteImage := false) : Result (List Record) := do
   let records ← checkRecords p
   for r in records do
+    if r.reprC then
+      if r.isPrivate || r.isScoped || r.isResource then
+        throw s!"'{r.name}': repr C requires a public ordinary product"
+      discard <| ObjectShape.ofType records (.named r.name (r.params.map Ty.var))
     for use in r.derives do
       unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
         throw s!"'{r.name}' cannot derive {repr use} from its fields"

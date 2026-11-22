@@ -14,6 +14,7 @@ namespace Vive.Core
 
 inductive Ty where
   | integer (domain : IntDomain)
+  | array (count : Nat) (elem : Ty)
   | host (kind : HostView.Kind)
   | boolean | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
@@ -31,6 +32,7 @@ mutual
     | .fp x, .fp y => decide (x = y)
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
+    | .array m x, .array n y => m == n && beq x y
     | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
     | _, _ => false
   def beqArgs : List Ty → List Ty → Bool
@@ -54,6 +56,7 @@ instance : LawfulBEq Ty where
 /-- Only the outer constructor and immediate names enter a lookup key. Exact
     equality still distinguishes nested type arguments. -/
 def headHash : Ty → UInt64
+  | .array n _ => mixHash 18 (hash n)
   | .integer d => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
   | .host h => mixHash 0 (hash h.spelling)
   | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
@@ -64,7 +67,7 @@ def headHash : Ty → UInt64
 instance : Hashable Ty where
   hash t := match t with
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
-    | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
+    | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
     | _ => t.headHash
 
 def intDomain? : Ty → Option IntDomain
@@ -81,6 +84,7 @@ end Ty
 def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .var n => (bindings.lookup n).getD t
   | .named n args => .named n (args.map (fun a => a.subst bindings))
+  | .array n e => .array n (e.subst bindings)
   | .buf e => .buf (e.subst bindings)
   | .slots e => .slots (e.subst bindings)
   | .compact e => .compact (e.subst bindings)
@@ -96,6 +100,7 @@ partial def Ty.spelling : Ty → String
   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
   | .named n [] => n
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
+  | .array n e => s!"array<{e.spelling},{n}>"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"
   | .compact e => "compact<" ++ e.spelling ++ ">"
@@ -183,6 +188,8 @@ structure Record where
   /-- Variant cases partition the declared fields in order. A product has no cases. -/
   cases : List (String × Nat) := []
   openCases : Bool := false
+  reprC : Bool := false
+  alignment : Option Nat := none
   deriving Repr, Inhabited
 
 def Record.fieldsAt (r : Record) (args : List Ty) : List Field :=
@@ -545,17 +552,19 @@ def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
     throw s!"'{d.name}': host arguments and results must be raw slots; wrap the frame in a public procedure"
 
 /-- The checked exits select scalar results from vacant formal slots in declaration order. -/
-def Proc.hostEntryResults (d : Proc) (borrowOwner := false) : Result (List (Slot × Nat)) := do
+def Proc.hostEntryResults (d : Proc) (borrowOwner := false) (objects := false) : Result (List (Slot × Nat)) := do
   d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
   unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
+      (objects && ((a.ty matches .array .. | .named .. | .fp _) ||
+        (a.live && (a.ty matches .ref _ | .slice _)))) ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx
 
 /-- The C status ABI publishes scalar results on success. -/
-def Proc.hostSuccessResults (d : Proc) : Result (List (Slot × Nat)) := do
-  let outputs ← d.hostEntryResults
+def Proc.hostSuccessResults (d : Proc) (objects := false) : Result (List (Slot × Nat)) := do
+  let outputs ← d.hostEntryResults (objects := objects)
   for (output, _) in outputs do
     unless d.liveOnExit true output do throw s!"value entry result '{output.name}' must be live on success"
   return outputs

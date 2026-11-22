@@ -30,7 +30,7 @@ partial def Check.validType (record : String → Result Record) (params : List S
     if r.isScoped && !scopedSlot then
       throw s!"scoped record '{n}' cannot be stored or used as a type argument"
     args.forM (validType record params false)
-  | .buf e | .slots e | .compact e => validType record params false e
+  | .array _ e | .buf e | .slots e | .compact e => validType record params false e
 
 def Check.validTy (p : Program) := validType (findRecord p)
 

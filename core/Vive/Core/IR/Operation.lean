@@ -2,7 +2,7 @@
 import Vive.Core.IR.Bank
 import Vive.Std.Operations
 import Vive.Core.IR.Instruction
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.Object
 import Vive.Core.IR.ResidentCall
 import Vive.BitCount
 

@@ -50,7 +50,7 @@ def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.bi
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
-  | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
+  | .array _ t | .ref (.array _ t) | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -317,13 +317,17 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return guarded ("!(" ++ outside ++ ")") (r dst ++ " = " ++ child ++ ";")
   | .pack dst fields =>
     if e.recordFields.any (·.root == dst) then return go yes
+    let array := (← e.typeAt dst) matches .array ..
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
-      return e.layout.transfer (← e.typeAt i) (r dst ++ ".f" ++ toString f) (r i)
+      let member := if array then s!".data[{f}]" else s!".f{f}"
+      return e.layout.transfer (← e.typeAt i) (r dst ++ member) (r i)
     return success (if assigns.isEmpty then r dst ++ ".unused = 0;" else String.intercalate " " assigns)
   | .unpack src fields =>
     if e.recordFields.any (·.root == src) then return go yes
+    let array := (← e.typeAt src) matches .array ..
     let assigns ← fields.zipIdx.mapM fun (i,f) => do
-      return e.layout.transfer (← e.typeAt i) (r i) (r src ++ ".f" ++ toString f)
+      let member := if array then s!".data[{f}]" else s!".f{f}"
+      return e.layout.transfer (← e.typeAt i) (r i) (r src ++ member)
     return success (String.intercalate " " assigns)
   | .alloc i n =>
     let defaults := e.freshOwners[pc]?
@@ -371,6 +375,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let store ← e.contents src
     let elem := e.layout.ctype (← elemType e dst)
     let source ← match ← e.typeAt src with
+      | .array n _ | .ref (.array n _) => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ toString n)
       | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
       | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
     return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
@@ -385,6 +390,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .borrowCell dst i idx =>
     let store ← e.contents i
     let test ← match ← e.typeAt i with
+      | .array n _ | .ref (.array n _) => pure (a idx ++ " < " ++ toString n)
       | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
       | _ => throw "expected element storage"
@@ -439,6 +445,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .len dst i | .slen dst i =>
     let store ← e.contents i
     let length := match ← e.typeAt i with
+      | .array n _ | .ref (.array n _) => toString n
       | .compact _ | .ref (.compact _) => "vv_compact_unread(&" ++ store ++ ")"
       | _ => store ++ ".len"
     return success (r dst ++ " = " ++ length ++ ";")
@@ -456,7 +463,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .exchange i idx elem =>
     let t ← elemType e i
     let cell := e.layout.typedCell t (r i) (a idx)
-    return guarded (a idx ++ " < " ++ r i ++ ".len")
+    let length := match ← e.typeAt i with | .array n _ => toString n | _ => r i ++ ".len"
+    return guarded (a idx ++ " < " ++ length)
       (← e.layout.exchange e.graph t cell (r elem))
   | .swap i left right =>
     let t ← elemType e i

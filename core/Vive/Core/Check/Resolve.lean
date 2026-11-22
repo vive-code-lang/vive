@@ -34,6 +34,7 @@ private def refElem (d : OperandScope) (i : Nat) : Result Ty := do
     resolution. Named records keep their own fields, including len and capacity. -/
 private def storageProperty (ty : Ty) (field : String) : Option (Nat → Nat → Op) :=
   match field, ty with
+  | "len", .array .. | "len", .ref (.array ..) => some .len
   | "len", .slots _ | "len", .ref (.slots _) => some .slen
   | "capacity", .slots _ | "capacity", .ref (.slots _) => some .scap
   | "capacity", .buf _ | "capacity", .ref (.buf _) => some .capacity
@@ -44,6 +45,11 @@ private def storageProperty (ty : Ty) (field : String) : Option (Nat → Nat →
 
 private def fieldsFor (p : Program) (d : OperandScope) (record : Nat) (names : List String) : Result (List Nat) := do
   let slot := d.slot record
+  if let .array n elem := slot.ty then
+    unless names.length == n do throw s!"{slot.ty.spelling} requires {n} elements"
+    let fields ← names.mapM (d.typed · elem)
+    unique "slot in array transfer" (record :: fields)
+    return fields
   let .named name args := slot.ty | throw s!"'{slot.name}' is not a record"
   let r ← findRecord p name
   if r.isHostOwned then throw s!"opaque host type '{name}' cannot be packed or unpacked"
@@ -246,10 +252,22 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
       (words.head? == some "slice.rfind_byte")
   | ["slice.read", a, b, index, layout] =>
     return .octetLoad (← dst a) (← d.typed b (.slice .octet)) (← w index) (← ByteLayout.parse layout)
+  | ["array.len", a, b] =>
+    let src ← i b
+    unless (d.slot src).ty.referent matches .array .. do throw "expected an array"
+    return .len (← dst a) src
+  | ["array.get", a, b, index] =>
+    let src ← i b
+    let .array _ elem := (d.slot src).ty.referent | throw "expected an array"
+    return .borrowCell (← d.ref a elem) src (← w index)
+  | ["array.exchange", a, index, value] =>
+    let src ← i a
+    let .array _ elem := (d.slot src).ty | throw "expected an exclusive array"
+    return .exchange src (← w index) (← d.typed value elem)
   | ["slice.open", a, b, start, count] =>
     let src ← i b
     let elem ← match (d.slot src).ty with
-      | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
+      | .array _ t | .ref (.array _ t) | .buf t | .ref (.buf t) | .compact t | .ref (.compact t) | .slice t => pure t
       | _ => throw "slice.open requires a buffer, compaction cursor, borrowed buffer or cursor, or slice"
     return .openSlice (← d.loan a (.slice elem)) src (← w start) (← w count)
   | ["slice.len", a, b] =>

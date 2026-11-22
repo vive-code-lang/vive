@@ -23,7 +23,9 @@ private def argument : Input → Argument
   | .host i (.record _) => ⟨s!"x{i}: *const core::ffi::c_void", [s!"x{i}: *const core::ffi::c_void"], [s!"x{i}"]⟩
   | .host i (.slice _) => ⟨s!"p{i}: *const core::ffi::c_void, n{i}: usize",
     [s!"p{i}: *const core::ffi::c_void", s!"n{i}: usize"], [s!"p{i}", s!"n{i}"]⟩
-  | .integer i rep => ⟨s!"x{i}: {rep.spelling}", [s!"x{i}: {rep.spelling}"], [s!"x{i}"]⟩
+  | .object i (.ref e) => ⟨s!"x{i}: &{Object.rustType e}", [s!"x{i}: *const {Object.rustType e}"], [s!"x{i}"]⟩
+  | .object i (.slice e) => view i (Object.rustType e) false
+  | .object i ty => ⟨s!"x{i}: {Object.rustType ty}", [s!"x{i}: {Object.rustType ty}"], [s!"x{i}"]⟩
   | .span i => view i "u64" false
   | .bytes i writable => view i "u8" writable
 
@@ -38,7 +40,7 @@ def render (symbol : String) (foreignProviders : Bool) (shape : ValueSignature) 
     else if foreignProviders then
     ["    /// # Safety", "    /// Uphold the preconditions of the linked foreign providers."] else []
   opening symbol ++ String.intercalate "\n" (
-    ["#[allow(non_snake_case)]", "pub mod " ++ symbol ++ " {", "    #[repr(C)]", "    pub struct Output {", "        pub ok: bool,"] ++
+    ["#[allow(non_snake_case)]", "pub mod " ++ symbol ++ " {"] ++ shape.objects ++ ["    #[repr(C)]", "    pub struct Output {", "        pub ok: bool,"] ++
     shape.fields.map (fun (field,ty) => s!"        pub {field}: {ty},") ++
     ["    }", "    unsafe extern \"C\" {", s!"        #[link_name = \"{symbol}\"]",
      "        fn entry(" ++ joined (args.flatMap (·.foreign)) ++ ") -> Output;", "    }"] ++ safety ++

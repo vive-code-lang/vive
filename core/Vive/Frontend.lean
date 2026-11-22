@@ -118,6 +118,12 @@ private def recordHeader (origin : String) (ln : Line) : Result RecordSource := 
 
 private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record := do
   let members := Vive.Source.recordMembers r.fields
+  if (r.isHostView || r.isHostOwned || r.isVariant) && (members.reprC || members.alignment.isSome) then
+    throw "layout declarations apply to ordinary records"
+  let alignment ← members.alignment.mapM fun text => do
+    let some n := text.toNat? | throw "expected a power-of-two alignment"
+    unless n > 0 && (n &&& (n-1)) == 0 do throw "expected a power-of-two alignment"
+    pure n
   let anchor ← members.anchor.mapM (resolve r.params)
   let anchorField ← members.viaField.mapM identifier
   let pairedFields ← members.paired.mapM fun (a,b) => do pure (← identifier a, ← identifier b)
@@ -165,7 +171,7 @@ private def recordDecl (resolve : Resolve) (r : RecordSource) : Result Record :=
   distinct "record field" (fields.toList.map (·.name))
   return { name := r.name, params := r.params, fields := fields.toList, origin := r.origin,
            isPrivate := r.isPrivate, isResource := r.isResource, isHostOwned := r.isHostOwned, isHostView := r.isHostView,
-           readableFields := readable.toList, anchor, anchorField, pairedFields, derives, mobile := r.mobile }
+           alignment, reprC := members.reprC, readableFields := readable.toList, anchor, anchorField, pairedFields, derives, mobile := r.mobile }
 
 private def resolveCall (resolve : Resolve) (params : List String) (ln : Line) (target : String) : Result Line := do
   let (_, spellings) ← nameArg target

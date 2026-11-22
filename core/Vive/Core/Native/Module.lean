@@ -61,7 +61,7 @@ private def intervalStores (graph : Checked) (root : String) (layout : Layout) :
         | _ => none
       if let some i := store then
         if let .slots ty := slots.get[i]!.ty then
-          if !stores.contains ty && (layout.hostBinding ty).isNone && !relocation.get then stores := ty :: stores
+          if !stores.contains ty && !layout.layoutAllocator ty && !relocation.get then stores := ty :: stores
   if stores.isEmpty then return []
   let externals := entry :: graph.procs.filter (·.decl.nativeLeaf.isSome)
   let actuals := externals.flatMap fun p => p.decl.args.map (·.ty)

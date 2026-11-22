@@ -22,6 +22,7 @@ partial def typeJson (t : Core.Ty) : Json := Id.run do
   | .var n => return Json.mkObj [("kind","parameter"),("name",toJson n)]
   | .named "mutslice" [a] => return unary "mutslice" a
   | .named n as => return Json.mkObj [("kind","nominal"),("name",toJson n),("arguments",toJson (as.map typeJson))]
+  | .array n a => return Json.mkObj [("kind","array"),("count",toJson n),("element",typeJson a)]
   | .buf a => return unary "buffer" a
   | .slots a => return unary "slots" a
   | .compact a => return unary "compact" a
@@ -65,6 +66,7 @@ partial def typeOfJson (j : Json) : Except String Core.Ty := do
   | "nominal" =>
     let args : List Json ← field j "arguments"
     return .named (← field j "name") (← args.mapM typeOfJson)
+  | "array" => return .array (← field j "count") (← child ())
   | "buffer" => return .buf (← child ())
   | "ref" => return .ref (← child ())
   | "slots" => return .slots (← child ())

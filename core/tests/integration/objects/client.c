@@ -1,0 +1,41 @@
+#include <assert.h>
+#include <string.h>
+#include "vive_make.h"
+#include "vive_sample.h"
+#include "vive_lookup.h"
+
+typedef struct {
+    _Alignas(32) uint8_t tag;
+    int16_t values[3];
+    uint32_t serial;
+} Packet;
+
+_Static_assert(sizeof(Packet) == sizeof(vv_obj_Packet), "packet size");
+_Static_assert(_Alignof(Packet) == _Alignof(vv_obj_Packet), "packet alignment");
+_Static_assert(offsetof(Packet, tag) == offsetof(vv_obj_Packet, field_tag), "tag offset");
+_Static_assert(offsetof(Packet, values) == offsetof(vv_obj_Packet, field_values), "values offset");
+_Static_assert(offsetof(Packet, serial) == offsetof(vv_obj_Packet, field_serial), "serial offset");
+
+extern bool vive_roundtrip(int16_t, int16_t *);
+extern bool vive_reserve(int16_t, uint64_t, int16_t *);
+
+int main(void) {
+    vv_obj_Packet rows[2];
+    assert(vive_make(-9, &rows[0]) && vive_make(5, &rows[1]));
+    Packet packet;
+    memcpy(&packet, &rows[0], sizeof packet);
+    assert(packet.tag == 3 && packet.serial == 12345678);
+    assert(packet.values[0] == -9 && packet.values[1] == 42 && packet.values[2] == -7);
+    int16_t result = -1;
+    assert(vive_sample(rows, 1, &result) && result == 42);
+    assert(vive_lookup(rows, 2, 1, 2, &result) && result == 7);
+    assert(!vive_lookup(rows, 2, 1, 3, &result) && result == 7);
+    assert(!vive_lookup(rows, SIZE_MAX, 0, 0, &result) && result == 7);
+    assert(!vive_sample((const vv_obj_Packet *)((const char *)rows+1), 1, &result) && result == 7);
+    rows[1].field_tag = 7;
+    assert(!vive_lookup(rows, 2, 1, 0, &result) && result == 7);
+    assert(!vive_make(32767, rows) && rows[0].field_serial == 12345678);
+    assert(vive_roundtrip(-13, &result) && result == -13);
+    assert(vive_reserve(-21, 80, &result) && result == -21);
+    assert(vive_reserve(14, UINT64_MAX, &result) && result == 14);
+}

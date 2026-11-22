@@ -6,7 +6,7 @@ import Vive.Core.ByteRanges.Guards
 import Vive.Core.CLayout.Types
 import Vive.Core.Native.CSignatures
 import Vive.Core.Native.Module
-import Vive.Core.Native.Integer
+import Vive.Core.Native.Object
 import Vive.Core.Native.Target
 import Vive.Core.Optimize.LoadRunPlan
 
@@ -22,7 +22,7 @@ private def isSymbol (s : String) : Bool :=
 /-- The live inputs of an admitted host entry, in parameter order. -/
 inductive Input where
   | boolean (index : Nat)
-  | integer (index : Nat) (rep : IntRep)
+  | object (index : Nat) (ty : Ty)
   | host (index : Nat) (kind : HostView.Kind)
   | span (index : Nat)
   | bytes (index : Nat) (writable : Bool)
@@ -33,7 +33,7 @@ private def hostInput? (s : Slot) (i : Nat) : Option Input :=
   else if let .host kind := s.ty then some (.host i kind)
   else if s.ty == .span then some (.span i)
   else if s.ty.isByteView then some (.bytes i (s.ty == .mutbytes))
-  else some (.integer i s.ty.intDomain?.get!.rep)
+  else some (.object i s.ty)
 
 private def Input.cParameters (layout : Layout) : Input → List String
   | .boolean i => [s!"bool x{i}"]
@@ -42,13 +42,16 @@ private def Input.cParameters (layout : Layout) : Input → List String
   | .host i (.slice elem) =>
     let element := HostView.C.elementType layout.namePrefix elem layout.viewABI.cBinding?
     [s!"const {element} *p{i}", s!"size_t n{i}"]
-  | .integer i rep => [s!"{rep.ctype} x{i}"]
+  | .object i (.ref e) => [s!"const {layout.ctype e} *x{i}"]
+  | .object i (.slice e) => [s!"const {layout.ctype e} *p{i}", s!"size_t n{i}"]
+  | .object i ty => [s!"{layout.ctype ty} x{i}"]
   | .span i => [s!"const uint64_t *p{i}", s!"size_t n{i}"]
   | .bytes i writable => [(if writable then "" else "const ") ++ s!"uint8_t *p{i}", s!"size_t n{i}"]
 
 structure ValueSignature where
   inputs : List Input
   fields : List (String × String)
+  objects : List String
 
 /-- The caller owns the supplied storage. Each result is a writable word,
     so it must be disjoint from every other result and every nonempty view. -/
@@ -69,6 +72,12 @@ private def guardHostRanges (layout : Layout) (views : List (Slot × Nat)) (resu
     let n := s!"n{i}"
     let x := s!"x{i}"
     match s.ty with
+    | .ref elem =>
+      sizeGuards := sizeGuards.push (reject s!"(uintptr_t){x} % _Alignof({layout.ctype elem})")
+      footprints := footprints.push (false, s!"{x}, sizeof *{x}")
+    | .slice elem =>
+      sizeGuards := sizeGuards.push (reject s!"{n} > SIZE_MAX / sizeof *{p} || ({n} && (uintptr_t){p} % _Alignof({layout.ctype elem}))")
+      footprints := footprints.push (false, s!"{p}, {n} * sizeof *{p}")
     | .host (.record name) =>
       let root := x ++ ", sizeof *" ++ x
       let footprint := layout.viewABI.cBinding?.bind (HostView.C.footprint? · layout.hostViews name x)
@@ -247,16 +256,17 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
       throw "persistent state cannot contain a call-scoped borrow"
   let args := entry.args.zipIdx
   let exposed := if state.isSome then args.drop 1 else args
-  let outputs ← if state.isNone then entry.hostSuccessResults else do
-    let scalarResults ← {entry with args := entry.args.drop 1}.hostSuccessResults
+  let outputs ← if state.isNone then entry.hostSuccessResults true else do
+    let scalarResults ← {entry with args := entry.args.drop 1}.hostSuccessResults true
     pure (scalarResults.map fun (s,i) => (s,i+1))
-  let resultTypes := outputs.map fun (s,_) => (s.ty.intDomain?.getD .word).rep
+  let (objects,rustObjects) ← Object.declarations module.graph layout exposed
+  let resultTypes := outputs.map fun (s,_) => if s.ty == .boolean then Ty.word else s.ty
   let single := outputs.length == 1
   let results := outputs.zipIdx.map fun (_,i) => if single then "result" else "result" ++ toString i
   let inputs := exposed.filterMap fun (s,i) => hostInput? s i
-  let views := args.filter fun (s,_) => s.ty.isMemoryView || s.ty.isHostBorrow
+  let views := args.filter fun (s,_) => s.ty.isMemoryView || s.ty.isHostBorrow || Object.isView s.ty
   let descriptors := args.filterMap fun (s,i) => Id.run do
-    unless s.ty.isMemoryView || (s.ty matches .host .text | .host (.slice _)) do return none
+    unless s.ty.isMemoryView || (s.ty matches .slice _ | .host .text | .host (.slice _)) do return none
     let n := toString i
     return some ("  " ++ layout.ctype s.ty ++ " x" ++ n ++ " = { p" ++ n ++ ", n" ++ n ++ " };")
   let passed := (if state.isSome then ["&state->slots"] else []) ++ exposed.map fun (_,i) => (if valueInputs.contains i then "x" else "&x") ++ toString i
@@ -272,10 +282,10 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
   let ret := if byValue then "struct " ++ symbol ++ "_result" else "bool"
   let stateArg := if state.isSome then ["vv_slot_state *state"] else []
   let params := stateArg ++ inputs.flatMap (Input.cParameters layout) ++
-    (pointers.zip resultTypes).map fun (n,r) => r.ctype ++ " *" ++ n
+    (pointers.zip resultTypes).map fun (n,r) => layout.ctype r ++ " *" ++ n
   let signature := (if embedded then "static inline " else "") ++ ret ++ " " ++ symbol ++ "(" ++ cParameters params ++ ")"
   let typeDecl := if byValue then
-    resultType symbol ((fields.zip resultTypes).map fun (f,r) => "  " ++ r.ctype ++ " " ++ f ++ ";")
+    resultType symbol ((fields.zip resultTypes).map fun (f,r) => "  " ++ layout.ctype r ++ " " ++ f ++ ";")
     else ""
   let failure := if byValue then "(" ++ ret ++ "){0}" else "false"
   let success := if byValue then
@@ -291,26 +301,24 @@ def exportWrapper (module : Module) (proc : CheckedProc) (symbol : String)
     else if banked then String.intercalate "\n" (["  bool ok = !(" ++ failed ++ ");"] ++ dispose ++
       ["  if (!ok) return " ++ failure ++ ";"] ++ stores ++ ["  return " ++ success ++ ";","}"])
     else "  if (" ++ failed ++ ") return " ++ failure ++ ";\n" ++ String.intercalate "\n" stores ++ "\n  return " ++ success ++ ";\n}"
-  let refinements := exposed.flatMap fun (s,i) => match s.live,s.ty with
-    | true,.integer d => Integer.invalid d s!"x{i}"
-    | _,_ => []
-  let guards := ((invalidInputs ++ refinements).map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
+  let refinements ← exposed.flatMapM fun (s,i) => Object.inputChecks module.graph s i failure
+  let guards := (invalidInputs.map fun test => "  if (" ++ test ++ ") return " ++ failure ++ ";") ++
     (if module.fpEnvironment then ["  if (!vv_ieee_admitted()) return " ++ failure ++ ";"] else []) ++
-    guardHostRanges layout views pointers (resultTypes.all (· == IntDomain.word.rep)) module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure
+    guardHostRanges layout views pointers (resultTypes.all (· == .word)) module.fixedReads (if module.fixedReads then LoadRuns.entryMinimum? proc else none) failure ++ refinements
   let binding := state.toList.map fun s => "  if (!vv_slot_state_bind(state, " ++ layout.dropName s.ty ++ ")) return false;"
   let code := typeDecl ++ signature ++ " {\n" ++
     String.intercalate "\n" (guards ++ binding ++ (if banked then bankInit else []) ++ descriptors ++ locals) ++ "\n" ++ finish
   let needsHostTypes := state.isSome || inputs.any fun i => i matches .host ..
-  let typedHeader := if byValue || needsHostTypes then
+  let typedHeader := if byValue || needsHostTypes || !objects.isEmpty then
     let hostIncludes := if needsHostTypes then
       let hostTypes := HostView.C.declarations layout.namePrefix layout.hostViews layout.viewABI.cBinding?
       "#include \"vive_core.h\"\n" ++ String.intercalate "\n" hostTypes ++ "\n"
       else ""
-    let header := resultIncludes ++ typeDecl ++ hostIncludes ++ signature ++ ";\n"
+    let header := resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ typeDecl ++ hostIncludes ++ signature ++ ";\n"
     some (if needsHostTypes && !byValue then hostHeaderStart symbol ++ header ++ "#endif\n" else header)
     else none
   return { code, signature, typedHeader, emitHeader := !embedded,
-           valueSignature := if byValue && !embedded then some ⟨inputs, fields.zip (resultTypes.map IntRep.spelling)⟩ else none }
+           valueSignature := if byValue && !embedded then some ⟨inputs, fields.zip (resultTypes.map Object.rustType), rustObjects⟩ else none }
 
 end HostABI
 

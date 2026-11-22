@@ -29,7 +29,7 @@ def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
     | .boolean | .word | .octet | .integer _ | .fp _ | .owner => some (.done [])
     | .var name => some (.done [name])
-    | .buf t | .slots t => some (.element t)
+    | .array _ t | .buf t | .slots t => some (.element t)
     | .named name args => do
       let r ← rs.find? (·.name == name)
       guard <| (r.mobile || (!r.isPrivate && !r.isResource)) && !r.isHostOwned &&

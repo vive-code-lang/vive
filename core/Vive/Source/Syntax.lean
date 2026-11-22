@@ -81,16 +81,24 @@ structure RecordMembers where
   paired : Option (String × String) := none
   fields : List String
   derives : List String := []
+  reprC : Bool := false
+  alignment : Option String := none
   deriving Inhabited
 
 def recordMembers (source : List String) : RecordMembers := Id.run do
+  let (reprC,source) := match source with
+    | "repr" :: "C" :: rest => (true, rest)
+    | rest => (false, rest)
+  let (alignment,source) := match source with
+    | "align" :: n :: rest => (some n, rest)
+    | rest => (none, rest)
   let (anchor,viaField,paired,body) := match source with
     | "anchored" :: root :: "via" :: field :: rest => (some root, some field, none, rest)
     | "anchored" :: root :: rest => (some root, none, none, rest)
     | "paired" :: lhs :: rhs :: rest => (none, none, some (lhs,rhs), rest)
     | rest => (none, none, none, rest)
   let (fields,derives) := body.span (· != "derive")
-  return ⟨anchor,viaField,paired,fields,derives⟩
+  return ⟨anchor,viaField,paired,fields,derives,reprC,alignment⟩
 
 structure Procedure where
   name : String

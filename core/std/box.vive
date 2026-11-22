@@ -1,0 +1,27 @@
+# Moving a box transfers only the descriptor. Its single initialized cell
+# cannot be reserved, replaced or moved until box_take consumes the box.
+private mobile record Box<T> storage:buffer<T>
+
+fn box_new<T>(take item:T) -> box:Box<T> ! item
+  let storage:buffer<T>
+  buffer.init storage 1 ?
+  buffer.put storage item else empty
+  return Box(move storage)
+  empty:
+  drop storage
+  fail
+
+fn box_ref<T>(box:ref<Box<T>>) -> value:ref<T>@box
+  let storage:ref<buffer<T>>
+  ref.field storage box storage
+  buffer.borrow value storage 0 ?
+
+fn box_take<T>(take box:Box<T>) -> item:T ! box
+  let storage:buffer<T>
+  unpack box storage
+  buffer.take storage item else empty
+  drop storage
+  return
+  empty:
+  pack box storage
+  fail

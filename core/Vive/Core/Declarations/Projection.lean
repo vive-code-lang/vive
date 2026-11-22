@@ -21,6 +21,7 @@ private partial def typeJson (t : Ty) : Value := Id.run do
   | .named "mutslice" [e] => return unary "mutslice" e
   | .named name args => return object [("kind", .string "nominal"), ("name", encode name),
       ("arguments", .array (args.map typeJson))]
+  | .array n e => return object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
   | .buf e => return unary "buffer" e
   | .slots e => return unary "slots" e
   | .compact e => return unary "compact" e
@@ -69,6 +70,7 @@ instance : Encode Nominal := ⟨fun n => object <|
   [("name", encode n.name), ("params", encode n.params), ("resource", encode n.resource),
    ("hostOwned", encode n.hostOwned), ("anchor", encode n.anchor),
    ("constructible", encode n.constructible), ("fields", encode n.fields)] ++
+  (if n.reprC then [("repr",encode "C")] else []) ++ optional "alignment" n.alignment ++
   (if n.hostView then [("hostView", encode true)] else []) ++
   (if n.alternatives.isEmpty then [] else [("alternatives",.array (n.alternatives.map fun (tag,ts) =>
     object [("name",encode tag),("payload",encode ts)]))]) ++
@@ -130,7 +132,7 @@ private def nominal (records : List Record) (origin : Option String) (r : Record
       r.cases.zipIdx.map fun ((name,_),i) => (name,(r.caseFields (r.params.map Ty.var) i).map (·.1.ty))
       else []
     uses := r.derives.map fun use => match use with | .duplicate => "copy" | .forget => "forget"
-    hostView := r.isHostView }
+    hostView := r.isHostView, reprC := r.reprC, alignment := r.alignment }
 
 /-- Check the whole program. An external client sees public declarations; a supplied
     origin sees that module's lexical scope. Both use original source spellings. -/

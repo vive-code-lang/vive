@@ -34,6 +34,7 @@ def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (Lis
   t.collectParams fun
     | .boolean | .word | .octet | .integer _ | .fp _ | .host _ => some (.done [])
     | .var n => some (.done [n])
+    | .array _ e => some (.element e)
     | .named name args => do
       let r ← records.find? (·.name == name)
       guard (r.derives.contains use && !r.isResource && !r.isHostOwned &&
@@ -46,7 +47,7 @@ def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (Lis
 def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
-    | .buf e | .slots e | .compact e => some (.element e)
+    | .array _ e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
       let r ← rs.find? (·.name == name)
       if r.isResource then none else if r.isHostOwned then do
@@ -63,6 +64,7 @@ def Ty.hostOwnedBinding (rs : List Record) : Ty → Option HostOwnedBinding
 /-- Store descriptors do not embed their element payload in the descriptor. -/
 def Ty.embedsHostOwned (rs : List Record) (t : Ty) : Bool :=
   (t.collectParams fun
+    | .array _ e => some (.element e)
     | .named name args =>
       match rs.find? (·.name == name) with
       | some r => if r.isHostOwned then none else some (.fields (r.fieldsAt args))
@@ -73,6 +75,6 @@ def Slot.canForget (s : Slot) : Bool :=
   s.derivedForget.isSome || (s.ty.useParams [] .forget).isSome
 
 def Slot.resolveUses (records : List Record) (s : Slot) : Slot :=
-  {s with derivedForget := if s.ty matches .named .. then s.ty.useParams records .forget else none}
+  {s with derivedForget := if s.ty matches .named .. | .array .. then s.ty.useParams records .forget else none}
 
 end Vive.Core

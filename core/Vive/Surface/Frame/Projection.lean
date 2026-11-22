@@ -11,6 +11,7 @@ structure RecordShape where
   alternatives : Std.HashMap String (List (String × String)) := {}
   hostName : Option String := none
   integerAlias : Bool := false
+  indexed : Option (String × String) := none
   deriving Inhabited
 
 abbrev RecordShapes := Std.HashMap String RecordShape
@@ -46,11 +47,29 @@ def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
   ty != "word" && ((Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
     shapes[ty]?.any (·.integerAlias))
 
+/-- A typed index yields a copied resident. A shared reference inherits
+    the indexed representation of its target. -/
+def RecordShapes.indexed? (shapes : RecordShapes) (ty : String) : Option (String × String) := do
+  let (carrier,args) ← (Core.typeApplication ((ty.splitOn "@").head!)).toOption
+  let (carrier,args) ← match carrier,args with
+    | "ref",[target] => (Core.typeApplication target).toOption
+    | _,_ => some (carrier,args)
+  match carrier,args with
+  | "array",[elem,_] => some ("array",elem)
+  | "slice",[elem] => some ("slice",elem)
+  | "buffer",[elem] => some ("buffer",elem)
+  | _,_ =>
+    let shape ← shapes[carrier]?
+    let (kind,elem) ← shape.indexed
+    return (kind,← (specializeType (shape.parameters.zip args) elem).toOption)
+
 def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
     let .ok (target,args) := Core.typeApplication rhs | return shapes
+    if let some item := shapes.indexed? rhs then
+      return shapes.insert alias {parameters := params, fields := [], indexed := some item}
     if (Core.IntRep.ofName? target).isSome || target == "range" then
       return shapes.insert alias {parameters := params, fields := [], integerAlias := true}
     let some shape := shapes[target]? | return shapes
