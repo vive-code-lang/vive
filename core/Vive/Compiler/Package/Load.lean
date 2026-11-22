@@ -78,7 +78,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) (overlay : Option
   let roots := r.sources ++ prepared.coreText.toList.map Prod.fst
   let symbol := fun (path name : String) => (logical[path]?).elim name fun (_,ctx) => ctx.local name
   let files ← Source.loadRoots (roots.map fun s => root / System.FilePath.mk s) supplied choices prepared.frames
-    (seed := dependencies) (symbol := symbol)
+    (seed := dependencies) (symbol := symbol) (types := fun path => (logical[path]?).elim {} (·.2.typeNames))
   let mut shapes : Surface.Frame.RecordShapes := {}
   for dep in deps do
     for file in dep.headers do

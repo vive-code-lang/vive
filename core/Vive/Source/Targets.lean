@@ -20,16 +20,20 @@ def names (words : List String) : List String :=
 
 /-- Resolve just the target operands. A slot, label, field or type argument can
     legitimately share its spelling with an unrelated function. -/
-def mapM [Monad m] (words : List String) (resolve : String → m String) : m (List String) := do
+def mapApplications [Monad m] (words : List String) (resolve : String → m String) : m (List String) := do
   let (label,body) := statement words
   let targets := indices body
   if targets.isEmpty then return words
   let mut output := body.toArray
   for i in targets do
     let some arg := output[i]? | continue
-    let n := name arg
-    output := output.set! i ((← resolve n) ++ arg.drop n.length)
+    output := output.set! i (← resolve arg)
   return (label.map (· ++ ":")).toList ++ output.toList
+
+def mapM [Monad m] (words : List String) (resolve : String → m String) : m (List String) :=
+  mapApplications words fun arg => do
+    let n := name arg
+    return (← resolve n) ++ arg.drop n.length
 
 def ofInstruction : Instruction → List String
   | .invoke call => [name call.target]

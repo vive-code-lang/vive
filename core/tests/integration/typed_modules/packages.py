@@ -28,6 +28,8 @@ surface=["store.vive"]
     shutil.copy(HERE / main.name, main)
     reader = HERE / 'reader.vive'
     shutil.copy(reader, app / reader.name)
+    places = HERE / 'places.vive'
+    shutil.copy(places, app / places.name)
     manifest = app / 'vive.toml'
     manifest.write_text('''[package]
 name="app"
@@ -40,7 +42,11 @@ surface=["consumer.vive"]
 [[module]]
 name="reader"
 surface=["reader.vive"]
+[[module]]
+name="places"
+core=["places.vive"]
 [exports]
+"places.run"="vive_places"
 "reader.read"="vive_read"
 "consumer.exercise"="vive_query"
 ''')
@@ -90,6 +96,8 @@ surface=["mixed.vive"]
     # The same caller can resolve a neighboring source file or a package
     # export. Replay uses the saved lexical graph and the provider's frame.
     cli = CORE / '.lake/build/bin/vive'
+    ref = json.loads(subprocess.check_output([cli, 'run', places, 'run', '71']))
+    assert ref == run('run', app, '--entry', 'places.run', '--inputs', '71') == {'status':'ok','result':71}
     image = work / 'reader.vir'
     subprocess.run([cli, 'opt', 'repro', reader, 'read', '--out', image], check=True)
     for n, expected in [(8,9), (9,None), (10,None)]:
@@ -104,6 +112,8 @@ surface=["mixed.vive"]
     hooks = work / 'alloc.c'
     hooks.write_text('''#include <stdlib.h>
 #include <stdint.h>
+extern _Bool vive_places(uint64_t, uint64_t *);
+_Bool nested(uint64_t n, uint64_t *v) { return vive_places(n, v); }
 extern _Bool vive_read(uint64_t, uint64_t *);
 _Bool read_digit(uint64_t n, uint64_t *v) { return vive_read(n, v); }
 extern _Bool vive_query(uint64_t, uint64_t *);
@@ -136,6 +146,9 @@ size_t vive_calls(void) { size_t n = calls; calls = 0; return n; }
         attempts.append(lib.vive_calls())
     assert attempts[0] and len(set(attempts)) == 1, attempts
 
+    lib.nested.argtypes = lib.exercise.argtypes
+    lib.nested.restype = ctypes.c_bool
+    assert lib.nested(71, ctypes.byref(value)) and value.value == 71
     lib.read_digit.argtypes = lib.exercise.argtypes
     lib.read_digit.restype = ctypes.c_bool
     for n, expected in [(8,9), (9,None), (10,None)]:

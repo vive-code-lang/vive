@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import store as db
+
+private fn nested<T>(row:ref<db.Item<T>>) -> payload:ref<T>@row
+  payload = &row.payload
+
+proc run in val x:word answer?:word ok x answer err x
+  locals first?:db.Item<word> second?:db.Item<db.Item<word>>
+  locals view?:ref<db.Item<db.Item<word>>> child?:ref<db.Item<word>>
+  locals n:word m:word data:word
+  set data x
+  set n 1
+  set m 2
+  pack first n data
+  pack second m first
+  borrow.place view second
+  call nested<db.Item<word>> view child else failed
+  read.place answer child payload
+  drop second
+  return ok
+failed:
+  drop second
+  return err
+end

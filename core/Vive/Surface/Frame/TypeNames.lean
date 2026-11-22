@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Aliases
-import Vive.Source.Syntax
+import Vive.Source.Targets
 
 namespace Vive.Surface.Frame
 
@@ -46,6 +46,19 @@ private def slot (env : TypeNames) (token : String) : String :=
   match token.splitOn ":" with
   | [key,ty] => key ++ ":" ++ env.resolve ty
   | _ => token
+
+/-- Line-oriented procedures carry type arguments in their calls and place
+    types in the locals preamble. Other operands are never type names. -/
+def coreBody (env : TypeNames) (d : Source.Declaration) : Source.Declaration := Id.run do
+  if env.isEmpty then return d
+  let some p := d.procedure | return d
+  let types := env.shadow p.name
+  let body := d.body.map fun l =>
+    let words := match l.words with
+      | "locals" :: xs => "locals" :: xs.map types.slot
+      | words => Id.run (Source.Targets.mapApplications words (pure ∘ types.call))
+    {l with content := .text words}
+  return {d with body}
 
 private def signature (env : TypeNames) (frame : Source.Signature) : Source.Signature :=
   let entry := frame.entry.map fun
