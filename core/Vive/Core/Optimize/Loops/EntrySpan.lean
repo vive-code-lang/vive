@@ -74,9 +74,6 @@ def prepare (p : CheckedProc) (effects : EffectPlan) (gaps : GapPlan.Plan p := {
       preds := preds.modify dst (.from pc kind :: ·)
   return ⟨preds,effects.atProc p,gaps⟩
 
-private def value? : SSA.Word → Option SSA.Value
-  | .literal n => some (.literal n) | .use v => some v | .load _ => none
-
 private def differenceValue (p : CheckedProc) (pc : Nat) (v : SSA.Value) :
     Option Vive.Analysis.Difference.Value := do
   if v == .literal 0 then return .zero
@@ -132,8 +129,8 @@ mutual
       unless (c.effects.onEdge p.code[pc]! kind).stableExtent view do return false
     if let .step op .. := p.graph.sites[pc]!.instruction then
       if let .cmp cmp left right := op then
-        if let some a := value? left then
-          if let some b := value? right then
+        if let some a := left.value? then
+          if let some b := right.value? then
             let rel := cmp.edge (kind == .success)
             let stronger := (if rel.impliesLE then strengthened g a b else []) ++
               (if rel.flip.impliesLE then strengthened g b a else [])
@@ -145,13 +142,13 @@ mutual
             if count == .result pc d.home true && v.home == view && scale == 1 && base == .literal 0 then
               return true
           | .bin .sub d high low =>
-            if count == .result pc d.home true && scale == 1 && value? low == some base then
-              if let some hi := value? high then
+            if count == .result pc d.home true && scale == 1 && low.value? == some base then
+              if let some hi := high.value? then
                 return (← before c pc (.order base hi)) && (← before c pc (.window view (.literal 0) hi 1))
           | .divmod quotient _ raw divisor =>
             if count == .result pc quotient.home true && scale > 0 && scale < UInt64.size &&
-                value? divisor == some (.literal scale.toUInt64) then
-              if let some amount := value? raw then return ← before c pc (.window view base amount 1)
+                divisor.value? == some (.literal scale.toUInt64) then
+              if let some amount := raw.value? then return ← before c pc (.window view base amount 1)
           | _ => pure ()
     if kind != .preflight && p.graph.sites[pc]!.results.any (fun v =>
         match v with | .result _ _ ok => ok == (kind == .success) && g.mentions v | _ => false) then

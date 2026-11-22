@@ -73,29 +73,29 @@ private def reachesWithout (p : CheckedProc) (start stop gate admitted : Nat) : 
 private def guardedNonzero (p : CheckedProc) (value : SSA.Value) (load site : Nat) : Bool := Id.run do
   for pc in [:p.graph.sites.size] do
     let .step (.cmp .eq a b) yes no := p.graph.sites[pc]!.instruction | continue
-    unless yes != no && ((valueOf a == some value && valueOf b == some (.literal 0)) ||
-      (valueOf b == some value && valueOf a == some (.literal 0))) do continue
+    unless yes != no && ((a.value? == some value && b.value? == some (.literal 0)) ||
+      (b.value? == some value && a.value? == some (.literal 0))) do continue
     unless reachesWithout p load site pc no do return true
   return false
 
 private def addOne (p : CheckedProc) (v : SSA.Value) : Option SSA.Value := do
   let (_, .bin .add _ a b) ← definition p v | none
-  if valueOf a == some (.literal 1) then valueOf b
-  else if valueOf b == some (.literal 1) then valueOf a
+  if a.value? == some (.literal 1) then b.value?
+  else if b.value? == some (.literal 1) then a.value?
   else none
 
 private def masked (p : CheckedProc) (v : SSA.Value) : Option (SSA.Value × SSA.Value) := do
   let (_, .bin .band _ a b) ← definition p v | none
-  return (← valueOf a, ← valueOf b)
+  return (← a.value?, ← b.value?)
 
 private def linkedIndex (p : CheckedProc) (index : SSA.Value) : Option SSA.Value := do
   let (_, .bin .sub _ link minus) ← definition p index | none
-  guard (valueOf minus == some (.literal 1))
-  valueOf link
+  guard (minus.value? == some (.literal 1))
+  link.value?
 
 private def readLink (p : CheckedProc) (link : SSA.Value) : Option (Nat × Nat × SSA.Value) := do
   let (load, .load _ directory before) ← definition p link | none
-  return (load,directory.home,← valueOf before)
+  return (load,directory.home,← before.value?)
 
 private def maskOfCursor (p : CheckedProc) (pred index : SSA.Value) (load borrow : Nat) : Option SSA.Value := do
   let incoming ← p.graph.parameters.find? (·.value == pred)
@@ -109,7 +109,7 @@ private def maskOfCursor (p : CheckedProc) (pred index : SSA.Value) (load borrow
       let .from back _ := edge | none
       guard (!reachesWithout p load back borrow ok)
       let (_, .bin .add _ a b) ← definition p v | none
-      let (a,b) := (← valueOf a, ← valueOf b)
+      let (a,b) := (← a.value?, ← b.value?)
       let dirs ← if a == index then some b else if b == index then some a else none
       masks := masks.push (← addOne p dirs)
   let mask ← masks[0]?
@@ -149,8 +149,8 @@ private def refusalFrom (p : CheckedProc) (paths : Paths) (pred mask link seed :
     match p.graph.sites[src]!.instruction with
     | .step (.cmp .eq a b) yes no =>
       unless exit == .success && yes != no do return .unknown
-      let tested := if valueOf a == some (.literal 0) then valueOf b
-        else if valueOf b == some (.literal 0) then valueOf a else none
+      let tested := if a.value? == some (.literal 0) then b.value?
+        else if b.value? == some (.literal 0) then a.value? else none
       return if (tested == some link && before == pred) || (tested == some mask && before == seed)
         then .established else .unknown
     | .jump _ | .step (.drop _) .. | .step (.clear _) .. | .step (.endLoans _) .. => return .prior src before
@@ -176,7 +176,7 @@ private def returnEdges (p : CheckedProc) (paths : Paths) (load borrow : Nat) (p
 
 private def queryAt? (p : CheckedProc) (paths : Thunk Paths) (pc : Nat) : Option Probe := do
   let .step (.borrowCell _ arena subscript) .. := p.graph.sites[pc]!.instruction | none
-  let index ← valueOf subscript
+  let index ← subscript.value?
   let link ← linkedIndex p index
   let (load,directory,pred) ← readLink p link
   let mask ← maskOfCursor p pred index load pc

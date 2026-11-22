@@ -48,11 +48,6 @@ private def invariant (r : Region) : SSA.Value → Bool
   | .result pc .. | .param pc _ => !r.contains pc
   | .vacant => false
 
-private def wordValue : SSA.Word → Option SSA.Value
-  | .literal n => some (.literal n)
-  | .use v => some v
-  | .load _ => none
-
 private structure Paths where
   members : Std.HashSet Nat := {}
   edges : Std.HashSet (SSA.Edge × Nat) := {}
@@ -105,8 +100,8 @@ private partial def Projection.linear {p : CheckedProc} (q : Projection p) (v : 
       let some site := p.graph.sites[pc]? | pure none
       let .step (.bin op d left right) .. := site.instruction | pure none
       unless d.home == home do return none
-      let some a := wordValue left | pure none
-      let some b := wordValue right | pure none
+      let some a := left.value? | pure none
+      let some b := right.value? | pure none
       let some x ← Projection.linear q a | pure none
       let some y ← Projection.linear q b | pure none
       pure (x.binary op y)
@@ -128,8 +123,8 @@ private def Projection.reachable (q : Projection p) : StateM Cache Paths := do
     if let some take := q.defs.decisions[pc]? then
       next := next.filter (·.2 == (if take then .success else .refusal))
     else if let .step (.cmp cmp left right) .. := p.graph.sites[pc]!.instruction then
-      if let some a := wordValue left then
-        if let some b := wordValue right then
+      if let some a := left.value? then
+        if let some b := right.value? then
           if let some ⟨none,_,x⟩ ← q.linear a then
             if let some ⟨none,_,y⟩ ← q.linear b then
               let taken := if cmp.eval x y then SSA.Exit.success else .refusal
@@ -180,9 +175,9 @@ def headerArg? (p : CheckedProc) (r : Region) (v : SSA.Value) : Option Arg := do
 def entryGuards (p : CheckedProc) (r : Region) : Array (Nat × UInt64) := Id.run do
   let mut guards := #[]
   let candidate := fun (operand literal : SSA.Word) => do
-    let v ← wordValue operand
+    let v ← operand.value?
     guard (invariant r v)
-    let .literal n ← wordValue literal | none
+    let .literal n ← literal.value? | none
     let .reg home ← headerArg? p r v | none
     return (home,n)
   for pc in r.members do
@@ -258,12 +253,12 @@ private def Projection.tripAt? (q : Projection p) (recurs : Array Recurrence) (p
   let exit := if enter then no else yes
   if post != (body == r.header) then return none
   let choose (counter bound : SSA.Word) (rel : IR.WordRelation) : StateM Cache (Option Trip) := do
-    let some c := wordValue counter | return none
+    let some c := counter.value? | return none
     let some v ← q.linear c | return none
     let some atom := v.atom | return none
     let some induction := recurs.find? (·.value == atom) | return none
     unless v.scale == 1 && induction.step != 0 do return none
-    let some b := wordValue bound | return none
+    let some b := bound.value? | return none
     let some boundExpr ← q.linear b | return none
     let limit := match boundExpr.atom with
       | none => some (.lit boundExpr.offset)

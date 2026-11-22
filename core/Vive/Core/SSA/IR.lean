@@ -113,6 +113,21 @@ def Binding.home : Binding → Nat
   | .place p => p.index
   | .value i .. => i
 
+/-- A place has no stable value identity across writes. -/
+def Word.value? : Word → Option Value
+  | .literal n => some (.literal n)
+  | .use v => some v
+  | .load _ => none
+
+def Binding.input? : Binding → Option Value
+  | .value _ v .. => v
+  | .place _ => none
+
+def Binding.output? (b : Binding) (ok : Bool) : Option Value :=
+  match b with
+  | .value _ _ yes no => if ok then yes else no
+  | .place _ => none
+
 abbrev Instr := IR.Instruction (Operation Binding Word)
 
 structure Site where

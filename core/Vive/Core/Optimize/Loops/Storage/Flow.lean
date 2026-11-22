@@ -23,14 +23,6 @@ def touches (op : Op) (slot : Nat) : Bool :=
   op.foldOperands false (fun seen role i => seen || (i == slot && role != .read && role != .address))
     (fun seen _ => seen)
 
-def inputOf : SSA.Binding → Option SSA.Value
-  | .value _ v .. => v
-  | .place _ => none
-
-def outputOf (ok : Bool) : SSA.Binding → Option SSA.Value
-  | .value _ _ yes no => if ok then yes else no
-  | .place _ => none
-
 /-- A result is fresh when every reaching definition initializes it or
 forwards a fresh result. -/
 private partial def zeroAt (program : Program) (p : Procedure) (pc slot : Nat) (zeroCapacity : Bool)
@@ -77,7 +69,7 @@ def Pair.moved (pair : Pair) (src dst : Nat) : Option Pair := do
 def fieldPair (s : Schema) (fields : List SSA.Binding) (unpacking : Bool) : Option Pair := do
   let mask ← fields[s.mask]?
   return ⟨(← fields[s.cells]?).home,(← fields[s.words]?).home,
-    ← if unpacking then outputOf true mask else inputOf mask⟩
+    ← if unpacking then mask.output? true else mask.input?⟩
 
 def slotTy (p : CheckedProc) (slot : Nat) := (p.decl.slots[slot]?).map (·.ty)
 

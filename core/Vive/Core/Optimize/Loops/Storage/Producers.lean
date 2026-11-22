@@ -12,10 +12,10 @@ private def oddMask (p : CheckedProc) : SSA.Value → Bool
   | .literal n => n % 2 == 1
   | .result pc _ true => Id.run do
     let .step (.bin .sub _ a b) .. := p.graph.sites[pc]!.instruction | return false
-    unless valueOf b == some (.literal 1) do return false
-    let some (.result sum _ true) := valueOf a | return false
+    unless b.value? == some (.literal 1) do return false
+    let some (.result sum _ true) := a.value? | return false
     let .step (.bin .add _ x y) .. := p.graph.sites[sum]!.instruction | return false
-    return valueOf x == valueOf y && (valueOf x).isSome
+    return x.value? == y.value? && (x.value?).isSome
   | _ => false
 
 private def fresh (g : Program) (p : Procedure) (pc : Nat) (pair : Pair) :=
@@ -31,7 +31,7 @@ private structure Formals where
 private def formals? (pair : Pair) (args : List SSA.Binding) (ok : Bool) : Option Formals := do
   let cells ← args.findIdx? (·.home == pair.cells)
   let words ← args.findIdx? (·.home == pair.words)
-  let mask ← args.findIdx? (fun b => outputOf ok b == some pair.mask)
+  let mask ← args.findIdx? (fun b => b.output? ok == some pair.mask)
   guard ((args.map (·.home)).eraseDups.length == args.length)
   return ⟨cells,words,mask,← args[mask]?⟩
 
@@ -71,7 +71,7 @@ private partial def holds (g : Program) (s : Schema) (p : Procedure) (pc : Nat) 
         let some m := resultMask q.body ret formal.mask | return false
         return holds g s q ret ⟨formal.cells,formal.words,m⟩ entry (name :: calls)
       if check none then return .established
-      let some oldMask := inputOf formal.actualMask | return .unknown
+      let some oldMask := formal.actualMask.input? | return .unknown
       unless check (some ⟨formal.cells,formal.words,.input formal.mask⟩) do return .unknown
       return .prior src {prior with mask := oldMask}
     | .store .. | .sput .. | .stake .. =>

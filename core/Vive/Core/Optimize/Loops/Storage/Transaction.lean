@@ -25,7 +25,7 @@ private def opOf (p : CheckedProc) : Binding → Option SOp
 
 private def binary (p : CheckedProc) (ctx : Context) (v : Binding) : Option (Bin × Binding × Binding) := do
   let .bin f _ a b ← opOf p (val p ctx v) | none
-  return (f,val p ctx (← valueOf a),val p ctx (← valueOf b))
+  return (f,val p ctx (← a.value?),val p ctx (← b.value?))
 
 private def added (p : CheckedProc) (ctx : Context) (v a b : Binding) : Bool := Id.run do
   let some (.add,x,y) := binary p ctx v | return false
@@ -51,13 +51,13 @@ private inductive Edit where
 private def editAt (pair : Pair) (pc : Nat) : SOp → Option Edit
   | .store a index value => do
     guard (a.home == pair.words)
-    return .write pc (← valueOf index) (← valueOf value)
+    return .write pc (← index.value?) (← value.value?)
   | .sput a index _ => do
     guard (a.home == pair.cells)
-    return .occupy pc (← valueOf index)
+    return .occupy pc (← index.value?)
   | .stake a index _ => do
     guard (a.home == pair.cells)
-    return .vacate pc (← valueOf index)
+    return .vacate pc (← index.value?)
   | _ => none
 
 /-- The three writes must run on the same successful path. Any other entry
@@ -114,7 +114,7 @@ private def readAt (p : Procedure) (ctx : Context) (history group : List Nat)
     (store : Nat) (address value : Binding) : Bool := Id.run do
   let .result read _ true := val p.body ctx value | return false
   let .step (.load _ s idx) .. := p.body.graph.sites[read]!.instruction | return false
-  unless s.home == store && (valueOf idx).any (fun x => val p.body ctx x == val p.body ctx address) do return false
+  unless s.home == store && (idx.value?).any (fun x => val p.body ctx x == val p.body ctx address) do return false
   if group.contains read then return noWrites p (group.takeWhile (· != read)) [store]
   let rest := history.dropWhile (· != read)
   return !rest.isEmpty && noWrites p rest.tail [store]

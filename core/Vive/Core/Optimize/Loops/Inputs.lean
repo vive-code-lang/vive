@@ -72,10 +72,6 @@ private structure Call where
   windows : List (CallRange SSA.Word)
   reached : Extents
 
-private def inputValue? : SSA.Binding → Option SSA.Value
-  | .value _ input .. => input
-  | .place _ => none
-
 private structure Names where
   aliases : Thunk SSA.Substitution
   parameters : Thunk (Std.HashMap SSA.Value (List SSA.Value))
@@ -234,7 +230,7 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
       let old := extents.getD call.target []
       if prior.any (·.isEmpty) && old.isEmpty then continue
       let value := body.toNames.value proc words
-      let eval := call.actuals.mapM fun actual => (inputValue? actual).elim (pure none) value
+      let eval := call.actuals.mapM fun actual => (actual.input?).elim (pure none) value
       let (incoming, next) := eval.run cache
       cache := next
       let joined := prior.elim incoming (mergeWords · incoming)
@@ -252,7 +248,7 @@ def Inputs.build (graph : Checked) (root : String) (retained? : Option InputPlan
   let workers := rows.fold (init := {}) fun known name words =>
     (bodies[name]?).elim known fun body =>
       let closedCall := fun (c : Call) =>
-        c.actuals.all (fun v => !(inputValue? v).any (· matches .input _)) && (wordCalls c.target).isSome
+        c.actuals.all (fun v => !(v.input?).any (· matches .input _)) && (wordCalls c.target).isSome
       if !words.isEmpty || body.calls.any closedCall then known.insert name (words,body.toNames) else known
   return ⟨workers,extents⟩
 
