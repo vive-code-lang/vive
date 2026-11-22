@@ -132,9 +132,19 @@ restored map is empty.
 
 The [provider](../tests/integration/typed_modules/store.vive) and
 [consumer](../tests/integration/typed_modules/consumer.vive) show both
-ordinary exits, sibling field edits and looped lookups. The [text example](../tests/integration/typed_modules/std_map.vive)
-uses the value returned after invalid UTF-8 and releases the successful
-query before reading the stored field. Run the following from `core/`.
+ordinary exits, sibling field edits and repeated borrowed text lookups.
+The package test compiles the provider, deletes its sources and links
+a C caller to the consumer. It compares allocation attempts with zero,
+one and 64 lookups of the same prepared string. The
+[text example](../tests/integration/typed_modules/std_map.vive) reuses the
+value retained after invalid UTF-8 and releases the successful query before
+reading the stored field.
+
+The [numeric reader](../tests/integration/typed_modules/reader.vive) calls
+a public procedure with one word result, then narrows it explicitly to a
+decimal digit. The [Core reader](../tests/integration/typed_modules/places.vive)
+uses qualified types in a nested record and returns a loan through a generic
+helper. Run the following from `core/`.
 
 ```sh
 python3 tests/integration/typed_modules/check.py

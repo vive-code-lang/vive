@@ -59,13 +59,13 @@ def iteration(work):
 def ordinary(work):
     run_native_and_reference(work, SOURCE, 'round_trip', [(0, 100), (41, 142), (2**64-1, 100)])
     bad = work / 'invalidate.vive'
-    source = SOURCE.read_text().replace('../../../std/', os.path.relpath(CORE / 'std', work) + '/')
+    source = SOURCE.read_text()
     bad.write_text(source.replace('  ref.load(check,', '  invoke map_clear(map) either;\n  ref.load(check,'))
     error = subprocess.run([BIN / 'vive', 'check', bad], capture_output=True, text=True)
     assert error.returncode == 1 and 'live read' in error.stderr, error.stderr
 
     bad.write_text(source + """
-fn wrong<T>(map:ref<HashMap<PackedBytes,Item<T>>>, item:ref<Item<T>>) -> hit:Hit<T>@map {
+fn wrong<T>(map:ref<table.Map<PackedBytes,Item<T>>>, item:ref<Item<T>>) -> hit:Hit<T>@map {
     hit = Hit(&item.payload, item.revision);
 }
 """)

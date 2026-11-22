@@ -3,31 +3,36 @@ module consumer;
 import store as db;
 
 pub fn exercise(val rounds:word) -> answer:word {
-  let map:HashMap<PackedBytes,db.Item<owner>>, data:owner, item:db.Item<owner>;
+  let data:owner, item:db.Item<owner>;
   invoke db.init<owner>(1,map)?;
   invoke db.key_from("abc",key) else empty;
   owner.from(data,40) else no_value;
   item = db.Item(2,move data);
   invoke db.replace(map,key,item) else no_room;
+  invoke utf8_string_from_bytes("abc",query) else empty;
   view = &map;
   sum = 0;
   while rounds {
-    invoke db.search(view,"abc",res) else empty;
+    invoke db.search(view,query,res) else lookup_failed;
     match res {
       Found(hit) => {
-        invoke db.read_hit(view,hit,field,version) else empty;
+        invoke db.read_hit(view,hit,field,version) else lookup_failed;
         let n:word;
-        ref.load(n,field,0) else empty;
+        ref.load(n,field,0) else lookup_failed;
         sum = sum +% n +% version;
         drop(version);
       }
-      Missing => { goto empty; }
+      Missing => { goto lookup_failed; }
     }
     rounds = rounds -% 1;
   }
   answer = sum;
+  drop(query);
   drop(map);
   return;
+lookup_failed:
+  drop(query);
+  goto empty;
 no_room:
   drop(item);
 no_value:

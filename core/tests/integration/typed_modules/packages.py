@@ -14,11 +14,13 @@ CORE = HERE.parents[2]
 
 def packages(work):
     provider, app = work / 'lib', work / 'app'
-    shutil.copytree(CORE / 'std', provider / 'std')
-    (provider / 'store.vive').write_text((HERE / 'store.vive').read_text().replace('../../../std/', 'std/'))
+    provider.mkdir()
+    shutil.copy(HERE / 'store.vive', provider / 'store.vive')
     (provider / 'vive.toml').write_text('''[package]
 name="store"
 version="1"
+[dependencies]
+std={modules=["map"]}
 [[module]]
 name="store"
 surface=["store.vive"]

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 module store;
-import "../../../std/owned_hash_map.vive";
+import std.map as table;
 
 pub record Item<T> {
   revision:word;
@@ -12,28 +12,29 @@ pub variant Change<T> {
   Delete
 }
 
-pub fn payload<T>(map:ref<HashMap<PackedBytes,Item<T>>>, query:bytes)
+pub fn payload<T>(map:ref<table.Map<PackedBytes,Item<T>>>, query:bytes)
     -> value:ref<T>@map {
-  invoke map_get_bytes(map,query,row)?;
+  invoke table.borrow_bytes(map,query,row)?;
   value = &row.payload;
 }
 
-pub fn replace<T>(edit map:HashMap<PackedBytes,Item<T>>, take key:PackedBytes, take item:Item<T>)
+pub fn replace<T>(edit map:table.Map<PackedBytes,Item<T>>, take key:PackedBytes, take item:Item<T>)
     ! key,item {
-  invoke map_put(map,key,item)?;
+  invoke table.put(map,key,item)?;
 }
 
-pub fn init<T>(reserve:word) -> map:HashMap<PackedBytes,Item<T>> {
-  invoke map_init(map,reserve)?;
+pub fn init<T>(reserve:word) -> map:table.Map<PackedBytes,Item<T>> {
+  invoke table.init(reserve,map)?;
 }
 
 pub fn key_from(src:bytes) -> key:PackedBytes {
+  invoke utf8_validate(src,count,error)?;
   size = src.len;
   invoke packed_from(src,0,size,key)?;
 }
 
 pub fn round_trip(val x:word) -> answer:word {
-  let map:HashMap<PackedBytes,Item<owner>>, data:owner, item:Item<owner>;
+  let map:table.Map<PackedBytes,Item<owner>>, data:owner, item:Item<owner>;
   invoke init(1,map)?;
   invoke key_from("abc",key) else empty;
   owner.from(data,x) else no_value;
@@ -50,7 +51,9 @@ pub fn round_trip(val x:word) -> answer:word {
   invoke payload(view,"abc",field) else empty;
   let first:word;
   ref.load(first,field,0) else empty;
-  invoke search(view,"abc",res) else empty;
+  invoke utf8_string_from_bytes("abc",query) else empty;
+  invoke search(view,query,res) else invalid;
+  drop(query);
   let hit:Hit<owner>@view;
   case(res,Found,hit) else missing;
   invoke read_hit(view,hit,found,version) else empty;
@@ -60,6 +63,9 @@ pub fn round_trip(val x:word) -> answer:word {
   answer = version;
   drop(map);
   return;
+invalid:
+  drop(query);
+  goto empty;
 missing:
   drop(res);
   goto empty;
@@ -86,19 +92,19 @@ fn edit_item(edit item:Item<owner>) -> revision:word {
   revision = item.revision -% original;
 }
 
-pub record Hit<T> anchored HashMap<PackedBytes,Item<T>> {
+pub record Hit<T> anchored table.Map<PackedBytes,Item<T>> {
   value:ref<T>;
   revision:word;
 }
 
-pub variant Search<T> anchored HashMap<PackedBytes,Item<T>> {
+pub variant Search<T> anchored table.Map<PackedBytes,Item<T>> {
   Found(row:Hit<T>),
   Missing
 }
 
-pub fn search<T>(map:ref<HashMap<PackedBytes,Item<T>>>, query:bytes)
+pub fn search<T>(map:ref<table.Map<PackedBytes,Item<T>>>, query:ref<Utf8String>)
     -> result:Search<T>@map {
-  invoke map_get_bytes(map,query,row) else absent;
+  invoke table.borrow_text(map,query,row) else absent;
   let hit:Hit<T>@map;
   hit = Hit(&row.payload,row.revision);
   result = Found(move hit);
@@ -107,7 +113,7 @@ absent:
   result = Missing();
 }
 
-pub fn read_hit<T>(map:ref<HashMap<PackedBytes,Item<T>>>, take hit:Hit<T>@map)
+pub fn read_hit<T>(map:ref<table.Map<PackedBytes,Item<T>>>, take hit:Hit<T>@map)
     -> value:ref<T>@map, revision:word {
   unpack(hit,value,revision);
 }
