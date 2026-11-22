@@ -3,7 +3,7 @@ import Vive.Core.Result
 import Vive.Core.IR.LoanOrigin
 import Vive.Core.IR.Assembly
 import Vive.HostView.IR
-import Vive.Core.IR.Word
+import Vive.Core.IR.Integer
 import Vive.Core.IR.Grants
 import Vive.Core.IR.FieldIdentity
 import Vive.Std.Manifest
@@ -13,6 +13,7 @@ import Vive.IEEE.Format
 namespace Vive.Core
 
 inductive Ty where
+  | integer (domain : IntDomain)
   | host (kind : HostView.Kind)
   | boolean | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
   | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
@@ -26,6 +27,7 @@ mutual
   def beq : Ty → Ty → Bool
     | .boolean, .boolean | .word, .word | .octet, .octet | .owner, .owner | .span, .span | .bytes, .bytes | .mutbytes, .mutbytes => true
     | .host x, .host y => decide (x = y)
+    | .integer x, .integer y => decide (x = y)
     | .fp x, .fp y => decide (x = y)
     | .var x, .var y => x == y
     | .named x xs, .named y ys => x == y && beqArgs xs ys
@@ -52,6 +54,7 @@ instance : LawfulBEq Ty where
 /-- Only the outer constructor and immediate names enter a lookup key. Exact
     equality still distinguishes nested type arguments. -/
 def headHash : Ty → UInt64
+  | .integer d => mixHash 17 (mixHash (hash d.lo) (hash d.hi))
   | .host h => mixHash 0 (hash h.spelling)
   | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
   | .owner => 6 | .span => 7 | .bytes => 8 | .mutbytes => 9
@@ -63,6 +66,13 @@ instance : Hashable Ty where
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
     | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
     | _ => t.headHash
+
+def intDomain? : Ty → Option IntDomain
+  | .word => some .word | .octet => some .octet | .integer d => some d
+  | _ => none
+
+def ofIntDomain (d : IntDomain) : Ty :=
+  if d == .octet then .octet else .integer d
 
 end Ty
 
@@ -80,6 +90,7 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
 
 partial def Ty.spelling : Ty → String
   | .boolean => "bool" | .host h => h.spelling
+  | .integer d => d.spelling
   | .fp p => p.spelling
   | .word => "word" | .octet => "u8" | .owner => "owner" | .span => "span"
   | .bytes => "bytes" | .mutbytes => "mutbytes" | .var n => n
@@ -98,7 +109,7 @@ def Ty.referent : Ty → Ty
 
 /-- Plain scalars may be overwritten and carry no disposal obligation. -/
 def Ty.isScalar : Ty → Bool
-  | .boolean | .word | .octet | .fp _ => true
+  | .boolean | .word | .octet | .integer _ | .fp _ => true
   | _ => false
 
 def Ty.isHostBorrow : Ty → Bool
@@ -124,7 +135,7 @@ def Ty.isBorrowed : Ty → Bool
 
 /-- Borrowed slots own no storage. Abstract type parameters may own storage. -/
 def Ty.owns : Ty → Bool
-  | .host _ | .boolean | .word | .octet | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => false
   | _ => true
 
 structure Field where
@@ -537,7 +548,7 @@ def Proc.checkHostEntry (d : Proc) (exposed : List Slot) : Result Unit := do
 def Proc.hostEntryResults (d : Proc) (borrowOwner := false) : Result (List (Slot × Nat)) := do
   d.checkHostEntry d.args
   if d.args.any (fun a => !a.live && a.ty.isHostBorrow) then throw "borrowed host values cannot escape as results"
-  unless d.params.isEmpty && d.args.all (fun a => a.ty == .word || a.ty == .boolean ||
+  unless d.params.isEmpty && d.args.all (fun a => a.ty.intDomain?.isSome || a.ty == .boolean ||
       ((a.ty.isMemoryView || a.ty.isHostBorrow || (borrowOwner && a.ty == .owner)) && a.live)) do
     throw "host entry requires concrete scalar results and scalar or borrowed inputs"
   return vacantParams d.args.zipIdx

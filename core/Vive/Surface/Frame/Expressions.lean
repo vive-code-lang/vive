@@ -70,6 +70,10 @@ private def floatType? (place : String) : Compile (Option String) := do
   let some ty ← placeType place | return none
   return if ← isFloatType ty then some ty else none
 
+private def integerType? (place : String) : Compile (Option String) := do
+  let some ty ← placeType place | return none
+  return if ← isFixedInteger ty then some ty else none
+
 private def floatResult (site : Site) (ty : String) (dest : Option String)
     (operation : String) (args : List String) : Compile String := do
   let out ← match dest with | some dst => pure dst | none => freshSlot ty
@@ -81,6 +85,9 @@ private def isBoolean (dest : Option String) : Compile Bool := do
 
 private def assignWord (s : Site) (dest : Option String) (value : String) : Compile String := do
   let some out := dest | return value
+  if (← integerType? out).isSome then
+    emit s ["int.set",out,value]
+    return out
   let ty := (← placeType value).getD "word"
   let op ← if ty == "bool" && !(← isBoolean dest) then pure "bool-word"
     else if ty != "word" && ((← isFloatType ty) || ((← get).shapes.hostType? ty).isSome) then pure "dup"
@@ -96,9 +103,16 @@ private def assignBoolean (s : Site) (dest : Option String) (v : Bool) : Compile
 
 /-- All comparison contexts share the same typed predicate, including guards
     with a single refusal edge and comparisons used as values. -/
-private def predicateOperands (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
+private def predicateOperands (site : Site) (cmp : Comparison) (x y : String) : Compile (String × String × String) := do
   if (cmp.op matches .eq) && (← placeType x) == some "str" then return ("str-eq",x,y)
-  return cmp.operands x y
+  let (op,l,r) := cmp.operands x y
+  if (← integerType? x).isSome || (← integerType? y).isSome then
+    let pred ← freshSlot "bool"
+    let bits ← freshWord
+    emit site ["int." ++ op,pred,l,r]
+    emit site ["bool-word",bits,pred]
+    return ("eq",bits,"1")
+  return (op,l,r)
 
 private def choose (s : Site) (test : String → String → Compile Unit)
     (onTrue onFalse : Compile String) : Compile Unit := do
@@ -127,10 +141,24 @@ private def arithmetic (t : Token) (x y : String) (dest : Option String := none)
     return ← floatResult s ty dest operation [x,y]
   let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
+  if (comparison? op).isNone then
+    if let some ty := (← integerType? x) <|> (← integerType? y) <|> (← dest.mapM integerType?).join then
+      let fn ← match op with
+        | "+" => pure "add" | "-" => pure "sub" | "*" => pure "mul"
+        | "/" => pure "div" | "%" => pure "rem"
+        | "+%" => pure "wrap_add" | "-%" => pure "wrap_sub" | "*%" => pure "wrap_mul"
+        | "&" => pure "and" | "^" => pure "xor" | "|" => pure "or"
+        | "<<" => pure "shift_left" | ">>" => pure "shift_right"
+        | "<<%" => pure "shl" | ">>%" => pure "shr"
+        | _ => problem t "expected an integer operator"
+      let dst ← match dest with | some n => pure n | none => freshSlot ty
+      let opcode := "int." ++ fn
+      emit s ([opcode,dst,x,y] ++ if (Core.IntFn.parse? opcode).any (·.checked) then ["?"] else [])
+      return dst
   -- Checked addition observes the sum before it can publish the assignment.
   let out ← resultPlace (if op == "+" then none else dest)
   if let some cmp := comparison? op then
-    let (op,l,r) ← predicateOperands cmp x y
+    let (op,l,r) ← predicateOperands t.toSite cmp x y
     selectValue s op out l r (if cmp.reversed then "0" else "1") (if cmp.reversed then "1" else "0")
     return out
   match op with
@@ -310,12 +338,12 @@ private def constructorType? (shapes : RecordShapes) (types : TypeNames) (name :
     if let .ok (record,_) := Core.typeApplication ((ty.splitOn "@").head!) then
       if let some shape := shapes[record]? then
         if shape.alternatives.contains name then return (ty,some name)
-        if shape.alternatives.isEmpty && shape.hostName.isNone && types.resolve name == record then
+        if shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias && types.resolve name == record then
           return (ty,none)
   let name := types.resolve name
   let .ok (record,_) := Core.typeApplication name | none
   let shape ← shapes[record]?
-  guard (shape.alternatives.isEmpty && shape.hostName.isNone)
+  guard (shape.alternatives.isEmpty && shape.hostName.isNone && !shape.integerAlias)
   return (name,none)
 
 /-- Resolve the source of a transfer. Moving a sole field consumes its
@@ -334,15 +362,38 @@ private def transfer (op : Token) (arg : Expr) : Compile (String × String × St
     return ("unpack",src,fields.head!.2)
   | _ => problem op "expected a place to move"
 
-def bindingType (e : Expr) : Compile String := do
+/-- Look up a scalar field without requiring storage properties like .len
+    to appear in the nominal shape. -/
+private def fieldType? (e : Expr) : Compile (Option String) := do
+  let some (base,fields) := placePath e | return none
+  let some ty ← placeType base.text | return none
+  let shapes := (← get).shapes
+  let ty := match Core.typeApplication ((ty.splitOn "@").head!) with
+    | .ok ("ref",[elem]) => elem
+    | _ => ty
+  return fields.foldlM (fun t f => do (← (shapes.fields t).toOption).lookup f) ty
+
+partial def bindingType (e : Expr) : Compile String := do
   if let some ty ← hostType? e then return ty
   match e with
   | .propagate _ v => return ← bindingType v
+  | .name n => if let some ty ← integerType? n.text then return ty
+  | .field .. =>
+    if let some ty ← fieldType? e then
+      if ← isFixedInteger ty then return ty
+  | .binary op x y =>
+    if (comparison? op.text).isNone then
+      let ty ← bindingType x
+      if ← isFixedInteger ty then return ty
+      let ty ← bindingType y
+      if ← isFixedInteger ty then return ty
   | .call t _ =>
+    if ← isFixedInteger t.text then return t.text
     if let some (ty,_) := constructorType? (← get).shapes (← get).calls.nominals t.text none then return ty
   | .unary op arg =>
     if op.text == "&" then return ← (← resolvePlace op arg).borrowType op
     if op.text == "move" then return (← transfer op arg).2.2
+    if op.text == "-" then return ← bindingType arg
   | _ => pure ()
   return "word"
 
@@ -464,6 +515,12 @@ mutual
     emit e.site ["bool-word",dst,result]
     return dst
 
+  private partial def intOperand (e other : Expr) (dest : Option String := none) : Compile String := do
+    if let .unary sign (.literal _ n) := e then
+      if sign.text == "-" && ((← dest.mapM integerType?).join.isSome || (← isFixedInteger (← bindingType other))) then
+        return "-" ++ toString n
+    word e
+
   private partial def materialize (e : Expr) (dest : Option String) : Compile String := do
     let dst ← resultPlace dest
     choose e.site (branch e) (assignBoolean e.site (some dst) true) (assignBoolean e.site (some dst) false)
@@ -491,6 +548,9 @@ mutual
         return dst
       if op.text == "&" then return ← borrowValue op arg dest
       if op.text == "!" && (← isBoolean dest) then return ← materialize e dest
+      if op.text == "-" then
+        if let .literal _ n := arg then
+          if (← dest.mapM integerType?).join.isSome then return ← assignWord op.toSite dest ("-" ++ toString n)
       let x ← word arg
       match op.text with
       | "!" =>
@@ -510,7 +570,7 @@ mutual
           let y ← input rhs (some "bool")
           emit op.toSite ["bool-xor",dest.get!,x,y]
           return dest.get!
-      arithmetic op (← word lhs) (← word rhs) dest
+      arithmetic op (← intOperand lhs rhs dest) (← intOperand rhs lhs dest) dest
     | .field base field => do
       let place ← resolvePlace field base
       if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
@@ -520,7 +580,7 @@ mutual
       if let .name name := base then
         if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
           return ← assignWord field.toSite dest opened
-      let r ← resultPlace dest
+      let r ← match dest with | some name => pure name | none => freshSlot (← bindingType e)
       if place.fields.isEmpty || !["len","capacity"].contains field.text then
         emit field.toSite (["read place",r,place.root] ++ place.fields ++ [field.text])
       else
@@ -564,7 +624,7 @@ mutual
             let (op,left,right,reversed) ← match test with
               | .binary comparison a b => do
                 if let some cmp := comparison? comparison.text then
-                  let (op,left,right) ← predicateOperands cmp (← word a) (← word b)
+                  let (op,left,right) ← predicateOperands t.toSite cmp (← intOperand a b) (← intOperand b a)
                   pure (op,left,right,cmp.reversed)
                 else pure ("eq",← word test,"0",true)
               | _ => pure ("eq",← word test,"0",true)
@@ -593,8 +653,20 @@ mutual
           emit t.toSite ["select.lt",r,x,y,yes,no]
         else emit t.toSite (t.text :: r :: operands.toList)
         return r
+      if ← isFixedInteger t.text then
+        let #[arg] := args | problem t "integer conversion expects one argument"
+        let dst ← if (← dest.mapM placeType).join == some t.text then pure dest.get! else freshSlot t.text
+        if arg matches .literal .. | .unary _ (.literal ..) then
+          discard <| value arg (some dst)
+        else emit t.toSite ["int.cast",dst,← word arg,"?"]
+        if dest == some dst then return dst
+        return ← assignWord t.toSite dest dst
       if t.text == "Word" || (t.text == "word" && (← get).logical.isSome) then
         let #[a] := args | problem t "Word expects one operand"
+        if ← isFixedInteger (← bindingType a) then
+          let dst ← resultPlace dest
+          emit t.toSite ["int.cast",dst,← word a,"?"]
+          return dst
         return ← word a dest
       if let some result ← application? (.call t args) none dest then return result
       let call := {target := t, args, callee := Callable.valueFrame args.size}
@@ -622,6 +694,8 @@ mutual
 
   private partial def input (e : Expr) (ty : Option String) : Compile String := do
     if ty == some "word" then return ← word e
+    if let some t := ty then
+      if (← isFixedInteger t) && !(e matches .name _) then return ← value e (some (← freshSlot t))
     if ty == some "bool" && !(e matches .name _) then return ← value e (some (← freshSlot "bool"))
     value e
 
@@ -759,7 +833,7 @@ mutual
         mark t.toSite right
         return ← branch rhs yes no
       if let some cmp := comparison? t.text then
-        let (op,x,y) ← predicateOperands cmp (← word lhs) (← word rhs)
+        let (op,x,y) ← predicateOperands t.toSite cmp (← intOperand lhs rhs) (← intOperand rhs lhs)
         emit t.toSite [op,x,y,"->",if cmp.reversed then no else yes,if cmp.reversed then yes else no]
         return
     | _ => pure ()
@@ -909,7 +983,7 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
         return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
-      let (op,x,y) ← predicateOperands cmp (← word lhs) (← word rhs)
+      let (op,x,y) ← predicateOperands t.toSite cmp (← intOperand lhs rhs) (← intOperand rhs lhs)
       if cmp.reversed == negated then return ← emit t.toSite ([op,x,y] ++ refusal)
       if op == "lt" then return ← emit t.toSite (["le",y,x] ++ refusal)
       if op == "le" then return ← emit t.toSite (["lt",y,x] ++ refusal)

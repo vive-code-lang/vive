@@ -6,6 +6,7 @@ import Vive.Core.ByteLayout
 import Vive.Core.Aliases
 import Vive.Core.Check.Continuation
 import Vive.Core.Check.Arguments
+import Vive.Core.Check.Integer
 import Vive.Core.Check.Declarations
 import Vive.Core.FieldProjection
 import Vive.Core.Check.BufferOps
@@ -97,6 +98,7 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     pure j
   let buffer := bufferSlot d
   if let name :: target :: args := words then
+    if let some fn := IntFn.parse? name then return ← resolveInteger d fn target args
     if name.startsWith "fp." then return ← resolveScalar d name target args
   if let name :: _ := words then
     if name.contains '.' && (Vive.Std.Library.resolve (name.splitOn ".").head!).isOk then

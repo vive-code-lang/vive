@@ -67,6 +67,10 @@ deriving instance ToJson, FromJson for Core.Assembly.CpuBit
 deriving instance ToJson, FromJson for Core.Assembly.Feature
 deriving instance ToJson, FromJson for Core.Assembly.Variant
 
+deriving instance ToJson, FromJson for Core.IntRep
+deriving instance ToJson, FromJson for Core.IntDomain
+deriving instance ToJson, FromJson for Core.IntFn
+deriving instance ToJson, FromJson for Core.IntOp
 deriving instance ToJson, FromJson for Core.Ty
 deriving instance ToJson, FromJson for Core.Field
 deriving instance ToJson, FromJson for Core.HostOwnedBinding

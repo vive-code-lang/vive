@@ -12,7 +12,7 @@ def concreteFields (p : Checked) (t : Ty) : Result (List Field) := do
 
 private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
-  | .host _ | .boolean | .word | .octet | .fp _ | .owner | .span | .bytes | .mutbytes => return []
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
   | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
@@ -88,6 +88,7 @@ private def Layout.typeId (l : Layout) (t : Ty) :=
 def Layout.ctype (l : Layout) : Ty → String
   | .boolean => "bool"
   | .host h => l.viewABI.ctype l.namePrefix h
+  | .integer d => d.rep.ctype
   | .octet => "uint8_t"
   | .fp .binary32 => "uint32_t"
   | .word | .fp .binary64 => "uint64_t"
@@ -165,7 +166,7 @@ def Layout.dropName (l : Layout) (t : Ty) := l.namePrefix ++ "drop_" ++ toString
 def Layout.drop (l : Layout) (t : Ty) (place : String) : String :=
   if let some host := l.hostBinding t then host.dropSymbol ++ "(&(" ++ place ++ "));" else
   match t with
-  | .host _ | .boolean | .word | .octet | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
+  | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .span | .bytes | .mutbytes | .ref _ | .slice _ => ""
   | .owner => "vv_owner_drop(&(" ++ place ++ "));"
   | _ => l.dropName t ++ "(&(" ++ place ++ "));"
 

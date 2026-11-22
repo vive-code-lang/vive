@@ -15,6 +15,7 @@ namespace Vive.Core
 
 @[specialize inst] def ScalarOp.traverse [inst : Monad m] (s : S → m T) (w : A → m B) :
     ScalarOp S A → m (ScalarOp T B)
+  | .integer op a b => return .integer op (← w a) (← w b)
   | .copy a => return .copy (← s a)
   | .project a path => return .project (← s a) path
   | .boolSet b => pure (.boolSet b)

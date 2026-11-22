@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.IR.Operation
+import Vive.Core.Native.Integer
 import Vive.IEEE
 
 namespace Vive.Core.Native
@@ -34,6 +35,7 @@ def placeExpression (base : String) (path : PlacePath) : String :=
 def scalarExpression (place : α → String) (word : β → String) (op : ScalarOp α β) : String := Id.run do
   let load := fun (p : IEEE.Precision) i => fpLoad p (place i)
   match op with
+  | .integer fn a b => return Integer.expression fn (word a) (word b)
   | .copy i => return place i
   | .project i path => return placeExpression (place i) path
   | .boolSet b => return toString b

@@ -48,6 +48,7 @@ private def raw (p : IEEE.Precision) (word : UInt64) := BitVec.ofNat p.width wor
     The frame checker establishes operand kinds. The builder handles checked
     narrow conversions before inserting a scalar node. -/
 private def scalarBits : ScalarOp UInt64 UInt64 → Option UInt64
+  | .integer op a b => op.eval a b
   | .copy x | .wordOfBool x | .wordOfOctet x | .bits _ x => some x
   | .boolSet b => some (if b then 1 else 0)
   | .boolXor x y => some (if x != y then 1 else 0)

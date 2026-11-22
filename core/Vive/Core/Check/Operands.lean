@@ -15,7 +15,7 @@ def Check.findRecord (p : Program) (name : String) : Result Record :=
 open Check
 
 partial def Check.validType (record : String → Result Record) (params : List String) (scopedSlot : Bool) : Ty → Result Unit
-  | .word | .octet | .fp _ | .owner => pure ()
+  | .word | .octet | .integer _ | .fp _ | .owner => pure ()
   | .boolean => pure ()
   | .host _ => throw "a borrowed host view cannot be stored or used as a type argument"
   | .span => throw "a borrowed span cannot be stored or used as a type argument"

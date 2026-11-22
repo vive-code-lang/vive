@@ -65,6 +65,24 @@ private def owned (kind read : Kind) (ty : Ty) (name : Kind → Ty → String) :
   return procedure (name kind ty) "" args locals (args.map (·.name))
     [("entry",body ++ [["return","ok"]]), ("refused",[["return","err"]])]
 
+/-- Folding observes sign-extended bits. Signed order becomes unsigned
+    word order after flipping the top bit of each extended value. -/
+private def integerTraversal (kind : Kind) (d : IntDomain) (name : Kind → Ty → String) : Proc := Id.run do
+  let ty := Ty.integer d
+  let folding := kind == .foldRef
+  let operands := if folding then ["key"] else ["left","right"]
+  let args := operands.map (slot · (.ref ty) true) ++ [slot "out" .word true]
+  let locals := slot "x" ty :: operands.map fun n => slot (n ++ "Bits") .word
+  let read := operands.flatMap fun n =>
+    let bits := n ++ "Bits"
+    [["dup","x",n],["int.bits",bits,"x"]] ++
+      (if d.rep.signed && kind == .compareRef then [["xor",bits,bits,"9223372036854775808"]] else [])
+  let finish := if folding then [["xor","out","out","keyBits"],["mul","out","out","1099511628211"]]
+    else if kind == .compareRef then [["value.cmp","out","leftBits","rightBits"]]
+    else [["select.eq","out","leftBits","rightBits","1","0"]]
+  return procedure (name kind ty) "" args locals (args.map (·.name))
+    [("entry",read ++ finish ++ [["return","ok"]])]
+
 private def recordTraversal (kind : Kind) (r : Record) (ts : List Ty)
     (name : Kind → Ty → String) : Proc := Id.run do
   let folding := kind == .foldRef
@@ -93,6 +111,9 @@ private def generateFrom (library : Thunk (Result Program)) (records : List Reco
       derived := owned kind read ty name :: derived
       continue
     if kind != .hashRef then
+      if let .integer d := ty then
+        derived := integerTraversal kind d name :: derived
+        continue
       if let .named n ts := ty then
         let some r := records.find? (·.name == n) | throw s!"unknown key record '{n}'"
         derived := recordTraversal kind r ts name :: derived

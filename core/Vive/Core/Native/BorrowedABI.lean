@@ -19,6 +19,8 @@ private def tuple (items : List String) : String := match items with
 private def view (t : Ty) : Bool := t.isMemoryView || t == .owner || t == .host .text
 
 private def rustType : Ty → String
+  | .integer d => d.rep.spelling
+  | .octet => "u8"
   | .boolean => "bool"
   | .host h => Rust.ty h
   | .owner | .span => "&'call [u64]"
@@ -172,10 +174,14 @@ def render (m : Module) (proc : CheckedProc) (symbol : String) (request : Reques
   -- Each entry supplies a constant projection table. Inline this call so Clang can
   -- substitute its getters throughout the worker even when several entries share it.
   let signature := fun name => "struct " ++ resultName ++ " " ++ name ++ "(" ++ HostABI.cParameters params ++ ")"
+  let invalid := inputs.flatMap fun (s,i) => match s.ty with
+    | .integer d => Integer.invalid d s!"x{i}"
+    | _ => []
   let wrapper := fun name useShape =>
     [(if useShape then "__attribute__((visibility(\"hidden\"))) " else "") ++ signature name ++ " {"] ++
     (if shapes.isEmpty then [] else ["  const bool shaped = " ++ toString useShape ++ ";"]) ++
     (if m.fpEnvironment then ["  if (!vv_ieee_admitted()) return (struct " ++ resultName ++ "){0};"] else []) ++
+    (invalid.map fun test => "  if (" ++ test ++ ") return (struct " ++ resultName ++ "){0};") ++
     context ++ cs.flatMap Prod.snd ++ locals ++
     (if shapes.isEmpty then [] else ["#if defined(__clang__)", "  [[clang::always_inline]]", "#endif"]) ++ ["  if (" ++ target ++ ") return " ++ ret true ++ ";", "  return " ++ ret false ++ ";", "}"]
   let resultType := HostABI.resultType symbol fields

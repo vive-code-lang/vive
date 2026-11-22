@@ -4,6 +4,7 @@ import Vive.SourceSlots
 namespace Vive.Core
 
 inductive TypeExpr where
+  | integer (d : IntDomain)
   | app (name : String) (args : List TypeExpr)
   deriving Inhabited
 
@@ -47,27 +48,30 @@ private def parseExpr : Nat → String → Result TypeExpr
   | 0, _ => throw "invalid type expression"
   | fuel + 1, source => do
     let (name, args) ← typeApplication source
+    if name == "range" && !args.isEmpty then return .integer (← IntDomain.parseRange args)
     return .app name (← args.mapM (parseExpr fuel))
 
 private def expr (s : String) := parseExpr (s.length + 1) s
 
 private partial def TypeExpr.render : TypeExpr → String
+  | .integer d => d.spelling
   | .app n [] => n
   | .app n args => n ++ "<" ++ String.intercalate "," (args.map TypeExpr.render) ++ ">"
 
 /-- Name and canonical argument spellings of a call, including nested types. -/
 def nameArg (source : String) : Result (String × List String) := do
   if Vive.Identifier.valid source (allowHyphen := true) then return (source, [])
-  let .app name args ← expr source
+  let .app name args ← expr source | throw "expected a procedure name"
   return (name, args.map TypeExpr.render)
 
 private def builtinAtom : String → Option Ty
   | "f32" => some (.fp .binary32) | "f64" => some (.fp .binary64)
   | "bool" => some .boolean | "str" => some (.host .text)
   | "word" => some .word | "u8" => some .octet | "owner" => some .owner | "span" => some .span
-  | "bytes" => some .bytes | "mutbytes" => some .mutbytes | _ => none
+  | "bytes" => some .bytes | "mutbytes" => some .mutbytes
+  | n => (IntRep.ofName? n).map fun r => .integer (.full r)
 
-def reservedTypeName (name : String) := (builtinAtom name).isSome || ["buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
+def reservedTypeName (name : String) := (builtinAtom name).isSome || ["range", "buffer", "slots", "compact", "ref", "slice", "mutslice"].contains name
 
 /-- The source name, type parameters and procedure-only bounds from a header. -/
 structure ProcedureName where
@@ -164,6 +168,7 @@ private def resolveApp (scope : TypeScope) (bound : List (String × Ty)) (n : St
   return .named n ts
 
 private partial def TypeScope.resolveExpr (scope : TypeScope) (bound : List (String × Ty)) : TypeExpr → Result Ty
+  | .integer d => pure (.ofIntDomain d)
   | .app n args => do resolveApp scope bound n (← args.mapM (scope.resolveExpr bound))
 
 def TypeScope.resolve (scope : TypeScope) (params : List String) (source : String) : Result Ty := do
@@ -195,7 +200,8 @@ where
     return {scope with aliases := scope.aliases.insert a.name (a.params,body)}
   bodyAt (decls : Std.HashMap String Alias) (active : Std.HashSet String) (bound : List (String × Ty))
       (node : TypeExpr) (scope : TypeScope) : Result (Ty × TypeScope) := do
-    let .app n args := node
+    if let .integer d := node then return (.ofIntDomain d,scope)
+    let .app n args := node | throw "expected type application"
     let mut scope := scope
     let mut ts := #[]
     for arg in args do

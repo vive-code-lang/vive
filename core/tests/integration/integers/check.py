@@ -1,0 +1,61 @@
+"""Compare mathematical integers with Reference and the emitted C status ABI."""
+import ctypes as c
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+CORE = HERE.parents[2]
+VIVE = CORE / '.lake/build/bin/vive'
+NATIVE = CORE / '.lake/build/bin/nativeC'
+SOURCE = HERE / 'kernels.vive'
+
+
+def exercise(root, name, inputs, output, cases):
+    source = root / (name + '.c')
+    library = root / (name + '.so')
+    source.write_bytes(subprocess.check_output([NATIVE, 'export', SOURCE, name, 'vive_probe']))
+    subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-shared', '-fPIC',
+                    '-I', CORE / 'runtime', source, '-o', library], check=True)
+    fn = c.CDLL(str(library)).vive_probe
+    fn.argtypes, fn.restype = [*inputs, c.POINTER(output)], c.c_bool
+    for *args, expected in cases:
+        result = output(73)
+        ok = fn(*args, c.byref(result))
+        assert (ok, result.value) == (expected is not None, expected if ok else 73), (name, args)
+        ref = json.loads(subprocess.check_output([VIVE, 'run', SOURCE, name, *map(str, args)]))
+        assert ref['result'] == expected, (name, args, ref)
+    return fn
+
+
+def main():
+    i8, i16, i32, i64 = c.c_int8, c.c_int16, c.c_int32, c.c_int64
+    u8, u16, u32, u64 = c.c_uint8, c.c_uint16, c.c_uint32, c.c_uint64
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        exercise(root, 'difference', [i16, i16], i16, [(8, 11, -3), (8, 6, -1), (-32768, 1, None)])
+        update = exercise(root, 'update', [i8, i8], i32, [(34, -40, -6), (100, 1, None)])
+        result = i32(73)
+        assert not update(101, -40, c.byref(result)) and result.value == 73
+        exercise(root, 'wrapping', [u16, u16], u16, [(65535, 65535, 1)])
+        exercise(root, 'unsigned', [u64, u64], u64, [(2**64 - 1, 1, 2**64 - 1), (2**63, 2, None)])
+        exercise(root, 'quotient', [i64, i64], i64, [(-9, 2, -4), (-2**63, -1, None), (1, 0, None)])
+        exercise(root, 'remainder', [i64, i64], i64, [(-9, 2, -1), (-2**63, -1, 0)])
+        exercise(root, 'shift', [i32, i32], i32, [(-1, 31, -2**31), (1, 31, None), (0, -1, None)])
+        exercise(root, 'magnitude', [i8], u8, [(127, 127), (-1, None)])
+        exercise(root, 'negative', [u32], i8, [(127, 127), (128, None)])
+        exercise(root, 'ranked', [i32, i32], u64, [(-4, 0, 0), (3, -2, 2), (-7, -7, 1)])
+        exercise(root, 'same_on_overflow', [i8, i8], i8, [(125, 3, 125), (125, 2, 127)])
+        example = root / 'invalid.vive'
+        for text in ['type Bad = range<0,256,u8>', 'fn bad(x:i16) -> y:i8 = x',
+                     'fn bad() -> y:i8 = 128', 'fn bad(x:range<0,9>) -> y:range<0,9> = x +% 1']:
+            example.write_text(text + '\n')
+            check = subprocess.run([VIVE, 'check', example], capture_output=True)
+            assert check.returncode == 1, text
+    print('Fixed and refined integer cases agree in Reference and native C.')
+
+
+if __name__ == '__main__':
+    main()

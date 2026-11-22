@@ -27,7 +27,7 @@ def Property.name : Property → String
 
 def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .boolean | .word | .octet | .fp _ | .owner => some (.done [])
+    | .boolean | .word | .octet | .integer _ | .fp _ | .owner => some (.done [])
     | .var name => some (.done [name])
     | .buf t | .slots t => some (.element t)
     | .named name args => do
@@ -44,7 +44,7 @@ def sharedElementParams : Ty → Option (List String)
 
 private def keyParams (records : List Record) (ordered : Bool) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
-    | .word | .octet | .owner => some (.done [])
+    | .word | .octet | .integer _ | .owner => some (.done [])
     | .var n => some (.done [n])
     | .named name args => do
       let r ← records.find? (·.name == name)

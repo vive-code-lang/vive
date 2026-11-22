@@ -71,7 +71,10 @@ partial def typeOfJson (j : Json) : Except String Core.Ty := do
   | "compact" => return .compact (← child ())
   | "slice" => return .slice (← child ())
   | "mutslice" => return .named "mutslice" [← child ()]
-  | _ => throw s!"unknown checked Core kind '{k}'"
+  | _ =>
+    if k.startsWith "range<" then return .ofIntDomain (← Core.IntDomain.parseRange (((k.drop 6).dropRight 1).splitOn ","))
+    if let some r := Core.IntRep.ofName? k then return .ofIntDomain (.full r)
+    throw s!"unknown checked Core kind '{k}'"
 
 private def formal (j : Json) : Except String Formal := do
   let raw ← j.getObjVal? "ty"

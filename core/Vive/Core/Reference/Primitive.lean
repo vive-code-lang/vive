@@ -265,7 +265,21 @@ theorem readPlace_extend (slots : Slots) (src : Nat) (path : PlacePath) (fields 
       (readPlace slots src path >>= fun v => readFields v fields.reverse) := by
   simp only [readPlace, PlacePath.extend, readFields, List.reverse_append, List.foldlM_append, bind_assoc]
 
+def readInteger (slots : Slots) : Arg → Result UInt64
+  | .reg i => do
+    match ← liveAt slots i with
+    | .octet n => return n.toUInt64
+    | .word n => return n
+    | _ => throw "reference: expected integer"
+  | .lit n => return n
+
+def integerValue (d : IntDomain) (n : UInt64) : Value :=
+  if d == .octet then .octet n.toUInt8 else .word n
+
 def scalarResult (slots : Slots) : ScalarInstr → Result (Option Value)
+  | .integer op a b => do
+    let n := op.eval (← readInteger slots a) (← readInteger slots b)
+    return n.map (integerValue op.dst)
   | .copy src => do return some (← liveAt slots src)
   | .project src path => return some (← readPlace slots src path)
   | .boolSet b => return some (.word (if b then 1 else 0))

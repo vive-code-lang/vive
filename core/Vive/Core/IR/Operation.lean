@@ -55,6 +55,7 @@ def PlacePath.extend (base : PlacePath) (fieldsRev : List Nat) : PlacePath :=
 
 /-- A typed register expression fixes its operand kinds and arity. -/
 inductive ScalarOp (Slot Word : Type) where
+  | integer (op : IntOp) (a b : Word)
   | copy (src : Slot)
   | project (src : Slot) (path : PlacePath)
   | boolSet (value : Bool)
@@ -79,6 +80,7 @@ export ScalarOp (copy boolSet boolXor wordOfBool octetOfWord wordOfOctet fromBit
 end ScalarInstr
 
 def ScalarOp.inputs : ScalarInstr → List Nat
+  | .integer _ a b => [a,b].filterMap fun | .reg i => some i | _ => none
   | .copy i | .project i _ | .wordOfBool i => [i]
   | .boolSet _ => []
   | .boolXor a b => [a,b]
@@ -89,7 +91,7 @@ def ScalarOp.inputs : ScalarInstr → List Nat
   | .fma _ a b c => [a,b,c]
 
 def ScalarOp.arithmetic : ScalarOp S W → Bool
-  | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
+  | .integer .. | .copy .. | .project .. | .boolSet .. | .boolXor .. | .wordOfBool .. => false
   | .octetOfWord .. | .wordOfOctet .. | .fromBits .. | .bits .. | .neg .. => false
   | .ofWord .. | .convert .. | .sqrt .. | .binary .. | .fma .. => true
 
@@ -182,6 +184,7 @@ def Operation.mayFail : Op → Bool
   | .host op => op.mayFail
   | .compactOpen _ _ (.lit n) => n != 0
   | .compactOpen _ _ (.reg _) => true
+  | .scalar _ (.integer op ..) => op.fn.checked
   | .scalar _ (.octetOfWord _) | .scalar _ (.fromBits .binary32 _) => true
   | .protocol (.channel (.close _)) | .protocol (.publication .read)
   | .protocol (.transaction (.finish _)) | .protocol (.transaction (.invoke .abandon)) => false

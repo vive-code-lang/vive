@@ -16,7 +16,7 @@ def Cmp.eval (f : Cmp) (a b : UInt64) : Bool := match f with
 
 /-- Width of a scalar operation or of a table element. -/
 inductive WordWidth where | u8 | u16 | u32 | u64
-  deriving BEq, Repr, Inhabited
+  deriving BEq, DecidableEq, Repr, Inhabited
 
 def WordWidth.bits : WordWidth → Nat
   | .u8 => 8 | .u16 => 16 | .u32 => 32 | .u64 => 64

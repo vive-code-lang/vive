@@ -210,6 +210,7 @@ def Lap.test (lap : Lap) (cmp : Cmp) (x y : Arg) (yes : Bool) : Option Lap := do
 private def Lap.scalarOp (lap : Lap) (d : Nat) (op : ScalarInstr) : Option Lap := do
   let reg := fun i => lap.read (.reg i)
   match op with
+  | .integer .. => none
   | .copy i | .wordOfOctet i | .wordOfBool i | .bits _ i =>
     return lap.bind d (← reg i)
   | .boolSet b => return lap.bind d (some (.literal (if b then 1 else 0)))

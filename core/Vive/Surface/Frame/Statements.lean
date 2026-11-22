@@ -220,7 +220,8 @@ private def tupleAssign : Compile Unit := do
       values := values.push tmp
   for (n,tmp) in names.toList.zip values.toList do
     let dst ← bindLocal n "word"
-    if ← isFloatType ((← placeType dst).getD "word") then
+    let ty := (← placeType dst).getD "word"
+    if (← isFloatType ty) || (← isFixedInteger ty) then
       emit n.toSite ["dup",dst,tmp]
       emit n.toSite ["clear",tmp]
     else emit n.toSite ["set",dst,tmp]

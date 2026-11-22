@@ -18,7 +18,7 @@ private partial def request (p : Checked) (seen : List (Keys.Kind × Ty)) (kind 
   let found ← match kind.borrowed? with
     | some read => request p seen read t
     | none => if kind == .hashRef then request p seen .foldRef t else match t with
-      | .word | .octet | .owner => pure seen
+      | .word | .octet | .integer _ | .owner => pure seen
       | .named name args => do
         let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
         let fields := if kind == .compareRef then record.orderFieldsAt args else record.fieldsAt args

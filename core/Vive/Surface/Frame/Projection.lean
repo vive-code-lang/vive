@@ -10,6 +10,7 @@ structure RecordShape where
   fields : List (String × String)
   alternatives : Std.HashMap String (List (String × String)) := {}
   hostName : Option String := none
+  integerAlias : Bool := false
   deriving Inhabited
 
 abbrev RecordShapes := Std.HashMap String RecordShape
@@ -23,6 +24,7 @@ private def fieldList (tokens : List String) : Option (List (String × String)) 
   return shape.toList
 
 partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
+  if ty.toInt?.isSome then return ty
   if let some actual := bindings.lookup ty then return actual
   let (name,args) ← Core.typeApplication ty
   if args.isEmpty then return ty
@@ -40,11 +42,17 @@ private def RecordShape.bind (shape : RecordShape) (args : List String) :
   for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
   return {shape with fields := ← fields shape.fields, parameters := [], alternatives}
 
+def RecordShapes.fixedInteger (shapes : RecordShapes) (ty : String) :=
+  ty != "word" && ((Core.IntRep.ofName? ty).isSome || ty.startsWith "range<" ||
+    shapes[ty]?.any (·.integerAlias))
+
 def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
   let (_,_,words) := Source.recordModifiers words
   if let ["type",lhs,"=",rhs] := words then
     let .ok (alias,params) := Core.declaredName lhs | return shapes
     let .ok (target,args) := Core.typeApplication rhs | return shapes
+    if (Core.IntRep.ofName? target).isSome || target == "range" then
+      return shapes.insert alias {parameters := params, fields := [], integerAlias := true}
     let some shape := shapes[target]? | return shapes
     let .ok resolved := shape.bind args | return shapes
     return shapes.insert alias {resolved with parameters := params}

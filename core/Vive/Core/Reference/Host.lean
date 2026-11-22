@@ -82,6 +82,11 @@ private partial def bindHostInput (p : Checked) (ty : Ty) (input : HostInput)
   let bytes := fun (data : ByteArray) => (Value.byteView ⟨regions.size,0,data.size⟩, regions.push data)
   match ty, input with
   | .word, .word n => return (.word n,regions)
+  | .integer _, .word n | .octet, .word n =>
+    let d := ty.intDomain?.get!
+    let value := d.rep.decode n
+    unless intWord value == n && d.contains value do throw s!"host integer is outside {ty.spelling}"
+    return (integerValue d n,regions)
   | .span, .span words => return (.span words,regions)
   | .bytes, .bytes data | .mutbytes, .mutbytes data => return bytes data
   | .boolean, .boolean b => return (.word (if b then 1 else 0),regions)
@@ -125,7 +130,7 @@ def HostEntry.runObserved (entry : HostEntry) (inputs : List HostInput)
   let (stop, mem) ← Scheduler.callable entry.program entry.proc args policy fuel { regions }
   let (ok, words, fault) ← match stop with
     | .returned true slots => do
-      let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readArg slots (.reg i))
+      let words ← entry.outputs.mapM fun (s,i) => do return (s.name, ← readInteger slots (.reg i))
       pure (true, words, none)
     | .returned false _ => pure (false, [], none)
     | .fault message => pure (false, [], some message)

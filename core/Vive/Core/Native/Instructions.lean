@@ -205,6 +205,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     | .textEq x y =>
       return cond (e.layout.viewABI.textEq (r x) (r y)) yes no
   | .scalar i instr =>
+    if let .integer fn x y := instr then
+      if fn.fn.checked then return Integer.checked fn (a x) (a y) (r i) (go no) ++ go yes
     let assign := r i ++ " = " ++ scalarExpression e.place e.arg instr ++ ";"
     if let .octetOfWord x := instr then return guarded (a x ++ " <= UINT8_MAX") assign
     if let .fromBits .binary32 x := instr then
