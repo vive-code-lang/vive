@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "4065280726577262dfea96208d6af766150d0e2b",
+  "reviewed_commit": "f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -3583,5 +3583,5 @@
       "path": "surface/tests/stdlib/hashmap/WordPropertyTransport.lean"
     }
   ],
-  "review_reason": "Review checked deque remainder verbs via the retained ring frames"
+  "review_reason": "Review provider-backed bytes comparison via the private prototype pattern"
 }

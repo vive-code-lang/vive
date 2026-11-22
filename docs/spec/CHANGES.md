@@ -6132,3 +6132,5 @@ Interface review at `7cf79cfedc9c517e3f292748936a046a49b5e964`: Review checked w
 Interface review at `26bc66d0e2bf088e2d3f45f3f40d1370799579fe`: Review checked deque edits via the retained ring frames
 
 Interface review at `4065280726577262dfea96208d6af766150d0e2b`: Review checked deque remainder verbs via the retained ring frames
+
+Interface review at `f4fb3459ebdb8658ffa67ef21e3fe41fef53a2c8`: Review provider-backed bytes comparison via the private prototype pattern

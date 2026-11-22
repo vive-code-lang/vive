@@ -41,7 +41,9 @@ The current resolver starts at the entry file's directory. Explicitly copy
 ```sh
 mkdir -p /path/to/project/std
 cp surface/std/bytes.vive /path/to/project/std/bytes.vive
-./surface/vive check /path/to/project/example.vive
+./surface/vive check /path/to/project/example.vive \
+  --core-library core/std/byte_order.vive --core-query compiled \
+  --lake /home/s/.elan/bin/lake
 ```
 
 `equal(view left,right)` reports whether two byte windows hold identical
