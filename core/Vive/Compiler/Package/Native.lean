@@ -22,6 +22,7 @@ structure Recipe where
   symbol : String
   roots : List (String × String)
   host : Bool
+  freshBanks : Bool
   optimize : Bool
   debugDirs? : Option (List (String × String)) := none
   runtime : Bool
@@ -138,9 +139,15 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let env := environment g
   let grants ← originGrants g
   let unsafeWorkers ← g.callRestrictions [] true
+  -- A closed executable starts with empty banks. No separate object can
+  -- introduce a saved value unless its ABI already advertises bank access.
+  -- Open workers must accept saves and allocation identities from callers.
+  let freshBanks := closed && !g.procs.any fun q =>
+    (match q.decl.nativeLeaf with | some (.linked w) => w.banks | _ => false) ||
+    q.code.any (· matches .step (.bank (.save ..)) .. | .step (.bank (.restore ..)) ..)
   let abi := fun n =>
     let flags := env.getD n 0
-    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.names.contains n, grants.getD n []⟩ : LinkedWorker)
+    (⟨n, input.getD n [], scalarPermissions g byName[n]!, faulty.contains n, !freshBanks && flags.testBit 0, flags.testBit 1, flags.testBit 2, !unsafeWorkers.names.contains n, grants.getD n []⟩ : LinkedWorker)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let exportRoot := fun (entry : Export) => change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name
@@ -176,7 +183,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let records ← recordsFor g (body.toList.flatMap fun q => q.decl.slots.map (·.ty))
     let locals := g.residentEdits.filter (seen.contains ·.1)
     recipes := {
-      symbol := member, roots := [(member,member)], host := false, optimize, debugDirs?, runtime := (env.getD member 0) &&& 9 != 0,
+      symbol := member, roots := [(member,member)], host := false, freshBanks, optimize, debugDirs?, runtime := (env.getD member 0) &&& 9 != 0,
       bodies := body.toList.map Body.pack, records,
       residents := locals, effects := facts, imports := used.eraseDups : Recipe} :: recipes
   let mut symbols := Std.HashSet.ofList (recipes.map (·.symbol))
@@ -189,7 +196,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
     let wrapper := if q.decl.nativeLeaf.isSome then q else opaqueBody q (abi root)
     let records ← recordsFor g (wrapper.decl.slots.map (·.ty))
     let host := {
-      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, optimize, debugDirs?, entryRanges := entry.entryRanges
+      symbol := entry.symbol, roots := [(root,entry.symbol)], host := true, freshBanks := true, optimize, debugDirs?, entryRanges := entry.entryRanges
       runtime := (env.getD root 0) &&& 9 != 0 || q.decl.args.head?.any (·.ty == .owner)
       bodies := [Body.pack wrapper], records
       effects := [(root,effects.summary root)], residents := [], imports := [] : Recipe}
@@ -233,7 +240,7 @@ def render (recipe : Recipe) : Result NativeProduct := do
     {contexts := false, variants := false, differenceBounds := false, loopLowering := false, accesses := false}
   let options := recipe.debugDirs?.elim options fun sourceDirs =>
     options.withDebug {sourceDirs, stepping := !recipe.optimize}
-  let l ← Native.Lowering.prepare graph root "vv_" (!recipe.host) (freshBanks := recipe.host)
+  let l ← Native.Lowering.prepare graph root "vv_" (!recipe.freshBanks) (freshBanks := recipe.freshBanks)
     (admittedByteLoans := true) (separate := true) (options := options)
     (imported := fun n k => (effects[n]?).getD (CallSummary.unknown k))
   let mut decls := [Native.exportHeader l.fpEnvironment]

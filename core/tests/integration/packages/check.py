@@ -438,6 +438,30 @@ def propagated_effect(work):
     assert after["writes"] == 1
 
 
+def saved_move(work):
+    src = work/"saved-move"
+    src.mkdir()
+    (src/"vive.toml").write_text('[package]\nname="banks"\nversion="1"\n[bin]\nsaved="main"\n')
+    (src/"lib.vive").write_text("""proc relay in src:f64 dst?:f64 ok dst err =
+  move src dst
+  return ok
+end
+
+proc main in - ok - err -
+  locals src:f64 dst:f64 value:word
+  fp.of_word src 12
+  save src 42
+  call relay src dst ?
+  restore value dst ?
+  eq value 42 ?
+  return ok
+end
+""")
+    exe = work/"saved"
+    invoke(src, work/"banks-cache", "build", "--bin", "saved", "-o", exe)
+    subprocess.run([exe], check=True)
+
+
 def loop_helpers(work):
     src = work/"repeated"
     src.mkdir()
@@ -725,6 +749,7 @@ if __name__ == "__main__":
         split_frames(Path(directory))
         host_grants(Path(directory))
         propagated_effect(Path(directory))
+        saved_move(Path(directory))
         loop_helpers(Path(directory))
         helper_objects(Path(directory))
         receiver_methods(Path(directory))

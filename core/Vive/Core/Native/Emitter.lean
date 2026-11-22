@@ -7,6 +7,9 @@ namespace Vive.Core.Native
 structure Emitter extends Optimizer.Workers.Frame, Module where
   slots : Array Slot := proc.decl.slots.toArray
   argumentCount : Nat := proc.decl.args.length
+  /-- The saved-slot closure connects both sides of every move and call. -/
+  savedBanks : Std.HashSet Nat :=
+    if banked then .ofList (frames.saved.getD proc.decl.name []) else {}
   /-- Leaf slots share the physical storage of their containing product. -/
   fieldHomes : Std.HashMap Nat (Nat × List Nat) := Id.run do
     unless proc.decl.locals.any (·.placeHome.isSome) do return {}

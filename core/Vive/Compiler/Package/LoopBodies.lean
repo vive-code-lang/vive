@@ -22,7 +22,9 @@ private def Copies.include? (s : Copies) (effects : EffectPlan) (deps : CheckedP
     let p ← effects.procedure? name
     guard (p.decl.nativeLeaf.isNone && !p.decl.cold && p.code.size ≤ state.budget)
     let summary := effects.summary name
-    guard (!summary.mayDiverge && !summary.during.observable)
+    -- Including a local definition leaves evaluation at the call site.
+    -- In particular, strict FP operations retain their environment and order.
+    guard (!summary.mayDiverge && !summary.during.external)
     state := ⟨state.localNames.insert name, state.budget - p.code.size⟩
     pending := deps p ++ pending
   return state

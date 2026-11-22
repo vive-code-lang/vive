@@ -298,8 +298,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     return "{\n  " ++ tableDeclaration t.words t.width ++ "\n  " ++
       guarded (i ++ " < UINT64_C(" ++ toString t.words.size ++ ")") (i ++ " = table[" ++ i ++ "];") ++ "\n}"
   | .move src dst =>
-    let exchange := if e.banked then s!"vive_swap_banks({e.bank src}, {e.bank dst}); " else ""
-    return success (exchange ++ e.layout.transfer (← e.typeAt src) (r dst) (r src))
+    let ty ← e.typeAt src
+    let movesRow := e.banked && (ty == .owner || e.savedBanks.contains src)
+    let exchange := if movesRow then s!"vive_swap_banks({e.bank src}, {e.bank dst}); " else ""
+    return success (exchange ++ e.layout.transfer ty (r dst) (r src))
   | .drop i =>
     let type ← e.typeAt i
     return success (e.layout.drop type (r i))
