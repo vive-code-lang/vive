@@ -109,9 +109,10 @@ def Index.frames (index : Index) (procs : List Core.Proc) : Index := Id.run do
     stop := s.range.start
   return idx
 
-def physical (doc : Document) (files : Std.HashMap String String) : IO Index := do
-  let (frames,values) ← if Surface.Frame.isModule doc.map.source then do
-    let (_,places,values) ← IO.ofExcept (Source.frameWithValues doc.path doc.map.source (some doc.path))
+def physical (doc : Document) (files : Std.HashMap String String)
+    (graph : Option Surface.ModuleGraph := none) : IO Index := do
+  let (frames,values) ← if let some graph := graph then do
+    let (_,places,values) ← IO.ofExcept (Source.frameGraph graph)
     pure (Std.HashMap.ofList [(doc.path,places)],values)
     else pure ({},none)
   let input ← Source.loadRoots [doc.path] files.toList (frames := frames)

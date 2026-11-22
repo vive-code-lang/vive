@@ -59,7 +59,7 @@ def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) : 
       if word == "<" || (ts[j-1]!.text == ":" && Core.reservedTypeName word) then return true
   return false
 
-private def typedHeads (ts : Array Token) : Bool := Id.run do
+def typedHeads (ts : Array Token) : Bool := Id.run do
   let mut depth := 0
   let mut head := false
   for i in [:ts.size-1] do

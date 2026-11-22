@@ -26,15 +26,8 @@ surface=["store.vive"]
     app.mkdir()
     main = app / 'consumer.vive'
     shutil.copy(HERE / main.name, main)
-    (app / 'reader.vive').write_text('''module reader;
-import store as db;
-pub domain Word = 0..18446744073709551615;
-pub domain Digit = 0..9;
-
-pub read(x:Digit) -> Digit {
-  return Digit(db.round_trip(Word(x)) - Word(100));
-}
-''')
+    reader = HERE / 'reader.vive'
+    shutil.copy(reader, app / reader.name)
     manifest = app / 'vive.toml'
     manifest.write_text('''[package]
 name="app"
@@ -94,6 +87,16 @@ surface=["mixed.vive"]
 
     assert run('run', app, '--entry', 'consumer.exercise', '--inputs', '2') == {'status':'ok','result':84}
 
+    # The same caller can resolve a neighboring source file or a package
+    # export. Replay uses the saved lexical graph and the provider's frame.
+    cli = CORE / '.lake/build/bin/vive'
+    image = work / 'reader.vir'
+    subprocess.run([cli, 'opt', 'repro', reader, 'read', '--out', image], check=True)
+    for n, expected in [(8,9), (9,None), (10,None)]:
+        ref = json.loads(subprocess.check_output(
+            [cli, 'opt', 'replay', image, 'read', '--emit', 'reference', '--', str(n)]))
+        result = {'status': 'err' if expected is None else 'ok', 'result': expected}
+        assert ref == result
     assert run('run', app, '--entry', 'reader.read', '--inputs', '8') == {'status':'ok','result':9}
 
     # Intercept allocator calls in both separately compiled halves. Compare

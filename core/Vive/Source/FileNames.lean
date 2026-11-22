@@ -53,6 +53,8 @@ structure FileNames where
 
 namespace FileNames
 
+def modulePrefix (mod : String) := "module_" ++ Identifier.component mod ++ "_"
+
 def exports (unit : Module) (qualifier : String) : FileNames := Id.run do
   let mut names : FileNames := {}
   for d in unit.declarations do

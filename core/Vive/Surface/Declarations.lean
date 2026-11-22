@@ -255,7 +255,7 @@ structure ModuleParts where
   values : ParsedModule
   places : Frame.Pending
 
-private def parseParts (path source : String) (role : ModuleRole) (file : Option String) (mixed : Bool) :
+private def parseParts (path : String) (tokens : Array Token) (role : ModuleRole) (file : Option String) (mixed : Bool) :
     Except String ModuleParts := do
   let parse : Parse ModuleParts := do
     expect "module"
@@ -273,7 +273,7 @@ private def parseParts (path source : String) (role : ModuleRole) (file : Option
       if mixed then
         let line : Source.Line := ⟨site.line,["import",path.text,"as",alias.text],file,site.column⟩
         places := places.add {header := line}
-    if mixed || role == .implementation then modify fun c => {c with collectedCalls := some []}
+    if mixed || !imports.isEmpty || role == .implementation then modify fun c => {c with collectedCalls := some []}
     let mut declarations := #[]
     let mut seen : Std.HashSet String := {"Bool"}
     let scalarRecords := (← get).tokens.any (fun t => ["domain","sum"].contains t.text)
@@ -336,24 +336,35 @@ private def parseParts (path source : String) (role : ModuleRole) (file : Option
     let values := {name,imports,declarations,statementHeads := c.statementHeads,
                    calledValues := c.collectedCalls.getD [] : ParsedModule}
     return {values,places}
-  if mixed then
-    return (← Pass.finish parse {path,tokens := ← lexFrame path source 1,recordHeads := true}).1
-  let tokens ← match lex path source 1 with
-    | .ok ts => pure ts
-    | .error e => do
-      let ts ← lexMixed path source 1
-      unless ts.any (·.text == "proc") do throw e
-      pure ts
   return (← Pass.finish parse {path,tokens,recordHeads := true}).1
 
+private def valueTokens (path source : String) (places := false) : Except String (Array Token) := do
+  match lex path source 1 with
+  | .ok ts => pure ts
+  | .error e => do
+    let ts ← lexMixed path source 1
+    unless ts.any (·.text == "proc") || (places && Frame.typedHeads ts) do throw e
+    pure ts
+
 def parseModule (path source : String) (role : ModuleRole := .source) : Except String ParsedModule := do
-  return (← parseParts path source role (some path) false).values
+  return (← parseParts path (← valueTokens path source) role (some path) false).values
 
 def readModuleParts (path source : String) (file : Option String := none) (role : ModuleRole := .source) :
     Except String ModuleParts := do
   if Frame.explicitModule source then
     let (name,places) ← Frame.readModule path source file
     return {values := {name := (Site.atPosition 1 1).token name,imports := #[],declarations := #[]},places}
-  parseParts path source role file true
+  parseParts path (← lexFrame path source 1) role file true
+
+/-- Classify and parse a captured file from the same token stream. -/
+def readGraphUnit (label source file : String) : Except String (ParsedModule × Option Frame.Pending) := do
+  if Frame.explicitModule source then
+    let p ← readModuleParts label source (some file)
+    return (p.values,some p.places)
+  let ts ← valueTokens label source true
+  let typed := Frame.typedHeads ts
+  let p ← parseParts label ts .source (some file) typed
+  let frame := {p.places with sourceModule := some p.values.name.text}
+  return (p.values,if typed then some frame else none)
 
 end Vive.Surface

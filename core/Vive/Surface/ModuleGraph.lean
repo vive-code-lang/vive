@@ -27,6 +27,8 @@ structure ModuleGraph where
   /-- Physical files actually read, independent of any proposed text overlay. -/
   disk : Std.HashMap String String := {}
   requested : Option FilePath := none
+  /-- Rich units retain their unlowered bodies until lexical names are bound. -/
+  frames : Std.HashMap String Frame.Pending := {}
   deriving Inhabited
 
 namespace ModuleGraph
@@ -64,6 +66,13 @@ partial def overlayPath (path : FilePath) : IO FilePath := do
   if p == path then return path
   return (← overlayPath p) / n
 
+/-- Project files and overlays take precedence over the compiler's library. -/
+def bundledFile (label : String) : IO (Option FilePath) := do
+  unless label.startsWith "std/" do return none
+  let path := (← IO.appPath).parent.getD "." / "../../.." / label
+  if ← path.pathExists then return some (← IO.FS.realPath path)
+  return none
+
 private inductive Step where
   | openFile (label fromFile : String) (site : Site) (expected : Option String)
   | closeFile (path : String)
@@ -73,6 +82,7 @@ private inductive Step where
     cycles from sharing. Every logical spelling is saved for stale-file checks. -/
 private partial def collect [Monad m] [MonadExceptOf String m] (input : Reader m) (entry : String) : m ModuleGraph := do
   let mut s : ReadState := {}
+  let mut frames := {}
   let mut pending := [Step.openFile entry entry (Site.atPosition 1 1) none]
   while !pending.isEmpty do
     let step := pending.head!
@@ -88,9 +98,10 @@ private partial def collect [Monad m] [MonadExceptOf String m] (input : Reader m
         if expected.any (· != s.units[i]!.parsed.name.text) then bad "import path and declared module name disagree"
         continue
       let doc ← input.read fromFile site label actual
-      let parsed ← match parseModule label doc.text with
-        | .ok p => pure p
+      let (parsed,frame) ← match readGraphUnit label doc.text actual with
+        | .ok unit => pure unit
         | .error msg => throwThe String msg
+      if let some p := frame then frames := frames.insert parsed.name.text p
       if input.standalone then
         if let some dep := parsed.imports[0]? then
           throwThe String s!"{label}:{dep.path.line}:{dep.path.column}: S_UNSUPPORTED: isolated checking requires a standalone source"
@@ -102,14 +113,16 @@ private partial def collect [Monad m] [MonadExceptOf String m] (input : Reader m
                    active := s.active.insert actual, disk := doc.original.elim s.disk (s.disk.insert actual)}
       let mut qualifiers : Std.HashSet String := {}
       let mut children := []
-      for dep in parsed.imports do
+      -- A provider without value declarations binds its imports in the place loader.
+      let imports := if parsed.declarations.isEmpty && frames.contains name then #[] else parsed.imports
+      for dep in imports do
         if qualifiers.contains dep.alias.text then
           throwThe String s!"{label}:{dep.alias.line}:{dep.alias.column}: S_IMPORT: duplicate import qualifier"
         qualifiers := qualifiers.insert dep.alias.text
         let child := ((FilePath.mk (dep.path.text.replace "." "/")).withExtension "vive").toString
         children := Step.openFile child label dep.path.toSite (some dep.path.text) :: children
       pending := children.reverse ++ Step.closeFile actual :: pending
-  return {root := s.units[0]!.parsed.name.text, modules := s.units, logicalFiles := s.fileNames,disk := s.disk}
+  return {root := s.units[0]!.parsed.name.text, modules := s.units, logicalFiles := s.fileNames,disk := s.disk, frames}
 
 /-- Load and parse a lexical import closure. An editor or another source loader may supply
     a complete file overlay; those inputs belong to that caller rather than the filesystem. -/
@@ -122,6 +135,9 @@ def load (path : FilePath) (source : Option String := none) (files : Std.HashMap
   let resolve := fun atFile (site : Site) label => do
     let logical := root / label
     let actual ← overlayPath logical
+    if label.startsWith "std/" && !files.contains label && !files.contains actual.toString &&
+        !(← logical.pathExists) then
+      if let some std ← bundledFile label then return std.toString
     unless root.components.isPrefixOf actual.components do
       throwThe String s!"{atFile}:{site.line}:{site.column}: S_IMPORT: module path escapes the entry directory"
     return actual.toString

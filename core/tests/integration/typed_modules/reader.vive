@@ -1,0 +1,9 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module reader;
+import store as db;
+pub domain Word = 0..18446744073709551615;
+pub domain Digit = 0..9;
+
+pub read(x:Digit) -> Digit {
+  return Digit(db.round_trip(Word(x)) - Word(100));
+}

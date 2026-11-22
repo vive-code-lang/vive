@@ -114,9 +114,8 @@ def Index.frameValues (idx : Index) (frontend : Surface.Frontend) : Index := Id.
     globals, bodies := values.bodies, fields := idx.fields.insertMany values.fields
     locals := idx.locals ++ values.locals, uses := idx.uses.insertMany values.uses}
 
-def surface (d : Document) (files : Std.HashMap String String)
+def surface (d : Document) (graph : Surface.ModuleGraph)
     (provider : Option _root_.System.FilePath) : IO Index := do
-  let graph ← Surface.ModuleGraph.load d.path (some d.map.source) files
   let idx := surfaceHeader d graph
   try return idx.scalarMembers (← Surface.Program.ofGraph graph {provider})
   catch e => return {idx with error := some e.toString}

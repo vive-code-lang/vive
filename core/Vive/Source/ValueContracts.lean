@@ -1,0 +1,68 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Source.FileNames
+import Vive.Surface.Frontend
+
+namespace Vive.Source
+
+open Vive.Surface (ModuleGraph ParsedModule)
+
+/-- A scalar-only unit has no pending bodies, but its imports still supply
+    physical procedures to this file. -/
+private def importHeaders (path : String) (u : ParsedModule) : Surface.Frame.Pending :=
+  let declarations := u.imports.map fun i =>
+    {header := ⟨i.path.line,["import",i.path.text,"as",i.alias.text],some path,i.path.column⟩ : Declaration}
+  {unit := {file := some path,declarations}, ordinary := true,sourceModule := some u.name.text}
+
+/-- Project used word/view frames into the caller's value language. Types are
+    qualified by the caller, while calls still target the provider's own body. -/
+private def valueCalls (graph : ModuleGraph) : ModuleGraph × Std.HashMap String String := Id.run do
+  let names := Surface.Resolve.Names.collect graph
+  let mut targets := {}
+  let mut modules := #[]
+  for unit in graph.modules do
+    let m := unit.parsed
+    let owner := m.name.text
+    let id := fun n => names.canonical owner n false
+    let mut decls := m.declarations
+    if owner != graph.root && graph.frames.contains owner then
+      -- A mixed provider emits its own value functions next to its place functions.
+      for d in decls do
+        if d.value matches .function .. then
+          targets := targets.insert (id d.name.text) (FileNames.modulePrefix owner ++ d.name.text)
+    let imports := names.modules[owner]!.imports
+    for n in Std.HashSet.ofList m.calledValues do
+      let (origin,member) := match n.splitOn "." with
+        | [alias,member] => (imports.getD alias "",member)
+        | _ => (owner,n)
+      let some frame := graph.frames[origin]? | continue
+      let some d := frame.unit.declarations.find? (·.procedure.any (·.name == member)) | continue
+      if origin != owner && d.isPrivate then continue
+      let some f := Surface.valueSignature? d | continue
+      let f := {f with name := {f.name with text := n},isPublic := false}
+      decls := decls.push f
+      let target := if origin == graph.root || !frame.ordinary then member
+                    else FileNames.modulePrefix origin ++ member
+      targets := targets.insert (id n) target
+    modules := modules.push {unit with parsed := {m with declarations := decls}}
+  return ({graph with modules},targets)
+
+def frameGraph (graph : ModuleGraph) :
+    Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
+  let root := graph.modules[0]!
+  let places := graph.frames.getD graph.root (importHeaders root.path root.parsed)
+  unless root.parsed.declarations.any (·.value matches .function .. | .projection ..) do
+    return (graph.root,places,none)
+  let (graph,targets) := valueCalls graph
+  let p ← Surface.Frontend.admit graph
+  let values ← p.lowerLinked targets
+  let unit := {places.unit with declarations := places.unit.declarations ++ values.unit.declarations}
+  return (graph.root,{places with unit},some p)
+
+def frameWithValues (path source : String) (file : Option String) :
+    Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
+  let ⟨values,places⟩ ← Surface.readModuleParts path source file
+  let places := {places with sourceModule := if places.ordinary then some values.name.text else none}
+  let graph := ModuleGraph.single path source values
+  frameGraph {graph with frames := graph.frames.insert graph.root places}
+
+end Vive.Source

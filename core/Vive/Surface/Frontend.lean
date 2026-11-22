@@ -74,7 +74,7 @@ structure LinkedModule where
   unit : Source.Module
   authoredNames : AuthoredNames
 
-def lowerLinked (p : Frontend) : Except String LinkedModule := do
+def lowerLinked (p : Frontend) (targets : Std.HashMap String String := {}) : Except String LinkedModule := do
   let graph := p.graph
   let entry := graph.modules[0]!
   let linked := p.linked
@@ -82,11 +82,14 @@ def lowerLinked (p : Frontend) : Except String LinkedModule := do
   for (name,origin) in linked.origins do
     if origin.moduleName == graph.root then used := used.insert name
   let mut authoredNames : AuthoredNames := {}
-  let mut layouts := {}
+  let mut layouts : Std.HashMap String ProcedureLayout := {}
   let mut serial := 0
   for f in p.checked.functions do
     let name := f.decl.name.text
     let some origin := linked.origins[name]? | throw s!"unknown source origin for '{name}'"
+    if let some target := targets[name]? then
+      layouts := layouts.insert name (defaultLayout p.checked.types f target true)
+      continue
     let mut symbol := name
     let localMember := origin.moduleName == graph.root
     if !localMember then
@@ -98,7 +101,9 @@ def lowerLinked (p : Frontend) : Except String LinkedModule := do
     if !localMember || symbol != origin.name then
       authoredNames := authoredNames.insert symbol (origin.path, origin.name)
     layouts := layouts.insert name (defaultLayout p.checked.types f symbol (!(localMember && origin.public)))
-  let groups ← p.lowerUnits layouts
+  let functions := p.checked.functions.filter fun f => !targets.contains f.decl.name.text
+  let program := {p.toPipeline with checked := {p.checked with functions}}
+  let groups ← program.lowerUnits layouts
   let paths := Std.HashMap.ofList (graph.modules.toList.map fun m => (m.label,m.path))
   let mut declarations := #[]
   for (label,group) in groups do

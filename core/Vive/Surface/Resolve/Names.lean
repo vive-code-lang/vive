@@ -48,7 +48,8 @@ def isType : DeclValue → Bool
   | _ => false
 
 def Names.canonical (names : Names) (module name : String) (type : Bool) : String :=
-  if (if type then names.qualifiedTypes else module != names.root) then module ++ "." ++ name else name
+  if name.contains '.' then "$call_" ++ Identifier.component module ++ "_" ++ Identifier.component name
+  else if (if type then names.qualifiedTypes else module != names.root) then module ++ "." ++ name else name
 
 def Scope.problem (s : Scope) (t : Token) (code msg : String) : Except String α :=
   failAt s.unit.label t.toSite code msg
@@ -59,6 +60,8 @@ private def member (names : Names) (scope : Scope) (t : Token) : Except String (
   match t.text.splitOn "." with
   | [n] => return (scope,n,scope.declarations[n]?)
   | [alias,n] =>
+    -- A caller-local projection carries this module's full-word domain.
+    if let some d := scope.declarations[t.text]? then return (scope,t.text,some d)
     let some target := scope.imports[alias]? | scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
     let target := names.modules.get! target
     let some d := target.declarations[n]? |
@@ -71,7 +74,7 @@ private def member (names : Names) (scope : Scope) (t : Token) : Except String (
   | _ => scope.problem t "S_IMPORT" "qualified name requires an imported qualifier and member"
 
 def typeName (names : Names) (s : Scope) (t : Token) : Except String Token := do
-  if ["Bool","Bytes","Words"].contains t.text && !s.declarations.contains t.text then return t
+  if ["Word","Bool","Bytes","Words"].contains t.text && !s.declarations.contains t.text then return t
   let (owner,n,d) ← member names s t
   unless d.any (fun d => isType d.value) do s.problem t "S_TYPE" s!"unknown type {t.text}"
   return {t with text := names.canonical owner.unit.parsed.name.text n true}

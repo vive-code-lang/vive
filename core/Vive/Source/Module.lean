@@ -1,5 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Surface.Frontend
+import Vive.Source.ValueContracts
 import Vive.Surface.Framed
 import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
@@ -86,23 +86,6 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     shapes := Surface.Frame.RecordShapes.add shapes d.words
     if let ["table",n,_] := d.words then tables := tables.insert n none
   return {calls,shapes,tables}
-
-/-- Admit value definitions with the visible call contracts. The place
-    implementations are filled later, after collecting all imported frames. -/
-def frameWithValues (path source : String) (file : Option String) :
-    Except String (String × Surface.Frame.Pending × Option Surface.Frontend) := do
-  let ⟨values,places⟩ ← Surface.readModuleParts path source file
-  let places := {places with sourceModule := if places.ordinary then some values.name.text else none}
-  if !values.declarations.any (·.value matches .function .. | .projection ..) then
-    return (values.name.text,places,none)
-  let signatures := places.unit.declarations.filterMap Surface.valueSignature?
-  let names := Std.HashSet.ofList (signatures.toList.map (·.name.text))
-  let unit := {values with declarations := values.declarations ++ signatures}
-  let p ← Surface.Frontend.admit (Surface.ModuleGraph.single path source unit)
-  let module ← p.lowerModule
-  let valueDecls := module.declarations.filter fun d => !d.procedure.any (fun f => names.contains f.name)
-  let unit := {places.unit with declarations := places.unit.declarations ++ valueDecls}
-  return (values.name.text,{places with unit},some p)
 
 private def readFrameModule (path source : String) (file : Option String) :
     Except String (String × Surface.Frame.Pending) := do
@@ -536,7 +519,7 @@ private def moduleFile (path : System.FilePath) (owner : Option String) (name : 
   let file := (name.replace "." "/") ++ ".vive"
   let mut target := root / file
   if name.startsWith "std." && !supplied.contains target.toString && !(← target.pathExists) then
-    target ← IO.FS.realPath ((← IO.appPath).parent.getD "." / "../../.." / file)
+    if let some std ← Surface.ModuleGraph.bundledFile file then target := std
   return relativeImport target dir
 
 private partial def visit (path : System.FilePath) (input : Snapshot) (supplied : Std.HashMap String String) (choices : Implementations)
@@ -555,18 +538,18 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
     let (input, child) ← input.resolve choices target atLine
     let deps := input.dependencies.alter path.toString (fun edges => some (child.toString :: edges.getD []))
     visit child {input with dependencies := deps} supplied choices atLine
-  if input.frames.contains path.toString || Surface.Frame.isModule source then
-    let m ← match input.frames[path.toString]? with
-      | some p => pure p
-      | none => Prod.snd <$> IO.ofExcept (readFrameModule path.toString source (some path.toString))
-    input := {input with frames := input.frames.insert path.toString m}
-  else if isSurface source then
+  if !input.frames.contains path.toString && (isSurface source || Surface.Frame.explicitModule source) then
     let graph ← Surface.ModuleGraph.load path none (supplied.insert path.toString source)
-    let m ← IO.ofExcept (lowerGraph graph)
     let mut docs := input.lexicalTexts
     for u in graph.modules.extract 1 graph.modules.size do docs := docs.insert u.path u.source
-    return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
-                       surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
+    if graph.frames.isEmpty then
+      let m ← IO.ofExcept (lowerGraph graph)
+      return {input with lexicalTexts := docs, surfaceModules := input.surfaceModules.insert path.toString m,
+                         surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
+    let (_,m,_) ← IO.ofExcept (frameGraph graph)
+    input := {input with frames := input.frames.insert path.toString m}
+    if graph.modules.size > 1 then
+      input := {input with lexicalTexts := docs, surfaceCaptures := input.surfaceCaptures.insert path.toString graph.capture}
   let frame := input.frames[path.toString]?
   for dep in fileImports source (frame.map (·.unit)) do
     let file ← moduleFile path (frame.bind (·.sourceModule)) dep.name supplied
@@ -609,7 +592,7 @@ private def Files.bindFileNames (files : Files) : Except String Files := do
   for (file,p) in files.frames do
     let some mod := p.sourceModule | continue
     if roots.contains file && file != files.texts.head!.1 then
-      let qualifier := "module_" ++ Identifier.component mod ++ "_"
+      let qualifier := FileNames.modulePrefix mod
       exported := exported.insert file (FileNames.exports p.unit qualifier)
   let mut linked := files
   for (file,src) in files.texts do
@@ -722,15 +705,21 @@ def load (path : System.FilePath) (supplied : Texts := []) (choices : Implementa
 def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCapture)) : Except String Files := do
   let mut result := files
   let mut docs := files.lexicalTexts
+  let captured := Std.HashSet.ofList (captures.toList.map Prod.fst)
   for (path,text) in files.texts do
-    if Surface.Frame.isModule text then
+    if !captured.contains path && Surface.Frame.isModule text then
       let (_,frame) ← readFrameModule path text (some path)
       result := {result with frames := result.frames.insert path frame}
     if !captures.isEmpty then docs := docs.insert path text
   for (root,c) in captures do
-    let m ← lowerGraph (← Surface.ModuleGraph.restore c docs)
-    result := {result with surfaceModules := result.surfaceModules.insert root m,
-                           surfaceCaptures := result.surfaceCaptures.insert root c}
+    let graph ← Surface.ModuleGraph.restore c docs
+    result := {result with surfaceCaptures := result.surfaceCaptures.insert root c}
+    if graph.frames.isEmpty then
+      let m ← lowerGraph graph
+      result := {result with surfaceModules := result.surfaceModules.insert root m}
+    else
+      let (_,m,_) ← frameGraph graph
+      result := {result with frames := result.frames.insert root m}
   result.bindFrameImports
 
 /-- Preserve logical package origins when relabeling an already admitted module. -/

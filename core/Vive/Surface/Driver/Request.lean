@@ -162,7 +162,14 @@ def handle (r : Json) (authoring : String → Json → IO Json) : IO Json := do
       return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
     if Source.isPhysicalSource text then return ← FrameRequest.handle path text op r
   if op == "authoring-graph" then return ← authoring op r
-  let p ← Program.loadWith path opts (if supplied.isNone then entry else none)
+  let standalone := (opts.features.getObjValAs? Bool "isolated_failure_scopes").toOption.getD false
+  let graph ← ModuleGraph.load path opts.source opts.files standalone (if supplied.isNone then entry else none)
+  if !graph.frames.isEmpty then
+    let text := graph.modules[0]!.source
+    if op == "signature" then
+      return ← IO.ofExcept <| frameSignatures (← FrameRequest.capture path text r) (string? r "entry")
+    return ← FrameRequest.handle path text op r
+  let p ← Program.ofGraph graph opts
   if op == "signature" then return ← IO.ofExcept <| scalarSignatures p (string? r "entry")
   let api := interface p opts
   let entry := (string? r "entry").getD "main"
