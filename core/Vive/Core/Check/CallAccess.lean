@@ -3,6 +3,13 @@ import Vive.Core.IR.Program
 /-! Call permissions for whole slots and projected byte windows. -/
 namespace Vive.Core
 
+/-- Only a dense, initialized octet sequence can back a byte descriptor.
+    A reference or slice never grants write permission. -/
+def Ty.lendsOctets : Ty → Ty → Bool
+  | .buf .octet, .bytes | .buf .octet, .mutbytes
+  | .ref (.buf .octet), .bytes | .slice .octet, .bytes => true
+  | _, _ => false
+
 /-- An exclusive byte view can be lent to a read-only formal for a call. -/
 def Ty.reborrowsAs : Ty → Ty → Bool
   | .mutbytes, .bytes => true

@@ -243,7 +243,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     if writes.isEmpty then return proceed (a y ++ " != 0") ""
     return "{ const uint64_t n = " ++ a x ++ ", d = " ++ a y ++ "; " ++
       proceed "d != 0" (String.intercalate " " writes) ++ " }"
-  | .clear _ | .endLoans _ => return go yes
+  | .clear _ | .endLoans _ | .returnOctets .. => return go yes
+  | .lendOctets dst src =>
+    let owner := if (← e.typeAt src) matches .ref _ then "(*" ++ r src ++ ")" else r src
+    return success (r dst ++ " = (" ++ e.layout.ctype (← e.typeAt dst) ++ "){ " ++ owner ++ ".data, " ++ owner ++ ".len };")
   | .bank op =>
     match op with
     | .save i value => return success s!"vive_save({e.bank i}, {a value});"

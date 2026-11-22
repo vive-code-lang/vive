@@ -8,6 +8,7 @@ def writtenSlots (ok : Bool) : Op → Option (List Nat)
   | .equalViews d .. | .set d _ | .countZeros _ d _ | .bin _ d .. | .select _ d .. | .len d _ | .sfind d .. | .smask d .. | .clear d | .drop d => some [d]
   | .scalar d _ | .load d .. | .store d .. | .copyWithin d .. | .extendWithin d .. | .reverseRange d .. | .copyFromSlice d .. | .appendSlice d .. | .smoveWithin d .. | .srotate d .. | .lookup d _ | .byteLoad d .. | .octetLoad d .. => some (if ok then [d] else [])
   | .move src dst => some [src,dst]
+  | .lendOctets d _ | .returnOctets _ d _ => some [d]
   | .endLoans fields => some fields
   | .openWindow ⟨d,_,_,_,_⟩ => some (if ok then [d] else [])
   | .caseOf src _ fields borrowed => some (if ok then (if borrowed then fields else src :: fields) else [])

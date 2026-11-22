@@ -40,7 +40,7 @@ SUITES = {
         'loop_plans/motion.py', 'ordered_loops.py', 'loop_profile.py', 'typed_lanes/check.py',
         'channel_recurrences/check.py', 'loop_report.py',
     ]),
-    'stdlib-storage': (['nativeC'], [CORE / 'std/tests/storage/check.py']),
+    'stdlib-storage': (['nativeC', 'vive'], [CORE / 'std/tests/storage/check.py', CORE / 'std/tests/byte_buffer/check.py']),
     'stdlib-collections': (['nativeC'], [CORE / 'std/tests/collections/check.py']),
 }
 

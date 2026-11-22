@@ -113,6 +113,7 @@ structure Memory where
   held : Nat := 0
   regions : Array ByteArray := #[]
   hostReleased : Array (String × Nat) := #[]
+  vacantRegions : Std.HashSet Nat := {}
 
 def readLength (slots : Slots) (i : Nat) : Result Nat := do
   match ← liveAt slots i with
@@ -337,7 +338,46 @@ private def hostOp (slots : Slots) (mem : Memory) (op : HostView.Op) : Result Ef
     | _, _ => slots
   return ⟨ok,frame,mem⟩
 
+/-- Model values store octets in a typed vector. While borrowed, the byte
+    region is authoritative. Native views point into that vector directly. -/
+private def lendOctets (slots : Slots) (mem : Memory) (root : Nat) : Result (ByteView × Memory) := do
+  let cells ← match ← liveAt slots root with
+    | .buffer _ xs | .reference (.buffer _ xs) => pure xs.toSubarray
+    | .slice xs first stop => pure (xs.toSubarray first stop)
+    | _ => throw "reference: expected dense octets"
+  let mut data := ByteArray.emptyWithCapacity cells.size
+  for cell in cells do
+    let .octet x := cell | throw "reference: expected octet"
+    data := data.push x
+  return (⟨mem.regions.size, 0, data.size⟩,{mem with regions := mem.regions.push data})
+
+private def returnOctets (slots : Slots) (mem : Memory) (loan root : Nat) (edit : Bool) :
+    Result (Value × Memory) := do
+  let view ← readByteView slots loan
+  let value ← liveAt slots root
+  let restored ← if !edit then pure value else do
+    let .buffer cap _ := value | throw "reference: expected an exclusive buffer"
+    pure (.buffer cap (mem.regions[view.region]!.data.map Value.octet))
+  let mut regions := mem.regions
+  let mut vacant := mem.vacantRegions
+  if view.region + 1 == regions.size then
+    regions := regions.pop
+    for _ in [:vacant.size] do
+      if !vacant.contains (regions.size-1) then break
+      vacant := vacant.erase (regions.size-1)
+      regions := regions.pop
+  else
+    regions := regions.set! view.region ByteArray.empty
+    vacant := vacant.insert view.region
+  return (restored,{mem with regions, vacantRegions := vacant})
+
 def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Effect
+  | .lendOctets dst src => do
+    let (view,updated) ← lendOctets slots mem src
+    return ⟨true, slots.set! dst (some (.byteView view)), updated⟩
+  | .returnOctets dst src edit => do
+    let (value,updated) ← returnOctets slots mem dst src edit
+    return ⟨true, slots.set! src (some value), updated⟩
   | .endLoans loans => return ⟨true, loans.foldl (fun state i => state.set! i none) slots, mem⟩
   | .clear i => return ⟨true, slots.set! i none, mem⟩
   | .host h => hostOp slots mem h

@@ -133,6 +133,11 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
       fresh dst
       return mark s dst true
     return s
+  | .lendOctets dst src => unchanged do
+    fresh dst; read src
+    if (slot dst).ty == .mutbytes then available src
+    pure (s.set! dst (← borrowState d s dst src))
+  | .returnOctets .. => return (s,s)
   | .endLoans loans => unchanged do
     let rest := loans.foldl (fun live i => mark live i false) s
     for i in loans do

@@ -54,7 +54,7 @@ private def uses (callees : Std.HashMap String Proc) (d : Proc) (slots : Array S
       | .take => {(read u i) with yes := u.yes.define i false}
       | .clear => {u with yes := u.yes.define i false}) (fun u _ => u)
     let parents := match op with
-      | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
+      | .lendOctets dst src | .borrow dst src _ | .borrowCell dst src _ | .openSlice dst src .. | .openSpan dst src .. | .openWindow ⟨dst,src,_,_,_⟩
       | .compactLast dst src | .move src dst => [(dst,src)]
       | .caseOf src _ fields _ | .unpack src fields => fields.map (·,src)
       | _ => []
@@ -156,6 +156,8 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
   let locals := slots.toList.zipIdx.filterMap fun (s,i) =>
     if i ≥ d.args.length && s.ty.isLoan && s.byteSource.isNone then some i else none
   let mask := locals.foldl (fun b i => b ||| bit i) 0
+  let octets := code.foldl (init := ({} : Std.HashMap Nat Nat)) fun loans ins =>
+    if let .step (.lendOctets dst src) .. := ins then loans.insert dst src else loans
   let info := code.map (uses callees body slots)
   let parents := parentsOf slots info
   let mut children := Array.replicate slots.size []
@@ -183,7 +185,15 @@ def elaborate (callees : Std.HashMap String Proc) (withoutErr : Std.HashSet Stri
       if ends == 0 then (dst,ops,lines) else
         let loans := locals.filter (ends.testBit ·)
         let line := {location := d.body[pc]!.location, content := "end loans" :: loans.map (slots[·]!.name) : Line}
-        (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
+        let next := (ops.size,ops.push (.step (.endLoans loans) dst dst),lines.push line)
+        if octets.isEmpty then next else
+          loans.foldl (init := next) fun (pc,ops,lines) i =>
+            match octets[i]? with
+            | none => (pc,ops,lines)
+            | some root =>
+              let op : Op := .returnOctets i root (slots[i]!.ty == .mutbytes)
+              let release := {line with content := ["return octets", slots[i]!.name, slots[root]!.name]}
+              (ops.size,ops.push (.step op pc pc),lines.push release)
     match ins with
     | .step op yes no =>
       let (a,body,source) := edge yes u.yes ops lines

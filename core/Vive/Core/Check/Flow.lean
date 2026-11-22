@@ -142,12 +142,14 @@ private partial def walkStates (p : Program) (d : Proc) (code : Array Instr) (wi
     | .jump dst => work := (dst,s,occupancy,cleanup,loans) :: work
     | .step op yes no =>
       if let some ps := places then d.atInstruction pc (checkPlaceAccess scope pc ps s loans op)
-      if mutableWindows then
+      -- Reference reconciles typed storage immediately before ending the
+      -- whole loan group. Children in that group still retain the view.
+      if mutableWindows && !(op matches .returnOctets ..) then
         let inputs := op.foldOperands [] (fun xs role i => match role with
           | .read | .update | .address | .actual => i :: xs
           | _ => xs) (fun xs _ => xs)
         for i in inputs do
-          if slots[i]!.ty.isByteView && loans.mutableRoots.contains i then
+          if loans.mutableRoots.contains i then
             let note := scope.loanNote pc s (fun j st => slots[j]!.ty == .mutbytes && st.retains i)
             d.atInstruction pc (throw s!"'{slots[i]!.name}' has a live mutable window{note}")
       let held := if loanStates then loans.roots.contains else fun _ => false

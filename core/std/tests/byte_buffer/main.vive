@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../byte_buffer.vive
+places: word
+
+private fn change a:bytes edit b:mutbytes -> n
+  x = a[0]?
+  b[0] = x +% 4
+  b[1] = 120
+  return x
+
+private fn first src:bytes -> n
+  return src[0]?
+
+private fn head edit src:mutbytes -> out:mutbytes@src
+  bytes.window out src 0 1 ?
+
+fn run val size -> answer
+  let data:buffer<u8>, part:slice<u8>
+  invoke byte_buffer_copy "abcd" data ?
+  on fail drop(data)
+  if try invoke change(data[0,1],data[1,size],x)
+    guard x == 97
+  slice.open part data 1 2 ?
+  one = first(part)?
+  refdata = &data
+  invoke first refdata[2,1] two ?
+  invoke head data window ?
+  window[0] = 42
+  written = first(data)?
+  guard written == 42
+  drop(data)
+  answer = one +% (two <<% 8)

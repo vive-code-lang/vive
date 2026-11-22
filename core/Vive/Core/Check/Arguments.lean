@@ -125,7 +125,8 @@ def Check.callActual (d : Proc) (token : String) (position : Nat) : Result (Nat 
   if !range.endsWith "]" then return ← malformed
   let [start, count] := (range.dropRight 1).splitOn "," | malformed
   let i ← slotIndex d base
-  unless (slotAt d i).ty.isByteView do throw s!"'{base}' is not a byte view"
+  let ty := (slotAt d i).ty
+  unless ty.isByteView || ty.lendsOctets .bytes do throw s!"'{base}' is not a byte view"
   return (i, some { position, start := ← wordArg d start, count := ← wordArg d count })
 
 def Check.inferredCallTypes (name : String) (params : List String) (bindings : List (String × Ty)) : Result (List Ty) :=

@@ -73,10 +73,29 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
   let types ← callTypes callee frame spelled (operands.map Operand.actual?) methods
   let mut names := #[]
   let mut actuals := #[]
+  -- All byte actuals over one typed store share a descriptor. The normal
+  -- window check can then prove disjointness without losing the aliases.
+  let mut byteLoans : Std.HashMap Nat Nat := {}
   let mut drops : Array Line := #[]
   for ((operand,formal),pos) in (operands.zip callee.args).zipIdx do
     match operand with
-    | .place n i w => names := names.push n; actuals := actuals.push (i,w)
+    | .place n i w =>
+      if w.isSome && !formal.ty.isByteView then throw "byte window requires a byte formal"
+      if formal.live && b.slots[i]!.ty.lendsOctets formal.ty then
+        let j := byteLoans.getD i b.slots.size
+        if j == b.slots.size then
+          let temp := s!"octet loan {j}"
+          let loan : Slot := {name := temp, ty := formal.ty, location := some line.location}
+          let opener : Line := {location := line.location, content := ["lend octets", temp, b.slots[i]!.name]}
+          b := {b with slots := b.slots.push loan, before := b.before.push opener}
+          byteLoans := byteLoans.insert i j
+        else if formal.ty == .mutbytes then
+          b := {b with slots := b.slots.modify j fun s => {s with ty := .mutbytes}}
+        names := names.push (b.slots[j]!.name ++ (n.drop b.slots[i]!.name.length))
+        actuals := actuals.push (j,w)
+      else
+        names := names.push n
+        actuals := actuals.push (i,w)
     | .discard =>
       let ty := formal.ty.subst (callee.params.zip types)
       unless ty.isScalar && callee.isFreshSuccessResult formal do
@@ -93,7 +112,7 @@ private def call (p : Program) (scope : ProcedureScope) (methods : MethodTable) 
       let s := b.slots[i]!
       let slot := {s with origins := s.origins.map (·.map rename)}
       b := {b with slots := b.slots.set! i slot}
-  let op ← resolveCall p methods (if drops.isEmpty then frame else b.frame visible) callee types actuals.toList
+  let op ← resolveCall p methods (if drops.isEmpty && byteLoans.isEmpty then frame else b.frame visible) callee types actuals.toList
   let next := edge.success?.elim (some (pc+1)) (d.labels.lookup ·)
   let returning := (next.bind (d.body[·]?)).any fun l => l.words == ["return","ok"] || l.words == ["return","err"]
   let cleanup := !drops.isEmpty && !returning

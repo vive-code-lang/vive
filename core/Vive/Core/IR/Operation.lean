@@ -101,6 +101,8 @@ inductive Operation (Slot Word : Type) where
   | protocol (op : Vive.Std.ProtocolOp Slot)
   | bank (op : IR.BankOp Slot Word)
   | clear (slot : Slot)
+  | lendOctets (view root : Slot)
+  | returnOctets (view root : Slot) (edit : Bool)
   | endLoans (loans : List Slot)
   | choice
   | scalar (dst : Slot) (instr : ScalarOp Slot Word)

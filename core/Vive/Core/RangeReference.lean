@@ -248,6 +248,12 @@ theorem reference_writes {s : Slots} (raw : runOp policy s m op = .ok out)
   case endLoans fields =>
     cases raw; cases known
     exact moved_other s _
+  case lendOctets d _ =>
+    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
+    cases done; cases known; exact set_other d _
+  case returnOctets _ d _ =>
+    obtain ⟨⟨_,_⟩,_,done⟩ := Result.bind_ok raw
+    cases done; cases known; exact set_other d _
   case openWindow window =>
     obtain ⟨d,src,off,count,series⟩ := window
     obtain ⟨_,_,raw⟩ := Result.bind_ok raw

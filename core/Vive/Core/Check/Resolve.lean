@@ -104,6 +104,14 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
   if ["save","restore","copy","views","cleanup"].contains (words.headD "") then
     return .bank (← Frontend.bankOperation (d.decl.slots.map (·.name)) words)
   match words with
+  | ["return octets", view, root] =>
+    let dst ← i view
+    return .returnOctets dst (← i root) ((d.slot dst).ty == .mutbytes)
+  | ["lend octets", dst, src] =>
+    let a ← i src
+    let b ← i dst
+    unless (d.slot a).ty.lendsOctets (d.slot b).ty do throw "incompatible octet loan"
+    return .lendOctets b a
   | "end loans" :: loans => return .endLoans (← loans.mapM i)
   | ["clear", src] => return .clear (← i src)
   | ["dup", out, src] =>

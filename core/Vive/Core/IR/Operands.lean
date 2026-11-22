@@ -52,6 +52,8 @@ namespace Vive.Core
   | .bank (.copy d i a j n) => return .bank (.copy (← s .update d) (← w i) (← s .read a) (← w j) (← w n))
   | .bank (.views a body) => return .bank (.views (← s .update a) body)
   | .bank .cleanup => pure (.bank .cleanup)
+  | .lendOctets v a => return .lendOctets (← s .write v) (← s .address a)
+  | .returnOctets v a edit => return .returnOctets (← s .read v) (← s (if edit then .write else .read) a) edit
   | .endLoans loans => return .endLoans (← loans.mapM (s .clear))
   | .clear d => return .clear (← s .clear d)
   | .scalar d expr => return .scalar (← s .write d) (← expr.traverse (s .read) w)
