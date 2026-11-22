@@ -32,6 +32,7 @@ private def dependencyCalls (deps : List Unit) : Result Surface.Frame.Callables 
       if m.signature.isPrivate then none else some m.signature.name)
     for file in dep.headers do
       for d in file.declarations do
+        calls := calls.withAlias d
         let some p := d.procedure | continue
         let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
         if d.isPrivate then calls := calls.hide name d.header

@@ -190,12 +190,11 @@ def parseTy (params : List String) (source : String) : Result Ty :=
 
 /-- Resolve definitions depth first, retaining completed symbolic bodies.
     Argument expressions are validated even for unused formals. -/
-partial def TypeScope.prepare (aliases : List Alias) (records : RecordArities) (hosts : List String) : Result TypeScope := do
-  let scope : TypeScope := { records := some (.ofList records.reverse), hosts := .ofList hosts }
+private partial def TypeScope.bindAliases (scope : TypeScope) (aliases : List Alias) : Result TypeScope := do
   let mut declarations : Std.HashMap String Alias := {}
   for a in aliases do
     if declarations.contains a.name then throw s!"{a.location}: duplicate type alias '{a.name}'"
-    if (scope.records.get!)[a.name]?.isSome then throw s!"{a.location}: '{a.name}' names both a record and an alias"
+    if scope.records.any (·.contains a.name) then throw s!"{a.location}: '{a.name}' names both a record and an alias"
     declarations := declarations.insert a.name a
   let mut result := scope
   for a in aliases do
@@ -227,5 +226,13 @@ where
         arity n a.params.length ts.size
         scope ← visit decls active scope a
     return (← resolveApp scope bound n ts.toList,scope)
+
+/-- During header elaboration, nominal declarations are still open. Unfold
+    aliases with the same substitution and binder rules as final admission. -/
+def TypeScope.ofAliases (aliases : List Alias) : Result TypeScope :=
+  ({} : TypeScope).bindAliases aliases
+
+def TypeScope.prepare (aliases : List Alias) (records : RecordArities) (hosts : List String) : Result TypeScope :=
+  ({records := some (.ofList records.reverse), hosts := .ofList hosts} : TypeScope).bindAliases aliases
 
 end Vive.Core

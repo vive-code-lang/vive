@@ -24,9 +24,38 @@ structure Callables where
   nominals : TypeNames := {}
   package : Option PackageResolver := none
   associated : Associations := {}
+  aliases : List Source.Line := []
+  aliasScope : Option (Thunk (Except String Core.TypeScope)) := none
+  parameters : List String := []
   deriving Inhabited
 
 namespace Callables
+
+def withAlias (s : Callables) (d : Source.Declaration) : Callables :=
+  if d.words.head? == some "type" then {s with aliases := d.header :: s.aliases} else s
+
+/-- All callers share this scope. An ordinary structural match needs no
+    alias table and keeps the author's spelling in the inferred place. -/
+def bindAliases (s : Callables) : Callables :=
+  if s.aliases.isEmpty then s else
+  let definitions := s.aliases
+  let scope := Thunk.mk fun _ => do
+    let aliases ← definitions.mapM fun l => Core.parseAlias l.location l.words
+    Core.TypeScope.ofAliases aliases
+  {s with aliasScope := some scope}
+
+def enter (s : Callables) (name : String) : Callables := Id.run do
+  if !name.contains '<' then return s
+  let .ok proc := Core.declaredProc name | return s
+  let nominals := proc.params.foldl (fun ns n => ns.erase n) s.nominals
+  return {s with nominals,parameters := proc.params}
+
+def inferStorage (s : Callables) (c : Callable) (evidence : Array (Source.Formal × String)) :
+    Except String Callable := do
+  let matched ← c.inferStorage evidence s.associated
+  if matched.typeParams.isEmpty then return matched
+  let some scope := s.aliasScope | return matched
+  c.inferStorage evidence s.associated (← scope.get) s.parameters
 
 def withResolver (s : Callables) (resolver : String → Option Callable)
     (hiddenResolver : String → Option Source.Line := fun _ => none) :=
@@ -113,13 +142,15 @@ def withImplementation (s : Callables) (d : Source.Declaration) : Callables := I
 /-- Build the shared index before attaching it to any caller. Keep just the
     declaration site of a private procedure for failed lookups. -/
 def publish (scope declarations : Callables) (symbol : String → String := id) : Callables :=
-  let scope := {scope with associated := declarations.associated.fold (fun m k v => m.insert k v) scope.associated}
+  let scope := {scope with aliases := declarations.aliases ++ scope.aliases,
+                            associated := declarations.associated.fold (fun m k v => m.insert k v) scope.associated}
   let scope := declarations.hidden.fold (fun s n l => s.hide (symbol n) l) scope
   declarations.own.fold (fun s n c =>
     if c.origin.words.head? == some "private" then s.hide (symbol n) (declarations.hidden[n]?.getD c.origin)
     else {s with shared := s.shared.insert (symbol n) c}) scope
 
 def withLocals (s declarations : Callables) :=
+  let s := if s.aliasScope.isSome then s else {s with aliases := declarations.aliases}.bindAliases
   {s with own := declarations.own, bindings := declarations.bindings,
           associated := declarations.associated.fold (fun m k v => m.insert k v) s.associated}
 

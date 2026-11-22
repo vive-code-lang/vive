@@ -603,7 +603,7 @@ def lower (path : String) (file : Option String) (declaration : Source.Declarati
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {})
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Declaration) := do
   let proc := declaration.procedure.get!
-  let calls := {calls with nominals := calls.nominals.shadow proc.name}
+  let calls := calls.enter proc.name
   let signature := proc.frame
   let formals := signature.formals ++ groupFormals
   let scope := Std.HashSet.ofList (formals.map (·.name))

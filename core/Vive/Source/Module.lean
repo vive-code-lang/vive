@@ -73,7 +73,7 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
   let mut shapes := {}
   let mut tables := {}
   for d in m.declarations do
-    calls := calls.withImplementation d
+    calls := (calls.withAlias d).withImplementation d
     if let some p ← d.procedure? then
       let (name,c) ← Surface.Frame.Callable.ofProcedure d.header p
       calls := calls.declare name c exportedOnly
@@ -176,6 +176,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     if ["record ","mobile record ","variant ","mobile variant ","type ","host "].any
         (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let d := types.declaration {header := ⟨line,lineTokens slice,file,1⟩}
+      calls := calls.withAlias d
       shapes := Surface.Frame.RecordShapes.add shapes d.words
     else if ["table ","private table "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let raw := lineTokens slice
@@ -661,6 +662,7 @@ private def Files.bindFrameImports (files : Files) (focus : Option String := non
     let rename := (files.names[file]?).elim (symbol file) fun names => (symbol file) ∘ names.symbol
     publicCalls := publicCalls.publish provider.calls rename
     headers := headers.insert file {provider with calls := {}, families := available.getD file {}}
+  publicCalls := publicCalls.bindAliases
   let mut imported := {}
   for file in callers do
     let deps := files.dependencies.getD file []

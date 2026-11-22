@@ -465,7 +465,7 @@ private def inferResultStorage (c : Callable) (args : Std.HashMap String String)
   if let some ds := dests then
     for (f,d) in c.successResults.toArray.zip ds do
       if let some ty ← d.expectedType then evidence := evidence.push (f,ty)
-  liftM (c.inferStorage evidence (← get).calls.associated)
+  liftM ((← get).calls.inferStorage c evidence)
 
 private def publishResult (site : Site) (dst src : String) : Compile Unit := do
   if dst == src then return

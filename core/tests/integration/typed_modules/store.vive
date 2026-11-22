@@ -7,23 +7,25 @@ pub record Item<T> {
   payload:T;
 }
 
+pub type Index<T> = table.Map<PackedBytes,Item<T>>;
+
 pub variant Change<T> {
   Set(item:Item<T>),
   Delete
 }
 
-pub fn payload<T>(map:ref<table.Map<PackedBytes,Item<T>>>, query:bytes)
+pub fn payload<T>(map:ref<Index<T>>, query:bytes)
     -> value:ref<T>@map {
   invoke table.borrow_bytes(map,query,row)?;
   value = &row.payload;
 }
 
-pub fn replace<T>(edit map:table.Map<PackedBytes,Item<T>>, take key:PackedBytes, take item:Item<T>)
+pub fn replace<T>(edit map:Index<T>, take key:PackedBytes, take item:Item<T>)
     ! key,item {
   invoke table.put(map,key,item)?;
 }
 
-pub fn init<T>(reserve:word) -> map:table.Map<PackedBytes,Item<T>> {
+pub fn init<T>(reserve:word) -> map:Index<T> {
   invoke table.init(reserve,map)?;
 }
 
@@ -34,7 +36,7 @@ pub fn key_from(src:bytes) -> key:PackedBytes {
 }
 
 pub fn round_trip(val x:word) -> answer:word {
-  let map:table.Map<PackedBytes,Item<owner>>, data:owner, item:Item<owner>;
+  let map:Index<owner>, data:owner, item:Item<owner>;
   invoke init(1,map)?;
   invoke key_from("abc",key) else empty;
   owner.from(data,x) else no_value;
@@ -92,17 +94,17 @@ fn edit_item(edit item:Item<owner>) -> revision:word {
   revision = item.revision -% original;
 }
 
-pub record Hit<T> anchored table.Map<PackedBytes,Item<T>> {
+pub record Hit<T> anchored Index<T> {
   value:ref<T>;
   revision:word;
 }
 
-pub variant Search<T> anchored table.Map<PackedBytes,Item<T>> {
+pub variant Search<T> anchored Index<T> {
   Found(row:Hit<T>),
   Missing
 }
 
-pub fn search<T>(map:ref<table.Map<PackedBytes,Item<T>>>, query:ref<Utf8String>)
+pub fn search<T>(map:ref<Index<T>>, query:ref<Utf8String>)
     -> result:Search<T>@map {
   invoke table.borrow_text(map,query,row) else absent;
   let hit:Hit<T>@map;
@@ -113,7 +115,7 @@ absent:
   result = Missing();
 }
 
-pub fn read_hit<T>(map:ref<table.Map<PackedBytes,Item<T>>>, take hit:Hit<T>@map)
+pub fn read_hit<T>(map:ref<Index<T>>, take hit:Hit<T>@map)
     -> value:ref<T>@map, revision:word {
   unpack(hit,value,revision);
 }

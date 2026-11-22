@@ -2,8 +2,10 @@
 module consumer;
 import store as db;
 
+type Rows = db.Index<owner>;
+
 pub fn exercise(val rounds:word) -> answer:word {
-  let data:owner, item:db.Item<owner>;
+  let map:Rows, data:owner, item:db.Item<owner>;
   invoke db.init<owner>(1,map)?;
   invoke db.key_from("abc",key) else empty;
   owner.from(data,40) else no_value;
