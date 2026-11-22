@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# Eight independent pixel lanes. The shifting mask removes each neighbour's
-# low bit, leaving room for the carry from the common bits.
 places: word
 arithmetic wrapping
 
 fn pixel_avg8 a b round -> pixels
-  halves = ((a ^ b) & 0xfefefefefefefefe) >> 1
-  if round return (a | b) - halves
-  return (a & b) + halves
+  if round return lane.avg_up(a,b,8)
+  return lane.avg(a,b,8)
+
+# Four unsigned pixels plus the rounding bias fit in each 16-bit lane.
+private fn quarter a b c d bias -> pixels
+  sum = lane.add(lane.add(a,b,16),lane.add(c,d,16),16)
+  return lane.shr(lane.add(sum,bias,16),2,16)
 
 private fn pixel_quarter8 a b c d round -> pixels
-  low = 0x0303030303030303
-  high = 0xfcfcfcfcfcfcfcfc
-  upper = ((a & high) >> 2) + ((b & high) >> 2) + ((c & high) >> 2) + ((d & high) >> 2)
-  remainder = (a & low) + (b & low) + (c & low) + (d & low)
-  bias = (1 + round) * 0x0101010101010101
-  return upper + (((remainder + bias) >> 2) & low)
+  bias = lane.splat(1 + round,16)
+  lo = quarter(lane.widen_lo(a,8),lane.widen_lo(b,8),lane.widen_lo(c,8),lane.widen_lo(d,8),bias)?
+  hi = quarter(lane.widen_hi(a,8),lane.widen_hi(b,8),lane.widen_hi(c,8),lane.widen_hi(d,8),bias)?
+  return lane.pack(lo,hi,8)
 
 fn pixel_predict8 src:bytes at stride dx dy round -> pixels
   p = src.u64le[at]

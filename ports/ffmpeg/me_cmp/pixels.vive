@@ -15,16 +15,6 @@ private fn median a b c -> mid
   z = c ^ 0x8000000000000000
   return min(max(x, y), max(min(x, y), z)) ^ 0x8000000000000000
 
-private fn sad_group a b -> value
-  # Express the same unsigned distance at every byte position.
-  sum = 0
-  static for shift in [0,8,16,24,32,40,48,56]
-    x = (a >> shift) & 255
-    y = (b >> shift) & 255
-    d = if x >= y then x-y else y-x
-    sum += d
-  return sum
-
 fn me_sad a:bytes b:bytes first_a first_b stride width height mode -> score
   if (width & 7) || mode > 3
     return me_sad_scalar(..)?
@@ -34,7 +24,7 @@ fn me_sad a:bytes b:bytes first_a first_b stride width height mode -> score
     for i in 0..(width >> 3)
       p = a.u64le[x + i*8]
       q = pixel_predict8(b,y+i*8,stride,mode&1,mode>>1,1)?
-      sum += sad_group(p,q)?
+      sum += lane.reduce_add(lane.absdiff(p,q,8),8)
     x += stride
     y += stride
   return sum
@@ -71,7 +61,11 @@ fn me_sse a:bytes b:bytes first stride width height -> score
   origin = first
   sum = 0
   for y in 0..height
-    for x in 0..width
+    for i in 0..(width >> 3)
+      at = origin + i*8
+      d = lane.absdiff(a.u64le[at],b.u64le[at],8)
+      sum += lane.dot(d,d,8)
+    for x in (width & 0xfffffffffffffff8)..width
       diff = a[origin + x] - b[origin + x]
       sum += diff * diff
     origin += stride

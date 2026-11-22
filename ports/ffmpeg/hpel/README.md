@@ -6,4 +6,4 @@
 
 Run the direct comparison with `python3 ports/ffmpeg/hpel/check.py "$STOCK" "$CHECKED_HEADERS"`.
 
-The [packed row](rows.vive) computes eight independent byte lanes at a time for disjoint 8- and 16-pixel blocks. Two-sample interpolation splits the carry bits. Four-sample interpolation divides each lane into its upper six and lower two bits before summation. This prevents carries between pixels and retains the rounding bias. The scalar worker handles narrow rows, intersecting views and the approximate rounding profile.
+The [packed row](rows.vive) computes eight independent byte lanes at a time for disjoint 8- and 16-pixel blocks. Two-sample interpolation uses the [packed average](../../../core/std/packed-words.md) rounded up or down. Four-sample interpolation widens each byte to 16 bits before summation, adds the rounding bias and packs the results. The scalar worker handles narrow rows, intersecting views and the approximate rounding profile.
