@@ -64,6 +64,10 @@ structure Context where
   faults : CallRestrictions
   workers : Option CallRestrictions
   procs : Std.HashMap String CheckedProc
+  objects? : Option (List Ty → Result (List Ty))
+
+def Context.ofProgram (p : Checked) (faults : CallRestrictions) (workers : Option CallRestrictions) : Context :=
+  ⟨p, faults, workers, p.proceduresByName, ObjectShape.instances? p.records⟩
 
 def Context.isConcrete (ctx : Context) (name : String) : Bool :=
   ctx.procs[name]?.any (·.decl.params.isEmpty)

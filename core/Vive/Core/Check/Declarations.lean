@@ -226,10 +226,10 @@ def Check.checkDeclarations (p : Program) (localBodies : Option (List Proc) := n
       unless ((Ty.named r.name (r.params.map Ty.var)).useParams records use).isSome do
         throw s!"'{r.name}' cannot derive {repr use} from its fields"
   let declarations := localBodies.getD p.procs
-  if records.any (fun r => r.reprC && !r.params.isEmpty) then
+  if let some instances := ObjectShape.instances? records then
     let roots := records.flatMap (fun r => r.fields.map (·.ty)) ++
       declarations.flatMap (fun d => d.slots.map (·.ty))
-    for t in ← ObjectShape.instances records roots do
+    for t in ← instances roots do
       discard <| (ObjectShape.ofType records t).mapError fun e => s!"{t.spelling}: {e}"
   for d in declarations do
     if let some spec := d.byteMap then atSource d.location (spec.checkMapper p)

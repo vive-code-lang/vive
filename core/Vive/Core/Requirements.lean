@@ -48,11 +48,10 @@ def objectUses (ctx : Context) (q : CheckedProc) (sites : List Site) : Result (L
     | _ => none
   let use := fun why t => Use.mk (.property .cObject t) q.decl.location (.direct why) none
   let needs := views ++ (callbackObjects ctx q.decl).map (use "C callback")
-  let records := ctx.program.records
-  unless records.any (fun r => r.reprC && !r.params.isEmpty) do return needs
+  let some instances := ctx.objects? | return needs
   let slots := q.decl.slots.map (·.ty)
   let actuals := sites.flatMap fun s => (s.bindings.getD []).map Prod.snd
-  let products ← ObjectShape.instances records (slots ++ actuals)
+  let products ← instances (slots ++ actuals)
   return needs ++ products.map (use "repr C")
 
 def callbackCalls (ctx : Context) (q : CheckedProc) : List (String × Call) :=
@@ -80,7 +79,7 @@ def infer (p : Checked) (instances : List ProcInstance) (seeds : List Fact := []
       p.procs.any (fun q => !q.decl.params.isEmpty) || hasWorkers p then do
     let faults ← p.callRestrictions instances false
     let workers ← workerRestrictions p instances seeds
-    let ctx : Context := ⟨p, faults, workers, p.proceduresByName⟩
+    let ctx := Context.ofProgram p faults workers
     let nodes ← p.procs.mapM (prepare ctx (select ctx.procs faults))
     let graph := Graph.ofBodies nodes
     {graph with roots := seeds ++ graph.roots}.solve ctx

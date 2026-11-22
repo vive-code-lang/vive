@@ -183,9 +183,9 @@ theorem writeIndices_nodup (d : Proc) (ok : Bool) :
 end Foreign
 
 def checkNativeOrigins (p : Checked) (trusted : List String) : Result Unit := do
-  if p.records.any (·.allocator.isSome) then
+  if let some selected := StorageAllocator.required? p.records then
     let roots := p.procs.flatMap fun q => q.decl.slots.map (·.ty)
-    for (r, a) in ← StorageAllocator.required p.records roots do
+    for (r, a) in ← selected roots do
       unless trusted.contains r.origin do
         throw s!"allocator '{a.allocate}' for '{r.name}' requires --trust-foreign-module for '{r.origin}'"
   for leaf in p.procs do

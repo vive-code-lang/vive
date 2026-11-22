@@ -18,10 +18,10 @@ def select (records : List Record) (types : List Ty) : List (Record × StorageAl
 /-- Compute host authority over the same resident types as native layout.
     Follow instantiated fields, including hidden and recursive storage. A
     phantom argument has no storage edges of its own. -/
-def required (records : List Record) : List Ty → Result (List (Record × StorageAllocator)) :=
+def required? (records : List Record) : Option (List Ty → Result (List (Record × StorageAllocator))) := do
   let providers := records.filter (·.allocator.isSome)
-  if providers.isEmpty then fun _ => pure [] else
-  let types := Ty.storedTypes records
-  fun roots => return select providers (← types roots)
+  guard (!providers.isEmpty)
+  let byName := Std.HashMap.ofList (records.map fun r => (r.name, r))
+  return fun roots => return select providers (← Ty.storedTypes byName roots)
 
 end Vive.Core.StorageAllocator

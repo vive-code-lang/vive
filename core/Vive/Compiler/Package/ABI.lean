@@ -96,8 +96,7 @@ def environment (p : Checked) : Std.HashMap String Nat := Id.run do
 
 /-- Host trust follows each reachable foreign/assembly provider into opaque packages. -/
 def originGrants (p : Checked) : Result (Std.HashMap String (List String)) := do
-  let allocators := StorageAllocator.required p.records
-  let hasAllocators := p.records.any (·.allocator.isSome)
+  let allocators := StorageAllocator.required? p.records
   let mut result := {}
   let mut callers : Std.HashMap String (List String) := {}
   let mut work := []
@@ -107,7 +106,7 @@ def originGrants (p : Checked) : Result (Std.HashMap String (List String)) := do
       | some (.external _) | some (.indirect _) | some (.ambient _) => [q.decl.origin]
       | some (.linked w) => w.grants
       | none => []
-    let storage ← if hasAllocators then allocators (q.decl.slots.map (·.ty)) else pure []
+    let storage ← allocators.elim (pure []) fun selected => selected (q.decl.slots.map (·.ty))
     let grants := (grants ++ storage.map (·.1.origin)).eraseDups
     if !grants.isEmpty then
       result := result.insert q.decl.name grants

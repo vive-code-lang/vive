@@ -20,7 +20,7 @@ abbrev bindings := Requirements.Site.bindings
 abbrev select (p : Checked) := Requirements.select p.proceduresByName
 abbrev localTypes := Requirements.Site.disposals
 abbrev context (p : Checked) (faulty : CallRestrictions) (workers : Option CallRestrictions := none) : Requirements.Context :=
-  ⟨p, faulty, workers, p.proceduresByName⟩
+  Requirements.Context.ofProgram p faulty workers
 
 private noncomputable def row (facts : List Requirements.Fact) (name : String) : List String :=
   facts.filterMap fun f => match f.use.goal with
