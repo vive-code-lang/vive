@@ -326,6 +326,10 @@ def Check.transfer (scope : TransferScope) (pc : Nat) (held : Nat → Bool) (s :
     fresh dst; read buf; pure (mark s dst true)
   | .put buf elem | .compactKeep buf elem => unchanged do need buf; need elem; pure (mark s elem false)
   | .take buf elem | .compactNext buf elem | .compactNextBack buf elem => unchanged do need buf; requireState d s elem false; pure (mark s elem true)
+  | .cellNew dst src | .cellTake src dst => unchanged do
+    need src
+    fresh dst
+    pure (mark (mark s src false) dst true)
   | .exchange buf idx elem => unchanged do need buf; word idx; need elem; pure s
   | .swap buf left right => unchanged do need buf; word left; word right; pure s
   | .copyWithin buf first stop dest => unchanged do

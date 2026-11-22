@@ -20,6 +20,7 @@ private inductive Inst (env : List (String × Ty)) : Ty → Ty → Prop where
   | buffer : Inst env a b → Inst env (.buf a) (.buf b)
   | slots : Inst env a b → Inst env (.slots a) (.slots b)
   | compact : Inst env a b → Inst env (.compact a) (.compact b)
+  | cell : Inst env a b → Inst env (.cell a) (.cell b)
   | ref : Inst env a b → Inst env (.ref a) (.ref b)
   | slice : Inst env a b → Inst env (.slice a) (.slice b)
 private inductive InstArgs (env : List (String × Ty)) : List Ty → List Ty → Prop where
@@ -54,6 +55,7 @@ private theorem Inst.subst (left right : List (String × Ty))
   case buf _ ih => simpa only [Ty.subst] using Inst.buffer ih
   case slots _ ih => simpa only [Ty.subst] using Inst.slots ih
   case compact _ ih => simpa only [Ty.subst] using Inst.compact ih
+  case cell _ ih => simpa only [Ty.subst] using Inst.cell ih
   case ref _ ih => simpa only [Ty.subst] using Inst.ref ih
   case slice _ ih => simpa only [Ty.subst] using Inst.slice ih
   case nil => exact .nil
@@ -106,6 +108,7 @@ private theorem Inst.origin (owned : OwnsResource records result) :
     | buffer rest => cases edge; exact Origin.step .buffer (ih rest)
     | slots rest => cases edge; exact Origin.step .slots (ih rest)
     | compact rest => cases edge; exact Origin.step .compact (ih rest)
+    | cell rest => cases edge; exact Origin.step .cell (ih rest)
     | ref rest => cases edge
     | slice rest => cases edge
     | named args =>

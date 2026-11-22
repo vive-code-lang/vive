@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../std/box.vive
+places: word
+
+# The empty alternative comes last. The first field of Link is a scalar,
+# so the discriminant must come from the nested non-null owner.
+private variant Chain = Link head:word tail:Box<Chain> | End
+
+fn chain(n) -> head
+  let rest:Chain
+  rest = End()
+  on fail drop(rest)
+  for i in 0..n
+    invoke box_new<Chain> rest tail ?
+    rest = Link(i, move tail)
+  view = &rest
+  match view
+    Link(x,next) =>
+      dup head x
+    End => head = 42
+  drop rest
+
+# A recursive component with more distinct return sites than fit in
+# an aligned pointer. The stored child must also survive unboxing.
+private variant Child = Present child:cell<Fan> | Absent
+private record Fan children:array<Child,9>
+
+private fn row(take first:Child) -> row:Fan
+  let children:array<Child,9>
+  let b c d e f g h j:Child
+  static for leaf in [b, c, d, e, f, g, h, j]
+    leaf = Absent()
+  pack children first b c d e f g h j
+  return Fan(move children)
+
+fn fan() -> count
+  let start:Child, branch:cell<Fan>
+  start = Absent()
+  invoke row start item ?
+  cell.new branch item else discard
+  start = Present(move branch)
+  invoke row start item ?
+  invoke box_new<Fan> item root else discard
+  invoke box_new<Box<Fan>> root outer else close
+  invoke box_take<Box<Fan>> outer root ?
+  view = &root
+  invoke box_ref<Fan> view resident else close
+  count = resident.children.len
+  drop root
+  return
+  close:
+  drop root
+  fail
+  discard:
+  drop item
+  fail

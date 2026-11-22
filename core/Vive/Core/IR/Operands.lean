@@ -101,6 +101,8 @@ namespace Vive.Core
   | .shrinkTo a n => return .shrinkTo (← s .update a) (← w n)
   | .len d a => return .len (← s .write d) (← s .read a)
   | .capacity d a => return .capacity (← s .write d) (← s .read a)
+  | .cellNew a e => return .cellNew (← s .write a) (← s .take e)
+  | .cellTake a e => return .cellTake (← s .take a) (← s .write e)
   | .put a e => return .put (← s .update a) (← s .take e)
   | .take a e => return .take (← s .update a) (← s .write e)
   | .exchange a i e => return .exchange (← s .update a) (← w i) (← s .update e)

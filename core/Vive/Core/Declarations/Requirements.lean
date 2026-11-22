@@ -19,7 +19,7 @@ private partial def RequirementView.visibleType (v : RequirementView) : Ty → B
   | .named name args =>
     !(v.records.find? (·.name == name)).any (fun r => r.isPrivate && v.origin != some r.origin) &&
       args.all v.visibleType
-  | .view _ t | .array _ t | .buf t | .slots t | .compact t | .ref t | .slice t => v.visibleType t
+  | .view _ t | .array _ t | .cell t | .buf t | .slots t | .compact t | .ref t | .slice t => v.visibleType t
   | _ => true
 
 private def RequirementView.visible (v : RequirementView) (app : Application) : Bool :=

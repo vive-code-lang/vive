@@ -271,6 +271,16 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     let target ← i a
     let .view true elem := (d.slot target).ty | throw "view.write requires a mutable typed view"
     return .object (.write target (← w index) (← d.typed b elem) (← ObjectShape.ofType p.records elem))
+  | ["cell.new", a, b] =>
+    let item ← i b
+    return .cellNew (← d.typed a (.cell (d.slot item).ty)) item
+  | ["cell.take", a, b] =>
+    let item ← i b
+    return .cellTake (← d.typed a (.cell (d.slot item).ty)) item
+  | ["cell.borrow", a, b] =>
+    let src ← i b
+    let .cell elem := (d.slot src).ty.referent | throw "cell.borrow requires an initialized cell"
+    return .borrowCell (← d.ref a elem) src (.lit 0)
   | ["array.fill", a, b] =>
     let dst ← i a
     let .array n elem := (d.slot dst).ty | throw "expected an array"

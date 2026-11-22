@@ -17,7 +17,7 @@ private partial def collect (bindings : List (String × Ty)) (formal actual : Ty
     (fs.zip ts).foldlM (fun bs (x,y) => collect bs x y) bindings
   | .view u f, .view v a => if u == v then collect bindings f a else pure bindings
   | .array m f, .array n a => if m == n then collect bindings f a else pure bindings
-  | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
+  | .cell f, .cell a | .buf f, .buf a | .slots f, .slots a | .compact f, .compact a
   | .ref f, .ref a | .slice f, .slice a => collect bindings f a
   | _, _ => return bindings
 

@@ -15,7 +15,7 @@ private def typeDependencies (p : Checked) (t : Ty) : Result (List Ty) := do
   match t with
   | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes => return []
   | .var n => throw ("unresolved native type parameter: " ++ n)
-  | .view _ e | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
+  | .view _ e | .array _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => return [e]
   | .named name args =>
     let some record := p.records.find? (·.name == name) | throw s!"unknown record '{name}'"
     if record.isHostOwned then
@@ -47,6 +47,32 @@ private def typeOrder (roots : List Ty) (dependencies : Ty → Result (List Ty))
         pending := (← dependencies t).foldr (fun x xs => (x,false) :: xs) ((t,true) :: pending)
   return (result.toList,cyclic)
 
+/-- An always-initialized cell leaves null available for the empty arm
+    of a private two-case sum. Follow only fields with guaranteed occupancy. -/
+private def niches (records : List Record) (types : List Ty) : Std.HashMap Ty (Nat × String) := Id.run do
+  if !types.any (· matches .cell _) then return {}
+  let names := Std.HashMap.ofList (records.map (fun r => (r.name, r)))
+  let mut pointers : Std.HashMap Ty (List String) := {}
+  let mut found := {}
+  for t in types do
+    match t with
+    | .cell _ => pointers := pointers.insert t [".data"]
+    | .array _ e =>
+      if let some tail := pointers[e]? then pointers := pointers.insert t (".data[0]" :: tail)
+    | .named n args =>
+      let some r := names[n]? | continue
+      if r.reprC || r.isHostOwned || !r.vtable.isEmpty then continue
+      let path := fun (fields : List (Field × Nat)) => fields.findSome? fun (f,i) =>
+        pointers[f.ty]?.map (fun tail => (".f" ++ toString i) :: tail)
+      if r.cases.isEmpty then
+        if let some p := path (r.fieldsAt args).zipIdx then pointers := pointers.insert t p
+      else if r.cases.length == 2 then
+        for k in [0,1] do
+          if (r.caseFields args (1-k)).isEmpty then
+            if let some p := path (r.caseFields args k) then found := found.insert t (k,String.join p)
+    | _ => pure ()
+  return found
+
 structure Layout where
   types : List Ty
   hosts : List (Ty × HostOwnedBinding) := []
@@ -57,6 +83,7 @@ structure Layout where
   allocators : List (String × StorageAllocator) := []
   namePrefix : String := "vv_"
   recursiveDrops : Bool := false
+  nullable : Std.HashMap Ty (Nat × String) := {}
   runStores : List Ty := []
   separate : Bool := false
   viewABI : HostView.ABI := .direct none
@@ -93,7 +120,7 @@ def Layout.make (p : Checked) (roots : List Ty) : Result Layout := do
           aligned := aligned.insert t
     | _ => pure ()
   let allocators := (StorageAllocator.select p.records types).map fun (r, a) => (r.name, a)
-  return { types, hosts, hostViews, products, aligned, allocators, recursiveDrops := cyclic }
+  return { types, hosts, hostViews, products, aligned, allocators, recursiveDrops := cyclic, nullable := niches p.records types }
 
 def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
   (l.hosts.find? fun pair => pair.1 == t).map Prod.snd
@@ -126,6 +153,7 @@ def Layout.ctype (l : Layout) : Ty → String
   | .view w _ => if w then "vv_mutbytes" else "vv_bytes"
   | .bytes => "vv_bytes"
   | .mutbytes => "vv_mutbytes"
+  | t@(.cell _) => l.namePrefix ++ "cell_" ++ l.typeId t
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
@@ -133,6 +161,16 @@ def Layout.ctype (l : Layout) : Ty → String
     if l.isPublicObject t then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
   | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t
   | t => objectName t
+
+def Layout.tag (l : Layout) (t : Ty) (place : String) : String :=
+  match l.nullable[t]? with
+  | none => place ++ ".tag"
+  | some (tag,path) => "(unsigned)(" ++ place ++ path ++ (if tag == 1 then " != NULL)" else " == NULL)")
+
+def Layout.setTag (l : Layout) (t : Ty) (tag : Nat) (place : String) : String :=
+  match l.nullable[t]? with
+  | none => place ++ ".tag = " ++ toString tag ++ "; "
+  | some (full,path) => if tag == full then "" else place ++ path ++ " = NULL; "
 
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"
@@ -173,6 +211,9 @@ def Layout.storeFunction (l : Layout) (elem : Ty) (operation : String) : String 
 def Layout.storeFree (l : Layout) (elem : Ty) (indexed : Bool) (place : String) : String :=
   l.storeFunction elem (if indexed then "slots_free" else "buffer_free") ++ "(" ++ place ++
     (if l.layoutAllocator elem then l.storeArgs elem else "") ++ ");"
+
+def Layout.cellFree (l : Layout) (elem : Ty) (ptr : String) : String :=
+  l.storeFree elem false ("&(vv_buffer){" ++ ptr ++ ", 1, 1}")
 
 /-- Exchange record fields individually so a large temporary aggregate does not
     force a memory round trip. This lowers one checked transfer, not a loop. -/

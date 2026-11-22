@@ -47,7 +47,7 @@ def Ty.useParams (records : List Record) (use : ValueUse) (t : Ty) : Option (Lis
 def Ty.dropStep (rs : List Record) : Ty → Option ParamStep
     | .host _ | .boolean | .word | .octet | .integer _ | .fp _ | .owner | .span | .bytes | .mutbytes | .view .. | .ref _ | .slice _ => some (.done [])
     | .var n => some (.done [n])
-    | .array _ e | .buf e | .slots e | .compact e => some (.element e)
+    | .array _ e | .cell e | .buf e | .slots e | .compact e => some (.element e)
     | .named name args => do
       let r ← rs.find? (·.name == name)
       if r.isResource then none else if r.isHostOwned then do

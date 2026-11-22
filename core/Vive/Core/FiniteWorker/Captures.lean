@@ -9,7 +9,7 @@ namespace Vive.Core.FiniteWorker.Captures
     behind owning stores. Opaque values and borrowed views cannot be inspected. -/
 def contents (records : List Record) (transparent : Record → Bool) : Ty → Option (List Ty)
   | .boolean | .word | .octet | .fp _ | .owner => some []
-  | .array _ t | .buf t | .slots t | .compact t => some [t]
+  | .array _ t | .cell t | .buf t | .slots t | .compact t => some [t]
   | .named name args => do
     let r ← records.find? (·.name == name)
     guard (!r.isHostOwned && (!r.isResource || transparent r))

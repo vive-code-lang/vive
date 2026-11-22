@@ -18,6 +18,12 @@ def main():
         names = ['make', 'sample', 'lookup', 'roundtrip', 'reserve']
         pairs = [a for n in names for a in (n, 'vive_' + n)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
+        storage = HERE / 'storage.vive'
+        subprocess.run([NATIVE, 'export-many', storage, root, 'chain', 'vive_chain',
+                        'fan', 'vive_fan'], check=True)
+        for proc, args, result in [('chain', [7], 6), ('fan', [], 9)]:
+            ref = json.loads(subprocess.check_output([VIVE, 'run', storage, proc, *map(str, args)]))
+            assert ref['result'] == result, ref
         generic = HERE / 'generic.vive'
         subprocess.run([NATIVE, 'export-many', generic, root, 'probe', 'vive_probe'], check=True)
         local = subprocess.check_output([NATIVE, 'export-local', SOURCE,

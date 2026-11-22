@@ -45,7 +45,8 @@ private def emitRecord (p : Checked) (l : Layout) (t : Ty) : Result String := do
       if fields.isEmpty then none else some ("    struct { " ++ String.intercalate " " fields ++ " };")
     let tagType := if record.cases.length ≤ 256 then "uint8_t" else if record.cases.length ≤ 65536 then "uint16_t" else "size_t"
     let union := if arms.isEmpty then "" else "\n  union {\n" ++ String.intercalate "\n" arms ++ "\n  };"
-    return "typedef struct { " ++ tagType ++ " tag;" ++ union ++ "\n} " ++ l.ctype t ++ ";"
+    let header := if l.nullable.contains t then "" else tagType ++ " tag;"
+    return "typedef struct { " ++ header ++ union ++ "\n} " ++ l.ctype t ++ ";"
   let fields := (← concreteFields p t).zipIdx.map fun (f,i) =>
     "  " ++ l.ctype f.ty ++ " f" ++ toString i ++ ";"
   let align := record.alignment.elim "" (fun a => s!"__attribute__((aligned({a}))) ")
@@ -66,7 +67,7 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
           let ds := (r.caseFields args tag).reverse.map fun (f,i) => l.drop f.ty ("p->f" ++ toString i)
           let body := String.intercalate " " (ds.filter (!·.isEmpty))
           if body.isEmpty then none else some (s!"case {tag}: {body} break;")
-        pure (if arms.isEmpty then [] else ["switch (p->tag) { " ++ String.intercalate " " arms ++ " }"])
+        pure (if arms.isEmpty then [] else ["switch (" ++ l.tag t "(*p)" ++ ") { " ++ String.intercalate " " arms ++ " }"])
       else
         let fields ← concreteFields p t
         pure <| fields.zipIdx.reverse.filterMap fun (f,i) =>
@@ -75,6 +76,7 @@ private def emitDrop (p : Checked) (l : Layout) (ps : List RecursiveDrop.Plan) (
     | .array n e =>
       let d := l.drop e "p->data[i]"
       pure (if d.isEmpty then [] else [s!"for (size_t i = {n}; i-- > 0;) " ++ "{ " ++ d ++ " }"])
+    | .cell e => pure [l.drop e (l.typedCell e "(*p)" "0"), l.cellFree e "p->data"]
     | .buf e =>
       let d := l.drop e (l.typedCell e "(*p)" "--p->len")
       pure <| (if d.isEmpty then [] else ["while (p->len) { " ++ d ++ " }"]) ++ [l.storeFree e false "p"]
@@ -108,7 +110,7 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
     | .ref e => return some ("typedef const " ++ l.ctype e ++ " *" ++ l.ctype t ++ ";")
     | _ => return none
   let dropTypes := l.types.filter fun t => match t with
-    | .array .. | .named .. | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome && (l.hostBinding t).isNone
+    | .array .. | .named .. | .cell _ | .buf _ | .slots _ | .compact _ => (t.dropParams p.records).isSome && (l.hostBinding t).isNone
     | _ => false
   let prototypes := if l.recursiveDrops then dropTypes.map (fun t => dropSignature l t ++ ";") else []
   let plans ← RecursiveDrop.plans p l dropTypes
@@ -117,6 +119,6 @@ def Layout.emit (l : Layout) (p : Checked) : Result String := do
   let hostDeclarations := l.hosts.map fun (_, b) => "extern void " ++ b.dropSymbol ++ "(void *);"
   return String.intercalate "\n" ((if l.hosts.isEmpty && l.aligned.isEmpty && l.allocators.isEmpty then [] else ["#include \"host_owned_storage.h\""]) ++
     (l.storageProviders.map fun (name,provider) => foreignPrototype name provider) ++ l.allocatorBindings ++
-    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ declarations ++ prototypes ++ walk ++ drops)
+    l.viewABI.declarations l.namePrefix l.hostViews ++ hostDeclarations ++ RecursiveDrop.cells l plans ++ declarations ++ prototypes ++ walk ++ drops)
 
 end Vive.Core.Native

@@ -19,7 +19,7 @@ inductive Ty where
   | view (writable : Bool) (elem : Ty)
   | host (kind : HostView.Kind)
   | boolean | word | octet | fp (p : IEEE.Precision) | owner | span | bytes | mutbytes | var (name : String) | named (name : String) (args : List Ty)
-  | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
+  | cell (elem : Ty) | buf (elem : Ty) | slots (elem : Ty) | compact (elem : Ty)
   | ref (elem : Ty) | slice (elem : Ty)
   deriving Repr, Inhabited
 
@@ -36,7 +36,7 @@ mutual
     | .named x xs, .named y ys => x == y && beqArgs xs ys
     | .view u x, .view v y => u == v && beq x y
     | .array m x, .array n y => m == n && beq x y
-    | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
+    | .cell x, .cell y | .buf x, .buf y | .slots x, .slots y | .compact x, .compact y | .ref x, .ref y | .slice x, .slice y => beq x y
     | _, _ => false
   def beqArgs : List Ty → List Ty → Bool
     | [], [] => true
@@ -66,12 +66,12 @@ def headHash : Ty → UInt64
   | .boolean => 1 | .word => 2 | .octet => 3 | .fp .binary32 => 4 | .fp .binary64 => 5
   | .owner => 6 | .span => 7 | .bytes => 8 | .mutbytes => 9
   | .var n => mixHash 10 (hash n) | .named n _ => mixHash 11 (hash n)
-  | .buf _ => 12 | .slots _ => 13 | .compact _ => 14 | .ref _ => 15 | .slice _ => 16
+  | .cell _ => 20 | .buf _ => 12 | .slots _ => 13 | .compact _ => 14 | .ref _ => 15 | .slice _ => 16
 
 instance : Hashable Ty where
   hash t := match t with
     | .named _ args => args.foldl (fun h a => mixHash h a.headHash) t.headHash
-    | .view _ e | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
+    | .view _ e | .array _ e | .cell e | .buf e | .slots e | .compact e | .ref e | .slice e => mixHash t.headHash e.headHash
     | _ => t.headHash
 
 def intDomain? : Ty → Option IntDomain
@@ -90,6 +90,7 @@ def Ty.subst (t : Ty) (bindings : List (String × Ty)) : Ty := match t with
   | .named n args => .named n (args.map (fun a => a.subst bindings))
   | .view w e => .view w (e.subst bindings)
   | .array n e => .array n (e.subst bindings)
+  | .cell e => .cell (e.subst bindings)
   | .buf e => .buf (e.subst bindings)
   | .slots e => .slots (e.subst bindings)
   | .compact e => .compact (e.subst bindings)
@@ -107,6 +108,7 @@ partial def Ty.spelling : Ty → String
   | .named n args => n ++ "<" ++ String.intercalate "," (args.map Ty.spelling) ++ ">"
   | .view w e => (if w then "mutview" else "view") ++ "<" ++ e.spelling ++ ">"
   | .array n e => s!"array<{e.spelling},{n}>"
+  | .cell e => "cell<" ++ e.spelling ++ ">"
   | .buf e => "buffer<" ++ e.spelling ++ ">"
   | .slots e => "slots<" ++ e.spelling ++ ">"
   | .compact e => "compact<" ++ e.spelling ++ ">"

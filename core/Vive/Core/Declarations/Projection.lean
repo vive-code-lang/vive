@@ -25,6 +25,7 @@ private partial def typeJson (t : Ty) : Value := Id.run do
   | .array n e => return object [("kind", .string "array"), ("count", encode n), ("element", typeJson e)]
   | .buf e => return unary "buffer" e
   | .slots e => return unary "slots" e
+  | .cell e => return unary "cell" e
   | .compact e => return unary "compact" e
   | .ref e => return unary "ref" e
   | .slice e => return unary "slice" e

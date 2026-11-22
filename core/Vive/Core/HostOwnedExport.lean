@@ -38,7 +38,7 @@ private def findSlot (p : Proc) (name : String) : Result (Slot × Nat) := do
 private partial def movable (p : Checked) (ty : Ty) (active : List Ty := []) : Result Unit :=
   match ty with
   | .word | .owner => pure ()
-  | .buf t | .slots t => movable p t active
+  | .cell t | .buf t | .slots t => movable p t active
   | t@(.named ..) => do
     if active.contains t then return ()
     if (t.scopedRoots? p.records).isSome then

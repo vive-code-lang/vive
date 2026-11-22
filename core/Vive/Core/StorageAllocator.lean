@@ -8,7 +8,7 @@ namespace Vive.Core.StorageAllocator
 def select (records : List Record) (types : List Ty) : List (Record × StorageAllocator) := Id.run do
   if !records.any (·.allocator.isSome) then return []
   let residents := Std.HashSet.ofList (types.filterMap fun
-    | .buf (.named n _) | .slots (.named n _) | .compact (.named n _) => some n
+    | .cell (.named n _) | .buf (.named n _) | .slots (.named n _) | .compact (.named n _) => some n
     | _ => none)
   return records.filterMap fun r => do
     let a ← r.allocator

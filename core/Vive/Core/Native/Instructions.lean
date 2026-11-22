@@ -51,7 +51,7 @@ def Instructions.binExpr (namePrefix : String) (op : Bin) (x y : String) := C.bi
 
 private def elemType (e : Emitter) (i : Nat) : Result Ty := do
   match ← e.typeAt i with
-  | .array _ t | .ref (.array _ t) | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
+  | .cell t | .ref (.cell t) | .array _ t | .ref (.array _ t) | .buf t | .slots t | .compact t | .ref (.buf t) | .ref (.slots t) | .slice t => return t
   | _ => throw "expected native element storage"
 
 /-- A faulting callee settled every actual slot it received. A caller's
@@ -317,8 +317,8 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       if borrowed then return r i ++ " = &" ++ member ++ ";"
       return if injecting then e.layout.transfer f.ty member (r i) else e.layout.transfer f.ty (r i) member
     let body := String.intercalate " " copies
-    let active := place ++ ".tag"
-    return if injecting then success (active ++ " = " ++ toString tag ++ "; " ++ body)
+    let active := e.layout.tag ty.referent place
+    return if injecting then success (e.layout.setTag ty.referent tag place ++ body)
       else match e.caseDecisions[pc]?.join with
         | some true => success body
         | some false => go no
@@ -401,6 +401,7 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
   | .borrowCell dst i idx =>
     let store ← e.contents i
     let test ← match ← e.typeAt i with
+      | .cell _ | .ref (.cell _) => pure "true"
       | .array n _ | .ref (.array n _) => pure (a idx ++ " < " ++ toString n)
       | .buf _ | .ref (.buf _) | .slice _ => pure (a idx ++ " < " ++ store ++ ".len")
       | .slots _ | .ref (.slots _) => pure ((← slotFn i "has") ++ "(&" ++ store ++ ", " ++ a idx ++ ")")
@@ -438,6 +439,15 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let c := r i
     let cell := e.layout.typedCell (← elemType e i) (c ++ ".storage") (c ++ ".kept - 1")
     return guarded (c ++ ".kept != 0") (r dst ++ " = &" ++ cell ++ ";")
+  | .cellNew i item =>
+    let elem ← e.typeAt item
+    let alloc := e.layout.storeFunction elem "buffer_init" ++ "(&storage, 1" ++ e.layout.storeArgs elem ++ ")"
+    let put := e.layout.transfer elem (e.layout.typedCell elem "storage" "0") (r item)
+    return "{ vv_buffer storage; " ++ guarded alloc (put ++ " " ++ r i ++ ".data = storage.data;") ++ " }"
+  | .cellTake i item =>
+    let elem ← e.typeAt item
+    let get := e.layout.transfer elem (r item) (e.layout.typedCell elem (r i) "0")
+    return success (get ++ " " ++ e.layout.cellFree elem (r i ++ ".data"))
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
     if (← e.typeAt i) == .owner then
