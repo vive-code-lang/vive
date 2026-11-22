@@ -37,29 +37,42 @@ private def preambleName? (s : String) (framed := true) : Option String := Id.ru
   unless pos != start && s.get (trivia s pos) == ';' do return none
   return some (s.extract start pos)
 
-/-- Named results distinguish a typed function from a scalar function named
-    `fn`. Its statements need the same place elaborator as an indented body. -/
+/-- A value declaration and a place declaration can share one lexical
+    module. Parentheses after `fn` still name an ordinary function called fn. -/
+def placeDeclaration (ts : Array Token) (start : Nat) (scalarRecords := true) : Bool := Id.run do
+  let i := if ts[start]!.text == "pub" then start+1 else start
+  let t := ts[i]!.text
+  let after := ts[i+1]?.map (·.text) |>.getD ""
+  if t == "import" then return after.startsWith "\""
+  if ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t then
+    return Identifier.valid after
+  if t == "proc" then return after != "("
+  if t == "record" || t == "resource" then
+    let marker := ts[i+2]?.map (·.text) |>.getD ""
+    if ["<","anchored","paired","derive","align","repr"].contains marker then return true
+    if marker != "{" then return false
+    if t == "resource" || !scalarRecords then return true
+    for j in [i+3:ts.size] do
+      let word := ts[j]!.text
+      if word == "}" then break
+      if word == "<" || (ts[j-1]!.text == ":" && Core.reservedTypeName word) then return true
+  return false
+
 private def typedHeads (ts : Array Token) : Bool := Id.run do
   let mut depth := 0
   let mut head := false
   for i in [:ts.size-1] do
+    if head && placeDeclaration ts i then return true
     let t := ts[i]!.text
-    let after := ts[i+1]!.text
-    if head && depth == 0 then
-      if t == "pub" then continue
-      if ["fn","extern","variant","type","private","mobile","policy","interface","impl","dynamic"].contains t &&
-          Identifier.valid after then return true
-      if t == "import" && after.startsWith "\"" then return true
-      if ["record","resource"].contains t &&
-          ts[i+2]?.any (fun u => ["<","anchored","paired","derive","align","repr"].contains u.text ||
-            (t == "resource" && u.text == "{")) then return true
     if t == "{" then depth := depth+1
     if t == "}" then depth := depth-1
     head := depth == 0 && (t == ";" || t == "}")
   return false
 
+def explicitModule (source : String) := (preambleName? source).isSome
+
 def isModule (source : String) : Bool :=
-  (preambleName? source).isSome ||
+  explicitModule source ||
     ((preambleName? source false).isSome && (lexFrame "" source 1).toOption.any typedHeads)
 
 def moduleName (path source : String) : Except String String :=
@@ -167,7 +180,7 @@ structure Pending where
   bodies : Std.HashMap (Nat × Nat) Body := {}
   deriving Inhabited
 
-private def Pending.add (p : Pending) (d : Source.Declaration) (body : Option Body := none) : Pending :=
+def Pending.add (p : Pending) (d : Source.Declaration) (body : Option Body := none) : Pending :=
   let bodies := body.elim p.bodies fun b => p.bodies.insert (d.header.number,d.header.column) b
   {p with unit := {p.unit with declarations := p.unit.declarations.push d}, bodies}
 

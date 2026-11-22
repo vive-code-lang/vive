@@ -82,6 +82,22 @@ def FrameInterface.ofModule (m : Module) (exportedOnly := false) : Except String
     if let ["table",n,_] := d.words then tables := tables.insert n none
   return {calls,shapes,tables}
 
+/-- Admit value definitions with the visible call contracts. The place
+    implementations are filled later, after collecting all imported frames. -/
+private def readFrameModule (path source : String) (file : Option String) :
+    Except String (String × Surface.Frame.Pending) := do
+  let ⟨values,places⟩ ← Surface.readModuleParts path source file
+  if !values.declarations.any (·.value matches .function .. | .projection ..) then
+    return (values.name.text,places)
+  let signatures := places.unit.declarations.filterMap Surface.valueSignature?
+  let names := Std.HashSet.ofList (signatures.toList.map (·.name.text))
+  let unit := {values with declarations := values.declarations ++ signatures}
+  let p ← Surface.Frontend.admit (Surface.ModuleGraph.single path source unit)
+  let module ← p.lowerModule
+  let valueDecls := module.declarations.filter fun d => !d.procedure.any (fun f => names.contains f.name)
+  let unit := {places.unit with declarations := places.unit.declarations ++ valueDecls}
+  return (values.name.text,{places with unit})
+
 private def lowerFrame (p : Surface.Frame.Pending) (path : String) (imports : FrameInterface := {}) :
     Except String Module := do
   let env := imports.includeProvider (← FrameInterface.ofModule p.unit)
@@ -481,7 +497,7 @@ private def lowerGraph (graph : Surface.ModuleGraph) : Except String Surface.Fro
 def parse (source : String) (file : Option String := none) : Except String Module := do
   if Surface.Frame.isModule source then
     let path := file.getD "<source>"
-    let (_,frame) ← Surface.Frame.readModule path source file
+    let (_,frame) ← readFrameModule path source file
     return ← lowerFrame frame path
   if isSurface source then
     let path := file.getD "<source>"
@@ -508,7 +524,7 @@ private partial def visit (path : System.FilePath) (input : Snapshot) (supplied 
   if input.frames.contains path.toString || Surface.Frame.isModule source then
     let m ← match input.frames[path.toString]? with
       | some p => pure p
-      | none => Prod.snd <$> IO.ofExcept (Surface.Frame.readModule path.toString source (some path.toString))
+      | none => Prod.snd <$> IO.ofExcept (readFrameModule path.toString source (some path.toString))
     input := {input with frames := input.frames.insert path.toString m}
     for d in m.unit.declarations do
       if let ["import", dep] := d.words then
@@ -640,7 +656,7 @@ def Files.restore (files : Files) (captures : Array (String × Surface.ModuleCap
   let mut docs := files.lexicalTexts
   for (path,text) in files.texts do
     if Surface.Frame.isModule text then
-      let (_,frame) ← Surface.Frame.readModule path text (some path)
+      let (_,frame) ← readFrameModule path text (some path)
       result := {result with frames := result.frames.insert path frame}
     if !captures.isEmpty then docs := docs.insert path text
   for (root,c) in captures do

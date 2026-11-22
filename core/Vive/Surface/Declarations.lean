@@ -224,42 +224,70 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
     f := {f with body := .statements statements,bodySpan := some (opening,c.tokens[c.pos-1]!)}
   return f
 
-/-- An ordinary expression can call a physical procedure when its exits
-    implement the single-result calling convention of the value frontend. -/
-private def framedFunction (path : String) : Parse (Token × DeclValue) := do
-  let at_ ← peek
-  let frame ← Frame.parseDeclaration path (some path)
-  let p := frame.procedure
+/-- Value callers can use a place procedure's single-word contract without
+    elaborating its body. They materialize detached words for writable inputs. -/
+def valueSignature? (d : Source.Declaration) : Option Decl := do
+  let p ← d.procedure
+  let site := Site.atPosition d.header.number d.header.column
   let formals := p.frame.formals
-  let message := "a value-module proc needs live word/view parameters and one fresh Word result; use a frame module for other exits"
-  unless Frame.isValueFrame p.frame formals && Identifier.valid p.name do
-    parseError at_ "S_SIGNATURE" message
+  guard (Frame.isValueFrame p.frame formals && Identifier.valid p.name)
   let mut params := #[]
   for f in formals.dropLast do
-    unless f.live do parseError at_ "S_SIGNATURE" message
     let (ty,mode) ← match f.type with
       | some "word" => pure ("Word",ParamMode.value)
       | some "bytes" => pure ("Bytes",ParamMode.view)
       | some "mutbytes" => pure ("Bytes",ParamMode.edit)
       | some "span" => pure ("Words",ParamMode.view)
-      | _ => parseError at_ "S_SIGNATURE" message
-    params := params.push {name := at_.toSite.token f.name, mode, type := some (.named (at_.toSite.token ty))}
-  let lowered ← liftM <| frame.lower path (some path)
-  return (at_.toSite.token p.name,.function {params,result := some (.named (at_.toSite.token "Word")),body := .framed p lowered.body})
+      | _ => none
+    params := params.push {name := site.token f.name, mode, type := some (.named (site.token ty))}
+  let fn := {params,result := some (.named (site.token "Word")),body := .framed p d.body : FunctionDecl}
+  return {name := site.token p.name, isPublic := !d.isPrivate, value := .function fn}
 
-def parseModule (path source : String) (role : ModuleRole := .source) : Except String ParsedModule := do
-  let parse : Parse ParsedModule := do
+private def framedFunction (path : String) : Parse (Token × DeclValue) := do
+  let site ← peek
+  let frame ← Frame.parseDeclaration path (some path)
+  let d ← liftM <| frame.lower path (some path)
+  let some f := valueSignature? d |
+    parseError site "S_SIGNATURE" "expected a live word/view frame with one Word result"
+  return (f.name,f.value)
+
+structure ModuleParts where
+  values : ParsedModule
+  places : Frame.Pending
+
+private def parseParts (path source : String) (role : ModuleRole) (file : Option String) (mixed : Bool) :
+    Except String ModuleParts := do
+  let parse : Parse ModuleParts := do
     expect "module"
     let name ← reference; expect ";"
     let mut imports := #[]
-    while ← accept "import" do
+    let mut places : Frame.Pending := {unit := {file},ordinary := true}
+    while (← peek).text == "import" do
+      if mixed && (← peekAt 1).text.startsWith "\"" then
+        places ← Frame.readDeclaration places true
+        continue
+      let site ← take
       let path ← reference
       let alias ← if ← accept "as" then identifier else pure {path with text := (path.text.splitOn ".").getLast!}
       expect ";"; imports := imports.push ⟨path,alias⟩
+      if mixed then
+        let line : Source.Line := ⟨site.line,["import",path.text,"as",alias.text],file,site.column⟩
+        places := places.add {header := line}
     let mut declarations := #[]
     let mut seen : Std.HashSet String := {"Bool"}
+    let scalarRecords := (← get).tokens.any (fun t => ["domain","sum"].contains t.text)
     while (← peek).text != "<eof>" do
-      let start := (← get).pos
+      let cursor ← get
+      let start := cursor.pos
+      if mixed && Frame.placeDeclaration cursor.tokens start scalarRecords then
+        let first := places.unit.declarations.size
+        places ← Frame.readDeclaration places true
+        for i in [first:places.unit.declarations.size] do
+          let d := places.unit.declarations[i]!
+          let some n := (d.procedure.map (Source.Targets.name ·.name)) <|> Frame.TypeNames.declared? d | continue
+          if seen.contains n then duplicate cursor.tokens[start]! s!"duplicate declaration {n}"
+          seen := seen.insert n
+        continue
       let isPublic ← accept "pub"
       let head ← peek
       if head.text == "import" then parseError head "S_IMPORT" "imports must precede declarations"
@@ -303,7 +331,9 @@ def parseModule (path source : String) (role : ModuleRole := .source) : Except S
         | .function f => f.bodySpan
         | _ => openBody.map (·,last)
       declarations := declarations.push {name := n,isPublic,value := decl,span := (c.tokens[start]!,last),bodySpan}
-    return {name,imports,declarations,statementHeads := (← get).statementHeads}
+    return {values := {name,imports,declarations,statementHeads := (← get).statementHeads}, places}
+  if mixed then
+    return (← Pass.finish parse {path,tokens := ← lexFrame path source 1,recordHeads := true}).1
   let tokens ← match lex path source 1 with
     | .ok ts => pure ts
     | .error e => do
@@ -311,5 +341,15 @@ def parseModule (path source : String) (role : ModuleRole := .source) : Except S
       unless ts.any (·.text == "proc") do throw e
       pure ts
   return (← Pass.finish parse {path,tokens,recordHeads := true}).1
+
+def parseModule (path source : String) (role : ModuleRole := .source) : Except String ParsedModule := do
+  return (← parseParts path source role (some path) false).values
+
+def readModuleParts (path source : String) (file : Option String := none) (role : ModuleRole := .source) :
+    Except String ModuleParts := do
+  if Frame.explicitModule source then
+    let (name,places) ← Frame.readModule path source file
+    return {values := {name := (Site.atPosition 1 1).token name,imports := #[],declarations := #[]},places}
+  parseParts path source role file true
 
 end Vive.Surface

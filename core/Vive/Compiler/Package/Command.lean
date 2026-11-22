@@ -87,6 +87,7 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
   let mut logical : Std.HashMap String (Surface.Package.SourceInfo × Surface.Package.Names) := {}
   for info in prepared.infos do
     let ctx ← IO.ofExcept (info.names prepared.scope)
+    let ctx := {ctx with privateNames := prepared.privateNames.getD info.disk {}}
     logical := logical.insert (← IO.FS.realPath (root / info.disk)).toString (info,ctx)
   let origin := fun (path : String) => r.identity ++ "/" ++ path.drop dir.length
   let mut supplied := []
@@ -110,6 +111,10 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
       frameImports := frameImports.insert path {env with calls,shapes := visible}
   let files := {files with frameImports}
   paths := paths ++ files.sourcePaths
+  let mut compiled := prepared.compiled
+  let locate := fun path (d : Source.Declaration) =>
+    let site := fun (l : Source.Line) => {l with file := path}
+    {d with header := site d.header,body := d.body.map site}
   for (path,src) in files.texts do
     unless path.startsWith dir do
       throw (IO.userError s!"{path}: source lies outside package '{r.identity}'; declare the dependency in vive.toml")
@@ -117,14 +122,15 @@ private def loadSources (r : SourceRequest) (deps : List Unit) : IO (List Source
     let m := {m with dependencies := (files.dependencies.getD path []).map origin}
     if let some (_,ctx) := logical[path]? then
       let m ← IO.ofExcept (Surface.Package.linkCore ctx m)
+      let values := compiled[ctx.file]?.map (·.declarations) |>.getD #[]
+      compiled := compiled.erase ctx.file
+      let m := {m with declarations := m.declarations ++ values.map (locate m.file)}
       modules := modules.push m
     else modules := modules.push m
   for info in prepared.infos do
-    if let some m := prepared.compiled[info.disk]? then
+    if let some m := compiled[info.disk]? then
       let path := some (r.identity ++ "/" ++ info.disk)
-      let locate := fun (l : Source.Line) => {l with file := path}
-      let m := {m with file := path, declarations := m.declarations.map fun d =>
-        {d with header := locate d.header,body := d.body.map locate}}
+      let m := {m with file := path, declarations := m.declarations.map (locate path)}
       modules := modules.push m
   let mut seen : Std.HashSet String := {}
   let mut distinct := #[]

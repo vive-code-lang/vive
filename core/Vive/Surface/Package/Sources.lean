@@ -82,7 +82,10 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
         let (path,src) ← if isSurface then readFile root identity filename else pure physical[filename]!
         paths := paths.push (root / filename).toString |>.push path
         if isSurface && Frame.isModule src then
-          let (name,frame) ← IO.ofExcept (Frame.readModule filename src (some path))
+          let ⟨values,frame⟩ ← IO.ofExcept (readModuleParts filename src (some path) .implementation)
+          let name := values.name.text
+          let parsed := if values.declarations.isEmpty then none else some values
+          if parsed.isSome then m ← IO.ofExcept (m.collect values filename true src)
           unless name == spec.name do throw <| IO.userError s!"{filename}: expected module {spec.name}, found {name}"
           let env ← IO.ofExcept (Source.FrameInterface.ofModule frame.unit true)
           m := (coreNames m filename env.calls).1
@@ -90,7 +93,7 @@ def inputFiles (root : System.FilePath) (identity : String) (ordinary : List Str
             if let some n := Frame.TypeNames.declared? d then
               let sym := if frame.ordinary then memberName identity name n else n
               m := {m with nominals := m.nominals.insert n sym}
-          units := units.push ⟨filename,spec.name,src,none,frame,[]⟩
+          units := units.push ⟨filename,spec.name,src,parsed,frame,[]⟩
         else if isSurface then
           let unit ← IO.ofExcept (parseModule filename src .implementation)
           m ← IO.ofExcept (m.collect unit filename true src)
@@ -125,6 +128,7 @@ structure Prepared where
   coreText : Array (String × String) := #[]
   frames : Std.HashMap String Frame.Pending := {}
   signatures : Std.HashMap String Frame.Callable := {}
+  privateNames : Std.HashMap String (Std.HashMap String String) := {}
   compiled : Std.HashMap String Source.Module := {}
   logical : Json := Json.mkObj []
   uses : List String := []
@@ -207,6 +211,8 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
   let imported ← addSignatures inputs.scope (← Elaboration.environment types {ownerTypes := inherited})
   let mut sources := #[]
   let mut infos := #[]
+  let mut privateNames : Std.HashMap String (Std.HashMap String String) := {}
+  let mut stubs : Std.HashSet String := {}
   let mut claims := {}
   let localModules := Std.HashSet.ofList (inputs.modules.toList.map (·.origin))
   let mut publicSchemes : Std.HashSet String := {}
@@ -219,7 +225,15 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
   for unit in inputs.units do
     let some parsed := unit.parsed | continue
     let m ← inputs.scope.module? unit.module
-    sources := sources.push (unit.disk,← linked inputs.scope m unit.disk parsed)
+    let declarations := unit.framed.elim #[] fun f => f.unit.declarations.filterMap valueSignature?
+    let bundle := {parsed with declarations := parsed.declarations ++ declarations}
+    let resolved ← linked inputs.scope m unit.disk bundle
+    if unit.framed.isSome then
+      let localIds := unitNames m unit.disk bundle
+      privateNames := privateNames.insert unit.disk localIds
+      for d in declarations do
+        stubs := stubs.insert (localIds.getD d.name.text (memberName m.package m.name d.name.text))
+    sources := sources.push (unit.disk,resolved)
     let mut members := #[]
     let mut hidden := #[]
     for d in parsed.declarations do
@@ -262,7 +276,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
   let mut coreText := #[]
   let mut physicalSources : Std.HashMap String Frame.Pending := {}
   for unit in inputs.units do
-    if unit.parsed.isSome then continue
+    if unit.parsed.isSome && unit.framed.isNone then continue
     let m ← inputs.scope.module? unit.module
     let (text,info,defs,imports) ← match unit.framed with
       | some unitFrame => do
@@ -336,6 +350,7 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
     let p := {p with providers,checked := {p.checked with functions := rest}}
     let localSources := inputs.units.filter (·.parsed.isSome)
     for (authoredPath,ds) in (← p.lowerUnits frames) do
+      let ds := ds.filter fun d => !d.procedure.any (fun p => stubs.contains p.name)
       let ds := (ds ++ wrappers.getD authoredPath #[])
       if ds.isEmpty then continue
       -- Command.loadSources ingests compiled modules only for actual local files.
@@ -349,10 +364,15 @@ def prepare (inputs : Inputs) (provider : Option Provider.Catalog) : Result Prep
         | "private" :: "variant" :: n :: args =>
           if sealed.contains n then {d with header := {d.header with content := "sealed" :: "variant" :: n :: args}} else d
         | _ => d
+      for d in ds do
+        if let some p := d.procedure then
+          unless signatures.contains p.name do
+            let (_,call) ← Frame.Callable.ofProcedure d.header p
+            signatures := signatures.insert p.name call
       let previous := (lowered[path]?).map (·.declarations) |>.getD #[]
       lowered := lowered.insert path ⟨some path,previous ++ ds,[]⟩
   return {
-    scope := inputs.scope, infos, coreText, frames := physicalSources, signatures, compiled := lowered
+    scope := inputs.scope, infos, coreText, privateNames, frames := physicalSources, signatures, compiled := lowered
     logical := Json.mkObj exports.toList, rules := rules.toList, paths := inputs.paths, uses := imports.map ("module/" ++ ·)
   }
 

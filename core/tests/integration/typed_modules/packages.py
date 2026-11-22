@@ -46,6 +46,25 @@ surface=["consumer.vive"]
     def run(*args):
         return json.loads(subprocess.check_output(command(*args)))
 
+    mixed = work / 'mixed'
+    mixed.mkdir()
+    source = mixed / 'mixed.vive'
+    shutil.copy(HERE / source.name, source)
+    (mixed / 'vive.toml').write_text('''[package]
+name="mixed"
+version="1"
+[[module]]
+name="mixed"
+surface=["mixed.vive"]
+''')
+    for n,expected in [(8,9), (9,None), (10,None)]:
+        result = {'status': 'err' if expected is None else 'ok', 'result': expected}
+        ref = subprocess.check_output([CORE / '.lake/build/bin/vive', 'run', source, 'test', str(n)])
+        assert json.loads(ref) == run('run', mixed, '--entry','mixed.test','--inputs',str(n)) == result
+    source.write_text(source.read_text().replace('guard x <= 9;', ''))
+    error = subprocess.run(command('check', mixed), capture_output=True, text=True)
+    assert error.returncode == 1 and 'cannot establish entry' in error.stderr, error.stderr
+
     assert run('run', app, '--entry', 'consumer.exercise', '--inputs', '2') == {'status':'ok','result':84}
 
     # Intercept allocator calls in both separately compiled halves. Compare

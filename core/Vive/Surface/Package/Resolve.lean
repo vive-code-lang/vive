@@ -12,6 +12,7 @@ def unitSymbol (m : Interface) (path name : String) := memberName m.origin path 
 def Scope.resolveTy (s : Scope) (m : Interface) (t : TypeRef) (mode := ParamMode.value) : Result Ty := do
   let named := fun (n : Token) => do
     if n.text == "Bool" then return Ty.named "Bool"
+    if n.text == "Word" && !m.types.contains n.text then return Ty.named "Word"
     if n.text == "Bytes" && !m.types.contains n.text && (mode == .view || mode == .edit) then
       return .view (if mode == .edit then .mutableBytes else .bytes)
     if n.text == "Words" && !m.types.contains n.text && mode == .view then return .view .words
@@ -152,14 +153,18 @@ def addSignatures (s : Scope) (env : TypeEnv) : Result TypeEnv := do
       signatures := signatures.insert (memberName m.package m.name n) signature
   return {env with signatures}
 
-/-- A shared signature can be implemented by a body with its own parameter names.
-    Its type and both return frames continue to come from the interface. -/
-def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule) : Result ParsedModule := do
+def unitNames (m : Interface) (file : String) (unit : ParsedModule) : Std.HashMap String String := Id.run do
   let mut privateNames := {}
   for d in unit.declarations do
     if d.value matches .function .. then
-      unless m.members.contains d.name.text || m.schemes.contains d.name.text do
+      unless m.members.contains d.name.text || m.schemes.contains d.name.text || m.core.contains d.name.text do
         privateNames := privateNames.insert d.name.text (unitSymbol m file d.name.text)
+  return privateNames
+
+/-- A shared signature can be implemented by a body with its own parameter names.
+    Its type and both return frames continue to come from the interface. -/
+def linked (scope : Scope) (m : Interface) (file : String) (unit : ParsedModule) : Result ParsedModule := do
+  let privateNames := unitNames m file unit
   let ctx : Names := ⟨scope,m,file,privateNames⟩
   let mut decls := #[]
   for d in unit.declarations do
