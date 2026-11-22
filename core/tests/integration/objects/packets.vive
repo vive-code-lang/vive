@@ -59,3 +59,20 @@ failed:
   drop s
   return err
 end
+
+proc owners in x:word result?:word ok = result err =
+  locals a:owner b:owner cells:array<owner,2> item:ref<owner>
+  owner.from a x ?
+  owner.from b 18 else failed
+  pack cells a b
+  array.get item cells 0 else close
+  ref.load result item 0 else close
+  drop cells
+  return ok
+close:
+  drop cells
+  return err
+failed:
+  drop a
+  return err
+end

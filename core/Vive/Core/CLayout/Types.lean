@@ -108,6 +108,13 @@ def objectName : Ty → String
   | .word | .fp .binary64 => "uint64_t"
   | t => "vv_obj_" ++ if Identifier.valid t.spelling then t.spelling else Identifier.component t.spelling
 
+/-- An array of private worker values belongs to that worker's C namespace.
+    Only arrays over public object types can share a declaration across roots. -/
+def Layout.isPublicObject (l : Layout) : Ty → Bool
+  | .array _ e => l.isPublicObject e
+  | .named name _ => l.products.contains name
+  | t => t.isScalar
+
 def Layout.ctype (l : Layout) : Ty → String
   | .host h => l.viewABI.ctype l.namePrefix h
   | .owner => "vv_owner"
@@ -119,8 +126,8 @@ def Layout.ctype (l : Layout) : Ty → String
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
-  | t@(.named name _) =>
-    if l.products.contains name then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
+  | t@(.array ..) | t@(.named ..) =>
+    if l.isPublicObject t then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
   | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t
   | t => objectName t
 

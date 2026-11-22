@@ -18,6 +18,14 @@ def main():
         names = ['make', 'sample', 'lookup', 'roundtrip', 'reserve']
         pairs = [a for n in names for a in (n, 'vive_' + n)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
+        local = subprocess.check_output([NATIVE, 'export-local', SOURCE,
+                                         'owners', 'vive_first', 'owners', 'vive_second'], text=True)
+        (root / 'owners.c').write_text(local + """
+bool through_owners(uint64_t x, uint64_t *out) {
+    uint64_t first;
+    return vive_first(x, &first) && vive_second(first, out);
+}
+""")
         exe = root / 'client'
         subprocess.run([os.environ.get('CC', 'clang'), '-std=c11', '-O2', '-I', root, '-I', CORE / 'runtime',
                         HERE / 'client.c', *sorted(root.glob('*.c')), '-o', exe], check=True)

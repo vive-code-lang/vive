@@ -20,7 +20,8 @@ def objectDeclaration (p : Checked) (l : Layout) (t : Ty) : Result String := do
       pure ("typedef struct " ++ align ++ "{\n" ++ String.intercalate "\n"
         (if fields.isEmpty then ["  unsigned char unused;"] else fields) ++ "\n} " ++ name ++ ";")
     | _ => throw "expected a C product or array"
-  let .ok shape := ObjectShape.ofType p.records t | return decl
+  unless l.isPublicObject t do return decl
+  let shape ← ObjectShape.ofType p.records t
   let size := shape.layout
   let guardName := "VV_OBJECT_" ++ name
   let checks := [s!"sizeof({name}) == {size.size}", s!"_Alignof({name}) == {size.alignment}"] ++
