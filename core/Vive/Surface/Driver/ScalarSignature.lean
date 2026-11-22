@@ -25,7 +25,7 @@ private def scalarContract (p : Program) (name : String) (fn : FunctionDecl) :
 /-- Enumerate callable source spellings in the entry's lexical scope. The linked
     declarations retain their original visibility even after private lowering.
     Multiple qualifiers can designate the same declaration. -/
-def scalarSignatures (p : Program) (only : Option String) : Except String Lean.Json := do
+def scalarSignatureInfos (p : Program) (only : Option String := none) : Array SignatureInfo := Id.run do
   let root := p.graph.modules[0]!
   let mut qualifiers : Std.HashMap String (Array String) := {}
   for dep in root.parsed.imports do
@@ -58,6 +58,9 @@ def scalarSignatures (p : Program) (only : Option String) : Except String Lean.J
           success := [("result",result)]
           calls := [("expression", name ++ "(" ++ args ++ ")")]
         }
-  signatureReport root.label only infos
+  return infos
+
+def scalarSignatures (p : Program) (only : Option String) : Except String Lean.Json :=
+  signatureReport p.graph.modules[0]!.label only (scalarSignatureInfos p only)
 
 end Vive.Surface.Driver

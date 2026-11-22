@@ -121,3 +121,7 @@ name = "CoreUnits"
 srcDir = "tests"
 roots = ["unit"]
 globs = ["unit.+"]
+
+[[lean_exe]]
+name = "viveLsp"
+root = "LspMain"

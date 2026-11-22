@@ -1,0 +1,186 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Lean.Server.Utils
+import Vive.Editor.Physical
+import Vive.Editor.Diagnostics
+import Vive.Surface.Authoring.Syntax
+
+namespace Vive.Editor
+
+open Lean (Json toJson fromJson?)
+open Lean.Lsp (Location)
+open _root_.System (FilePath)
+
+private structure OpenFile where
+  uri : String
+  version : Nat
+  index : Index
+  previous : Option Index := none
+  diagnostic : Option (String × Json) := none
+  deriving Inhabited
+
+private structure Server where
+  docs : Std.HashMap String OpenFile := {}
+  published : Std.HashMap String (Array Json) := {}
+  provider : Option FilePath := none
+
+private def Server.findDoc (s : Server) (uri : String) : Except String OpenFile := do
+  let some (_,file) := s.docs.toList.find? (·.2.uri == uri) | throw s!"document is not open: {uri}"
+  return file
+
+private def validate (doc : Document) (files : Std.HashMap String String) (s : Server) : IO Index := do
+  try
+    if Source.isSurface doc.map.source && !Surface.Frame.isModule doc.map.source then return ← surface doc files s.provider
+    return ← physical doc files
+  catch e => return {doc,error := some e.toString}
+
+private def report (idx : Index) (s : Server) (error : String) : IO (String × Json) := do
+  let p := Problem.read error
+  let root := idx.doc.path
+  let path := if p.file.isEmpty then root else
+    idx.files.getD p.file (((FilePath.mk root).parent.getD ".") / p.file).toString
+  if let some doc := s.docs[path]? then return (doc.uri,p.report doc.index.doc)
+  -- This diagnostic may belong to an unopened imported file.
+  let data ← try Source.readRegularFile path catch _ => pure ByteArray.empty
+  let doc := Document.parse path ((String.fromUTF8? data).getD "")
+  return (doc.uri,p.report doc)
+
+/-- All open buffers, including unsaved providers, shadow disk. Refresh the
+    affected import closures and clear any diagnostics whose last owner closed. -/
+private def Server.refresh (server : Server) (out : IO.FS.Stream) (changed : Option String) : IO Server := do
+  let texts := server.docs.map fun _ f => f.index.doc.map.source
+  let mut s := server
+  let mut publish : Std.HashSet String := {}
+  for (path,f) in server.docs do
+    if changed.all (fun file => path == file || f.index.error.isSome || f.index.files.toList.any (·.2 == file)) then
+      let idx ← validate f.index.doc texts s
+      let previous := if idx.error.isNone then some idx else f.previous
+      let diagnostic ← idx.error.mapM (report idx s)
+      s := {s with docs := s.docs.insert path {f with index := idx,previous,diagnostic}}
+      publish := publish.insert f.uri
+  let mut issues : Std.HashMap String (Array Json) := {}
+  for (_,f) in s.docs do
+    if let some (uri,problem) := f.diagnostic then
+      let prior := issues.getD uri #[]
+      unless prior.contains problem do issues := issues.insert uri (prior.push problem)
+  let uris := Std.HashSet.ofList (issues.keys ++ s.published.keys ++ publish.toList)
+  for uri in uris do
+    let diagnostics := issues.getD uri #[]
+    if publish.contains uri || s.published.getD uri #[] != diagnostics then
+      let params := Json.mkObj <| [("uri",toJson uri),("diagnostics",toJson diagnostics)] ++
+        (s.findDoc uri).toOption.toList.map fun f => ("version",toJson f.version)
+      out.writeLspNotification ⟨"textDocument/publishDiagnostics",params⟩
+  return {s with published := issues}
+
+private def Server.notify (s : Server) (out : IO.FS.Stream) (method : String) (params : Json) : IO Server := do
+  match method with
+  | "textDocument/didOpen" =>
+    let arg : Lean.Lsp.DidOpenTextDocumentParams ← IO.ofExcept (fromJson? params)
+    let d := arg.textDocument
+    let some file := System.Uri.fileUriToPath? d.uri | return s
+    let path := (← Surface.ModuleGraph.overlayPath file).toString
+    let f := {uri := d.uri,version := d.version,index := {doc := Document.parse path d.text} : OpenFile}
+    ({s with docs := s.docs.insert path f} : Server).refresh out (some path)
+  | "textDocument/didChange" =>
+    let arg : Lean.Lsp.DidChangeTextDocumentParams ← IO.ofExcept (fromJson? params)
+    let f ← IO.ofExcept (s.findDoc arg.textDocument.uri)
+    let path := f.index.doc.path
+    let map := Lean.Server.foldDocumentChanges arg.contentChanges f.index.doc.map
+    let version := arg.textDocument.version?.getD f.version
+    let f := {f with version, index := {doc := Document.parse path map.source}}
+    ({s with docs := s.docs.insert path f} : Server).refresh out (some path)
+  | "textDocument/didClose" =>
+    let arg : Lean.Lsp.DidCloseTextDocumentParams ← IO.ofExcept (fromJson? params)
+    let f ← IO.ofExcept (s.findDoc arg.textDocument.uri)
+    let path := f.index.doc.path
+    ({s with docs := s.docs.erase path} : Server).refresh out (some path)
+  | "textDocument/didSave" | "workspace/didChangeWatchedFiles" => s.refresh out none
+  | _ => return s
+
+private def Server.references (s : Server) (target : Symbol) (includeDecl : Bool) : Json := Id.run do
+  let mut found := if includeDecl then #[target.location] else #[]
+  for (_,f) in s.docs do
+    let idx := f.index
+    for row in idx.doc.rows do
+      for t in row do
+        if t.text != target.name then continue
+        let some (sym,r) := idx.resolve? (idx.doc.start t) | continue
+        let loc : Location := ⟨idx.doc.uri,r⟩
+        if sym.location == target.location && loc != target.location then found := found.push loc
+  return toJson found
+
+private def Server.query (s : Server) (method : String) (params : Json) : Except String Json := do
+  let doc ← params.getObjValAs? Lean.Lsp.TextDocumentIdentifier "textDocument"
+  let f ← s.findDoc doc.uri
+  let idx := f.index
+  if method == "textDocument/documentSymbol" then return idx.outline
+  let p ← params.getObjValAs? Lean.Lsp.Position "position"
+  if method == "textDocument/signatureHelp" then return toJson (idx.signatureHelp p f.previous)
+  if method == "textDocument/completion" then return idx.complete p f.previous
+  let some (target,range) := idx.resolve? p | return Json.null
+  match method with
+  | "textDocument/definition" => return toJson target.location
+  | "textDocument/references" =>
+    let context ← params.getObjVal? "context"
+    return s.references target (← context.getObjValAs? Bool "includeDeclaration")
+  | _ => return Json.mkObj [("range",toJson range),("contents",Json.mkObj [
+      ("kind","plaintext"),("value",toJson target.detail)])]
+
+/-- Validate a body replacement in the current editor overlay. The client
+    receives a versioned WorkspaceEdit. This request never writes a file. -/
+private def Server.bodyEdit (s : Server) (params : Json) : IO Json := do
+  let arg ← IO.ofExcept (params.getObjValAs? Lean.Lsp.VersionedTextDocumentIdentifier "textDocument")
+  let f ← IO.ofExcept (s.findDoc arg.uri)
+  unless arg.version? == some f.version do throw (IO.userError "source version changed")
+  let name ← IO.ofExcept (params.getObjValAs? String "entry")
+  let text ← IO.ofExcept (params.getObjValAs? String "text")
+  let some range := f.index.bodies[name]? | throw (IO.userError s!"no editable body for '{name}'")
+  let doc := f.index.doc
+  IO.ofExcept (Surface.Authoring.fragment doc.path text)
+  let map := Lean.Server.applyDocumentChange doc.map (.rangeChange range text)
+  let files := (s.docs.map fun _ item => item.index.doc.map.source).insert doc.path map.source
+  let updated ← validate (Document.parse doc.path map.source) files s
+  if let some e := updated.error then throw (IO.userError e)
+  let edit : Lean.Lsp.TextEdit := {range,newText := text}
+  let change := Json.mkObj [("textDocument",toJson arg),("edits",toJson #[edit])]
+  return Json.mkObj [("documentChanges",toJson #[change])]
+
+private def capabilities := Json.mkObj [
+  ("positionEncoding","utf-16"),
+  ("textDocumentSync",Json.mkObj [("openClose",toJson true),("change",toJson 2),("save",toJson true)]),
+  ("signatureHelpProvider",Json.mkObj [("triggerCharacters",toJson #["(",","])]),
+  ("definitionProvider",toJson true),("hoverProvider",toJson true),
+  ("documentSymbolProvider",toJson true),("referencesProvider",toJson true),
+  ("completionProvider",Json.mkObj [("triggerCharacters",toJson #["."])])]
+
+def serve (provider : Option FilePath := none) : IO UInt32 := do
+  let input ← IO.getStdin
+  let out ← IO.getStdout
+  let mut s : Server := {provider}
+  let mut shutdown := false
+  repeat
+    match ← input.readLspMessage with
+    | .notification "exit" _ => return if shutdown then 0 else 1
+    | .notification method params =>
+      try s ← s.notify out method (toJson params)
+      catch e => IO.eprintln e
+    | .request id "initialize" _ =>
+      out.writeLspMessage (.response id (Json.mkObj [
+        ("serverInfo",Json.mkObj [("name","Vive")]),("capabilities",capabilities)]))
+    | .request id "vive/checkBodyEdit" params =>
+      try out.writeLspMessage (.response id (← s.bodyEdit (toJson params)))
+      catch e => out.writeLspMessage (.responseError id .invalidParams e.toString none)
+    | .request id "shutdown" _ =>
+      shutdown := true
+      out.writeLspMessage (.response id .null)
+    | .request id method params =>
+      match method with
+      | "textDocument/documentSymbol" | "textDocument/definition" | "textDocument/hover"
+      | "textDocument/completion" | "textDocument/references" | "textDocument/signatureHelp" =>
+        match s.query method (toJson params) with
+        | .ok value => out.writeLspMessage (.response id value)
+        | .error e => out.writeLspMessage (.responseError id .invalidParams e none)
+      | _ => out.writeLspMessage (.responseError id .methodNotFound method none)
+    | _ => pure ()
+  return 1
+
+end Vive.Editor

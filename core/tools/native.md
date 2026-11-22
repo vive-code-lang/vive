@@ -2,6 +2,8 @@
 
 Start in `core/` for the standalone and callable examples. The C and Rust interfaces enter the same checked workers.
 
+Use [native debugging](../design/debugging.md) to retain source locations and procedure names in executable and library builds.
+
 ## Standalone programs
 
 `nativeC` checks the same Core program as `vive check-exe` and emits C11 for Linux LP64 and Clang. Programs can use ordinary procedures, owned buffers, channels, publication and transaction settlement together. Run from `core/`.

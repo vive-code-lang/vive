@@ -1,0 +1,116 @@
+"""Drive a real stdio LSP session, including UTF-16 edits and unsaved imports."""
+from io import BytesIO
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import tempfile
+
+HERE = Path(__file__).resolve().parent
+SERVER = HERE.parents[2] / ".lake/build/bin/viveLsp"
+
+
+def message(method, params=None, id=None):
+    data = {"jsonrpc": "2.0", "method": method}
+    if params is not None:
+        data["params"] = params
+    if id is not None:
+        data["id"] = id
+    body = json.dumps(data, ensure_ascii=False).encode()
+    return f"Content-Length: {len(body)}\r\n\r\n".encode() + body
+
+
+def replies(stream):
+    while header := stream.readline():
+        size = int(header.removeprefix(b"Content-Length: "))
+        assert stream.readline() == b"\r\n"
+        yield json.loads(stream.read(size))
+
+
+def at(line, character):
+    return dict(line=line, character=character)
+
+
+def utf16(text):
+    return len(text.encode("utf-16-le")) // 2
+
+
+def session(work):
+    for f in HERE.glob("*.vive"):
+        shutil.copy(f, work)
+    calls = [message("initialize", {"capabilities": {}}, 1), message("initialized", {})]
+
+    def doc(name):
+        return dict(uri=(work / (name + ".vive")).as_uri())
+
+    def open_file(name, text=None):
+        if text is None:
+            text = (work / (name + ".vive")).read_text()
+        calls.append(message("textDocument/didOpen", dict(textDocument=dict(
+            **doc(name), text=text, languageId="vive", version=1))))
+
+    def change(name, version, text, **kw):
+        calls.append(message("textDocument/didChange", dict(
+            textDocument=dict(**doc(name), version=version),
+            contentChanges=[dict(text=text, **kw)])))
+
+    def ask(id, feature, name, line=0, col=0, **kw):
+        calls.append(message("textDocument/" + feature, {
+            "textDocument": doc(name), "position": at(line, col), **kw
+        }, id))
+
+    middle = (work / "middle.vive").read_text().replace("return ", "/* 🍋 */ return ")
+    col = utf16("  /* 🍋 */ return a.")
+    open_file("middle", middle)
+    open_file("entry")
+    ask(2, "definition", "middle", 3, col)
+    ask(3, "hover", "middle", 3, col + len("increment("))
+    ask(4, "definition", "entry", 3, 10)
+    ask(5, "definition", "entry", 3, 23)
+    ask(6, "documentSymbol", "entry")
+    ask(12, "signatureHelp", "middle", 3, col + len("increment("))
+    edit = {"textDocument": {**doc("middle"), "version": 1}, "entry": "calculate"}
+    calls += [message("vive/checkBodyEdit", {**edit, "text": "{ return x; }"}, 13),
+              message("vive/checkBodyEdit", {**edit, "text": "{ return missing; }"}, 14)]
+    ask(7, "references", "middle", 2, 5, context={"includeDeclaration": False})
+    change("middle", 2, "i", range={"start": at(3, col), "end": at(3, col + len("increment"))})
+    ask(8, "completion", "middle", 3, col + 1)
+    change("middle", 3, middle)
+    open_file("arithmetic", (work / "arithmetic.vive").read_text().replace("increment", "plus"))
+    ask(9, "definition", "middle", 3, col)
+    calls.append(message("textDocument/didClose", {"textDocument": doc("arithmetic")}))
+    ask(10, "definition", "middle", 3, col)
+    open_file("raw", "proc f in output?:word ok output err -\n  return ok\nend\n")
+    calls += [message("shutdown", id=11), message("exit")]
+    proc = subprocess.run([SERVER], input=b"".join(calls), capture_output=True)
+    assert proc.returncode == 0, (proc.returncode, proc.stderr)
+    messages = list(replies(BytesIO(proc.stdout)))
+    errors = {m["id"]: m["error"]["message"] for m in messages if "error" in m}
+    assert set(errors) == {14} and "missing" in errors[14], errors
+    values = {m["id"]: m["result"] for m in messages if "result" in m}
+    assert "a.increment" in values[12]["signatures"][0]["label"], values[12]
+    proposal, = values[13]["documentChanges"]
+    assert proposal["textDocument"]["version"] == 1 and proposal["edits"][0]["newText"] == "{ return x; }"
+    assert values[2]["uri"] == doc("arithmetic")["uri"] and values[2]["range"]["start"] == at(2, 4), values
+    assert "Word" in values[3]["contents"]["value"], values[3]
+    assert values[4]["uri"] == doc("middle")["uri"] and values[4]["range"]["start"] == at(2, 4), values[4]
+    assert values[5]["range"]["start"] == at(2, 17), values[5]
+    assert [s["name"] for s in values[6]] == ["compute"], values[6]
+    assert [r["uri"] for r in values[7]] == [doc("entry")["uri"]], values[7]
+    item, = values[8]
+    assert item["label"] == "a.increment" and item["textEdit"]["range"]["start"] == at(3, col - 2), item
+    assert values[9] is None and values[10] == values[2], values
+    reports = [m["params"] for m in messages if m.get("method") == "textDocument/publishDiagnostics"]
+    middle_reports = [r for r in reports if r["uri"] == doc("middle")["uri"]]
+    assert any(r["version"] == 2 and r["diagnostics"][0]["range"]["start"] == at(3, col - 2)
+               for r in middle_reports if r["diagnostics"]), middle_reports
+    assert any(r["version"] == 3 and r["diagnostics"] for r in middle_reports)
+    assert not middle_reports[-1]["diagnostics"]
+    raw = next(r for r in reports if r["uri"] == doc("raw")["uri"])
+    assert raw["diagnostics"][0]["range"]["start"]["line"] == 1, raw
+    print("LSP navigation, completion, UTF-16 edits, dependency refresh and Core diagnostics passed")
+
+
+if __name__ == "__main__":
+    with tempfile.TemporaryDirectory(prefix="vive editor ") as tmp:
+        session(Path(tmp).resolve())

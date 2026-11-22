@@ -54,15 +54,12 @@ private def describe (scope : Callables) (target : String) (c : Callable) : Sign
     success := c.successResults.map slot
     failure := c.failureResults.map slot
     calls := templates target c
-    frame := some <| Json.mkObj [
-      ("entry",toJson (c.frame.entry.map entryText)),
-      ("ok",toJson (c.frame.exitFields c.frame.ok)),
-      ("err",toJson (c.frame.exitFields c.frame.err))] }
+    frame := some ⟨c.frame.entry.map entryText,c.frame.exitFields c.frame.ok,c.frame.exitFields c.frame.err⟩ }
 
-def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
+def frameSignatureInfos (files : Source.Files) (only : Option String := none) : Except String (Array SignatureInfo) := do
   let (path,_) :: _ := files.texts | throw "missing entry module"
   let scope ← files.callScope path
-  let infos ← match only with
+  match only with
     | none => pure <| scope.toList.toArray.map fun (name,c) => describe scope name c
     | some target =>
       if let some c ← scope.lookup target then
@@ -70,6 +67,9 @@ def frameSignatures (files : Source.Files) (only : Option String) : Except Strin
       else if let some why := scope.privateReason? (Source.Targets.name target) then
         failAt path (Site.atPosition 1 1) "S_VISIBILITY" why
       else pure #[]
-  signatureReport path only infos
+
+def frameSignatures (files : Source.Files) (only : Option String) : Except String Json := do
+  let infos ← frameSignatureInfos files only
+  signatureReport files.texts.head!.1 only infos
 
 end Vive.Surface.Driver

@@ -26,6 +26,8 @@ Use the [native manual](tools/native.md) to compile standalone programs, export 
 
 The file loader accepts complete Surface modules and `surface {` bodies alongside ordinary Core procedures. The Surface CLI and the package driver use the same Lean body parser, elaborator and lowerer. A framed body keeps its declared Core places. All three routes enter the Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures) · [Surface entry points](../surface/BUILDING.md#choose-the-entry-point)
 
+For breakpoints, stack traces, profiling and sanitizer reports, see [native debugging](design/debugging.md). For checked navigation, completion and body edits, see the [language server](../editors/vive/README.md).
+
 ### Native code generation and handwritten instructions
 
 See [native instructions and module selection](tools/native.md#native-instructions-and-module-selection).

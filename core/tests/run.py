@@ -14,6 +14,9 @@ LOOP_UNITS = ['+unit.' + p.stem for p in sorted((CORE / 'tests/unit').glob('Loop
 
 # Build targets include compile-time unit checks. Every integration runs fresh.
 SUITES = {
+    'core-tooling': (['nativeC', 'packageCore', 'viveLsp'], [
+        'tooling/debug.py', 'tooling/package_debug.py', 'tooling/lsp.py',
+    ]),
     'core-word-unit': (['+unit.WordSSA'], []),
     'core-byte-unit': (['+unit.Difference'], []),
     'core-loop-unit': (LOOP_UNITS, []),

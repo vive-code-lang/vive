@@ -5,6 +5,12 @@ import Vive.Surface.Syntax
 namespace Vive.Surface.Driver
 open Lean
 
+structure FrameSummary where
+  entry : List String
+  ok : List String
+  err : List String
+  deriving ToJson
+
 /-- Source-level information available to an agent writing a call. Templates use
     the callee's formal names so they can be substituted positionally. -/
 structure SignatureInfo where
@@ -21,7 +27,7 @@ structure SignatureInfo where
   success : List (String × String) := []
   failure : List (String × String) := []
   calls : List (String × String)
-  frame : Option Json := none
+  frame : Option FrameSummary := none
 
 private def places (xs : List (String × String)) : Json :=
   toJson (xs.map fun (name,ty) => Json.mkObj [("name",name),("type",ty)])
@@ -36,7 +42,7 @@ private def SignatureInfo.report (i : SignatureInfo) : Json :=
     ("success",places i.success), ("failure",places i.failure),
     ("calls",toJson (i.calls.map fun (form,s) => Json.mkObj [("form",form),("text",s)]))
   ] ++ (if i.effects.isEmpty then [] else [("effects",toJson i.effects)]) ++
-    i.frame.toList.map (fun f => ("frame",f))
+    i.frame.toList.map (fun f => ("frame",toJson f))
 
 def signatureReport (path : String) (entry : Option String) (infos : Array SignatureInfo) :
     Except String Json := do

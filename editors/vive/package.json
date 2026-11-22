@@ -1,7 +1,7 @@
 {
   "name": "vive-syntax",
-  "displayName": "Vive Syntax",
-  "description": "Syntax highlighting for Vive Core and Surface source files.",
+  "displayName": "Vive",
+  "description": "Syntax highlighting and language server integration for Vive Core and Surface.",
   "version": "0.1.0",
   "publisher": "vive-code-lang",
   "license": "Apache-2.0 WITH LLVM-exception",
@@ -10,14 +10,38 @@
     "url": "https://github.com/vive-code-lang/vive.git",
     "directory": "editors/vive"
   },
-  "engines": { "vscode": "^1.75.0" },
-  "files": ["syntaxes/**", "LICENSE", "NOTICE"],
+  "engines": { "vscode": "^1.82.0" },
+  "main": "./extension.cjs",
+  "activationEvents": ["onLanguage:vive"],
+  "capabilities": { "untrustedWorkspaces": { "supported": false } },
+  "files": ["extension.cjs", "node_modules/**", "syntaxes/**", "LICENSE", "NOTICE"],
   "categories": ["Programming Languages"],
   "contributes": {
+    "configuration": {
+      "title": "Vive",
+      "properties": {
+        "vive.languageServer.path": {
+          "type": "string",
+          "scope": "machine",
+          "default": "",
+          "description": "Absolute path to viveLsp. Leave empty for highlighting only. Reload the window after changing this setting."
+        },
+        "vive.languageServer.arguments": {
+          "type": "array",
+          "items": { "type": "string" },
+          "scope": "machine",
+          "default": [],
+          "description": "Arguments for viveLsp, for example --core-library followed by a provider path."
+        }
+      }
+    },
     "languages": [{ "id": "vive", "aliases": ["Vive"], "extensions": [".vive"] }],
     "grammars": [{ "language": "vive", "scopeName": "source.vive", "path": "./syntaxes/vive.tmLanguage.json" }]
   },
   "scripts": { "test": "node --test test/grammar.cjs" },
+  "dependencies": {
+    "vscode-languageclient": "9.0.1"
+  },
   "devDependencies": {
     "vscode-oniguruma": "2.0.1",
     "vscode-textmate": "9.3.2"
