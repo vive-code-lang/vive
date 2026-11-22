@@ -21,8 +21,10 @@ READER_SOURCES = [FIXTURE/name for name in ("wire/lib.vive", "direct/client.vive
 
 
 def whole_library(cc, work, sources=READER_SOURCES, exports=READERS):
-    source = work/"together.vive"
-    source.write_text("\n".join(path.read_text() for path in sources))
+    source = sources[0]
+    if len(sources) > 1:
+        source = work/"together.vive"
+        source.write_text("\n".join(path.read_text() for path in sources))
     units = []
     for procedure, symbol in exports.items():
         unit = work/(symbol+".c")
@@ -36,9 +38,40 @@ def whole_library(cc, work, sources=READER_SOURCES, exports=READERS):
     return library
 
 
+def reader_edits(wire, build):
+    wire.write_text(wire.read_text().replace("add output a 1","add output a 2"))
+    build("private")
+    wire.write_text(wire.read_text().replace("u32le","u32be"))
+    build("imported-body")
+    wire.write_text(wire.read_text().replace("set consumed 4","set consumed 8"))
+    build("generic")
+    wire.write_text(wire.read_text().replace("index:word","val index:word",1))
+    build("public")
+    wire.write_text((FIXTURE/"wire/lib.vive").read_text())
+    build("restore")
+    checked_source = wire.read_text()
+    wire.write_text(checked_source.replace("bytes.read out data offset u32le ?", "le offset 7 ?\n  set out 0"))
+    build("effects")
+    wire.write_text(checked_source)
+    build("restore-effects")
+
+
+MOTION = ROOT/"ports/ffmpeg"
+
+
+def motion_project(src):
+    for name in ("me_cmp/pixels.vive", "hpel/rows.vive"):
+        (src/name).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(MOTION/name, src/name)
+    (src/"vive.toml").write_text('[package]\nname="motion"\nversion="1"\n'
+                                 'sources=["me_cmp/pixels.vive"]\n[exports]\nme_sad="vive_me_sad"\n')
+    return src
+
+
 def run():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--output", type=Path, required=True)
+    p.add_argument("--motion", action="store_true", help="time the FFmpeg motion score and an edit to its shared predictor")
     p.add_argument("--rounds", type=int, default=5)
     p.add_argument("--calls", type=int, default=4000000)
     opts = p.parse_args()
@@ -50,15 +83,23 @@ def run():
         harness = work/"time-read"
         host = [cc, "-O3", Path(__file__).with_name("package_calls.c"), "-o", harness]
         subprocess.run(host + ([] if sys.platform == "darwin" else ["-ldl"]), check=True)
-        mono = whole_library(cc, work)
+        if opts.motion:
+            clients = {"sad": "vive_me_sad"}
+            mono = whole_library(cc, work, [MOTION/"me_cmp/pixels.vive"], {"me_sad": "vive_me_sad"})
+        else:
+            clients = {n: "vive_"+n+"_read" for n in ("direct", "guarded")}
+            mono = whole_library(cc, work)
         for trial in range(opts.rounds):
             src = work/f"src-{trial}"
-            shutil.copytree(FIXTURE,src)
+            if opts.motion:
+                project = motion_project(src)
+            else:
+                shutil.copytree(FIXTURE,src)
+                project = src/"application"
             cache = work/f"cache-{trial}"
-            wire = src/"wire/lib.vive"
             def build(label, *extra):
                 out = work/f"{trial}-{label}.so"
-                command = [ROOT/"vive","package","build",src/"application","--cache",cache,"-o",out,*extra]
+                command = [ROOT/"vive","package","build",project,"--cache",cache,"-o",out,*extra]
                 start = time.perf_counter_ns()
                 row = json.loads(subprocess.check_output(rss.command(command)))
                 wall = (time.perf_counter_ns()-start)/1e6
@@ -68,30 +109,25 @@ def run():
                 return out
             plain=build("cold")
             build("noop")
-            wire.write_text(wire.read_text().replace("add output a 1","add output a 2"))
-            build("private")
-            wire.write_text(wire.read_text().replace("u32le","u32be"))
-            build("imported-body")
-            wire.write_text(wire.read_text().replace("set consumed 4","set consumed 8"))
-            build("generic")
-            wire.write_text(wire.read_text().replace("index:word","val index:word",1))
-            build("public")
-            wire.write_text((FIXTURE/"wire/lib.vive").read_text())
-            build("restore")
-            checked_source = wire.read_text()
-            wire.write_text(checked_source.replace("bytes.read out data offset u32le ?", "le offset 7 ?\n  set out 0"))
-            build("effects")
-            wire.write_text(checked_source)
-            build("restore-effects")
+            if opts.motion:
+                helper = project/"hpel/rows.vive"
+                text = helper.read_text()
+                helper.write_text(text.replace("lane.avg_up(a,b,8)", "lane.avg_up(b,a,8)"))
+                build("imported-body")
+                helper.write_text(text)
+                build("restore")
+            else:
+                reader_edits(src/"wire/lib.vive", build)
             thin=build("thin", "--thinlto")
             arms = [("monolithic",mono),("separate",plain),("thin",thin)]
             arms = arms[trial % len(arms):]+arms[:trial % len(arms)]
             for name,lib in arms:
                 sizes[name] = lib.stat().st_size
-                for client in ("direct","guarded"):
-                    ns = float(subprocess.check_output([harness,lib,"vive_"+client+"_read",str(opts.calls)]))
+                for client, symbol in clients.items():
+                    ns = float(subprocess.check_output([harness,lib,symbol,str(opts.calls)]))
                     runtime.append(dict(trial=trial,arm=name,client=client,ns_per_call=ns))
-    revision = subprocess.check_output(["git","-C",ROOT,"rev-parse","HEAD"],text=True).strip()
+    revision = ((ROOT/"revision").read_text().strip() if (ROOT/"revision").is_file() else
+                subprocess.check_output(["git","-C",ROOT,"rev-parse","HEAD"],text=True).strip())
     result = dict(source_revision=revision,platform=platform.platform(),compiler=subprocess.check_output([cc,"--version"],text=True).splitlines()[0],
                   calls=opts.calls, build=records, runtime=runtime, library_bytes=sizes)
     opts.output.parent.mkdir(parents=True, exist_ok=True)
@@ -100,7 +136,7 @@ def run():
         rows=[r for r in records if r["stage"] == stage]
         print(stage,round(median(r["wall_ms"] for r in rows),1),round(median(r["peak_rss_bytes"] for r in rows)/2**20,1),
               len(rows[0]["admitted"]),len(rows[0]["optimized"]),len(rows[0]["objects"]))
-    for client in ("direct","guarded"):
+    for client in clients:
         print(client, {arm:round(median(r["ns_per_call"] for r in runtime if r["arm"]==arm and r["client"]==client),2)
                        for arm in sizes})
     print(sizes)
