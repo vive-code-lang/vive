@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module capture;
+import boxes as b;
+
+release_index(take box:b.Box,index:b.Count)->b.Count {
+  done := b.close(box);
+  return index + 1;
+}
+
+select(view tree:host Tree,take box:b.Box,index:b.Count)->b.Count {
+  view group := tree.groups[0];
+  return b.Count(group.members[release_index(box,index)].value);
+}
+
+pub run(view tree:host Tree,index:b.Count)->b.Count {
+  match b.open(11) {
+    Err(_) => { return 0; }
+    Ok(box) => { return select(tree,box,index); }
+  }
+}

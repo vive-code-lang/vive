@@ -22,8 +22,8 @@ private def snapshotWord (eval : Expr → Emit Value) (e : Expr) : Emit String :
   if let some t ← typeOf? e then guardScalar e.site t snapshot
   return snapshot
 
-/-- Only the index expression is evaluated between a cleanup label and its join.
-    A later host getter cannot reorder an earlier one. -/
+/-- Evaluate each receiver before its index. The intermediate descriptors
+    remain in scope until the next selection or a failure edge. -/
 private def readHost (eval : Expr → Emit Value) (p : Host.Path) (previous : Array String := #[]) :
     Emit (String × Array String) := do
   let mut current := (← findVar p.root).name
@@ -43,12 +43,10 @@ private def readHost (eval : Expr → Emit Value) (p : Host.Path) (previous : Ar
     | .index s e ty =>
       let some storage := Host.storage ty | problem s "S_TYPE" "unsupported host element"
       let next ← localSlot ("?:" ++ storage)
-      let outer ← refusal; let fail ← fresh; let proceed ← fresh
-      let snapshot ← withReader (fun c => {c with failure := some fail}) (snapshotWord eval e)
-      emit s ["get",next,current,snapshot,"else",fail]
-      jump s proceed
-      mark s fail; clearHosts s handles; jump s outer
-      mark s proceed
+      let operands := handles.map fun handle => (s,handle)
+      withReader (fun c => {c with hostOperands := c.hostOperands ++ operands}) do
+        let snapshot ← snapshotWord eval e
+        emit s ["get",next,current,snapshot,"else",← refusal]
       handles := handles.push next
       current := next
   return (current,handles)
@@ -189,9 +187,7 @@ def hostCapture (eval : Expr → Emit Value) (n : Token) (e : Expr) : Emit Unit 
     problem n.toSite "S_VIEW" "capture requires a record or slice field"
   let (handle,holds) ← readHost eval p
   clearHosts n.toSite (holds.extract 0 (holds.size-1))
-  let parent ← refusal; let clean ← fresh; let go ← fresh
-  jump n.toSite go; mark n.toSite clean; emit n.toSite ["clear",handle]; jump n.toSite parent; mark n.toSite go
-  modify fun b => {b with ownerFailure := some clean, hostCaptures := b.hostCaptures.push handle}
+  modify fun b => {b with hostCaptures := b.hostCaptures.push (n.toSite,handle)}
   bind n {name := handle,kind := .place,type := some p.type,immutable := true}
 
 end Vive.Surface.Lowering

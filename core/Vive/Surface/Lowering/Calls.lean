@@ -65,7 +65,7 @@ def returnPlaces? (callee : Token) : Emit (Option (Array String)) := do
     can return a Source constructor through Core's refusal edge with a live payload. -/
 def publish (site : Site) (v : Value) : Emit Unit := do
   let c ← read
-  for root in (← get).hostCaptures.reverse do emit site ["clear",root]
+  for (_,root) in ((← get).hostCaptures ++ c.hostOperands).reverse do emit site ["clear",root]
   if let some exits := c.layout.exits then
     return ← Aggregate.returnSplit site c.fn.get!.result v exits
   if let some n := v.literal then

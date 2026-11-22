@@ -152,3 +152,29 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
             request('check', path=str(path), provider=str(CORE / 'std/owned_hash_map.vive'),
                     files={path.name: changed})
         self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
+    def test_host_index_call_can_transfer_an_owner_before_get(self):
+        def record(name, *fields):
+            return dict(kind='record', name=name, fields=fields)
+        def rows(*values):
+            return dict(kind='slice', items=values)
+        def word(n):
+            return dict(kind='word', value=n)
+        group = record('Group', rows(record('Row', word(8)), record('Row', word(21))))
+        tree = record('Tree', rows(group))
+        # The first failure precedes transfer. The second and third follow
+        # transfer, when the caller no longer has a Box to release.
+        cases = [(record('Tree', rows()), 0, []), (tree, 2**64-1, []), (tree, 1, []), (tree, 0, [21])]
+        with tempfile.TemporaryDirectory() as tmp:
+            unit = Path(tmp) / 'host.vive'
+            tape = Path(tmp) / 'input.json'
+            tape.write_text(json.dumps([dict(id=str(i), procedure='surface_export', inputs=[root, word(index)])
+                                        for i, (root, index, _) in enumerate(cases)]))
+            subprocess.run([ROOT/'surface/vive', 'emit-core-export', HERE/'capture.vive',
+                            '--core-library', HERE/'host-provider.vive', '--entry', 'run',
+                            '--calls', 'shared', '--output', unit], check=True)
+            observer = ROOT/'surface/tests/host-ordering/HostReference.lean'
+            actual = json.loads(subprocess.check_output(
+                ['lake', 'env', 'lean', '--run', observer, unit, tape], cwd=CORE))
+            self.assertEqual([(r['ok'], r['words'], r['fault']) for r in actual],
+                             [(bool(words), words, None) for _, _, words in cases])

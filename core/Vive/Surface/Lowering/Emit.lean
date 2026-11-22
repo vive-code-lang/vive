@@ -88,6 +88,7 @@ structure Context where
   hasHosts : Bool := false
   failure : Option String := none
   residentExits : List ResidentExit := []
+  hostOperands : Array (Site × String) := #[]
   deriving Inhabited
 
 def Context.physicalNames (c : Context) : Std.HashSet String := Id.run do
@@ -117,7 +118,9 @@ structure Build extends Cleanup where
   quotients : Std.HashMap String Quotient := {}
   products : Std.HashMap String Capacity := {}
   returned : Std.HashMap Nat String := {}
-  hostCaptures : Array String := #[]
+  hostCaptures : Array (Site × String) := #[]
+  hostLabels : Std.HashMap (String × String) String := {}
+  hostEdges : Array (Site × String × String × String) := #[]
   refusalUsed : Bool := false
   deriving Inhabited
 
@@ -172,10 +175,31 @@ def slot := localSlot ":word"
 def mark (s : Site) (label : String) := emit s [label++":"]
 def jump (s : Site) (label : String) := emit s ["jump",label]
 
-def refusal : Emit String := do
+def ownerRefusal : Emit String := do
   if let some label := (← read).failure <|> (← get).ownerFailure then return label
   modify fun b => {b with refusalUsed := true}
   return "_refused"
+
+/-- An index expression may take an owner. Resolve the cleanup target at
+    each failing instruction, sharing handle releases only for identical exits. -/
+def refusal : Emit String := do
+  let mut next ← ownerRefusal
+  let handles := (← get).hostCaptures ++ (← read).hostOperands
+  for (site,handle) in handles do
+    let key := (handle,next)
+    if let some label := (← get).hostLabels[key]? then next := label
+    else
+      let label ← fresh
+      modify fun b => {b with hostLabels := b.hostLabels.insert key label,
+                              hostEdges := b.hostEdges.push (site,label,handle,next)}
+      next := label
+  return next
+
+def emitHostExits : Emit Unit := do
+  for (site,label,handle,next) in (← get).hostEdges.reverse do
+    mark site label
+    emit site ["clear",handle]
+    jump site next
 
 structure CallWindow where
   opcode : String

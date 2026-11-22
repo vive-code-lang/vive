@@ -125,7 +125,7 @@ private def track (s : Site) (ty : Ty) (home : String) : Emit Unit := do
   let c ← read
   if let .named n := ty then if c.types.resources[n]? == some none then return
   let parent := (← get).ownerFailure
-  let outer ← refusal
+  let outer ← ownerRefusal
   let cleanup ← fresh; let ready ← fresh
   jump s ready; mark s cleanup
   clean s ty home outer
@@ -428,7 +428,7 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
   let resident := homes[loan.output]!
   let base <- get
   let done_ <- fresh
-  let outer <- refusal
+  let outer ← ownerRefusal
   let cleanup <- fresh
   let ready <- fresh
   let some (_,names,body) := arms.find? (fun (tag,_,_) => tag.text == "Ok")
