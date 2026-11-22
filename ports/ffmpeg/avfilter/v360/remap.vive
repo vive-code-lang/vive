@@ -3,7 +3,10 @@
 places: word
 arithmetic wrapping
 
-private fn signed_half raw -> value = (raw ^ 32768) - 32768
+private fn sample src:bytes origin stride size big col row -> pixel
+  offset = origin + sext(row,16)*stride + sext(col,16)*size
+  if size == 1 return src[offset]
+  return src.u16(big)[offset]
 
 # The coordinate tables are immutable for the lifetime of a configured graph.
 # Specialize the two sample widths and the four tap counts at row granularity.
@@ -11,20 +14,23 @@ family RemapRow(name, taps, sample_width)
   private fn {name} dst:mutbytes, u v weights src:bytes, origin width stride big
     for x in 0..width
       accum = 0
-      for tap in 0..taps
-        index = (x * taps + tap) * 2
-        col = signed_half(u.u16(big)[index])?
-        row = signed_half(v.u16(big)[index])?
-        offset = origin + row * stride + col * sample_width
-        if sample_width == 1
-          pixel = src[offset]
-        else
-          pixel = src.u16(big)[offset]
+      # Each table word holds four signed 16-bit values. Big-endian
+      # words reverse all three tables together, preserving the sum.
+      for group in 0..(taps >> 2)
+        index = (x*taps + group*4) * 2
+        cols = u.u64(big)[index]
+        rows = v.u64(big)[index]
+        coeff = weights.u64(big)[index]
+        static for shift in [0,16,32,48]
+          pixel = sample(src,origin,stride,sample_width,big,cols >> shift,rows >> shift)?
+          accum += sext(coeff >> shift,16) * pixel
+      if taps & 1
+        index = (x*taps + taps - 1) * 2
+        pixel = sample(src,origin,stride,sample_width,big,u.u16(big)[index],v.u16(big)[index])?
         if taps == 1
           accum = pixel
         else
-          coefficient = signed_half(weights.u16(big)[index])?
-          accum += coefficient * pixel
+          accum += sext(weights.u16(big)[index],16) * pixel
       if taps > 1
         if accum & 0x80000000
           accum = 0
