@@ -8,6 +8,9 @@ private fn sample src:bytes origin stride size big col row -> pixel
   if size == 1 return src[offset]
   return src.u16(big)[offset]
 
+private fn taps4 u v weights:bytes, big -> cols rows coeff
+  return u.u64(big)[0],v.u64(big)[0],weights.u64(big)[0]
+
 # The coordinate tables are immutable for the lifetime of a configured graph.
 # Specialize the two sample widths and the four tap counts at row granularity.
 family RemapRow(name, taps, sample_width)
@@ -18,12 +21,11 @@ family RemapRow(name, taps, sample_width)
       # words reverse all three tables together, preserving the sum.
       for group in 0..(taps >> 2)
         index = (x*taps + group*4) * 2
-        cols = u.u64(big)[index]
-        rows = v.u64(big)[index]
-        coeff = weights.u64(big)[index]
+        invoke taps4 u[index,8] v[index,8] weights[index,8] big cols rows coeff ?
         static for shift in [0,16,32,48]
           pixel = sample(src,origin,stride,sample_width,big,cols >> shift,rows >> shift)?
           accum += sext(coeff >> shift,16) * pixel
+        drop cols, rows, coeff
       if taps & 1
         index = (x*taps + taps - 1) * 2
         pixel = sample(src,origin,stride,sample_width,big,u.u16(big)[index],v.u16(big)[index])?
