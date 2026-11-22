@@ -105,8 +105,7 @@ private def infer (w : Work) : Solve Inferred := do
         atSite name.toSite "S_UNSUPPORTED" "inferred private results require scalar value parameters"
   modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
                           stored := {},synthetic := {},calls := {},inside := 0,result,task := false,
-                          functionName := w.decl.name.text,
-                          markedScope := false,propagation := none,rhs := none}
+                          functionName := w.decl.name.text}
   for (name,v,_) in f.params do bind name v false true
   match w.function.body with
   | .statements body =>
@@ -120,8 +119,6 @@ private def infer (w : Work) : Solve Inferred := do
     modify fun q => {q with calls := q.calls.insert t.text}
   | _ => pure ()
   let q ← get
-  if q.markedScope then
-    if let some s := q.propagation then atSite s "S_SCOPE" "failure-scope propagation requires a complete statement operand"
   return ⟨w,q.exprs,q.bindings,q.origins,q.stored,q.synthetic,q.calls.toArray,q.task⟩
 
 private def solveDefaults : Solve Unit := do

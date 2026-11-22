@@ -167,6 +167,8 @@ mutual
         let aggregateField <- Aggregate.fieldValue? value base field
         if let some v := aggregateField then return v
     | .propagate tok arg =>
+      if c.hasOwners then
+        if let some v ← Ownership.propagate? value publish tok arg then return v
       if let some v ← Aggregate.propagate? value publish tok arg then return v
     | _ => pure ()
     match e with

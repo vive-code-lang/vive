@@ -196,7 +196,9 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
   | .propagate t a =>
     if c.activeResident.isSome then
       problem c t.toSite "propagation cannot exit an active lexical resident arm"
-    let after <- eval c ls live a
+    let mut after ← eval c ls live a
+    if a matches .name _ then
+      if c.model.linear (exprTy c ls a) then after ← takeNamed c ls after a
     propagateExit c t.toSite after
     return after
   | .call t args =>

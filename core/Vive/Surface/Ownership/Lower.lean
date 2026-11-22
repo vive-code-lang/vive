@@ -451,8 +451,9 @@ private def matchResident (eval : Expr -> Emit Value) (block : Array Stmt -> Emi
 private def returnError (publish : Site → Value → Emit Unit) (s : Site) (error : Value) : Emit Unit := do
   let c ← read
   let b ← get
-  let carry ← slot
-  moveTo s carry error.operand
+  let returnTy := c.fn.get!.result
+  let .result _ errorTy := returnTy | problem s "S_RESULT" "missing error contract"
+  let carry ← payload s errorTy error
   for (place,ty,replace) in b.ownerScopes.reverse do
     removeDuty place
     let .named n := ty | problem s "S_SCOPE" "scope terminal requires a named resource"
@@ -462,16 +463,38 @@ private def returnError (publish : Site → Value → Emit Unit) (s : Site) (err
     if replace then
       let keep ← fresh; let replace_ ← fresh
       emit s ["eq",v.operand,"0","->",keep,replace_]
-      mark s replace_; moveTo s carry v.tail[0]!; jump s keep; mark s keep
-  let returnTy := c.fn.get!.result
+      mark s replace_; Aggregate.assignWords s carry v.tail; jump s keep; mark s keep
   if let some physical := coreType? c.types returnTy then
     let result ← vacant physical
-    inject s "Err" #[carry] result
+    inject s "Err" carry result
     publish s {operand := result,kind := .place}
   else
-    let words := #["1", carry] ++ Array.replicate (c.types.width returnTy - 2) "0"
+    let words := #["1"] ++ carry ++ Array.replicate (c.types.width returnTy - 1 - carry.size) "0"
     publish s (Value.ofOperands words)
   modify fun st => {st with toCleanup := b.toCleanup}
+
+/-- Propagation is an expression edge. Use the cleanup stack left after the
+    operand returns, including when its call took the innermost marked owner. -/
+def propagate? (eval : Expr → Emit Value) (publish : Site → Value → Emit Unit)
+    (tok : Token) (e : Expr) : Emit (Option Value) := do
+  let c ← read
+  let some ty@(.result good bad) ← typeOf? e | return none
+  let s := tok.toSite
+  if (coreType? c.types ty).isNone then
+    if (← get).ownerScopes.isEmpty && (coreType? c.types c.fn.get!.result).isNone then return none
+    let failed := fun (site : Site) (result : Value) =>
+      returnError publish site (Value.ofOperands (result.tail.extract 0 (c.types.width bad)))
+    return ← Aggregate.propagate? eval failed tok e
+  let source ← eval e
+  removeDuty source.operand
+  let arms ← destruct s ty source.operand
+  let (_,errors,no) := arms[1]!
+  mark s no
+  returnError publish s (Value.ofOperands errors[0]!.2)
+  let (_,wins,yes) := arms[0]!
+  mark s yes
+  guardPayload s good wins[0]!.2
+  return some (Value.ofOperands wins[0]!.2 (kindOf c.types good))
 
 def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Bool)
     (publish : Site → Value → Emit Unit) (st : Stmt) : Emit (Option Bool) := do
@@ -498,25 +521,6 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
     let owner := wins[0]!.2
     bindField n good owner
     modify fun b => {b with ownerScopes := b.ownerScopes.push (owner[0]!,good,policy.text == "replace")}
-    return some true
-  | .bind n _ (.propagate t e) =>
-    let some (.result good bad) ← typeOf? e | return none
-    if (coreType? c.types good).isNone then
-      if (← get).ownerScopes.isEmpty then return none
-      let value ← eval e
-      let yes ← fresh; let no ← fresh
-      emit t.toSite ["eq",value.operand,"0","->",yes,no]
-      mark t.toSite no; returnError publish t.toSite (Value.ofOperands value.tail)
-      mark t.toSite yes
-      bindField n good (value.tail.extract 0 (c.types.width good))
-      return some true
-    let source ← eval e; removeDuty source.operand
-    let arms ← destruct t.toSite (.result good bad) source.operand
-    let (_,errs,no) := arms[1]!
-    mark t.toSite no; guardPayload t.toSite bad errs[0]!.2
-    returnError publish t.toSite (Value.ofOperands errs[0]!.2)
-    let (_,wins,yes) := arms[0]!
-    mark t.toSite yes; bindField n good wins[0]!.2
     return some true
   | .bind n _ e =>
     let some ty ← typeOf? e | return none

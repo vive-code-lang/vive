@@ -387,7 +387,6 @@ mutual
       note keyword.toSite result
     | .window _ s .. => atSite s "S_VIEW" "windows are call-local view arguments"
     | .propagate t a =>
-      if (← get).rhs != some e.site.key then modify fun q => {q with propagation := q.propagation <|> some t.toSite}
       let .result _ err := (← get).result | atSite t.toSite "S_RESULT" "propagation requires an enclosing Result return contract"
       if a matches .spawn .. | .awaitTask .. then atSite a.site "S_RESULT" "propagation requires an outcome constructor, local or helper call"
       let v ← expression a

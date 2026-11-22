@@ -86,9 +86,6 @@ class RecordFieldScopes(unittest.TestCase):
     def test_record_field_rejects_scalar_success_payload(self):
         self.reject_actor('record-field-wrong-scalar-type')
 
-    def test_nested_postfix_propagation_stays_outside_complete_rhs_slice(self):
-        self.reject_actor('nested-propagation-stays-excluded')
-
     def test_duplicate_pop_fault_admits_without_changing_public_api(self):
         fault = self.packet['admitted_fault']
         self.assertEqual(self.source.count(fault['old']), 1)

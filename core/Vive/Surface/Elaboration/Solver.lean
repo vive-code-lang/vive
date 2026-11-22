@@ -83,9 +83,6 @@ structure Problem where
   result : Ty := .named "Bool"
   inside : Nat := 0
   task : Bool := false
-  markedScope : Bool := false
-  propagation : Option Site := none
-  rhs : Option (Nat × Nat) := none
   deriving Inhabited
 
 abbrev Solve := Pass Problem

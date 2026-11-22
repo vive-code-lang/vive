@@ -41,8 +41,8 @@ class ComposableModules(unittest.TestCase):
     def test_windows_and_mixed_owners_on_success_and_refusal(self):
         # Each iteration adds its byte minus three. A failed window precedes
         # the call. A bad signed payload refuses while the inner Box is live.
-        cases = [(b'\x01\x09', 2, 4, 2), (b'\x00\xc8', 2, None, 2),
-                 (b'\x07', 3, None, 0), (b'', 0, 0, 0)]
+        cases = [(b'\x01\x09', 2, [0, 4], 2), (b'\x00\xc8', 2, None, 2),
+                 (b'\x07', 3, None, 0), (b'', 0, [0, 0], 0), (b'\xff', 1, [1, 0], 1)]
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve()
             unit, rows = folder / 'compute.vive', folder / 'rows.json'
@@ -57,7 +57,7 @@ class ComposableModules(unittest.TestCase):
             observed = json.loads(subprocess.check_output(
                 ['lake', 'env', 'lean', '--run', tape, unit, 'surface_export', rows], cwd=CORE))
             self.assertEqual([(r['ok'], r['words'], r['fault']) for r in observed],
-                             [(v is not None, [] if v is None else [0, v], None) for _, _, v, _ in cases])
+                             [(v is not None, v or [], None) for _, _, v, _ in cases])
 
             # Native-only observation of the actual finalizer order.
             provider = folder / 'logged.vive'
@@ -86,5 +86,5 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                 tag, result = word(77), word(88)
                 ok = fn(data, len(data), count, ct.byref(tag), ct.byref(result))
                 self.assertEqual((ok, tag.value, result.value),
-                                 (False, 77, 88) if expected is None else (True, 0, expected))
+                                 (False, 77, 88) if expected is None else (True, *expected))
                 self.assertEqual(released, [-1] * opened + [2, 1, 0, -2, -1])

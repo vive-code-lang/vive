@@ -12,8 +12,7 @@ pub add(view data:Bytes, view left:Box, edit right:Box, count:Count)->Result[Val
   subtotal:Value := 0;
   for i in 0..count {
     using keep temp := open(-1);
-    term := read(data[i..i+1],left,right)?;
-    subtotal = subtotal + term;
+    subtotal = subtotal + read(data[i..i+1],left,right)?;
     done := close(temp)?;
   }
   return Ok(subtotal);

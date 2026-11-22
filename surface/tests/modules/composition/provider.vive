@@ -13,6 +13,7 @@ end
 proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
   locals item:ref<word> a:word b:word c:word
   bytes.load c data 0 ?
+  lt c 255 ?
   ref.field item left value
   ref.word a item
   drop item

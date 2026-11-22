@@ -32,8 +32,6 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
   for (st,i) in xs.zipIdx do
     if terminal then atSite (((← get).heads[st.site.key]?).map (·.toSite) |>.getD st.site) "S_UNSUPPORTED" "unreachable statements are outside scalar-0"
     unless st matches .capture .. do capturePrefix := false
-    let rhs := match st with | .bind _ _ e | .assign _ e | .assignField _ _ e => some e.site.key | _ => none
-    modify fun q => {q with rhs}
     match st with
     | .ret _ none => terminal := true
     | .ret _ (some e) =>
@@ -56,7 +54,7 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
       unless (← get).env.isResource owner do
         atSite e.site "S_SCOPE" "failure scope requires a synchronous owner acquisition"
       -- Each acquired owner encloses the remaining statements in its success arm.
-      modify fun q => {q with scope := {},markedScope := true}
+      modify fun q => {q with scope := {}}
       bind name (← fresh (some owner))
     | .assign name e =>
       let l ← lookup name
