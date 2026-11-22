@@ -1,5 +1,4 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Core.Optimize.EffectSummary
 import Vive.Core.Optimize.Loops.Info
 
 namespace Vive.Compiler.Package
@@ -9,30 +8,26 @@ private structure Copies where
   localNames : Std.HashSet String := {}
   budget : Nat := 0
 
-/-- Price a callee and its dependencies once per object. Declining a copy
-    leaves the entire ordinary call and its separately linked worker intact. -/
-private def Copies.include? (s : Copies) (effects : EffectPlan) (deps : CheckedProc → List String)
-    (first : String) : Option Copies := do
+/-- Price the whole owned part of an object. Calls across another object
+    boundary can still use that worker's ordinary ABI. -/
+private def Copies.include? (s : Copies) (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
+    (boundaries : Std.HashSet String) (first : String) : Option Copies := do
   let mut state := s
   let mut pending := [first]
   while !pending.isEmpty do
     let name := pending.head!
     pending := pending.tail!
     if state.localNames.contains name then continue
-    let p ← effects.procedure? name
+    let p ← graph[name]?
     guard (p.decl.nativeLeaf.isNone && !p.decl.cold && p.code.size ≤ state.budget)
-    let summary := effects.summary name
-    -- Including a local definition leaves evaluation at the call site.
-    -- In particular, strict FP operations retain their environment and order.
-    guard (!summary.mayDiverge && !summary.during.external)
     state := ⟨state.localNames.insert name, state.budget - p.code.size⟩
-    pending := deps p ++ pending
+    pending := (deps p).filter (!boundaries.contains ·) ++ pending
   return state
 
-/-- Keep small, checked dependencies of loop calls visible to the native
-    compiler. An object can spend at most its original loop callers' combined
-    instruction count. Public definitions still get their own objects. -/
-def loopBodies (effects : EffectPlan) (deps : CheckedProc → List String)
+/-- Calls inside natural loops and their callees can share a compilation
+    unit. Visibility permits Clang to inline but never relocates evaluation
+    or changes the checked effects. Bound growth by the original loop bodies. -/
+def loopBodies (graph : Std.HashMap String CheckedProc) (deps : CheckedProc → List String)
     (boundaries : Std.HashSet String) (member : String) : Std.HashSet String := Id.run do
   let mut state : Copies := {}
   let mut pending := [member]
@@ -42,18 +37,32 @@ def loopBodies (effects : EffectPlan) (deps : CheckedProc → List String)
     pending := pending.tail!
     if state.localNames.contains name then continue
     state := {state with localNames := state.localNames.insert name}
-    let some p := effects.procedure? name | continue
+    let some p := graph[name]? | continue
     let callees := deps p
+    if callees.isEmpty then continue
     pending := callees.filter (!boundaries.contains ·) ++ pending
-    unless callees.any boundaries.contains do continue
+    if p.decl.cold then continue
     let info := Loops.discover p
     if info.regions.isEmpty then continue
-    state := {state with budget := state.budget + p.code.size}
+    let before := hot.size
     for h : pc in [:p.code.size] do
       if let .step (.call n ..) .. := p.code[pc] then
-        if boundaries.contains n && info.directOwners[pc]! < info.regions.size then hot := hot.push n
-  for n in hot do
-    if let some next := state.include? effects deps n then state := next
+        if info.directOwners[pc]! < info.regions.size then hot := hot.push n
+    if hot.size > before then state := {state with budget := state.budget + p.code.size}
+  -- Breadth first gives direct loop calls priority over deeper wrappers.
+  let mut seen : Std.HashSet String := {}
+  let mut i := 0
+  while i < hot.size && state.budget > 0 do
+    let name := hot[i]!
+    i := i+1
+    if seen.contains name then continue
+    seen := seen.insert name
+    let some p := graph[name]? | continue
+    if p.decl.cold || p.decl.nativeLeaf.isSome then continue
+    unless state.localNames.contains name do
+      let some next := state.include? graph deps boundaries name | continue
+      state := next
+    hot := hot ++ (deps p).toArray
   return state.localNames
 
 end Vive.Compiler.Package

@@ -155,7 +155,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let boundaries := Std.HashSet.ofList entries
   let mut recipes := []
   for member in entries do
-    let copies := if optimize then loopBodies effects dependencies boundaries member else {}
+    let copies := if optimize then loopBodies byName dependencies boundaries member else {}
     let mut seen := ({} : Std.HashSet String)
     let mut pending := [member]
     let mut body := #[]
