@@ -9,13 +9,13 @@ pub close(take box:Box)->Result[Done,Done] = release_box;
 read(view data:Bytes, view left:Box, edit right:Box)->Result[Value,Done] = load_box;
 
 sum Sample { Unknown, Exact(Value) }
-sample(view data:Bytes, view left:Box)->Sample = sample_box;
+sample(view data:Bytes, view left:Box, floor:Count, ceil:Count)->Sample = sample_box;
 
 pub add(view data:Bytes, view left:Box, edit right:Box, count:Count)->Result[Value,Done] {
   subtotal:Value := 0;
   for i in 0..count {
     using keep temp := open(-1);
-    match sample(data[i..i+1],left) {
+    match sample(data[i..i+1],left,i,count) {
       Exact(n) => { if n != -1 { return Err(0); } }
       Unknown => { return Err(0); }
     }

@@ -29,33 +29,10 @@ private def callFrame (s : Site) (p : Provider.CallPlan) (values : Array String)
     if let some pos := p.inputs.toList.idxOf? i then
       let src := values[pos]!
       if p.ownerViews.contains i then
-        let supported := match f.ty with
-          | .ref (.buf .word) => true
-          | .ref (.named _ args) => args.all (fun ty => ty == .word)
-          | _ => false
-        unless supported && f.entry && f.ok && f.err && !Provider.hasLoan f do
-          problem s "S_LIBRARY" "invalid checked resource view adapter"
         let child <- vacant f.ty.spelling
         emit s ["ref.local",child,src]
         homes := homes.push child
       else if p.wordViews.contains i then
-        -- Resident producers keep their single-view rule; checked owner
-        -- operations may adapt one copied scalar onto one loan-free retained
-        -- ref<word> formal with vacant word outputs and no reference
-        -- projection on either edge.
-        let residentCase := p.resident.isSome && p.wordViews.size == 1
-        let ownerCase := p.resident.isNone && p.ownerViews.isEmpty && p.stored.isNone &&
-          (p.formals.filter (fun g => g.entry && g.ty != .word && g.ty != .ref .word)).size == 1 &&
-          (p.formals.filter (fun g => g.entry && g.ty != .word && g.ty != .ref .word)).all
-            (fun g => g.ok && g.err) &&
-          (p.formals.filter (fun g => g.entry && g.ty == .ref .word)).size == 1 &&
-          p.formals.all (fun g => g.entry || g.ty == .word) &&
-          p.formals.all (fun g => !Provider.hasLoan g) &&
-          p.formals.all (fun g => g.ty != .ref .word || (g.entry && g.ok && g.err)) &&
-          p.ok.outputs.all (fun k => !p.wordViews.contains k) &&
-          p.err.outputs.all (fun k => !p.wordViews.contains k)
-        unless residentCase || ownerCase do
-          problem s "S_LIBRARY" "invalid checked scalar word reference adapter"
         let home <- slot
         moveTo s home src
         let child <- vacant f.ty.spelling

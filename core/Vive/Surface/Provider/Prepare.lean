@@ -102,11 +102,11 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
         unless (mode == .edit || mode == .view) && f.ok && f.err do throw s!"{callee}: inconsistent owner access"
         retained := retained.insert f.name
       args := args.push (f.name,expected)
-    else if let some idx := fs.findIdx? (fun f => carrier == .word && f.entry && f.name == name && f.ty == .ref .word) then
-      let some f := fs[idx]? | throw s!"{callee}: missing reference input '{name}'"
-      unless explicit && mode == .value && f.ok && f.err && sig.params.size == 2 &&
-          (sig.params.zip sig.modes).any (fun ((_,ty),access) => env.isResource ty && access == .edit) do
-        throw s!"{callee}: copied '{name}' requires a retained reference with an edit owner"
+    else if let some (f,idx) := fs.zipIdx.find? (fun (f,_) =>
+        carrier == .word && f.entry && f.name == name && f.ty == .ref .word) then
+      unless explicit && mode == .value && f.ok && f.err &&
+          (sig.params.zip sig.modes).any (fun ((_,ty),access) => env.isResource ty && access != .take) do
+        throw s!"{callee}: copied '{name}' requires a retained reference and owner"
       args := args.push (name,f.ty)
       wordViews := wordViews.push idx
       retained := retained.insert name
@@ -124,7 +124,7 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
     for f in fs do
       if f.entry && f.ty != .word && !retained.contains f.name && (f.ok || f.err) then
         throw s!"{callee}: variant input '{f.name}' must be consumed on both exits"
-    return {callee, formals := fs, inputs := indices, ownerViews, stored := some result}
+    return {callee, formals := fs, inputs := indices, ownerViews, wordViews, stored := some result}
   let (okTs,errTs) ← exitsOf env sig.result
   let oneEdge := fun (success : Bool) (ts : Array Ty) => do
     let on := fun (f : Formal) => if success then f.ok else f.err
@@ -180,7 +180,7 @@ private def bindSignature (c : Catalog) (env : TypeEnv) (owners : Owners) (d : D
       if (c.nominals[nominal]?).any (!·.alternatives.isEmpty) then
         let actualArms ← arms.mapM fun (k,ts) => do pure (k,← ts.mapM (physical env owners))
         if sig.params.any (env.isResource ·.2) then
-          return ← bindOwned callee p env owners sig false (some (← storedVariant c p actualArms))
+          return ← bindOwned callee p env owners sig (fn.body matches .provider ..) (some (← storedVariant c p actualArms))
         return ← bindCall c name types args (.variant actualArms)
   if sig.params.any (env.isResource ·.2) || arms.any (fun (_,ts) => ts.any env.isResource) then
     return ← bindOwned callee p env owners sig (fn.body matches .provider ..)

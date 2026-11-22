@@ -25,8 +25,11 @@ proc load_box in data:bytes left:ref<Box> right:Box total?:word ok = total err =
 end
 
 sealed variant Sample = Exact n:word | Unknown
-proc sample_box in data:bytes left:ref<Box> sample?:Sample ok = sample err =
-  locals v:word item:ref<word>
+proc sample_box in data:bytes left:ref<Box> floor:ref<word> ceil:ref<word> sample?:Sample ok = sample err =
+  locals v:word item:ref<word> a:word b:word
+  ref.word a floor
+  ref.word b ceil
+  lt a b ?
   bytes.load v data 0 ?
   eq v 254 -> refused accept
 refused:

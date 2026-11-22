@@ -79,11 +79,7 @@ structure CallPlan where
   inputs : Array Nat := #[]
   /-- Checked call-scoped references opened over the original Source owners. -/
   ownerViews : Array Nat := #[]
-  /-- Retained readonly word references adapted from copied numeric inputs.
-      Populated by checked resident mappings and by checked owner-operation
-      mappings that bind one loan-free ref<word> entry formal from a copied
-      scalar value; the emitter closes each reference before either Source
-      arm runs. -/
+  /-- Call-scoped readonly references to snapshots of typed scalar inputs. -/
   wordViews : Array Nat := #[]
   resident : Option ResidentPlan := none
   ok : EdgePlan := {}
