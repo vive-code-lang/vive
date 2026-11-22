@@ -121,7 +121,16 @@ private def wordProviderLeafDAG (g : Graph) : Bool := Id.run do
     and Ok when the graph either qualifies as a leaf or carries no provider
     prototypes. -/
 def providerLeafCheck (g : Graph) (kind : String) : Except String Unit := do
-  let hasPrototypes := g.units.any (fun u => u.functions.any fun f => f.external)
+  -- Only require the leaf profile for graphs that aren't fully all-Source:
+  -- frozen packet graphs with ordinary Source bodies and non-provider
+  -- signatures don't need the leaf authority.
+  let allSource := g.units.all fun u => u.functions.all fun f => f.defined
+  if allSource then return
+  -- The leaf profile applies when a unit carries a private prototype with
+  -- an actual Bytes/Words root (a provider binding), not just any
+  -- signature declaration.
+  let hasPrototypes := g.units.any (fun u => u.functions.any fun f =>
+    f.external && !f.decl.isPublic && !(u.roots kind f).isEmpty)
   if !hasPrototypes then return
   let qualified := match kind with
     | "Bytes" => byteProviderLeafDAG g
