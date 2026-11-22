@@ -23,9 +23,16 @@ def checkedParam (d : Proc) (s : Slot) (records : List Record := []) : Result Pa
     unless d.foreignMode.borrowsBytes do throw "foreign byte views require noescape"
     unless s.live && d.liveOnExit true s && d.liveOnExit false s do
       throw "foreign byte inputs must remain live on both exits"
-  else if d.foreignMode.borrowsBytes && s.ty != .word then
-    throw "noescape leaves admit only words or byte views"
-  return param s (recordOutput? records d s)
+  else if d.foreignMode.borrowsBytes && s.ty != .word && (d.nativeLeaf matches some (.assembly _)) then
+    throw "assembly leaves admit only words or byte views"
+  let shape := param s (recordOutput? records d s)
+  if shape matches .objectRef _ | .objectSlice _ then
+    unless d.foreignMode.borrowsBytes do throw "foreign object loans require noescape"
+    unless s.live && d.liveOnExit true s && d.liveOnExit false s do
+      throw "foreign object loans must remain live on both exits"
+  if let some ty := shape.objectType? then
+    discard <| ObjectShape.ofType records ty
+  return shape
 
 theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
     checkedParam d s = .ok .writeBytes ↔
@@ -33,7 +40,7 @@ theorem writable_view_admission (d : Proc) (s : Slot) (ty : s.ty = .mutbytes) :
       d.liveOnExit true s = true ∧ d.liveOnExit false s = true := by
   cases m : d.foreignMode <;> cases l : s.live <;> cases y : d.liveOnExit true s <;>
     cases n : d.liveOnExit false s <;>
-    simp [checkedParam, ForeignMode.borrowsBytes, param, Ty.isByteView, ty, m, l, y, n] <;>
+    simp [checkedParam, ForeignMode.borrowsBytes, param, Param.objectType?, Ty.isByteView, ty, m, l, y, n] <;>
     first | rfl | exact fun impossible => nomatch impossible
 
 /-- A whole-buffer transfer changes custody on success. Ordinary refusal
@@ -65,9 +72,12 @@ def checkShape (d : Proc) (records : List Record := []) : Result Unit := do
     unless declaration && d.params.isEmpty do
       throw "noescape leaves must be non-generic declarations without a body"
     for s in d.args do
-      discard <| checkedParam d s
+      if s.ty matches .buf _ then throw "noescape leaves cannot transfer owned buffers"
+      discard <| checkedParam d s records
   else unless declaration && d.params.isEmpty && d.args.all (fun s =>
-      s.ty == .word || s.ty == .buf .word || (recordOutput? records d s).isSome) do
+      s.ty.isScalar || s.ty == .buf .word || (recordOutput? records d s).isSome ||
+      (ObjectShape.ofType records s.ty).isOk) do
+    if d.args.any (fun s => s.ty matches .ref _ | .slice _) then throw "foreign object loans require noescape"
     if d.args.any (fun s => s.ty matches .named ..) then
       throw "foreign record outputs must be fresh, success-only records of words constructible in the declaring module"
     if d.args.any (·.ty.isByteView) then throw "foreign byte views require noescape"

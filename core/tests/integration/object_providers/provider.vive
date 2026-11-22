@@ -1,0 +1,29 @@
+import ../../../std/box.vive
+
+record Window repr C align 32 bias:i16 coefficients:array<i32,2> derive copy forget
+
+extern c make(seed:i16) -> output:Window = make_window
+extern c noescape scan(p:ref<Window>, data:slice<i16>, index:u8) -> sample:i32 = scan_window
+
+# The C provider sees the same resident before and after the descriptor moves.
+proc twice in seed:i16 data:slice<i16> index:u8 sum?:i32 ok = sum err =
+  locals value:Window box:Box<Window> other:Box<Window> root:ref<Box<Window>> view:ref<Window> a:i32 b:i32
+  call make seed value ?
+  call box_new value box ?
+  ref.local root box
+  call box_ref root view else failed
+  call scan view data index a else failed
+  move box other
+  ref.local root other
+  call box_ref root view else close
+  call scan view data index b else close
+  int.add sum a b else close
+  drop other
+  return ok
+failed:
+  drop box
+  return err
+close:
+  drop other
+  return err
+end

@@ -13,13 +13,10 @@ theorem mem_exitWrites {d : Proc} {ok : Bool} {s : Slot} {i : Nat} :
   simp [exitWrites, vacantParams, Proc.liveOnExit, List.mem_filter, List.mk_mem_zipIdx_iff_getElem?,
     and_assoc, and_left_comm, and_comm]
 
-def inputCarrier (d : Proc) (ty : Ty) : Bool :=
-  ty == .word || ((d.nativeLeaf matches some (.ambient _)) && (ty matches .fp _))
-
-/-- Word-ABI providers retain their incoming words. Ambient operations also read
-    their floating operands without ever writing through those formal slots. -/
+/-- Native scalar inputs cross by value. Occupancy on both exits determines
+    whether the caller can rely on retaining an argument. -/
 def retainedInput (d : Proc) (i : Nat) : Bool :=
   (d.nativeLeaf.isSome && (match d.nativeLeaf with | some (.linked w) => w.retained.contains i | _ => true)) &&
-    (d.args[i]?).any fun s => s.live && inputCarrier d s.ty && d.liveOnExit true s && d.liveOnExit false s
+    (d.args[i]?).any fun s => s.live && s.ty.isScalar && d.liveOnExit true s && d.liveOnExit false s
 
 end Vive.Core.Foreign

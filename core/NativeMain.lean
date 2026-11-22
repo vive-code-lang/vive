@@ -58,7 +58,7 @@ private def exportMany (path : String) (out : System.FilePath) (args : List Stri
         let companions := [
           (".abi.h", [abiHeaderStart], abiHeader),
           (".h", [Core.Native.HostABI.resultHeaderStart symbol, Core.Native.HostABI.hostHeaderStart symbol], unit.header),
-          (".providers.h", [Core.Native.providerHeaderStart symbol], Core.Native.providerHeader? symbol unit.providers),
+          (".providers.h", [Core.Native.providerHeaderStart symbol], Core.Native.providerHeader? symbol unit.providers unit.providerObjects),
           (".rs", [Core.Native.RustBindings.opening symbol], binding)]
         for (ext,_,contents) in companions do
           if let some contents := contents then IO.FS.writeFile (dir / (symbol ++ ext)) contents

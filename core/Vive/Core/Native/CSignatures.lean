@@ -1,5 +1,6 @@
 import Vive.Identifier
 import Vive.Core.Foreign.Parameters
+import Vive.Core.CLayout.Types
 
 /-! C parameter lists and declarations shared by native workers and host wrappers. -/
 namespace Vive.Core.Native
@@ -17,6 +18,7 @@ def foreignField (name : String) (index : Nat) : String :=
 def foreignObjectType (param : Foreign.Param) (symbol : String := "") (position : Nat := 0) : String :=
   match param with
   | .wordIn | .wordOut => "uint64_t"
+  | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => objectName t
   | .bufferIn | .bufferOut => "vv_buffer"
   | .readBytes => "vv_bytes"
   | .writeBytes => "vv_mutbytes"
@@ -26,8 +28,10 @@ private def foreignParams (symbol : String) (params : List Foreign.Param) : Stri
   HostABI.cParameters (params.zipIdx.flatMap fun (p,i) =>
     let ty := foreignObjectType p symbol i
     match p with
-    | .wordIn | .bufferIn => [ty]
-    | .wordOut | .bufferOut | .recordOut _ => [ty ++ " *"]
+    | .wordIn | .objectIn _ | .bufferIn => [ty]
+    | .objectRef _ => ["const " ++ ty ++ " *"]
+    | .objectSlice _ => ["const " ++ ty ++ " *", "size_t"]
+    | .wordOut | .objectOut _ | .bufferOut | .recordOut _ => [ty ++ " *"]
     | .readBytes => ["const uint8_t *", "size_t"]
     | .writeBytes => ["uint8_t *", "size_t"])
 
@@ -52,9 +56,13 @@ def foreignDeclaration (symbol : String) (params : List Foreign.Param) : String 
 /-- Shared providers appear in multiple root headers. As with record tags,
     guard equivalent declarations and let C diagnose incompatible shapes. -/
 def foreignPrototype (symbol : String) (params : List Foreign.Param) : String :=
-  let shape := String.mk (params.map fun
-    | .wordIn => 'w' | .wordOut => 'W' | .bufferIn => 'b' | .bufferOut => 'B'
-    | .readBytes => 's' | .writeBytes => 'S' | .recordOut _ => 'R')
+  let shape := String.join (params.map fun
+    | .wordIn => "w" | .wordOut => "W" | .bufferIn => "b" | .bufferOut => "B"
+    | .readBytes => "s" | .writeBytes => "S" | .recordOut _ => "R"
+    | .objectIn t => "i" ++ Identifier.component t.spelling
+    | .objectOut t => "o" ++ Identifier.component t.spelling
+    | .objectRef t => "r" ++ Identifier.component t.spelling
+    | .objectSlice t => "v" ++ Identifier.component t.spelling)
   let key := s!"VV_PROVIDER_{symbol}_{shape}"
   recordDefinitions symbol params ++ s!"#ifndef {key}\n#define {key}\n{prototype symbol params}\n#endif"
 
@@ -74,10 +82,11 @@ def providerDeclarations (providers : List (String × List Foreign.Param)) : Str
   let includes := if buffers then "#include \"vive_core.h\"\n" else ""
   includes ++ String.join (providers.map fun (name,params) => foreignPrototype name params ++ "\n")
 
-def providerHeader? (symbol : String) (providers : List (String × List Foreign.Param)) : Option String := do
-  let records := providers.filter fun (_,params) => params.any (· matches .recordOut _)
+def providerHeader? (symbol : String) (providers : List (String × List Foreign.Param))
+    (objects : List String := []) : Option String := do
+  let records := providers.filter fun (_,params) => params.any fun p => (p matches .recordOut _) || p.objectType?.isSome
   guard (!records.isEmpty)
-  return providerHeaderStart symbol ++ HostABI.resultIncludes ++ providerDeclarations records
+  return providerHeaderStart symbol ++ HostABI.resultIncludes ++ String.join (objects.map (· ++ "\n")) ++ providerDeclarations records
 
 /-- Local worker names leave the external provider visible. -/
 def foreignLocalPrefix (symbol : String) : String :=

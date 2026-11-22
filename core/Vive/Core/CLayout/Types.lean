@@ -98,16 +98,18 @@ def Layout.hostBinding (l : Layout) (t : Ty) : Option HostOwnedBinding :=
 private def Layout.typeId (l : Layout) (t : Ty) :=
   if l.separate then Vive.Identifier.component t.spelling else toString (l.types.idxOf t)
 
-def objectName (t : Ty) : String :=
-  "vv_obj_" ++ if Identifier.valid t.spelling then t.spelling else Identifier.component t.spelling
-
-def Layout.ctype (l : Layout) : Ty → String
+/-- C object names stay identical in worker layouts, exported headers
+    and foreign provider declarations. -/
+def objectName : Ty → String
   | .boolean => "bool"
-  | .host h => l.viewABI.ctype l.namePrefix h
   | .integer d => d.rep.ctype
   | .octet => "uint8_t"
   | .fp .binary32 => "uint32_t"
   | .word | .fp .binary64 => "uint64_t"
+  | t => "vv_obj_" ++ if Identifier.valid t.spelling then t.spelling else Identifier.component t.spelling
+
+def Layout.ctype (l : Layout) : Ty → String
+  | .host h => l.viewABI.ctype l.namePrefix h
   | .owner => "vv_owner"
   | .span => "vv_span"
   | .slice _ => "vv_slice"
@@ -117,11 +119,10 @@ def Layout.ctype (l : Layout) : Ty → String
   | .buf _ => "vv_buffer"
   | .compact _ => "vv_compact"
   | .slots _ => "vv_slots"
-  | t@(.array ..) => objectName t
   | t@(.named name _) =>
     if l.products.contains name then objectName t else l.namePrefix ++ "type_" ++ l.typeId t
   | t@(.ref _) => l.namePrefix ++ "ref_" ++ l.typeId t
-  | t => l.namePrefix ++ "type_" ++ l.typeId t
+  | t => objectName t
 
 def Layout.typedCell (l : Layout) (elem : Ty) (store index : String) (readOnly : Bool := false) : String :=
   "((" ++ (if readOnly then "const " else "") ++ l.ctype elem ++ " *)" ++ store ++ ".data)[" ++ index ++ "]"

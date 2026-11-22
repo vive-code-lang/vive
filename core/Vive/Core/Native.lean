@@ -130,7 +130,8 @@ private def renderSpecialized (p : Checked) (proc symbol : String) (trustedModul
   let foreigns := if embedded then [] else entry.providers.map fun (name, shape) => Native.foreignPrototype name shape
   let unit := {workers with declarations := entry.includes ++ workers.declarations ++ foreigns,
                             definitions := workers.definitions ++ [entry.wrapper.code]}
-  return { toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
+  let providerObjects ← Native.Object.providerObjects entry.lowering.graph entry.lowering.layout entry.providers
+  return { providerObjects, toInterface := entry.wrapper.toInterface, symbol, unit, workers := describe entry.lowering,
            requiresUnsafe := p.procs.any (·.decl.nativeLeaf.isSome),
            providers := entry.providers, fpEnvironment := entry.lowering.fpEnvironment }
 

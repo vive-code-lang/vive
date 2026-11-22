@@ -15,7 +15,7 @@ def Emitter.foreignBody (e : Emitter) (prototype symbol : String) (records : Lis
   let shape := fun s => Foreign.param s (Foreign.recordOutput? records e.proc.decl s)
   let temps := outputs.map fun (s, i) => "  " ++ foreignObjectType (shape s) symbol i ++ " " ++ out i ++ ";"
   let actuals := args.flatMap fun (s, i) =>
-    if s.ty.isByteView then
+    if s.ty.isByteView || (s.ty matches .slice _) then
       let view := arg i ++ (if e.valueInputs.contains i then "." else "->")
       [view ++ "data", view ++ "len"]
     else [if !s.live then "&" ++ out i else if e.valueInputs.contains i then arg i else "*" ++ arg i]

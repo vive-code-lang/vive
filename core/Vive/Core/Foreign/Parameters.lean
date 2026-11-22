@@ -6,8 +6,14 @@ namespace Vive.Core.Foreign
     Vacant slots point to staged outputs of the declared type. -/
 inductive Param where
   | wordIn | wordOut | bufferIn | bufferOut | readBytes | writeBytes
+  | objectIn (ty : Ty) | objectOut (ty : Ty)
+  | objectRef (ty : Ty) | objectSlice (ty : Ty)
   | recordOut (fields : List String)
   deriving BEq, Repr
+
+def Param.objectType? : Param → Option Ty
+  | .objectIn t | .objectOut t | .objectRef t | .objectSlice t => some t
+  | _ => none
 
 /-- A provider may construct a monomorphic record it could pack in its own module.
     These fields are plain words with no storage or loan obligation. -/
@@ -15,7 +21,7 @@ def recordOutput? (records : List Record) (d : Proc) (s : Slot) : Option (List S
   let .named name [] := s.ty | none
   guard (d.foreignMode == .localCall && d.isFreshSuccessResult s)
   let r ← records.find? (·.name == name)
-  guard (r.canOpenFrom (some d.origin) && r.cases.isEmpty && !r.isResource && r.params.isEmpty &&
+  guard (!r.reprC && r.canOpenFrom (some d.origin) && r.cases.isEmpty && !r.isResource && r.params.isEmpty &&
     r.anchor.isNone && r.anchorField.isNone && r.pairedFields.isNone &&
     !r.fields.isEmpty && r.fields.all (·.ty == .word))
   return r.fields.map (·.name)
@@ -26,6 +32,9 @@ def param (s : Slot) (recordResult : Option (List String) := none) : Param :=
   | .bytes, _ => .readBytes
   | .mutbytes, _ => .writeBytes
   | .named _ _, some fields => .recordOut fields
-  | _, _ => if s.live then .wordIn else .wordOut
+  | .word, _ => if s.live then .wordIn else .wordOut
+  | .ref e, _ => .objectRef e
+  | .slice e, _ => .objectSlice e
+  | ty, _ => if s.live then .objectIn ty else .objectOut ty
 
 end Vive.Core.Foreign

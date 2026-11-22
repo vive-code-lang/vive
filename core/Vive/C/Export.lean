@@ -24,12 +24,14 @@ structure Export extends Core.Native.HostABI.Interface where
   workers : List Worker
   unit : TranslationUnit
   providers : List (String × List Core.Foreign.Param)
+  providerObjects : List String := []
   fpEnvironment : Bool
   requiresUnsafe : Bool := false
 
 def Export.interfaceHeader (e : Export) : String :=
   let key := "VV_ABI_HEADER_" ++ e.symbol
-  s!"#ifndef {key}\n#define {key}\n" ++ e.publicHeader ++ Core.Native.providerDeclarations e.providers ++ "#endif\n"
+  s!"#ifndef {key}\n#define {key}\n" ++ e.publicHeader ++
+    String.join (e.providerObjects.map (· ++ "\n")) ++ Core.Native.providerDeclarations e.providers ++ "#endif\n"
 
 def Export.code (e : Export) := e.unit.render
 

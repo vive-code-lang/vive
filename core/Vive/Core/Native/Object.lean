@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.CLayout
+import Vive.Core.Foreign.Parameters
 import Vive.Core.Native.Integer
 
 namespace Vive.Core.Native.Object
@@ -54,6 +55,10 @@ def inputChecks (p : Checked) (s : Slot) (i : Nat) (failure : String) : Result (
   | .integer _ | .array .. | .named .. => check s.ty s!"x{i}"
   | _ => return []
 
+private def aggregates (p : Checked) (roots : List Ty) : Result (List Ty) := do
+  if roots.isEmpty then return []
+  return (← reachableTypes p roots).filter fun t => t matches .array .. | .named ..
+
 def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     Result (List String × List String) := do
   let roots := args.filterMap fun (s,_) => match s.ty with
@@ -62,7 +67,11 @@ def declarations (p : Checked) (l : Layout) (args : List (Slot × Nat)) :
     | _ => none
   if roots.isEmpty then return ([],[])
   for t in roots do discard <| ObjectShape.ofType p.records t
-  let aggregates := (← reachableTypes p roots).filter fun t => t matches .array .. | .named ..
+  let aggregates ← aggregates p roots
   return (← aggregates.mapM (objectDeclaration p l), ← aggregates.mapM (rustDeclaration p))
+
+def providerObjects (p : Checked) (l : Layout) (providers : List (String × List Foreign.Param)) : Result (List String) := do
+  let roots := providers.flatMap fun (_,params) => params.filterMap Foreign.Param.objectType?
+  (← aggregates p roots).mapM (objectDeclaration p l)
 
 end Vive.Core.Native.Object
