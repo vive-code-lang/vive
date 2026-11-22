@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
-import Vive.Source.Syntax
+import Vive.Surface.Types
 
 namespace Vive.Surface.Frame
 
@@ -12,12 +12,38 @@ structure Declaration where
   body : Array Token
   deriving Inhabited, Repr
 
-/-- This boundary passes all inputs through on both exits and initializes
-    one fresh word on success. Other return frames still need a shared interface. -/
-def isValueFrame (frame : Source.Signature) (args : List Source.Formal) := Id.run do
+/-- The same live inputs must emerge on both edges. The final place becomes
+    a word on success. Exit lists may inherit or name the retained inputs. -/
+def isValueFrame (frame : Source.Signature) (args : List Source.Formal) : Bool := Id.run do
   let some out := args.getLast? | return false
-  return !out.live && out.type == some "word" && frame.ok.inheritEntry && frame.ok.fields == [out.name] &&
-    frame.err.inheritEntry && frame.err.fields.isEmpty && args.length == frame.entry.length && args.dropLast.all (·.live)
+  unless !out.live && out.type == some "word" && args.length == frame.entry.length &&
+      args.dropLast.all (·.live) do return false
+  if frame.ok.inheritEntry && frame.ok.fields == [out.name] &&
+      frame.err.inheritEntry && frame.err.fields.isEmpty then return true
+  let inputs := frame.entry.dropLast.map (·.entryToken)
+  let same := fun (edge : Source.Exit) (required : List String) =>
+    let fields := Std.HashSet.ofList (frame.exitFields edge)
+    fields.size == required.length && required.all fields.contains
+  return same frame.ok ((out.name ++ ":word") :: inputs) && same frame.err inputs
+
+def valueInput? : Option String → Option (Ty × ParamMode)
+  | some "word" => some (.named "Word",.value)
+  | some "bytes" => some (.view .bytes,.view)
+  | some "mutbytes" => some (.view .mutableBytes,.edit)
+  | some "span" => some (.view .words,.view)
+  | _ => none
+
+/-- A value call interprets a physical word in the caller's full-word domain. -/
+def valueFunction? (frame : Source.Signature) : Option FunctionType := do
+  let fs := frame.formals
+  guard (isValueFrame frame fs)
+  let mut params := #[]
+  let mut modes := #[]
+  for f in fs.dropLast do
+    let (ty,mode) ← valueInput? f.type
+    params := params.push (f.name,ty)
+    modes := modes.push mode
+  return {params,modes,result := .named "Word"}
 
 private def parameters : Parse (List String) := do
   Surface.expect "("

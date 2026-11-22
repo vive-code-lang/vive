@@ -9,29 +9,12 @@ namespace Vive.Surface
 
 open Source (Signature Formal)
 
-private def physicalType (carrier : Option String) : Option (Ty × ParamMode) :=
-  match carrier with
-  | some "word" => some (.named "Word",.value)
-  | some "bytes" => some (.view .bytes,.view)
-  | some "mutbytes" => some (.view .mutableBytes,.edit)
-  | some "span" => some (.view .words,.view)
-  | _ => none
-
 private def surfaceTypeRef (s : Site) (ty : Ty) := TypeRef.named (s.token ty.spelling)
 
 private def externalFrame (p : Source.Procedure) : Option (FunctionType × ProcedureLayout) := do
-  let fs := p.frame.formals
-  guard (Frame.isValueFrame p.frame fs)
-  let mut params := #[]
-  let mut modes := #[]
-  let mut inputs := #[]
-  for f in fs.dropLast do
-    let (ty,mode) ← physicalType f.type
-    params := params.push (f.name,ty)
-    modes := modes.push mode
-    inputs := inputs.push #[f.name]
-  return (⟨params,.named "Word",modes,#[]⟩,
-    {name := p.name,frame := p.frame,inputs,outputs := #[fs.getLast!.name],checkedInputs := true})
+  let sig ← Frame.valueFunction? p.frame
+  let inputs := sig.params.map fun (n,_) => #[n]
+  return (sig,{name := p.name,frame := p.frame,inputs,outputs := #[p.frame.formals.getLast!.name],checkedInputs := true})
 
 private def adapt (path : String) (p : Source.Procedure) (dest : Option String) (site : Site)
     : Except String (Decl × FunctionType × ProcedureLayout) := do
@@ -58,7 +41,7 @@ private def adapt (path : String) (p : Source.Procedure) (dest : Option String) 
   for f in fs do
     unless f.live do continue
     unless validName f.name do failAt path site "S_SYNTAX" s!"invalid Surface parameter name {f.name}"
-    let some (ty,mode) := physicalType f.type | failAt path site "S_SIGNATURE" s!"unsupported Surface parameter {f.name}"
+    let some (ty,mode) := Frame.valueInput? f.type | failAt path site "S_SIGNATURE" s!"unsupported Surface parameter {f.name}"
     params := params.push {name := site.token f.name,mode,type := some (surfaceTypeRef site ty)}
     inputs := inputs.push #[f.name]
     kinds := kinds.push (f.name,ty)

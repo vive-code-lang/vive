@@ -229,18 +229,11 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
 def valueSignature? (d : Source.Declaration) : Option Decl := do
   let p ← d.procedure
   let site := Site.atPosition d.header.number d.header.column
-  let formals := p.frame.formals
-  guard (Frame.isValueFrame p.frame formals && Identifier.valid p.name)
-  let mut params := #[]
-  for f in formals.dropLast do
-    let (ty,mode) ← match f.type with
-      | some "word" => pure ("Word",ParamMode.value)
-      | some "bytes" => pure ("Bytes",ParamMode.view)
-      | some "mutbytes" => pure ("Bytes",ParamMode.edit)
-      | some "span" => pure ("Words",ParamMode.view)
-      | _ => none
-    params := params.push {name := site.token f.name, mode, type := some (.named (site.token ty))}
-  let fn := {params,result := some (.named (site.token "Word")),body := .framed p d.body : FunctionDecl}
+  guard (Identifier.valid p.name)
+  let sig ← Frame.valueFunction? p.frame
+  let params := (sig.params.zip sig.modes).map fun ((n,ty),mode) =>
+    {name := site.token n, mode, type := some (.named (site.token ty.spelling)) : ParamDecl}
+  let fn := {params,result := some (.named (site.token sig.result.spelling)),body := .framed p d.body : FunctionDecl}
   return {name := site.token p.name, isPublic := !d.isPrivate, value := .function fn}
 
 private def framedFunction (path : String) : Parse (Token × DeclValue) := do

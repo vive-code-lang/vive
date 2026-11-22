@@ -4,7 +4,13 @@ import store as db
 private fn nested<T>(row:ref<db.Item<T>>) -> payload:ref<T>@row
   payload = &row.payload
 
-proc run in val x:word answer?:word ok x answer err x
+proc run in val x:word answer?:word ok = answer err =
+  surface {
+    return project(x);
+  }
+end
+
+private proc project in val x:word answer?:word ok x answer err x
   locals first?:db.Item<word> second?:db.Item<db.Item<word>>
   locals view?:ref<db.Item<db.Item<word>>> child?:ref<db.Item<word>>
   locals n:word m:word data:word
