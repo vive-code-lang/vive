@@ -7,7 +7,7 @@ module visibility, capabilities and Core lowering as application code.
 
 | Module | Public contracts | Operations |
 | --- | --- | --- |
-| [std.bytes](bytes.vive) | `Count`, `Byte`, explicit `edit Bytes` | `fill`, `reverse` |
+| [std.bytes](bytes.vive) | `Count`, `Byte`, view/edit `Bytes` | `fill`, `reverse`, `equal`, `compare` |
 | [std.le](le.vive) | `Width`, `Word`, `Error`, explicit view/edit Bytes | Little-endian `read`, `write` |
 | [std.utf8](utf8.vive) | `Count`, `Step`, `Validation`, explicit view Bytes | Existing Core UTF-8 `validate`, `valid` |
 | [std.words](words.vive) | `Index`, `Value`, `Match`, explicit view Words | Checked `total`, equality `count`, first-match `find` |
@@ -43,6 +43,21 @@ mkdir -p /path/to/project/std
 cp surface/std/bytes.vive /path/to/project/std/bytes.vive
 ./surface/vive check /path/to/project/example.vive
 ```
+
+`equal(view left,right)` reports whether two byte windows hold identical
+bytes, and `compare(view left,right)` returns the unsigned lexicographic order
+code (0 less, 1 equal, 2 greater; unequal lengths never compare equal). Both
+are provider-backed: checking any module that imports `std.bytes` now requires
+
+```sh
+--core-library core/std/byte_order.vive --core-query compiled
+```
+
+(plus a pinned Lake). Projects that vendor `std/bytes.vive` and only use
+`fill`/`reverse` must still supply the provider, because the private
+prototypes are checked even when unused. The bounded module graph admits one
+import-free provider-owning library whose externals are private readonly-byte
+prototypes; see the [comparison qualification](../tests/stdlib/bytes-comparison/QUALIFIED.md).
 
 This is a bounded development module, with explicit vendoring rather than an
 implicit search path or package manager. Ordinary Source byte/value modules

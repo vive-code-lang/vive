@@ -1,0 +1,176 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module bytes_comparison_client;
+import std.bytes as b;
+
+pub domain Mode=0..5;
+
+pub sum Report { Complete(b.Count,b.Count,b.Count), Unexpected }
+
+// Mode-dispatched client over the provider-backed std.bytes comparison
+// queries. The entry borrows one host-supplied editable Bytes root; byte
+// buffers are built in Source by filling fixed windows of that root through
+// the facade's own fill (input[i]=value under the hood), and every query
+// composes over the private byte_equal/byte_compare prototypes through
+// b.equal/b.compare. The tuple payload is (equal as 0/1, compare order code,
+// evidence mask). The Core order code is 0 (left<right), 1 (equal), 2
+// (left>right); unequal lengths never compare equal even with a matching
+// shared prefix.
+
+// Mode 0: two disjoint three-byte windows receive the same fill value, so the
+// equal-length query reports equal and the order query reports 1. Evidence
+// bits: 1/2 both fills returned 3, 4/8 first and last built bytes read back,
+// 16 equal true, 32 order 1.
+identical(edit input:Bytes,first:b.Byte)->Report {
+  mask:b.Count:=0;
+  filled:=b.fill(input[0..3],first);
+  again:=b.fill(input[3..6],first);
+  if filled==3 {mask=mask+1;}
+  if again==3 {mask=mask+2;}
+  if b.Byte(input[0])==first {mask=mask+4;}
+  if b.Byte(input[5])==first {mask=mask+8;}
+  same:=b.equal(input[0..3],input[3..6]);
+  if same {mask=mask+16;}
+  ordered:=b.compare(input[0..3],input[3..6]);
+  if ordered==1 {mask=mask+32;}
+  one:b.Count:=0;
+  if same {one=1;}
+  return Complete(one,ordered,mask);
+}
+
+// Mode 1: the same geometry with distinct fill values, so the windows share
+// no byte and differ at their first position. The order code follows the
+// unsigned byte comparison of the chosen values in both directions. Evidence
+// bits: 1/2 both fills returned 3, 4/8/16/32 boundary bytes read back,
+// 64 equal was true (only reachable when first==second, absent from the
+// frozen rows) or 128 equal was false, 256/512 forward order matched the
+// value relation, 1024/2048 reversed order matched it.
+differing_prefix(edit input:Bytes,first:b.Byte,second:b.Byte)->Report {
+  mask:b.Count:=0;
+  filled:=b.fill(input[0..3],first);
+  again:=b.fill(input[3..6],second);
+  if filled==3 {mask=mask+1;}
+  if again==3 {mask=mask+2;}
+  if b.Byte(input[0])==first {mask=mask+4;}
+  if b.Byte(input[2])==first {mask=mask+8;}
+  if b.Byte(input[3])==second {mask=mask+16;}
+  if b.Byte(input[5])==second {mask=mask+32;}
+  same:=b.equal(input[0..3],input[3..6]);
+  if same {mask=mask+64;} else {mask=mask+128;}
+  ordered:=b.compare(input[0..3],input[3..6]);
+  if first<second {
+    if ordered==0 {mask=mask+256;}
+  } else {
+    if ordered==2 {mask=mask+512;}
+  }
+  reversed:=b.compare(input[3..6],input[0..3]);
+  if first<second {
+    if reversed==2 {mask=mask+1024;}
+  } else {
+    if reversed==0 {mask=mask+2048;}
+  }
+  one:b.Count:=0;
+  if same {one=1;}
+  return Complete(one,ordered,mask);
+}
+
+// Mode 2: one four-byte fill and two windows of different lengths that share
+// their whole common prefix, so the length-differing rule decides: the longer
+// left window is greater (2) and the reversed call is less (0), while an
+// equal-length self window stays equal. Evidence bits: 1 fill returned 4,
+// 2/8 first and last built bytes read back, 16 equal false, 32 longer 2,
+// 64 shorter 0, 128 equal-length self window true.
+length_order(edit input:Bytes,first:b.Byte)->Report {
+  mask:b.Count:=0;
+  filled:=b.fill(input[0..4],first);
+  if filled==4 {mask=mask+1;}
+  if b.Byte(input[0])==first {mask=mask+2;}
+  if b.Byte(input[3])==first {mask=mask+4;}
+  same:=b.equal(input[0..4],input[0..3]);
+  if same {mask=mask+8;} else {mask=mask+16;}
+  longer:=b.compare(input[0..4],input[0..3]);
+  if longer==2 {mask=mask+32;}
+  shorter:=b.compare(input[0..3],input[0..4]);
+  if shorter==0 {mask=mask+64;}
+  matched:=b.equal(input[0..3],input[0..3]);
+  if matched {mask=mask+128;}
+  one:b.Count:=0;
+  if same {one=1;}
+  return Complete(one,longer,mask);
+}
+
+// Mode 3: empty windows never write and always compare equal in both
+// directions and at different offsets, including the empty self window.
+// Evidence bits: 1 equal true, 2 order 1, 4 empty self window equal true,
+// 8 shifted empty pair order 1.
+empty_pair(edit input:Bytes)->Report {
+  mask:b.Count:=0;
+  same:=b.equal(input[2..2],input[5..5]);
+  if same {mask=mask+1;}
+  ordered:=b.compare(input[2..2],input[5..5]);
+  if ordered==1 {mask=mask+2;}
+  both:=b.equal(input[0..0],input[0..0]);
+  if both {mask=mask+4;}
+  shifted:=b.compare(input[5..5],input[6..6]);
+  if shifted==1 {mask=mask+8;}
+  one:b.Count:=0;
+  if same {one=1;}
+  return Complete(one,ordered,mask);
+}
+
+// Mode 4: boundary byte values, low window first. Filling 0 then 255 leaves
+// the low window less than the high window (0) and the reversed call greater
+// (2). Evidence bits: 1/2 both fills returned 2, 4/8 boundary bytes read
+// back, 16 equal true (only when the values coincide, absent from the frozen
+// rows) or 32 equal false, 64 forward order 0, 128 reversed order 2.
+boundary_low(edit input:Bytes)->Report {
+  mask:b.Count:=0;
+  low:=b.fill(input[0..2],0);
+  high:=b.fill(input[2..4],255);
+  if low==2 {mask=mask+1;}
+  if high==2 {mask=mask+2;}
+  if b.Byte(input[0])==0 {mask=mask+4;}
+  if b.Byte(input[3])==255 {mask=mask+8;}
+  same:=b.equal(input[0..2],input[2..4]);
+  if same {mask=mask+16;} else {mask=mask+32;}
+  ordered:=b.compare(input[0..2],input[2..4]);
+  if ordered==0 {mask=mask+64;}
+  reversed:=b.compare(input[2..4],input[0..2]);
+  if reversed==2 {mask=mask+128;}
+  one:b.Count:=0;
+  if same {one=1;}
+  return Complete(one,ordered,mask);
+}
+
+// Mode 5: the same boundary geometry with the high window first, so the
+// forward call is greater (2) and the reversed call is less (0). Evidence
+// bits: 1/2 both fills returned 2, 4/8 boundary bytes read back, 16 equal
+// true (absent from the frozen rows) or 32 equal false, 64 forward order 2,
+// 128 reversed order 0.
+boundary_high(edit input:Bytes)->Report {
+  mask:b.Count:=0;
+  high:=b.fill(input[0..2],255);
+  low:=b.fill(input[2..4],0);
+  if high==2 {mask=mask+1;}
+  if low==2 {mask=mask+2;}
+  if b.Byte(input[0])==255 {mask=mask+4;}
+  if b.Byte(input[3])==0 {mask=mask+8;}
+  same:=b.equal(input[0..2],input[2..4]);
+  if same {mask=mask+16;} else {mask=mask+32;}
+  ordered:=b.compare(input[0..2],input[2..4]);
+  if ordered==2 {mask=mask+64;}
+  reversed:=b.compare(input[2..4],input[0..2]);
+  if reversed==0 {mask=mask+128;}
+  one:b.Count:=0;
+  if same {one=1;}
+  return Complete(one,ordered,mask);
+}
+
+pub run(edit input:Bytes,mode:Mode,first:b.Byte,second:b.Byte)->Report {
+  if mode==0 { return identical(input,first); }
+  if mode==1 { return differing_prefix(input,first,second); }
+  if mode==2 { return length_order(input,first); }
+  if mode==3 { return empty_pair(input); }
+  if mode==4 { return boundary_low(input); }
+  if mode==5 { return boundary_high(input); }
+  return Unexpected();
+}

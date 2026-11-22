@@ -28,12 +28,42 @@ class ByteModuleDAG(unittest.TestCase):
                 (root/'std').mkdir()
                 for name in ['bytes','be']:shutil.copy2(ROOT/'surface/std'/(name+'.vive'),root/'std'/(name+'.vive'))
                 entry=root/'sibling.vive';shutil.copy2(HERE/'sibling.vive',entry)
+            if family=='sibling':
+                # The adopted comparison facade carries private provider
+                # prototypes, so the composed graph checks against the
+                # genuine byte-order provider.
+                run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',
+                    str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
+                self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+                snapshot=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',
+                    str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
+                self.assertEqual(snapshot.returncode,0,snapshot.stdout+snapshot.stderr)
+                import json as _json
+                from surface.tests.native import Provider as _Provider
+                provider=_Provider.for_source(ROOT/'core/std/byte_order.vive',
+                    _json.loads(snapshot.stdout)['interface'],output_directory=root)
+                yield root,entry,provider
+                return
             yield root,entry
+
+    def sibling_provider(self,root):
+        run=subprocess.run([ROOT/'core/.lake/build/bin/vive','check',
+            str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
+        self.assertEqual(run.returncode,0,run.stdout+run.stderr)
+        snapshot=subprocess.run([ROOT/'core/.lake/build/bin/declarations','--snapshot',
+            str(ROOT/'core/std/byte_order.vive')],capture_output=True,text=True,timeout=120)
+        self.assertEqual(snapshot.returncode,0,snapshot.stdout+snapshot.stderr)
+        import json as _json
+        from surface.tests.native import Provider as _Provider
+        return _Provider.for_source(ROOT/'core/std/byte_order.vive',
+            _json.loads(snapshot.stdout)['interface'],output_directory=root)
 
     def test_sibling_diamond_domains_and_both_emission_routes(self):
         for family,entries in [('sibling',['paint_put','flip','read']),('diamond',['twice','once','read'])]:
-            with self.project(family) as (_,entry):
-                checked=load(entry)
+            with self.project(family) as packed:
+                _,entry = packed[:2] if family=='diamond' else packed[:2]
+                library = None if family=='diamond' else packed[2]
+                checked=load(entry) if family=='diamond' else load(entry,library)
                 self.assertEqual(set(checked.api()['functions']),set(entries))
                 self.assertNotIn('types.Unused',checked.api('read')['domains'])
                 for name in entries:
@@ -65,23 +95,23 @@ class ByteModuleDAG(unittest.TestCase):
 
     def test_raw_scalar_root_and_private_member_refusals(self):
         with self.project() as (_,entry), self.assertRaises(Diagnostic):load(entry,source_profile='control')
-        with self.project('sibling') as (_,entry):
+        with self.project('sibling') as (root,entry,_provider):
             entry.write_text('module sibling; import std.bytes as b; import std.be as be; '
                 'pub scalar()->be.Word {return be.Word(1);}')
-            with self.assertRaises(Diagnostic):load(entry)
-        with self.project('sibling') as (_,entry):
+            with self.assertRaises(Diagnostic):load(entry,self.sibling_provider(root))
+        with self.project('sibling') as (root,entry,_provider):
             entry.write_text(entry.read_text().replace('be.Width(2)','be.Byte(2)'))
-            with self.assertRaises(Diagnostic) as error:load(entry)
+            with self.assertRaises(Diagnostic) as error:load(entry,self.sibling_provider(root))
             self.assertEqual(error.exception.code,'S_VISIBILITY')
 
     def test_loader_cycle_missing_dependency_and_forwarding_refusals(self):
         for variant in ['cycle','missing','forwarding']:
-            with self.subTest(variant=variant),self.project('sibling') as (root,entry):
+            with self.subTest(variant=variant),self.project('sibling') as (root,entry,_provider):
                 if variant=='cycle':
                     path=root/'std/be.vive';path.write_text(path.read_text().replace('module std.be;','module std.be; import sibling;'))
                 elif variant=='missing':(root/'std/be.vive').unlink()
                 else:entry.write_text(entry.read_text()+'\npub alias=be.read(width:2);\n')
-                with self.assertRaises(Diagnostic):load(entry)
+                with self.assertRaises(Diagnostic):load(entry,self.sibling_provider(root))
 
     def test_diamond_edges_are_rechecked_from_the_current_sources(self):
         edits = [

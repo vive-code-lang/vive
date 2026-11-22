@@ -1,0 +1,448 @@
+{
+  "schema": "stdlib-bytes-comparison-cases-1",
+  "classification": "independent manual literal answers frozen before execution; hand-derived from core/std/byte_order.vive and the frozen client, never from a runtime observation",
+  "source": "application.vive",
+  "library": "std/bytes.vive",
+  "provider": "core/std/byte_order.vive",
+  "reference": "surface/tests/libraries/byte-values/Reference.lean",
+  "harness": "surface/tests/cross_layer/byte_tape.py",
+  "native_symbol": "vive_byte_tape",
+  "entry": "run",
+  "order_code": {
+    "0": "left<right",
+    "1": "equal",
+    "2": "left>right"
+  },
+  "err_sentinels": {
+    "equal": "false",
+    "compare": "9",
+    "note": "both Err arms are nullary and unreachable: the Core provider procedures byte.equal/byte.compare are single-exit"
+  },
+  "acquisition": "the facade has no resource; the entry borrows one host-supplied edit Bytes root (HostInput.mutbytes) and builds the compared buffers by filling fixed windows through std.bytes.fill",
+  "byte_prefix": [
+    71,
+    101
+  ],
+  "byte_suffix": [
+    222,
+    173,
+    36
+  ],
+  "cases": [
+    {
+      "id": "identical-fill",
+      "inputs": [
+        0,
+        200,
+        0
+      ],
+      "bytes": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "mutable": true,
+      "note": "mode 0: both 3-byte windows filled 200, equal 1/order 1, mask 1+2+4+8+16+32",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          63
+        ],
+        "fault": null,
+        "bytes": [
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          3,
+          2
+        ],
+        "memory_count": 1,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          63
+        ],
+        "backing": [
+          71,
+          101,
+          200,
+          200,
+          200,
+          200,
+          200,
+          200,
+          3,
+          2,
+          222,
+          173,
+          36
+        ]
+      }
+    },
+    {
+      "id": "differing-prefix",
+      "inputs": [
+        1,
+        10,
+        20
+      ],
+      "bytes": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "mutable": true,
+      "note": "mode 1: 10 vs 20 windows, equal false, forward 0 (10<20), reversed 2, mask 1+2+4+8+16+32+128+256+1024",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          1471
+        ],
+        "fault": null,
+        "bytes": [
+          10,
+          10,
+          10,
+          20,
+          20,
+          20,
+          3,
+          2
+        ],
+        "memory_count": 1,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          1471
+        ],
+        "backing": [
+          71,
+          101,
+          10,
+          10,
+          10,
+          20,
+          20,
+          20,
+          3,
+          2,
+          222,
+          173,
+          36
+        ]
+      }
+    },
+    {
+      "id": "length-order",
+      "inputs": [
+        2,
+        77,
+        0
+      ],
+      "bytes": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "mutable": true,
+      "note": "mode 2: 4-byte fill, [0..4) vs [0..3) shared prefix differing length -> greater 2, reversed 0, self window equal, mask 1+2+4+16+32+64+128",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          2,
+          247
+        ],
+        "fault": null,
+        "bytes": [
+          77,
+          77,
+          77,
+          77,
+          5,
+          4,
+          3,
+          2
+        ],
+        "memory_count": 1,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          2,
+          247
+        ],
+        "backing": [
+          71,
+          101,
+          77,
+          77,
+          77,
+          77,
+          5,
+          4,
+          3,
+          2,
+          222,
+          173,
+          36
+        ]
+      }
+    },
+    {
+      "id": "empty-pair",
+      "inputs": [
+        3,
+        0,
+        0
+      ],
+      "bytes": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "mutable": true,
+      "note": "mode 3: no writes, empty windows at offsets 2/5/6 all equal 1, mask 1+2+4+8",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          1,
+          1,
+          15
+        ],
+        "fault": null,
+        "bytes": [
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2
+        ],
+        "memory_count": 1,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          1,
+          1,
+          15
+        ],
+        "backing": [
+          71,
+          101,
+          9,
+          8,
+          7,
+          6,
+          5,
+          4,
+          3,
+          2,
+          222,
+          173,
+          36
+        ]
+      }
+    },
+    {
+      "id": "boundary-low-first",
+      "inputs": [
+        4,
+        0,
+        0
+      ],
+      "bytes": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "mutable": true,
+      "note": "mode 4: 0 then 255 windows, low less (0), reversed greater (2), mask 1+2+4+8+32+64+128",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          0,
+          239
+        ],
+        "fault": null,
+        "bytes": [
+          0,
+          0,
+          255,
+          255,
+          5,
+          4,
+          3,
+          2
+        ],
+        "memory_count": 1,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          0,
+          239
+        ],
+        "backing": [
+          71,
+          101,
+          0,
+          0,
+          255,
+          255,
+          5,
+          4,
+          3,
+          2,
+          222,
+          173,
+          36
+        ]
+      }
+    },
+    {
+      "id": "boundary-high-first",
+      "inputs": [
+        5,
+        0,
+        0
+      ],
+      "bytes": [
+        9,
+        8,
+        7,
+        6,
+        5,
+        4,
+        3,
+        2
+      ],
+      "mutable": true,
+      "note": "mode 5: 255 then 0 windows, forward greater (2), reversed less (0), mask 1+2+4+8+32+64+128",
+      "reference_expected": {
+        "ok": true,
+        "words": [
+          0,
+          0,
+          2,
+          239
+        ],
+        "fault": null,
+        "bytes": [
+          255,
+          255,
+          0,
+          0,
+          5,
+          4,
+          3,
+          2
+        ],
+        "memory_count": 1,
+        "allocations": 0,
+        "owners_created": 0,
+        "owners_released": [],
+        "elements_held": 0
+      },
+      "native_expected": {
+        "ok": true,
+        "raw_outputs": [
+          0,
+          0,
+          2,
+          239
+        ],
+        "backing": [
+          71,
+          101,
+          255,
+          255,
+          0,
+          0,
+          5,
+          4,
+          3,
+          2,
+          222,
+          173,
+          36
+        ]
+      }
+    }
+  ],
+  "report_shape": "Reference and native words are the Complete variant tag (0) followed by the (equal as 0/1, order code, evidence mask) payloads; the harness publishes one extra leading tag word for the named sum return."
+}
