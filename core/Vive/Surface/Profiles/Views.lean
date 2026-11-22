@@ -14,12 +14,20 @@ private def Graph.root? (g : Graph) : Option ModuleFacts := Id.run do
   let roots := (g.units.filter (!imported.contains ·.source.name.text)).toList
   match roots with | [top] => some top | _ => none
 
-/-- Check that a unit has no forwarding or operation function bodies. -/
+/-- Check that a unit has no forwarding or operation function bodies,
+    and no record, resource, or projection declarations. -/
 private def noForwardingOrOperations (u : ModuleFacts) : Bool :=
   u.functions.all fun f => match f.fn.body with
     | .forwarding .. => false
     | .operation .. => false
     | _ => true
+  && !u.source.declarations.any fun d =>
+    match d.value with
+    | .record _ => true
+    | .resource _ => true
+    | .projection .. => true
+    | .sum vs => vs.any (fun (_, fields) => fields.any (· matches .host _))
+    | _ => false
 
 /-- A complete entry-rooted acyclic byte graph may contain exactly one
     import-free provider-owning library. Every external function in it is a
