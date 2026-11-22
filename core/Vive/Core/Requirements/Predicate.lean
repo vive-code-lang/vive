@@ -1,12 +1,13 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Core.Requirements.Structural
 import Vive.Core.IR.Operation
+import Vive.Core.IR.StoredTypes
 
 /-! A type operation reduces to obligations on the parameters it actually observes. -/
 namespace Vive.Core.Requirements
 
 inductive Property where
-  | dispose | mobile | sharedElement | key | order | duplicate | forget
+  | dispose | mobile | sharedElement | key | order | duplicate | forget | cObject
   deriving BEq, DecidableEq, Inhabited, Repr, Hashable
 
 /-- Appending fills vacancies. Overwriting an initialized range also forgets
@@ -24,6 +25,7 @@ def Property.name : Property → String
   | .sharedElement => "sharedElement"
   | .key => "key"
   | .order => "ord"
+  | .cObject => "cObject"
 
 def mobileParams (rs : List Record) (ty : Ty) : Option (List String) :=
   ty.collectParams fun
@@ -63,6 +65,7 @@ def Property.parameters (records : List Record) : Property → Ty → Option (Li
   | .sharedElement => sharedElementParams
   | .key => keyParams records false
   | .order => keyParams records true
+  | .cObject => fun t => (ObjectShape.ofType records t).toOption.map (·.parameters)
 
 def Property.refusal (k : Property) (t : Ty) : String :=
   let name := t.spelling
@@ -71,6 +74,7 @@ def Property.refusal (k : Property) (t : Ty) : String :=
   | .forget => s!"'{name}' requires explicit transfer or disposal"
   | .dispose => s!"'{name}' has no implicit disposer. Consume or transfer the resource first."
   | .mobile => s!"'{name}' is not mobile"
+  | .cObject => s!"'{name}' has no C object representation"
   | .sharedElement => s!"'{name}' is not a shared scalar element"
   | .key => s!"'{name}' does not satisfy the key bound"
   | .order => s!"'{name}' does not satisfy the order bound"

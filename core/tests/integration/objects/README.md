@@ -15,6 +15,8 @@ A typed index reads a copy of a resident. For an exclusive array or buffer, assi
 
 `repr C` exposes an ordinary public product in field order. Fields can be integers, booleans, IEEE bit carriers, inline arrays and other C products. `align N` requests a minimum power-of-two alignment. Alignment is also available on internal records. The C compiler checks the object size, alignment and each field offset. This object profile uses naturally aligned integer widths. The declaration does not force internal temporaries or calls to use an aggregate in memory.
 
+A generic parameter used as a C field, typed view element or C callback argument acquires the `cObject` requirement. Declaration tools report it and callers must satisfy it after substitution. A phantom parameter that contributes no field remains unconstrained. See [generic.vive](generic.vive).
+
 `nativeC export-many` emits headers with `vv_obj_Packet` and members such as `field_tag` and `field_values.data`. The array wrapper is a single C array, so it can also be copied and returned as a value. An incoming `ref<T>` takes a pointer to an initialized C object. A `slice<T>` takes the first pointer and an element count. The entry checks alignment, extents, required disjointness and restricted integer values. The caller supplies live initialized objects for the duration of the call. The status ABI writes fresh results only on success. Value roots can generate Rust `repr(C)` structures and bindings including explicit alignment.
 
 ## Allocation

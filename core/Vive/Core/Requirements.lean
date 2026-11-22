@@ -2,6 +2,7 @@
 import Vive.Core.Requirements.Graph
 import Vive.Core.Requirements.Sites
 import Vive.Core.Parallel
+import Vive.Core.Foreign.Parameters
 
 /-! Collect constraints from checked uses. Occupancy, borrow origins and call effects
     are inputs to inference. Native calling conventions are chosen after admission. -/
@@ -29,6 +30,31 @@ def initialUses (ctx : Context) (q : CheckedProc) : List Use :=
     else uses
   | none => uses
 
+/-- Only the first slot of each callback frame is an opaque context.
+    The other object arguments cross the C boundary after substitution. -/
+private def callbackObjects (ctx : Context) (d : Proc) : List Ty := Id.run do
+  let some (name,types) := d.callback | return []
+  let target := ctx.procs[name]!.decl
+  let subst := target.params.zip types
+  let formal := (target.args.drop 1).map fun s => {s with ty := s.ty.subst subst}
+  return (d.args.drop 1 ++ formal).filterMap fun s => (Foreign.param s).objectType?
+
+/-- Typed views and C products constrain only the parameters that become
+    actual fields. Explicit call tuples can introduce a product even if the
+    caller has no place of that type. -/
+def objectUses (ctx : Context) (q : CheckedProc) (sites : List Site) : Result (List Use) := do
+  let views := q.decl.slots.filterMap fun s => match s.ty with
+    | .view _ elem => some (Use.mk (.property .cObject elem) (s.location.getD q.decl.location) (.direct "typed view") none)
+    | _ => none
+  let use := fun why t => Use.mk (.property .cObject t) q.decl.location (.direct why) none
+  let needs := views ++ (callbackObjects ctx q.decl).map (use "C callback")
+  let records := ctx.program.records
+  unless records.any (fun r => r.reprC && !r.params.isEmpty) do return needs
+  let slots := q.decl.slots.map (·.ty)
+  let actuals := sites.flatMap fun s => (s.bindings.getD []).map Prod.snd
+  let products ← ObjectShape.instances records (slots ++ actuals)
+  return needs ++ products.map (use "repr C")
+
 def callbackCalls (ctx : Context) (q : CheckedProc) : List (String × Call) :=
   match q.decl.callback with
   | none | some (_,[]) => []
@@ -39,7 +65,8 @@ def prepare (ctx : Context) (choose : Instr → Nat → Option Site)
     (q : CheckedProc) : Result Body := do
   let sites ← q.filterMapReachable choose
   let parallel ← ctx.workers.elim (pure []) fun _ => Parallel.requirements ctx.program q
-  let uses := initialUses ctx q ++ parallel ++ sites.flatMap (Site.uses q ctx.program)
+  let objects ← objectUses ctx q sites
+  let uses := initialUses ctx q ++ parallel ++ sites.flatMap (Site.uses q ctx.program) ++ objects
   let facts ← uses.mapM (reduce ctx q.decl.name)
   return ⟨facts.flatten,callbackCalls ctx q ++ sites.filterMap (Site.call q)⟩
 

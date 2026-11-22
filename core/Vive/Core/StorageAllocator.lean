@@ -1,6 +1,5 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
-import Vive.Analysis.Reachable
-import Vive.Core.IR.Declarations
+import Vive.Core.IR.StoredTypes
 
 namespace Vive.Core.StorageAllocator
 
@@ -22,11 +21,7 @@ def select (records : List Record) (types : List Ty) : List (Record × StorageAl
 def required (records : List Record) : List Ty → Result (List (Record × StorageAllocator)) :=
   let providers := records.filter (·.allocator.isSome)
   if providers.isEmpty then fun _ => pure [] else
-  let byName := Std.HashMap.ofList (records.map fun r => (r.name, r))
-  let children : Ty → Result (List Ty)
-    | .named n args => return (byName[n]?).toList.flatMap fun r => (r.fieldsAt args).map (·.ty)
-    | .array _ e | .buf e | .slots e | .compact e | .ref e | .slice e | .view _ e => return [e]
-    | _ => return []
-  fun roots => return select providers (← Analysis.Reachable.reachableFromRoots roots children)
+  let types := Ty.storedTypes records
+  fun roots => return select providers (← types roots)
 
 end Vive.Core.StorageAllocator

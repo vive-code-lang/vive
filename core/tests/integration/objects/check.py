@@ -18,6 +18,8 @@ def main():
         names = ['make', 'sample', 'lookup', 'roundtrip', 'reserve']
         pairs = [a for n in names for a in (n, 'vive_' + n)]
         subprocess.run([NATIVE, 'export-many', SOURCE, root, *pairs], check=True)
+        generic = HERE / 'generic.vive'
+        subprocess.run([NATIVE, 'export-many', generic, root, 'probe', 'vive_probe'], check=True)
         local = subprocess.check_output([NATIVE, 'export-local', SOURCE,
                                          'owners', 'vive_first', 'owners', 'vive_second'], text=True)
         (root / 'owners.c').write_text(local + """
@@ -35,8 +37,14 @@ bool through_owners(uint64_t x, uint64_t *out) {
             ref = json.loads(subprocess.check_output([VIVE, 'run', SOURCE, name, *inputs]))
             assert ref['result'] == expected, ref
         invalid = root / 'invalid.vive'
+        for old, new in [('cells<owner,i16>', 'cells<i16,owner>'),
+                         ('accepts<u8>', 'accepts<owner>'), ('visit<u16>', 'visit<owner>')]:
+            invalid.write_text(generic.read_text().replace(old, new))
+            error = subprocess.run([VIVE, 'check', invalid], capture_output=True, text=True)
+            assert error.returncode == 1 and "'owner' has no C object representation" in error.stderr, error.stderr
         for declaration in ['record R repr C item:owner', 'record R align 3 item:u16',
-                            'record R children:array<R,2>', 'type Bad = array<i16,0>']:
+                            'record R children:array<R,2>', 'type Bad = array<i16,0>',
+                            'record Cell<T> repr C x:T\nrecord R members:slots<Cell<owner>>']:
             invalid.write_text(declaration + '\n')
             assert subprocess.run([VIVE, 'check', invalid], capture_output=True).returncode == 1
     print('C layouts, typed entries, boxed values and sparse growth agree.')

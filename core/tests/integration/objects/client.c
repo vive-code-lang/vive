@@ -17,6 +17,7 @@ _Static_assert(offsetof(Packet, values) == offsetof(vv_obj_Packet, field_values)
 _Static_assert(offsetof(Packet, serial) == offsetof(vv_obj_Packet, field_serial), "serial offset");
 
 extern bool vive_roundtrip(int16_t, int16_t *);
+extern bool vive_probe(uint64_t, uint64_t *);
 extern bool through_owners(uint64_t, uint64_t *);
 extern bool vive_reserve(int16_t, uint64_t, int16_t *);
 
@@ -37,6 +38,7 @@ int main(void) {
     assert(!vive_lookup(rows, 2, 1, 0, &result) && result == 7);
     assert(!vive_make(32767, rows) && rows[0].field_serial == 12345678);
     uint64_t word;
+    assert(vive_probe(3, &word) && word == 3);
     assert(through_owners(19, &word) && word == 19);
     assert(vive_roundtrip(-13, &result) && result == -13);
     assert(vive_reserve(-21, 80, &result) && result == -21);

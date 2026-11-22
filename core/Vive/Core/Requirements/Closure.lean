@@ -140,11 +140,12 @@ theorem prepared_inputs (ok : prepare p choose q = .ok b)
   rw [scanned] at ok
   simp only [pure_bind, Except.bind, Bind.bind] at ok
   obtain ⟨extra,workersOk,rest⟩ := Result.bind_ok ok
+  obtain ⟨objects,_,rest⟩ := Result.bind_ok rest
   obtain ⟨rows,normalized,returned⟩ := Result.bind_ok rest
   obtain rfl := Except.ok.inj returned
   refine ⟨extra,workersOk,?_,rfl⟩
   intro use used
-  obtain ⟨fs,part,checked⟩ := mapM_member normalized used
+  obtain ⟨fs,part,checked⟩ := mapM_member normalized (List.mem_append_left objects used)
   exact ⟨fs,checked,fun f hf => List.mem_flatten.mpr ⟨fs,part,hf⟩⟩
 
 theorem prepared_uses (ok : prepare p choose q = .ok b)

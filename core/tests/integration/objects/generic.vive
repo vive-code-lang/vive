@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module generic;
+
+pub record Cell<T,Tag> repr C {
+  value:T;
+}
+
+fn reserve<T>(count:word) -> cap:word {
+  let data:buffer<T>;
+  buffer.init(data,count)?;
+  cap = data.capacity;
+  drop(data);
+}
+
+pub fn cells<Tag,T>(count:word) -> cap:word {
+  invoke reserve<Cell<T,Tag>>(count,cap)?;
+}
+
+pub fn accepts<T>(data:bytes) {
+  let first:view<T>;
+  view.open(first,data,0,1)?;
+}
+
+pub fn probe(count:word) -> cap:word {
+  invoke accepts<u8>("x")?;
+  invoke cells<owner,i16>(count,cap)?;
+}
+
+fn read<T>(state:ref<Cell<word,word>>, item:ref<T>) -> n:word = state.value;
+extern c noescape visit<T>(state:ref<Cell<word,word>>) -> n:word = visit_cell via read<T>;
+
+pub fn visit_one(state:ref<Cell<word,word>>) -> n:word {
+  invoke visit<u16>(state,n)?;
+}
