@@ -10,7 +10,15 @@ pub distance(a:Word,b:Word)->Word {
 }
 ```
 
-The same expression works in a logical frame. In a physical Core frame, write the destination first and the width last.
+The same expression works in a logical frame. When the interface uses the fixed integer `u64`, convert each packed input to `word` and convert the result back.
+
+```vive
+fn distance(a:u64,b:u64) -> score:u64
+  delta = lane.absdiff(word(a),word(b),8)
+  return u64(lane.reduce_add(delta,8))
+```
+
+In a physical Core frame, write the destination first and the width last.
 
 ```vive
 proc distance in a:word b:word out?:word ok = out err =
