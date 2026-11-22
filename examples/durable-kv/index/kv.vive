@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module index;
+import std.map as table;
+
+pub mobile record Row {
+  revision:word;
+  value:buffer<u8>;
+}
+
+pub mobile record Index {
+  rows:table.Map<PackedBytes,Row>;
+  sequence:word;
+}
+
+pub fn init() -> data:Index {
+  let rows:table.Map<PackedBytes,Row>;
+  invoke table.init(0,rows)?;
+  data = Index(move rows, 0);
+}
+
+// The result borrows the stored value. The caller can release the query
+// immediately and must finish reading the value before editing the index.
+pub fn get(data:ref<Index>, key:bytes) -> payload:ref<buffer<u8>>@data, revision:word {
+  rows = &data.rows;
+  invoke table.borrow_bytes(rows,key,row)?;
+  payload = &row.value;
+  revision = row.revision;
+}
+
+pub fn put(edit data:Index, key:bytes, src:bytes) -> revision:word {
+  next = data.sequence + 1;
+  invoke byte_buffer_copy(src,value)?;
+  let row:Row;
+  row = Row(next,move value);
+  invoke table.put_bytes<Row>(data.rows,key,row) else no_room;
+  with edit data { data.sequence = next; }
+  return next;
+no_room:
+  drop(row);
+  fail;
+}
+
+pub fn erase(edit data:Index, key:bytes) -> revision:word {
+  next = data.sequence + 1;
+  invoke table.take_bytes<Row>(data.rows,key,old)?;
+  drop(old);
+  with edit data { data.sequence = next; }
+  return next;
+}

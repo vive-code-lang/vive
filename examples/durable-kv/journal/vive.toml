@@ -1,0 +1,15 @@
+[package]
+name = "journal"
+version = "1"
+
+[[module]]
+name = "journal"
+surface = ["journal.vive"]
+
+[dependencies]
+std = {modules = ["os", "byte_copy"]}
+wire = {path = "../wire"}
+index = {path = "../index"}
+
+[native]
+trust = ["std@1/os.vive"]

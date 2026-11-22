@@ -1,0 +1,18 @@
+[package]
+name = "service"
+version = "1"
+
+[[module]]
+name = "service"
+surface = ["server.vive"]
+
+[dependencies]
+std = {modules = ["os", "sync", "byte_buffer", "format"]}
+journal = {path = "../journal"}
+wire = {path = "../wire"}
+
+[native]
+trust = ["std@1/os.vive", "std@1/sync.vive"]
+
+[bin]
+kv = "service.main"

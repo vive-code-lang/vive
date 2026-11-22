@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module journal;
+import index as db;
+import wire as codec;
+
+pub mobile record Store {
+  file:Stream;
+  table:db.Index;
+  failed:word;
+}
+
+// All callers of apply have validated the request and its key.
+fn apply(edit table:db.Index, packet:bytes, op:word, keys:word, values:word)
+    -> revision:word {
+  if op == 2 {
+    at = 16 +% keys;
+    invoke db.put(table,packet[16,keys],packet[at,values],revision)?;
+    return;
+  }
+  invoke db.erase(table,packet[16,keys],revision)?;
+}
+
+fn recover(edit file:Stream, edit table:db.Index, edit packet:mutbytes) {
+  offset = 0;
+  while 1 {
+    invoke os_read_full_at(file,packet,0,16,n,error)?;
+    if n == 0 { return; }
+    if n != 16 { break; }
+    invoke codec.journal_header(packet,op,k,v)?;
+    body = k +% v +% 4;
+    invoke os_read_full_at(file,packet,16,body,got,error)?;
+    if got != body { break; }
+    size = 16 +% body;
+    end = size -% 4;
+    invoke codec.verify(packet,end)?;
+    invoke codec.key_valid(packet[16,k])?;
+    invoke apply(table,packet,op,k,v,revision)?;
+    offset = offset + size;
+    drop n,op,k,v,got,revision;
+  }
+  // A short tail follows the last complete record. Complete but corrupt
+  // records have already taken the failure exit without changing the file.
+  invoke os_truncate(file,offset,error)?;
+  invoke os_seek(file,offset,0,pos,error)?;
+  invoke os_sync(file,error)?;
+}
+
+pub fn open(path:bytes, edit packet:mutbytes) -> store:Store {
+  invoke os_open(path,1,file,error)?;
+  invoke os_lock(file,error) else close;
+  invoke os_sync(file,error) else close;
+  invoke os_sync_parent(path,error) else close;
+  invoke db.init(table) else close;
+  if try invoke recover(file,table,packet) {
+    store = Store(move file,move table,0);
+    return;
+  }
+  drop(table);
+close:
+  invoke os_close(file,ignored) either;
+  fail;
+}
+
+pub fn close(take store:Store) {
+  unpack(store,file,table,failed);
+  drop(table);
+  invoke os_close(file,error)?;
+  guard !failed;
+}
+
+fn missing(edit response:mutbytes) -> size:word {
+  invoke codec.reply(response,1,0,0)?;
+  return 12;
+}
+
+fn lookup(table:ref<db.Index>, key:bytes, edit response:mutbytes) -> size:word {
+  if try invoke db.get(table,key,value,revision) {
+    n = value.len;
+    invoke codec.reply(response,0,n,revision)?;
+    invoke byte_copy_into(value,response[12,n])?;
+    return 12 +% n;
+  }
+  return missing(edit response)?;
+}
+
+// The guard covers both publication and sync. A failed write or fsync leaves
+// the store marked failed, so nobody can observe an undurable update.
+pub fn execute(edit store:Store, packet:bytes, op:word, keys:word, values:word,
+               edit response:mutbytes) -> size:word {
+  guard !store.failed;
+  if op == 1 {
+    invoke lookup(store.table,packet[16,keys],response,size)?;
+    return;
+  }
+  if try invoke apply(store.table,packet,op,keys,values,revision) {
+    with edit store { store.failed = 1; }
+    n = 20 +% keys +% values;
+    invoke os_write_all_at(store.file,packet,0,n,error)?;
+    invoke os_sync(store.file,error)?;
+    with edit store { store.failed = 0; }
+    invoke codec.reply(response,0,0,revision)?;
+    return 12;
+  }
+  guard op == 3;
+  return missing(edit response)?;
+}

@@ -1,0 +1,10 @@
+[package]
+name = "wire"
+version = "1"
+
+[[module]]
+name = "wire"
+surface = ["wire.vive"]
+
+[dependencies]
+std = {modules = ["crc32", "utf8", "byte_buffer"]}

@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module wire;
+
+// The longest journal record has two u16-sized fields plus 20 bytes of framing.
+pub fn packet() -> data:buffer<u8> {
+  invoke byte_buffer_zeroed(131090,data)?;
+}
+
+// Requests carry a version, operation, and two little-endian lengths.
+// Keep eight bytes free after the header for the journal's inverted header.
+pub fn decode(src:bytes) -> op:word, keys:word, values:word {
+  h = src.u64le[0]?;
+  guard (h & 0xffffff) == 0x014b56;
+  kind = (h >> 24) & 255;
+  k = (h >> 32) & 65535;
+  v = h >> 48;
+  guard kind >= 1, kind <= 4;
+  guard kind == 2 || v == 0;
+  guard kind != 4 || k == 0;
+  return kind, k, v;
+}
+
+pub fn key_valid(key:bytes) {
+  if try invoke utf8_validate(key,valid,error) { return; }
+  fail;
+}
+
+pub fn reply(edit dst:mutbytes, status:word, count:word, revision:word) {
+  dst.u16le[0] = status;
+  dst.u16le[2] = count;
+  dst.u64le[4] = revision;
+}
+
+fn checksum(src:bytes) -> sum:word {
+  crc = 0xffffffff;
+  invoke crc32_ieee_update(src,crc)?;
+  return crc ^ 0xffffffff;
+}
+
+pub fn seal(edit dst:mutbytes, size:word) {
+  h = dst.u64le[0]?;
+  dst.u64le[8] = h ^ 0xffffffffffffffff;
+  invoke checksum(dst[0,size],crc)?;
+  dst.u32le[size] = crc;
+}
+
+// Check both header words before trusting any length during replay.
+pub fn journal_header(src:bytes) -> op:word, keys:word, values:word {
+  a = src.u64le[0]?;
+  b = src.u64le[8]?;
+  guard (a ^ b) == 0xffffffffffffffff;
+  invoke decode(src,kind,k,v)?;
+  guard kind == 2 || kind == 3;
+  return kind,k,v;
+}
+
+pub fn verify(src:bytes, size:word) {
+  expected = src.u32le[size]?;
+  invoke checksum(src[0,size],crc)?;
+  guard expected == crc;
+}

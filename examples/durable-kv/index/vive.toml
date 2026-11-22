@@ -1,0 +1,10 @@
+[package]
+name = "index"
+version = "1"
+
+[[module]]
+name = "index"
+surface = ["kv.vive"]
+
+[dependencies]
+std = {modules = ["map", "byte_buffer"]}
