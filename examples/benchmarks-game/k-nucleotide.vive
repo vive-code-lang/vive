@@ -42,6 +42,15 @@ private fn frequency(counts:ref<Counts>, val key) -> count
     return
   return 0
 
+private record Sum
+
+private fn add_count(resident:ref<word>, edit proposal)
+  let current
+  dup current resident
+  proposal += current
+
+bind map_merge_values<Sum,word> add_count
+
 # One pass per reading frame. All overlapping k-mers enter the same
 # growing table, including the ones that aren't printed.
 private fn tally(edit counts:Counts, bases:bytes, k, frame)
@@ -51,9 +60,8 @@ private fn tally(edit counts:Counts, bases:bytes, k, frame)
     for j in 0..k
       digit = bases[at+j]?
       key = key * 4 + digit
-    count = frequency(&counts,key)?
-    count += 1
-    invoke map_put<word,word> counts key count ?
+    one = 1
+    invoke map_merge<Sum,word,word> counts key one ?
     at += k
 
 private fn histogram(bases:bytes, k) -> counts:Counts

@@ -8,7 +8,7 @@ private def slotsElem (d : OperandScope) (i : Nat) : Result Ty := do
   let .slots elem := slot.ty | throw s!"'{slot.name}' is not indexed storage"
   return elem
 
-def resolveSparseOp (d : OperandScope) (words : List String) : Result Op := do
+def resolveSparseOp (records : List Record) (d : OperandScope) (words : List String) : Result Op := do
   let i := d.index
   let w := d.word
   let dst := fun n => d.typed n .word
@@ -31,6 +31,17 @@ def resolveSparseOp (d : OperandScope) (words : List String) : Result Op := do
     return .borrowCell (← d.ref a elem) src (← w index)
   | ["slots.put", a, b, c] => let j ← i a; return .sput j (← w b) (← d.typed c (← slotsElem d j))
   | ["slots.take", a, b, c] => let j ← i a; return .stake j (← w b) (← d.typed c (← slotsElem d j))
+  | ["slots.exchange_field", a, index, field, item] =>
+    let table ← i a
+    let .named n args ← slotsElem d table | throw "expected indexed records"
+    let some r := findDecl? records Record.name n | throw s!"unknown record '{n}'"
+    unless r.canOpenFrom (some d.decl.origin) && !r.isHostOwned && r.cases.isEmpty do
+      throw s!"fields of '{n}' are not accessible here"
+    let some (f,k) := (r.fieldsAt args).zipIdx.find? (·.1.name == field)
+      | throw s!"unknown field '{field}' of '{n}'"
+    let value ← d.typed item f.ty
+    if table == value then throw "a slot field exchange needs a separate value"
+    return .exchangeField table (← w index) k value
   | ["slots.release_empty", a] => return .releaseEmpty (← indexed a)
   | ["slots.rotate", table, first, cut, stop] =>
     return .srotate (← indexed table) (← w first) (← w cut) (← w stop)

@@ -103,6 +103,7 @@ namespace Vive.Core
   | .capacity d a => return .capacity (← s .write d) (← s .read a)
   | .cellNew a e => return .cellNew (← s .write a) (← s .take e)
   | .cellTake a e => return .cellTake (← s .take a) (← s .write e)
+  | .exchangeField a i f e => return .exchangeField (← s .update a) (← w i) f (← s .update e)
   | .put a e => return .put (← s .update a) (← s .take e)
   | .take a e => return .take (← s .update a) (← s .write e)
   | .exchange a i e => return .exchange (← s .update a) (← w i) (← s .update e)

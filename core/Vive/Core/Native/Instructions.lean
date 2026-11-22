@@ -448,6 +448,10 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
     let elem ← e.typeAt item
     let get := e.layout.transfer elem (r item) (e.layout.typedCell elem (r i) "0")
     return success (get ++ " " ++ e.layout.cellFree elem (r i ++ ".data"))
+  | .exchangeField i index field item =>
+    let slot := e.layout.typedCell (← elemType e i) (r i) (a index)
+    let test := (← slotFn i "has") ++ "(&" ++ r i ++ ", " ++ a index ++ ")"
+    return guarded test (← e.layout.exchange e.graph (← e.typeAt item) (slot ++ ".f" ++ toString field) (r item))
   | .init i n | .reserve i n =>
     let args := "(&" ++ r i ++ ", " ++ a n
     if (← e.typeAt i) == .owner then

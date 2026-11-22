@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../std/box.vive
+import ../../../std/owned_hash_map.vive
 places: word
 
 # The empty alternative comes last. The first field of Link is a scalar,
@@ -54,3 +55,30 @@ fn fan() -> count
   discard:
   drop item
   fail
+
+private record Combine
+
+private fn combine(old:ref<word>, edit proposal)
+  let previous
+  dup previous old
+  proposal += previous
+
+bind map_merge_values<Combine,word> combine
+
+fn update(first, delta) -> total
+  invoke map_init<word,word> table 0 ?
+  on fail drop(table)
+  key = 7
+  initial = first
+  invoke map_merge<Combine,word,word> table key initial ?
+  key = 7
+  proposal = delta
+  if try invoke map_merge<Combine,word,word>(table,key,proposal)
+    key = 7
+  else
+    guard proposal == delta
+  view = &table
+  query = &key
+  invoke map_get<word,word> view query found ?
+  dup total found
+  drop table

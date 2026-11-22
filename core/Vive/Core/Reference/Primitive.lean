@@ -748,6 +748,14 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let v ← liveAt slots elem
     let table := Value.indexed (n+1) (cells.set! i v)
     return ⟨true, (slots.set! elem none).set! arr table, mem⟩
+  | .exchangeField arr index field elem => do
+    let (n, cells) ← readIndexed slots arr
+    let i := (← readArg slots index).toNat
+    let some (.record fields) := cells[i]?.join | return ⟨false, slots, mem⟩
+    let old := fields[field]!
+    let pair := Value.record (fields.set field (← liveAt slots elem))
+    let table := Value.indexed n (cells.set! i pair)
+    return ⟨true, (slots.set! arr table).set! elem old, mem⟩
   | .stake arr index elem => do
     let (n, cells) ← readIndexed slots arr
     let i := (← readArg slots index).toNat

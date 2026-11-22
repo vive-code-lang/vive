@@ -87,7 +87,7 @@ private def resolveScalar (d : OperandScope) (name dst : String) (args : List St
   return .scalar i instr
 
 private def resolveStorageOp (records : List Record) (d : OperandScope) (words : List String) : Result Op := do
-  if (words.headD "").startsWith "slots." then return ← resolveSparseOp d words
+  if (words.headD "").startsWith "slots." then return ← resolveSparseOp records d words
   let op ← resolveBufferOp d words
   if let some (dst,properties) := Requirements.bulkUses op then
     let elem ← bufferElem d dst

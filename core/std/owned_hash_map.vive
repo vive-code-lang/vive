@@ -185,36 +185,44 @@ private fn insert_at<K,V> edit cells edit mask pos take hash take key take value
   refused:
   fail
 
-# Replacement keeps the resident key. A duplicate insertion keeps the whole
-# resident pair. Only a refused growth returns the incoming pair to the caller.
 namespace
 
-private fn hm_write<K,V> edit map take key take value, replace -> inserted ! key value
-  let hash pos tag, bucket:HmBucket<K,V>, resident:K, old:V
+# On an occupied key the policy borrows the resident value and edits the
+# proposal. Refusal returns the key and current proposal without changing
+# the map. A missing key inserts the proposal directly.
+method map_merge_values<P,V> in resident:ref<V> proposal:V ok = err =
+
+fn map_merge<P,K,V> edit map take key take value ! key value
+  let hash pos, bucket:ref<HmBucket<K,V>>
   with edit map as ..
     if try hm_probe(..)
-      if replace == 0
-        drop(value)
-      else
-        slots.take cells pos bucket ?
-        unpack bucket tag resident old
-        drop(old)
-        pack bucket tag resident value
-        # The successful take above left this exact cell vacant.
-        retry
-          slots.put cells pos bucket or retry
-      drop(key)
+      slots.borrow bucket cells pos ?
+      old = &bucket.value
+      invoke map_merge_values<P,V> old value ?
+      drop old, bucket
+      slots.exchange_field cells pos value value ?
+      drop value, key
+      return
+    hm_insert_at .. ?
+
+private record ReplaceValue
+
+private fn replace_value<V>(resident:ref<V>, edit proposal:V)
+  return
+
+bind map_merge_values<ReplaceValue,_> replace_value
+
+fn map_put<K,V> edit map take key take value ! key value
+  invoke map_merge<ReplaceValue,K,V> map key value ?
+
+fn map_insert<K,V> edit map take key take value -> inserted ! key value
+  let hash pos
+  with edit map as ..
+    if try hm_probe(..)
+      drop value, key
       return 0
     hm_insert_at .. ?
     return 1
-
-fn map_put<K,V> edit map take key take value ! key value
-  mode = 1
-  hm_write .. mode inserted ?
-
-fn map_insert<K,V> edit map take key take value -> inserted ! key value
-  mode = 0
-  hm_write .. mode inserted ?
 
 # After deletion, shift a resident into the hole only when it crossed the hole
 # while probing from home. Both distances wrap around the power-of-two table.
