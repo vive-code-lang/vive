@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.339 / contract 351<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/376eccd5a19bb69f4d82ddc63f15bd08164c4142">376eccd</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.340 / contract 352<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/d0ec409937ffc2cfe3e7e001c408c73b30db6770">d0ec409</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -2211,6 +2211,15 @@ expected Core refusals, raw output/free/liveness observations and sanitizer chec
 separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-library-044">S-LIBRARY-044</a> maps provider
+backed search queries to existing <code>lower_bound</code>, <code>upper_bound</code> and
+<code>binary_search</code> span procedures through private named-sum prototypes (the
+std.utf8 pattern). lower and upper are single-exit total queries over
+readonly spans with retained data and key formals; binary_search publishes
+the position on both edges, and the flat Search outcome preserves the
+insertion index on its reachable Err edge. The S-MODULE-011 provider-leaf extension admits the shared
+module in composed client graphs; the sorted unsigned span precondition and
+span-relative indices are unchanged.</p>
 <p>Surface <a href="../../surface/spec/SPEC.html#s-library-043">S-LIBRARY-043</a> maps checked
 hashmap entry procedures to existing <code>map_remove_entry[word,word]</code> and
 <code>map_take_entry[word,word]</code> through the flat Removal named outcome. Its
@@ -6902,6 +6911,9 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 <td><a href="../../surface/tests/stdlib/hashmap-remove-entry/application.vive">surface/tests/stdlib/hashmap-remove-entry/application.vive</a></td>
 </tr>
 <tr>
+<td><a href="../../surface/tests/stdlib/search-provider/application.vive">surface/tests/stdlib/search-provider/application.vive</a></td>
+</tr>
+<tr>
 <td><a href="../../surface/tests/stdlib/hashmap/WordPropertyTransport.lean">surface/tests/stdlib/hashmap/WordPropertyTransport.lean</a></td>
 </tr>
 </tbody>
@@ -7275,13 +7287,15 @@ frames and readonly adapters. Shared diamonds and domain-only dependencies add
 no Core operation, source grammar, word/view ABI or native theorem. Bound-Core,
 resource/host and forwarding graphs retain their separately admitted profiles.</p>
 <p>Surface S-MODULE-011 extends Source-only readonly Words helper-window composition
-to complete rooted module graphs. Source revalidates original/Linked inventory,
+to complete rooted module graphs, and its S-LIBRARY-044 provider-leaf extension
+admits one import-free provider-owning library with private readonly-words
+prototypes in composed graphs. Source revalidates original/Linked inventory,
 visibility, exact view modes and graph budgets. Existing span frames preserve
 relative windows, parent restoration and trap cleanup; Core source, operations,
 ABI and reviewed lock are unchanged. Bound-provider/forwarding profiles retain
 their separate restrictions. Surface S-ITER-003 composes ordinary count loops with
-readonly Words only in complete owner-free all-Source graphs or standalone
-modules. The same span loads, exact conversions, guarded branches and child-frame
+readonly Words in complete owner-free all-Source graphs, standalone modules, or
+graphs admitted through the provider-leaf extension. The same span loads, exact conversions, guarded branches and child-frame
 restoration apply; counts do not imply a span-length bound. No Core source,
 operation, ABI or review-lock change and no native correspondence proof follow.</p>
 <p>Surface S-RECORD-004 composes standalone scalar/Bool-leaf record snapshots with
@@ -7688,5 +7702,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 376eccd5a19bb69f4d82ddc63f15bd08164c4142 -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: d0ec409937ffc2cfe3e7e001c408c73b30db6770 -->
 </body></html>
