@@ -48,3 +48,7 @@ ready:
 refused:
   return ok;
 }
+
+proc rotate(val x:word, out?:word) ok(=, out) err(=) {
+  return ok(out = (x <<% 65) | (x >>% 127));
+}

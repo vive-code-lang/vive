@@ -180,6 +180,7 @@ def main():
         caller.write_text('import frame_places.vive\n'
                           'proc client in val x:word out?:word ok = out err =\n'
                           '  call tagged x out ?\n  return ok\nend\n')
+        run_cases(frame, 'rotate', work, [(1, 2), (1 << 63, 1)])
         run_cases(frame, 'tagged', work)
         run_cases(frame, 'observed', work, [(0, 0), (4, 6), (2**64 - 1, 2**64 - 1)])
         run_cases(caller, 'client', work)

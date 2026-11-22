@@ -374,24 +374,9 @@ private def placeCalls (tokens : Array Token) : Array Token := Id.run do
     copied := j
   return if copied == 0 then tokens else result ++ tokens.extract copied tokens.size
 
-private def operators (tokens : Array Token) : Array Token := Id.run do
-  let mut out := #[]
-  let mut i := 0
-  while i < tokens.size do
-    let t := tokens[i]!
-    let next := tokens[i+1]?
-    if ["<<",">>"].contains t.text && next.any (fun u => u.text == "%" && u.line == t.line && u.column == t.column+2) then
-      out := out.push {t with text := t.text ++ "%"}
-      i := i+2
-    else
-      out := out.push t
-      i := i+1
-  return out
-
 private def transfers := ["return","fail","goto","break","continue"]
 
-private def layout (path : String) (input : Array Token) : Except String (Array Token) := do
-  let tokens := operators input
+private def layout (path : String) (tokens : Array Token) : Except String (Array Token) := do
   let mut result := #[tokens[0]!.toSite.token "{"]
   let mut levels := [tokens[0]!.column]
   let mut i := 0

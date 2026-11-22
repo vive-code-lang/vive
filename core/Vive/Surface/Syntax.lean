@@ -169,7 +169,10 @@ private partial def scanTokens (source path : String) (physical : Bool)
         else
           let (one,more) := symbols[b.toNat]?.getD ("",[])
           match more.find? (·.1 == byteAt source next) with
-          | some (_,two) => (next+1,two)
+          | some (_,two) =>
+            if (two == "<<" || two == ">>") && byteAt source (next+1) == ascii '%' then
+              (next+2,if two == "<<" then "<<%" else ">>%")
+            else (next+1,two)
           | none => (next,one)
       if spelling.isEmpty then failAt path site "S_SYNTAX" s!"unexpected character '{source.get ⟨pos⟩}'"
       else scanTokens source path physical stop line (column+(stop-pos)) (out.push (site.token spelling))
