@@ -2553,6 +2553,17 @@ separate. Complete checked graph admission remains required; neither Source plan
 metadata nor native callbacks alone prove general lifetime/native refinement.
 No Core operation/checker/IR, generic owning loan or public native Cell ABI is added.
 
+Surface [S-LIBRARY-043](../../surface/spec/SPEC.md#s-library-043) maps checked
+hashmap entry procedures to existing `map_remove_entry[word,word]` and
+`map_take_entry[word,word]` through the flat Removal named outcome. Its
+checked frames retain the editable map on both ordinary exits; the Ok edge
+publishes two fresh words in formal order and refusal reconstructs the
+declared singleton. remove_entry adapts one copied scalar onto one loan-free
+retained ref<word> formal through the checked word-reference adapter, whose
+reference and home close on both edges before any Source arm; take_entry
+binds through the plain word path. Guard ordering and refusal-time retention
+use the existing Core implementation and calling convention.
+
 Surface [S-LIBRARY-042](../../surface/spec/SPEC.md#s-library-042) maps provider
 backed bytes comparison to existing `byte_equal` and `byte_compare` through
 private named-sum prototypes (the std.utf8 pattern). Both Core procedures are
