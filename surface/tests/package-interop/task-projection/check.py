@@ -28,28 +28,32 @@ def identity(path):
 def replay(out, *, qualify=True):
     def git(*args):
         return subprocess.check_output(['git', *args], cwd=ROOT, text=True).strip()
-    revision = git('rev-parse', 'HEAD')
+    # Release qualification verifies the frozen Git inputs. The ordinary runner
+    # can also exercise the same cases from a source distribution.
+    revision = git('rev-parse', 'HEAD') if qualify or (ROOT/'.git').exists() else None
     if qualify:
         require(not git('status', '--porcelain', '--untracked-files=no'), 'qualification requires clean tracked sources')
-    for name in ('api.vive', 'policy.vive', 'vive.toml', 'CASES.json'):
-        require((HERE/name).read_bytes() == subprocess.check_output(
-            ['git', 'show', FREEZE+':'+str((HERE/name).relative_to(ROOT))], cwd=ROOT), 'frozen fixture changed')
+    if revision:
+        for name in ('api.vive', 'policy.vive', 'vive.toml', 'CASES.json'):
+            require((HERE/name).read_bytes() == subprocess.check_output(
+                ['git', 'show', FREEZE+':'+str((HERE/name).relative_to(ROOT))], cwd=ROOT), 'frozen fixture changed')
     out.mkdir(parents=True, exist_ok=False)
     packet = json.loads((HERE/'CASES.json').read_text())
-    report = dict(status='running', revision=revision, freeze=FREEZE,
+    report = dict(status='running', revision=revision, freeze=FREEZE if revision else None,
                   commands=[], observations=[], retired=[],
                   limits='Three manual histories repeated in Reference and pointer-native. No SDK, EAGAIN/event counts, Core purity waiver or native/performance theorem.')
     def save():
         (out/'report.json').write_text(json.dumps(report, indent=2)+'\n')
     tools = [Path(os.environ.get('VIVE_PACKAGE_CORE', ROOT/'core/.lake/build/bin/packageCore')).resolve()]
-    before = [identity(p) for p in tools]
+    before = [identity(p) for p in tools] if qualify else []
     def stamps():
         return [(s.st_dev, s.st_ino, s.st_size, s.st_mtime_ns, s.st_ctime_ns)
                 for s in (p.stat() for p in tools)]
     initial_stamps = stamps()
     report['tools_before'] = before
     def guard():
-        require(git('rev-parse', 'HEAD') == revision, 'HEAD changed')
+        if revision:
+            require(git('rev-parse', 'HEAD') == revision, 'HEAD changed')
         require(stamps() == initial_stamps, 'Core executable changed')
         if qualify:
             require(not git('status', '--porcelain', '--untracked-files=no'), 'tracked sources changed')
@@ -88,7 +92,7 @@ def replay(out, *, qualify=True):
                     native_ok == expected['Core_ok'] and [a.value, b.value] == expected['pointer_words'],
                     'manual outcome mismatch: '+row['id'])
         guard()
-        after = [identity(p) for p in tools]
+        after = [identity(p) for p in tools] if qualify else []
         require(after == before, 'Core executable bytes changed')
         report.update(status='passed', counts=dict(manual=3, Reference=3, pointer_native=3), tools_after=after)
         code = 0
