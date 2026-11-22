@@ -1,15 +1,26 @@
 # Core libraries
 
-The stdlib is authored in Surface. Its procedures use the same physical frames, Core checker and native workers as their callers. Import the source files relative to your program. Start with the guide for the task at hand:
+The standard library is written in Surface and uses the same Core checker and native workers as application code. A standalone Core file can import source by relative path. In a [package](../design/packages.md), select the installed modules in `vive.toml`. For example, a program using files and shared tasks can declare the following.
 
-- [Files, paths, TCP, clocks, arguments and processes](os.md) on Linux and macOS.
-- [Decimal formatting, JSON strings and binary frames](serialization.md).
-- [Numeric, byte and text primitives](primitives.md): bit streams, checksums, numeric conversions, row layouts and byte operations.
-- [Owned vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), and [B-trees](btree.md): public operations, ownership and refusal behavior.
-- [Borrowed iteration](borrowed-iteration.md): iterator custody and ranges.
-- [Word collections](word-collections.md): frame-based unsigned-word containers, calling conventions and costs.
-- [Scoped tasks and synchronization](sync.md) covers shared owners, cancellation and sequentially consistent atomics.
-- [Resource libraries](resource.md): named imports, capabilities and resource phases.
+```toml
+[dependencies]
+std = { modules = ["map", "format", "os", "sync"] }
+
+[native]
+trust = ["std@1/os.vive", "std@1/sync.vive"]
+```
+
+The root host grants native authority. A library dependency cannot grant it. For value functions with built-in `Bytes` and `Words` inputs, see the [Surface standard modules](../../surface/std/README.md).
+
+| Task | Library or guide |
+| --- | --- |
+| Store owned entries and borrow fields | [Generic maps](map.md), [owned vectors](owned-vector.md), [deques and hash collections](owned-collections.md), [linked lists](linked-list.md), [B-trees](btree.md), [borrowed iteration](borrowed-iteration.md) |
+| Define a reusable operation | [Associated types, callable state and dispatch](accumulate.md) |
+| Choose storage and inspect layout | [Fixed integers and ranges](../tests/integration/integers/README.md), [arrays and boxes](../tests/integration/objects/README.md), [object views](../tests/integration/object_views/README.md), [allocators](../tests/integration/allocators/README.md) |
+| Run concurrent work | [Scoped tasks, cancellation, shared owners and atomics](sync.md) |
+| Use the host | [Files, paths, TCP, clocks, arguments and processes](os.md) |
+| Process data | [Decimal formatting, JSON strings and binary frames](serialization.md), [packed words](packed-words.md), [numeric, byte and text primitives](primitives.md), [word collections](word-collections.md) |
+| Use a protocol | [Resource libraries](resource.md) |
 
 Resource libraries use named imports. `channel` supplies FIFO endpoints, `publication` supplies a writer/reader protocol, and `transaction` supplies settlement and reconciliation. Their operation types and implementations live in the linked library package. See the [source-level capabilities](../examples/README.md#resource-libraries), [operation resolvers](../Vive/Std/Primitives.lean), [native adapters](../Vive/Std/Native.lean) and [C runtime](../runtime/).
 

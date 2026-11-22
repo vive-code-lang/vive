@@ -1,10 +1,8 @@
-# Vive verified systems core
+# Vive Core
 
-Core checks linked Vive procedures, executes their checked graph, and generates native workers. Start with the commands below. For compiler internals, read [DESIGN.md](DESIGN.md); for library APIs, use [checked declarations](design/checked-declarations.md) and [packages](design/packages.md). The [optimizer guide](tools/optimizer.md) covers inspection and replay.
+Core checks the places a procedure owns or borrows on entry, success and refusal. Surface lowers into the same procedure graph. Reference executes the checked graph, and the native backend emits C from its optimizer plan. The scheduler theorem covers its modeled machine. Native C, host providers and the OS have separate [trust boundaries](DESIGN.md#implementation-boundary).
 
-Procedures declare entry and success/failure occupancy, loans and grants. Core admission produces checked SSA; the reference interpreter executes that graph and native C consumes its optimizer plan. The scheduler theorem covers its modeled machine, not arbitrary generated C, LLVM, the OS or hardware. See [the proof boundary](DESIGN.md#implementation-boundary).
-
-Core includes checked [word collections](std/word-collections.md), [generic owning collections](std/owned-collections.md), [resources](std/resource.md) and [read spans](examples/read-span.vive). Surface remains a separate frontend that supplies checked Core. The [compiler-scaling qualification](../benchmarks/results/2026-11-14-linear-compiler/README.md) covers finite workloads; general source-linear memory remains open.
+Use the [package guide](design/packages.md) to build an application or library and the [standard library](std/README.md) to find a checked operation. The [durable key-value server](../examples/durable-kv/README.md) combines file and network I/O with joined workers and a generic map. See [CPU targets and compatibility](../docs/spec/CPU.md) before shipping native interfaces.
 
 ## Try it
 
@@ -27,6 +25,8 @@ Use the [native manual](tools/native.md) to compile standalone programs, export 
 The file loader accepts complete Surface modules and `surface {` bodies alongside ordinary Core procedures. The Surface CLI and the package driver use the same Lean body parser, elaborator and lowerer. A framed body keeps its declared Core places. All three routes enter the Core checker and native emitter. [File procedure reference](spec/SPEC.md#file-authored-procedures) · [Surface entry points](../surface/BUILDING.md#choose-the-entry-point)
 
 Run `./dev check source packages tooling differential` to share one compiler build across frontend, separate compilation, debugger, editor and differential tests. Choose any subset for faster iteration. Run `./dev check differential` from the repository root for [seeded differential testing](tests/integration/differential/README.md) across Reference, optimized native workers and a C provider. For breakpoints, stack traces, profiling and sanitizer reports, see [native debugging](design/debugging.md). For checked navigation, completion and body edits, see the [language server](../editors/vive/README.md).
+
+The [checked declarations](design/checked-declarations.md) describe types, permissions and loan origins at each boundary. For implementation and specific measurements, see [compiler design](DESIGN.md), the [optimizer guide](tools/optimizer.md) and the [compiler-scaling study](../benchmarks/results/2026-11-14-linear-compiler/README.md).
 
 ### Native code generation and handwritten instructions
 

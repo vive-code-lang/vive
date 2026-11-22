@@ -1,6 +1,6 @@
 # Vive Surface
 
-Surface is Vive's higher-level source language and frontend, owned by Shahzad's team. It checks and lowers its supported development profiles through Core, the lower-level language and systems layer owned by Jeff's team. The root `./vive` numeric prototype remains separate. Broader S0 and production syntax are still candidates.
+Surface lowers value functions and typed procedures into checked Core. Use a value function for a calculation or a named outcome. Use `fn` when a caller needs to lend, edit, consume or receive several places. Both forms work in source modules and packages. Shahzad's team owns Surface and Jeff's team owns Core.
 
 ## Start here
 
@@ -15,7 +15,16 @@ The build driver uses Python 3.11+ and the [pinned Lean toolchain](../core/READM
 /tmp/vive-sum
 ```
 
-The example returns 210. The CLI runs the compiled Lean frontend from `core/.lake/build/bin/surfaceCompiler`. These examples bind the input during emission. `build` also uses a system C compiler. For runtime inputs, callable libraries, generated headers and provider integration, use the [build and export guide](BUILDING.md). Consult the [implemented profile](spec/SPEC.md#implemented-scalar-development-profile) before using other S0 examples.
+The example returns 210. The CLI runs the compiled Lean frontend from `core/.lake/build/bin/surfaceCompiler`. These examples bind the input during emission. `build` also uses a system C compiler. For runtime inputs and native callable libraries, see the [build and export guide](BUILDING.md).
+
+For a complete application, build the [durable key-value server](../examples/durable-kv/README.md).
+
+```sh
+./vive check examples/durable-kv/service
+./vive build examples/durable-kv/service --bin kv -o /tmp/kv
+```
+
+The guide includes a client and explains how to stop the server. With a project directory the root `./vive` runs the [package commands](../core/design/packages.md). With a standalone file the root launcher selects the separate numeric prototype. See the [CPU profiles](spec/SPEC.md#typed-cpu-programs) for the implemented language and [compatibility policy](../docs/spec/CPU.md) for target support.
 
 ## Find how to call a procedure
 
@@ -47,7 +56,8 @@ The query reads headers before lowering indented procedure bodies, so you can us
 | Find current work, qualified evidence and the next step | [Resume checkpoint](STATE.md), [machine checkpoint](PROGRESS.json), [plan](PLAN.md) |
 | Look up language rules | [Surface specification](spec/SPEC.md), [HTML edition](spec/SPEC.html), [paired-spec maintenance](../docs/spec/README.md) |
 | Lower, export or call native code | [Build and export](BUILDING.md), [Core interface](CORE_INTERFACE.md), [shared scalar calls](CALL_SHARING.md) |
-| Make a checked source edit or retrieve context | [Checked editing](EDITING.md) |
+| Choose a library | [Value modules](std/README.md), [typed libraries](../core/std/README.md) |
+| Make a checked source edit or debug native code | [Checked editing](EDITING.md), [language server](../editors/vive/README.md), [debugging](../core/design/debugging.md) |
 | Run independent behavior and native integration checks | [Testing](TESTING.md) |
 | Review feature and resource coverage | [Features](FEATURES.md), [resource protocols](RESOURCES.md), [syntax lessons](SYNTAX.md) |
 | Understand design choices and measurements | [Decisions](DECISIONS.md), [research map](RESEARCH.md), [token efficiency](TOKENS.md) |

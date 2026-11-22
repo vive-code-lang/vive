@@ -36,11 +36,11 @@ The example sums the integers from 1 to its input. To run it or build a native e
 
 ## Built so far
 
-- **Surface** checks numeric domains, local inference, structured control flow and copyable records and outcomes within its supported profiles.
-- **Core** checks procedures and ownership, runs a reference interpreter and compiles checked SSA to native C. Rust callers can use generated bindings.
-- **Cross-layer tests** take Surface source through Core admission and compare reference and native behavior.
+- **Surface** supports numeric domains, fixed-width arithmetic, generic records and variants, interfaces, closures and borrowed results.
+- **Core** checks ownership and procedure contracts, runs a reference interpreter and optimizes one checked representation. Clang compiles the generated C. Rust callers can use generated bindings.
+- **Projects** can mix Surface and Core and build executables, libraries and tests. Try the [four-package key-value server](examples/durable-kv/README.md) for sockets, concurrent workers and crash recovery.
 
-Vive is experimental. The full language and production compiler are still in development.
+Vive is experimental. See the [target and compatibility guide](docs/spec/CPU.md) for supported configurations and current limits.
 
 ## For the curious
 

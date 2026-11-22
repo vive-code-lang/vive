@@ -1,9 +1,8 @@
 # Surface standard modules
 
-Import these modules through ordinary Surface source. Check an application with `./surface/vive check PATH` from the repository root; inspect its public contracts with `./surface/vive api PATH`. Consult each module’s source for its exact signature and supported profile.
+Use [`std.map`](../../core/std/map.md) for generic keys and values, borrowed fields, iteration and draining. Select `std = { modules = ["map"] }` under `[dependencies]` in a package and write `import std.map as table;`. The [typed library index](../../core/std/README.md) also covers tasks, OS operations, codecs, fixed integers and C layouts.
 
-These are maintained ordinary Surface programs. They use the same checking,
-module visibility, capabilities and Core lowering as application code.
+The modules below expose value-function contracts. `std.hashmap` specializes in word keys and values. A module with checked provider declarations needs the corresponding Core library, including when a caller uses only a subset of the operations. From the repository root use `./surface/vive check PATH` to check source and `./surface/vive api PATH` to inspect public contracts.
 
 | Module | Public contracts | Operations |
 | --- | --- | --- |
@@ -16,7 +15,7 @@ module visibility, capabilities and Core lowering as application code.
 | [std.order](order.vive) | Exact caller numeric T; intrinsic Bool predicates | `min`, `max`, `same`, `less`, inclusive `within` |
 | [std.vector](vector.vive) | Full-word `Count`/`Value`, opaque `Vector`, explicit outcomes | Owned word-vector construction, length/capacity queries, transfer and splitting, `swap`/`clear`/`truncate` edits with the backing retained |
 | [std.deque](deque.vive) | Full-word `Count`/`Value`, opaque `Deque`, explicit outcomes | Push/pop at either end, retained length/capacity queries, `reserve`/`reserve_exact` rehash with the identical ring preserved on refusal, `swap`/`remove`/`insert` and `swap_remove_front`/`swap_remove_back` edits in logical order, `rotate`/`make_contiguous`/`truncate`/`clear` ring operations, and release, copied `get` |
-| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `upsert`, `contains`, `is_empty`, `reserve`, `shrink_to`, `shrink_to_fit`, `clear`, `release` |
+| [std.hashmap](hashmap.vive) | `Map`, `Key`, `Value`, `Inserted`, `Removal`, explicit view/edit/take Map | `init`, `len`, usable `capacity`, `insert`, `get`, `remove`, `remove_entry`, `take_entry`, `upsert`, `contains`, `is_empty`, `reserve`, `shrink_to`, `shrink_to_fit`, `clear`, `release` |
 
 `fill` replaces every selected byte and returns the selected length. `reverse`
 reverses the selected bytes and returns that length. Empty inputs return zero;
@@ -35,38 +34,15 @@ pub flip(edit input:Bytes,first:bytes.Count,last:bytes.Count)->bytes.Count {
 }
 ```
 
-The current resolver starts at the entry file's directory. Explicitly copy
-`std/bytes.vive` under that directory and retain it with your project:
+Place the example in `example.vive` and copy the value module under the entry directory. Use Lake from the pinned Core toolchain.
 
 ```sh
 mkdir -p /path/to/project/std
 cp surface/std/bytes.vive /path/to/project/std/bytes.vive
-./surface/vive check /path/to/project/example.vive \
-  --core-library core/std/byte_order.vive --core-query compiled \
-  --lake /home/s/.elan/bin/lake
+./surface/vive check /path/to/project/example.vive --core-library core/std/byte_order.vive --core-query compiled
 ```
 
-`equal(view left,right)` reports whether two byte windows hold identical
-bytes, and `compare(view left,right)` returns the unsigned lexicographic order
-code (0 less, 1 equal, 2 greater; unequal lengths never compare equal). Both
-are provider-backed: checking any module that imports `std.bytes` now requires
-
-```sh
---core-library core/std/byte_order.vive --core-query compiled
-```
-
-(plus a pinned Lake). Projects that vendor `std/bytes.vive` and only use
-`fill`/`reverse` must still supply the provider, because the private
-prototypes are checked even when unused. The bounded module graph admits one
-import-free provider-owning library whose externals are private readonly-byte
-prototypes; see the [comparison qualification](../tests/stdlib/bytes-comparison/QUALIFIED.md).
-
-This is a bounded development module, with explicit vendoring rather than an
-implicit search path or package manager. Ordinary Source byte/value modules
-compose through the [bounded module graph](../tests/libraries/byte-module-dag/README.md);
-bound-Core and forwarding libraries retain their separate profiles. Count uses the existing unsigned
-word transport; it is not a new default numeric type. Readonly arguments gain
-no edit authority. Include the module source in later authoring/deployment costs.
+The public `equal` and `compare` calls borrow both inputs. Equality compares length and contents. Lexicographic comparison returns 0 for less, 1 for equal and 2 for greater. The checker validates their private provider declarations even if the application calls only `fill` or `reverse`. The provider does not grant edit authority to a read-only input. See the [comparison cases](../tests/stdlib/bytes-comparison/QUALIFIED.md).
 
 [Independent qualification](../tests/stdlib/bytes/README.md) records the frozen
 answers, exact module bytes, normal tools and actual Core/Reference/native scope.
