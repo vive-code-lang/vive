@@ -109,7 +109,7 @@ def edit_poll_interval(sources):
     changed = []
     for path in sources:
         old = path.read_text()
-        new = re.sub(r"(\b(?:poll|os_wait_readable|os_accept_timeout)\([^\n]*?\b)100\b", r"\g<1>101", old)
+        new = re.sub(r"(\b(?:poll|os_wait_readable)\([^\n]*?\b)100\b", r"\g<1>101", old)
         if new != old:
             changed.append(path.name)
             path.write_text(new)
