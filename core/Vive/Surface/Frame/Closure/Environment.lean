@@ -105,7 +105,7 @@ def construct (e : Environment) (t : Token) (site : Source.Line) (target : Strin
       emit t.toSite ["dup",copy,c.actual]
       pure copy
     fields := fields.push field
-  let record := ["private","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
+  let record := ["private","mobile","record",e.receiver] ++ captures.map fun c => c.name ++ ":" ++ c.ty
   let adapter := e.adapter site target captures
   let bind := Interface.binding site e.method e.arguments adapter.procedure.get!.name
   let key := e.call.memberKey e.receiver

@@ -2,7 +2,6 @@
 import ../../tasks.vive
 
 mobile resource Request id:word
-record Sibling wait:word
 places: word
 
 private fn primary(take job:Request, edit token:Cancellation) -> value:Request ! error:Request
@@ -12,32 +11,23 @@ private fn primary(take job:Request, edit token:Cancellation) -> value:Request !
     fail
   pack value id
 
-private fn secondary(take task:Sibling, edit token:Cancellation) -> value:word ! error:word
-  unpack task wait
-  while wait
-    if try cancel_check(token)
-      continue
-    fail 41
-  return 19
-
 impl Task for Request
   type Value = Request
   type Error = Request
   run = primary
 
-impl Task for Sibling
-  type Value = word
-  type Error = word
-  run = secondary
-
 fn pair(success) -> count
-  let left:Request, right:Sibling, n
+  let left:Request, n
   let a:TaskResult<Request,Request>, b:TaskResult<word,word>
   cancel_new token ?
   id = success
-  wait = success == 0
   pack left id
-  pack right wait
+  let right:Task<word,word> = fn
+    while success == 0
+      if try cancel_check(token)
+        continue
+      fail 41
+    return 19
   if try task_pair(token, left, right, a, b)
     match(a, Finished, left, ->, done, |, Failed, left, ->, failed)
     failed:
