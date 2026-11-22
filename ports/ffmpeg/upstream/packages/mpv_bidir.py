@@ -15,4 +15,5 @@ def library(out, compiler, cc, runtime, *, local_exports=False):
 
 
 package = Package("mpv-bidir", "mpegvideo/bidir_search/ffmpeg.patch", "libavcodec/motion_est",
-                  ROOTS, library, ("--enable-encoder=mpeg1video,mpeg2video,mpeg4",))
+                  ROOTS, library, ("--enable-encoder=mpeg1video,mpeg2video,mpeg4",),
+                  co_compiled=(("libavcodec/motion_est", LIBRARY),))
