@@ -2,6 +2,8 @@
 import argparse
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import tempfile
 
@@ -16,9 +18,30 @@ def run(*args, **kwargs):
     return p.stdout
 
 
+def breakpoints(image, filename, lines, live=False):
+    if shutil.which("lldb"):
+        commands = [f"breakpoint set -f {filename} -l {line} --move-to-nearest-code false"
+                    for line in lines] + ["breakpoint list -v"]
+        if live:
+            commands += ["settings set target.disable-aslr false", "run", "bt", "continue"]
+        flags = [arg for cmd in commands for arg in ("-o", cmd)]
+        return run("lldb", "--no-lldbinit", "--batch", *flags, image)
+
+    # GDB lists the breakpoint address but omits the inline chain when no
+    # inferior is running. Resolve those linked addresses with binutils.
+    commands = [f"break {filename}:{line}" for line in lines] + ["info breakpoints"]
+    if live:
+        commands += ["set disable-randomization off", "run", "bt", "continue"]
+    flags = [arg for cmd in commands for arg in ("-ex", cmd)]
+    trace = run("gdb", "-nx", "--batch", *flags, image)
+    addresses = re.findall(r"(?m)^\s*\d+(?:\.\d+)?\s+.*?(0x[\da-fA-F]+)", trace)
+    assert addresses, trace
+    return trace + run("addr2line", "-ifp", "-e", image, *addresses)
+
+
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--run", action="store_true", help="also stop a live process in LLDB")
+    parser.add_argument("--run", action="store_true", help="also stop a live process in the debugger")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
@@ -44,11 +67,7 @@ int main(void) {
         for mode, level in [("--debug", "-O0"), ("--debug-info", "-O2")]:
             exe = build(level[1:], mode, level)
             run(exe)
-            commands = ["breakpoint set --file arithmetic.vive --line 4"]
-            if args.run:
-                commands += ["settings set target.disable-aslr false", "run", "bt", "continue"]
-            flags = [arg for command in commands for arg in ("-o", command)]
-            trace = run("lldb", "--no-lldbinit", "--batch", *flags, exe)
+            trace = breakpoints(exe, "arithmetic.vive", [4], args.run)
             print(trace.strip())
             assert "increment" in trace and "arithmetic.vive:4" in trace, trace
             if args.run:
@@ -60,10 +79,7 @@ int main(void) {
         # A fused multiply or branch would erase one of these breakpoints.
         exe = build("choose", "--debug", "-O0", file="decide.vive")
         run(exe)
-        trace = run("lldb", "--no-lldbinit", "--batch",
-                    "-o", "breakpoint set -f decide.vive -l 4 --move-to-nearest-code false",
-                    "-o", "breakpoint set -f decide.vive -l 7 --move-to-nearest-code false",
-                    "-o", "breakpoint list -v", exe)
+        trace = breakpoints(exe, "decide.vive", [4, 7])
         assert "decide.vive:4" in trace and "decide.vive:7" in trace, trace
 
         # Unsigned wrap is defined by +%. Instrument it deliberately to observe

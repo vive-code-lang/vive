@@ -50,7 +50,7 @@ success. No file or buffer changes until the client applies that edit. The
 The server uses the Lean module and frame frontends. It does not check the
 independent numeric prototype. Run `make test-core-tooling` from the repository
 root for a protocol session and the [native debugger fixtures](../../core/design/debugging.md).
-The latter require Clang and LLDB.
+The latter require Clang and either LLDB or GDB with GNU addr2line.
 
 ## VS Code
 

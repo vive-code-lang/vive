@@ -24,7 +24,9 @@ lake build nativeC
 python3 tests/integration/tooling/debug.py --run
 ```
 
-The test builds with Clang at `-O0` and `-O2`, stops in LLDB at `arithmetic.vive:4`, prints `bt` and continues. The optimized trace includes the inlined `increment`, `calculate` and `compute` frames. Without `--run` the test resolves breakpoints from debug information and runs the binaries outside LLDB. It instruments intentional unsigned wrap separately to check the sanitizer's source location.
+The test builds with Clang at `-O0` and `-O2`, stops in LLDB or GDB at `arithmetic.vive:4`, prints `bt` and continues. The optimized trace includes the inlined `increment`, `calculate` and `compute` frames. Without `--run` the test resolves breakpoints from debug information and runs the binaries outside the debugger. It instruments intentional unsigned wrap separately to check the sanitizer's source location.
+
+The fixtures use LLDB when available. Otherwise they use GDB and GNU `addr2line` to inspect the address and inline chain of each breakpoint.
 
 For your own program, open the binary in LLDB or GDB and set a file and line breakpoint. In LLDB, use `breakpoint set --file arithmetic.vive --line 4`, `run`, `bt` and `frame variable`. A profiling tool that reads DWARF can resolve inlined workers from the same binary.
 
