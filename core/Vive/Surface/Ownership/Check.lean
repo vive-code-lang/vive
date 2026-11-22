@@ -73,22 +73,14 @@ private def ownerActual (c : Walk) (ls : Locals) (live : List Duty)
     if mode == .take then problem c actual.site "a retained input cannot be consumed"
   return id
 
-/-- Checked nominal identity, not physical layout or spelling resemblance,
-    permits this one otherwise unnamed taking operand. -/
+/-- A produced owner remains the caller's duty until every operand is ready. -/
 private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
     (mode : ParamMode) (arg : Expr) : Option OperandTemp := do
-  guard (mode == .take && c.model.linear formal)
-  let .call inner _ := arg | none
+  guard (mode == .take && c.model.linear formal && (arg matches .call .. | .propagate ..))
   let checked ← c.checked
-  let outerInfo ← checked.exprs[outer.toSite.key]?
-  let some (.procedure outerName) := outerInfo.call | none
-  guard (outerName == outer.text)
   let info ← checked.exprs[arg.site.key]?
-  let some (.procedure producer) := info.call | none
-  guard (producer == inner.text && info.type == formal)
-  let signature ← c.model.types.signatures[producer]?
-  guard (signature.result == formal)
-  return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer}
+  guard (info.type == formal)
+  return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer := info.call}
 
 /-- All taking operands transfer together. The caller can remove a prefix
     from its cleanup stack in either formal order. -/
@@ -181,8 +173,14 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
             loan.role == binding.type.spelling && live.any (fun d => d.identity == .inl loan.parent) do
           problem c field.toSite "resident projection requires its exact live parent and binding"
         return live
+      if c.model.linear (exprTy c ls e) then
+        problem c field.toSite "unpack the owning record to transfer a field"
     eval c ls live (.name token)
-  | .unary _ a | .field a _ | .awaitTask _ a => eval c ls live a
+  | .field a field =>
+    if c.model.linear (exprTy c ls a) then
+      problem c field.toSite "bind an owning record before projecting a field"
+    eval c ls live a
+  | .unary _ a | .awaitTask _ a => eval c ls live a
   | .index a _ b => eval c ls (← eval c ls live a) b
   | .window a _ b z => eval c ls (← eval c ls (← eval c ls live a) b) z
   | .binary t a b =>
@@ -229,17 +227,18 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       if c.model.products.contains t.text then
         problem c t.toSite "a resident arm cannot construct an owning value"
     let mut after := live
+    let formals := signature.map (fun sig => sig.params.map (·.2)) |>.getD payload
+    let modes := signature.map (·.modes) |>.getD (Array.replicate payload.size .take)
     let mut operands : Array (Option OperandTemp) := #[]
     for (a,i) in args.zipIdx do
       after ← eval c ls after a
       let temporary : Option OperandTemp := do
-        let sig ← signature
-        let (_,formal) ← sig.params[i]?
-        let mode ← sig.modes[i]?
-        operandTemp? c t i formal mode a
+        operandTemp? c t i (← formals[i]?) (← modes[i]?) a
       if let some temp := temporary then
-        after := {source := a.site.token temp.producer, ty := temp.ty, operand := some temp.identity} :: after
+        after := {source := a.site.token temp.ty.spelling, ty := temp.ty, operand := some temp.identity} :: after
       operands := operands.push temporary
+    if operands.any Option.isSome then
+      modify fun p => {p with operands := p.operands.insert t.toSite.key operands}
     if let some sig := signature then
       if after.any (fun d => !d.retained && c.model.pending d.ty) && !c.terminals.contains t.text then
         problem c t.toSite "only the checked terminal may be called while this duty is pending"
@@ -247,12 +246,10 @@ private partial def eval (c : Walk) (ls : Locals) (live : List Duty) (e : Expr) 
       after ← transfer c ls after (sig.params.map (·.2)) sig.modes args operands
       if c.produces.contains t.text && !c.model.types.residentProducers.contains t.text then
         remember c t.toSite after sig.result helperWithLive
-      if operands.any Option.isSome then
-        modify fun p => {p with operands := p.operands.insert t.toSite.key operands}
     else if c.model.types.domains.contains t.text && live.any (fun d => !d.retained && c.model.pending d.ty) then
       problem c t.toSite "a modeled trap cannot abandon a pending duty; consume it before this operation"
     else if payload.any c.model.linear then
-      after ← transfer c ls after payload (Array.replicate payload.size .take) args operands
+      after ← transfer c ls after payload modes args operands
     else if resolution.isNone && c.model.products.contains t.text then
       if let some a := args[0]? then after ← takeNamed c ls after a
     return after
@@ -538,19 +535,8 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule)
   let mut funcs := {}
   for d in m.declarations do
     let t := Ty.named d.name.text
-    if model.products.contains d.name.text then
-      if d.isPublic then failAt path d.name.toSite "S_VISIBILITY" "owned products require private visibility"
-      let fields := types.fields t
-      unless (fields[0]?.any fun f => types.isResource f.2) &&
-          fields.all (fun f => !model.linear f.2 || f.1 == fields[0]!.1) do
-        failAt path d.name.toSite "S_UNSUPPORTED" "owned products require one first owner and copyable metadata"
-      if model.pending fields[0]!.2 then
-        failAt path d.name.toSite "S_UNSUPPORTED" "owned product requires a standalone ordinary private resource"
-      let attrs := fields.extract 1 fields.size
-      unless attrs.all (fun f => types.isScalar f.2 || types.isRecord f.2) do
-        failAt path d.name.toSite "S_UNSUPPORTED" "owned metadata requires copyable scalar or record fields"
-    else if (types.fields t).any (fun f => model.linear f.2) then
-      failAt path d.name.toSite "S_UNSUPPORTED" "owned products cannot be nested in records"
+    if model.products.contains d.name.text && (types.fields t).any (fun f => model.pending f.2) then
+      failAt path d.name.toSite "S_UNSUPPORTED" "an owning record requires a finalizer for each resource"
   checkOutcomes path m types
   for d in m.declarations do
     let t := Ty.named d.name.text

@@ -164,6 +164,8 @@ mutual
       if let .field base field := e then
         let residentField <- residentFieldValue? base field
         if let some v := residentField then return v
+        if c.hasOwners then
+          if let some v ← Ownership.metadataField? value base field then return v
         let aggregateField <- Aggregate.fieldValue? value base field
         if let some v := aggregateField then return v
     | .propagate tok arg =>

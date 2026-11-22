@@ -84,26 +84,21 @@ private def visible (info : Declarations) (ty : Ty) :=
 
 /-- Compute checked widths bottom-up, before a use site can expand a record. An unused
     diamond of repeated record types needs only one width per declaration. -/
-private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (Std.HashMap String Nat) := do
+private def layoutRecords (env : TypeEnv) (info : Declarations) : Except String TypeEnv := do
   let mut pending : Std.HashMap String Nat := {}
   let mut parents : Std.HashMap String (List String) := {}
   let mut widths : Std.HashMap String Nat := {}
   let mut ready := #[]
-  let owns := fun t => (env.fields t).any (fun f => env.isResource f.2)
+  let mut owning : Std.HashSet String := {}
   for (n,fields) in env.records do
-    if owns (.named n) then
-      -- Its nominal Core place and metadata layout are checked by ownership admission.
-      widths := widths.insert n 1
-      continue
     let mut edges := 0
     for (_,ty) in fields do
       if (env.isRecord ty) then
-        if owns ty then diagnostic info n "S_UNSUPPORTED" "owned products cannot be nested in records"
         parents := parents.alter ty.spelling (fun ps => some (n :: ps.getD []))
         edges := edges + 1
-      else if !env.isScalar ty then
+      else if !env.isScalar ty && !env.isResource ty then
         if ty matches .view .. then diagnostic info n "S_TYPE" "a borrowed view cannot be stored in a record"
-        if env.isOutcome ty || env.isResource ty || (ty matches .host ..) then
+        if env.isOutcome ty || (ty matches .host ..) then
           diagnostic info n "S_UNSUPPORTED" "record leaves require scalar numeric domains or Bool"
         diagnostic info n "S_TYPE" s!"unknown type {ty}"
     pending := pending.insert n edges
@@ -111,8 +106,13 @@ private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (
   let mut next := 0
   while next < ready.size do
     let n := ready[next]!
-    let w := (env.fields (.named n)).foldl (fun w f => w + widths.getD f.2.spelling 1) 0
-    widths := widths.insert n w
+    let fields := env.fields (.named n)
+    if fields.any (fun (_,t) => env.isResource t || owning.contains t.spelling) then
+      owning := owning.insert n
+      widths := widths.insert n 1
+    else
+      let w := fields.foldl (fun w f => w + widths.getD f.2.spelling 1) 0
+      widths := widths.insert n w
     for parent in parents.getD n [] do
       let remaining := pending[parent]! - 1
       pending := pending.insert parent remaining
@@ -120,15 +120,12 @@ private def recordWidths (env : TypeEnv) (info : Declarations) : Except String (
     next := next + 1
   for (n,_) in env.records do
     unless widths.contains n do diagnostic info n "S_TYPE" "cyclic by-value record fields have no finite layout"
-  return widths
+  return {env with recordWidths := widths, ownedRecords := owning}
 
 private def validateOutcome (env : TypeEnv) (info : Declarations)
     (source : String) (exposed : Bool) (ty : Ty) : Except String Unit := do
   let cases := env.alternatives ty
   let withRecord := cases.any fun c => c.2.any env.isRecord
-  let linear := cases.any fun c => c.2.any fun f =>
-    env.isResource f || ((env.fields f).any fun field => env.isResource field.2)
-  if linear then return
   if withRecord && exposed then
     if let .named n := ty then
       unless visible info (.named n) do diagnostic info source "S_VISIBILITY" "public signatures require a public outcome contract"
@@ -136,7 +133,7 @@ private def validateOutcome (env : TypeEnv) (info : Declarations)
     for f in fields do
       if withRecord && exposed && !visible info f then
         diagnostic info source "S_VISIBILITY" "public outcome payloads require public type contracts"
-      unless env.isScalar f || env.isRecord f do
+      unless env.isScalar f || env.isRecord f || env.isResource f do
         if f matches .view .. then diagnostic info source "S_TYPE" "a borrowed view cannot be stored in an alternative"
         if env.isOutcome f || (f matches .host ..) then
           diagnostic info source "S_UNSUPPORTED" "outcome payloads require copyable scalar or record arms"
@@ -144,12 +141,11 @@ private def validateOutcome (env : TypeEnv) (info : Declarations)
 
 /-- Validate all declared by-value layouts, including unused types. Linked declarations
     supply canonical names and retain their own visibility and module identities. -/
-def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String (Std.HashMap String Nat) := do
+def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String TypeEnv := do
   let info := declarationInfo sources
-  let widths ← recordWidths env info
+  let env ← layoutRecords env info
   for (n,fields) in env.records do
     if info.exported.contains n then
-      if fields.any (fun f => env.isResource f.2) then diagnostic info n "S_VISIBILITY" "owned products require private visibility"
       for (_,f) in fields do
         unless visible info f do
           diagnostic info n "S_VISIBILITY" "public record fields must expose public type contracts"
@@ -164,6 +160,6 @@ def validate (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except
         if decl.isPublic && env.isRecord ty && !visible info ty then
           diagnostic info decl.name.text "S_VISIBILITY" "public signatures cannot expose private records"
         if env.isOutcome ty then validateOutcome env info decl.name.text decl.isPublic ty
-  return widths
+  return env
 
 end Vive.Surface.Layout

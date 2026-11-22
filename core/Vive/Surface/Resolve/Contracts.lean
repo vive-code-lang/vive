@@ -32,17 +32,24 @@ private def leaves : TypeRef → Array Token
   | .named t => #[t]
   | .host _ => #[]
 
-/-- Admitted named outcomes have direct scalar/resource payloads. Include their
-    owners in binding authority; a result name cannot hide another module's duty.
-    Nested outcomes are rejected separately, so no recursive expansion is needed. -/
-private def ownerLeaves (ds : Declarations) (ty : TypeRef) : Array Token :=
-  (leaves ty).flatMap fun ref =>
-    if isResource ds ref.text then #[ref]
-    else match ds[ref.text]? with
-      | some authored => match authored.decl.value with
-        | .sum arms => ((arms.flatMap (·.2)).flatMap leaves).filter (isResource ds ·.text)
-        | _ => #[]
-      | none => #[]
+/-- A nested by-value contract never hides who may bind its provider. Walk
+    each nominal once, even for repeated fields and diamond-shaped layouts. -/
+private def ownerLeaves (ds : Declarations) (ty : TypeRef) : Array Token := Id.run do
+  let mut todo := (leaves ty).toList
+  let mut seen : Std.HashSet String := {}
+  let mut owners := #[]
+  while !todo.isEmpty do
+    let ref := todo.head!
+    todo := todo.tail!
+    if seen.contains ref.text then continue
+    seen := seen.insert ref.text
+    let some d := ds[ref.text]? | continue
+    match d.decl.value with
+    | .resource _ => owners := owners.push ref
+    | .sum arms => todo := ((arms.flatMap (·.2)).flatMap leaves).toList ++ todo
+    | .record fields => todo := (fields.flatMap (leaves ·.2)).toList ++ todo
+    | _ => pure ()
+  return owners
 
 private def closedLeaf (ds : Declarations) (owner : Scope) (at_ ref : Token) : Except String Unit := do
   if let some d := ds[ref.text]? then
@@ -126,11 +133,12 @@ def checkContract (ds : Declarations) (s : Scope) (d : Decl) : Except String Uni
       if owning then
         if d.isPublic then
           for field in fields do closed ds s d.name field
-        unless fields.all (fun field => isOwnerRef ds field || isScalarRef ds field) && owners.all (fun ref =>
+        unless fields.all (fun field => isOwnerRef ds field || isScalarRef ds field ||
+            ds[field.spelling]?.any (·.decl.value matches .record _)) && owners.all (fun ref =>
             (ds[ref.text]?).any fun a => a.decl.isPublic == d.isPublic &&
               a.owner.unit.parsed.name.text == s.unit.parsed.name.text &&
               (a.decl.value matches .resource (some _))) do
-          s.problem d.name "S_UNSUPPORTED" "module owning alternatives require ordinary owners of matching visibility and scalar payloads"
+          s.problem d.name "S_UNSUPPORTED" "module owning alternatives require ordinary owners of matching visibility and scalar or record payloads"
       for field in fields do
         if (field matches .result ..) || (leaves field).any (fun t => isSum ds t.text) then
           s.problem d.name "S_UNSUPPORTED" "named module outcomes require scalar payloads"

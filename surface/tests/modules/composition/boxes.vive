@@ -46,3 +46,19 @@ pub finishPair(take pair:Pair,next:Value)->Value {
     Empty => return next;
   }
 }
+
+pub record Inner { stamp:Value; first:Box; next:Box; }
+pub record Batch { inner:Inner; }
+pub sum Returned { BatchReady(Batch), NoBatch }
+pub settleBatch(take carrier:Returned,n:Value)->Value {
+  match carrier {
+    NoBatch => return 0;
+    BatchReady(batch) => {
+      (inner,) := batch;
+      saved := inner.stamp;
+      (stamp,first,second) := inner;
+      if saved != stamp { return finish(first,second,n); }
+      return finish(first,second,saved);
+    }
+  }
+}

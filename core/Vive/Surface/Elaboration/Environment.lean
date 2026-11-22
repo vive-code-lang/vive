@@ -53,6 +53,6 @@ def environment (sources : Array (String × ParsedModule)) (imports : TypeEnv :=
           else if d.isPublic || (f.body matches .signature | .provider ..) then
             failAt path d.name.toSite "S_SIGNATURE" "public and provider parameters require explicit contracts"
       | _ => pure ()
-  return {env with recordWidths := ← Layout.validate sources env}
+  Layout.validate sources env
 
 end Vive.Surface.Elaboration

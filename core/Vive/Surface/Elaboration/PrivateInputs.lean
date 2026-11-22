@@ -237,8 +237,7 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
     if i.type.isNone then
       let (r,_) := (find n).run st
       if let some t := st.parents[r]!.type then
-        let hasOwner := fun ty => q.env.isResource ty || (q.env.fields ty).any (q.env.isResource ·.2)
-        let copyable := !hasOwner t && !(q.env.alternatives t).any (·.2.any hasOwner)
+        let copyable := (Ownership.coreType? q.env t).isNone && !q.env.hasResident t
         if (copyable && (q.env.isRecord t || q.env.isOutcome t || q.env.isScalar t)) ||
             (resourceViews.contains n && Ownership.Signatures.inferredViewResource q.env t) then
           specify (Site.atPosition 1 1) n t

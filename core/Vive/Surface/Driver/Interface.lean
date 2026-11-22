@@ -82,7 +82,7 @@ private def hasRecordBoundary (env : TypeEnv) (fn : CheckedFunction) : Bool :=
     env.isRecord ty || (env.alternatives ty).any fun (_,args) => args.any env.isRecord
 
 private def hasOwner (env : TypeEnv) (ty : Ty) : Bool :=
-  env.isResource ty || (env.alternatives ty).any fun (_,members) => members.any env.isResource
+  (Ownership.coreType? env ty).isSome || env.hasResident ty
 
 private def nativeRecord (i : Interface) (fn : CheckedFunction) : Bool :=
   let env := i.checked.types

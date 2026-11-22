@@ -20,7 +20,7 @@ class ComposableModules(unittest.TestCase):
     def test_imported_owner_transfers_and_branch_cleanup(self):
         options = dict(path=str(ENTRY), provider=str(PROVIDER))
         for n, expected in [(0, 0), (12, 12), (127, None)]:
-            for entry in ('consume', 'throughPair'):
+            for entry in ('consume', 'throughPair', 'throughBatch'):
                 with self.subTest(entry=entry, n=n):
                     actual = request('run', **options, entry=entry, inputs=[n])['observation']
                     self.assertEqual(actual, {'status': 'trap'} if expected is None else {'status': 'ok', 'value': expected})
@@ -47,8 +47,8 @@ class ComposableModules(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp).resolve()
             unit, rows = folder / 'compute.vive', folder / 'rows.json'
-            def emit(provider, mode):
-                subprocess.run([ROOT/'surface/vive', 'emit-core-export', ENTRY, '--entry', 'compute',
+            def emit(provider, mode, entry='compute'):
+                subprocess.run([ROOT/'surface/vive', 'emit-core-export', ENTRY, '--entry', entry,
                                 '--core-library', provider, '--calls', mode, '--output', unit], check=True)
 
             emit(PROVIDER, 'shared')
@@ -64,21 +64,26 @@ class ComposableModules(unittest.TestCase):
             provider = folder / 'logged.vive'
             provider.write_text('private foreign trusted nounwind proc retired c vive_retired in x:word ok = err =\n'
                 + PROVIDER.read_text().replace('unpack box x', 'unpack box x\n  call retired x ?'))
-            emit(provider, 'inline')
-            code = subprocess.check_output([BIN/'nativeC', 'export', unit, 'surface_export', 'vive_compute',
-                                             '--trust-foreign-module', provider])
             shim = b'''
 void (*observer)(uint64_t);
 bool vive_retired(uint64_t value) { observer(value); return true; }
 '''
-            library = folder / 'compute.so'
-            subprocess.run(['clang', '-x', 'c', '-O2', '-shared', '-fPIC', '-I', CORE/'runtime', '-o', library, '-'],
-                           input=code + shim, check=True)
-            native = ct.CDLL(str(library))
             word = ct.c_int64
             released = []
             callback = ct.CFUNCTYPE(None, word)(released.append)
-            ct.c_void_p.in_dll(native, 'observer').value = ct.cast(callback, ct.c_void_p).value
+
+            def build(entry):
+                emit(provider, 'inline', entry)
+                code = subprocess.check_output([BIN/'nativeC', 'export', unit, 'surface_export', 'vive_' + entry,
+                                                 '--trust-foreign-module', provider])
+                library = folder / (entry+'.so')
+                subprocess.run(['clang', '-x', 'c', '-O2', '-shared', '-fPIC', '-I', CORE/'runtime',
+                                '-o', library, '-'], input=code + shim, check=True)
+                native = ct.CDLL(str(library))
+                ct.c_void_p.in_dll(native, 'observer').value = ct.cast(callback, ct.c_void_p).value
+                return native
+
+            native = build('compute')
             fn = native.vive_compute
             fn.argtypes = [ct.c_void_p, ct.c_size_t, ct.c_uint64, ct.POINTER(word), ct.POINTER(word)]
             fn.restype = ct.c_bool
@@ -89,3 +94,16 @@ bool vive_retired(uint64_t value) { observer(value); return true; }
                 self.assertEqual((ok, tag.value, result.value),
                                  (False, 77, 88) if expected is None else (True, *expected))
                 self.assertEqual(released, [-1] * opened + [2, 1, 0, -2, -1])
+
+
+            # The last argument can trap after two owners were packed into
+            # nested records. The caller then releases their active fields.
+            batch = build('throughBatch').vive_throughBatch
+            batch.argtypes = [word, ct.POINTER(word)]
+            batch.restype = ct.c_bool
+            for n in (12, 127):
+                released.clear()
+                result = word(88)
+                ok = batch(n, ct.byref(result))
+                self.assertEqual((ok, result.value), (True, 12) if n == 12 else (False, 88))
+                self.assertEqual(released, [-2, -1])

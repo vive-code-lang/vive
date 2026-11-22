@@ -3,15 +3,6 @@ import Vive.Surface.Ownership.Model
 
 namespace Vive.Surface.Ownership.Signatures
 
-private def productChild (env : TypeEnv) (ty : Ty) : Option Ty := do
-  let (_,child) ← (env.fields ty)[0]?
-  guard (env.isResource child)
-  return child
-
-private def carrier (env : TypeEnv) : Ty → Bool
-  | .result product _ => (productChild env product).isSome
-  | _ => false
-
 /-- Only private, authored views participate in resource inference. -/
 def privateViewInference (d : Decl) (fn : FunctionDecl) : Bool :=
   !d.isPublic && fn.typeParameters.isEmpty && (fn.body matches .statements _) &&
@@ -41,18 +32,15 @@ def admit (env : TypeEnv) (units : Array (String × ParsedModule)) (publicNames 
       | .function f =>
         let types := (f.params.filterMap (·.type) ++ f.result.toArray).map env.resolve
         let isPublic := d.isPublic || publicNames.contains d.name.text
-        if types.any (fun t => (productChild env t).isSome || carrier env t) then
-          if isPublic then failAt path d.name.toSite "S_VISIBILITY" "owning product signatures require private visibility"
-          unless f.body matches .statements _ do
-            failAt path d.name.toSite "S_UNSUPPORTED" "owning product signatures require a Source body"
+        if !(f.body matches .statements _) && types.any (fun t =>
+            env.ownedRecords.contains t.spelling || (env.alternatives t).any
+              (fun a => a.2.any (fun f => env.ownedRecords.contains f.spelling))) then
+          failAt path d.name.toSite "S_UNSUPPORTED" "generated owning product signatures require a Source body"
         if isPublic then
           for ty in types do
             let fields := (env.alternatives ty).flatMap (·.2)
             if (fields.push ty).any (fun t => privateResources.contains t.spelling) then
               failAt path d.name.toSite "S_VISIBILITY" "public signature exposes a private resource"
-      | .sum arms =>
-        if arms.any (fun (_,fields) => fields.any (fun t => (productChild env (env.resolve t)).isSome)) then
-          failAt path d.name.toSite "S_UNSUPPORTED" "owning products in named sums require a separate layout"
       | _ => pure ()
 
 /-- Value inference cannot introduce a move or borrow. Destructive inputs

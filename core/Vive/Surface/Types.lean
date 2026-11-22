@@ -43,6 +43,7 @@ structure TypeEnv where
   domains : Std.HashMap String NumericDomain := {}
   records : Std.HashMap String (Array (String × Ty)) := {}
   recordWidths : Std.HashMap String Nat := {}
+  ownedRecords : Std.HashSet String := {}
   sums : Std.HashMap String (Array (String × Array Ty)) := {}
   resources : Std.HashMap String (Option String) := {}
   ownerTypes : Std.HashMap String String := {}

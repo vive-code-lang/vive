@@ -13,13 +13,13 @@ inductive FailurePolicy where
     authored binding names and generated source-site ordinals. -/
 abbrev OperandId := (Nat × Nat) × Nat
 
-/-- Materialize a checked owning call in a taking position.
+/-- Materialize a checked owning expression in a taking position.
     The original inner site remains the diagnostic and lowering origin. -/
 structure OperandTemp where
   identity : OperandId
   source : Site
   ty : Ty
-  producer : String
+  producer : Option CallTarget
   deriving Inhabited, Repr
 
 abbrev OperandTemps := SiteMap (Array (Option OperandTemp))
@@ -67,7 +67,7 @@ def Model.construct (model : Model) (name : String) : Option Ty :=
   if model.products.contains name then some (.named name) else none
 
 def Model.infer (env : TypeEnv) : Model := Id.run do
-  let mut products := {}
+  let mut products := env.ownedRecords
   let mut sums := {}
   let mut finalizers := {}
   for (n,finalizer) in env.resources.toList do
@@ -88,8 +88,8 @@ def checkOutcomes (path : String) (m : ParsedModule) (types : TypeEnv) : Except 
     if types.ownerTypes.contains d.name.text then continue
     let fields := (types.alternatives (.named d.name.text)).flatMap (·.2)
     unless fields.any types.isResource do continue
-    unless fields.all (fun t => types.isScalar t || (types.resources[t.spelling]?).any Option.isSome) do
-      failAt path d.name.toSite "S_RESOURCE" "owning alternatives require ordinary resources or scalar payloads"
+    unless fields.all (fun t => types.isScalar t || types.isRecord t || (types.resources[t.spelling]?).any Option.isSome) do
+      failAt path d.name.toSite "S_RESOURCE" "owning alternatives require ordinary resources, records or scalar payloads"
 
 /-- Source-qualified names are legal Source input. The separator is escaped so two
     nominally distinct declarations cannot acquire the same private Core identity. -/
@@ -98,8 +98,8 @@ private def stamp (s : String) := s.replace "_" "_u" |>.replace "." "_d"
 private def suggestedCoreType (env : TypeEnv) : Ty → Option String
   | .named n =>
     if env.isResource (.named n) then some (env.ownerTypes.getD n n)
-    else if (env.fields (.named n)).any (fun f => env.isResource f.2) then some ("_surface_product_" ++ stamp n)
-    else if (env.alternatives (.named n)).any (fun a => a.2.any (fun t => env.isResource t)) then
+    else if env.ownedRecords.contains n || (env.fields (.named n)).any (fun f => env.isResource f.2) then some ("_surface_product_" ++ stamp n)
+    else if (env.alternatives (.named n)).any (fun a => a.2.any (fun t => env.isResource t || env.ownedRecords.contains t.spelling)) then
       some (env.ownerTypes.getD n ("_surface_variant_" ++ stamp n))
     else none
   | .result good bad => if (suggestedCoreType env good).isSome || (suggestedCoreType env bad).isSome then

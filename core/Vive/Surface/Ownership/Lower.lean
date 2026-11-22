@@ -126,26 +126,23 @@ private partial def clean (s : Site) (ty : Ty) (place outer : String) : Emit Uni
     let next ← fresh; let no ← fresh
     terminal s ty place next no
     mark s next; jump s outer; mark s no; jump s outer
-  else if env.isRecord ty then
-    let fields := env.fields ty
-    let mut homes := #[]
-    for (_,t) in fields do homes := homes ++ (← (carriers env t).mapM vacant)
-    emit s (["unpack",place] ++ homes.toList)
-    clean s fields[0]!.2 homes[0]! outer
   else
-    let cases ← destruct s ty place
-    for (_,fields,label) in cases do
-      mark s label
-      let mut next := outer
-      let mut cleanups := #[]
-      for (t,homes) in fields do
-        if (coreType? env t).isSome then
-          let here ← fresh
-          cleanups := cleanups.push (here,t,homes[0]!,next)
-          next := here
-      jump s next
-      for (here,t,home,after_) in cleanups do
-        mark s here; clean s t home after_
+    let dispose := fun (fields : Array (Ty × Array String)) => do
+      let owners := fields.reverse.filter (fun f => (coreType? env f.1).isSome)
+      if owners.isEmpty then jump s outer
+      for ((t,homes),i) in owners.zipIdx do
+        let next ← if i+1 == owners.size then pure outer else fresh
+        clean s t homes[0]! next
+        if next != outer then mark s next
+    if env.isRecord ty then
+      let fields ← (env.fields ty).mapM fun (_,t) => do
+        return (t,← (carriers env t).mapM vacant)
+      emit s (["unpack",place] ++ (fields.flatMap (·.2)).toList)
+      dispose fields
+    else
+      for (_,fields,label) in ← destruct s ty place do
+        mark s label
+        dispose fields
 
 private def track (s : Site) (ty : Ty) (home : String) : Emit Unit := do
   let c ← read
@@ -175,6 +172,34 @@ private def payload (s : Site) (ty : Ty) (v : Value) : Emit (Array String) := do
   if (coreType? (← read).types ty).isSome then return #[v.operand]
   guardPayload s ty v.operands
   v.operands.mapM fun src => do let tmp ← slot; moveTo s tmp src; return tmp
+
+/-- Copy only the requested metadata lanes. Unpacking is the operation
+    that transfers ownership out of a record. -/
+def metadataField? (eval : Expr → Emit Value) (base : Expr) (field : Token) : Emit (Option Value) := do
+  let env := (← read).types
+  let some ty ← typeOf? base | return none
+  unless env.ownedRecords.contains ty.spelling do return none
+  let record ← eval base
+  let mut offset := 0
+  for (name,t) in env.fields ty do
+    let count := Layout.carrierCount env t
+    if name == field.text then
+      let s := field.toSite
+      let parent ← vacant ("ref<" ++ Layout.carrier env ty ++ ">")
+      emit s ["ref.local",parent,record.operand]
+      let mut values := #[]
+      for i in [:count] do
+        let child ← vacant "ref<word>"
+        let output ← slot
+        emit s ["ref.field",child,parent,"m" ++ toString (offset+i)]
+        emit s ["ref.word",output,child]
+        emit s ["drop",child]
+        values := values.push output
+      emit s ["drop",parent]
+      guardPayload s t values
+      return some (Value.ofOperands values (kindOf env t))
+    offset := offset + count
+  return none
 
 private def inject (s : Site) (tag : String) (fields : Array String) (dst : String) : Emit Unit :=
   emit s (["inject",dst,tag] ++ fields.toList)
@@ -260,6 +285,24 @@ private def sourceCall (s : Site) (sym : String) (values : Array Value) (ty : Ty
   let result ← invoke s l args ty none windows
   return if (coreType? c.types ty).isSome then {result with kind := .place} else result
 
+/-- Named inputs already have their lexical cleanup. A taking expression
+    needs a temporary until its siblings have been evaluated. -/
+private def argument (eval : Expr → Emit Value) (n : Token) (index : Nat)
+    (arg : Expr) (formal : Ty) (taking : Bool) : Emit Value := do
+  let c ← read
+  let temporary := taking && (coreType? c.types formal).isSome && !(arg matches .name _)
+  if !temporary then return ← eval arg
+  let some d := c.ownerOperands[n.toSite.key]?.bind (fun ds => ds[index]?.join)
+    | problem arg.site "S_RESOURCE" "owning actual lacks its checked custody plan"
+  let some info := c.fn.bind (fun f => f.exprs[arg.site.key]?)
+    | problem arg.site "S_RESOURCE" "owning operand type is missing"
+  unless d.identity == (n.toSite.key,index) && d.source.key == arg.site.key &&
+      formal == d.ty && info.type == d.ty && info.call == d.producer do
+    problem arg.site "S_RESOURCE" "checked owning operand plan does not match this call"
+  let value ← eval arg
+  track arg.site d.ty value.operand
+  return value
+
 def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info : ExprInfo) : Emit (Option Value) := do
   let c ← read
   let ty := info.type
@@ -267,16 +310,11 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
   if let some (.procedure sym) := resolution then
     if let some sig := c.types.signatures[sym]? then
       if (coreType? c.types sig.result).isSome || sig.params.any (fun p => (coreType? c.types p.2).isSome) then
-        let temps := c.ownerOperands[n.toSite.key]?
-        if let some descriptors := temps then
-          unless descriptors.size == args.size do
-            problem n.toSite "S_RESOURCE" "checked owning operand plan has stale arity"
         let mut values := #[]
         let mut windows := #[]
         for (arg,i) in args.zipIdx do
-          let descriptor := temps.bind fun ds => ds[i]?.join
-          let formal : Option Ty := sig.params[i]?.map (·.2)
-          if let some (.view access) := formal then
+          let formal := sig.params[i]!.2
+          if let .view access := formal then
             let carrier := match access with
               | .words => Core.Ty.span | .bytes => .bytes | .mutableBytes => .mutbytes
             let (home,window) ← borrowArgument eval arg carrier
@@ -284,20 +322,7 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
             if let some w := window then windows := windows.push w
             continue
           let taking := sig.modes[i]? == some .take
-          let nested := match arg with | .call .. => true | _ => false
-          if nested && taking && (formal.any fun t => (coreType? c.types t).isSome) && descriptor.isNone then
-            problem arg.site "S_RESOURCE" "nested owning actual lacks its checked custody plan"
-          if let some d := descriptor then
-            let some fn := c.fn | problem arg.site "S_RESOURCE" "owning operand plan requires checked source"
-            let some info := fn.exprs[arg.site.key]? | problem arg.site "S_RESOURCE" "owning operand type is missing"
-            unless d.identity == (n.toSite.key,i) && d.source.key == arg.site.key &&
-                formal == some d.ty && info.type == d.ty && taking && nested &&
-                info.call == some (.procedure d.producer) && (coreType? c.types d.ty).isSome do
-              problem arg.site "S_RESOURCE" "checked owning operand plan does not match this call"
-          let value ← eval arg
-          if let some d := descriptor then
-            unless value.kind == .place do problem arg.site "S_RESOURCE" "owning operand requires a physical place"
-            track arg.site d.ty value.operand
+          let value ← argument eval n i arg formal taking
           values := values.push value
         return some (← sourceCall n.toSite sym values ty windows)
   let some storage := coreType? c.types ty | return none
@@ -306,8 +331,8 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
   | some (.record _) =>
     let mut fields := #[]
     let mut owners := #[]
-    for a in args, f in c.types.fields ty do
-      let v ← eval a
+    for (a,i) in args.zipIdx, f in c.types.fields ty do
+      let v ← argument eval n i a f.2 true
       fields := fields ++ (← payload a.site f.2 v)
       if (coreType? c.types f.2).isSome then owners := owners.push v.operand
     emit n.toSite (["pack",dst] ++ fields.toList)
@@ -316,8 +341,8 @@ def emitCall? (eval : Expr → Emit Value) (n : Token) (args : Array Expr) (info
     let (tag,fields) := (c.types.alternatives ty)[ordinal]!
     let mut outputs := #[]
     let mut owners := #[]
-    for arg in args, field in fields do
-      let v ← eval arg
+    for (arg,i) in args.zipIdx, field in fields do
+      let v ← argument eval n i arg field true
       outputs := outputs ++ (← payload arg.site field v)
       if (coreType? c.types field).isSome then owners := owners.push v.operand
     inject n.toSite tag outputs dst
@@ -553,7 +578,10 @@ def emitStatement? (eval : Expr → Emit Value) (block : Array Stmt → Emit Boo
       let source ← eval e; removeDuty source.operand
       let places ← fields.mapM fun (_,field) => (carriers c.types field).mapM vacant
       emit t.toSite (["unpack",source.operand] ++ (places.flatMap id).toList)
-      for n in names, (_,field) in fields, homes in places do bindField n field homes
+      -- A later owning field is already live if an earlier numeric guard traps.
+      for owning in [true,false] do
+        for n in names, (_,field) in fields, homes in places do
+          if (coreType? c.types field).isSome == owning then bindField n field homes
       return some true
   | .ret s (some e) =>
     if let some loan := c.residentExit then

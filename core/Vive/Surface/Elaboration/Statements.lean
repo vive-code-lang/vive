@@ -126,8 +126,7 @@ partial def statements (xs : Array Stmt) (top := false) : Solve Bool := do
     | .patternBind tag names e otherwise =>
       let ty ← outcome e
       let env := (← get).env
-      let owns := fun kind => env.isResource kind || (env.fields kind).any (env.isResource ·.2)
-      if (env.alternatives ty).any (·.2.any owns) then
+      if (Ownership.coreType? env ty).isSome || env.hasResident ty then
         atSite tag.toSite "S_RESOURCE" "scalar pattern bindings cannot discard resource alternatives"
       if (env.alternatives ty).size < 2 then atSite tag.toSite "S_MATCH" "refutable pattern bindings require at least two alternatives"
       unless ← nested (statements otherwise) do atSite tag.toSite "S_CONTROL" "pattern binding else must return, break or continue on every path"

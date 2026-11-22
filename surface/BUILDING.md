@@ -77,9 +77,11 @@ surface/vive run "$dir/entry.vive" --core-library "$dir/provider.vive" --entry c
 surface/vive emit-core-export "$dir/entry.vive" --core-library "$dir/provider.vive" --entry compute --output /tmp/compute.vive
 ```
 
-Use `view` to read a retained owner, `edit` to change it or `take` to transfer it. Owner arguments must name distinct live duties. When several move together they must be the innermost live duties. The parameter order determines how the callee acquires them. Each continuing branch and each loop back edge must agree on the duties that remain live. A helper may allocate internally, including in a loop. It remains responsible for its own cleanup.
+Use `view` to read a retained owner, `edit` to change it or `take` to transfer it. Owner arguments must refer to distinct live duties. When several move together they must be the innermost live duties. The parameter order determines how the callee acquires them. Each continuing branch and each loop back edge must agree on the duties that remain live. A helper may allocate internally, including in a loop. It remains responsible for its own cleanup.
 
 A sum can own resources in some or all of its alternatives. In the example, `throughPair` calls an imported alias that packs two boxes and a signed value into `Pair`. It forwards the result to a taking argument. Until the last argument finishes, the caller owns the temporary and must unwind it on failure. The callee can match and consume its active fields or transfer the entire value to another procedure. Source can construct its own alternatives from live owners. Only a provider can create its opaque stored variants.
+
+The same rules apply to records. `throughBatch` builds nested records containing two owners after a signed field. `settleBatch` reads the scalar metadata, then unpacks both owners. A public record exposes public field types. An owning record crosses a Surface function boundary by transfer and has no word-only native entry.
 
 With `using keep` or `using replace`, a propagated error closes the marked owners in reverse order. Each owner retains its own choice of error policy. The caller still closes its owners explicitly on success. Modeled arithmetic and range failures also unwind local finalizers. A borrowed input stays live on both exits. Selecting a callback or host grant remains a separate Core or native host decision.
 
