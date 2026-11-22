@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import time
 from urllib.request import urlopen
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 PACKAGE = ROOT / "examples/benchmarks-game"
 DOWNLOAD = "https://benchmarksgame-team.pages.debian.net/benchmarksgame/download/"
 
@@ -56,15 +56,15 @@ PROBES = {
 }
 
 
-def check(exe, arg, expected):
+def check(command, arg, expected):
     if isinstance(arg, bytes):
-        actual = subprocess.check_output([exe], input=arg)
+        actual = subprocess.check_output(command, input=arg)
     else:
-        actual = subprocess.check_output([exe, str(arg)])
+        actual = subprocess.check_output([*command, str(arg)])
     if actual != expected:
         at = next((i for i, (a, b) in enumerate(zip(actual, expected)) if a != b),
                   min(len(actual), len(expected)))
-        raise SystemExit(f"{exe.name} differs at byte {at}\n"
+        raise SystemExit(f"{command} differs at byte {at}\n"
                          f"expected {expected[at:at+32]!r}\n"
                          f"received {actual[at:at+32]!r}")
 
@@ -107,29 +107,45 @@ def main():
     refs.add_argument("--official", action="store_true", help="also fetch and check the Game's samples")
     refs.add_argument("--reference-dir", type=Path, help="check local copies of the *-output.txt files")
     parser.add_argument("--full", action="store_true", help="also time one run at each large size")
+    parser.add_argument("--compare", action="store_true", help="compare native Vive, Clang C++ and Rust")
+    parser.add_argument("--previous", type=Path, help="also compare older Vive binaries from DIR")
+    parser.add_argument("--repeat", type=int, help="rounds per comparison (default one full rotation)")
+    parser.add_argument("--csv", type=Path, help="record each comparison sample")
     args = parser.parse_args()
+    if (args.previous or args.csv or args.repeat is not None) and not args.compare:
+        parser.error("--previous, --csv and --repeat require --compare")
+    if args.repeat is not None and args.repeat < 1:
+        parser.error("--repeat must be positive")
     names = [args.bin] if args.bin else list(SIZES)
     with TemporaryDirectory(prefix="vive-game-") as temp:
         directory = Path(temp)
         binaries = list(names)
-        if args.full and args.bin and SIZES[args.bin][0] is None:
+        if (args.full or args.compare) and args.bin and SIZES[args.bin][0] is None:
             binaries.append("fasta")
         for name in binaries:
             subprocess.run([ROOT / "vive", "build", PACKAGE, "--profile", "release",
                             "--bin", name, "-o", directory / name],
                            stdout=subprocess.DEVNULL, check=True)
-        for name in names:
-            exe = directory / name
-            small, large = SIZES[name]
-            check(exe, *PROBES[name])
+
+        def validate(name, command):
+            check(command, *PROBES[name])
             if args.official or args.reference_dir:
-                arg = reference("fasta", args.reference_dir) if small is None else small
-                check(exe, arg, reference(name, args.reference_dir))
-                print(f"{name}\tprobe + official sample OK", flush=True)
-            else:
-                print(f"{name}\tprobe OK", flush=True)
+                arg = SIZES[name][0]
+                if arg is None:
+                    arg = reference("fasta", args.reference_dir)
+                check(command, arg, reference(name, args.reference_dir))
+
+        if args.compare:
+            from compare import compare
+            compare(args, names, SIZES, directory, validate)
+            return
+        for name in names:
+            validate(name, [directory / name])
+            checks = "probe + official sample" if args.official or args.reference_dir else "probe"
+            print(f"{name}\t{checks} OK", flush=True)
             if args.full:
-                full(exe, large, small is None, directory)
+                small, large = SIZES[name]
+                full(directory / name, large, small is None, directory)
 
 
 if __name__ == "__main__":

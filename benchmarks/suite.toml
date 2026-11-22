@@ -250,4 +250,4 @@ area = "runtime"
 id = "benchmarks-game"
 purpose = "Check the ten native Vive Benchmarks Game programs and optionally time their full inputs."
 cwd = "."
-argv = ["python3", "benchmarks/studies/benchmarks_game.py"]
+argv = ["python3", "benchmarks/studies/benchmarks_game/run.py"]

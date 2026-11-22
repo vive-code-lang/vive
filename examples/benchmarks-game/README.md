@@ -28,7 +28,7 @@ For the three programs that read standard input, the size is the argument to `fa
 | [binary-trees](binary-trees.vive) | Allocate a recursive variant with boxed children, walk it by reference and drop the whole tree. | 10 | 21 | [Trees][binarytrees] |
 | [fannkuch-redux](fannkuch-redux.vive) | Rotate permutations, borrow a slice and reverse prefixes in a scratch buffer. | 7 | 12 | [Permutations][fannkuchredux] |
 | [fasta](fasta.vive) | Generate every random base from the seed and search the cumulative probabilities. | 1,000 | 25,000,000 | [Generator][fasta] |
-| [k-nucleotide](k-nucleotide.vive) | Pack bases into word keys and update a growing standard-library hash map for every reading frame. | stdin 1,000 | stdin 25,000,000 | [Frequencies][knucleotide] |
+| [k-nucleotide](k-nucleotide.vive) | Pack bases into word keys and merge counts in a growing standard-library hash map for every reading frame. | stdin 1,000 | stdin 25,000,000 | [Frequencies][knucleotide] |
 | [mandelbrot](mandelbrot.vive) | Iterate complex points in binary64 and pack pixels into a binary PBM, one row at a time. | 200 | 16,000 | [Image][mandelbrot] |
 | [n-body](n-body.vive) | Update five orbiting bodies in a buffer of records and report energy before and after the simulation. | 1,000 | 50,000,000 | [Orbits][nbody] |
 | [pidigits](pidigits.vive) | Grow a buffer of integer limbs and emit a digit when both estimates from Gibbons’ spigot agree. | 30 | 10,000 | [Digits][pidigits] |
@@ -48,9 +48,22 @@ The DNA alphabets, probabilities, planets and output formats come from the Game.
 ./benchmarks/bench study benchmarks-game -- --bin n-body --full
 ```
 
-The [study runner](../../benchmarks/studies/benchmarks_game.py) builds in release mode and checks small examples offline. `--official` also downloads the Game’s sample outputs and compares every byte, including the PBM. The FASTA sample supplies standard input to the three consumers. Use `--reference-dir DIR` to read local copies of the original `*-output.txt` files instead.
+The [study runner](../../benchmarks/studies/benchmarks_game/run.py) builds in release mode and checks small examples offline. `--official` also downloads the Game’s sample outputs and compares every byte, including the PBM. The FASTA sample supplies standard input to the three consumers. Use `--reference-dir DIR` to read local copies of the original `*-output.txt` files instead.
 
 `--full` adds one run at each selected large size. It records elapsed process time and the byte count written to a temporary file. Compilation and preparation of input files are outside the clock. The small outputs are checked for correctness. The large runs check process completion and report single observations. Omit `--bin` for all ten.
+
+## Compare languages
+
+```sh
+./benchmarks/bench study benchmarks-game -- --compare --bin k-nucleotide
+./benchmarks/bench study benchmarks-game -- --compare --full --official --csv /tmp/game.csv
+```
+
+The [Clang C++](../../benchmarks/studies/benchmarks_game/control.cpp) and [Rust](../../benchmarks/studies/benchmarks_game/control.rs) controls use the same single-threaded algorithms. They use standard-library collections and implement the same spigot and byte-regex subset. See the [C++](../../benchmarks/studies/benchmarks_game/dna.cpp) and [Rust](../../benchmarks/studies/benchmarks_game/dna.rs) DNA code for the library choices. All three builds use ordinary release optimization without LTO, fast math, extra libraries or CPU-specific intrinsics.
+
+Run `--compare` at the [iteration sizes](../../benchmarks/studies/benchmarks_game/compare.py) or add `--full` for the last column of sizes above. Each round rotates the order of the implementations. Every process reads the same input and writes to a file. The runner compares the complete outputs outside the clock, reports median wall time and peak resident memory, and can save each observation to CSV. The wall clock includes the small memory-measurement launcher, program startup and I/O. It excludes builds and input preparation.
+
+Add `--previous DIR` to include an earlier set of Vive executables named after the programs. The default round count puts each implementation first once. Set `--repeat N` to change it. Set `CC`, `CXX` or `RUSTC` to choose a compiler. These comparisons measure the implementations in this repository. The Game’s published rankings include programs that use different algorithms, libraries and parallelism.
 
 [binarytrees]: https://benchmarksgame-team.pages.debian.net/benchmarksgame/description/binarytrees.html
 [fannkuchredux]: https://benchmarksgame-team.pages.debian.net/benchmarksgame/description/fannkuchredux.html
