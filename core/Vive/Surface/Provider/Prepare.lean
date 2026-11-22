@@ -103,7 +103,7 @@ private def bindOwned (callee : String) (p : Procedure) (env : TypeEnv)
         retained := retained.insert f.name
       args := args.push (f.name,expected)
     else if let some idx := fs.findIdx? (fun f => carrier == .word && f.entry && f.name == name && f.ty == .ref .word) then
-      let f := fs[idx]!
+      let some f := fs[idx]? | throw s!"{callee}: missing reference input '{name}'"
       unless explicit && mode == .value && f.ok && f.err && sig.params.size == 2 &&
           (sig.params.zip sig.modes).any (fun ((_,ty),access) => env.isResource ty && access == .edit) do
         throw s!"{callee}: copied '{name}' requires a retained reference with an edit owner"
