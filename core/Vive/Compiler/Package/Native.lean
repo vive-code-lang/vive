@@ -73,8 +73,8 @@ private def nativeReferences (byName : Std.HashMap String CheckedProc) (workers 
 /-- Count distinct owning procedures before optional body imports. Several
     calls from one procedure and a helper's own recursion keep the same owner. -/
 private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : List String) (exports : List String)
-    (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String)) :
-    List String := Id.run do
+    (dependencies : CheckedProc → List String) (objects : Std.HashMap String (List String))
+    (closed : Bool) : List String := Id.run do
   let materialized := Std.HashSet.ofList workers
   let required := (nativeReferences byName materialized objects).insertMany exports
   -- Compiler-generated local bodies inherit their concrete caller. A second
@@ -93,7 +93,7 @@ private def objectRoots (byName : Std.HashMap String CheckedProc) (workers : Lis
       callers := callers.insert n next
       unless materialized.contains n do pending := (n,next) :: pending
   return workers.filter fun n =>
-    !byName[n]!.decl.isPrivate || required.contains n || callers[n]?.join.isNone
+    (!closed && !byName[n]!.decl.isPrivate) || required.contains n || callers[n]?.join.isNone
 
 private def recordsFor (program : Checked) (roots : List Ty) : Result (List Record) := do
   let types ← Native.reachableTypes program roots
@@ -104,7 +104,7 @@ private def recordsFor (program : Checked) (roots : List Ty) : Result (List Reco
 def plan (program : Checked) (exports : List Export) (trusted : List String)
     (summaries : Std.HashMap String CallSummary := {}) (optimize := true)
     (objects : Std.HashMap String (List String) := {}) (archiveWorkers : Std.HashSet String := {})
-    (debugDirs? : Option (List (String × String)) := none) :
+    (debugDirs? : Option (List (String × String)) := none) (closed := false) :
     Result (List Recipe × List String) := do
   let (g,named) ← program.specializeRoots (exports.map (·.name))
   checkForeignOrigins g trusted
@@ -144,7 +144,7 @@ def plan (program : Checked) (exports : List Export) (trusted : List String)
   let residents := Std.HashMap.ofList g.residentEdits
   let dependencies := fun (q : CheckedProc) => calls q ++ (residents[q.decl.name]?).toList.map (·.target)
   let exportRoot := fun (entry : Export) => change <| (named.lookup ⟨entry.name,[]⟩).getD entry.name
-  let entries := objectRoots byName workers (published ++ exports.map exportRoot) dependencies objects
+  let entries := objectRoots byName workers (published ++ exports.map exportRoot) dependencies objects closed
   let boundaries := Std.HashSet.ofList entries
   let mut recipes := []
   for member in entries do

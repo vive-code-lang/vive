@@ -23,6 +23,7 @@ structure LinkRequest where
   debugInfo : Option Bool := none
   sourceDirs : Option (List (String × String)) := none
   objectCalls : List (String × List String) := []
+  executable : Option Bool := none
   archiveWorkers : List String := []
   deriving FromJson
 
@@ -93,7 +94,8 @@ private def run (mode input output : String) : IO PUnit := do
       let checked ← IO.ofExcept (link units)
       let facts := Std.HashMap.ofList <| (units.flatMap (·.members)).filterMap fun m => m.effects.map (m.abi.symbol,·)
       let (recipes,reads) ← IO.ofExcept (plan checked r.exports r.trusted facts r.optimize (.ofList r.objectCalls)
-        (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none))
+        (.ofList r.archiveWorkers) (if r.debugInfo == some true then some (r.sourceDirs.getD []) else none)
+        (r.executable == some true && r.optimize))
       pure (Json.mkObj [("units",toJson recipes),("reads",toJson reads)])
     | "emit" => do
       let r : Recipe ← read input

@@ -142,7 +142,7 @@ def build(args, packages, store, work, compiler, compiler_id):
         needed = index.reachable(e["name"] for e in exports)
         req = dict(packages=images.link_inputs(packages, needed), exports=exports,
                    trusted=root.trusted, optimize=args.profile=="release", archiveWorkers=archive_workers,
-                   debugInfo=args.debug_info, sourceDirs=source_dirs,
+                   debugInfo=args.debug_info, sourceDirs=source_dirs, executable=bool(args.program),
                    objectCalls=[(name, record["calls"]) for name, (_, _, record) in installed.items() if record["calls"]])
         dest = work / "plan.json"
         compiler("plan", write(work / "link-request", req), dest)
